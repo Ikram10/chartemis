@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Chartemis — Firestore security rules (Phase 0)
+//
+// Access model (spec §Scope, §4):
+//   • config/allowlist  { uids: [<uid>, ...] }  — created by hand in the Firebase console.
+//     Clients can never write it. Only listed accounts can use the app.
+//   • users/{uid}/**    — each allowlisted user reads and writes ONLY their own data.
+//   • _private/**       — server-only (Cloud Functions, Phase 4). No client access.
+//   • Everything else is denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function allowlisted() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/config/allowlist)
+        && request.auth.uid in get(/databases/$(database)/documents/config/allowlist).data.uids;
+    }
+
+    match /config/allowlist {
+      // A user may read the allowlist only if they are on it (used by the app's access gate).
+      allow read: if signedIn() && request.auth.uid in resource.data.uids;
+      allow write: if false;
+    }
+
+    match /users/{uid}/{document=**} {
+      allow read, write: if allowlisted() && request.auth.uid == uid;
+    }
+
+    match /_private/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

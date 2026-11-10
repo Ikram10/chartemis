@@ -1,0 +1,27 @@
+{
+  "name": "chartemis",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Chartemis — private trading journal, replay and backtesting app",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @chartemis/web",
+    "build": "npm run build -w @chartemis/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test && npm run build",
+    "deploy": "npm run check && firebase deploy --only hosting,firestore"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0"
+  }
+}

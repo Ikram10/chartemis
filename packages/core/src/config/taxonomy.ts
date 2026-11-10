@@ -1,0 +1,139 @@
+/**
+ * Tag taxonomy — seeded from audit_rubric.md §4 and playbook.md §8.
+ * Tag pickers in the app are limited to these values.
+ */
+
+import type { ModelId } from "./rules";
+
+export type TagStatus = "active" | "recommended";
+
+export interface Tag {
+  readonly value: string;
+  readonly description?: string;
+  /** "recommended" = proposed in the rubric but not yet confirmed (pending Q9). */
+  readonly status: TagStatus;
+  /** Older tag names that map onto this one (rubric "recommended merges"). */
+  readonly aliases?: readonly string[];
+  /** For setup tags: the model the setup belongs to. */
+  readonly model?: ModelId | "discretion";
+}
+
+export interface TagCategory {
+  readonly id: string;
+  readonly label: string;
+  readonly src: string;
+  readonly tags: readonly Tag[];
+}
+
+const a = (value: string, description?: string, extra: Partial<Tag> = {}): Tag => ({
+  value,
+  status: "active",
+  ...(description ? { description } : {}),
+  ...extra,
+});
+
+export const TAXONOMY: readonly TagCategory[] = [
+  {
+    id: "model",
+    label: "Model",
+    src: "audit_rubric.md §4 Model",
+    tags: [
+      a("slq", "Session Liquidity model"),
+      a("smc", "Traditional SMC model"),
+      a("smc 2.0", "SMC 2.0 model"),
+    ],
+  },
+  {
+    id: "trend",
+    label: "Trend",
+    src: "audit_rubric.md §4 Trend; playbook.md §3 M15 Trend Phases",
+    tags: [
+      a("change of character", "M15 swing range formed from a CHoCH (first phase of reversal)"),
+      a("confirmed reversal", "First M15 BOS after the CHoCH"),
+      a("trending", "After the second BOS"),
+    ],
+  },
+  {
+    id: "setups",
+    label: "Setups",
+    src: "audit_rubric.md §4 Setups; playbook.md §8",
+    tags: [
+      a("london sweep asia", "London sweeps the pullback side of Asia; M1 CHoCH in London", { model: "smc" }),
+      a("frankfurt sweep continuation", "Frankfurt sweeps Asia + M1 CHoCH; M1 BOS entry during London", { model: "smc" }),
+      a("frankfurt sweep reversal", "Frankfurt sweeps Asia; M1 CHoCH occurs in London", { model: "smc" }),
+      a("lull continuation", "Lull sweeps London/Asia + M1 CHoCH; NY gives the continuation (M1 BOS)", { model: "smc" }),
+      a("lull reversal", "Lull sweeps London/Asia; NY provides the M1 CHoCH", { model: "smc" }),
+      a("ny continuation from london", "NY trade from a strong POI created between London open and NY open; M1 CHoCH", { model: "smc" }),
+      a("ny sweep asia", "New York sweeps the pullback side of Asia; M1 CHoCH in NY", { model: "smc" }),
+      a("ny sweep london", "New York sweeps the pullback side of London; M1 CHoCH in NY", { model: "smc" }),
+      a("london poi continuation", "No Asia sweep; London trade from a strong M15 POI with no M5 swing taken; M1 CHoCH", { model: "smc" }),
+      a("slq london sweep asia", "London V1 — Asia taken during London", { model: "slq" }),
+      a("slq frankfurt sweep asia", "London V2 — Asia taken in Frankfurt, M5 manipulation after London opens", { model: "slq" }),
+      a("slq ny sweep london", "NY V1 — London taken during New York", { model: "slq" }),
+      a("slq lull sweep london", "NY V2 — London taken in the Lull, M5 manipulation after NY opens", { model: "slq" }),
+      a("smc 2.0 m5 liquidation", "No session sweep; M15 trending; strong M15 POI; M5 liquidation at the POI + M1 MSS", { model: "smc 2.0" }),
+      a("discretion", "Outside the playbook; full reasoning required; max 0.5% risk", { model: "discretion" }),
+    ],
+  },
+  {
+    id: "session",
+    label: "Session",
+    src: "audit_rubric.md §4 Session",
+    tags: [a("london"), a("new york")],
+  },
+  {
+    id: "premiumDiscount",
+    label: "Premium/Discount",
+    src: "audit_rubric.md §4 Premium/Discount",
+    tags: [a("discount"), a("premium")],
+  },
+  {
+    id: "poi",
+    label: "Point of Interest",
+    src: "audit_rubric.md §4 Point of Interest; playbook.md §3 POI Types",
+    tags: [
+      a("strong", "Formed from an area that caused a structural break"),
+      a("broad", "Large auction range / previous cluster"),
+      a("weak", "Formed from an area with no structural break"),
+      a("empty leg", "No POI"),
+    ],
+  },
+  {
+    id: "news",
+    label: "News",
+    src: "audit_rubric.md §4 News; risk_management.md §4",
+    tags: [
+      a("no news"),
+      a("entered after news"),
+      a("held through moderate news"),
+      a("closed before high impact"),
+    ],
+  },
+  {
+    id: "executionWindow",
+    label: "Execution Window",
+    src: "audit_rubric.md §4 Execution Window; playbook.md §1",
+    tags: [a("7 - 8am"), a("8 - 9am"), a("9 - 10am"), a("12 - 1pm"), a("1 - 2pm"), a("2 - 3pm"), a("3 - 4pm")],
+  },
+  {
+    id: "mistakes",
+    label: "Mistakes",
+    src: "audit_rubric.md §4 Mistakes",
+    tags: [
+      a("counter htf fade", "SMC models: traded into an opposing Daily POI before 5R. SLQ: opposing Daily POI inside the 2R path."),
+      a("market chased", "Market order instead of a resting limit"),
+      a("entry can be refined", "Entry too wide; a refined entry would have given better R"),
+      a("premature breakeven", "Moved to BE before the model's BE condition", { aliases: ["moved stop loss to early"] }),
+      a("pre-target exit", "Exited manually before the model target", { aliases: ["sub 2r exit"] }),
+      { value: "wrong trigger", description: "Trigger doesn't match the logged model", status: "recommended" },
+      { value: "dual sweep violation", description: "SLQ or SMC 2.0 taken after both sides swept", status: "recommended" },
+      { value: "no dxy confirmation", description: "Entered before DXY's M15 close back inside", status: "recommended" },
+    ],
+  },
+] as const;
+
+export const TAXONOMY_VERSION = "2026-11-10.1";
+
+export function tagsFor(categoryId: string): readonly Tag[] {
+  return TAXONOMY.find((c) => c.id === categoryId)?.tags ?? [];
+}

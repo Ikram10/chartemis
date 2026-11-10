@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Chartemis palette — night sky, moonlight silver, indigo arrow */
+  --color-night-950: #07090f;
+  --color-night-900: #0b0f17;
+  --color-night-850: #0f1420;
+  --color-night-800: #141a29;
+  --color-night-700: #1d2538;
+  --color-night-600: #2a3550;
+  --color-moon-100: #e8ecf8;
+  --color-moon-300: #c7d2fe;
+  --color-moon-500: #8a96b8;
+  --color-arrow-400: #818cf8;
+  --color-arrow-500: #6366f1;
+  --color-gain: #34d399;
+  --color-loss: #f87171;
+  --color-warn: #fbbf24;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-night-950 text-moon-100 font-sans antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
