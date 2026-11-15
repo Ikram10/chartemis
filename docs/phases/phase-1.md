@@ -2,24 +2,28 @@
 
 Goal: a running, deployed app shell with Google sign-in, and a `/lab` that shows every V1 screen in the new design with fixture data. Gate D (design approval) happens here.
 
-Status: **draft v2** (15 Nov 2026, updated from the TradeZella screenshot review). The first Claude Code session refines this in plan mode, then Ikram approves. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
+Status: **1A refined and approved by Ikram on 15 Nov 2026** (plan-mode review); 1B and 1C are still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
 
-## 1A — Scaffold and auth (branch `phase-1a-foundation`)
-1. pnpm monorepo: `apps/web` (Next.js App Router, TypeScript strict), `packages/core`, `packages/ui` (optional; or `apps/web/components`), `supabase/`.
-2. Carry over `packages/core` from the old Firebase repo (`C:\Dev\Chartemis`, repo `Ikram10/chartemis`) where it matches the docs; delete anything Firebase-specific. Vitest set up; existing tests green.
-3. Tailwind v4 + shadcn/ui + Lucide; next-themes with `midnight` (default) and `marble`; tokens from `docs/design/tokens.json` as CSS variables; `next/font` for Cinzel, Inter, JetBrains Mono.
-4. Supabase: staging project linked; migration 0001 = `allowlist` table + RLS; Google OAuth; middleware that signs out anyone not on the allowlist.
-5. CI (GitHub Actions): typecheck, lint, Vitest, Playwright smoke, build. Vercel project with preview deploys.
-6. **Core rules the lab depends on** (pure functions in `packages/core`, each with unit tests; no UI yet):
-   - `computeR`: R after commission and swap; never returns blank, returns `no-stop` instead.
-   - `validateStop`: rejects a stop equal to entry or on the wrong side.
-   - `isBreakeven`: within ±0.1R.
-   - `deriveWindow` and `deriveSession`: hourly labels from `audit_rubric.md` §4 (`7 - 8am` … `3 - 4pm`), shifted one hour earlier in DST-mismatch weeks; `london` / `new york`.
-   - `checkExcursion`: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts); returns a data-quality flag on failure.
-   - `reconcileRunningPnl`: first point ≈ minus costs, last point = net.
-   - Test fixture: the 12 Oct EUR/USD trade (entry 1.12016, stop 1.11979, 16 lots, £160 per pip, £80 commission, gross £1,120, net £1,040) must give about 1.76R net.
+## 1A — Scaffold, auth and core rules (branch `phase-1a-foundation`)
 
-**Exit:** sign in with Ikram's Google account on the Vercel URL; another Google account is refused; CI green; core tests green.
+1. **Workspace:** pnpm monorepo, converted in place from npm: `apps/web`, `packages/core`, `supabase/`. `legacy/` (old Firebase app) stays as reference until 1C ends and is outside the workspace.
+2. **`packages/core` aligned with the docs:** rules config and taxonomy re-checked against audit_rubric v3.4, playbook and risk_management v4. Prop-firm limits are not rules (per-account data, Phase 2). The three mistake tags `wrong trigger`, `dual sweep violation`, `no dxy confirmation` are active (Ikram, 15 Nov).
+3. **Core rules the lab depends on** (pure functions in `packages/core/src/trade`, unit-tested):
+   - `computeR`: net P&L ÷ trade risk, net = gross − commission − swap; returns `no-stop` or `invalid-stop` instead of a blank. Commission is passed as a positive cost; a negative value throws.
+   - `validateStop`: rejects a stop equal to entry or on the profit side.
+   - `isBreakeven`: `|R| ≤ threshold`, boundary included, default 0.1, threshold per account.
+   - `deriveWindow` and `deriveSession`: hourly labels from `audit_rubric.md` §4, shifted one hour earlier in DST-mismatch weeks; `london` / `new york`; `null` outside every window.
+   - `checkExcursion`: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts); returns a data-quality flag.
+   - `pipValuePerLotUsd`: $10 for EUR/USD, $10 ÷ rate for USD/CAD (risk_management §1).
+   - Test fixtures: the 12 Oct EUR/USD trade gives about 1.76R net; the 19 Nov trade gives +1.95R.
+   - `reconcileRunningPnl` is **deferred to the Phase 4 spec** (no price data, no tolerance defined).
+4. **`apps/web`:** Next.js 16 App Router (Cache Components on, request proxy in `src/proxy.ts`), TypeScript strict, Tailwind v4, shadcn/ui (Base UI) + Lucide. Components live in `apps/web/src/components`; there is no `packages/ui`.
+5. **Tokens, themes, fonts:** `globals.css` holds every `tokens.json` colour, radius and shadow as `--ct-*` variables under `[data-theme="midnight"]` (default) and `[data-theme="marble"]`; a Vitest test fails if they drift from `docs/design/tokens.json`. `next-themes` switches the attribute. `next/font`: Cinzel 600, Inter, JetBrains Mono.
+6. **Supabase + auth:** migration `0001_allowlist.sql` = `allowlist(email)` + RLS (read own row only, no API writes) + a before-user-created hook that refuses sign-ups not on the allowlist. `allowlist` is the one table without `user_id`, because it is read before a user exists. Routes: `/sign-in`, `/auth/callback`, `/auth/refused`, `/` (placeholder until the 1C shell). The proxy only refreshes the session and turns signed-out visitors away; the allowlist is re-checked on the server (`requireUser`).
+7. **CI (GitHub Actions):** typecheck, lint, Vitest, build, Playwright smoke (redirect to sign-in, refused message, theme switch, fonts). Google OAuth itself is tested by hand.
+8. **Vercel:** Root Directory `apps/web`; Preview → `chartemis-staging`, Production → `chartemis-prod`.
+
+**Exit:** sign in with Ikram's Google account on the Vercel URL; another Google account is refused and gets no `auth.users` row; CI green; core tests green; `rules-auditor` has no open finding that is a code defect.
 
 ## 1B — Design system in code (branch `phase-1b-design-system`)
 1. `/lab/system`: colour swatches with contrast ratios, type scale, spacing, buttons, inputs, selects, segmented control (including the $ · % · R · pips · privacy view-mode switch), chips/tags with description tooltips, stat widget, semicircle gauge, ring, two-bar, radar (6-axis Health and 5-axis Discipline), area chart, bar chart, scatter plot, heat map, calendar (month with weekly totals), data table, tabs, tooltip, filter panel with category list, rich-text editor toolbar, star rating (pass/fail), result badge, rule-break badge, **No stop** and **data-quality** flags, sample-size greying, moon phase, laurel, empty state, loader, skeletons.
@@ -56,7 +60,7 @@ Process per screen: build → `pnpm screens` → ui-reviewer → fix blockers an
 **Exit (Gate D):** Ikram approves every lab screen on the Vercel preview in both themes. Fixture numbers on screen match `fixtures.md`. No blank R anywhere without a visible reason.
 
 ## Out of scope
-Real data, imports beyond the lab flow, database tables beyond `allowlist`, price data and the trade chart.
+Real data, imports beyond the lab flow, database tables beyond `allowlist`, price data, the trade chart and `reconcileRunningPnl`.
 
 ## Open decisions (carried to the Phase 4 spec)
 1. **M1 price-data source** for EUR/USD, USD/CAD and DXY. TradeZella's chart uses a Dukascopy feed, so Dukascopy is a candidate; licensing and fit with FTMO cTrader prices to be checked. It also feeds MAE/MFE and running P&L.

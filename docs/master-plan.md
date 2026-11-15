@@ -41,7 +41,7 @@
 **One phase:** spec in `docs/phases/phase-N.md` (written in plan mode, approved by Ikram) → branch → build with tests → `pnpm screens` + subagent reviews → PR → CI green + Vercel preview → Ikram tests → merge.
 
 ## 3. Design system
-Tokens, type and ornament as in v2, with usage rules replaced by `docs/design/design-direction.md`. Token values (unchanged):
+Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. Token values:
 
 | Token | Midnight (dark) | Marble (light) |
 |---|---|---|

@@ -14,7 +14,7 @@ Read on demand: `docs/research/feature-parity.md` (what to build, metric formula
 1. **Never invent a trading rule.** Every rule, threshold, tag or rubric criterion comes from `docs/trading/playbook.md`, `audit_rubric.md` or `risk_management.md`. If something is missing or contradictory, stop and ask.
 2. **R is after commission and swap. Breakeven = ±0.1R.** Automatic fails are a separate flag, not a star.
 3. **Strategy versioning:** editing a strategy creates a new version; reviews keep the version they were graded on.
-4. **Every table has `user_id` with row-level security (`user_id = auth.uid()`).**
+4. **Every table has `user_id` with row-level security (`user_id = auth.uid()`).** The one exception is `allowlist` (keyed by email, read before a user exists).
 5. **Design:** follow `design-direction.md`. TradeZella layout, Chartemis visuals. Never ship TradeZella logos, icons, illustrations or copy. Gold only for action, active, focus, achievement. Tokens only, no raw hex in components.
 6. **Plain labels** in the UI (no mythological feature names).
 
@@ -28,7 +28,11 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `docs/` — specs and rules · `design/` — references and captured screens
 
 ## Commands (create in Phase 1, keep this list current)
-- `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest) · `pnpm e2e` (Playwright) · `pnpm screens` (capture /lab in both themes to `design/screens/`)
+- `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
+- `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
+- `pnpm screens` (capture /lab in both themes to `design/screens/`) — arrives in Phase 1B
+- `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.
+- Next.js 16 differs from older versions: read `apps/web/AGENTS.md` and the docs in `apps/web/node_modules/next/dist/docs/` before writing Next code.
 
 ## Working style
 - Plan mode first for anything bigger than one file; show the plan before editing.

@@ -2,6 +2,7 @@
 
 Account: FTMO 100k · Challenge (Evaluation), start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
 "Today" for fixtures = Thu 19 Nov 2026, 10:48 UK (London lull; New York opens in 1h 12m).
+The R column is the net R of each trade as given (Ikram, 15 Nov 2026): rows are not re-costed, and only the 19 Nov trade carries a cost breakdown. A real full stop with costs is slightly worse than −1R.
 
 | Day | Time | Pair | Dir | Model | Setup | Window | R | Stars | Failed stars | Rule break | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
