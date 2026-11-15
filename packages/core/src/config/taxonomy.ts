@@ -1,17 +1,15 @@
 /**
- * Tag taxonomy — seeded from audit_rubric.md §4 and playbook.md §8.
+ * Tag taxonomy — copied from docs/trading/audit_rubric.md §4 (v3.4) and playbook.md §8.
  * Tag pickers in the app are limited to these values.
+ * `wrong trigger`, `dual sweep violation` and `no dxy confirmation` were confirmed active by
+ * Ikram on 15 Nov 2026 (the rubric still words them as "recommended new").
  */
 
 import type { ModelId } from "./rules";
 
-export type TagStatus = "active" | "recommended";
-
 export interface Tag {
   readonly value: string;
   readonly description?: string;
-  /** "recommended" = proposed in the rubric but not yet confirmed (pending Q9). */
-  readonly status: TagStatus;
   /** Older tag names that map onto this one (rubric "recommended merges"). */
   readonly aliases?: readonly string[];
   /** For setup tags: the model the setup belongs to. */
@@ -27,7 +25,6 @@ export interface TagCategory {
 
 const a = (value: string, description?: string, extra: Partial<Tag> = {}): Tag => ({
   value,
-  status: "active",
   ...(description ? { description } : {}),
   ...extra,
 });
@@ -68,11 +65,11 @@ export const TAXONOMY: readonly TagCategory[] = [
       a("ny sweep london", "New York sweeps the pullback side of London; M1 CHoCH in NY", { model: "smc" }),
       a("london poi continuation", "No Asia sweep; London trade from a strong M15 POI with no M5 swing taken; M1 CHoCH", { model: "smc" }),
       a("slq london sweep asia", "London V1 — Asia taken during London", { model: "slq" }),
-      a("slq frankfurt sweep asia", "London V2 — Asia taken in Frankfurt, M5 manipulation after London opens", { model: "slq" }),
+      a("slq frankfurt sweep asia", "London V2 — Asia taken in Frankfurt (05:00–07:00), M5 manipulation after London opens", { model: "slq" }),
       a("slq ny sweep london", "NY V1 — London taken during New York", { model: "slq" }),
-      a("slq lull sweep london", "NY V2 — London taken in the Lull, M5 manipulation after NY opens", { model: "slq" }),
-      a("smc 2.0 m5 liquidation", "No session sweep; M15 trending; strong M15 POI; M5 liquidation at the POI + M1 MSS", { model: "smc 2.0" }),
-      a("discretion", "Outside the playbook; full reasoning required; max 0.5% risk", { model: "discretion" }),
+      a("slq lull sweep london", "NY V2 — London taken in the Lull (10:00–12:00), M5 manipulation after NY opens", { model: "slq" }),
+      a("smc 2.0 m5 liquidation", "No dual sweep (one side swept allowed); M15 `trending`; strong M15 POI; M5 liquidation at the POI + M1 MSS", { model: "smc 2.0" }),
+      a("discretion", "Outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail)", { model: "discretion" }),
     ],
   },
   {
@@ -92,9 +89,9 @@ export const TAXONOMY: readonly TagCategory[] = [
     label: "Point of Interest",
     src: "audit_rubric.md §4 Point of Interest; playbook.md §3 POI Types",
     tags: [
-      a("strong", "Formed from an area that caused a structural break"),
+      a("strong", "Formed from an area that caused a structural break (impact)"),
       a("broad", "Large auction range / previous cluster"),
-      a("weak", "Formed from an area with no structural break"),
+      a("weak", "Formed from an area with no structural break (no impact)"),
       a("empty leg", "No POI"),
     ],
   },
@@ -123,16 +120,16 @@ export const TAXONOMY: readonly TagCategory[] = [
       a("counter htf fade", "SMC models: traded into an opposing Daily POI before 5R. SLQ: opposing Daily POI inside the 2R path."),
       a("market chased", "Market order instead of a resting limit"),
       a("entry can be refined", "Entry too wide; a refined entry would have given better R"),
-      a("premature breakeven", "Moved to BE before the model's BE condition", { aliases: ["moved stop loss to early"] }),
-      a("pre-target exit", "Exited manually before the model target", { aliases: ["sub 2r exit"] }),
-      { value: "wrong trigger", description: "Trigger doesn't match the logged model", status: "recommended" },
-      { value: "dual sweep violation", description: "SLQ or SMC 2.0 taken after both sides swept", status: "recommended" },
-      { value: "no dxy confirmation", description: "Entered before DXY's M15 close back inside", status: "recommended" },
+      a("premature breakeven", "Moved to BE before the model's BE condition (SLQ: any BE except the Option 2 runner after the 4R partial; SMC: before an M5 BOS)", { aliases: ["moved stop loss to early"] }),
+      a("pre-target exit", "Exited manually before the model target (2R SLQ / 5R partial SMC)", { aliases: ["sub 2r exit"] }),
+      a("wrong trigger", "Trigger doesn't match the logged model"),
+      a("dual sweep violation", "SLQ or SMC 2.0 taken after both sides swept"),
+      a("no dxy confirmation", "Entered before DXY's M15 close back inside"),
     ],
   },
 ] as const;
 
-export const TAXONOMY_VERSION = "2026-11-10.1";
+export const TAXONOMY_VERSION = "2026-11-15.1";
 
 export function tagsFor(categoryId: string): readonly Tag[] {
   return TAXONOMY.find((c) => c.id === categoryId)?.tags ?? [];
