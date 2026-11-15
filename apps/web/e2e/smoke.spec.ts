@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test("a signed-out visitor is sent to sign-in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The anatomy of a perfect trade." })).toBeVisible();
+});
+
+test("a refused account sees why", async ({ page }) => {
+  await page.goto("/sign-in?error=not-allowed");
+  await expect(page.getByText("This Google account does not have access to Chartemis.")).toBeVisible();
+});
+
+test("Midnight is the default theme and the toggle switches to Marble", async ({ page }) => {
+  await page.goto("/sign-in");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "midnight");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 16, 38)");
+
+  await page.getByRole("button", { name: "Switch theme" }).click();
+  await expect(html).toHaveAttribute("data-theme", "marble");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(245, 241, 232)");
+
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "marble");
+});
+
+test("the three font voices load", async ({ page }) => {
+  await page.goto("/sign-in");
+  const family = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(await family("h1")).toContain("Cinzel");
+  expect(await family("button")).toContain("Inter");
+});
