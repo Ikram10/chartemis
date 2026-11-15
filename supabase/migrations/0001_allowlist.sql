@@ -15,6 +15,14 @@ comment on table public.allowlist is 'Emails allowed to sign in. Managed by hand
 
 alter table public.allowlist enable row level security;
 
+-- Table privileges. This project has "Automatically expose new tables" off, so nothing is
+-- granted by default: grant only what is needed.
+--   authenticated: read (RLS below narrows it to the user's own row)
+--   anon:          nothing
+--   writes:        nobody through the API; rows are added in the SQL editor
+revoke all on table public.allowlist from anon, authenticated;
+grant select on table public.allowlist to authenticated;
+
 create policy "Users can read their own allowlist row"
   on public.allowlist
   for select
