@@ -17,8 +17,10 @@ export type StopCheck =
 const SAME_PRICE = 1e-9;
 
 export function validateStop(direction: Direction, entry: number, stop: number | null | undefined): StopCheck {
-  if (stop === null || stop === undefined || !Number.isFinite(stop)) return { ok: false, reason: "no-stop" };
-  if (!Number.isFinite(entry)) throw new RangeError("entry must be a finite price");
+  if (!Number.isFinite(entry) || entry <= 0) throw new RangeError("entry must be a positive price");
+  if (stop === null || stop === undefined) return { ok: false, reason: "no-stop" };
+  // A stop that failed to parse is a data error, not "no stop".
+  if (!Number.isFinite(stop) || stop <= 0) throw new RangeError("stop must be a positive price");
 
   const distance = direction === "long" ? entry - stop : stop - entry;
   if (Math.abs(distance) < SAME_PRICE) return { ok: false, reason: "stop-equals-entry" };

@@ -19,7 +19,7 @@ const EPSILON = 1e-9;
 export interface Costs {
   /** Gross P&L in account currency, before costs. */
   readonly grossPnl: number;
-  /** Commission charged, as a positive amount. */
+  /** Commission charged, as a positive amount (80 for "£80 commission"). A negative value throws. */
   readonly commission: number;
   /** Swap charged, as a positive amount; a swap credit is negative. */
   readonly swap: number;
@@ -27,6 +27,12 @@ export interface Costs {
 
 /** Net P&L = gross − commission − swap. */
 export function netPnl({ grossPnl, commission, swap }: Costs): number {
+  for (const [name, value] of Object.entries({ grossPnl, commission, swap })) {
+    if (!Number.isFinite(value)) throw new RangeError(`${name} must be a finite number`);
+  }
+  // A commission is never a credit. A negative one means the caller passed the signed amount
+  // from a broker file, which would silently inflate R.
+  if (commission < 0) throw new RangeError("commission must be passed as a positive cost");
   return grossPnl - commission - swap;
 }
 
@@ -63,15 +69,13 @@ const positive = (n: number, name: string) => {
 };
 
 export function computeR(input: RInput): RResult {
+  // Stop first: a trade without a usable stop always gets its reason, whatever else is wrong.
+  const stop = validateStop(input.direction, input.entry, input.stop);
+  if (!stop.ok) return stop.reason === "no-stop" ? { kind: "no-stop" } : { kind: "invalid-stop", reason: stop.reason };
+
   positive(input.lots, "lots");
   positive(input.pipSize, "pipSize");
   positive(input.pipValuePerLot, "pipValuePerLot");
-  for (const key of ["grossPnl", "commission", "swap"] as const) {
-    if (!Number.isFinite(input[key])) throw new RangeError(`${key} must be a finite number`);
-  }
-
-  const stop = validateStop(input.direction, input.entry, input.stop);
-  if (!stop.ok) return stop.reason === "no-stop" ? { kind: "no-stop" } : { kind: "invalid-stop", reason: stop.reason };
 
   const stopPips = stop.distance / input.pipSize;
   const risk = stopPips * input.lots * input.pipValuePerLot;

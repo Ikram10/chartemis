@@ -8,12 +8,12 @@
  * An open time outside every execution window has no tag in the taxonomy, so both return null.
  */
 
-import { executionWindowAt } from "../time/sessions";
+import { executionWindowAt, type ExecutionWindowTag } from "../time/sessions";
 
 export type SessionTag = "london" | "new york";
 
 /** Execution Window tag for the open time, or null outside every window. */
-export function deriveWindow(openTime: Date): string | null {
+export function deriveWindow(openTime: Date): ExecutionWindowTag | null {
   return executionWindowAt(openTime)?.tag ?? null;
 }
 

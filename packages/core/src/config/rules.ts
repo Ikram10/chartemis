@@ -35,9 +35,12 @@ export const RULES = {
     maxTradesPerDay: s(3, "risk_management.md §3"),
     /** Max combined open risk across EUR/USD and USD/CAD, %. */
     maxCombinedOpenRiskPct: s(1, "risk_management.md §3"),
-    /** Drawdown rule: cut to 0.5% after −5% from equity peak; back to 1% once half is recovered (−2.5%). */
+    /**
+     * Drawdown rule: cut to 0.5% after −5% from the equity peak; back to 1% once half the
+     * drawdown is recovered (the doc's example: back to −2.5% from the peak).
+     */
     drawdown: s(
-      { triggerPct: -5, reducedRiskPct: 0.5, restoreAtPct: -2.5 },
+      { triggerPct: -5, reducedRiskPct: 0.5, restoreWhenRecoveredFraction: 0.5 },
       "risk_management.md §3",
     ),
   },
@@ -53,7 +56,14 @@ export const RULES = {
     } as const,
     "risk_management.md §1",
   ),
-  pipSize: s({ EURUSD: 0.0001, USDCAD: 0.0001 } as Record<Pair, number>, "risk_management.md §1 (pip-based sizing)"),
+  /**
+   * Price size of one pip. Not stated in the trading docs: it is the market convention for
+   * 4-decimal pairs. EUR/USD is confirmed by fixtures.md (19 Nov: 1.08425 → 1.08525 = 10.0 pips).
+   */
+  pipSize: s(
+    { EURUSD: 0.0001, USDCAD: 0.0001 } as Record<Pair, number>,
+    "market convention; fixtures.md 19 Nov trade (EUR/USD); USD/CAD to be confirmed by Ikram",
+  ),
 
   news: {
     /** No trading the session that contains these releases. */

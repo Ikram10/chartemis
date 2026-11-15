@@ -20,6 +20,8 @@ export interface TagCategory {
   readonly id: string;
   readonly label: string;
   readonly src: string;
+  /** Category-level note, shown with the tags. */
+  readonly description?: string;
   readonly tags: readonly Tag[];
 }
 
@@ -110,6 +112,8 @@ export const TAXONOMY: readonly TagCategory[] = [
     id: "executionWindow",
     label: "Execution Window",
     src: "audit_rubric.md §4 Execution Window; playbook.md §1",
+    description:
+      "Labels are normal-period UK times. During DST mismatch weeks (UK = NY + 4h), windows run 1 hour earlier in UK time — tag by the equivalent normal-period window (e.g. 06:15 UK entry = `7 - 8am`).",
     tags: [a("7 - 8am"), a("8 - 9am"), a("9 - 10am"), a("12 - 1pm"), a("1 - 2pm"), a("2 - 3pm"), a("3 - 4pm")],
   },
   {

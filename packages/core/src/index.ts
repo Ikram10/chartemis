@@ -4,5 +4,6 @@ export * from "./time/zones";
 export * from "./time/sessions";
 export * from "./trade/stop";
 export * from "./trade/r";
+export * from "./trade/pip";
 export * from "./trade/excursion";
 export * from "./trade/derive";

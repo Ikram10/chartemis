@@ -3,6 +3,8 @@ import { tagsFor } from "../config/taxonomy";
 import { TZ_UK, zonedWallTimeToUtc } from "../time/zones";
 import { deriveSession, deriveWindow } from "./derive";
 import { checkExcursion } from "./excursion";
+import { RULES } from "../config/rules";
+import { pipValuePerLotUsd } from "./pip";
 import { computeR, DEFAULT_BREAKEVEN_R, isBreakeven, netPnl, type RInput } from "./r";
 import { validateStop } from "./stop";
 
@@ -53,6 +55,12 @@ describe("validateStop (design-direction §3)", () => {
     expect(validateStop("short", 1.08425, 1.084)).toEqual({ ok: false, reason: "stop-on-profit-side" });
   });
 
+  it("throws on a stop or entry that is not a real price", () => {
+    expect(() => validateStop("long", 1.12016, Number.NaN)).toThrow(RangeError);
+    expect(() => validateStop("long", 1.12016, 0)).toThrow(RangeError);
+    expect(() => validateStop("long", -1, 1.1)).toThrow(RangeError);
+  });
+
   it("reports a missing stop", () => {
     expect(validateStop("long", 1.12016, null)).toEqual({ ok: false, reason: "no-stop" });
     expect(validateStop("long", 1.12016, undefined)).toEqual({ ok: false, reason: "no-stop" });
@@ -95,6 +103,15 @@ describe("computeR — R is after commission and swap", () => {
 
   it("a swap credit raises net P&L", () => {
     expect(netPnl({ grossPnl: 100, commission: 7, swap: -2 })).toBe(95);
+  });
+
+  it("rejects a commission passed as a negative amount (fixtures.md writes costs as −$50)", () => {
+    expect(() => computeR({ ...nov19, commission: -50 })).toThrow(RangeError);
+    expect(() => netPnl({ grossPnl: 2000, commission: -50, swap: 0 })).toThrow(RangeError);
+  });
+
+  it("a trade with no stop reports no-stop even when other inputs are bad", () => {
+    expect(computeR({ ...oct12, stop: null, lots: 0 })).toEqual({ kind: "no-stop" });
   });
 
   it("throws on impossible sizes instead of returning NaN", () => {
@@ -156,6 +173,23 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
     expect(deriveSession(open)).toBe("london");
   });
 
+  it("autumn mismatch week (27 Oct 2026): 11:30 UK → 12 - 1pm, new york; 09:30 UK → none", () => {
+    expect(deriveWindow(uk(2026, 10, 27, 11, 30))).toBe("12 - 1pm");
+    expect(deriveSession(uk(2026, 10, 27, 11, 30))).toBe("new york");
+    expect(deriveWindow(uk(2026, 10, 27, 9, 30))).toBeNull();
+    expect(deriveSession(uk(2026, 10, 27, 9, 30))).toBeNull();
+  });
+
+  it("boundaries: 07:00 in, 10:00 out, 12:00 in, 16:00 out", () => {
+    expect(deriveWindow(uk(2026, 11, 10, 6, 59))).toBeNull();
+    expect(deriveWindow(uk(2026, 11, 10, 7, 0))).toBe("7 - 8am");
+    expect(deriveWindow(uk(2026, 11, 10, 9, 59))).toBe("9 - 10am");
+    expect(deriveWindow(uk(2026, 11, 10, 10, 0))).toBeNull();
+    expect(deriveWindow(uk(2026, 11, 10, 12, 0))).toBe("12 - 1pm");
+    expect(deriveWindow(uk(2026, 11, 10, 15, 59))).toBe("3 - 4pm");
+    expect(deriveWindow(uk(2026, 11, 10, 16, 0))).toBeNull();
+  });
+
   it("only ever returns values that exist in the taxonomy", () => {
     const windows = tagsFor("executionWindow").map((t) => t.value);
     const sessions = tagsFor("session").map((t) => t.value);
@@ -197,5 +231,25 @@ describe("checkExcursion (design-direction §3)", () => {
       ok: false,
       issues: ["mfe-worse-than-exit", "mae-better-than-entry"],
     });
+  });
+});
+
+describe("pipValuePerLotUsd (risk_management §1)", () => {
+  it("EUR/USD is $10 per pip per standard lot", () => {
+    expect(pipValuePerLotUsd("EURUSD")).toBe(10);
+  });
+
+  it("USD/CAD is $10 ÷ the USD/CAD rate (≈ $7.20 at 1.39)", () => {
+    expect(pipValuePerLotUsd("USDCAD", 1.39)).toBeCloseTo(7.19, 2);
+  });
+
+  it("USD/CAD needs a rate", () => {
+    expect(() => pipValuePerLotUsd("USDCAD")).toThrow(RangeError);
+    expect(() => pipValuePerLotUsd("USDCAD", 0)).toThrow(RangeError);
+  });
+
+  it("reads its numbers from the rules config", () => {
+    expect(RULES.pipValuePerLot.value.EURUSD.usd).toBe(10);
+    expect(RULES.pipValuePerLot.value.USDCAD.numeratorUsd).toBe(10);
   });
 });

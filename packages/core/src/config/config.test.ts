@@ -27,7 +27,7 @@ describe("rules config", () => {
     expect(RULES.risk.dailyStopPct.value).toBe(-2);
     expect(RULES.risk.maxTradesPerDay.value).toBe(3);
     expect(RULES.risk.maxCombinedOpenRiskPct.value).toBe(1);
-    expect(RULES.risk.drawdown.value).toEqual({ triggerPct: -5, reducedRiskPct: 0.5, restoreAtPct: -2.5 });
+    expect(RULES.risk.drawdown.value).toEqual({ triggerPct: -5, reducedRiskPct: 0.5, restoreWhenRecoveredFraction: 0.5 });
     expect(RULES.minR.value).toEqual({ slq: 2, smc: 5, "smc 2.0": 5 });
     expect(RULES.news.windowMinutes.value).toBe(15);
   });
