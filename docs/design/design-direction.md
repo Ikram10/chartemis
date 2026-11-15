@@ -1,0 +1,206 @@
+# Chartemis — Design Direction v3 (UI brief, TradeZella-verified)
+
+15 Nov 2026 · Owner: Ikram · Supersedes v2 (14 Nov) and the Gate D mockups in `docs/design/mockups/` (kept as reference only).
+
+What changed in v3: section 2 is rewritten from Ikram's own TradeZella screenshots (about 60 captures, 15 Nov). New section 3 (data-integrity rules found in those screenshots) and section 4 (where Chartemis deliberately differs). Visual system and mythos moments are unchanged from v2.
+
+## 0. The brief in four lines
+
+1. **Layout = TradeZella, screen for screen.** Same information architecture, page structures, widget patterns and interaction model. Ikram's screenshots in `design/reference/tradezella/` are the authority for layout.
+2. **Skin = Chartemis.** Our own palette, type, icons, illustrations, wording and logo. Never copy TradeZella's logo, icon artwork, illustrations, marketing copy or brand colours.
+3. **Mythos = signature moments only.** Working screens stay calm and professional; the Greek world appears only in the moments in section 6.
+4. **Fix v1's two failures:** it looked generic, and the Greek theme was either absent or decorative.
+
+## 1. Why v1 looked generic (and the rule that fixes each)
+
+| Problem in v1 | Rule for v2+ |
+| --- | --- |
+| Every card had the same border, radius and weight, so nothing led the eye | One hero per screen. Cards sit on surface elevation, not borders; borders only for tables and inputs |
+| Navy + gold is the default "premium fintech" palette | Keep the tokens, change the proportions: deep background with a subtle vertical gradient, near-neutral surfaces, gold below ~5% of pixels (primary action, active nav, focus, achievements only) |
+| Inter everywhere, flat type scale | Three-voice type system (section 5.2). Big confident KPI numerals, quiet labels |
+| Default-looking charts | Custom chart style: 2px lines, gold cumulative line with fading area, 4px rounded bar ends, recessive grid, styled tooltips |
+| Ornament was tiny icons that read as clip-art | Fewer motifs, drawn properly, used large in the few places they appear |
+| Static | Purposeful motion (count-up, chart draw-in, laurel draw-on); all respects `prefers-reduced-motion` |
+
+## 2. Layout spec (verified against TradeZella screenshots)
+
+Status key: **seen** = captured and specified here; **not yet seen** = follow the fallback text and update when the screenshot arrives.
+
+### 2.1 App shell (seen)
+- **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
+- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1.
+- **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Start My Day, expanded elsewhere.
+- **Page header:** small breadcrumb ("Tracking") over the page title; on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
+- Filters apply to every page and show as removable chips.
+
+### 2.2 Dashboard (seen)
+- Widget set and order are confirmed; the exact row grouping below is approximate, so check it against `01-dashboard` when building.
+- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (semicircle gauge W/BE/L), Profit factor (ring), Day win % (gauge), Avg win / avg loss (two-bar). Each has an (i) definition tooltip.
+- Row 2: Health score radar · Progress tracker heat map · Cumulative P&L (area).
+- Row 3: Net daily P&L (bars) · Recent trades / Open positions (tabbed table) · Account balance.
+- Row 4: Month calendar (weekly totals column, journal icon on logged days) · Drawdown.
+- Row 5: Trade time performance and Trade duration performance (scatter plots).
+- Calendar and cumulative P&L default to the **current month**, with month and year jump.
+- **Fixed layout in Phase 5**; widget templates are V2.
+- Chartemis additions, styled to match: **Discipline score** (5-star radar, Roman numerals I–V) beside the Health score; the Start My Day status as a slim banner under the header; Health score formula follows the Zella Score pattern (documented in `feature-parity.md`).
+- **Filters panel (partly seen):** category list on the left (General, Tags, Day & Time, Strategy, Insights), options on the right. General is seen: Instrument, Intraday/Multiday, Open/Closed, Reviewed/Unreviewed, Side, Symbol, Status, Trade rating, Exit price, Entry price, R-multiple, Position size, Volume. Chartemis adds Model, Rule break, Automatic fail, Mood. *Not yet seen:* the Tags, Day & Time, Strategy and Insights categories. Fallback: Tags = one multi-select per tag category; Day & Time = weekday, session, execution window, date; Strategy = strategy and version.
+
+### 2.3 Trades (seen)
+Three view modes on one page: **Day**, **Week** and **Trade** (table).
+- **Week view:** collapsible week cards. Each card has a daily strip, a bar chart, and a stats grid (Total trades, Gross P&L, Winners/Losers, Commissions, Win rate, Volume, Profit factor) plus a score bar. A mini calendar sits on the right.
+- **Day view:** day cards, newest first. Header (date, net, quick icons for mood, note, insights) over an intraday cumulative P&L sparkline and stats grid; expanded shows that day's trades and note.
+- **Trade view:** summary strip above a dense table: date/time, symbol, side, model, setup, window, net, R, stars, tags, reviewed. Column chooser, bulk actions, pagination. Row click opens the trade page.
+
+### 2.4 Trade page (seen — the most important screen)
+Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
+
+**Left column, four tabs: Stats · Strategy · Executions · Attachments.**
+- **Stats:** Net P&L large, then Side, Account, Lots traded, Pips, Return per pip, Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
+- **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella).
+- **Strategy tab:** a library picker to attach or detach a strategy; a progress ring ("N of M rules followed"); rule groups (Bias, Area of Interest, Entry Criteria, Management, News) with checkboxes and "Check all". Chartemis replaces this with the model's five-star rubric and automatic-fail flags, plus the rule checklist.
+- **Executions:** Date/Time, Price, Quantity, Gross P&L, with a locate-on-chart button.
+- **Attachments:** screenshot gallery with upload (V1).
+
+**Right pane, three tabs: Chart · Notes · Running P&L.**
+- **Chart** (V2 if the price-data decision is "no"): candlesticks with execution markers. Until then, the screenshot gallery sits here.
+- **Notes:** rich-text editor (font, size, bold, link, colour, align, history, fullscreen, dictation). The Stats column stays visible beside it. Below the editor sit **Trade note** and **Daily journal** tabs. Chartemis stores the review as structured data (model, one row per star with pass/fail and a reason, takeaways) and renders it in the shape of Ikram's current review note: Overview table, Setup details table, screenshot, Rating, Key takeaways.
+- **Running P&L:** area chart, red below zero and green above, minute-by-minute, with entry and exit markers. Computed from fills (see section 3).
+
+### 2.5 Add trade and Import (seen)
+- **Add trade:** asset-type tabs (Chartemis V1: forex only, so no tabs), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds stop, target, model, setup and an optional "missed trade" toggle.
+- **Import:** timezone (Europe/London) and file currency (GBP) selectors, then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
+- Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the £80 comes from the import).
+
+### 2.6 Start My Day / Today ritual (seen)
+Full-page screen with a slim icon rail and no sidebar. Two tabs:
+- **Plan & Trade:** date, a **Start trading** button that starts a session timer, an Import banner for the last trading day, Notes with **Choose template**, Screenshots drop zone (PNG/JPG, 10MB), and the week's **Event calendar** with impact tags.
+- **Review your day:** Your trades (count), Today's P&L, Win rate, Session length, mood picker, Session review notes, **Finish my day**.
+- **Chartemis differences:** mood, sleep and confidence as **1–10 inputs** (not five faces) plus one emotion tag per trade; no AI sentiment or auto-tagger in V1; the pre-market memo (from `audit_rubric.md`) is the default Plan template; Plan tab flags **news-rule windows** from an economic calendar using Ikram's rules, not the calendar's impact label (for example Retail Sales falls under the 15-minute no-entry rule). The bow glyph and moon phases appear here (section 6).
+- *Not yet seen:* the template picker. Fallback: a list of Ikram's templates with preview.
+
+### 2.7 Notebook (seen)
+Three columns: folders (All notes, Favorites, Trade Notes, Daily Journal, Sessions Recap, My notes) · note list with search · editor. A trade note shows a header strip with key stats and a **View trade details** button. Ikram's own star table (Star, Result, Reason) is the default review template.
+
+### 2.8 Reports (seen)
+Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps & Insights.**
+- **Performance:** two charts with a metric picker, "+ Add metric" and a grouping control (Day), then Summary / Days / Trades tabs of KPIs.
+- **Overview:** long two-column stats table with a gross/net switch.
+- **Reports ▾ → Tags:** one tab per tag category (Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes). Each tab: four headline cards (best performing, least performing, most active, best win rate), two charts with metric pickers, a Summary table (Win %, Net P&L, Trade count, Avg daily volume, Avg win, Avg loss) and a **Cross analysis** grid of tag against symbol with Win rate / P&L / Trades toggles.
+- **Compare:** two filter groups (Symbol, Tags, Side, Trade P&L, start/end date) and **Generate report**.
+- **Calendar:** year view, month view with a P&L per week, an overall win-rate card and a statistics table.
+- **Recaps & Insights:** pills All / First Import Analysis / Monthly Recap / Weekly Recap; a table of Type, Created, Account, Date range, Trades, Status, Viewed ✓. Chartemis generates Weekly and Monthly Recaps **deterministically** (win rate and average R by model and setup, rule breaks, recurring mistake tags, the one change with the biggest impact), no AI.
+- *Not yet seen:* the Reports ▾ dropdown list and the News, Premium/Discount and Session tabs. Same layout as the other tag tabs.
+
+### 2.9 Strategies (seen in part)
+Grid of strategy cards (name, colour, win rate, net P&L, PF, trades). Detail page: Overview (stats) · Rules (groups, outcome scope; Chartemis adds Models, Rubric, Automatic fails, Taxonomy) · Executed trades · Missed trades · Notes · Versions.
+
+### 2.10 Progress Tracker (seen)
+Year heat map top; today's rules grouped Prepare / Trade / Reflect with check states; follow-rate per rule; streak and perfect days.
+
+### 2.11 Settings (seen)
+Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
+- **Trading:** breakeven threshold. TradeZella uses £ or % from/to (Ikram's is £0 to £0, so a −£3 trade counts as a loss). Chartemis uses **±0.1R**, in R, so it scales with each trade's risk.
+- **Rules & Fees:** two tabs. *Take profit / stop loss* default rules apply **only to newly imported trades**; Chartemis adds "re-apply to selected trades". *Commissions & fees*: a rule per account and instrument (or all symbols) with Commission and Fee amounts; Chartemis adds a **per-lot mode** because TradeZella's only mode is per execution.
+- **Content → Tags:** table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears.
+- **Logs (Chartemis: Import history)**, **Notebook (templates)**, **Connections (V2: cTrader API)**.
+
+### 2.12 Sign-in
+Single Google button; full-bleed signature screen (section 6).
+
+## 3. Data-integrity rules (found by checking TradeZella against Ikram's real trade)
+
+The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit. Each rule becomes a unit test in `packages/core` and a visible flag in the UI.
+
+| What TradeZella showed | Rule for Chartemis |
+| --- | --- |
+| Stop loss field equals the entry price, so Trade risk, Planned R and Realized R all show "--" | A stop must sit on the loss side of entry. Equal or wrong side is rejected. R is never blank: no stop, no R, and the trade carries a visible **No stop** flag |
+| Target field (1.12118) differs from the target in the review note (1.12090) | One source of truth for stop and target: the trade fields. The review note reads them, it does not re-type them |
+| MFE 1.1195 on a long that exited at 1.12086 (MFE below the exit) | Validate: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts). On failure show a **data-quality flag**, not a number |
+| Running P&L begins near −£1,000 one minute after entry, though the stop was about £592 away, and swings about £1,850 on a £1,120 gross move | Compute running P&L from the fills and the price feed. First point ≈ minus costs, last point = net. Add a reconciliation test |
+| "Adjusted cost $1,792,256" | Do not show |
+| "$" in front of forex prices | Show plain prices in mono |
+| Breakeven £0 to £0 | ±0.1R |
+
+**R is after costs.** Using the note's levels (stop 3.7 pips, £160 per pip, £592 risk): gross ≈ 1.89R, net of £80 commission ≈ 1.76R. At a 3.7-pip stop, commission is about 0.14R, which is why every R figure is net.
+
+## 4. Where Chartemis deliberately differs from TradeZella
+
+| TradeZella | Chartemis | Why |
+| --- | --- | --- |
+| P&L is the headline metric | R is the default, with $ · % · pips · privacy | Grade execution, not outcome |
+| Mistakes tab ranks tags by P&L (so `market chased` and `pre-target exit` look like the best performers) | Show each mistake's **cost in R against the rule-followed outcome** | Lucky wins hide rule breaks |
+| Tag stats show win rate on 1–4 trades with no warning | Show the trade count on every figure and grey out any figure under about 10 trades | Small samples mislead |
+| Execution Window and Session tagged by hand | **Derived** from the open time: hourly labels from the taxonomy (`7 - 8am` … `3 - 4pm`), shifted one hour earlier in DST-mismatch weeks per `audit_rubric.md` §4, and `london` / `new york` from the session definitions | Removes manual tagging and DST errors |
+| 5-point star rating, free-text review | Five-star **rubric** per model with pass/fail and a reason per star; automatic fails as a separate flag | Rubric is the product |
+| AI market sentiment, auto-tagger, AI recaps | None in V1; recaps are computed | Predictable and auditable |
+| Five-face mood picker | 1–10 mood, sleep, confidence plus one emotion tag per trade | Finer signal for review |
+| Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
+| Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
+
+## 5. Visual system
+
+### 5.1 Colour (tokens unchanged; see `docs/master-plan.md` §3 and `tokens.json`)
+- Background: subtle vertical gradient (Midnight #0B1026 → ~#0E1430; Marble #F5F1E8 with faint veining at ≤4% opacity).
+- Surfaces separate by elevation (`surface` + 1px top highlight in dark, soft shadow in light). Borders only for tables and inputs.
+- Gold: primary buttons, active nav, focus ring, achievements. Never decorative fills, never for profit.
+- Data colours: laurel / terracotta for win / loss, crimson only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
+- Check every chart palette for contrast against its surface and colour-blind separation before shipping.
+
+### 5.2 Type
+| Voice | Font | Use |
+| --- | --- | --- |
+| Ceremonial | Cinzel 600, tracking +3% | Page titles (24–28), the logo, streak count, milestone numbers, sign-in headline. Never in tables or for P&L |
+| Interface | Inter, tabular figures | Everything else. KPI numerals 30–34 semibold; labels 12 medium muted; tables 13 |
+| Instrument | JetBrains Mono | Prices, pips, lots |
+
+### 5.3 Shape, spacing, density
+Radius 12 cards / 8 inputs / 6 chips. 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.
+
+### 5.4 Charts
+Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.
+
+### 5.5 Motion
+150–220 ms ease-out for UI; KPI count-up 600 ms on first load; chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+
+### 5.6 Icons
+Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: crescent-and-arrow (logo), laurel, meander segment, moon phases (5 states), column, owl, bow.
+
+## 6. Signature mythos moments (the only places the theme gets loud)
+
+| Moment | Treatment |
+| --- | --- |
+| Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px |
+| Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
+| Start My Day | Bow glyph; each completed stage fills a moon phase (new → full) |
+| Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
+| A+ review | Laurel wreath on the trade and in the trade log; one brief gold shimmer |
+| Discipline score | Pentagon radar with Roman numerals I–V |
+| Insights | Small owl glyph marks automatic insights |
+| Empty states | Bronze line-art column + one slogan |
+| Loading | Arrow-in-flight loader + "Patience in the hunt. Precision in the strike." |
+| Session indicator | Moon phase in the top bar (Asia new → New York full) |
+
+Everything else uses no ornament. Labels stay plain.
+
+## 7. How to work (design in code)
+
+1. Screenshots live in `design/reference/tradezella/` (see its README). They are the layout authority.
+2. Build tokens and components first (`/lab/system`).
+3. Build each screen at `/lab/<screen>` with the fixture month in `docs/design/fixtures.md`; no database.
+4. Capture both themes with the Playwright script into `design/screens/`, place each next to its TradeZella reference, run the `ui-reviewer` subagent.
+5. Ikram reviews on the Vercel preview. Gate D = Ikram approves every `/lab` screen.
+
+## 8. Acceptance checklist per screen
+- [ ] Layout matches the TradeZella reference region for region (or the section 4 difference is applied)
+- [ ] One clear hero; nothing else competes
+- [ ] Gold only for action, active, focus or achievement
+- [ ] Every number tabular; prices in mono; win/loss has sign + colour
+- [ ] R is net of costs; no blank R without a visible reason
+- [ ] Any tag statistic shows its trade count; under ~10 trades is greyed
+- [ ] Both themes pass WCAG AA (text 4.5:1, UI 3:1)
+- [ ] Charts use the shared theme; tooltips on hover
+- [ ] Mythos appears only if this screen is in section 6
+- [ ] Reduced motion respected; keyboard reachable; focus visible
+
+## 9. Still to capture (does not block the build)
+Dashboard Filters (Tags, Day & Time, Strategy, Insights) · Start My Day template picker · Reports ▾ list and the News, Premium/Discount, Session tag tabs · the First Import report body.
