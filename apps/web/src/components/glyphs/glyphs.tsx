@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * The Chartemis glyphs (design-direction §5.6, §6): laurel, meander, moon phases, owl, bow.
- * One 24 grid, 1.5px stroke, round joins, `currentColor`, matching Lucide. They appear only at
- * the signature moments in §6; everywhere else the interface uses plain Lucide icons.
- * The crescent-and-arrow is in logo-mark.tsx and the column in states.tsx.
+ * One 24 grid, 1.5px stroke that does not scale, round joins, `currentColor`, matching Lucide.
+ * They appear only at the signature moments in §6; everywhere else the interface uses plain
+ * Lucide icons. The crescent-and-arrow is in logo-mark.tsx and the column in states.tsx.
  */
 
 export interface GlyphProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
@@ -14,11 +14,19 @@ export interface GlyphProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
   readonly title?: string;
 }
 
-function Glyph({ size = 24, title, className, children, ...props }: GlyphProps & { children: ReactNode }) {
+function Glyph({
+  size = 24,
+  title,
+  className,
+  children,
+  viewBox = "0 0 24 24",
+  width,
+  ...props
+}: GlyphProps & { children: ReactNode }) {
   return (
     <svg
-      viewBox="0 0 24 24"
-      width={size}
+      viewBox={viewBox}
+      width={width ?? size}
       height={size}
       fill="none"
       stroke="currentColor"
@@ -37,73 +45,150 @@ function Glyph({ size = 24, title, className, children, ...props }: GlyphProps &
   );
 }
 
-/** Laurel wreath: two branches of leaves meeting at the base, open at the top. Achievement. */
-export function LaurelGlyph(props: GlyphProps) {
-  const leaves = [
-    "M6.2 17.6c-1.9-.2-3.1-1.2-3.5-2.9 1.8-.2 3.1.6 3.5 2.9z",
-    "M4.6 13.9c-1.6-.9-2.2-2.3-1.9-4 1.6.6 2.4 1.9 1.9 4z",
-    "M4.7 9.9C3.7 8.4 3.8 6.9 4.9 5.5c1.2 1.2 1.3 2.7-.2 4.4z",
-    "M6.5 6.4c-.3-1.8.4-3.1 2-4 .6 1.6.1 3-2 4z",
-  ];
-  return (
-    <Glyph {...props}>
-      <path d="M12 21c-3.6-1-6.3-3.6-7-7.4C4.5 10.700 5.300 7.800 7.800 5" />
-      {leaves.map((d) => (
-        <path key={d} d={d} />
+/* --------------------------------------- Laurel --------------------------------------- */
+
+const LAUREL = { cx: 12, cy: 11.3, r: 8 } as const;
+const onStem = (deg: number) => {
+  const a = (deg * Math.PI) / 180;
+  return [LAUREL.cx + LAUREL.r * Math.cos(a), LAUREL.cy + LAUREL.r * Math.sin(a)] as const;
+};
+const n = (value: number) => value.toFixed(2);
+
+/** One almond leaf growing from the stem at `deg`, leaning outside or inside the wreath. */
+function leaf(deg: number, side: 1 | -1): string {
+  const [bx, by] = onStem(deg);
+  // direction of travel up the left stem (clockwise), turned 35° away from the stem
+  const travel = ((deg + 90) * Math.PI) / 180 + side * ((35 * Math.PI) / 180);
+  const length = 4.7;
+  const [tx, ty] = [bx + length * Math.cos(travel), by + length * Math.sin(travel)];
+  const [mx, my] = [(bx + tx) / 2, (by + ty) / 2];
+  const [px, py] = [-Math.sin(travel) * 1.25, Math.cos(travel) * 1.25];
+  return `M${n(bx)} ${n(by)}Q${n(mx + px)} ${n(my + py)} ${n(tx)} ${n(ty)}Q${n(mx - px)} ${n(my - py)} ${n(bx)} ${n(by)}Z`;
+}
+
+const LEAVES = [118, 140, 162, 184, 206, 228].map((deg, i) => leaf(deg, i % 2 === 0 ? 1 : -1));
+const [stemStartX, stemStartY] = onStem(104);
+const [stemEndX, stemEndY] = onStem(236);
+const STEM = `M${n(stemStartX)} ${n(stemStartY)}A${LAUREL.r} ${LAUREL.r} 0 0 1 ${n(stemEndX)} ${n(stemEndY)}`;
+
+/**
+ * Laurel wreath: two branches of almond leaves, tied where the stems cross at the base and
+ * open at the top. At small sizes the leaves are filled so the wreath stays legible.
+ * Achievement only.
+ */
+export function LaurelGlyph({ size = 24, ...props }: GlyphProps) {
+  const small = size <= 28;
+  const branch = (
+    <>
+      <path d={STEM} />
+      {LEAVES.map((d) => (
+        <path key={d} d={d} fill={small ? "currentColor" : "none"} stroke={small ? "none" : undefined} />
       ))}
-      <g transform="translate(24 0) scale(-1 1)">
-        <path d="M12 21c-3.6-1-6.3-3.6-7-7.4C4.5 10.700 5.300 7.800 7.800 5" />
-        {leaves.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
+    </>
+  );
+  return (
+    <Glyph size={size} {...props}>
+      {branch}
+      <g transform="translate(24 0) scale(-1 1)">{branch}</g>
+      {small ? null : <path d="M10.2 20.6l3.200-2.100M13.8 20.6l-3.200-2.100" />}
     </Glyph>
   );
 }
 
-/** One unit of a Greek key. Tile it horizontally for a border. */
-export function MeanderGlyph(props: GlyphProps) {
+/* --------------------------------------- Meander --------------------------------------- */
+
+/**
+ * One unit of a Greek key on a 3-unit module, 15 wide. Units tile edge to edge: the base
+ * line runs through and every gap is equal. Use `MeanderBorder` for a run of them.
+ */
+export function MeanderGlyph({ size = 24, ...props }: GlyphProps) {
   return (
-    <Glyph {...props}>
-      <path d="M2 19h20M2 19V5h16v10H8V9h6v2.5" />
+    <Glyph size={size} width={(size * 15) / 24} viewBox="0 0 15 24" strokeLinecap="square" strokeLinejoin="miter" {...props}>
+      <path d="M0 19H15V7H3V16H12V10H6V13" />
     </Glyph>
   );
 }
 
-/** Owl, face on: marks an automatic insight. */
-export function OwlGlyph(props: GlyphProps) {
+/** A horizontal run of the meander, for dividers at signature moments. */
+export function MeanderBorder({ units = 6, size = 24, className }: { units?: number; size?: number; className?: string }) {
   return (
-    <Glyph {...props}>
-      <path d="M5 4.500c1.200 1.200 2.300 1.700 3.500 1.800h7c1.200-.1 2.300-.6 3.500-1.800V13a7 7 0 0 1-14 0z" />
-      <circle cx="9.200" cy="10.300" r="2.200" />
-      <circle cx="14.800" cy="10.300" r="2.200" />
-      <path d="M12 12.200l-1 1.800h2z" />
-      <path d="M9.500 20v1.500M14.500 20v1.500" />
-      <path d="M10 16l2 1.200 2-1.200" />
+    <span className={cn("inline-flex", className)} aria-hidden>
+      {Array.from({ length: units }, (_, i) => (
+        <MeanderGlyph key={i} size={size} />
+      ))}
+    </span>
+  );
+}
+
+/* ----------------------------------------- Owl ----------------------------------------- */
+
+/**
+ * Owl, face on, after the Athenian coin: one brow line from tuft to tuft dipping to the beak,
+ * round eyes with pupils, a short beak and breast ticks. Marks an automatic insight. At 24px
+ * and below it reduces to the head, the brow and two solid eyes.
+ */
+export function OwlGlyph({ size = 24, ...props }: GlyphProps) {
+  const small = size <= 28;
+  return (
+    <Glyph size={size} {...props}>
+      <path d="M5 5v8a7 7 0 0 0 14 0V5" />
+      <path d="M5 5c2.500 2.500 5 3 7 6 2-3 4.500-3.500 7-6" />
+      {small ? (
+        <>
+          <circle cx="8.700" cy="12.600" r="1.400" fill="currentColor" stroke="none" />
+          <circle cx="15.300" cy="12.600" r="1.400" fill="currentColor" stroke="none" />
+        </>
+      ) : (
+        <>
+          <circle cx="8.600" cy="12.600" r="2.400" />
+          <circle cx="15.400" cy="12.600" r="2.400" />
+          <circle cx="8.600" cy="12.600" r="0.900" fill="currentColor" stroke="none" />
+          <circle cx="15.400" cy="12.600" r="0.900" fill="currentColor" stroke="none" />
+          <path d="M12 13v1.800" />
+          <path d="M10.200 17.300v1.300M12 17.800v1.300M13.800 17.300v1.300" />
+        </>
+      )}
     </Glyph>
   );
 }
 
-/** Drawn bow with an arrow nocked: Start My Day. */
-export function BowGlyph(props: GlyphProps) {
+/* ----------------------------------------- Bow ----------------------------------------- */
+
+/**
+ * Recurve bow at full draw with an arrow nocked: curled limb tips, a wrapped grip, the string
+ * drawn back to the nock, and a fletched arrow pointing right. Start My Day.
+ */
+export function BowGlyph({ size = 24, ...props }: GlyphProps) {
+  const small = size <= 28;
   return (
-    <Glyph {...props}>
-      <path d="M7 2.500c7 2 11 6 11 9.500s-4 7.500-11 9.500" />
-      <path d="M7 2.500L3.500 12 7 21.500" />
-      <path d="M3.500 12H21M21 12l-3-2.200M21 12l-3 2.200" />
+    <Glyph size={size} {...props}>
+      {/* limbs with recurved tips */}
+      <path d="M8 2.500c-1.400.300-1.600 1.600-.600 2.400 6 3 9 5 9 7.100s-3 4.100-9 7.100c-1 .800-.800 2.100.600 2.400" />
+      {/* string through the nock */}
+      <path d="M8 2.500L5.500 12 8 21.500" />
+      {/* arrow */}
+      <path d="M5.500 12H22M22 12l-2.500-1.800M22 12l-2.500 1.800" />
+      {small ? null : (
+        <>
+          <path d="M7.300 12l-1.200-1.300M7.300 12l-1.200 1.300M9 12l-1.200-1.300M9 12l-1.200 1.300" />
+          {/* grip */}
+          <path d="M15.800 10.600v2.800M17 10.600v2.800" />
+        </>
+      )}
     </Glyph>
   );
 }
+
+/* -------------------------------------- Moon phases -------------------------------------- */
 
 export const MOON_PHASES = ["new", "crescent", "half", "gibbous", "full"] as const;
 export type MoonPhase = (typeof MOON_PHASES)[number];
 
-/** Share of the disc that is lit, and where the terminator sits, per phase. */
-const TERMINATOR: Record<Exclude<MoonPhase, "new" | "full">, string> = {
-  // lit limb on the right; the terminator is an ellipse arc
-  crescent: "M12 3a9 9 0 0 1 0 18a5.200 9 0 0 0 0-18z",
-  half: "M12 3a9 9 0 0 1 0 18z",
-  gibbous: "M12 3a9 9 0 0 1 0 18a5.200 9 0 0 1 0-18z",
+/** The lit part, right-hand limb, per phase. The terminator is half an ellipse. */
+const LIT: Record<Exclude<MoonPhase, "new" | "full">, string> = {
+  crescent: "M12 3.500a8.500 8.500 0 0 1 0 17a4.200 8.500 0 0 0 0-17z",
+  half: "M12 3.500a8.500 8.500 0 0 1 0 17z",
+  gibbous: "M12 3.500a8.500 8.500 0 0 1 0 17a4.200 8.500 0 0 1 0-17z",
 };
 
 export interface MoonPhaseGlyphProps extends GlyphProps {
@@ -111,16 +196,25 @@ export interface MoonPhaseGlyphProps extends GlyphProps {
 }
 
 /**
- * Moon phase for the session indicator and the Start My Day stages (new → full). The lit part
- * is always `phase-lit` and the dark part `phase-shadow`, so phases read the same way round in
- * both themes; a muted outline keeps the disc visible on either ground.
+ * Moon phase for the session indicator and the Start My Day stages (new → full).
+ * The moon always sits on its own night disc (`phase-shadow`), so in both themes "more lit"
+ * means "lighter" and the five states read in the same order. A new moon is the dark disc
+ * with a thin rim; a full moon is the whole disc lit.
  */
 export function MoonPhaseGlyph({ phase, ...props }: MoonPhaseGlyphProps) {
   return (
     <Glyph {...props} stroke="none">
-      <circle cx="12" cy="12" r="9" fill={phase === "full" ? "var(--color-phase-lit)" : "var(--color-phase-shadow)"} />
-      {phase !== "new" && phase !== "full" ? <path d={TERMINATOR[phase]} fill="var(--color-phase-lit)" /> : null}
-      <circle cx="12" cy="12" r="9" fill="none" stroke="var(--color-muted-foreground)" strokeWidth={1.5} />
+      <circle cx="12" cy="12" r="11" fill="var(--color-phase-shadow)" />
+      {phase === "full" ? <circle cx="12" cy="12" r="8.500" fill="var(--color-phase-lit)" /> : null}
+      {phase !== "new" && phase !== "full" ? <path d={LIT[phase]} fill="var(--color-phase-lit)" /> : null}
+      <circle
+        cx="12"
+        cy="12"
+        r="8.500"
+        fill="none"
+        stroke="color-mix(in srgb, var(--color-phase-lit) 45%, var(--color-phase-shadow))"
+        strokeWidth={1}
+      />
     </Glyph>
   );
 }

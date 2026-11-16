@@ -24,7 +24,9 @@ import { chartTheme } from "./chart-theme";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
-const rTick = (value: number) => `${value}R`;
+const MINUS = "\u2212";
+/** Axis label in R with a true minus sign, like every other R figure. */
+const rTick = (value: number) => `${value < 0 ? MINUS : ""}${Math.abs(value)}R`;
 
 const TONE = { win: colors.win, loss: colors.loss, breakeven: colors.axis } as const;
 const TONE_CLASS = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -70,16 +72,27 @@ export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; c
   return (
     <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R per day for ${data.length} trading days`}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={[...data]} margin={chartTheme.margin} barCategoryGap={chartTheme.bar.gap * 4}>
+        <BarChart data={[...data]} margin={chartTheme.margin} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={16} />
-          <YAxis width={44} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} />
+          <YAxis
+            width={44}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={axis.tickMargin}
+            tick={tick}
+            tickFormatter={rTick}
+            allowDecimals={false}
+            domain={[(min: number) => Math.floor(Math.min(0, min)), (max: number) => Math.ceil(Math.max(0, max))]}
+          />
           <ReferenceLine y={0} stroke={colors.cursor} />
           <Tooltip content={<DailyTip />} cursor={{ fill: colors.grid }} />
           <Bar
             dataKey="r"
-            radius={chartTheme.bar.radius}
-            maxBarSize={28}
+            // rounded at the free end only; Recharts mirrors this for bars below zero
+            radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]}
+            minPointSize={3}
+            maxBarSize={40}
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}
           >
@@ -118,8 +131,12 @@ export function DrawdownChart({ data, className }: { data: readonly DrawdownPoin
   const reducedMotion = useReducedMotion();
   const deepest = Math.min(0, ...data.map((p) => p.drawdown));
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${formatR(deepest)}`}>
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="flex flex-col gap-3">
+      <p className="type-label text-muted-foreground">
+        Deepest <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? formatR(deepest) : "none"}</span>
+      </p>
+      <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${formatR(deepest)}`}>
+        <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={[...data]} margin={chartTheme.margin}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -129,10 +146,17 @@ export function DrawdownChart({ data, className }: { data: readonly DrawdownPoin
           </defs>
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
-          <YAxis width={48} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} allowDecimals={false} domain={[Math.floor(deepest), 0]} />
+          <YAxis width={48} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} allowDecimals={false} domain={[Math.floor(deepest) - 1, 0]} />
+          {deepest < 0 ? (
+            <ReferenceLine
+              y={deepest}
+              stroke={colors.cursor}
+              strokeDasharray="3 4"
+            />
+          ) : null}
           <Tooltip content={<DrawdownTip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
           <Area
-            type="linear"
+            type="stepAfter"
             dataKey="drawdown"
             stroke={colors.loss}
             strokeWidth={chartTheme.line.strokeWidth}
@@ -143,7 +167,8 @@ export function DrawdownChart({ data, className }: { data: readonly DrawdownPoin
             animationDuration={chartTheme.drawInMs}
           />
         </AreaChart>
-      </ResponsiveContainer>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -183,23 +208,51 @@ export function TradeTimeScatter({ data, className }: { data: readonly TimePoint
     result,
     points: data.filter((p) => resultOf(p.r) === result),
   }));
+  // The hour range comes from the data (whole hours, at least four wide), never from a fixed window.
+  const hours = data.map((p) => p.hour);
+  const from = hours.length ? Math.floor(Math.min(...hours)) : 0;
+  const to = Math.max(from + 4, hours.length ? Math.ceil(Math.max(...hours)) : 24);
+  const hourTicks = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R by open time for ${data.length} trades`}>
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="flex flex-col gap-3">
+      <ul className="type-label flex gap-4 text-muted-foreground">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-full bg-laurel" /> Win
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rotate-45 bg-terracotta" /> Loss
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-full ring-2 ring-muted-foreground ring-inset" /> Breakeven
+        </li>
+      </ul>
+      <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R by open time for ${data.length} trades`}>
+        <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={chartTheme.margin}>
           <CartesianGrid stroke={colors.grid} />
           <XAxis
             type="number"
             dataKey="hour"
-            domain={[7, 16]}
-            ticks={[7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}
+            domain={[from, to]}
+            ticks={hourTicks}
             tickFormatter={(h: number) => `${String(h).padStart(2, "0")}:00`}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={tick}
           />
-          <YAxis type="number" dataKey="r" width={44} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} />
+          <YAxis
+            type="number"
+            dataKey="r"
+            width={44}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={axis.tickMargin}
+            tick={tick}
+            tickFormatter={rTick}
+            allowDecimals={false}
+            padding={{ top: 12, bottom: 12 }}
+          />
           <ZAxis range={[70, 70]} />
           <ReferenceLine y={0} stroke={colors.cursor} />
           <Tooltip content={<TimeTip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
@@ -217,7 +270,8 @@ export function TradeTimeScatter({ data, className }: { data: readonly TimePoint
             />
           ))}
         </ScatterChart>
-      </ResponsiveContainer>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

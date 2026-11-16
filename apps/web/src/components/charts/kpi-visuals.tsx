@@ -51,7 +51,7 @@ export function WinGauge({ wins, breakevens, losses, unit = "trades", className 
       aria-label={`${wins} winning, ${breakevens} breakeven and ${losses} losing ${unit}`}
     >
       <svg viewBox="0 0 80 44" className="w-full" aria-hidden>
-        <path d="M6 40 A34 34 0 0 1 74 40" fill="none" stroke={COLOR.track} strokeWidth={6} strokeLinecap="round" />
+        <path d="M6 40 A34 34 0 0 1 74 40" fill="none" stroke={COLOR.track} strokeWidth={6} strokeLinecap="butt" />
         {total > 0
           ? parts.map((part) => {
               const dash = (part.value / total) * usable;
@@ -135,8 +135,8 @@ export function TwoBar({ win, loss, winLabel, lossLabel, className }: TwoBarProp
   const winShare = total > 0 ? (win / total) * 100 : 50;
 
   return (
-    <figure className={cn("flex w-32 flex-col gap-1.5", className)} aria-label={`Average win ${winLabel}, average loss ${lossLabel}`}>
-      <div className="flex h-1.5 gap-0.5" aria-hidden>
+    <figure className={cn("flex w-full max-w-36 flex-col gap-1.5", className)} aria-label={`Average win ${winLabel}, average loss ${lossLabel}`}>
+      <div className="flex h-2 gap-0.5" aria-hidden>
         <span className="rounded-full bg-laurel" style={{ width: `${winShare}%` }} />
         <span className="flex-1 rounded-full bg-terracotta" />
       </div>

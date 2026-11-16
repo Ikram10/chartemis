@@ -161,8 +161,8 @@ export function timePoints() {
 export const HEALTH_PLACEHOLDER = [
   { label: "Win %", name: "Win %", weight: "15%", value: 80 },
   { label: "Profit factor", name: "Profit factor", weight: "25%", value: 90 },
-  { label: "Avg win/loss", name: "Avg win / avg loss", weight: "20%", value: 60 },
-  { label: "Recovery", name: "Recovery factor", weight: "10%", value: 70 },
+  { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 60 },
+  { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 70 },
   { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 85 },
   { label: "Consistency", name: "Consistency", weight: "10%", value: 65 },
 ] as const;

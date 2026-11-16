@@ -128,11 +128,11 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                 <td className="h-24 p-2 text-right align-top">
                   <p className="type-micro text-muted-foreground">Week {index + 1}</p>
                   {count > 0 ? (
-                    <>
-                      <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{formatR(total)}</p>
-                      <p className="type-label text-muted-foreground tabular-nums">{plural(count, "trade")}</p>
-                    </>
+                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{formatR(total)}</p>
                   ) : null}
+                  <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
+                    {plural(count, "trade")}
+                  </p>
                 </td>
               </tr>
             );

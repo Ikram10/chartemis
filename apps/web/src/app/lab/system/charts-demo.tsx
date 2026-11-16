@@ -1,9 +1,9 @@
 import { RUBRIC_STARS } from "@chartemis/core";
 import type { ReactNode } from "react";
 import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
-import { ScoreRadar } from "@/components/charts/score-radar";
+import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
 import { DailyRBars, DrawdownChart, TradeTimeScatter } from "@/components/charts/series-charts";
-import { BowGlyph, LaurelGlyph, MeanderGlyph, MOON_PHASES, MoonPhaseGlyph, OwlGlyph } from "@/components/glyphs/glyphs";
+import { BowGlyph, LaurelGlyph, MeanderBorder, MOON_PHASES, MoonPhaseGlyph, OwlGlyph } from "@/components/glyphs/glyphs";
 import { LogoMark } from "@/components/glyphs/logo-mark";
 import { ColumnGlyph } from "@/components/states";
 import { StatWidget } from "@/components/stat-widget";
@@ -59,7 +59,7 @@ export function KpiRowDemo() {
         value={FIXTURE_SUMMARY.profitFactor}
         format="ratio"
         definition="Gross profit ÷ gross loss."
-        detail={`${formatR(gross.profit)} against ${formatR(-gross.loss)}`}
+        detail={`${formatR(gross.profit)} / ${formatR(-gross.loss)}`}
         visual={<ProfitRing grossProfit={gross.profit} grossLoss={gross.loss} />}
       />
       <StatWidget
@@ -67,6 +67,7 @@ export function KpiRowDemo() {
         value={dayWinPct}
         format="percent"
         definition="Winning days ÷ days with a trade."
+        detail={`${days.wins + days.breakevens + days.losses} days`}
         visual={<WinGauge wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
       />
       <StatWidget
@@ -97,34 +98,48 @@ export function ChartsDemo() {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Card title="Health score" note="Six axes from the Health score definition. The score itself is a Phase 5 calculation.">
-        <Placeholder>Placeholder values, not computed</Placeholder>
-        <div className="flex flex-wrap items-center gap-6">
-          <ScoreRadar title="Health score (placeholder values)" axes={HEALTH_PLACEHOLDER} />
-          <dl className="type-label grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-muted-foreground">
+        <div className="flex flex-col items-center gap-4">
+          <Placeholder>Placeholder shape, not computed</Placeholder>
+          <ScoreRadar title="Health score (placeholder values)" axes={HEALTH_PLACEHOLDER} showValues={false} />
+          <div className="flex w-full items-end justify-between gap-6">
+            <div className="flex flex-col gap-1">
+              <p className="type-label text-muted-foreground">Health score</p>
+              <p className="type-kpi text-muted-foreground" aria-label="Not computed">
+                —
+              </p>
+            </div>
+            <ScoreBar value={null} label="Health score" />
+          </div>
+          <dl className="type-label grid w-full grid-cols-3 gap-x-6 gap-y-1.5 text-muted-foreground">
             {HEALTH_PLACEHOLDER.map((axis) => (
-              <div key={axis.name} className="contents">
+              <div key={axis.name} className="flex justify-between gap-2">
                 <dt>{axis.name}</dt>
-                <dd className="text-right tabular-nums">{axis.weight}</dd>
+                <dd className="tabular-nums">weight {axis.weight}</dd>
               </div>
             ))}
           </dl>
         </div>
       </Card>
       <Card title="Discipline score" note="Pass rate of each rubric star over the 11 reviewed trades.">
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="flex flex-col items-center gap-4">
           <ScoreRadar title="Discipline score" axes={discipline} labelVoice="display" />
-          <div className="flex flex-col gap-3">
-            <p className="type-kpi">{FIXTURE_SUMMARY.disciplineScore}</p>
-            <dl className="type-label grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1.5">
-              {discipline.map((axis) => (
-                <div key={axis.name} className="contents">
-                  <dt className="font-display text-muted-foreground">{axis.label}</dt>
-                  <dd>{axis.name}</dd>
-                  <dd className="text-right tabular-nums">{axis.value}%</dd>
-                </div>
-              ))}
-            </dl>
+          <div className="flex w-full items-end justify-between gap-6">
+            <div className="flex flex-col gap-1">
+              <p className="type-label text-muted-foreground">Discipline score</p>
+              <p className="type-kpi">{FIXTURE_SUMMARY.disciplineScore}</p>
+            </div>
+            <ScoreBar value={FIXTURE_SUMMARY.disciplineScore} label="Discipline score" />
           </div>
+          <dl className="type-label grid w-full grid-cols-3 gap-x-6 gap-y-1.5">
+            {discipline.map((axis) => (
+              <div key={axis.name} className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <span className="font-display">{axis.label}</span> {axis.name}
+                </dt>
+                <dd className="tabular-nums">{axis.value}%</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </Card>
       <Card title="Net daily R" note="One bar per day with a trade.">
@@ -135,7 +150,7 @@ export function ChartsDemo() {
       </Card>
       <Card
         title="Trade time performance"
-        note="Net R by open time (UK). Circles are wins, diamonds are losses, hollow circles are breakeven. The duration scatter needs exit times, which the fixtures do not have yet."
+        note="Net R by open time (UK). The duration scatter needs exit times, which the fixtures do not have yet."
         className="xl:col-span-2"
       >
         <TradeTimeScatter data={timePoints()} />
@@ -187,11 +202,7 @@ export function GlyphsDemo() {
         <ColumnGlyph size={72} />
       </Specimen>
       <Specimen name="Meander" where="Dividers at signature moments">
-        <div className="flex text-bronze">
-          {Array.from({ length: 4 }, (_, i) => (
-            <MeanderGlyph key={i} size={28} />
-          ))}
-        </div>
+        <MeanderBorder units={6} size={28} className="text-bronze" />
       </Specimen>
     </div>
   );

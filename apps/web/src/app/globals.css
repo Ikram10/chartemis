@@ -141,6 +141,8 @@
 [data-theme="marble"] {
   /* Marble lifts cards with a soft shadow instead of a top highlight. */
   --elev-highlight: transparent;
+  /* The zero line and crosshair need more ink on a light ground. */
+  --chart-cursor: color-mix(in srgb, var(--ct-foreground) 40%, transparent);
 }
 
 @layer base {

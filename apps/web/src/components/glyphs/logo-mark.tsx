@@ -29,14 +29,15 @@ export function LogoMark({ size = 32, className, title }: { size?: number; class
           {/* the bite that makes the crescent */}
           <circle cx="37" cy="27" r="19.5" fill="black" />
           {/* a clear channel either side of the shaft */}
-          <path d="M10 54 L54 10" stroke="black" strokeWidth={shaft + 5} strokeLinecap="round" />
+          <path d="M10 54 L54 10" stroke="black" strokeWidth={shaft + 3} strokeLinecap="round" />
         </mask>
       </defs>
       <circle cx="28" cy="36" r="22" fill="currentColor" mask={`url(#${maskId})`} />
       <g fill="none" stroke="var(--color-primary)" strokeWidth={shaft} strokeLinecap="round" strokeLinejoin="round">
         <path d="M10 54 L54 10" />
         <path d="M54 10 L42 11.5 M54 10 L52.5 22" />
-        {small ? null : <path d="M10 54 L9 46.5 M10 54 L17.5 55" />}
+        {/* two pairs of vanes set back along the shaft; nothing meets at the nock */}
+        {small ? null : <path d="M15 49h-5M15 49v5M19.500 44.500h-5M19.500 44.500v5" />}
       </g>
     </svg>
   );

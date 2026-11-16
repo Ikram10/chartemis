@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { LAB_ROUTES } from "../src/lab/routes";
@@ -13,6 +13,23 @@ const THEMES = ["midnight", "marble"] as const;
 const slug = (route: string) => route.replace(/^\/lab\/?/, "").replace(/\//g, "-") || "index";
 
 mkdirSync(OUT, { recursive: true });
+
+/**
+ * Writes a capture, retrying briefly. On Windows a file that an editor, indexer or virus
+ * scanner has open can refuse a write for a moment ("UNKNOWN: unknown error, open").
+ */
+async function save(name: string, image: Buffer) {
+  const file = path.join(OUT, name);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      writeFileSync(file, image);
+      return;
+    } catch (error) {
+      if (attempt === 8) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    }
+  }
+}
 
 for (const route of LAB_ROUTES) {
   for (const theme of THEMES) {
@@ -34,13 +51,13 @@ for (const route of LAB_ROUTES) {
         .toBe(0);
 
       const name = `${slug(route.path)}__${theme}`;
-      await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+      await save(`${name}.png`, await page.screenshot({ fullPage: true }));
 
       const sections = page.locator("main > section[aria-labelledby]");
       for (let i = 0; i < (await sections.count()); i++) {
         const section = sections.nth(i);
         const id = await section.getAttribute("aria-labelledby");
-        await section.screenshot({ path: path.join(OUT, `${name}__${id}.png`) });
+        await save(`${name}__${id}.png`, await section.screenshot());
       }
 
       expect(errors).toEqual([]);
