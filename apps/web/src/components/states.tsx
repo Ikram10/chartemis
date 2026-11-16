@@ -2,11 +2,15 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** Bronze line-art column for empty states (design-direction §6). Drawn on a 24 grid, 1.5 stroke. */
-export function ColumnGlyph({ size = 72, className }: { size?: number; className?: string }) {
+/**
+ * Bronze line-art column for empty states (design-direction §6): stepped base, fluted shaft,
+ * capital and abacus. Drawn on a 96 grid for display at about 96px, with a true 1.5px stroke.
+ */
+export function ColumnGlyph({ size = 96, className }: { size?: number; className?: string }) {
+  const line = { vectorEffect: "non-scaling-stroke" } as const;
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 96 96"
       width={size}
       height={size}
       aria-hidden
@@ -15,11 +19,19 @@ export function ColumnGlyph({ size = 72, className }: { size?: number; className
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
-      vectorEffect="non-scaling-stroke"
       className={cn("text-bronze", className)}
     >
-      <path d="M5 4h14M6.5 4v2.5h11V4M4 21h16M6 21v-2h12v2" />
-      <path d="M8 6.5V19M12 6.5V19M16 6.5V19" />
+      {/* abacus and capital */}
+      <path {...line} d="M22 10h52v6H22z" />
+      <path {...line} d="M27 16c0 5 3 8 7 8h28c4 0 7-3 7-8" />
+      <path {...line} d="M32 24h32v4H32z" />
+      {/* shaft with entasis and flutes */}
+      <path {...line} d="M33 28c-1.5 16-1.5 32 0 48M63 28c1.5 16 1.5 32 0 48" />
+      <path {...line} d="M40.5 29c-.8 15-.8 31 0 46M48 29v46M55.5 29c.8 15 .8 31 0 46" />
+      {/* base and steps */}
+      <path {...line} d="M30 76h36v4H30z" />
+      <path {...line} d="M24 80h48v5H24z" />
+      <path {...line} d="M16 85h64v5H16z" />
     </svg>
   );
 }
@@ -49,27 +61,30 @@ export function EmptyState({ title, description, slogan, action, className }: Em
 }
 
 /**
- * Arrow-in-flight loader with the loading slogan (master-plan §3). The arrow glides across
- * its track; with reduced motion it rests in the middle.
+ * Arrow-in-flight loader with the loading slogan (master-plan §3, design-direction §6). The
+ * arrow glides across and leaves a fading trail; with reduced motion it rests in the middle.
+ * Bronze, not gold: loading is not an action.
  */
 export function Loader({ className }: { className?: string }) {
   return (
-    <div role="status" className={cn("flex flex-col items-center gap-4 px-6 py-10 text-center", className)}>
-      <div className="relative h-4 w-40 overflow-hidden" aria-hidden>
-        <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+    <div role="status" className={cn("flex flex-col items-center gap-5 px-6 py-10 text-center", className)}>
+      <div className="relative h-6 w-56 overflow-hidden" aria-hidden>
         <svg
-          viewBox="0 0 48 16"
-          className="arrow-flight absolute top-0 h-4 w-12 text-primary"
+          viewBox="0 0 120 24"
+          className="arrow-flight absolute top-0 left-0 h-6 w-[120px] text-bronze"
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.5}
+          strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M4 8h38M42 8l-6-4M42 8l-6 4M4 8l-3-3M4 8l-3 3M9 8l-3-3M9 8l-3 3" />
+          <path d="M34 12h78" />
+          <path d="M112 12l-10-6M112 12l-10 6" />
+          <path d="M34 12l-6-5M34 12l-6 5M42 12l-6-5M42 12l-6 5" />
+          <path d="M4 12h18" opacity="0.35" />
         </svg>
       </div>
-      <p className="type-label text-muted-foreground">Patience in the hunt. Precision in the strike.</p>
+      <p className="type-body text-muted-foreground">Patience in the hunt. Precision in the strike.</p>
       <span className="sr-only">Loading</span>
     </div>
   );
@@ -93,7 +108,7 @@ export function TableRowsSkeleton({ rows = 4 }: { rows?: number }) {
         <div key={i} className="grid h-10 grid-cols-[80px_90px_1fr_70px] items-center gap-4 border-b border-border">
           <Skeleton className="h-4 w-14" />
           <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-full max-w-40" />
           <Skeleton className="ml-auto h-4 w-12" />
         </div>
       ))}

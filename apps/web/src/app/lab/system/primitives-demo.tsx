@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,7 +26,6 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const ACCOUNTS = [
@@ -82,25 +80,11 @@ export function PrimitivesDemo() {
         <label className="type-body flex items-center gap-2">
           <Switch defaultChecked /> Include missed trades
         </label>
-        <ToggleGroup defaultValue={["r"]} aria-label="View mode" variant="outline">
-          <ToggleGroupItem value="usd" aria-label="Dollars">
-            $
-          </ToggleGroupItem>
-          <ToggleGroupItem value="pct" aria-label="Percent">
-            %
-          </ToggleGroupItem>
-          <ToggleGroupItem value="r" aria-label="R multiple">
-            R
-          </ToggleGroupItem>
-          <ToggleGroupItem value="pips" aria-label="Pips">
-            pips
-          </ToggleGroupItem>
-        </ToggleGroup>
       </Row>
       <Separator />
       <Row label="Tabs">
-        <Tabs defaultValue="stats" className="w-full max-w-md">
-          <TabsList>
+        <Tabs defaultValue="stats" className="w-full max-w-lg">
+          <TabsList className="w-full justify-start">
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>
             <TabsTrigger value="executions">Executions</TabsTrigger>
@@ -157,9 +141,7 @@ export function PrimitivesDemo() {
         </Dialog>
       </Row>
       <Separator />
-      <Row label="Badges and loading">
-        <Badge variant="secondary">slq london sweep asia</Badge>
-        <Badge variant="outline">8 - 9am</Badge>
+      <Row label="Loading">
         <Skeleton className="h-6 w-24" />
         <Skeleton className="h-6 w-40" />
       </Row>

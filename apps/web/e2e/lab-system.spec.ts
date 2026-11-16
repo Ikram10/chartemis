@@ -105,8 +105,14 @@ test("tabs, select, dialog and tooltip work from the keyboard", async ({ page })
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Undo this import?" });
   await expect(dialog).toBeVisible();
-  await page.keyboard.press("Tab");
-  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // The dialog takes focus when it opens.
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // Focus is trapped: however often Tab is pressed, it never lands on the page behind.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.querySelector("main")?.contains(document.activeElement))).toBe(false);
+  }
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();

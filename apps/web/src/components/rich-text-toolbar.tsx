@@ -73,7 +73,7 @@ export function RichTextToolbar({ className }: { className?: string }) {
                 }}
                 className={cn(
                   "inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  pressed && "bg-surface text-foreground shadow-card",
+                  pressed && "segment-active",
                 )}
               >
                 <Icon aria-hidden strokeWidth={1.5} className="size-4" />

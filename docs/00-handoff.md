@@ -63,7 +63,7 @@
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
 | 15 | Exact TradeZella layouts for screens without a screenshot (list in `design/reference/tradezella/INDEX.md`, "Not captured"). | 1C |
-| 16 | `border` token is about 1.2–1.6:1 against page, card and raised grounds in both themes; WCAG asks 3:1 for an input's boundary. Stronger border for inputs, or a filled input style? | Before form screens (1C) |
+| 16 | Control borders: the `border` token is a hairline (1.2–1.6:1), below the 3:1 a control's edge needs. Inputs, selects and checkboxes now use a derived `--control-border` (88% of `muted`, no new token). Confirm, or choose a filled input style. | 1B-ii |
 | 17 | "A+" has two meanings in the rubric (5/5 = A+ execution; the FRVP A+ modifier). Which earns the laurel in design-direction §6? | 1B-ii (laurel glyph) |
 | 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
 | 19 | A failed star and a Mistakes tag are shown in ochre, with crimson kept for rule breaks and automatic fails (one failed star is "acceptable", not a rule break). No doc assigns these colours. Confirm, and add "failed stars, mistake tags" to the ochre usage in tokens.json. | 1B-ii |
@@ -71,7 +71,11 @@
 | 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Update the JSON? | 1B-ii |
+| 25 | Ochre and gold are almost the same colour (about 1.05:1 apart), so an ochre warning can read as gold. For now ochre only appears as a tinted chip with an icon. Move the ochre token toward amber-orange? | 1B-ii |
+| 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
+| 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
+| 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
+| 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

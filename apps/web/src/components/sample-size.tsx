@@ -46,10 +46,12 @@ export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, classN
           className,
         )}
       >
-        {/* Greyed by colour, not opacity, so the text keeps its contrast. */}
-        <span className="text-muted-foreground **:text-muted-foreground">{children}</span>
+        {/* Greyed by colour, not opacity, so the text keeps its contrast; marked in words too. */}
+        <span className="text-muted-foreground underline decoration-dotted underline-offset-4 **:text-muted-foreground">
+          {children}
+        </span>
         {count}
-        <span className="sr-only">Small sample</span>
+        <span className="type-micro rounded-sm bg-raised px-1.5 text-muted-foreground">Low sample</span>
       </TooltipTrigger>
       <TooltipContent>
         Fewer than {threshold} trades. Too few to draw a conclusion.

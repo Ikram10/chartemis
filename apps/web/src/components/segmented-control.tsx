@@ -76,9 +76,9 @@ export function SegmentedControl<T extends string>({
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={cn(
-              "type-label inline-flex h-7 min-w-8 items-center justify-center rounded-sm px-2.5 outline-none transition-colors duration-(--duration-ui)",
+              "inline-flex h-7 min-w-8 items-center justify-center rounded-sm px-2.5 text-sm outline-none transition-colors duration-(--duration-ui)",
               "focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
-              selected ? "bg-surface text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
+              selected ? "segment-active" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {option.label}

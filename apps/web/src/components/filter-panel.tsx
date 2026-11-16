@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +71,7 @@ export function FilterPanel({ categories, defaultSelected = [], className }: Fil
         id="filter-options"
         role="tabpanel"
         aria-labelledby={`filter-tab-${current.id}`}
-        className="grid max-h-80 grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5"
+        className="grid max-h-72 grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5"
       >
         {current.groups.map((group) => (
           <fieldset key={group.label} className="flex flex-col gap-2">
@@ -96,6 +97,15 @@ export function FilterPanel({ categories, defaultSelected = [], className }: Fil
             })}
           </fieldset>
         ))}
+      </div>
+      <div className="col-span-2 flex h-14 items-center justify-between border-t border-border bg-surface px-3">
+        <Button variant="ghost" onClick={() => setSelected(new Set())}>
+          Reset all
+        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline">Cancel</Button>
+          <Button>Apply filters</Button>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { checkExcursion, computeR } from "@chartemis/core";
-import { CalendarDays, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { FilterPanel } from "@/components/filter-panel";
 import { AutoFailFlag, DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
@@ -48,16 +48,20 @@ export function ControlsDemo() {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Card title="Page header controls" note="Filters, date range, account and view mode sit together on every page. R is the default view.">
         <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex h-8 items-center rounded-md bg-raised">
+            <Button variant="ghost" className="rounded-r-none">
+              <SlidersHorizontal aria-hidden strokeWidth={1.5} /> 2 filters
+            </Button>
+            <Button variant="ghost" size="icon-sm" className="mr-0.5" aria-label="Clear filters">
+              <X aria-hidden strokeWidth={1.5} />
+            </Button>
+          </span>
           <Button variant="secondary">
-            <SlidersHorizontal aria-hidden strokeWidth={1.5} /> 2 filters
-          </Button>
-          <Button variant="ghost" size="icon" aria-label="Clear filters">
-            <X aria-hidden strokeWidth={1.5} />
+            <CalendarDays aria-hidden strokeWidth={1.5} /> Nov 2026 <ChevronDown aria-hidden strokeWidth={1.5} />
           </Button>
           <Button variant="secondary">
-            <CalendarDays aria-hidden strokeWidth={1.5} /> Nov 2026
+            FTMO 100k · Challenge <ChevronDown aria-hidden strokeWidth={1.5} />
           </Button>
-          <Button variant="secondary">FTMO 100k · Challenge</Button>
           <ViewModeSwitch />
         </div>
       </Card>
@@ -74,7 +78,7 @@ export function ControlsDemo() {
 export function DataDisplayDemo() {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <Card title="Trade table" note="40px rows, tabular figures, prices and symbols in mono. Hover or Tab onto a tag or star for its meaning." className="xl:col-span-3">
+      <Card title="Trade table" note="40px rows, quiet header, tabular figures. Hover or Tab onto a tag or star for its meaning." className="xl:col-span-3">
         <Table>
           <TableHeader>
             <TableRow>
@@ -95,7 +99,7 @@ export function DataDisplayDemo() {
                 <TableCell className="tabular-nums">
                   {t.day} <span className="text-muted-foreground">{t.time}</span>
                 </TableCell>
-                <TableCell className="type-price">{t.pair}</TableCell>
+                <TableCell className="font-medium">{t.pair}</TableCell>
                 <TableCell>{t.direction}</TableCell>
                 <TableCell>{t.model}</TableCell>
                 <TableCell>
@@ -140,7 +144,7 @@ export function TradeSemanticsDemo() {
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <Card title="Star rating" note="Five stars, each a pass or a fail against the trade's own model. 5/5, 3/5 and an unreviewed trade.">
+      <Card title="Star rating" note="Five stars, each a pass or a fail against the trade's own model: 5/5, 3/5, unreviewed, then the detailed 3/5.">
         <div className="flex flex-col gap-3">
           <StarRating grades={gradesFor(byDay("5 Nov"))} />
           <StarRating grades={gradesFor(byDay("3 Nov"))} />

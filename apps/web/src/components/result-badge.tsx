@@ -51,7 +51,7 @@ export function ResultBadge({ r, breakevenR, showR = true, className }: ResultBa
       data-result={result}
       className={cn("type-label inline-flex h-6 items-center gap-1.5 rounded-sm px-2 whitespace-nowrap", tone, className)}
     >
-      <Icon aria-hidden strokeWidth={1.5} className="size-3.5" />
+      <Icon aria-hidden strokeWidth={2} className="size-3.5" />
       <span>{label}</span>
       {showR ? <span className="tabular-nums">{formatR(r)}</span> : null}
     </span>

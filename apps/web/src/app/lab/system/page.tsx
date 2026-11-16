@@ -13,7 +13,7 @@ import { PrimitivesDemo } from "./primitives-demo";
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
+    <section aria-labelledby={id} className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 id={id} className="type-section-title">
           {title}
@@ -64,7 +64,7 @@ function Swatches() {
 
 const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[] = [
   { utility: "type-page-title", spec: "Cinzel 600 · 28/34 · +3%", sample: "Dashboard" },
-  { utility: "type-section-title", spec: "Cinzel 600 · 20/28 · +3%", sample: "Cumulative net R" },
+  { utility: "type-section-title", spec: "Cinzel 600 · 20/28 · +3% · lab headings", sample: "Design system" },
   { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: "+7.47R" },
   { utility: "type-card-title", spec: "Inter 600 · 15/22", sample: "Trade win %" },
   { utility: "type-body", spec: "Inter 400 · 14/22", sample: "Grade execution, not outcome." },
@@ -97,7 +97,7 @@ export default function LabSystemPage() {
       <Section
         id="slice"
         title="First slice"
-        note="Stat widget, result badge, cumulative chart and logo mark, using real fixture values. Gold appears only on the cumulative line, the primary button and focus."
+        note="Stat widget, result badge, cumulative chart and logo mark, on fixture values. The stat widgets get their gauge, ring and two-bar visuals in 1B-ii."
       >
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           <StatWidget
@@ -134,8 +134,11 @@ export default function LabSystemPage() {
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <section className="card-surface flex flex-col gap-4 p-5 xl:col-span-2">
-            <div className="flex items-baseline justify-between">
-              <h3 className="type-card-title">Cumulative net R</h3>
+            <div className="flex items-start justify-between">
+              <div className="flex flex-col gap-1">
+                <h3 className="type-label text-muted-foreground">Cumulative net R</h3>
+                <p className="type-kpi text-laurel">{formatR(FIXTURE_SUMMARY.netR)}</p>
+              </div>
               <p className="type-label text-muted-foreground">2–19 Nov 2026 · {FIXTURE_SUMMARY.trades} trades</p>
             </div>
             <CumulativeRChart data={cumulative} className="min-h-[260px] flex-1" />

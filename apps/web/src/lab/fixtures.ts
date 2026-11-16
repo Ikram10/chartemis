@@ -95,11 +95,12 @@ export const FIXTURE_SUMMARY = {
   journalingStreakDays: 13,
 } as const;
 
-/** Running total of net R after each trade, for the cumulative chart. */
+/** Running total of net R after each trade, from a zero origin, for the cumulative chart. */
 export function cumulativeR(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   let total = 0;
-  return trades.map((t) => {
+  const points = trades.map((t) => {
     total = Math.round((total + t.r) * 100) / 100;
     return { day: t.day, r: t.r, cumulative: total };
   });
+  return [{ day: "Start", r: 0, cumulative: 0 }, ...points];
 }

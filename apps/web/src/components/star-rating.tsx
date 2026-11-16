@@ -1,5 +1,5 @@
 import { RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
-import { OctagonX, ShieldAlert, Star, StarOff } from "lucide-react";
+import { OctagonX, ShieldAlert, Star } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -25,10 +25,10 @@ export interface StarRatingProps {
 
 /**
  * The five-star rubric (audit_rubric §1): each star is a pass or a fail against the trade's
- * own model, with a reason. Passed stars are laurel and filled; failed stars are crossed out
- * and labelled, so the state never depends on colour. A failed star is ochre (a warning):
- * crimson is kept for rule breaks, and one failed star is not a rule break (4/5 is
- * "acceptable"). Automatic fails are a separate flag.
+ * own model, with a reason. Passed stars are laurel and filled; failed stars are empty outlines
+ * with the word "Fail" and the n/5 count, so the state never depends on colour. Crimson is kept
+ * for rule breaks: one failed star is not a rule break (4/5 is "acceptable"). Automatic fails
+ * are a separate flag.
  */
 function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
   if (automaticFail) {
@@ -57,7 +57,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
         <span className="flex gap-0.5" aria-hidden>
           {RUBRIC_STARS.map((s) => (
-            <Star key={s.star} strokeWidth={1.5} className="size-3.5 opacity-50" />
+            <Star key={s.star} strokeWidth={1.5} className="size-3" />
           ))}
         </span>
         Not reviewed
@@ -76,17 +76,16 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
           {RUBRIC_STARS.map((s) => {
             const grade = byStar.get(s.star);
             const ok = grade?.passed ?? false;
-            const Icon = ok ? Star : StarOff;
-            return (
+                        return (
               <Tooltip key={s.star}>
                 <TooltipTrigger
                   aria-label={`Star ${s.numeral}, ${s.name}: ${ok ? "pass" : "fail"}`}
                   className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Icon
+                  <Star
                     aria-hidden
                     strokeWidth={1.5}
-                    className={cn("size-3.5", ok ? "fill-laurel text-laurel" : "text-ochre")}
+                    className={cn("size-3", ok ? "fill-laurel text-laurel" : "text-muted-foreground")}
                   />
                 </TooltipTrigger>
                 <TooltipContent>
@@ -112,20 +111,21 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
         {RUBRIC_STARS.map((s) => {
           const grade = byStar.get(s.star);
           const ok = grade?.passed ?? false;
-          const Icon = ok ? Star : StarOff;
-          return (
+                    return (
             <li key={s.star} className="grid grid-cols-[20px_28px_1fr_auto] items-start gap-x-2 border-t border-border py-2.5">
-              <Icon
+              <Star
                 aria-hidden
                 strokeWidth={1.5}
-                className={cn("mt-0.5 size-4", ok ? "fill-laurel text-laurel" : "text-ochre")}
+                className={cn("mt-0.5 size-4", ok ? "fill-laurel text-laurel" : "text-muted-foreground")}
               />
               <span className="type-label pt-0.5 text-muted-foreground">{s.numeral}</span>
               <div className="flex flex-col">
                 <span className="type-body">{s.name}</span>
                 {grade?.reason ? <span className="type-label text-muted-foreground">{grade.reason}</span> : null}
               </div>
-              <span className={cn("type-label pt-0.5", ok ? "text-laurel" : "text-ochre")}>{ok ? "Pass" : "Fail"}</span>
+              <span className={cn("type-label pt-0.5 font-semibold", ok ? "text-laurel" : "text-foreground")}>
+                {ok ? "Pass" : "Fail"}
+              </span>
             </li>
           );
         })}

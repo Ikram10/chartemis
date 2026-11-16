@@ -69,7 +69,7 @@ export function CumulativeRChart({ data, className }: { data: readonly Cumulativ
           <ReferenceLine y={0} stroke={colors.cursor} strokeDasharray="2 4" />
           <Tooltip content={<CumulativeTooltip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
           <Area
-            type="monotone"
+            type="linear"
             dataKey="cumulative"
             stroke={colors.cumulative}
             strokeWidth={chartTheme.line.strokeWidth}

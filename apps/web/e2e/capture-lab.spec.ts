@@ -23,7 +23,7 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.locator(".recharts-area-curve")).toBeVisible();
     await page.screenshot({ path: `${dir}/lab-system__${theme}.png`, fullPage: true });
-    for (const id of ["trade-semantics", "data-display", "controls", "states"]) {
+    for (const id of ["slice", "trade-semantics", "data-display", "controls", "states", "primitives"]) {
       await page.locator(`section[aria-labelledby="${id}"]`).screenshot({ path: `${dir}/lab-system__${theme}__${id}.png` });
     }
     expect(errors).toEqual([]);

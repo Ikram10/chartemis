@@ -26,6 +26,8 @@ export interface StatWidgetProps {
   readonly definition: string;
   /** Small line under the numeral, e.g. "12 trades". */
   readonly detail?: ReactNode;
+  /** Small chart at the right of the card (gauge, ring, two-bar), about 96×56. */
+  readonly visual?: ReactNode;
   /** Colours the numeral by sign. Only for values where the sign is the message (net R). */
   readonly signed?: boolean;
   readonly className?: string;
@@ -35,7 +37,16 @@ export interface StatWidgetProps {
  * One KPI: quiet label, large tabular numeral, definition tooltip.
  * The numeral counts up once on first load (600 ms), unless reduced motion is on.
  */
-export function StatWidget({ label, value, format, definition, detail, signed = false, className }: StatWidgetProps) {
+export function StatWidget({
+  label,
+  value,
+  format,
+  definition,
+  detail,
+  visual,
+  signed = false,
+  className,
+}: StatWidgetProps) {
   const numeral = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
   const formatValue = FORMATTERS[format];
@@ -72,13 +83,16 @@ export function StatWidget({ label, value, format, definition, detail, signed = 
           <TooltipContent>{definition}</TooltipContent>
         </Tooltip>
       </header>
-      {/* The settled value is in the markup; the count-up only changes what is painted. */}
-      <p className={cn("type-kpi", tone)}>
-        <span ref={numeral} aria-hidden>
-          {formatValue(value)}
-        </span>
-        <span className="sr-only">{formatValue(value)}</span>
-      </p>
+      <div className="flex items-end justify-between gap-4">
+        {/* The settled value is in the markup; the count-up only changes what is painted. */}
+        <p className={cn("type-kpi", tone)}>
+          <span ref={numeral} aria-hidden>
+            {formatValue(value)}
+          </span>
+          <span className="sr-only">{formatValue(value)}</span>
+        </p>
+        {visual ? <div className="shrink-0">{visual}</div> : null}
+      </div>
       {detail ? <p className="type-label text-muted-foreground">{detail}</p> : null}
     </section>
   );

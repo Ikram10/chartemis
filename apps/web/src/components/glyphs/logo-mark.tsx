@@ -3,12 +3,15 @@ import { cn } from "@/lib/utils";
 
 /**
  * Chartemis mark: a crescent moon pierced by a gold arrow (design-direction §6).
- * The crescent takes the text colour; the arrow is gold. Drawn on a 64 grid with strokes
- * heavy enough to stay clean at 16px.
+ * The crescent takes the text colour; the arrow is gold. A gap is cut in the crescent along
+ * the shaft, so the arrow never sits directly on the moon and stays legible in both themes.
+ * Below 48px the fletching is dropped and the strokes thicken so it stays clean at 16px.
  */
 export function LogoMark({ size = 32, className, title }: { size?: number; className?: string; title?: string }) {
   const maskId = useId();
-  const small = size <= 20;
+  const tiny = size <= 20;
+  const small = size < 48;
+  const shaft = tiny ? 5 : small ? 4 : 3;
 
   return (
     <svg
@@ -23,22 +26,17 @@ export function LogoMark({ size = 32, className, title }: { size?: number; class
       <defs>
         <mask id={maskId}>
           <rect width="64" height="64" fill="white" />
-          <circle cx="40" cy="25" r="18" fill="black" />
+          {/* the bite that makes the crescent */}
+          <circle cx="37" cy="27" r="19.5" fill="black" />
+          {/* a clear channel either side of the shaft */}
+          <path d="M10 54 L54 10" stroke="black" strokeWidth={shaft + 5} strokeLinecap="round" />
         </mask>
       </defs>
-      {/* crescent */}
-      <circle cx="29" cy="35" r="21" fill="currentColor" mask={`url(#${maskId})`} />
-      {/* arrow: shaft, head, and fletching (dropped at small sizes) */}
-      <g
-        fill="none"
-        stroke="var(--color-primary)"
-        strokeWidth={small ? 5 : 3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 52 L53 11" />
-        <path d="M53 11 L41.5 12.5 M53 11 L51.5 22.5" />
-        {small ? null : <path d="M12 52 L11 44 M12 52 L20 53 M18 46 L17 39 M18 46 L25 47" />}
+      <circle cx="28" cy="36" r="22" fill="currentColor" mask={`url(#${maskId})`} />
+      <g fill="none" stroke="var(--color-primary)" strokeWidth={shaft} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 54 L54 10" />
+        <path d="M54 10 L42 11.5 M54 10 L52.5 22" />
+        {small ? null : <path d="M10 54 L9 46.5 M10 54 L17.5 55" />}
       </g>
     </svg>
   );
