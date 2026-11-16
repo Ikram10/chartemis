@@ -25,9 +25,9 @@ Derived (check your maths against these): 12 trades · net +7.47R = +$7,470 · 7
 16 Nov trade detail: entry 1.08310, SL 1.08210, TP 1.08510, 10.00 lots. DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
-Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account.
-12 Oct 2026, EUR/USD long, setup tag `frankfurt sweep reversal`, strategy logged as "Session Liquidity Model", 5★ review, 16 lots, £160 per pip, entry 09:17:05 at 1.12016, exit 09:30:44 at 1.12086 (7.0 pips), commission £80, swap £0, gross £1,120, net £1,040.
-Review levels: stop 1.11979 (3.7 pips, about £592 risk), take profit 1.12090. Expected: gross ≈ 1.89R, net ≈ 1.76R, commission ≈ 0.14R.
-TradeZella's own fields for this trade are wrong and must be flagged, not copied: stop field = 1.12016 (equals entry, so R shows blank), target field = 1.12118, MFE = 1.1195 (below the exit), Running P&L starting near −£1,000.
+Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
+12 Oct 2026, EUR/USD long, setup tag `frankfurt sweep reversal`, strategy logged as "Session Liquidity Model", 5★ review, 16 lots, $160 per pip, entry 09:17:05 at 1.12016, exit 09:30:44 at 1.12086 (7.0 pips), commission $80, swap $0, gross $1,120, net $1,040.
+Review levels: stop 1.11979 (3.7 pips, about $592 risk), take profit 1.12090. Expected: gross ≈ 1.89R, net ≈ 1.76R, commission ≈ 0.14R.
+TradeZella's own fields for this trade are wrong and must be flagged, not copied: stop field = 1.12016 (equals entry, so R shows blank), target field = 1.12118, MFE = 1.1195 (below the exit), Running P&L starting near −$1,000.
 
 Open check for Ikram: in `audit_rubric.md` §4 `frankfurt sweep reversal` is listed under the Traditional SMC setups, but this trade is logged against the Session Liquidity Model (the note says "Model 2"). Confirm which model it was; a setup tag from one model on another model's trade is the `wrong trigger` mistake.

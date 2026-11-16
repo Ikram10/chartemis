@@ -68,8 +68,8 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 
 ### 2.5 Add trade and Import (seen)
 - **Add trade:** asset-type tabs (Chartemis V1: forex only, so no tabs), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds stop, target, model, setup and an optional "missed trade" toggle.
-- **Import:** timezone (Europe/London) and file currency (GBP) selectors, then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
-- Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the £80 comes from the import).
+- **Import:** timezone (Europe/London) and file currency selectors (Chartemis default: the account's currency, USD for the FTMO account), then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
+- Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the $80 comes from the import).
 
 ### 2.6 Start My Day / Today ritual (seen)
 Full-page screen with a slim icon rail and no sidebar. Two tabs:
@@ -99,7 +99,7 @@ Year heat map top; today's rules grouped Prepare / Trade / Reflect with check st
 
 ### 2.11 Settings (seen)
 Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
-- **Trading:** breakeven threshold. TradeZella uses £ or % from/to (Ikram's is £0 to £0, so a −£3 trade counts as a loss). Chartemis uses **±0.1R**, in R, so it scales with each trade's risk.
+- **Trading:** breakeven threshold. TradeZella uses $ or % from/to (Ikram's is $0 to $0, so a −$3 trade counts as a loss). Chartemis uses **±0.1R**, in R, so it scales with each trade's risk.
 - **Rules & Fees:** two tabs. *Take profit / stop loss* default rules apply **only to newly imported trades**; Chartemis adds "re-apply to selected trades". *Commissions & fees*: a rule per account and instrument (or all symbols) with Commission and Fee amounts; Chartemis adds a **per-lot mode** because TradeZella's only mode is per execution.
 - **Content → Tags:** table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears.
 - **Logs (Chartemis: Import history)**, **Notebook (templates)**, **Connections (V2: cTrader API)**.
@@ -116,12 +116,12 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop loss field equals the entry price, so Trade risk, Planned R and Realized R all show "--" | A stop must sit on the loss side of entry. Equal or wrong side is rejected. R is never blank: no stop, no R, and the trade carries a visible **No stop** flag |
 | Target field (1.12118) differs from the target in the review note (1.12090) | One source of truth for stop and target: the trade fields. The review note reads them, it does not re-type them |
 | MFE 1.1195 on a long that exited at 1.12086 (MFE below the exit) | Validate: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts). On failure show a **data-quality flag**, not a number |
-| Running P&L begins near −£1,000 one minute after entry, though the stop was about £592 away, and swings about £1,850 on a £1,120 gross move | Compute running P&L from the fills and the price feed. First point ≈ minus costs, last point = net. Add a reconciliation test |
+| Running P&L begins near −$1,000 one minute after entry, though the stop was about $592 away, and swings about $1,850 on a $1,120 gross move | Compute running P&L from the fills and the price feed. First point ≈ minus costs, last point = net. Add a reconciliation test |
 | "Adjusted cost $1,792,256" | Do not show |
 | "$" in front of forex prices | Show plain prices in mono |
-| Breakeven £0 to £0 | ±0.1R |
+| Breakeven $0 to $0 | ±0.1R |
 
-**R is after costs.** Using the note's levels (stop 3.7 pips, £160 per pip, £592 risk): gross ≈ 1.89R, net of £80 commission ≈ 1.76R. At a 3.7-pip stop, commission is about 0.14R, which is why every R figure is net.
+**R is after costs.** Using the note's levels (stop 3.7 pips, $160 per pip, $592 risk): gross ≈ 1.89R, net of $80 commission ≈ 1.76R. At a 3.7-pip stop, commission is about 0.14R, which is why every R figure is net.
 
 ## 4. Where Chartemis deliberately differs from TradeZella
 

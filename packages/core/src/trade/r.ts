@@ -19,7 +19,7 @@ const EPSILON = 1e-9;
 export interface Costs {
   /** Gross P&L in account currency, before costs. */
   readonly grossPnl: number;
-  /** Commission charged, as a positive amount (80 for "£80 commission"). A negative value throws. */
+  /** Commission charged, as a positive amount (80 for "$80 commission"). A negative value throws. */
   readonly commission: number;
   /** Swap charged, as a positive amount; a swap credit is negative. */
   readonly swap: number;

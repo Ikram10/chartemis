@@ -11,9 +11,9 @@ import { validateStop } from "./stop";
 const uk = (y: number, mo: number, d: number, h: number, mi: number) => zonedWallTimeToUtc(y, mo, d, h, mi, TZ_UK);
 
 /**
- * fixtures.md "Data-integrity fixture": 12 Oct 2026 EUR/USD long, 16 lots, £160 per pip,
- * entry 1.12016, exit 1.12086, commission £80, swap £0, gross £1,120, net £1,040.
- * Review stop 1.11979 (3.7 pips, about £592 risk).
+ * fixtures.md "Data-integrity fixture": 12 Oct 2026 EUR/USD long, 16 lots, $160 per pip,
+ * entry 1.12016, exit 1.12086, commission $80, swap $0, gross $1,120, net $1,040.
+ * Review stop 1.11979 (3.7 pips, about $592 risk).
  */
 const oct12: RInput = {
   direction: "long",
@@ -68,7 +68,7 @@ describe("validateStop (design-direction §3)", () => {
 });
 
 describe("computeR — R is after commission and swap", () => {
-  it("12 Oct trade: 3.7 pips, about £592 risk, gross ≈ 1.89R, net ≈ 1.76R, commission ≈ 0.14R", () => {
+  it("12 Oct trade: 3.7 pips, about $592 risk, gross ≈ 1.89R, net ≈ 1.76R, commission ≈ 0.14R", () => {
     const result = computeR(oct12);
     if (result.kind !== "ok") throw new Error(`expected ok, got ${result.kind}`);
     expect(result.stopPips).toBeCloseTo(3.7, 6);

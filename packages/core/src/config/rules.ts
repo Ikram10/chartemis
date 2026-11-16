@@ -8,7 +8,7 @@
  * Docs (docs/trading/): playbook.md · audit_rubric.md v3.4 · risk_management.md v4
  */
 
-export const RULES_VERSION = "2026-11-15.1";
+export const RULES_VERSION = "2026-11-16.1";
 
 export type Sourced<T> = { readonly value: T; readonly src: string };
 
@@ -36,11 +36,16 @@ export const RULES = {
     /** Max combined open risk across EUR/USD and USD/CAD, %. */
     maxCombinedOpenRiskPct: s(1, "risk_management.md §3"),
     /**
-     * Drawdown rule: cut to 0.5% after −5% from the equity peak; back to 1% once half the
-     * drawdown is recovered (the doc's example: back to −2.5% from the peak).
+     * Drawdown rule: cut to 0.5% after −5% from the equity peak; back to 1% once half of the
+     * deepest drawdown reached is recovered (deepest −5% → restore at −2.5%; deepest −8% → −4%).
      */
     drawdown: s(
-      { triggerPct: -5, reducedRiskPct: 0.5, restoreWhenRecoveredFraction: 0.5 },
+      {
+        triggerPct: -5,
+        reducedRiskPct: 0.5,
+        restoreWhenRecoveredFraction: 0.5,
+        recoveredFractionOf: "deepest-drawdown" as const,
+      },
       "risk_management.md §3",
     ),
   },
