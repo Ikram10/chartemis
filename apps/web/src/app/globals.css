@@ -226,6 +226,23 @@
   box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
 }
 
+/* Loader: an arrow gliding along its track. */
+@keyframes arrow-flight {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(160px);
+  }
+}
+@utility arrow-flight {
+  animation: arrow-flight 1.4s var(--ease-out) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transform: translateX(56px);
+  }
+}
+
 /* One switch for all motion (design-direction 5.5). */
 @media (prefers-reduced-motion: reduce) {
   *,

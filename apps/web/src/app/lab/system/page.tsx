@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES } from "@/lab/fixtures";
 import { COLOUR_TOKENS, TEXT_TOKENS, THEME_IDS, UI_TOKENS, worstContrast } from "@/lab/tokens";
 import { formatR } from "@/lib/format";
+import { ControlsDemo, DataDisplayDemo, StatesDemo, TradeSemanticsDemo } from "./components-demo";
 import { PrimitivesDemo } from "./primitives-demo";
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
@@ -85,11 +86,11 @@ export default function LabSystemPage() {
       </header>
 
       <div className="flex flex-col gap-2">
-        <p className="type-micro text-muted-foreground">Design lab · checkpoint build</p>
+        <p className="type-micro text-muted-foreground">Design lab · 1B-i</p>
         <h1 className="type-page-title">Design system</h1>
         <p className="type-body max-w-3xl text-muted-foreground">
-          Foundations, primitives and a first slice of components, on the fixture month (2–19 Nov 2026, FTMO 100k, USD).
-          The rest of the components, charts and glyphs follow after review.
+          Foundations, primitives and components, on the fixture month (2–19 Nov 2026, FTMO 100k, USD). The remaining
+          charts and glyphs follow in 1B-ii.
         </p>
       </div>
 
@@ -190,6 +191,26 @@ export default function LabSystemPage() {
             <Logo size={32} />
           </div>
         </section>
+      </Section>
+
+      <Section
+        id="trade-semantics"
+        title="Trade semantics"
+        note="How results, grades and data problems are shown. Laurel and terracotta for win and loss, crimson only for rule breaks, ochre for warnings; always with an icon or a word."
+      >
+        <TradeSemanticsDemo />
+      </Section>
+
+      <Section id="data-display" title="Data display">
+        <DataDisplayDemo />
+      </Section>
+
+      <Section id="controls" title="Controls">
+        <ControlsDemo />
+      </Section>
+
+      <Section id="states" title="States">
+        <StatesDemo />
       </Section>
 
       <Section

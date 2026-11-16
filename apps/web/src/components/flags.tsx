@@ -1,0 +1,102 @@
+import type { AutomaticFailId, ExcursionIssue, StopRejection } from "@chartemis/core";
+import { AUTOMATIC_FAILS } from "@chartemis/core";
+import { CircleAlert, OctagonX, ShieldAlert, TriangleAlert, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+type Tone = "crimson" | "ochre";
+
+const TONES: Record<Tone, string> = {
+  crimson: "text-crimson bg-[color-mix(in_srgb,var(--color-crimson)_var(--tint-strength),transparent)]",
+  ochre: "text-ochre bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)]",
+};
+
+interface FlagProps {
+  readonly tone: Tone;
+  readonly Icon: LucideIcon;
+  readonly label: string;
+  /** Why the flag is shown. Opens on hover and on keyboard focus. */
+  readonly detail?: ReactNode;
+  readonly className?: string;
+}
+
+/** A flag is never colour alone: icon + label, and the reason one focus away. */
+function Flag({ tone, Icon, label, detail, className }: FlagProps) {
+  const classes = cn(
+    "type-label inline-flex h-6 items-center gap-1.5 rounded-sm px-2 whitespace-nowrap",
+    TONES[tone],
+    className,
+  );
+  const content = (
+    <>
+      <Icon aria-hidden strokeWidth={1.5} className="size-3.5" />
+      <span>{label}</span>
+    </>
+  );
+
+  if (!detail) return <span className={classes}>{content}</span>;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger className={cn(classes, "cursor-help outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+        {content}
+      </TooltipTrigger>
+      <TooltipContent>{detail}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Crimson is reserved for rule breaks, automatic fails and limits hit. */
+export function RuleBreakBadge({ detail, className }: { detail?: ReactNode; className?: string }) {
+  return <Flag tone="crimson" Icon={ShieldAlert} label="Rule break" detail={detail} className={className} />;
+}
+
+/** Automatic fail: a separate flag beside the stars, never a star (audit_rubric §1). */
+export function AutoFailFlag({ id, className }: { id: AutomaticFailId; className?: string }) {
+  const fail = AUTOMATIC_FAILS.find((f) => f.id === id);
+  return <Flag tone="crimson" Icon={OctagonX} label="Automatic fail" detail={fail?.label} className={className} />;
+}
+
+const STOP_REASONS: Record<StopRejection, string> = {
+  "no-stop": "This trade has no stop loss, so R cannot be calculated.",
+  "stop-equals-entry": "The stop equals the entry price, so there is no risk to measure R against.",
+  "stop-on-profit-side": "The stop is on the profit side of the entry.",
+};
+
+/** Shown in place of R when there is no usable stop. R is never left blank (design-direction §3). */
+export function NoStopFlag({ reason = "no-stop", className }: { reason?: StopRejection; className?: string }) {
+  return (
+    <Flag
+      tone="ochre"
+      Icon={TriangleAlert}
+      label={reason === "no-stop" ? "No stop" : "Invalid stop"}
+      detail={STOP_REASONS[reason]}
+      className={className}
+    />
+  );
+}
+
+const EXCURSION_REASONS: Record<ExcursionIssue, string> = {
+  "mfe-worse-than-exit": "The best price recorded (MFE) is worse than the exit price.",
+  "mae-better-than-entry": "The worst price recorded (MAE) is better than the entry price.",
+};
+
+/** Shown in place of a number that failed a sanity check (design-direction §3). */
+export function DataQualityFlag({ issues, className }: { issues: readonly ExcursionIssue[]; className?: string }) {
+  return (
+    <Flag
+      tone="ochre"
+      Icon={CircleAlert}
+      label="Data quality"
+      detail={
+        <ul className="flex flex-col gap-1">
+          {issues.map((issue) => (
+            <li key={issue}>{EXCURSION_REASONS[issue]}</li>
+          ))}
+        </ul>
+      }
+      className={className}
+    />
+  );
+}

@@ -1,0 +1,111 @@
+import { RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
+import { Star, StarOff } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+export interface StarGrade {
+  readonly star: StarNumber;
+  readonly passed: boolean;
+  /** The review's reason for this star. Required for a fail in the rubric template. */
+  readonly reason?: string;
+}
+
+export interface StarRatingProps {
+  /** Five grades, or null for a trade that has not been reviewed. */
+  readonly grades: readonly StarGrade[] | null;
+  /** "compact" for tables (stars + count); "detailed" for the trade page (one row per star). */
+  readonly variant?: "compact" | "detailed";
+  /** The review carries an automatic fail, which makes it a rule break at any star count. */
+  readonly automaticFail?: boolean;
+  readonly className?: string;
+}
+
+/**
+ * The five-star rubric (audit_rubric §1): each star is a pass or a fail against the trade's
+ * own model, with a reason. Passed stars are laurel and filled; failed stars are crossed out
+ * and labelled, so the state never depends on colour. A failed star is ochre (a warning):
+ * crimson is kept for rule breaks, and one failed star is not a rule break (4/5 is
+ * "acceptable"). Automatic fails are a separate flag.
+ */
+export function StarRating({ grades, variant = "compact", automaticFail = false, className }: StarRatingProps) {
+  if (!grades) {
+    return (
+      <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
+        <span className="flex gap-0.5" aria-hidden>
+          {RUBRIC_STARS.map((s) => (
+            <Star key={s.star} strokeWidth={1.5} className="size-3.5 opacity-50" />
+          ))}
+        </span>
+        Not reviewed
+      </span>
+    );
+  }
+
+  const byStar = new Map(grades.map((g) => [g.star, g]));
+  const passed = grades.filter((g) => g.passed).length;
+  const summary = `${passed}/5`;
+
+  if (variant === "compact") {
+    return (
+      <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
+        <span className="flex gap-0.5">
+          {RUBRIC_STARS.map((s) => {
+            const grade = byStar.get(s.star);
+            const ok = grade?.passed ?? false;
+            const Icon = ok ? Star : StarOff;
+            return (
+              <Tooltip key={s.star}>
+                <TooltipTrigger
+                  aria-label={`Star ${s.numeral}, ${s.name}: ${ok ? "pass" : "fail"}`}
+                  className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Icon
+                    aria-hidden
+                    strokeWidth={1.5}
+                    className={cn("size-3.5", ok ? "fill-laurel text-laurel" : "text-ochre")}
+                  />
+                </TooltipTrigger>
+                <TooltipContent>
+                  {s.numeral} · {s.name}: {ok ? "Pass" : "Fail"}
+                  {grade?.reason ? ` — ${grade.reason}` : ""}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </span>
+        <span className="tabular-nums">{summary}</span>
+      </span>
+    );
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="type-card-title tabular-nums">{summary} stars</p>
+        <p className="type-label text-muted-foreground">{RATING_SCALE[verdictForStars(passed, automaticFail)]}</p>
+      </div>
+      <ol className="flex flex-col">
+        {RUBRIC_STARS.map((s) => {
+          const grade = byStar.get(s.star);
+          const ok = grade?.passed ?? false;
+          const Icon = ok ? Star : StarOff;
+          return (
+            <li key={s.star} className="grid grid-cols-[20px_28px_1fr_auto] items-start gap-x-2 border-t border-border py-2.5">
+              <Icon
+                aria-hidden
+                strokeWidth={1.5}
+                className={cn("mt-0.5 size-4", ok ? "fill-laurel text-laurel" : "text-ochre")}
+              />
+              <span className="type-label pt-0.5 text-muted-foreground">{s.numeral}</span>
+              <div className="flex flex-col">
+                <span className="type-body">{s.name}</span>
+                {grade?.reason ? <span className="type-label text-muted-foreground">{grade.reason}</span> : null}
+              </div>
+              <span className={cn("type-label pt-0.5", ok ? "text-laurel" : "text-ochre")}>{ok ? "Pass" : "Fail"}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
