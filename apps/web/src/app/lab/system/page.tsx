@@ -105,14 +105,14 @@ export default function LabSystemPage() {
             value={FIXTURE_SUMMARY.netR}
             format="r"
             signed
-            definition="Sum of every trade's R, after commission and swap."
+            definition="Sum of the R of every live trade, after commission and swap."
             detail={`${FIXTURE_SUMMARY.trades} trades`}
           />
           <StatWidget
             label="Trade win %"
             value={FIXTURE_SUMMARY.winRatePct}
             format="percent"
-            definition="Wins ÷ all trades. Breakeven is within ±0.1R and is not a win."
+            definition="Wins ÷ live trades. A trade inside the account's breakeven band (±0.1R by default) is not a win."
             detail={`${FIXTURE_SUMMARY.wins} W · ${FIXTURE_SUMMARY.breakevens} BE · ${FIXTURE_SUMMARY.losses} L`}
           />
           <StatWidget

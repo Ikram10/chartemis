@@ -6,6 +6,8 @@
  * "Today" = Thu 19 Nov 2026, 10:48 UK.
  */
 
+import type { AutomaticFailId } from "@chartemis/core";
+
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
 
 export interface FixtureTrade {
@@ -23,7 +25,7 @@ export interface FixtureTrade {
   /** Stars passed out of five; null when unreviewed. */
   readonly stars: number | null;
   readonly failedStars: readonly number[];
-  readonly autoFail: string | null;
+  readonly autoFail: AutomaticFailId | null;
   readonly ruleBreak: boolean;
   readonly reviewed: boolean;
 }
@@ -40,7 +42,7 @@ const trade = (
   stars: number | null,
   failedStars: readonly number[] = [],
   ruleBreak = false,
-  autoFail: string | null = null,
+  autoFail: AutomaticFailId | null = null,
 ): FixtureTrade => ({
   openedAt: `2026-11-${day.split(" ")[0]!.padStart(2, "0")}T${time}`,
   day,
@@ -67,7 +69,7 @@ export const FIXTURE_TRADES: readonly FixtureTrade[] = [
   trade("11 Nov", "14:22", "EUR/USD", "Long", "SLQ", "slq ny sweep london", "2 - 3pm", 0.02, 4, [5]),
   trade("12 Nov", "07:51", "USD/CAD", "Short", "Traditional SMC", "london sweep asia", "7 - 8am", 2.0, 4, [3]),
   trade("13 Nov", "09:05", "EUR/USD", "Short", "SMC 2.0", "smc 2.0 m5 liquidation", "9 - 10am", 1.0, 5),
-  trade("16 Nov", "12:36", "EUR/USD", "Long", "SLQ", "slq ny sweep london", "12 - 1pm", -1.0, 4, [2], true, "no DXY confirmation"),
+  trade("16 Nov", "12:36", "EUR/USD", "Long", "SLQ", "slq ny sweep london", "12 - 1pm", -1.0, 4, [2], true, "no-dxy-confirmation"),
   trade("17 Nov", "13:18", "USD/CAD", "Long", "Traditional SMC", "ny sweep london", "1 - 2pm", 2.0, 5),
   trade("18 Nov", "08:20", "EUR/USD", "Long", "SMC 2.0", "smc 2.0 m5 liquidation", "8 - 9am", -1.0, 5),
   trade("19 Nov", "08:42", "EUR/USD", "Short", "SLQ", "slq london sweep asia", "8 - 9am", 1.95, null),

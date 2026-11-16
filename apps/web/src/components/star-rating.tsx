@@ -1,5 +1,5 @@
 import { RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
-import { Star, StarOff } from "lucide-react";
+import { OctagonX, ShieldAlert, Star, StarOff } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,10 @@ export interface StarRatingProps {
   readonly grades: readonly StarGrade[] | null;
   /** "compact" for tables (stars + count); "detailed" for the trade page (one row per star). */
   readonly variant?: "compact" | "detailed";
-  /** The review carries an automatic fail, which makes it a rule break at any star count. */
+  /**
+   * The review carries an automatic fail. The star verdict is then replaced by "Automatic fail":
+   * the rubric does not say what verdict such a review gets, so none is claimed.
+   */
   readonly automaticFail?: boolean;
   readonly className?: string;
 }
@@ -27,6 +30,27 @@ export interface StarRatingProps {
  * crimson is kept for rule breaks, and one failed star is not a rule break (4/5 is
  * "acceptable"). Automatic fails are a separate flag.
  */
+function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
+  if (automaticFail) {
+    return (
+      <p className="type-label inline-flex items-center gap-1.5 text-crimson">
+        <OctagonX aria-hidden strokeWidth={1.5} className="size-3.5" />
+        Automatic fail
+      </p>
+    );
+  }
+  const verdict = verdictForStars(passed);
+  if (verdict === "rule-break") {
+    return (
+      <p className="type-label inline-flex items-center gap-1.5 text-crimson">
+        <ShieldAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+        {RATING_SCALE[verdict]}
+      </p>
+    );
+  }
+  return <p className="type-label text-muted-foreground">{RATING_SCALE[verdict]}</p>;
+}
+
 export function StarRating({ grades, variant = "compact", automaticFail = false, className }: StarRatingProps) {
   if (!grades) {
     return (
@@ -82,7 +106,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-baseline justify-between gap-4">
         <p className="type-card-title tabular-nums">{summary} stars</p>
-        <p className="type-label text-muted-foreground">{RATING_SCALE[verdictForStars(passed, automaticFail)]}</p>
+        <Verdict passed={passed} automaticFail={automaticFail} />
       </div>
       <ol className="flex flex-col">
         {RUBRIC_STARS.map((s) => {

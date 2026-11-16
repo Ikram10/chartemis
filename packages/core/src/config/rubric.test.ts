@@ -20,12 +20,6 @@ describe("rubric (audit_rubric.md §1)", () => {
     expect(RATING_SCALE["rule-break"]).toBe("Rule break, review required");
   });
 
-  it("an automatic fail is a rule break at any star count (fixtures.md, 16 Nov)", () => {
-    expect(verdictForStars(4, true)).toBe("rule-break");
-    expect(verdictForStars(5, true)).toBe("rule-break");
-    expect(verdictForStars(4, false)).toBe("acceptable");
-  });
-
   it("rejects an impossible star count", () => {
     expect(() => verdictForStars(6)).toThrow(RangeError);
     expect(() => verdictForStars(4.5)).toThrow(RangeError);

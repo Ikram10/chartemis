@@ -11,6 +11,12 @@ import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 const JOURNALED_NO_TRADE_DAYS = [4, 10];
 export const FIXTURE_TODAY = 19;
 
+/**
+ * fixtures.md gives a journaling streak of 13 trading days. 2–18 Nov is exactly 13 trading
+ * days, so every trading day before today is journaled and today (unfinished) is not yet.
+ */
+const isJournaled = (day: number) => day < FIXTURE_TODAY;
+
 const dayOfMonth = (trade: FixtureTrade) => Number(trade.day.split(" ")[0]);
 
 export function calendarDays(): Record<number, CalendarDay> {
@@ -21,7 +27,7 @@ export function calendarDays(): Record<number, CalendarDay> {
     days[day] = {
       r: Math.round(((existing?.r ?? 0) + trade.r) * 100) / 100,
       trades: (existing?.trades ?? 0) + 1,
-      journaled: true,
+      journaled: isJournaled(day),
     };
   }
   for (const day of JOURNALED_NO_TRADE_DAYS) days[day] = { journaled: true };
@@ -47,7 +53,7 @@ export function gradesFor(trade: FixtureTrade): StarGrade[] | null {
  * so the lab shows journaled days (which the doc does give) as full cells. Placeholder.
  */
 export function journalHeatMap(): HeatMapCell[] {
-  const journaled = new Set([...FIXTURE_TRADES.map(dayOfMonth), ...JOURNALED_NO_TRADE_DAYS]);
+  const journaled = new Set([...FIXTURE_TRADES.map(dayOfMonth), ...JOURNALED_NO_TRADE_DAYS].filter(isJournaled));
   return Array.from({ length: 18 }, (_, i) => {
     const day = i + 2;
     const done = journaled.has(day);
@@ -61,7 +67,10 @@ export function journalHeatMap(): HeatMapCell[] {
 
 const tagsOf = (id: string) => TAXONOMY.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
 
-/** Categories from design-direction §2.2. Options come from the taxonomy where one exists. */
+/**
+ * A subset of the filters in design-direction §2.2, enough to show the panel. Options come
+ * from the taxonomy where one exists. Not shown: the Insights category, Mood, date, version.
+ */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: "general",
@@ -69,9 +78,10 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     groups: [
       { label: "Symbol", options: ["EUR/USD", "USD/CAD"] },
       { label: "Side", options: ["Long", "Short"] },
-      { label: "Status", options: ["Reviewed", "Unreviewed"] },
+      { label: "Reviewed", options: ["Reviewed", "Unreviewed"] },
       { label: "Model", options: tagsOf("model") },
-      { label: "Flags", options: ["Rule break", "Automatic fail"] },
+      { label: "Rule break", options: ["Rule break", "No rule break"] },
+      { label: "Automatic fail", options: ["Automatic fail", "No automatic fail"] },
     ],
   },
   {

@@ -1,7 +1,11 @@
 /**
  * Five-star audit rubric: the parts that are the same for every model.
- * Copied from docs/trading/audit_rubric.md §1 (v3.4). The per-model criteria text is seeded
- * with the Core Playbook in Phase 3; nothing here adds to the doc.
+ * Star names, rating scale, automatic fails and the A+ modifier are copied from
+ * docs/trading/audit_rubric.md §1 (v3.4). The Roman numerals are a display convention from
+ * docs/design/design-direction.md §2.2 and §6. Per-model criteria are seeded in Phase 3.
+ *
+ * Not decided, so not coded: what an automatic fail does to the verdict. The rubric lists the
+ * automatic fails without a stated consequence (docs/00-handoff.md, open question 18).
  */
 
 export type StarNumber = 1 | 2 | 3 | 4 | 5;
@@ -31,13 +35,9 @@ export const RATING_SCALE: Record<RatingVerdict, string> = {
   "rule-break": "Rule break, review required",
 };
 
-/**
- * Verdict for a review. An automatic fail makes the trade a rule break whatever the star
- * count: fixtures.md, 16 Nov trade (4 stars, automatic fail, "Rule break: yes").
- */
-export function verdictForStars(passed: number, automaticFail = false): RatingVerdict {
+/** Verdict from the star count alone, per the rating scale. */
+export function verdictForStars(passed: number): RatingVerdict {
   if (!Number.isInteger(passed) || passed < 0 || passed > 5) throw new RangeError("passed stars must be 0 to 5");
-  if (automaticFail) return "rule-break";
   if (passed === 5) return "a-plus-execution";
   if (passed === 4) return "acceptable";
   return "rule-break";
@@ -47,7 +47,8 @@ export type AutomaticFailId = "no-dxy-confirmation" | "dual-sweep" | "wrong-trig
 
 /**
  * audit_rubric.md §1 "Automatic fail". A separate flag on the review, never a star
- * (CLAUDE.md non-negotiable 2). `mistakeTag` is the matching Mistakes tag in §4.
+ * (CLAUDE.md non-negotiable 2). `mistakeTag` is the Mistakes tag in §4 with the same wording;
+ * the docs do not say that an automatic fail sets the tag, so treat it as a suggestion.
  */
 export const AUTOMATIC_FAILS: readonly { id: AutomaticFailId; label: string; mistakeTag: string }[] = [
   { id: "no-dxy-confirmation", label: "No DXY confirmation before entry", mistakeTag: "no dxy confirmation" },

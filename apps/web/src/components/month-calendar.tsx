@@ -1,4 +1,5 @@
 import { NotebookPen } from "lucide-react";
+import { resultOf } from "@/components/result-badge";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,8 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                 if (day === null) return <td key={`blank-${column}`} aria-hidden />;
                 const data = days[day];
                 const r = data?.r;
-                const tone = r === undefined || r === 0 ? "" : r > 0 ? TINT.win : TINT.loss;
+                const result = r === undefined ? null : resultOf(r);
+                const tone = result === "win" ? TINT.win : result === "loss" ? TINT.loss : "";
                 return (
                   <td
                     key={day}
@@ -88,7 +90,7 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                       <p
                         className={cn(
                           "type-label mt-1 font-semibold tabular-nums",
-                          r > 0 ? "text-laurel" : r < 0 ? "text-terracotta" : "text-muted-foreground",
+                          result === "win" ? "text-laurel" : result === "loss" ? "text-terracotta" : "text-muted-foreground",
                         )}
                       >
                         {formatR(r)}
@@ -103,7 +105,11 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                     <p
                       className={cn(
                         "type-label font-semibold tabular-nums",
-                        total > 0 ? "text-laurel" : total < 0 ? "text-terracotta" : "text-muted-foreground",
+                        resultOf(total) === "win"
+                          ? "text-laurel"
+                          : resultOf(total) === "loss"
+                            ? "text-terracotta"
+                            : "text-muted-foreground",
                       )}
                     >
                       {formatR(total)}

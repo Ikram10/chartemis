@@ -64,8 +64,8 @@ export function ControlsDemo() {
       <Card title="Notes toolbar" note="Look only. The editor behind it is chosen in Phase 4.">
         <RichTextToolbar className="w-fit" />
       </Card>
-      <Card title="Filter panel" note="Category list on the left, options on the right. Options come from the tag taxonomy." className="xl:col-span-2">
-        <FilterPanel categories={FILTER_CATEGORIES} defaultSelected={["Symbol:EUR/USD", "Status:Reviewed"]} />
+      <Card title="Filter panel" note="Category list on the left, options on the right. A subset of the full filter list; tag options come from the taxonomy." className="xl:col-span-2">
+        <FilterPanel categories={FILTER_CATEGORIES} defaultSelected={["Symbol:EUR/USD", "Reviewed:Reviewed"]} />
       </Card>
     </div>
   );
@@ -113,7 +113,7 @@ export function DataDisplayDemo() {
                 <TableCell>
                   <span className="flex gap-1.5">
                     {t.ruleBreak ? <RuleBreakBadge /> : null}
-                    {t.autoFail ? <AutoFailFlag id="no-dxy-confirmation" /> : null}
+                    {t.autoFail ? <AutoFailFlag id={t.autoFail} /> : null}
                   </span>
                 </TableCell>
               </TableRow>
@@ -140,14 +140,15 @@ export function TradeSemanticsDemo() {
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <Card title="Star rating" note="Five stars, each a pass or a fail against the trade's own model. Automatic fails sit beside the stars, never as a star.">
+      <Card title="Star rating" note="Five stars, each a pass or a fail against the trade's own model. 5/5, 3/5 and an unreviewed trade.">
         <div className="flex flex-col gap-3">
           <StarRating grades={gradesFor(byDay("5 Nov"))} />
           <StarRating grades={gradesFor(byDay("3 Nov"))} />
           <StarRating grades={gradesFor(byDay("19 Nov"))} />
         </div>
+        <StarRating variant="detailed" grades={gradesFor(byDay("3 Nov"))} />
       </Card>
-      <Card title="Review detail · 16 Nov" note="4/5 with an automatic fail still reads as a rule break." className="xl:col-span-2">
+      <Card title="Review detail · 16 Nov" note="A 4/5 review that carries an automatic fail. The flags sit beside the stars and are never counted as a star." className="xl:col-span-2">
         <div className="flex flex-wrap gap-2">
           <RuleBreakBadge />
           <AutoFailFlag id="no-dxy-confirmation" />
@@ -177,7 +178,7 @@ export function TradeSemanticsDemo() {
           </dd>
         </dl>
       </Card>
-      <Card title="Tags" note="Every tag carries its playbook description as a tooltip.">
+      <Card title="Tags" note="A tag shows its playbook description as a tooltip, where the playbook gives one.">
         <div className="flex flex-wrap gap-2">
           <TagChip category="setups" value="slq london sweep asia" />
           <TagChip category="setups" value="smc 2.0 m5 liquidation" />

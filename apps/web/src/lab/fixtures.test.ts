@@ -14,6 +14,8 @@ describe("fixture month totals (fixtures.md)", () => {
     expect(FIXTURE_TRADES).toHaveLength(FIXTURE_SUMMARY.trades);
     expect(sum(FIXTURE_TRADES.map((t) => t.r))).toBe(FIXTURE_SUMMARY.netR);
     expect(cumulativeR().at(-1)?.cumulative).toBe(FIXTURE_SUMMARY.netR);
+    // $1,000 per R (fixtures.md): +7.47R = +$7,470
+    expect(Math.round(FIXTURE_SUMMARY.netR * 1000)).toBe(FIXTURE_SUMMARY.netUsd);
   });
 
   it("is 7 W / 1 BE / 4 L with breakeven at ±0.1R", () => {
@@ -28,7 +30,7 @@ describe("fixture month totals (fixtures.md)", () => {
     const wins = FIXTURE_TRADES.filter((t) => resultOf(t.r) === "win").map((t) => t.r);
     const losses = FIXTURE_TRADES.filter((t) => resultOf(t.r) === "loss").map((t) => t.r);
     expect(Math.round((wins.length / FIXTURE_TRADES.length) * 100)).toBe(FIXTURE_SUMMARY.winRatePct);
-    expect(Number((FIXTURE_SUMMARY.netR / FIXTURE_TRADES.length).toFixed(2))).toBe(FIXTURE_SUMMARY.avgR);
+    expect(Number((sum(FIXTURE_TRADES.map((t) => t.r)) / FIXTURE_TRADES.length).toFixed(2))).toBe(FIXTURE_SUMMARY.avgR);
     expect(Number((sum(wins) / wins.length).toFixed(2))).toBe(FIXTURE_SUMMARY.avgWinR);
     expect(Number((sum(losses) / losses.length).toFixed(2))).toBe(FIXTURE_SUMMARY.avgLossR);
   });
@@ -38,6 +40,8 @@ describe("fixture month totals (fixtures.md)", () => {
     expect(rOf((t) => t.model === "SLQ")).toBe(-0.03);
     expect(rOf((t) => t.model === "SMC 2.0")).toBe(0);
     expect(FIXTURE_TRADES.filter((t) => t.model === "SLQ")).toHaveLength(6);
+    expect(FIXTURE_TRADES.filter((t) => t.model === "Traditional SMC")).toHaveLength(4);
+    expect(FIXTURE_TRADES.filter((t) => t.model === "SMC 2.0")).toHaveLength(2);
   });
 
   it("weekly: 2–6 Nov +3.50R, 9–13 Nov +2.02R, 16–20 Nov +1.95R", () => {
@@ -45,6 +49,13 @@ describe("fixture month totals (fixtures.md)", () => {
     expect(rOf((t) => day(t) <= 6)).toBe(3.5);
     expect(rOf((t) => day(t) >= 9 && day(t) <= 13)).toBe(2.02);
     expect(rOf((t) => day(t) >= 16)).toBe(1.95);
+  });
+
+  it("3/5 or below is always marked a rule break; the only other one carries an automatic fail", () => {
+    for (const trade of FIXTURE_TRADES.filter((t) => t.reviewed)) {
+      if (trade.stars! <= 3) expect(trade.ruleBreak, trade.day).toBe(true);
+      if (trade.ruleBreak && trade.stars! > 3) expect(trade.autoFail, trade.day).not.toBeNull();
+    }
   });
 
   it("rule breaks: 2, costing −2.00R", () => {
@@ -83,7 +94,10 @@ describe("fixture month totals (fixtures.md)", () => {
 describe("calendar data", () => {
   it("marks trade days and the two journaled no-trade days", () => {
     const days = calendarDays();
-    expect(days[19]).toEqual({ r: 1.95, trades: 1, journaled: true });
+    expect(days[18]).toEqual({ r: -1, trades: 1, journaled: true });
+    // Today is not journaled until the day is finished: the stated streak is 13, not 14.
+    expect(days[19]).toEqual({ r: 1.95, trades: 1, journaled: false });
+    expect(Object.values(days).filter((d) => d.journaled)).toHaveLength(FIXTURE_SUMMARY.journalingStreakDays);
     expect(days[4]).toEqual({ journaled: true });
     expect(days[10]).toEqual({ journaled: true });
     expect(days[7]).toBeUndefined();

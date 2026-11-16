@@ -60,8 +60,8 @@ export function AutoFailFlag({ id, className }: { id: AutomaticFailId; className
 
 const STOP_REASONS: Record<StopRejection, string> = {
   "no-stop": "This trade has no stop loss, so R cannot be calculated.",
-  "stop-equals-entry": "The stop equals the entry price, so there is no risk to measure R against.",
-  "stop-on-profit-side": "The stop is on the profit side of the entry.",
+  "stop-equals-entry": "The stop recorded equals the entry price, so it is not a usable stop and R cannot be calculated.",
+  "stop-on-profit-side": "The stop recorded is on the profit side of the entry, so it is not a usable stop.",
 };
 
 /** Shown in place of R when there is no usable stop. R is never left blank (design-direction §3). */
@@ -70,7 +70,7 @@ export function NoStopFlag({ reason = "no-stop", className }: { reason?: StopRej
     <Flag
       tone="ochre"
       Icon={TriangleAlert}
-      label={reason === "no-stop" ? "No stop" : "Invalid stop"}
+      label="No stop"
       detail={STOP_REASONS[reason]}
       className={className}
     />

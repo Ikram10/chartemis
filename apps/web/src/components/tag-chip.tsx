@@ -19,12 +19,13 @@ const base = "type-label inline-flex h-6 items-center rounded-sm bg-raised px-2 
 
 /**
  * A tag. Wherever a tag appears, its playbook description is one hover or one Tab away
- * (design-direction §2.11). Mistake tags are outlined in crimson and labelled by category.
+ * (design-direction §2.11). Mistake tags are outlined in ochre (a warning) and labelled by
+ * category: a mistake on a 4/5 trade is not a rule break, and crimson is kept for rule breaks.
  */
 export function TagChip({ category, value, className }: TagChipProps) {
   const description = tagDescription(category, value);
   const mistake = category === "mistakes";
-  const classes = cn(base, mistake && "bg-transparent text-crimson ring-1 ring-inset ring-crimson/50", className);
+  const classes = cn(base, mistake && "bg-transparent text-ochre ring-1 ring-inset ring-ochre/50", className);
 
   if (!description) return <span className={classes}>{value}</span>;
 
