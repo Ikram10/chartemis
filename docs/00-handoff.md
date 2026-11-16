@@ -34,9 +34,15 @@
 - Vercel previews sit behind Vercel Deployment Protection and need a Vercel login.
 - Prod Supabase is untouched (no migrations, no users).
 
+## Done on 16 Nov (branch `phase-1b-i-foundations`, PR #2 on top of PR #1)
+- Phase 1B planned, approved and split into 1B-i and 1B-ii (`docs/phases/phase-1.md`).
+- 1B-i built: `/lab/system` with foundations, primitives and components in both themes; contrast, fixture and access tests; axe and keyboard e2e.
+- Token additions approved by Ikram: Midnight gradient end `#0E1430`, Marble veining 3% in bronze.
+- `design/reference/tradezella/INDEX.md` maps all 58 reference screenshots.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
-2. Merge 1A. Start **1B** (design system at `/lab/system`, `pnpm screens`). First task of 1B: sort `design/reference/tradezella/raw/` into named screens so `ui-reviewer` can compare.
+2. Ikram reviews 1B-i (PR #2) on the preview. Then **1B-ii**: remaining charts, glyphs, full system page, `pnpm screens`, ui-reviewer loop.
 3. **1C:** app shell + lab screens. Dashboard and Trade page first.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
@@ -57,7 +63,16 @@
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
-| 15 | Exact TradeZella layouts for screens without a screenshot (list in design-direction §9). | 1C |
+| 15 | Exact TradeZella layouts for screens without a screenshot (list in `design/reference/tradezella/INDEX.md`, "Not captured"). | 1C |
+| 16 | `border` token is about 1.2–1.6:1 against page, card and raised grounds in both themes; WCAG asks 3:1 for an input's boundary. Stronger border for inputs, or a filled input style? | Before form screens (1C) |
+| 17 | "A+" has two meanings in the rubric (5/5 = A+ execution; the FRVP A+ modifier). Which earns the laurel in design-direction §6? | 1B-ii (laurel glyph) |
+| 18 | An automatic fail is treated as a rule break at any star count, on the evidence of the 16 Nov fixture row. Confirm, and add a line to audit_rubric §1. | Phase 3 |
+| 19 | A failed star is shown in ochre, with crimson kept for rule breaks (one failed star is "acceptable", not a rule break). Confirm the colour. | 1B-ii |
+| 20 | Empty states call for "column + one slogan" (design-direction §6) but no slogan is assigned to them in master-plan §3. Which one, or none? | 1C |
+| 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
+| 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
+| 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
+| 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Update the JSON? | 1B-ii |
 
 ## Model use
-Claude Fable 5.2 is included in Pro until 07:59 UK, Monday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
+Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
