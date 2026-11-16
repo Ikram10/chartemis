@@ -2,7 +2,7 @@ import { deriveSession, deriveWindow, isBreakeven, TZ_UK, zonedWallTimeToUtc } f
 import { describe, expect, it } from "vitest";
 import { resultOf } from "@/components/result-badge";
 import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
-import { calendarDays, gradesFor } from "./system-data";
+import { calendarDays, dailyR, dayResults, drawdownSeries, gradesFor, grossR, timePoints } from "./system-data";
 
 /** The typed fixture month must reproduce the "Derived" line of docs/design/fixtures.md. */
 
@@ -101,5 +101,38 @@ describe("calendar data", () => {
     expect(days[4]).toEqual({ journaled: true });
     expect(days[10]).toEqual({ journaled: true });
     expect(days[7]).toBeUndefined();
+  });
+});
+
+describe("chart data", () => {
+  it("has one bar per traded day, summing to the month's net R", () => {
+    const days = dailyR();
+    expect(days).toHaveLength(12);
+    expect(sum(days.map((d) => d.r))).toBe(FIXTURE_SUMMARY.netR);
+  });
+
+  it("day results follow the trades: 7 winning, 1 breakeven, 4 losing days", () => {
+    expect(dayResults()).toEqual({ wins: 7, breakevens: 1, losses: 4 });
+  });
+
+  it("gross profit ÷ gross loss gives the stated profit factor (breakeven trade left out)", () => {
+    const { profit, loss } = grossR();
+    expect(profit).toBe(11.45);
+    expect(loss).toBe(4);
+    expect(Number((profit / loss).toFixed(2))).toBe(FIXTURE_SUMMARY.profitFactor);
+  });
+
+  it("drawdown is never above zero, is zero at each new peak, and is deepest at −1.00R", () => {
+    const series = drawdownSeries();
+    expect(series.every((p) => p.drawdown <= 0)).toBe(true);
+    expect(series.at(-1)?.drawdown).toBe(0);
+    expect(Math.min(...series.map((p) => p.drawdown))).toBe(-1);
+  });
+
+  it("every trade opens inside 07:00–16:00 UK", () => {
+    for (const point of timePoints()) {
+      expect(point.hour, point.label).toBeGreaterThanOrEqual(7);
+      expect(point.hour, point.label).toBeLessThan(16);
+    }
   });
 });

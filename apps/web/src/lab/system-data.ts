@@ -3,7 +3,8 @@ import type { FilterCategory } from "@/components/filter-panel";
 import type { HeatMapCell } from "@/components/heat-map";
 import type { CalendarDay } from "@/components/month-calendar";
 import type { StarGrade } from "@/components/star-rating";
-import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
+import { resultOf } from "@/components/result-badge";
+import { cumulativeR, FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 
 /** Fixture data reshaped for the components on /lab/system. Nothing here adds facts to fixtures.md. */
 
@@ -103,3 +104,65 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   },
   { id: "strategy", label: "Strategy", groups: [{ label: "Strategy", options: ["Core Playbook"] }] },
 ];
+
+/* ------------------------------ chart data, from the fixture rows ------------------------------ */
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Net R and trade count per day with a trade. */
+export function dailyR() {
+  const days = new Map<string, { day: string; r: number; trades: number }>();
+  for (const trade of FIXTURE_TRADES) {
+    const existing = days.get(trade.day) ?? { day: trade.day, r: 0, trades: 0 };
+    days.set(trade.day, { day: trade.day, r: round2(existing.r + trade.r), trades: existing.trades + 1 });
+  }
+  return [...days.values()];
+}
+
+/** Winning, breakeven and losing days, using the same ±0.1R band as trades. */
+export function dayResults() {
+  const results = dailyR().map((d) => resultOf(d.r));
+  return {
+    wins: results.filter((r) => r === "win").length,
+    breakevens: results.filter((r) => r === "breakeven").length,
+    losses: results.filter((r) => r === "loss").length,
+  };
+}
+
+/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md (PF 2.86). */
+export function grossR() {
+  const of = (result: "win" | "loss") =>
+    round2(FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0));
+  return { profit: of("win"), loss: of("loss") };
+}
+
+/** Distance below the running peak of cumulative net R, per point. */
+export function drawdownSeries() {
+  let peak = 0;
+  return cumulativeR().map((point) => {
+    peak = Math.max(peak, point.cumulative);
+    return { day: point.day, drawdown: round2(point.cumulative - peak) };
+  });
+}
+
+/** Each trade by open time (hours since midnight, UK) against net R. */
+export function timePoints() {
+  return FIXTURE_TRADES.map((trade) => {
+    const [hour, minute] = trade.time.split(":").map(Number) as [number, number];
+    return { label: trade.day, hour: round2(hour + minute / 60), r: trade.r };
+  });
+}
+
+/**
+ * Health score axes and weights from docs/research/feature-parity.md ("Health score").
+ * The values are PLACEHOLDERS for the lab: fixtures.md does not give them, and the formula has
+ * open edge cases (handoff questions 7, 12 and 21). Nothing here is computed.
+ */
+export const HEALTH_PLACEHOLDER = [
+  { label: "Win %", name: "Win %", weight: "15%", value: 80 },
+  { label: "Profit factor", name: "Profit factor", weight: "25%", value: 90 },
+  { label: "Avg win/loss", name: "Avg win / avg loss", weight: "20%", value: 60 },
+  { label: "Recovery", name: "Recovery factor", weight: "10%", value: 70 },
+  { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 85 },
+  { label: "Consistency", name: "Consistency", weight: "10%", value: 65 },
+] as const;
