@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { decideAccess } from "./access";
+import { checkAllowlist } from "./allowlist";
 
 export interface CurrentUser {
   readonly id: string;
@@ -19,13 +20,7 @@ export async function requireUser(pathname: string): Promise<CurrentUser> {
   const email = typeof claims?.email === "string" ? claims.email : null;
   const signedIn = Boolean(claims?.sub && email);
 
-  // RLS lets a user read only their own allowlist row, so "a row came back" means "allowed".
-  let allowlisted: boolean | undefined;
-  if (signedIn) {
-    const { data: row, error } = await supabase.from("allowlist").select("email").maybeSingle();
-    if (error) throw new Error(`Allowlist check failed: ${error.message}`);
-    allowlisted = row !== null;
-  }
+  const allowlisted = signedIn ? await checkAllowlist(supabase, email) : undefined;
 
   const decision = decideAccess({ pathname, signedIn, allowlisted });
   if (decision.action === "redirect") redirect(decision.to);

@@ -30,6 +30,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 ## Commands (create in Phase 1, keep this list current)
 - `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
 - `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
 - `pnpm screens` (capture /lab in both themes to `design/screens/`) — arrives in Phase 1B
 - `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.
 - Next.js 16 differs from older versions: read `apps/web/AGENTS.md` and the docs in `apps/web/node_modules/next/dist/docs/` before writing Next code.

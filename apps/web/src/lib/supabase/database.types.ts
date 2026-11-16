@@ -35,6 +35,7 @@ export type Database = {
     }
     Functions: {
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      normalise_email: { Args: { email: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
