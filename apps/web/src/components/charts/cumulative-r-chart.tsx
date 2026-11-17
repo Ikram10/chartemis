@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatR } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { chartTheme } from "./chart-theme";
+import { chartTheme, rAxis } from "./chart-theme";
 
 export interface CumulativePoint {
   readonly day: string;
@@ -38,6 +38,7 @@ export function CumulativeRChart({ data, className }: { data: readonly Cumulativ
   const gradientId = useId();
   const reducedMotion = useReducedMotion();
   const { colors, axis } = chartTheme;
+  const yAxis = rAxis(data.map((p) => p.cumulative));
 
   return (
     <div className={className ?? "h-[260px]"} role="img" aria-label={`Cumulative net R, ending at ${formatR(data.at(-1)?.cumulative ?? 0)}`}>
@@ -64,7 +65,9 @@ export function CumulativeRChart({ data, className }: { data: readonly Cumulativ
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={{ fill: colors.axis, fontSize: axis.fontSize }}
-            tickFormatter={(value: number) => `${value}R`}
+            tickFormatter={(value: number) => `${value < 0 ? "−" : ""}${Math.abs(value)}R`}
+            domain={yAxis.domain}
+            ticks={yAxis.ticks}
           />
           <ReferenceLine y={0} stroke={colors.cursor} strokeDasharray="2 4" />
           <Tooltip content={<CumulativeTooltip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />

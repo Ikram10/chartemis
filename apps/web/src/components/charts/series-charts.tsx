@@ -20,7 +20,7 @@ import {
 import { resultOf } from "@/components/result-badge";
 import { formatR } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { chartTheme } from "./chart-theme";
+import { chartTheme, rAxis } from "./chart-theme";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
@@ -69,6 +69,7 @@ function DailyTip({ active, payload }: TipProps<DailyPoint>) {
 /** Net R per day: laurel above zero, terracotta below, muted inside the breakeven band. */
 export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; className?: string }) {
   const reducedMotion = useReducedMotion();
+  const yAxis = rAxis(data.map((d) => d.r));
   return (
     <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R per day for ${data.length} trading days`}>
       <ResponsiveContainer width="100%" height="100%">
@@ -82,8 +83,8 @@ export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; c
             tickMargin={axis.tickMargin}
             tick={tick}
             tickFormatter={rTick}
-            allowDecimals={false}
-            domain={[(min: number) => Math.floor(Math.min(0, min)), (max: number) => Math.ceil(Math.max(0, max))]}
+            domain={yAxis.domain}
+            ticks={yAxis.ticks}
           />
           <ReferenceLine y={0} stroke={colors.cursor} />
           <Tooltip content={<DailyTip />} cursor={{ fill: colors.grid }} />
@@ -146,7 +147,7 @@ export function DrawdownChart({ data, className }: { data: readonly DrawdownPoin
           </defs>
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
-          <YAxis width={48} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} allowDecimals={false} domain={[Math.floor(deepest) - 1, 0]} />
+          <YAxis width={48} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} domain={rAxis([deepest]).domain} ticks={rAxis([deepest]).ticks} />
           {deepest < 0 ? (
             <ReferenceLine
               y={deepest}
@@ -156,7 +157,7 @@ export function DrawdownChart({ data, className }: { data: readonly DrawdownPoin
           ) : null}
           <Tooltip content={<DrawdownTip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
           <Area
-            type="stepAfter"
+            type="step"
             dataKey="drawdown"
             stroke={colors.loss}
             strokeWidth={chartTheme.line.strokeWidth}
