@@ -105,3 +105,9 @@ export function cumulativeR(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   });
   return [{ day: "Start", r: 0, cumulative: 0 }, ...points];
 }
+
+/** Net R and trade count, for one model or (without a model) the whole month. */
+export function rByModel(model?: FixtureModel, trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
+  const picked = model ? trades.filter((t) => t.model === model) : trades;
+  return { r: Math.round(picked.reduce((sum, t) => sum + t.r, 0) * 100) / 100, trades: picked.length };
+}

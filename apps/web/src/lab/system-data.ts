@@ -39,9 +39,9 @@ export function calendarDays(): Record<number, CalendarDay> {
 const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
   "16 Nov": { 2: "DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit." },
   // DRAFT reasons from fixtures.md ("Failed-star reasons"), awaiting Ikram's check.
-  "2 Nov": { 5: "Closed by hand at +1R. Option 1 is a fixed 2R target with no early exit." },
+  "2 Nov": { 5: "Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit." },
   "3 Nov": {
-    2: "Neither side of the London range was swept before entry; SLQ needs exactly one side swept.",
+    2: "NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened.",
     4: "Entered with a market order instead of a resting limit order.",
   },
   "11 Nov": { 5: "Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven." },

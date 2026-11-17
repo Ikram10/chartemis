@@ -28,7 +28,7 @@ Derived (check your maths against these): 12 trades · net +6.82R = +$6,816.41 �
 
 Sample data, not rules. How the numbers were built:
 
-- Risk is 1% = $1,000 per trade: lots = $1,000 ÷ (stop pips × pip value), rounded to 0.01. Pip value per lot is $10 for EUR/USD and $10 ÷ the entry rate for USD/CAD (risk_management.md §1). Trade risk = stop pips × lots × pip value, as `computeR` in `packages/core` does, so it is $999.64 to $1,000.11.
+- Risk is 1% = $1,000 per trade: lots = $1,000 ÷ (stop pips × pip value), rounded to 0.01. Pip value per lot is $10 for EUR/USD and $10 ÷ the entry rate for USD/CAD (risk_management.md §1). Trade risk = stop pips × lots × pip value, as `computeR` in `packages/core` does, so it is $999.64 to $1,000.11. USD/CAD gross also uses the entry-rate pip value; a real cTrader file converts at the exit rate, so these rows will not match an imported file to the cent.
 - Commission is $5 per lot round turn, the rate on the two trades already detailed above (12 Oct: $80 on 16 lots; 19 Nov: $50 on 10 lots). Swap is $0 (all intraday).
 - Every exit is a whole number of pips from entry: a stop-out fills at the stop, a breakeven stop at entry, a target or trailed stop at the level shown. Gross = pips × lots × pip value; net = gross − commission; R = net ÷ trade risk, rounded to 2 decimals.
 - Target = the model's minimum reward from the stop (2R for SLQ, 5R for Traditional SMC and SMC 2.0; risk_management.md §2).
@@ -77,8 +77,8 @@ Written by Claude Code from the audit_rubric.md §1 wording for each model and s
 
 | Day | Model | Star | Reason |
 |---|---|---|---|
-| 2 Nov | SLQ (London, Option 1) | V Management | Closed by hand at +1R. Option 1 is a fixed 2R target with no early exit. |
-| 3 Nov | SLQ (NY) | II Liquidity & DXY | Neither side of the London range was swept before entry; SLQ needs exactly one side swept. |
+| 2 Nov | SLQ (London, Option 1) | V Management | Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit. |
+| 3 Nov | SLQ (NY) | II Liquidity & DXY | NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened. |
 | 3 Nov | SLQ (NY) | IV Execution & Risk | Entered with a market order instead of a resting limit order. |
 | 11 Nov | SLQ (NY) | V Management | Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven. |
 | 12 Nov | Traditional SMC | III Trigger & Location | Entry was placed above the FVG/OB left by the M1 CHoCH leg instead of at it. |

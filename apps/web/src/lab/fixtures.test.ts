@@ -1,7 +1,7 @@
 import { deriveSession, deriveWindow, isBreakeven, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { resultOf } from "@/components/result-badge";
-import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
+import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES, rByModel } from "./fixtures";
 import { calendarDays, dailyR, dayResults, drawdownSeries, gradesFor, grossR, timePoints } from "./system-data";
 
 /** The typed fixture month must reproduce the "Derived" line of docs/design/fixtures.md. */
@@ -42,6 +42,9 @@ describe("fixture month totals (fixtures.md)", () => {
     expect(FIXTURE_TRADES.filter((t) => t.model === "SLQ")).toHaveLength(6);
     expect(FIXTURE_TRADES.filter((t) => t.model === "Traditional SMC")).toHaveLength(4);
     expect(FIXTURE_TRADES.filter((t) => t.model === "SMC 2.0")).toHaveLength(2);
+    const models = (["Traditional SMC", "SLQ", "SMC 2.0"] as const).map((m) => rByModel(m));
+    expect(sum(models.map((m) => m.r))).toBe(FIXTURE_SUMMARY.netR);
+    expect(rByModel()).toEqual({ r: FIXTURE_SUMMARY.netR, trades: FIXTURE_SUMMARY.trades });
   });
 
   it("weekly: 2–6 Nov +3.26R, 9–13 Nov +1.78R, 16–20 Nov +1.78R", () => {
