@@ -1,27 +1,88 @@
 /**
  * Design fixture month, copied from docs/design/fixtures.md. Used by every /lab screen.
  *
- * Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000,
- * risk 1% = $1,000 per R. R values are net of commission and swap, computed in fixtures.md from
- * each trade's prices, size and costs (Ikram, 17 Nov 2026).
+ * Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000.
  * "Today" = Thu 19 Nov 2026, 10:48 UK.
+ *
+ * Each trade is stored as prices and exits; size, costs and R are computed here, the same way
+ * fixtures.md describes (Ikram, 17 Nov 2026):
+ * - lots = the lesser of $1,000 and (balance before the trade × 1%), ÷ (stop pips × pip value),
+ *   rounded DOWN to 0.01 (risk_management.md §1: 1% is a maximum), so risk never exceeds 1%;
+ * - commission $5 per lot round turn, swap $0;
+ * - R = net ÷ trade risk through `computeR` in packages/core, kept unrounded. Totals add up the
+ *   unrounded R and round only for display.
  */
 
-import type { AutomaticFailId } from "@chartemis/core";
+import { computeR, pipValuePerLotUsd, type AutomaticFailId } from "@chartemis/core";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
+export type FixturePair = "EUR/USD" | "USD/CAD";
+export type ExitKind = "Stop" | "Target" | "Breakeven stop" | "Manual close" | "Partial at 5R" | "Trailed stop";
+
+const PIP = 0.0001;
+const RISK_PCT = 0.01;
+/** The fixture month risks $1,000 a trade, or less when 1% of the balance is less (Ikram, 17 Nov 2026). */
+const MAX_RISK_USD = 1_000;
+const COMMISSION_PER_LOT = 5;
+export const STARTING_BALANCE = 100_000;
+
+/** One exit fill. `atR` is the price distance from entry in stop distances (−1 = the stop, 0 = entry). */
+interface ExitInput {
+  readonly atR: number;
+  /** Share of the position closed here; the last exit takes whatever lots remain. */
+  readonly share: number;
+  readonly time: string;
+  readonly kind: ExitKind;
+}
+
+interface TradeInput {
+  readonly day: string;
+  readonly time: string;
+  readonly pair: FixturePair;
+  readonly direction: "Long" | "Short";
+  readonly model: FixtureModel;
+  readonly setup: string;
+  readonly window: string;
+  readonly entry: number;
+  readonly stop: number;
+  readonly exits: readonly ExitInput[];
+  readonly stars: number | null;
+  readonly failedStars?: readonly number[];
+  readonly ruleBreak?: boolean;
+  readonly autoFail?: AutomaticFailId | null;
+}
+
+export interface FixtureExit {
+  readonly price: number;
+  readonly lots: number;
+  readonly time: string;
+  readonly kind: ExitKind;
+}
 
 export interface FixtureTrade {
   /** Open time, UK wall clock, ISO local form. */
   readonly openedAt: string;
   readonly day: string;
   readonly time: string;
-  readonly pair: "EUR/USD" | "USD/CAD";
+  readonly closedAt: string;
+  readonly pair: FixturePair;
   readonly direction: "Long" | "Short";
   readonly model: FixtureModel;
   readonly setup: string;
   readonly window: string;
-  /** Net R, after commission and swap. */
+  readonly entry: number;
+  readonly stop: number;
+  /** The model's minimum reward: 2R for SLQ, 5R for Traditional SMC and SMC 2.0 (risk_management.md §2). */
+  readonly target: number;
+  readonly stopPips: number;
+  readonly lots: number;
+  readonly exits: readonly FixtureExit[];
+  readonly risk: number;
+  readonly gross: number;
+  readonly commission: number;
+  readonly net: number;
+  readonly balanceAfter: number;
+  /** Net R, after commission and swap. Unrounded. */
   readonly r: number;
   /** Stars passed out of five; null when unreviewed. */
   readonly stars: number | null;
@@ -31,83 +92,131 @@ export interface FixtureTrade {
   readonly reviewed: boolean;
 }
 
-const trade = (
-  day: string,
-  time: string,
-  pair: FixtureTrade["pair"],
-  direction: FixtureTrade["direction"],
-  model: FixtureModel,
-  setup: string,
-  window: string,
-  r: number,
-  stars: number | null,
-  failedStars: readonly number[] = [],
-  ruleBreak = false,
-  autoFail: AutomaticFailId | null = null,
-): FixtureTrade => ({
-  openedAt: `2026-11-${day.split(" ")[0]!.padStart(2, "0")}T${time}`,
-  day,
-  time,
-  pair,
-  direction,
-  model,
-  setup,
-  window,
-  r,
-  stars,
-  failedStars,
-  autoFail,
-  ruleBreak,
-  reviewed: stars !== null,
-});
+const cents = (n: number) => Math.round(n * 100) / 100;
+const fivePlaces = (n: number) => Math.round(n * 1e5) / 1e5;
+const floorLots = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 
-export const FIXTURE_TRADES: readonly FixtureTrade[] = [
-  trade("2 Nov", "07:22", "USD/CAD", "Short", "SLQ", "slq london sweep asia", "7 - 8am", 0.93, 4, [5]),
-  trade("3 Nov", "13:40", "EUR/USD", "Short", "SLQ", "slq ny sweep london", "1 - 2pm", -1.06, 3, [2, 4], true),
-  trade("5 Nov", "08:31", "EUR/USD", "Long", "Traditional SMC", "london sweep asia", "8 - 9am", 1.95, 5),
-  trade("6 Nov", "12:47", "USD/CAD", "Long", "Traditional SMC", "ny sweep london", "12 - 1pm", 1.44, 5),
-  trade("9 Nov", "08:14", "EUR/USD", "Short", "SLQ", "slq london sweep asia", "8 - 9am", -1.05, 5),
-  trade("11 Nov", "14:22", "EUR/USD", "Long", "SLQ", "slq ny sweep london", "2 - 3pm", -0.04, 4, [5]),
-  trade("12 Nov", "07:51", "USD/CAD", "Short", "Traditional SMC", "london sweep asia", "7 - 8am", 1.93, 4, [3]),
-  trade("13 Nov", "09:05", "EUR/USD", "Short", "SMC 2.0", "smc 2.0 m5 liquidation", "9 - 10am", 0.94, 5),
-  trade("16 Nov", "12:36", "EUR/USD", "Long", "SLQ", "slq ny sweep london", "12 - 1pm", -1.05, 4, [2], true, "no-dxy-confirmation"),
-  trade("17 Nov", "13:18", "USD/CAD", "Long", "Traditional SMC", "ny sweep london", "1 - 2pm", 1.94, 5),
-  trade("18 Nov", "08:20", "EUR/USD", "Long", "SMC 2.0", "smc 2.0 m5 liquidation", "8 - 9am", -1.06, 5),
-  trade("19 Nov", "08:42", "EUR/USD", "Short", "SLQ", "slq london sweep asia", "8 - 9am", 1.95, null),
+function build(inputs: readonly TradeInput[]): FixtureTrade[] {
+  let balance = STARTING_BALANCE;
+  return inputs.map((t) => {
+    const sign = t.direction === "Long" ? 1 : -1;
+    const distance = Math.abs(t.entry - t.stop);
+    const stopPips = Math.round(distance / PIP * 10) / 10;
+    const pipValue = pipValuePerLotUsd(t.pair === "EUR/USD" ? "EURUSD" : "USDCAD", t.pair === "USD/CAD" ? t.entry : undefined);
+    const lots = floorLots(Math.min(MAX_RISK_USD, balance * RISK_PCT) / (stopPips * pipValue));
+    const minR = t.model === "SLQ" ? 2 : 5;
+
+    let remaining = lots;
+    const exits = t.exits.map((e, i) => {
+      const last = i === t.exits.length - 1;
+      const exitLots = last ? cents(remaining) : floorLots(lots * e.share);
+      remaining = cents(remaining - exitLots);
+      return { price: fivePlaces(t.entry + sign * e.atR * distance), lots: exitLots, time: e.time, kind: e.kind };
+    });
+
+    const gross = cents(exits.reduce((sum, e) => sum + (sign * (e.price - t.entry)) / PIP * e.lots * pipValue, 0));
+    const commission = cents(lots * COMMISSION_PER_LOT);
+    const result = computeR({
+      direction: t.direction === "Long" ? "long" : "short",
+      entry: t.entry,
+      stop: t.stop,
+      lots,
+      pipSize: PIP,
+      pipValuePerLot: pipValue,
+      grossPnl: gross,
+      commission,
+      swap: 0,
+    });
+    if (result.kind !== "ok") throw new Error(`${t.day}: fixture trade has no usable stop`);
+    balance = cents(balance + result.netPnl);
+
+    return {
+      openedAt: `2026-11-${t.day.split(" ")[0]!.padStart(2, "0")}T${t.time}`,
+      day: t.day,
+      time: t.time,
+      closedAt: exits.at(-1)!.time,
+      pair: t.pair,
+      direction: t.direction,
+      model: t.model,
+      setup: t.setup,
+      window: t.window,
+      entry: t.entry,
+      stop: t.stop,
+      target: fivePlaces(t.entry + sign * minR * distance),
+      stopPips,
+      lots,
+      exits,
+      risk: cents(result.risk),
+      gross,
+      commission,
+      net: cents(result.netPnl),
+      balanceAfter: balance,
+      r: result.r,
+      stars: t.stars,
+      failedStars: t.failedStars ?? [],
+      autoFail: t.autoFail ?? null,
+      ruleBreak: t.ruleBreak ?? false,
+      reviewed: t.stars !== null,
+    };
+  });
+}
+
+const one = (atR: number, time: string, kind: ExitKind): readonly ExitInput[] => [{ atR, share: 1, time, kind }];
+/** 50% at 5R, the rest on the stop trailed behind M15 structure after the partial (playbook §6). */
+const partial = (partialTime: string, trailAtR: number, time: string): readonly ExitInput[] => [
+  { atR: 5, share: 0.5, time: partialTime, kind: "Partial at 5R" },
+  { atR: trailAtR, share: 0.5, time, kind: "Trailed stop" },
 ];
 
-/** The "Derived" line of fixtures.md, as stated there. Not computed here. */
+export const FIXTURE_TRADES: readonly FixtureTrade[] = build([
+  { day: "2 Nov", time: "07:22", pair: "USD/CAD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "7 - 8am", entry: 1.3924, stop: 1.3934, exits: one(1, "08:41", "Manual close"), stars: 4, failedStars: [5] },
+  { day: "3 Nov", time: "13:40", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq ny sweep london", window: "1 - 2pm", entry: 1.0866, stop: 1.0874, exits: one(-1, "13:52", "Stop"), stars: 3, failedStars: [2, 4], ruleBreak: true },
+  { day: "5 Nov", time: "08:31", pair: "EUR/USD", direction: "Long", model: "Traditional SMC", setup: "london sweep asia", window: "8 - 9am", entry: 1.08315, stop: 1.08215, exits: partial("10:12", 3, "11:06"), stars: 5 },
+  { day: "6 Nov", time: "12:47", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "12 - 1pm", entry: 1.3901, stop: 1.3889, exits: one(0, "14:38", "Breakeven stop"), stars: 5 },
+  { day: "9 Nov", time: "08:14", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "8 - 9am", entry: 1.0854, stop: 1.0864, exits: one(-1, "08:33", "Stop"), stars: 5 },
+  { day: "11 Nov", time: "14:22", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "2 - 3pm", entry: 1.0812, stop: 1.07995, exits: one(0, "14:58", "Breakeven stop"), stars: 4, failedStars: [5] },
+  { day: "12 Nov", time: "07:51", pair: "USD/CAD", direction: "Short", model: "Traditional SMC", setup: "london sweep asia", window: "7 - 8am", entry: 1.39385, stop: 1.39485, exits: partial("09:10", 3.5, "09:44"), stars: 5 },
+  { day: "13 Nov", time: "09:05", pair: "EUR/USD", direction: "Short", model: "SMC 2.0", setup: "smc 2.0 m5 liquidation", window: "9 - 10am", entry: 1.0847, stop: 1.0855, exits: one(0, "09:51", "Breakeven stop"), stars: 5 },
+  { day: "16 Nov", time: "12:36", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "12 - 1pm", entry: 1.0831, stop: 1.0821, exits: one(-1, "12:59", "Stop"), stars: 4, failedStars: [2], ruleBreak: true, autoFail: "no-dxy-confirmation" },
+  { day: "17 Nov", time: "13:18", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "1 - 2pm", entry: 1.3887, stop: 1.3875, exits: partial("14:40", 3, "15:21"), stars: 5 },
+  { day: "18 Nov", time: "08:20", pair: "EUR/USD", direction: "Long", model: "SMC 2.0", setup: "smc 2.0 m5 liquidation", window: "8 - 9am", entry: 1.08205, stop: 1.08125, exits: one(-1, "08:36", "Stop"), stars: 5 },
+  { day: "19 Nov", time: "08:42", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "8 - 9am", entry: 1.08425, stop: 1.08525, exits: one(2, "09:57", "Target"), stars: null },
+]);
+
+/** The "Derived" line of fixtures.md, as stated there. The tests recompute every figure from the trades. */
 export const FIXTURE_SUMMARY = {
   trades: 12,
-  netR: 6.82,
-  netUsd: 6816.41,
-  wins: 7,
-  breakevens: 1,
+  netR: 10.57,
+  netUsd: 10554.45,
+  endBalance: 110554.45,
+  wins: 5,
+  breakevens: 3,
   losses: 4,
-  winRatePct: 58,
-  profitFactor: 2.63,
-  avgR: 0.57,
-  avgWinR: 1.58,
-  avgLossR: -1.05,
+  winRatePct: 42,
+  profitFactor: 3.54,
+  avgR: 0.88,
+  avgWinR: 2.99,
+  avgLossR: -1.06,
   ruleBreaks: 2,
   ruleBreakCostR: -2.11,
-  starPassRatesPct: [100, 82, 91, 91, 82],
-  disciplineScore: 89,
+  deepestDrawdownR: -1.15,
+  starPassRatesPct: [100, 82, 100, 91, 82],
+  disciplineScore: 91,
   journalingStreakDays: 13,
 } as const;
 
-/** Running total of net R after each trade, from a zero origin, for the cumulative chart. */
+/** Running total of net R after each trade, from a zero origin, for the cumulative chart. Rounded for display only. */
 export function cumulativeR(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   let total = 0;
   const points = trades.map((t) => {
-    total = Math.round((total + t.r) * 100) / 100;
-    return { day: t.day, r: t.r, cumulative: total };
+    total += t.r;
+    return { day: t.day, r: t.r, cumulative: cents(total) };
   });
   return [{ day: "Start", r: 0, cumulative: 0 }, ...points];
 }
 
-/** Net R and trade count, for one model or (without a model) the whole month. */
+/** Net R (unrounded sum, rounded for display) and trade count, for one model or the whole month. */
 export function rByModel(model?: FixtureModel, trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   const picked = model ? trades.filter((t) => t.model === model) : trades;
-  return { r: Math.round(picked.reduce((sum, t) => sum + t.r, 0) * 100) / 100, trades: picked.length };
+  return { r: cents(picked.reduce((sum, t) => sum + t.r, 0)), trades: picked.length };
 }

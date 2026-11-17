@@ -45,10 +45,14 @@
 - 1B-ii built: KPI visuals, Health and Discipline radars, daily bars, drawdown, trade-time scatter, the remaining glyphs, the full `/lab/system` page, and `pnpm screens`.
 
 ## Decided on 17 Nov (Phase 1C, Checkpoint A)
-- Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. New Derived line in `fixtures.md` (net +6.82R = +$6,816.41, PF 2.63, Discipline 89).
-- 2 Nov becomes 4/5 (star V failed, `pre-target exit`); the SMC rows that closed below 5R are trailed-stop exits, no star failed.
-- Fixture prices, sizes, costs and tags approved. Failed-star reasons for 2, 3, 11 and 12 Nov drafted by Claude Code; Ikram to check.
-- Ochre moved toward amber: Midnight `#E3923A`, Marble `#94500C` (question 25 closed). AA on surface, background and raised in both themes; colour distance from gold about doubled.
+- Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. The month is now built in code (`apps/web/src/lab/fixtures.ts`) and `fixtures.md` is checked against it.
+- **Rounding:** statistics add up unrounded R and round only for display; win/loss/breakeven is decided on unrounded R (question 5 closed).
+- **Sizing:** lots = the lesser of $1,000 and 1% of the balance before the trade, rounded down, so risk never exceeds 1%.
+- **SMC management:** the stop is trailed only after the 5R partial; before it, breakeven after an M5 BOS. **Ikram to add this to playbook §6 and the claude.ai Trading project.** The five SMC fixture trades are redrafted to fit (DRAFT in `fixtures.md`).
+- 2 Nov is 4/5 (star V, `pre-target exit`); 12 Nov is 5/5 (`entry can be refined` is not a star III failure).
+- New Derived line: net +10.57R = +$10,554.45 · 5 W / 3 BE / 4 L · PF 3.54 · Discipline 91.
+- Fixture prices, sizes, costs and tags approved. Failed-star reasons for 2, 3 and 11 Nov drafted by Claude Code; Ikram to check.
+- Ochre: Midnight `#E3923A`, Marble `#7C4A00` (question 25 closed). Tinted ochre and crimson chips now pass AA on every ground; contrast tests cover them.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
@@ -63,7 +67,6 @@
 | 2 | 12 Oct trade: setup `frankfurt sweep reversal` (Traditional SMC) is logged against the Session Liquidity Model. Which model was it? | 1C (`/lab/trade/12-oct`) |
 | 3 | Drawdown rule, follow-ups: when does "deepest drawdown" reset (at a new equity peak?), and does a fall back to −5% after restoring cut risk again? Also: does the reworded §3 make risk_management v4.1? | Phase 2 |
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
-| 5 | Breakeven: compare the raw R or the R rounded to 2 decimals (+0.104R shows as +0.10R but counts as a win today)? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor 2.63 in fixtures.md only holds if the −0.04R breakeven trade is left out of gross loss. Confirm BE trades are excluded from PF. | Phase 5 |
 | 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |

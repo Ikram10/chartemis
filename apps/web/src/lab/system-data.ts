@@ -45,7 +45,6 @@ const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
     4: "Entered with a market order instead of a resting limit order.",
   },
   "11 Nov": { 5: "Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven." },
-  "12 Nov": { 3: "Entry was placed above the FVG/OB left by the M1 CHoCH leg instead of at it." },
 };
 
 export function gradesFor(trade: FixtureTrade): StarGrade[] | null {
@@ -137,7 +136,7 @@ export function dayResults() {
   };
 }
 
-/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md (PF 2.63). */
+/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md. */
 export function grossR() {
   const of = (result: "win" | "loss") =>
     round2(FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0));
