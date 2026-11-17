@@ -1,5 +1,6 @@
 /**
- * Design fixture month, copied from docs/design/fixtures.md. Used by every /lab screen.
+ * Design fixture month. Used by every /lab screen. The tables in docs/design/fixtures.md are
+ * generated from this file, and fixtures.test.ts checks the doc against it.
  *
  * Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000.
  * "Today" = Thu 19 Nov 2026, 10:48 UK.
@@ -14,6 +15,7 @@
  */
 
 import { computeR, pipValuePerLotUsd, type AutomaticFailId } from "@chartemis/core";
+import { roundTo } from "@/lib/format";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
 export type FixturePair = "EUR/USD" | "USD/CAD";
@@ -92,7 +94,7 @@ export interface FixtureTrade {
   readonly reviewed: boolean;
 }
 
-const cents = (n: number) => Math.round(n * 100) / 100;
+const cents = (n: number) => roundTo(n, 2);
 const fivePlaces = (n: number) => Math.round(n * 1e5) / 1e5;
 const floorLots = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 
@@ -175,7 +177,7 @@ export const FIXTURE_TRADES: readonly FixtureTrade[] = build([
   { day: "6 Nov", time: "12:47", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "12 - 1pm", entry: 1.3901, stop: 1.3889, exits: one(0, "14:38", "Breakeven stop"), stars: 5 },
   { day: "9 Nov", time: "08:14", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "8 - 9am", entry: 1.0854, stop: 1.0864, exits: one(-1, "08:33", "Stop"), stars: 5 },
   { day: "11 Nov", time: "14:22", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "2 - 3pm", entry: 1.0812, stop: 1.07995, exits: one(0, "14:58", "Breakeven stop"), stars: 4, failedStars: [5] },
-  { day: "12 Nov", time: "07:51", pair: "USD/CAD", direction: "Short", model: "Traditional SMC", setup: "london sweep asia", window: "7 - 8am", entry: 1.39385, stop: 1.39485, exits: partial("09:10", 3.5, "09:44"), stars: 5 },
+  { day: "12 Nov", time: "07:51", pair: "USD/CAD", direction: "Short", model: "Traditional SMC", setup: "london sweep asia", window: "7 - 8am", entry: 1.39385, stop: 1.39485, exits: partial("09:25", 3.5, "10:20"), stars: 5 },
   { day: "13 Nov", time: "09:05", pair: "EUR/USD", direction: "Short", model: "SMC 2.0", setup: "smc 2.0 m5 liquidation", window: "9 - 10am", entry: 1.0847, stop: 1.0855, exits: one(0, "09:51", "Breakeven stop"), stars: 5 },
   { day: "16 Nov", time: "12:36", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "12 - 1pm", entry: 1.0831, stop: 1.0821, exits: one(-1, "12:59", "Stop"), stars: 4, failedStars: [2], ruleBreak: true, autoFail: "no-dxy-confirmation" },
   { day: "17 Nov", time: "13:18", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "1 - 2pm", entry: 1.3887, stop: 1.3875, exits: partial("14:40", 3, "15:21"), stars: 5 },
@@ -205,18 +207,26 @@ export const FIXTURE_SUMMARY = {
   journalingStreakDays: 13,
 } as const;
 
-/** Running total of net R after each trade, from a zero origin, for the cumulative chart. Rounded for display only. */
+/** Running total of net R after each trade, from a zero origin, for the cumulative chart. Unrounded. */
 export function cumulativeR(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   let total = 0;
   const points = trades.map((t) => {
     total += t.r;
-    return { day: t.day, r: t.r, cumulative: cents(total) };
+    return { day: t.day, r: t.r, cumulative: total };
   });
   return [{ day: "Start", r: 0, cumulative: 0 }, ...points];
 }
 
-/** Net R (unrounded sum, rounded for display) and trade count, for one model or the whole month. */
+/** Net R (unrounded sum) and trade count, for one model or the whole month. */
 export function rByModel(model?: FixtureModel, trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
   const picked = model ? trades.filter((t) => t.model === model) : trades;
-  return { r: cents(picked.reduce((sum, t) => sum + t.r, 0)), trades: picked.length };
+  return { r: picked.reduce((sum, t) => sum + t.r, 0), trades: picked.length };
+}
+
+/** Average winning R ÷ average losing R, from unrounded R (breakevens left out). */
+export function avgWinLossRatio(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
+  const wins = trades.filter((t) => t.r > 0 && Math.abs(t.r) > 0.1 + 1e-9).map((t) => t.r);
+  const losses = trades.filter((t) => t.r < 0 && Math.abs(t.r) > 0.1 + 1e-9).map((t) => t.r);
+  const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  return avg(wins) / Math.abs(avg(losses));
 }

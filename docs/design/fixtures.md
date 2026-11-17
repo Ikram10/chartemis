@@ -27,7 +27,7 @@ Derived (check your maths against these): 12 trades · net +10.57R = +$10,554.45
 
 ## Prices, size, costs and tags (approved by Ikram, 17 Nov 2026)
 
-Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures.ts`, and its tests check this table and the Derived line.
+Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures.ts`. `fixtures.test.ts` checks every row of the table below and the R column above against the code, and recomputes the Derived line.
 
 - **Size:** lots = the lesser of $1,000 and 1% of the balance before the trade, ÷ (stop pips × pip value), rounded **down** to 0.01 (Ikram, 17 Nov 2026; risk_management.md §1, where 1% is a maximum). Risk never exceeds 1%: 5 Nov opens on $99,867.61 and risks $998.00. Pip value per lot is $10 for EUR/USD and $10 ÷ the entry rate for USD/CAD. Trade risk = stop pips × lots × pip value, as `computeR` in `packages/core` does.
 - **Costs:** $5 per lot round turn, the rate on the two trades already detailed above (12 Oct: $80 on 16 lots; 19 Nov: $50 on 10 lots). Swap $0 (all intraday).
@@ -43,7 +43,7 @@ Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures
 | 6 Nov | 12:47 | 14:38 | USD/CAD | Long | 1.39010 | 1.38890 | 12.0 | 1.39610 | 11.58 | $999.64 | 1.39010 × 11.58 (Breakeven stop, 14:38) | $57.90 | $0.00 | −$57.90 | −0.06R | $103,751.81 |
 | 9 Nov | 08:14 | 08:33 | EUR/USD | Short | 1.08540 | 1.08640 | 10.0 | 1.08340 | 10.00 | $1,000.00 | 1.08640 × 10.00 (Stop, 08:33) | $50.00 | −$1,000.00 | −$1,050.00 | −1.05R | $102,701.81 |
 | 11 Nov | 14:22 | 14:58 | EUR/USD | Long | 1.08120 | 1.07995 | 12.5 | 1.08370 | 8.00 | $1,000.00 | 1.08120 × 8.00 (Breakeven stop, 14:58) | $40.00 | $0.00 | −$40.00 | −0.04R | $102,661.81 |
-| 12 Nov | 07:51 | 09:44 | USD/CAD | Short | 1.39385 | 1.39485 | 10.0 | 1.38885 | 13.93 | $999.39 | 1.38885 × 6.96 (Partial at 5R, 09:10); 1.39035 × 6.97 (Trailed stop, 09:44) | $69.65 | +$4,246.87 | +$4,177.22 | +4.18R | $106,839.03 |
+| 12 Nov | 07:51 | 10:20 | USD/CAD | Short | 1.39385 | 1.39485 | 10.0 | 1.38885 | 13.93 | $999.39 | 1.38885 × 6.96 (Partial at 5R, 09:25); 1.39035 × 6.97 (Trailed stop, 10:20) | $69.65 | +$4,246.87 | +$4,177.22 | +4.18R | $106,839.03 |
 | 13 Nov | 09:05 | 09:51 | EUR/USD | Short | 1.08470 | 1.08550 | 8.0 | 1.08070 | 12.50 | $1,000.00 | 1.08470 × 12.50 (Breakeven stop, 09:51) | $62.50 | $0.00 | −$62.50 | −0.06R | $106,776.53 |
 | 16 Nov | 12:36 | 12:59 | EUR/USD | Long | 1.08310 | 1.08210 | 10.0 | 1.08510 | 10.00 | $1,000.00 | 1.08210 × 10.00 (Stop, 12:59) | $50.00 | −$1,000.00 | −$1,050.00 | −1.05R | $105,726.53 |
 | 17 Nov | 13:18 | 15:21 | USD/CAD | Long | 1.38870 | 1.38750 | 12.0 | 1.39470 | 11.57 | $999.78 | 1.39470 × 5.78 (Partial at 5R, 14:40); 1.39230 × 5.79 (Trailed stop, 15:21) | $57.85 | +$3,998.27 | +$3,940.42 | +3.94R | $109,666.95 |
@@ -53,7 +53,7 @@ Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures
 Starting balance $100,000.00; balance after the month $110,554.45 (+$10,554.45, matching the Derived line).
 
 **SMC exits — DRAFT, for Ikram to approve.** Ikram ruled on 17 Nov that the stop is trailed only **after** the 5R partial; before it, the stop sits at breakeven once an M5 BOS has printed (playbook §6 Breakeven). The five Traditional SMC and SMC 2.0 trades are redrafted to fit:
-- **5, 12 and 17 Nov:** 50% closed at 5R; the other 50% closed on the stop trailed behind M15 structure after the partial (+3R, +3.5R, +3R).
+- **5, 12 and 17 Nov:** 50% closed at 5R; the other 50% closed on the stop trailed behind a new M15 higher low (longs) or lower high (shorts) formed after the partial (+3R, +3.5R, +3R). The next M15 structural level was not reached first, so the 25% legs never triggered and star V passes. Partial to trailed exit: 54, 55 and 41 minutes.
 - **6 and 13 Nov:** M5 BOS after entry, stop to breakeven, stopped at entry before 5R. Breakeven trades at −0.06R.
 - **12 Nov is 5/5** (Ikram, 17 Nov): `entry can be refined` is a refinement note, not a star III failure.
 

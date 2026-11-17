@@ -1,7 +1,18 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { computeR, deriveSession, deriveWindow, isBreakeven, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { resultOf } from "@/components/result-badge";
-import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES, rByModel, STARTING_BALANCE } from "./fixtures";
+import { formatR, roundTo } from "@/lib/format";
+import {
+  avgWinLossRatio,
+  cumulativeR,
+  FIXTURE_SUMMARY,
+  FIXTURE_TRADES,
+  rByModel,
+  STARTING_BALANCE,
+  type FixtureTrade,
+} from "./fixtures";
 import { calendarDays, dailyR, dayResults, drawdownSeries, gradesFor, timePoints } from "./system-data";
 
 /**
@@ -11,7 +22,7 @@ import { calendarDays, dailyR, dayResults, drawdownSeries, gradesFor, timePoints
 
 type Trade = (typeof FIXTURE_TRADES)[number];
 const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => roundTo(n, 2);
 const rOf = (filter: (t: Trade) => boolean) => round2(total(FIXTURE_TRADES.filter(filter).map((t) => t.r)));
 const wins = () => FIXTURE_TRADES.filter((t) => resultOf(t.r) === "win").map((t) => t.r);
 const losses = () => FIXTURE_TRADES.filter((t) => resultOf(t.r) === "loss").map((t) => t.r);
@@ -68,7 +79,7 @@ describe("fixture month totals (fixtures.md)", () => {
   it("has 12 trades netting the stated R and dollars", () => {
     expect(FIXTURE_TRADES).toHaveLength(FIXTURE_SUMMARY.trades);
     expect(rOf(() => true)).toBe(FIXTURE_SUMMARY.netR);
-    expect(cumulativeR().at(-1)?.cumulative).toBe(FIXTURE_SUMMARY.netR);
+    expect(round2(cumulativeR().at(-1)!.cumulative)).toBe(FIXTURE_SUMMARY.netR);
     expect(round2(total(FIXTURE_TRADES.map((t) => t.net)))).toBe(FIXTURE_SUMMARY.netUsd);
   });
 
@@ -91,11 +102,20 @@ describe("fixture month totals (fixtures.md)", () => {
     expect(round2(total(wins()) / -total(losses()))).toBe(FIXTURE_SUMMARY.profitFactor);
   });
 
+  it("average win ÷ average loss comes from unrounded R (2.83, not 2.99 ÷ 1.06 = 2.82)", () => {
+    expect(round2(avgWinLossRatio())).toBe(2.83);
+  });
+
   it("by model: Traditional SMC +12.01R (4), SLQ −0.32R (6), SMC 2.0 −1.13R (2)", () => {
-    expect(rByModel("Traditional SMC")).toEqual({ r: 12.01, trades: 4 });
-    expect(rByModel("SLQ")).toEqual({ r: -0.32, trades: 6 });
-    expect(rByModel("SMC 2.0")).toEqual({ r: -1.13, trades: 2 });
-    expect(rByModel()).toEqual({ r: FIXTURE_SUMMARY.netR, trades: FIXTURE_SUMMARY.trades });
+    const shown = (model?: Parameters<typeof rByModel>[0]) => {
+      const { r, trades } = rByModel(model);
+      return { r: round2(r), trades };
+    };
+    expect(shown("Traditional SMC")).toEqual({ r: 12.01, trades: 4 });
+    expect(shown("SLQ")).toEqual({ r: -0.32, trades: 6 });
+    // −$62.50 − $1,062.50 on $1,000 risk = −1.125R exactly; half away from zero gives −1.13.
+    expect(shown("SMC 2.0")).toEqual({ r: -1.13, trades: 2 });
+    expect(shown()).toEqual({ r: FIXTURE_SUMMARY.netR, trades: FIXTURE_SUMMARY.trades });
   });
 
   it("weekly: 2–6 Nov +3.76R, 9–13 Nov +3.03R, 16–20 Nov +3.78R", () => {
@@ -119,11 +139,12 @@ describe("fixture month totals (fixtures.md)", () => {
   it("star pass rates and the Discipline score over the 11 reviewed trades", () => {
     const reviewed = FIXTURE_TRADES.filter((t) => t.reviewed);
     expect(reviewed).toHaveLength(11);
-    const rates = [1, 2, 3, 4, 5].map((star) =>
-      Math.round((reviewed.filter((t) => !t.failedStars.includes(star)).length / reviewed.length) * 100),
+    const rates = [1, 2, 3, 4, 5].map(
+      (star) => (reviewed.filter((t) => !t.failedStars.includes(star)).length / reviewed.length) * 100,
     );
-    expect(rates).toEqual([...FIXTURE_SUMMARY.starPassRatesPct]);
-    expect(Math.round(rates.reduce((a, b) => a + b, 0) / rates.length)).toBe(FIXTURE_SUMMARY.disciplineScore);
+    expect(rates.map((r) => roundTo(r, 0))).toEqual([...FIXTURE_SUMMARY.starPassRatesPct]);
+    // Averaged unrounded, rounded once.
+    expect(roundTo(total(rates) / rates.length, 0)).toBe(FIXTURE_SUMMARY.disciplineScore);
   });
 
   it("the Stars column equals five minus the failed stars", () => {
@@ -147,9 +168,11 @@ describe("fixture month totals (fixtures.md)", () => {
 describe("calendar data", () => {
   it("marks trade days and the two journaled no-trade days", () => {
     const days = calendarDays();
-    expect(days[18]).toEqual({ r: -1.06, trades: 1, journaled: true });
+    expect(days[18]).toMatchObject({ trades: 1, journaled: true });
+    expect(formatR(days[18]!.r!)).toBe("−1.06R");
     // Today is not journaled until the day is finished: the stated streak is 13, not 14.
-    expect(days[19]).toEqual({ r: 1.95, trades: 1, journaled: false });
+    expect(days[19]).toMatchObject({ trades: 1, journaled: false });
+    expect(formatR(days[19]!.r!)).toBe("+1.95R");
     expect(Object.values(days).filter((d) => d.journaled)).toHaveLength(FIXTURE_SUMMARY.journalingStreakDays);
     expect(days[4]).toEqual({ journaled: true });
     expect(days[10]).toEqual({ journaled: true });
@@ -176,7 +199,7 @@ describe("chart data", () => {
     const series = drawdownSeries();
     expect(series.every((p) => p.drawdown <= 0)).toBe(true);
     expect(series.at(-1)?.drawdown).toBe(0);
-    expect(Math.min(...series.map((p) => p.drawdown))).toBe(FIXTURE_SUMMARY.deepestDrawdownR);
+    expect(round2(Math.min(...series.map((p) => p.drawdown)))).toBe(FIXTURE_SUMMARY.deepestDrawdownR);
   });
 
   it("every trade opens inside 07:00–16:00 UK", () => {
@@ -184,5 +207,60 @@ describe("chart data", () => {
       expect(point.hour, point.label).toBeGreaterThanOrEqual(7);
       expect(point.hour, point.label).toBeLessThan(16);
     }
+  });
+});
+
+/** One row of the fixtures.md price table, exactly as the doc shows it. */
+const usd = (n: number, sign = true) =>
+  `${n < 0 ? "−" : sign && n > 0 ? "+" : ""}$${Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function priceRow(t: FixtureTrade): string {
+  const exits = t.exits.map((e) => `${e.price.toFixed(5)} × ${e.lots.toFixed(2)} (${e.kind}, ${e.time})`).join("; ");
+  return [
+    "",
+    t.day,
+    t.time,
+    t.closedAt,
+    t.pair,
+    t.direction,
+    t.entry.toFixed(5),
+    t.stop.toFixed(5),
+    t.stopPips.toFixed(1),
+    t.target.toFixed(5),
+    t.lots.toFixed(2),
+    usd(t.risk, false),
+    exits,
+    usd(t.commission, false),
+    usd(t.gross),
+    usd(t.net),
+    formatR(t.r),
+    usd(t.balanceAfter, false),
+    "",
+  ].join(" | ").trim();
+}
+
+describe("docs/design/fixtures.md matches the code", () => {
+  const doc = readFileSync(fileURLToPath(new URL("../../../../docs/design/fixtures.md", import.meta.url)), "utf8");
+  const lines = doc.split(/\r?\n/);
+
+  it("has the price-table row for every trade, exactly as built here", () => {
+    for (const t of FIXTURE_TRADES) expect(lines, t.day).toContain(priceRow(t));
+  });
+
+  it("shows each trade's R in the month table as computed here", () => {
+    for (const t of FIXTURE_TRADES) {
+      const row = lines.find((line) => line.startsWith(`| ${t.day} | ${t.time} | ${t.pair} |`));
+      expect(row, t.day).toContain(`| ${formatR(t.r).slice(0, -1)}`);
+    }
+  });
+});
+
+describe("display rounding", () => {
+  it("rounds half away from zero, whatever the binary noise", () => {
+    expect(roundTo(-1.125)).toBe(-1.13);
+    expect(roundTo(1.125)).toBe(1.13);
+    expect(roundTo(4.225)).toBe(4.23);
+    expect(roundTo(-1.05625)).toBe(-1.06);
+    expect(formatR(-0.004)).toBe("0.00R");
   });
 });

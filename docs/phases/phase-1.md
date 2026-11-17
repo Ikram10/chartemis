@@ -40,7 +40,7 @@ Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost a
 **Exit:** Ikram approves foundations, primitives and components on the preview in both themes.
 
 ### 1B-ii — charts, glyphs, full system page (base `phase-1b-i-foundations`)
-1. **Charts:** semicircle gauge, ring, two-bar, Health radar (six axes from feature-parity; values are placeholders until the Phase 5 formula is settled), Discipline radar (I–V), daily bars, trade-time scatter, drawdown area. The trade-duration scatter waits for exit times in the fixtures.
+1. **Charts:** semicircle gauge, ring, two-bar, Health radar (six axes from feature-parity; values are placeholders until the Phase 5 formula is settled), Discipline radar (I–V), daily bars, trade-time scatter, drawdown area. The trade-duration scatter is built with the Dashboard screen in 1C (the fixtures carry exit times since 17 Nov).
 2. **Glyphs:** laurel, meander, moon phases, column, owl, bow.
 3. **Full `/lab/system`** with every section on fixture data.
 4. **`pnpm screens`:** Playwright run (`apps/web/screens/capture.spec.ts`) that visits every route in `apps/web/src/lab/routes.ts` in both themes at 1440×900, and saves the full page and each section to `design/screens/`.

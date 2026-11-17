@@ -84,7 +84,7 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
         <tbody>
           {weeks.map((week, index) => {
             const traded = week.filter((d): d is number => d !== null && days[d]?.r !== undefined);
-            const total = Math.round(traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0) * 100) / 100;
+            const total = traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
             return (
               <tr key={index}>

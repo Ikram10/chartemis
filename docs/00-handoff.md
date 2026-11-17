@@ -68,7 +68,7 @@
 | 3 | Drawdown rule, follow-ups: when does "deepest drawdown" reset (at a new equity peak?), and does a fall back to −5% after restoring cut risk again? Also: does the reworded §3 make risk_management v4.1? | Phase 2 |
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
-| 7 | Profit factor 2.63 in fixtures.md only holds if the −0.04R breakeven trade is left out of gross loss. Confirm BE trades are excluded from PF. | Phase 5 |
+| 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 10 | Sidebar (design-direction §2.1) has no entry for Start My Day or Settings and keeps "Resources". | 1C |

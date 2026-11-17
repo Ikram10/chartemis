@@ -7,7 +7,7 @@ import { BowGlyph, LaurelGlyph, MeanderBorder, MOON_PHASES, MoonPhaseGlyph, OwlG
 import { LogoMark } from "@/components/glyphs/logo-mark";
 import { ColumnGlyph } from "@/components/states";
 import { StatWidget } from "@/components/stat-widget";
-import { FIXTURE_SUMMARY } from "@/lab/fixtures";
+import { avgWinLossRatio, FIXTURE_SUMMARY } from "@/lab/fixtures";
 import { dailyR, dayResults, drawdownSeries, grossR, HEALTH_PLACEHOLDER, timePoints } from "@/lab/system-data";
 import { formatR } from "@/lib/format";
 
@@ -58,7 +58,7 @@ export function KpiRowDemo() {
         label="Profit factor"
         value={FIXTURE_SUMMARY.profitFactor}
         format="ratio"
-        definition="Gross profit ÷ gross loss."
+        definition="Gross profit ÷ gross loss, in R after costs, from unrounded R. Breakeven trades are left out."
         detail={`${formatR(gross.profit)} / ${formatR(-gross.loss)}`}
         visual={<ProfitRing grossProfit={gross.profit} grossLoss={gross.loss} />}
       />
@@ -72,7 +72,7 @@ export function KpiRowDemo() {
       />
       <StatWidget
         label="Avg win / avg loss"
-        value={FIXTURE_SUMMARY.avgWinR / Math.abs(FIXTURE_SUMMARY.avgLossR)}
+        value={avgWinLossRatio()}
         format="ratio"
         definition="Average winning trade ÷ average losing trade, in R after costs."
         visual={
@@ -150,7 +150,7 @@ export function ChartsDemo() {
       </Card>
       <Card
         title="Trade time performance"
-        note="Net R by open time (UK). The duration scatter needs exit times, which the fixtures do not have yet."
+        note="Net R by open time (UK). The duration scatter comes with the Dashboard screen in 1C; the fixtures now carry exit times."
         className="xl:col-span-2"
       >
         <TradeTimeScatter data={timePoints()} />

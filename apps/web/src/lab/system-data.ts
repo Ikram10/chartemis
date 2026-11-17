@@ -26,7 +26,7 @@ export function calendarDays(): Record<number, CalendarDay> {
     const day = dayOfMonth(trade);
     const existing = days[day];
     days[day] = {
-      r: Math.round(((existing?.r ?? 0) + trade.r) * 100) / 100,
+      r: (existing?.r ?? 0) + trade.r,
       trades: (existing?.trades ?? 0) + 1,
       journaled: isJournaled(day),
     };
@@ -121,7 +121,7 @@ export function dailyR() {
   const days = new Map<string, { day: string; r: number; trades: number }>();
   for (const trade of FIXTURE_TRADES) {
     const existing = days.get(trade.day) ?? { day: trade.day, r: 0, trades: 0 };
-    days.set(trade.day, { day: trade.day, r: round2(existing.r + trade.r), trades: existing.trades + 1 });
+    days.set(trade.day, { day: trade.day, r: existing.r + trade.r, trades: existing.trades + 1 });
   }
   return [...days.values()];
 }
@@ -139,7 +139,7 @@ export function dayResults() {
 /** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md. */
 export function grossR() {
   const of = (result: "win" | "loss") =>
-    round2(FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0));
+    FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0);
   return { profit: of("win"), loss: of("loss") };
 }
 
@@ -148,7 +148,7 @@ export function drawdownSeries() {
   let peak = 0;
   return cumulativeR().map((point) => {
     peak = Math.max(peak, point.cumulative);
-    return { day: point.day, drawdown: round2(point.cumulative - peak) };
+    return { day: point.day, drawdown: point.cumulative - peak };
   });
 }
 
@@ -166,10 +166,10 @@ export function timePoints() {
  * open edge cases (handoff questions 7, 12 and 21). Nothing here is computed.
  */
 export const HEALTH_PLACEHOLDER = [
-  { label: "Win %", name: "Win %", weight: "15%", value: 80 },
-  { label: "Profit factor", name: "Profit factor", weight: "25%", value: 90 },
-  { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 60 },
-  { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 70 },
-  { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 85 },
-  { label: "Consistency", name: "Consistency", weight: "10%", value: 65 },
+  { label: "Win %", name: "Win %", weight: "15%", value: 50 },
+  { label: "Profit factor", name: "Profit factor", weight: "25%", value: 50 },
+  { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 50 },
+  { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 50 },
+  { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 50 },
+  { label: "Consistency", name: "Consistency", weight: "10%", value: 50 },
 ] as const;
