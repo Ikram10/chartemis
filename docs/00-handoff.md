@@ -19,7 +19,7 @@
 
 ## Decided on 15 Nov
 - `wrong trigger`, `dual sweep violation`, `no dxy confirmation` are active mistake tags (rubric wording still to be updated by Ikram).
-- Fixture-month R values stay as given.
+- Fixture-month R values stay as given (superseded on 17 Nov: recosted).
 - `reconcileRunningPnl` moves to the Phase 4 spec.
 - Breakeven is `|R| ≤ 0.1`, boundary included.
 - `allowlist` is the one table without `user_id`.
@@ -44,6 +44,12 @@
 - 1B-i reviewed by `rules-auditor` and `ui-reviewer`; findings fixed; approved by Ikram.
 - 1B-ii built: KPI visuals, Health and Discipline radars, daily bars, drawdown, trade-time scatter, the remaining glyphs, the full `/lab/system` page, and `pnpm screens`.
 
+## Decided on 17 Nov (Phase 1C, Checkpoint A)
+- Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. New Derived line in `fixtures.md` (net +6.82R = +$6,816.41, PF 2.63, Discipline 89).
+- 2 Nov becomes 4/5 (star V failed, `pre-target exit`); the SMC rows that closed below 5R are trailed-stop exits, no star failed.
+- Fixture prices, sizes, costs and tags approved. Failed-star reasons for 2, 3, 11 and 12 Nov drafted by Claude Code; Ikram to check.
+- Ochre moved toward amber: Midnight `#E3923A`, Marble `#94500C` (question 25 closed). AA on surface, background and raised in both themes; colour distance from gold about doubled.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -59,7 +65,7 @@
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 5 | Breakeven: compare the raw R or the R rounded to 2 decimals (+0.104R shows as +0.10R but counts as a win today)? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
-| 7 | Profit factor 2.86 in fixtures.md only holds if the +0.02R breakeven trade is left out of gross profit. Confirm BE trades are excluded from PF. | Phase 5 |
+| 7 | Profit factor 2.63 in fixtures.md only holds if the −0.04R breakeven trade is left out of gross loss. Confirm BE trades are excluded from PF. | Phase 5 |
 | 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
 | 9 | Fixtures lack Dashboard data: Health score, drawdown, balance curve, day win %, exit times, prices and costs for 10 of 12 trades. | Start of 1C |
 | 10 | Sidebar (design-direction §2.1) has no entry for Start My Day or Settings and keeps "Resources". | 1C |
@@ -75,7 +81,6 @@
 | 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 25 | Ochre and gold are almost the same colour (about 1.05:1 apart), so an ochre warning can read as gold. For now ochre only appears as a tinted chip with an icon. Move the ochre token toward amber-orange? | 1B-ii |
 | 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
 | 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |

@@ -198,7 +198,7 @@ export function TradeSemanticsDemo() {
           <dt>All trades</dt>
           <dd>
             <SampleSized trades={12}>
-              <RValue value={7.47} />
+              <RValue value={6.82} />
             </SampleSized>
           </dd>
           <dt>Traditional SMC</dt>

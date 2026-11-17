@@ -35,9 +35,17 @@ export function calendarDays(): Record<number, CalendarDay> {
   return days;
 }
 
-/** Reasons that fixtures.md actually states. Other failed stars have no reason in the doc. */
+/** Failed-star reasons as fixtures.md states them. */
 const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
   "16 Nov": { 2: "DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit." },
+  // DRAFT reasons from fixtures.md ("Failed-star reasons"), awaiting Ikram's check.
+  "2 Nov": { 5: "Closed by hand at +1R. Option 1 is a fixed 2R target with no early exit." },
+  "3 Nov": {
+    2: "Neither side of the London range was swept before entry; SLQ needs exactly one side swept.",
+    4: "Entered with a market order instead of a resting limit order.",
+  },
+  "11 Nov": { 5: "Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven." },
+  "12 Nov": { 3: "Entry was placed above the FVG/OB left by the M1 CHoCH leg instead of at it." },
 };
 
 export function gradesFor(trade: FixtureTrade): StarGrade[] | null {
@@ -129,7 +137,7 @@ export function dayResults() {
   };
 }
 
-/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md (PF 2.86). */
+/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md (PF 2.63). */
 export function grossR() {
   const of = (result: "win" | "loss") =>
     round2(FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0));
