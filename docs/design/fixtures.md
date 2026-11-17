@@ -2,13 +2,14 @@
 
 Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
 "Today" for fixtures = Thu 19 Nov 2026, 10:48 UK (London lull; New York opens in 1h 12m).
+3 Nov's setup is `slq lull sweep london` (NY Variation 2; Ikram, 17 Nov 2026), so its star II reason fits the row.
 The R column is net of commission and swap, computed from the prices, size and costs in the table further down (Ikram, 17 Nov 2026: costs fall where they really fall). This replaces the 15 Nov decision to keep the R values as given. A full stop is therefore about −1.05R and a 2R exit about +1.95R.
 **Rounding (Ikram, 17 Nov 2026):** every statistic adds up the unrounded R and rounds only the result for display. Win, loss and breakeven (±0.1R) are decided on the unrounded R. The R column shows each trade rounded to 2 decimals.
 
 | Day | Time | Pair | Dir | Model | Setup | Window | R | Stars | Failed stars | Rule break | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2 Nov | 07:22 | USD/CAD | Short | SLQ | slq london sweep asia | 7 - 8am | +0.93 | 4 | 5 | no | Reviewed |
-| 3 Nov | 13:40 | EUR/USD | Short | SLQ | slq ny sweep london | 1 - 2pm | −1.06 | 3 | 2, 4 | yes | Reviewed |
+| 3 Nov | 13:40 | EUR/USD | Short | SLQ | slq lull sweep london | 1 - 2pm | −1.06 | 3 | 2, 4 | yes | Reviewed |
 | 5 Nov | 08:31 | EUR/USD | Long | Traditional SMC | london sweep asia | 8 - 9am | +3.95 | 5 | – | no | Reviewed |
 | 6 Nov | 12:47 | USD/CAD | Long | Traditional SMC | ny sweep london | 12 - 1pm | −0.06 (BE) | 5 | – | no | Reviewed |
 | 9 Nov | 08:14 | EUR/USD | Short | SLQ | slq london sweep asia | 8 - 9am | −1.05 | 5 | – | no | Reviewed |
@@ -83,8 +84,8 @@ Written by Claude Code from the audit_rubric.md §1 wording for each model and s
 | Day | Model | Star | Reason |
 |---|---|---|---|
 | 2 Nov | SLQ (London, Option 1) | V Management | Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit. |
-| 3 Nov | SLQ (NY) | II Liquidity & DXY | NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened. |
-| 3 Nov | SLQ (NY) | IV Execution & Risk | Entered with a market order instead of a resting limit order. |
+| 3 Nov | SLQ (NY V2) | II Liquidity & DXY | NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened. |
+| 3 Nov | SLQ (NY V2) | IV Execution & Risk | Entered with a market order instead of a resting limit order. |
 | 11 Nov | SLQ (NY) | V Management | Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven. |
 
 ### Not drafted, on purpose

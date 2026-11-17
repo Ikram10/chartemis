@@ -172,7 +172,7 @@ const partial = (partialTime: string, trailAtR: number, time: string): readonly 
 
 export const FIXTURE_TRADES: readonly FixtureTrade[] = build([
   { day: "2 Nov", time: "07:22", pair: "USD/CAD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "7 - 8am", entry: 1.3924, stop: 1.3934, exits: one(1, "08:41", "Manual close"), stars: 4, failedStars: [5] },
-  { day: "3 Nov", time: "13:40", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq ny sweep london", window: "1 - 2pm", entry: 1.0866, stop: 1.0874, exits: one(-1, "13:52", "Stop"), stars: 3, failedStars: [2, 4], ruleBreak: true },
+  { day: "3 Nov", time: "13:40", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq lull sweep london", window: "1 - 2pm", entry: 1.0866, stop: 1.0874, exits: one(-1, "13:52", "Stop"), stars: 3, failedStars: [2, 4], ruleBreak: true },
   { day: "5 Nov", time: "08:31", pair: "EUR/USD", direction: "Long", model: "Traditional SMC", setup: "london sweep asia", window: "8 - 9am", entry: 1.08315, stop: 1.08215, exits: partial("10:12", 3, "11:06"), stars: 5 },
   { day: "6 Nov", time: "12:47", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "12 - 1pm", entry: 1.3901, stop: 1.3889, exits: one(0, "14:38", "Breakeven stop"), stars: 5 },
   { day: "9 Nov", time: "08:14", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "8 - 9am", entry: 1.0854, stop: 1.0864, exits: one(-1, "08:33", "Stop"), stars: 5 },
