@@ -53,7 +53,7 @@ Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures
 
 Starting balance $100,000.00; balance after the month $110,554.45 (+$10,554.45, matching the Derived line).
 
-**SMC exits — DRAFT, for Ikram to approve.** Ikram ruled on 17 Nov that the stop is trailed only **after** the 5R partial; before it, the stop sits at breakeven once an M5 BOS has printed (playbook §6 Breakeven). The five Traditional SMC and SMC 2.0 trades are redrafted to fit:
+**SMC exits (approved by Ikram, 18 Nov 2026).** The stop is trailed only **after** the 5R partial; before it, the stop sits at breakeven once an M5 BOS has printed (playbook §6 Breakeven and Exit). The five Traditional SMC and SMC 2.0 trades are redrafted to fit:
 - **5, 12 and 17 Nov:** 50% closed at 5R; the other 50% closed on the stop trailed behind a new M15 higher low (longs) or lower high (shorts) formed after the partial (+3R, +3.5R, +3R). The next M15 structural level was not reached first, so the 25% legs never triggered and star V passes. Partial to trailed exit: 54, 55 and 41 minutes.
 - **6 and 13 Nov:** M5 BOS after entry, stop to breakeven, stopped at entry before 5R. Breakeven trades at −0.06R.
 - **12 Nov is 5/5** (Ikram, 17 Nov): `entry can be refined` is a refinement note, not a star III failure.
@@ -77,9 +77,9 @@ Session and Execution Window are derived from the open time and are not listed. 
 | 18 Nov | `trending` | `strong` | `discount` | `no news` | – |
 | 19 Nov | `trending` | `strong` | – | `no news` | – |
 
-### Failed-star reasons — DRAFT, for Ikram to check
+### Failed-star reasons (approved by Ikram, 18 Nov 2026)
 
-Written by Claude Code from the audit_rubric.md §1 wording for each model and star, to fit the row and its Mistakes tag. They are sample review text, not rules. The 16 Nov reason above is Ikram's.
+Drafted by Claude Code from the audit_rubric.md §1 wording for each model and star, to fit the row and its Mistakes tag. They are sample review text, not rules. The 16 Nov reason above is Ikram's.
 
 | Day | Model | Star | Reason |
 |---|---|---|---|

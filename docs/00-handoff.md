@@ -1,4 +1,4 @@
-# Handoff — where Chartemis stands (16 Nov 2026)
+# Handoff — where Chartemis stands (18 Nov 2026)
 
 ## Done (in claude.ai, before Claude Code)
 - Name, brand and slogans; design tokens (both themes, WCAG AA checked).
@@ -48,16 +48,19 @@
 - Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. The month is now built in code (`apps/web/src/lab/fixtures.ts`) and `fixtures.md` is checked against it.
 - **Rounding:** statistics add up unrounded R and round only for display; win/loss/breakeven is decided on unrounded R (question 5 closed).
 - **Sizing:** lots = the lesser of $1,000 and 1% of the balance before the trade, rounded down, so risk never exceeds 1%.
-- **SMC management:** the stop is trailed only after the 5R partial; before it, breakeven after an M5 BOS. **Ikram to add this to playbook §6 and the claude.ai Trading project.** The five SMC fixture trades are redrafted to fit (DRAFT in `fixtures.md`).
+- **SMC management:** the stop is trailed only after the 5R partial; before it, breakeven after an M5 BOS. Added to playbook §6 Exit on 18 Nov; **Ikram to mirror it in the claude.ai Trading project.** The five SMC fixture trades follow it.
 - 2 Nov is 4/5 (star V, `pre-target exit`); 12 Nov is 5/5 (`entry can be refined` is not a star III failure).
 - New Derived line: net +10.57R = +$10,554.45 · 5 W / 3 BE / 4 L · PF 3.54 · Discipline 91.
-- Fixture prices, sizes, costs and tags approved. Failed-star reasons for 2, 3 and 11 Nov drafted by Claude Code; Ikram to check.
-- Ochre: Midnight `#E3923A`, Marble `#7C4A00` (question 25 closed). Tinted ochre and crimson chips now pass AA on every ground; contrast tests cover them.
+- 3 Nov setup is `slq lull sweep london` (NY Variation 2), so its star II reason fits.
+- Fixture prices, sizes, costs, tags, SMC exits and failed-star reasons for 2, 3 and 11 Nov approved (18 Nov).
+- Ochre: Midnight `#E3923A`, Marble `#8A4300` (question 25 closed). Tinted ochre and crimson chips pass AA on every ground; contrast tests cover them.
+- Shared R axes on the charts; one display rounding rule (half away from zero); `fixtures.test.ts` checks `fixtures.md` row by row.
+- **Checkpoint A closed (18 Nov).** Next in 1C: the app shell and the Dashboard and Trade page lab screens.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C:** app shell + lab screens. Dashboard and Trade page first. Before it starts: extend `fixtures.md` (question 9) and settle the design questions marked 1B-ii or 1C below.
+3. **1C (Checkpoint A closed 18 Nov, branch `phase-1c-i-shell-dashboard`):** app shell + lab screens, Dashboard and Trade page first. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

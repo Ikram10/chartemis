@@ -220,7 +220,7 @@ Log the model **before entry**. Do not switch models or management plans mid-tra
 | **Stop loss** | Beyond the swing that launched the CHoCH (or, for a BOS entry, beyond the higher low / lower high formed after the CHoCH). |
 | **Minimum target** | 5R available to the external swing, with no opposing Daily POI or session level before 5R. |
 | **Breakeven** | Move to BE after an **M5 BOS** in the trade direction post-entry. |
-| **Exit** | 50% at 5R → 25% at the next M15 structural level → final 25% at the external swing. Trail the stop behind each new M15 higher low / lower high. |
+| **Exit** | 50% at 5R → 25% at the next M15 structural level → final 25% at the external swing. Trail the stop behind each new M15 higher low / lower high **only after the 5R partial**; before it, the stop moves only to breakeven (after the M5 BOS). |
 | **News** | See risk_management.md §4. |
 
 **Setups:** All Traditional SMC setup tags are listed in §8.

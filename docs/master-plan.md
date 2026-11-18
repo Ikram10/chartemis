@@ -57,7 +57,7 @@ Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. To
 | laurel (win) | #6FA07A | #33694A |
 | terracotta (loss) | #D9774F | #A24A30 |
 | crimson (rule break) | #F7909A | #7E1D2E |
-| ochre (warning) | #E3923A | #7C4A00 |
+| ochre (warning) | #E3923A | #8A4300 |
 | moonlight (info) | #8FA3D9 | #3E5596 |
 | phase-lit / phase-shadow | #ECE6DA / #0B1026 | #FFFCF5 / #17204A |
 
