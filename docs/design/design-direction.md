@@ -151,7 +151,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Voice | Font | Use |
 | --- | --- | --- |
 | Ceremonial | Cinzel 600, tracking +3% | Page titles (24–28), the logo, streak count, milestone numbers, sign-in headline. Never in tables or for P&L |
-| Interface | Inter, tabular figures | Everything else. KPI numerals 30–34 semibold; labels 12 medium muted; tables 13 |
+| Interface | Inter, tabular figures | Everything else. KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, pips, lots |
 
 ### 5.3 Shape, spacing, density

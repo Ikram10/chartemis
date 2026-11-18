@@ -257,3 +257,15 @@ export const FIXTURE_RITUAL = {
     { id: "recap", label: "Recap", state: "todo", at: null },
   ],
 } as const;
+
+/**
+ * Progress Tracker for "today" (19 Nov, 10:48) from fixtures.md: 3 of 5 rules met. The rules
+ * are the master-plan §4 seeds; "open" means it cannot be decided before the day ends.
+ */
+export const FIXTURE_PROGRESS_TODAY = [
+  { rule: "Journal by 07:00", state: "missed" },
+  { rule: "Playbook match", state: "met" },
+  { rule: "Stop-loss match", state: "met" },
+  { rule: "Max loss per trade", state: "met" },
+  { rule: "Max loss per day", state: "open" },
+] as const;

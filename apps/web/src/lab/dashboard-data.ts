@@ -114,13 +114,14 @@ export function monthStatsIn(mode: ViewMode) {
 }
 
 /**
- * Progress heat map from Monday 3 Aug to today, like TradeZella's multi-month view. The account
+ * Progress heat map from Monday 31 Aug to today (three months, as wide as the card allows), like
+ * TradeZella's multi-month view. The account
  * starts on 2 Nov, so the earlier weeks are empty; November shows the journaled days.
  */
 export function progressHeatMap(): HeatMapCell[] {
   const november = new Map(journalHeatMap().map((c) => [c.date, c]));
   const cells: HeatMapCell[] = [];
-  for (let d = new Date(Date.UTC(2026, 7, 3)); d <= new Date(Date.UTC(2026, 10, FIXTURE_TODAY)); d.setUTCDate(d.getUTCDate() + 1)) {
+  for (let d = new Date(Date.UTC(2026, 7, 31)); d <= new Date(Date.UTC(2026, 10, FIXTURE_TODAY)); d.setUTCDate(d.getUTCDate() + 1)) {
     const date = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
     cells.push(november.get(date) ?? { date, value: 0, label: `${label}: no entry` });

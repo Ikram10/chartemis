@@ -3,6 +3,7 @@
 Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
 "Today" for fixtures = Thu 19 Nov 2026, 10:48 UK (London lull; New York opens in 1h 12m).
 Start My Day on 19 Nov (Ikram, 18 Nov 2026): plan finished 07:12; trading session open. Stages: Planning done · Trading current · Import, Review, Recap to do.
+Progress Tracker on 19 Nov at 10:48 (Ikram, 18 Nov 2026): today's score **3 of 5**. Journal by 07:00 missed (plan finished 07:12); playbook match met; stop-loss match met; max loss per trade met; max loss per day open until the day ends. (Ikram first approved "4 of 5"; the 07:12 plan misses the 07:00 rule, so 3 of 5 is what the fixtures imply.)
 3 Nov's setup is `slq lull sweep london` (NY Variation 2; Ikram, 17 Nov 2026), so its star II reason fits the row.
 The R column is net of commission and swap, computed from the prices, size and costs in the table further down (Ikram, 17 Nov 2026: costs fall where they really fall). This replaces the 15 Nov decision to keep the R values as given. A full stop is therefore about −1.05R and a 2R exit about +1.95R.
 **Rounding (Ikram, 17 Nov 2026):** every statistic adds up the unrounded R and rounds only the result for display. Win, loss and breakeven (±0.1R) are decided on the unrounded R. The R column shows each trade rounded to 2 decimals.

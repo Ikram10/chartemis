@@ -7,6 +7,7 @@ import { formatR, roundTo } from "@/lib/format";
 import {
   avgWinLossRatio,
   cumulativeR,
+  FIXTURE_PROGRESS_TODAY,
   FIXTURE_SUMMARY,
   FIXTURE_TRADES,
   rByModel,
@@ -245,6 +246,12 @@ describe("docs/design/fixtures.md matches the code", () => {
 
   it("has the price-table row for every trade, exactly as built here", () => {
     for (const t of FIXTURE_TRADES) expect(lines, t.day).toContain(priceRow(t));
+  });
+
+  it("states today's Progress Tracker score as built here (3 of 5)", () => {
+    const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
+    expect(met).toBe(3);
+    expect(doc).toContain(`today's score **${met} of ${FIXTURE_PROGRESS_TODAY.length}**`);
   });
 
   it("states each trade's gross pips and duration as computed here", () => {

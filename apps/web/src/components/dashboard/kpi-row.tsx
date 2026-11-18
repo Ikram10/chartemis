@@ -34,11 +34,12 @@ export function KpiRow() {
   const dayCount = days.wins + days.breakevens + days.losses;
 
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))]">
       <StatWidget
         label={NET_LABEL[mode]}
         value={netIn(mode)}
         format={unit.full}
+        hero
         result={mode === "privacy" ? undefined : resultOf(netIn("r"))}
         definition={
           mode === "pips"
@@ -81,7 +82,7 @@ export function KpiRow() {
         value={avgWinLossRatio()}
         format="ratio"
         definition="Average winning trade ÷ average losing trade, in R after costs."
-        visual={<TwoBar win={avgR.win} loss={avgR.loss} winLabel={unit.full(avg.win)} lossLabel={unit.full(-avg.loss)} />}
+        visual={<TwoBar win={avgR.win} loss={avgR.loss} winLabel={unit.full(avg.win)} lossLabel={unit.full(-avg.loss)} className="max-w-24" />}
       />
     </div>
   );

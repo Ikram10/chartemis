@@ -67,6 +67,8 @@
 - Decided: view-mode switch works fully (R · $ · % · gross pips · privacy); Start my day lives under the header (ritual banner), Settings in the avatar menu, no Resources in V1 (question 10 closed); Discipline and Health share one tabbed card, Discipline first; 19 Nov ritual = plan done 07:12, trading open.
 - Built: app shell (top bar with session moon phase, sidebar with icon rail and tooltips, page header with Filters, date range, account and view mode), `/lab/dashboard`, `/lab/dashboard?filters=open`, `/lab/collapsed`; view-mode store and units; balance and duration charts; Dashboard data per mode; e2e (axe both themes, keyboard, view mode, filters, rail).
 - Ratios (profit factor, avg win / avg loss) stay in R in every mode; pips are gross and labelled so; a balance shows dollars in R and pips modes.
+- Reviews: rules-auditor and ui-reviewer findings fixed. Decided: one hero numeral per screen, new `kpi-hero` token (40px) for the Dashboard's Net KPI; 19 Nov Progress Tracker score 3 of 5 (journal by 07:00 missed at 07:12; max loss per day open).
+- Not yet: a live/missed/sample trade type in the fixtures (Dashboard counts every fixture trade as live).
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.

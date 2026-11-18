@@ -201,6 +201,14 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
+@utility type-kpi-hero {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
 @utility type-card-title {
   font-family: var(--font-sans);
   font-size: 15px;

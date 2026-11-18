@@ -33,6 +33,8 @@ export interface StatWidgetProps {
   readonly signed?: boolean;
   /** Colours the numeral by a result decided elsewhere (net R), overriding `signed`. */
   readonly result?: "win" | "loss" | "breakeven";
+  /** The screen's one hero numeral (40px `kpi-hero`). */
+  readonly hero?: boolean;
   readonly className?: string;
 }
 
@@ -49,6 +51,7 @@ export function StatWidget({
   visual,
   signed = false,
   result,
+  hero = false,
   className,
 }: StatWidgetProps) {
   const numeral = useRef<HTMLSpanElement>(null);
@@ -96,7 +99,7 @@ export function StatWidget({
       {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. */}
       <div className="col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden">{visual}</div>
       {/* The settled value is in the markup; the count-up only changes what is painted. */}
-      <p className={cn("type-kpi col-start-1 row-start-2", tone)}>
+      <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "col-start-1 row-start-2", tone)}>
         <span ref={numeral} aria-hidden>
           {formatValue(value)}
         </span>

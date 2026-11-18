@@ -13,7 +13,7 @@ async function openDashboard(page: Page, theme: (typeof THEMES)[number] = "midni
 
 /** The Net KPI numeral: the innermost card around the "Net …" heading. */
 const netKpi = (page: Page) =>
-  page.getByRole("heading", { level: 3, name: /^(Net |Gross pips$)/ }).locator("xpath=ancestor::section[1]").locator("p.type-kpi");
+  page.getByRole("heading", { level: 3, name: /^(Net |Gross pips$)/ }).locator("xpath=ancestor::section[1]").locator("p.type-kpi-hero");
 
 test("the Dashboard opens in the shell with the active nav item and R by default", async ({ page }) => {
   await openDashboard(page);

@@ -27,7 +27,7 @@ import {
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
-import { amountOf, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
+import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, valueIn } from "@/lib/view-mode";
@@ -78,6 +78,33 @@ export function RitualBanner() {
         </ol>
       </div>
       <Button variant="secondary">Continue my day</Button>
+    </div>
+  );
+}
+
+/** Today's Progress Tracker score: rules met so far out of today's rules, with a bar. */
+function TodayScore() {
+  const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
+  const total = FIXTURE_PROGRESS_TODAY.length;
+  const detail = FIXTURE_PROGRESS_TODAY.map((r) => `${r.rule}: ${r.state}`).join(", ");
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="type-label flex items-baseline justify-between text-muted-foreground">
+        Today&apos;s score
+        <span className="type-card-title tabular-nums text-foreground">
+          {met}/{total}
+        </span>
+      </p>
+      <div
+        role="meter"
+        aria-label={`Today's score: ${met} of ${total} rules met. ${detail}`}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={met}
+        className="h-1.5 overflow-hidden rounded-full bg-raised"
+      >
+        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${(met / total) * 100}%` }} />
+      </div>
     </div>
   );
 }
@@ -154,6 +181,7 @@ export function DashboardWidgets() {
           }
         >
           <HeatMap cells={progressHeatMap()} />
+          <TodayScore />
           <div className="mt-auto flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
               <p className="type-label text-muted-foreground">Journaling streak</p>
