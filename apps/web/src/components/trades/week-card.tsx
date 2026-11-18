@@ -7,6 +7,7 @@ import { ScoreBar } from "@/components/charts/score-radar";
 import { resultOf } from "@/components/result-badge";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
+import { FIXTURE_TODAY } from "@/lab/system-data";
 import { inMode, type TradingWeek } from "@/lab/trades-data";
 import { TradeTable } from "./trade-table";
 import { NetFigure, StatsGrid, toneOf } from "./trades-parts";
@@ -16,7 +17,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const TILE = {
   win: "bg-[color-mix(in_srgb,var(--color-laurel)_var(--tint-strength),transparent)]",
   loss: "bg-[color-mix(in_srgb,var(--color-terracotta)_var(--tint-strength),transparent)]",
-  breakeven: "bg-raised outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/60",
+  breakeven: "bg-raised outline-1 -outline-offset-1 outline-dashed outline-muted-foreground",
 } as const;
 
 /**
@@ -52,7 +53,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
           </button>
         </h2>
         <p className="type-label text-muted-foreground">
-          Net <NetFigure stats={week.stats} className="text-sm font-semibold" />
+          Net <NetFigure stats={week.stats} className="text-base font-semibold" />
         </p>
       </header>
 
@@ -60,7 +61,10 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
         {week.days.map((d) => (
           <li
             key={d.dayOfMonth}
-            className={cn("flex min-h-20 flex-col items-end justify-between rounded-md p-2.5 text-right", d.r === null ? "bg-raised/50" : TILE[resultOf(d.r)])}
+            className={cn(
+              "flex min-h-20 flex-col items-end justify-between rounded-md p-2.5 text-right",
+              d.r === null ? "ring-1 ring-inset ring-border" : TILE[resultOf(d.r)],
+            )}
           >
             <span className="type-label text-muted-foreground">{d.label}</span>
             {d.net && d.r !== null ? (
@@ -68,7 +72,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
                 <span className={cn("text-sm font-semibold tabular-nums", unit.masked ? undefined : toneOf(d.r))}>{unit.full(inMode(d.net, mode))}</span>
                 <span className="type-micro text-muted-foreground">{plural(d.trades, "trade")}</span>
               </>
-            ) : (
+            ) : d.dayOfMonth > FIXTURE_TODAY ? null : (
               <span className="type-micro text-muted-foreground">No trades</span>
             )}
           </li>
@@ -89,7 +93,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
                   {score}
                   <span className="type-label ml-1.5 font-normal text-muted-foreground">of {plural(week.discipline.reviewed, "reviewed trade")}</span>
                 </p>
-                <ScoreBar value={score} label={`Discipline score, ${week.label}`} className="max-w-72 flex-1" />
+                <ScoreBar value={score} label={`Discipline score, ${week.label}`} ticks={false} className="max-w-72 flex-1" />
               </>
             )}
           </div>

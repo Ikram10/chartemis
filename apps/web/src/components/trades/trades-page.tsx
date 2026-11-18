@@ -2,10 +2,10 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
-import { tableRows, tradingDays, tradingWeeks } from "@/lab/trades-data";
+import { periodStats, tableRows, tradingDays, tradingWeeks } from "@/lab/trades-data";
 import { DayCard } from "./day-card";
 import { TradesTableView } from "./trades-table-view";
-import { MiniCalendar, ViewTabs, type TradesView } from "./trades-parts";
+import { MiniCalendar, MonthHero, ViewTabs, type TradesView } from "./trades-parts";
 import { WeekCard } from "./week-card";
 
 /** The Trades lab screen (design-direction §2.3) in one of its three views. */
@@ -31,7 +31,8 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
                 ? days.map((day, i) => <DayCard key={day.day} day={day} defaultOpen={i === 0} />)
                 : tradingWeeks().map((week, i) => <WeekCard key={week.monday} week={week} defaultOpen={i === 0} />)}
             </div>
-            <aside className="xl:sticky xl:top-4">
+            <aside className="flex flex-col gap-4 xl:sticky xl:top-4">
+              <MonthHero stats={periodStats(tableRows().map((r) => r.fixture))} />
               <MiniCalendar days={days} />
             </aside>
           </div>

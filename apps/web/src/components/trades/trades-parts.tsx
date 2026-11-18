@@ -5,7 +5,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { roundTo } from "@/lib/format";
 import { formatUsd, MASK, unitFor, useViewMode } from "@/lib/view-mode";
 import { inMode, type PeriodStats, type TradingDay } from "@/lab/trades-data";
 
@@ -40,6 +42,10 @@ export function ViewTabs({ view }: { view: TradesView }) {
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 export const toneOf = (r: number) => TONE[resultOf(r)];
+/** By sign only: the ±0.1R breakeven band applies to net R, not to gross figures. */
+const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "text-muted-foreground");
+/** Two decimals by the one display rounding rule (half away from zero). */
+export const formatRatio = (v: number) => roundTo(v, 2).toFixed(2);
 
 /** The period's net in the view mode, coloured by net R (a sign is always shown). */
 export function NetFigure({ stats, className }: { stats: Pick<PeriodStats, "net">; className?: string }) {
@@ -66,37 +72,39 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * The stats grid of a day or week card (TradeZella's Total trades, Gross P&L, Winners / Losers,
- * Commissions, Win rate, Volume, Profit factor). Gross follows the view mode; the profit factor
+ * Commissions, Win rate, Volume, Profit factor). Gross follows the view mode except R ($ there); the profit factor
  * stays in R. Periods this small always sit under ~10 trades, so rates carry their count.
  */
 export function StatsGrid({ stats }: { stats: PeriodStats }) {
   const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
-  const gross = inMode(stats.gross, mode);
+  // Gross is before costs, so it is never shown as R (R is net, CLAUDE.md #2): $ in R mode.
+  const grossMode = mode === "r" ? "currency" : mode;
+  const gross = inMode(stats.gross, grossMode);
+  const grossUnit = unitFor(grossMode);
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
       <Stat label="Total trades">{stats.trades}</Stat>
       <Stat label={mode === "pips" ? "Gross pips" : "Gross P&L"}>
-        <span className={unit.masked ? undefined : toneOf(stats.gross.r)}>{unit.full(gross)}</span>
+        <span className={grossUnit.masked ? undefined : signTone(gross)}>{grossUnit.full(gross)}</span>
       </Stat>
       <Stat label="Winners / losers" note={stats.breakevens ? `${stats.breakevens} BE` : undefined}>
         {stats.wins} / {stats.losses}
       </Stat>
-      <Stat label="Commissions">{mode === "privacy" ? MASK : formatUsd(stats.costs, { signed: false })}</Stat>
+      <Stat label={mode === "currency" || mode === "privacy" ? "Commissions" : "Commissions ($)"}>{mode === "privacy" ? MASK : formatUsd(stats.commission, { signed: false })}</Stat>
       <Stat label="Win rate" note={`of ${stats.trades}`}>
         {Math.round(stats.winRatePct)}%
       </Stat>
       <Stat label="Volume">
-        <span className="font-mono text-[13px]">{stats.volume.toFixed(2)}</span>
+        <span className="font-mono text-[13px]">{formatRatio(stats.volume)}</span>
         <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
       </Stat>
-      <Stat label="Profit factor" note={stats.profitFactor === null ? undefined : `of ${stats.trades}`}>
+      <Stat label="Profit factor" note={stats.profitFactor === null ? undefined : `of ${stats.wins + stats.losses} W / L`}>
         {stats.profitFactor === null ? (
           <span className="text-muted-foreground">
             —<span className="sr-only">: no losing trade</span>
           </span>
         ) : (
-          stats.profitFactor.toFixed(2)
+          formatRatio(stats.profitFactor)
         )}
       </Stat>
     </dl>
@@ -104,6 +112,18 @@ export function StatsGrid({ stats }: { stats: PeriodStats }) {
 }
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
+/** Not by colour alone: a win is underlined solid, a loss dashed, a breakeven dotted. */
+const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeven: "decoration-dotted" } as const;
+const RESULT_WORD = { win: "win", loss: "loss", breakeven: "breakeven" } as const;
+
+function CalendarTip({ day }: { day: TradingDay }) {
+  const mode = useViewMode((s) => s.mode);
+  return (
+    <span className="tabular-nums">
+      {unitFor(mode).full(inMode(day.stats.net, mode))} · {plural(day.stats.trades, "trade")}
+    </span>
+  );
+}
 
 /**
  * Small month calendar beside the Day and Week views (TradeZella's, Monday-first). Traded days
@@ -147,19 +167,26 @@ export function MiniCalendar({ days }: { days: readonly TradingDay[] }) {
               {week.map((dom, j) => {
                 if (dom === null) return <td key={`b${j}`} />;
                 const day = traded.get(dom);
+                const result = day ? resultOf(day.stats.net.r) : null;
                 return (
                   <td key={dom} className="py-0.5">
-                    {day ? (
-                      <Link
-                        href={`/lab/trades/day#day-${day.dayOfMonth}`}
-                        aria-label={`${day.dateLabel}: ${plural(day.stats.trades, "trade")}, ${resultOf(day.stats.net.r)}`}
+                    {day && result ? (
+                      <Tooltip>
+                      <TooltipTrigger
+                        render={<Link href={`/lab/trades/day#day-${day.dayOfMonth}`} />}
+                        aria-label={`${day.dateLabel}: ${RESULT_WORD[result]}, ${plural(day.stats.trades, "trade")}`}
                         className={cn(
                           "type-label inline-flex size-7 items-center justify-center rounded-sm font-semibold tabular-nums underline decoration-2 underline-offset-4 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring",
+                          UNDERLINE[result],
                           toneOf(day.stats.net.r),
                         )}
                       >
                         {dom}
-                      </Link>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <CalendarTip day={day} />
+                      </TooltipContent>
+                      </Tooltip>
                     ) : (
                       <span className="type-label inline-flex size-7 items-center justify-center text-muted-foreground tabular-nums">{dom}</span>
                     )}
@@ -170,6 +197,26 @@ export function MiniCalendar({ days }: { days: readonly TradingDay[] }) {
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/**
+ * The month's net as the Day and Week views' one hero (design-direction §1, §8), in the right
+ * column above the calendar, so the TradeZella card list keeps its layout.
+ */
+export function MonthHero({ stats }: { stats: PeriodStats }) {
+  const mode = useViewMode((s) => s.mode);
+  const unit = unitFor(mode);
+  return (
+    <section aria-labelledby="month-net" className="card-surface flex flex-col gap-1 p-5">
+      <h2 id="month-net" className="type-label text-muted-foreground">
+        {mode === "pips" ? "Gross pips" : "Net result"} · Nov 2026
+      </h2>
+      <p className={cn("type-kpi-hero tabular-nums", unit.masked ? undefined : toneOf(stats.net.r))}>{unit.full(inMode(stats.net, mode))}</p>
+      <p className="type-label text-muted-foreground tabular-nums">
+        {plural(stats.trades, "trade")} · {stats.wins} W · {stats.breakevens} BE · {stats.losses} L
+      </p>
     </section>
   );
 }

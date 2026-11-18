@@ -44,7 +44,7 @@ export function DayCard({ day, defaultOpen = false }: { day: TradingDay; default
           </button>
         </h2>
         <p className="type-label text-muted-foreground">
-          Net <NetFigure stats={day.stats} className="text-sm font-semibold" />
+          Net <NetFigure stats={day.stats} className="text-base font-semibold" />
         </p>
         <div className="ml-auto flex items-center gap-2">
           {day.journaled ? (
@@ -59,7 +59,10 @@ export function DayCard({ day, defaultOpen = false }: { day: TradingDay; default
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
-        <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
+        <figure className="flex flex-col gap-1">
+          <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
+          <figcaption className="type-micro text-muted-foreground">From the fills · minute path needs price data</figcaption>
+        </figure>
         <StatsGrid stats={day.stats} />
       </div>
 

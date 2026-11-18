@@ -15,7 +15,9 @@ const ctx = { startingBalance: STARTING_BALANCE };
 export const inMode = (amount: Amount, mode: ViewMode) => valueIn(amount, mode, ctx);
 
 const dayOfMonth = (t: FixtureTrade) => Number(t.day.split(" ")[0]);
-const grossOf = (t: FixtureTrade): Amount => ({ r: t.gross / t.risk, usd: t.gross, pips: t.pips });
+/** The trade's own $ → R rate (net R ÷ net $), so gross R shares net R's unrounded risk. */
+const rPerUsdOf = (t: FixtureTrade) => (t.net === 0 ? 1 / t.risk : t.r / t.net);
+const grossOf = (t: FixtureTrade): Amount => ({ r: t.gross * rPerUsdOf(t), usd: t.gross, pips: t.pips });
 
 /** One fixture trade with its Trade page data, for the rows of the tables. */
 export interface TradeRow {
@@ -38,13 +40,16 @@ export interface PeriodStats {
   readonly net: Amount;
   /** Before commission and swap. */
   readonly gross: Amount;
-  /** Commission and swap in dollars, as a positive amount. */
-  readonly costs: number;
+  /**
+   * Commission in dollars, as a positive amount. Shown in $ in every mode (masked in privacy), like
+   * a balance. The fixtures carry no swap; add it here when trades do (Phase 4).
+   */
+  readonly commission: number;
   /** Lots traded. */
   readonly volume: number;
   /** Wins over all trades, breakevens counted in the total (fixtures.md: 5 of 12 = 42%). */
   readonly winRatePct: number;
-  /** Gross R won over gross R lost, breakevens left out; null when there is no loss to divide by. */
+  /** Net R of the wins over net R of the losses, breakevens left out; null when there is no loss to divide by. */
   readonly profitFactor: number | null;
 }
 
@@ -60,7 +65,7 @@ export function periodStats(trades: readonly FixtureTrade[]): PeriodStats {
     losses: results.filter((r) => r === "loss").length,
     net: sumAmounts(trades.map(amountOf)),
     gross: sumAmounts(trades.map(grossOf)),
-    costs: trades.reduce((s, t) => s + t.commission, 0),
+    commission: trades.reduce((s, t) => s + t.commission, 0),
     volume: trades.reduce((s, t) => s + t.lots, 0),
     winRatePct: trades.length ? (wins / trades.length) * 100 : 0,
     profitFactor: lost === 0 ? null : won / lost,
@@ -82,7 +87,7 @@ export function dayCurve(rows: readonly TradeRow[]): CurvePoint[] {
   const points: CurvePoint[] = [];
   for (const { fixture, page } of rows) {
     // The trade's own $ → R rate, so the close lands exactly on its net R (risk is unrounded there).
-    const rPerUsd = fixture.net === 0 ? 1 / fixture.risk : fixture.r / fixture.net;
+    const rPerUsd = rPerUsdOf(fixture);
     for (const p of page.running) {
       points.push({ time: p.time, label: p.label, usd: offset.usd + p.usd, r: offset.r + p.usd * rPerUsd, pips: offset.pips + p.pips });
     }

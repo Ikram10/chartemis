@@ -21,6 +21,10 @@ describe("Trades page data", () => {
     expect(sum(weeks.map((w) => w.stats.trades))).toBe(FIXTURE_SUMMARY.trades);
   });
 
+  it("each week's net matches fixtures.md (16 Nov +3.78R, 9 Nov +3.03R, 2 Nov +3.76R)", () => {
+    expect(tradingWeeks().map((w) => roundTo(w.stats.net.r, 2))).toEqual([3.78, 3.03, 3.76]);
+  });
+
   it("the month's period stats match fixtures.md (win rate 42%, PF 3.54 with breakevens left out)", () => {
     const month = periodStats(FIXTURE_TRADES);
     expect(Math.round(month.winRatePct)).toBe(FIXTURE_SUMMARY.winRatePct);

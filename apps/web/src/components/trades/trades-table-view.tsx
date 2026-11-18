@@ -5,14 +5,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
-import { FIXTURE_TRADES } from "@/lab/fixtures";
 import { averagesIn } from "@/lab/dashboard-data";
 import { inMode, periodStats, type TradeRow } from "@/lab/trades-data";
 import { TRADE_COLUMNS, TradeTable, type ColumnId } from "./trade-table";
-import { toneOf } from "./trades-parts";
+import { formatRatio, toneOf } from "./trades-parts";
 
 const PAGE_SIZE = 25;
 const DEFAULT_COLUMNS: readonly ColumnId[] = ["date", "pair", "side", "model", "setup", "window", "net", "r", "stars", "tags", "reviewed"];
@@ -40,7 +38,8 @@ export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly 
   const [chooserOpen, setChooserOpen] = useState(columnsOpen);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const stats = periodStats(rows.map((r) => r.fixture));
-  const avg = averagesIn("r", FIXTURE_TRADES);
+  // In the mode's unit and masked in privacy, like the Dashboard's Avg win / avg loss.
+  const avg = averagesIn(mode, rows.map((r) => r.fixture));
   const page = rows.slice(0, PAGE_SIZE);
 
   const toggle = (slug: string) =>
@@ -71,9 +70,10 @@ export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly 
               {stats.wins} W · {stats.breakevens} BE · {stats.losses} L
             </span>
           </Summary>
-          <Summary label="Profit factor">{stats.profitFactor === null ? "—" : stats.profitFactor.toFixed(2)}</Summary>
+          <Summary label="Profit factor">{stats.profitFactor === null ? "—" : formatRatio(stats.profitFactor)}</Summary>
           <Summary label="Avg win / avg loss">
-            <span className="text-laurel">{formatR(avg.win)}</span> / <span className="text-terracotta">{formatR(-avg.loss)}</span>
+            <span className={unit.masked ? undefined : "text-laurel"}>{unit.full(avg.win)}</span> /{" "}
+            <span className={unit.masked ? undefined : "text-terracotta"}>{unit.full(-avg.loss)}</span>
           </Summary>
         </dl>
       </section>
@@ -81,7 +81,7 @@ export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly 
       <section aria-labelledby="trades-table" className="card-surface flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="trades-table" className="type-card-title">
-            Trades
+            All trades
           </h2>
           {selected.size ? (
             <div role="group" aria-label="Bulk actions" className="flex items-center gap-2 rounded-md bg-raised py-1 pr-1 pl-3">
@@ -101,12 +101,22 @@ export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly 
             <PopoverContent align="end" className="w-56 p-2">
               <fieldset className="flex flex-col">
                 <legend className="type-micro px-2 pb-1 text-muted-foreground">Show columns</legend>
-                {CHOOSABLE.map((c) => (
-                  <label key={c.id} className="flex h-8 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-raised">
-                    <Checkbox aria-label={c.label} checked={columns.includes(c.id)} onCheckedChange={() => toggleColumn(c.id)} />
-                    {c.id === "net" && mode === "pips" ? "Gross pips" : c.label}
-                  </label>
-                ))}
+                {CHOOSABLE.map((c) => {
+                  // In R mode the Net column is R, so the separate R column is not shown.
+                  const merged = c.id === "r" && mode === "r";
+                  return (
+                    <label
+                      key={c.id}
+                      className={cn("flex min-h-8 items-center gap-2.5 rounded-sm px-2 text-sm", merged ? "text-muted-foreground" : "cursor-pointer hover:bg-raised")}
+                    >
+                      <Checkbox aria-label={c.label} disabled={merged} checked={columns.includes(c.id)} onCheckedChange={() => toggleColumn(c.id)} />
+                      <span className="flex flex-col py-1">
+                        {c.id === "net" && mode === "pips" ? "Gross pips" : c.id === "net" && mode === "r" ? "Net R" : c.label}
+                        {merged ? <span className="type-micro">Net is R in this mode</span> : null}
+                      </span>
+                    </label>
+                  );
+                })}
               </fieldset>
             </PopoverContent>
           </Popover>

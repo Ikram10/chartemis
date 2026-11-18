@@ -20,6 +20,8 @@ export interface StarRatingProps {
    * the rubric does not say what verdict such a review gets, so none is claimed.
    */
   readonly automaticFail?: boolean;
+  /** Hide the "Not reviewed" words (still read aloud) where a Reviewed column already says it. */
+  readonly quietUnreviewed?: boolean;
   readonly className?: string;
 }
 
@@ -51,7 +53,23 @@ function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boo
   return <p className="type-label text-muted-foreground">{RATING_SCALE[verdict]}</p>;
 }
 
-export function StarRating({ grades, variant = "compact", automaticFail = false, className }: StarRatingProps) {
+/** In tables: a crimson icon after n/5 when the review is an automatic fail or a rule-break verdict. */
+function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
+  const ruleBreak = verdictForStars(passed) === "rule-break";
+  if (!automaticFail && !ruleBreak) return null;
+  const Icon = automaticFail ? OctagonX : ShieldAlert;
+  const label = automaticFail ? "Automatic fail" : RATING_SCALE["rule-break"];
+  return (
+    <Tooltip>
+      <TooltipTrigger aria-label={label} className="rounded-sm text-crimson outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Icon aria-hidden strokeWidth={1.5} className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function StarRating({ grades, variant = "compact", automaticFail = false, quietUnreviewed = false, className }: StarRatingProps) {
   if (!grades) {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
@@ -60,7 +78,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
             <Star key={s.star} strokeWidth={1.5} strokeDasharray="2 2.5" className="size-3" />
           ))}
         </span>
-        Not reviewed
+        <span className={quietUnreviewed ? "sr-only" : undefined}>Not reviewed</span>
       </span>
     );
   }
@@ -97,6 +115,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
           })}
         </span>
         <span className="tabular-nums">{summary}</span>
+        <CompactFlag passed={passed} automaticFail={automaticFail} />
       </span>
     );
   }

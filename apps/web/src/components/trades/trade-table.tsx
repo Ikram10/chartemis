@@ -7,6 +7,7 @@ import { resultOf } from "@/components/result-badge";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { MASK, unitFor, useViewMode } from "@/lib/view-mode";
@@ -128,16 +129,26 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
               ) : null}
               {show.has("stars") ? (
                 <TableCell>
-                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} />
+                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} quietUnreviewed={show.has("reviewed")} />
                 </TableCell>
               ) : null}
               {show.has("tags") ? (
                 <TableCell>
                   <span className="flex items-center gap-1">
-                    {tags.slice(0, 2).map((tag) => (
+                    {tags.slice(0, 1).map((tag) => (
                       <TagChip key={`${tag.category}-${tag.value}`} category={tag.category} value={tag.value} />
                     ))}
-                    {tags.length > 2 ? <span className="type-label text-muted-foreground">+{tags.length - 2}</span> : null}
+                    {tags.length > 1 ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          aria-label={`${tags.length - 1} more: ${tags.slice(1).map((t) => t.value).join(", ")}`}
+                          className="type-label rounded-sm px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          +{tags.length - 1}
+                        </TooltipTrigger>
+                        <TooltipContent>{tags.slice(1).map((t) => t.value).join(" · ")}</TooltipContent>
+                      </Tooltip>
+                    ) : null}
                     {tags.length === 0 ? <span className="type-label text-muted-foreground">None</span> : null}
                   </span>
                 </TableCell>

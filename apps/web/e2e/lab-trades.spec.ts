@@ -10,6 +10,8 @@ async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
+  // The Table view streams its query-dependent part; let it settle before checking colours.
+  await page.waitForLoadState("networkidle");
 }
 
 /** Visible elements only: a query route can leave a hidden streamed copy in the DOM (handoff, known issues). */
@@ -64,6 +66,7 @@ test("Table view: net +10.57R, then $, then masked in privacy", async ({ page })
   await expect(summary).toContainText("•••");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
   await expect(page.getByRole("main")).not.toContainText("10.57R");
+  await expect(page.getByRole("main")).not.toContainText("2.99R");
 });
 
 test("Table view: the column chooser hides a column; selection shows the bulk actions; one page of 12", async ({ page }) => {
