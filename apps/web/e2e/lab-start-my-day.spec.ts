@@ -101,3 +101,13 @@ test("Review tab: Finish my day is the header's primary action; the moon shows 1
   await expect(page.getByRole("button", { name: "Finish my day" })).toBeVisible();
   await expect(page.getByText("1 of 5 stages")).toBeVisible();
 });
+
+test("Review tab: the emotion picker offers Ikram's twelve emotions", async ({ page }) => {
+  await open(page, "/lab/start-my-day/review");
+  const picker = page.getByRole("combobox", { name: "Emotion for the 08:42 trade" });
+  await expect(picker).toContainText("Choose emotion");
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveCount(12);
+  await page.getByRole("option", { name: "Patient", exact: true }).click();
+  await expect(picker).toContainText("Patient");
+});

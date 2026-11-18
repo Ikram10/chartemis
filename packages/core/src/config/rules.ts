@@ -8,7 +8,7 @@
  * Docs (docs/trading/): playbook.md · audit_rubric.md v3.4 · risk_management.md v4
  */
 
-export const RULES_VERSION = "2026-11-16.1";
+export const RULES_VERSION = "2026-11-18.1";
 
 export type Sourced<T> = { readonly value: T; readonly src: string };
 
@@ -71,14 +71,61 @@ export const RULES = {
   ),
 
   news: {
-    /** No trading the session that contains these releases. */
-    blockedSessionEvents: s(["CPI", "NFP", "FOMC"] as const, "risk_management.md §4"),
-    /** No new entries from N min before to N min after these releases. */
-    windowEvents: s(["Retail Sales", "Core PCE"] as const, "risk_management.md §4"),
+    /**
+     * Releases the rules act on, US (USD) only. Each is matched by calendar line-item name
+     * (case-insensitive patterns); line items released at the same time are one release.
+     * What counts is Ikram's (18 Nov 2026, handoff Q31): CPI incl. Core CPI; NFP = payrolls;
+     * FOMC = rate decision / statement / press conference (not minutes or speeches); Retail
+     * Sales incl. core variants; Core PCE incl. headline PCE.
+     */
+    releases: s(
+      {
+        CPI: { blocks: "session", patterns: ["\\bCPI\\b"] },
+        NFP: { blocks: "session", patterns: ["\\bNFP\\b", "\\bnon-?farm\\s+(employment\\s+change|payrolls)\\b"] },
+        FOMC: {
+          blocks: "session",
+          patterns: ["\\bfederal\\s+funds\\s+rate\\b", "\\bfed\\s+interest\\s+rate\\s+decision\\b", "\\bFOMC\\s+statement\\b", "\\bFOMC\\s+press\\s+conference\\b"],
+        },
+        "Retail Sales": { blocks: "window", patterns: ["\\bretail\\s+sales\\b", "\\bretail\\s+control\\b"] },
+        "Core PCE": { blocks: "window", patterns: ["\\bPCE\\b", "\\bpersonal\\s+consumption\\s+expenditures?\\b"] },
+      } as const,
+      "risk_management.md §4 (Ikram, 18 Nov 2026)",
+    ),
+    /** Release currency the rules apply to. */
+    ruleCurrency: s("USD" as const, "risk_management.md §4 (US releases only)"),
+    /** No new entries from N min before to N min after Retail Sales / Core PCE, wherever the release falls. */
     windowMinutes: s(15, "risk_management.md §4"),
-    /** Cancel unfilled limits this many minutes before a release. */
+    /** Cancel unfilled limits this many minutes before a release, or at the start of a blocked session if earlier. */
     cancelPendingMinutesBefore: s(15, "risk_management.md §4"),
+    /** A blocking release in the London Lull or after the New York close blocks the New York session that day. */
+    lullOrAfterCloseBlocks: s("newYork" as const, "risk_management.md §4 (Ikram, 18 Nov 2026)"),
+    /** Warnings, not rules: shown, never blocking. Promotion of the non-US ones to rules is pending Ikram's decision. */
+    warnings: s(
+      {
+        "FOMC minutes or Fed speech": {
+          currencies: ["USD"],
+          patterns: ["\\bFOMC\\s+(meeting\\s+)?minutes\\b", "\\b(FOMC|Fed)\\b.*\\b(speaks|speech|testifies|testimony)\\b"],
+        },
+        "ECB or BoC rate decision": {
+          currencies: ["EUR", "CAD"],
+          patterns: ["\\bmain\\s+refinancing\\s+rate\\b", "\\bdeposit\\s+facility\\s+rate\\b", "\\bovernight\\s+rate\\b", "\\b(ECB|BoC)\\b.*\\b(press\\s+conference|rate\\s+statement|monetary\\s+policy\\s+statement)\\b", "\\binterest\\s+rate\\s+decision\\b"],
+        },
+        "Euro-area or Canadian CPI": { currencies: ["EUR", "CAD"], patterns: ["\\bCPI\\b", "\\bHICP\\b"] },
+        "Euro-area or Canadian jobs": { currencies: ["EUR", "CAD"], patterns: ["\\bemployment\\s+change\\b", "\\bunemployment\\s+rate\\b"] },
+      } as const,
+      "risk_management.md §4 Warnings (Ikram, 18 Nov 2026)",
+    ),
   },
+
+  /** One emotion tag per trade (master-plan §1 Psychology; list by Ikram, 18 Nov 2026). */
+  emotions: s(
+    {
+      positive: ["Calm", "Focused", "Confident", "Patient"],
+      negative: ["Anxious", "Frustrated", "Impatient", "FOMO", "Overconfident", "Fearful", "Tired", "Bored"],
+    } as const,
+    "master-plan.md §1 Psychology (Ikram, 18 Nov 2026)",
+  ),
 } as const;
 
 export type Rules = typeof RULES;
+export type Emotion = (typeof RULES.emotions.value)[keyof typeof RULES.emotions.value][number];

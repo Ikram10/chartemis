@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { TradeTable } from "@/components/trades/trade-table";
 import { toneOf } from "@/components/trades/trades-parts";
-import { Button } from "@/components/ui/button";
+import { RULES } from "@chartemis/core";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
@@ -12,6 +13,43 @@ import { LAB_NOW_UK, SESSION_START, sessionLength, TODAY } from "@/lab/start-my-
 import { inMode } from "@/lab/trades-data";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const EMOTIONS = RULES.emotions.value;
+const EMOTION_ITEMS = [...EMOTIONS.positive, ...EMOTIONS.negative].map((e) => ({ value: e, label: e }));
+
+/** One emotion tag per trade (master-plan §1; list by Ikram, 18 Nov 2026). Empty until chosen. */
+function EmotionPicker({ time }: { time: string }) {
+  const id = useId();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p id={id} className="type-label text-muted-foreground">
+        Emotion for the {time} trade
+      </p>
+      <Select items={EMOTION_ITEMS}>
+        <SelectTrigger aria-labelledby={id} className="w-44">
+          <SelectValue placeholder="Choose emotion" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {EMOTIONS.positive.map((e) => (
+              <SelectItem key={e} value={e}>
+                {e}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+          <SelectSeparator />
+          <SelectGroup>
+            {EMOTIONS.negative.map((e) => (
+              <SelectItem key={e} value={e}>
+                {e}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 /** A 1–10 check-in (master-plan §1: mood, sleep and confidence, not five faces). */
 function Scale({ label, hint }: { label: string; hint: string }) {
@@ -77,14 +115,8 @@ export function ReviewTab() {
         <TradeTable rows={TODAY.rows} columns={["time", "pair", "side", "setup", "net", "r", "stars", "reviewed"]} caption="Today's trades" />
         <div className="flex flex-col gap-2 border-t border-border pt-3">
           {TODAY.rows.map((row) => (
-            <div key={row.slug} className="flex flex-wrap items-center gap-3">
-              <p className="type-label text-muted-foreground">Emotion for the {row.fixture.time} trade</p>
-              <Button variant="secondary" size="sm" disabled>
-                Choose emotion
-              </Button>
-            </div>
+            <EmotionPicker key={row.slug} time={row.fixture.time} />
           ))}
-          <p className="type-label text-muted-foreground">The emotion list will be set in Settings.</p>
         </div>
       </section>
 

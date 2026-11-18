@@ -1,4 +1,4 @@
-import { newsRestriction, RUBRIC_STARS, type NewsRestriction } from "@chartemis/core";
+import { groupReleases, newsRestriction, RUBRIC_STARS, type CalendarItem, type NewsRestriction } from "@chartemis/core";
 import type { MoonPhase } from "@/components/glyphs/glyphs";
 import { FIXTURE_RITUAL } from "./fixtures";
 import { tradingDays } from "./trades-data";
@@ -46,26 +46,33 @@ export interface CalendarEvent {
   readonly dayOfMonth: number;
   /** Release time, UK. */
   readonly time: string;
-  readonly name: string;
+  readonly currency: string;
+  /** The release's line items (one release, one event: risk_management §4). */
+  readonly names: readonly string[];
   readonly restriction: NewsRestriction;
   /** Fixture-only sample (Ikram, 18 Nov 2026), not a real release. */
   readonly sample: boolean;
 }
 
-const event = (day: string, dayOfMonth: number, time: string, name: string): CalendarEvent => ({
-  day,
-  dayOfMonth,
-  time,
-  name,
-  restriction: newsRestriction(name, { date: `2026-11-${String(dayOfMonth).padStart(2, "0")}`, time }),
-  sample: true,
-});
-
-/** This week's events. Core PCE falls under the 15-minute rule; the other event under none. */
-export const WEEK_EVENTS: readonly CalendarEvent[] = [
-  event("Fri 20 Nov", 20, "13:30", "Core PCE Price Index MoM"),
-  event("Fri 20 Nov", 20, "15:00", "Prelim UoM Consumer Sentiment"),
+/** This week's line items, sample only: Core PCE falls under the 15-minute rule, the other under none. */
+const WEEK_ITEMS: readonly CalendarItem[] = [
+  { currency: "USD", date: "2026-11-20", time: "13:30", name: "Core PCE Price Index MoM" },
+  { currency: "USD", date: "2026-11-20", time: "15:00", name: "Prelim UoM Consumer Sentiment" },
 ];
+
+export const WEEK_EVENTS: readonly CalendarEvent[] = groupReleases(WEEK_ITEMS).map((release) => {
+  const dayOfMonth = Number(release.date.slice(8));
+  const day = new Date(Date.UTC(2026, 10, dayOfMonth)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return {
+    day,
+    dayOfMonth,
+    time: release.time,
+    currency: release.currency,
+    names: release.items.map((i) => i.name),
+    restriction: newsRestriction(release),
+    sample: true,
+  };
+});
 
 export interface NoteTemplate {
   readonly id: string;

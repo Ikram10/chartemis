@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Clock, History } from "lucide-react";
+import { Ban, Check, Clock, History, Info } from "lucide-react";
 import { useRef, useState } from "react";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { UploadZone } from "@/components/trade/other-tabs";
@@ -86,23 +86,39 @@ function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (
   );
 }
 
+const OCHRE_CHIP =
+  "type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre tabular-nums";
+const SESSION_LABEL = { london: "London", newYork: "New York" } as const;
+
+/** What the news rules say about one release (risk_management §4). */
 function Restriction({ event }: { event: CalendarEvent }) {
   const r = event.restriction;
   if (r.kind === "session-blocked") {
     return (
-      <span className="type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre">
-        <Ban aria-hidden strokeWidth={2} className="size-3.5" />
-        {r.session ? `No trading the ${r.session.label} session (${r.matched})` : `${r.matched}: outside the trading sessions`}
+      <span className="flex flex-col items-start gap-1">
+        <span className={OCHRE_CHIP}>
+          <Ban aria-hidden strokeWidth={2} className="size-3.5" />
+          {r.session ? `No trading the ${SESSION_LABEL[r.session]} session (${r.matched})` : `${r.matched} before London opens: not covered by the rules`}
+        </span>
+        <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+        <span className="type-label text-muted-foreground">Open positions: close before high impact</span>
       </span>
     );
   }
   if (r.kind === "no-entries") {
     return (
       <span className="flex flex-col items-start gap-1">
-        <span className="type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre tabular-nums">
+        <span className={OCHRE_CHIP}>
           <Clock aria-hidden strokeWidth={2} className="size-3.5" /> No new entries {r.from}–{r.to}
         </span>
         <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+      </span>
+    );
+  }
+  if (r.kind === "warning") {
+    return (
+      <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
+        <Info aria-hidden strokeWidth={2} className="size-3.5" /> Warning, not a rule: {r.reason}
       </span>
     );
   }
@@ -122,13 +138,16 @@ function EventCalendar() {
         </h2>
         <span className="type-micro rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Sample events</span>
       </div>
-      <p className="type-micro text-muted-foreground">This week · UK times · news rules applied</p>
+      <p className="type-micro text-muted-foreground">This week · UK times · US releases · news rules applied</p>
       {WEEK_EVENTS.length ? (
         <ul className="flex flex-col divide-y divide-border">
           {WEEK_EVENTS.map((e) => (
-            <li key={`${e.day}-${e.time}-${e.name}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+            <li key={`${e.day}-${e.time}-${e.currency}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm font-medium">{e.name}</p>
+                <p className="text-sm font-medium">
+                  {e.names.join(" · ")}
+                  {e.currency !== "USD" ? <span className="type-label ml-1.5 text-muted-foreground">{e.currency}</span> : null}
+                </p>
                 <p className="type-label shrink-0 text-muted-foreground tabular-nums">
                   {e.day} · {e.time}
                 </p>

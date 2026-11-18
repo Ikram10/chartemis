@@ -136,3 +136,12 @@ describe("taxonomy", () => {
     }
   });
 });
+
+describe("emotions (master-plan §1, Ikram 18 Nov 2026)", () => {
+  it("lists twelve emotions, four positive and eight negative, none twice", () => {
+    const all = [...RULES.emotions.value.positive, ...RULES.emotions.value.negative];
+    expect(RULES.emotions.value.positive).toEqual(["Calm", "Focused", "Confident", "Patient"]);
+    expect(all).toHaveLength(12);
+    expect(new Set(all).size).toBe(12);
+  });
+});

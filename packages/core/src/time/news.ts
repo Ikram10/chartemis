@@ -1,49 +1,73 @@
 import { RULES } from "../config/rules";
-import { sessionAt, type SessionDef } from "./sessions";
+import { normalUkMinutes, sessionAt, sessionScheduleForUkDate } from "./sessions";
 import { TZ_UK, wallTime, zonedWallTimeToUtc } from "./zones";
 
 /**
- * News rules (risk_management.md §4), applied to one economic-calendar event. The event's
- * impact label from the calendar is never used: only the rule list decides (design-direction
- * §2.6, "using Ikram's rules, not the calendar's impact label").
+ * News rules (risk_management.md §4, Ikram's wording of 18 Nov 2026) applied to an economic
+ * calendar. The calendar's impact label is never used: only the rule lists decide.
  *
- * PROVISIONAL name matching: an event counts when its name contains a rule name as whole words
- * ("Core CPI m/m" → CPI). Calendars also spell releases out ("Non-Farm Employment Change",
- * "Federal Funds Rate", "Core Personal Consumption Expenditures"), and the doc does not say which
- * calendar names, which currencies, or whether FOMC minutes and speeches count. Those are open
- * questions for Ikram (handoff Q31–Q35); until answered, this must not drive real trading days.
+ * - Line items with the same currency, date and time are one release.
+ * - Rules act on US releases only: CPI, NFP, FOMC block a session; Retail Sales and Core PCE
+ *   stop new entries for 15 minutes either side.
+ * - FOMC minutes, Fed speeches, and ECB / BoC / euro-area / Canadian CPI and jobs releases are
+ *   warnings: shown, never blocking.
  */
+
+/** One calendar line item, UK clock. */
+export interface CalendarItem {
+  /** ISO currency of the release, e.g. "USD", "EUR", "CAD". */
+  readonly currency: string;
+  /** "YYYY-MM-DD", UK. */
+  readonly date: string;
+  /** "HH:MM", UK. */
+  readonly time: string;
+  readonly name: string;
+}
+
+/** Line items released together: one event (risk_management §4, "one release, one event"). */
+export interface Release {
+  readonly currency: string;
+  readonly date: string;
+  readonly time: string;
+  readonly at: Date;
+  readonly items: readonly CalendarItem[];
+}
+
+export type BlockedSession = "london" | "newYork";
+
 export type NewsRestriction =
-  /** CPI, NFP, FOMC: no trading the session that contains the release. */
+  /** CPI, NFP, FOMC: no trading the session; cancel pending limits; flag open positions. */
   | {
       readonly kind: "session-blocked";
-      readonly matched: string;
-      /** The session the release falls in; null when it falls outside every session (Q34). */
-      readonly session: SessionDef | null;
+      readonly matched: "CPI" | "NFP" | "FOMC";
+      /**
+       * The session blocked: the one the release falls in, or New York for a release in the
+       * London Lull or after the New York close. Null for a release before London opens, which
+       * the rules do not cover (handoff Q37).
+       */
+      readonly session: BlockedSession | null;
+      /** "HH:MM" UK: 15 min before the release, or the blocked session's start, whichever is earlier. */
+      readonly cancelPendingAt: string;
+      /** Open positions are flagged "close before high impact". */
+      readonly closeOpenPositions: true;
     }
-  /** Retail Sales, Core PCE: no new entries from 15 min before to 15 min after; cancel pending limits 15 min before. */
+  /** Retail Sales, Core PCE: no new entries from 15 min before to 15 min after, wherever the release falls. */
   | {
       readonly kind: "no-entries";
-      readonly matched: string;
-      /** Bounds included, as written in the doc ("13:15–13:45 UK for a 13:30 release"). */
+      readonly matched: "Retail Sales" | "Core PCE";
       readonly start: Date;
       readonly end: Date;
-      /** "HH:MM", UK clock, for display. */
+      /** "HH:MM" UK, bounds included (doc example: 13:15–13:45 for a 13:30 release). */
       readonly from: string;
       readonly to: string;
       readonly cancelPendingAt: string;
     }
-  /** Not named by the rules. */
+  /** Shown as "not a rule"; blocks nothing. */
+  | { readonly kind: "warning"; readonly reason: string }
   | { readonly kind: "none" };
 
-/** A release time on the UK clock: date "YYYY-MM-DD" and time "HH:MM". */
-export interface UkDateTime {
-  readonly date: string;
-  readonly time: string;
-}
-
 /** The instant a UK date and time names (DST-aware). */
-export function ukInstant({ date, time }: UkDateTime): Date {
+export function ukInstant({ date, time }: { readonly date: string; readonly time: string }): Date {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const t = /^(\d{1,2}):(\d{2})$/.exec(time);
   if (!d) throw new Error(`Expected a UK date as YYYY-MM-DD, got "${date}"`);
@@ -56,22 +80,57 @@ const clockUk = (instant: Date) => {
   return `${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}`;
 };
 
-/** Whole-word, case-insensitive match of a rule name inside the calendar's event name. */
-const names = (eventName: string, list: readonly string[]) =>
-  list.find((rule) => new RegExp(`(^|[^A-Za-z])${rule.replace(/ /g, "\\s+")}([^A-Za-z]|$)`, "i").test(eventName));
+const matches = (name: string, patterns: readonly string[]) => patterns.some((p) => new RegExp(p, "i").test(name));
 
-/** The restriction an event puts on trading. A session block wins if a name matches both lists. */
-export function newsRestriction(eventName: string, release: UkDateTime): NewsRestriction {
-  const at = ukInstant(release);
-  const blocked = names(eventName, RULES.news.blockedSessionEvents.value);
-  if (blocked) return { kind: "session-blocked", matched: blocked, session: sessionAt(at) };
-  const windowed = names(eventName, RULES.news.windowEvents.value);
-  if (windowed) {
-    const minute = 60_000;
-    const start = new Date(at.getTime() - RULES.news.windowMinutes.value * minute);
-    const end = new Date(at.getTime() + RULES.news.windowMinutes.value * minute);
-    const cancel = new Date(at.getTime() - RULES.news.cancelPendingMinutesBefore.value * minute);
-    return { kind: "no-entries", matched: windowed, start, end, from: clockUk(start), to: clockUk(end), cancelPendingAt: clockUk(cancel) };
+/** Group line items into releases: same currency, date and time = one release. Sorted by time. */
+export function groupReleases(items: readonly CalendarItem[]): Release[] {
+  const groups = new Map<string, CalendarItem[]>();
+  for (const item of items) {
+    const key = `${item.currency.toUpperCase()}|${item.date}|${item.time}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()]
+    .map((g) => ({ currency: g[0]!.currency.toUpperCase(), date: g[0]!.date, time: g[0]!.time, at: ukInstant(g[0]!), items: g }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** The session a blocking release blocks (risk_management §4). */
+function blockedSessionFor(at: Date): BlockedSession | null {
+  const session = sessionAt(at)?.id;
+  if (session === "london") return "london";
+  if (session === "newYork" || session === "lull") return "newYork";
+  // After the New York close (16:00 normal-period UK label) the same day's New York session is blocked.
+  if (normalUkMinutes(at) >= 16 * 60) return RULES.news.lullOrAfterCloseBlocks.value;
+  return null;
+}
+
+/** The restriction one release puts on trading. The strongest item wins: session block, then window, then warning. */
+export function newsRestriction(release: Release): NewsRestriction {
+  const minute = 60_000;
+  const names = release.items.map((i) => i.name);
+  const isRuleCurrency = release.currency === RULES.news.ruleCurrency.value;
+  const releases = RULES.news.releases.value;
+  const cancelBefore = new Date(release.at.getTime() - RULES.news.cancelPendingMinutesBefore.value * minute);
+
+  if (isRuleCurrency) {
+    for (const matched of ["CPI", "NFP", "FOMC"] as const) {
+      if (!names.some((n) => matches(n, releases[matched].patterns))) continue;
+      const session = blockedSessionFor(release.at);
+      const sessionStart = session ? sessionScheduleForUkDate(release.date).find((s) => s.id === session)?.start : undefined;
+      const cancel = sessionStart && sessionStart < cancelBefore ? sessionStart : cancelBefore;
+      return { kind: "session-blocked", matched, session, cancelPendingAt: clockUk(cancel), closeOpenPositions: true };
+    }
+    for (const matched of ["Retail Sales", "Core PCE"] as const) {
+      if (!names.some((n) => matches(n, releases[matched].patterns))) continue;
+      const span = RULES.news.windowMinutes.value * minute;
+      const start = new Date(release.at.getTime() - span);
+      const end = new Date(release.at.getTime() + span);
+      return { kind: "no-entries", matched, start, end, from: clockUk(start), to: clockUk(end), cancelPendingAt: clockUk(cancelBefore) };
+    }
+  }
+  for (const [reason, warning] of Object.entries(RULES.news.warnings.value)) {
+    const currencies: readonly string[] = warning.currencies;
+    if (currencies.includes(release.currency) && names.some((n) => matches(n, warning.patterns))) return { kind: "warning", reason };
   }
   return { kind: "none" };
 }
