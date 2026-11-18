@@ -69,11 +69,12 @@
 - Ratios (profit factor, avg win / avg loss) stay in R in every mode; pips are gross and labelled so; a balance shows dollars in R and pips modes.
 - Reviews: rules-auditor and ui-reviewer findings fixed. Decided: one hero numeral per screen, new `kpi-hero` token (40px) for the Dashboard's Net KPI; 19 Nov Progress Tracker score 3 of 5 (journal by 07:00 missed at 07:12; max loss per day open).
 - Not yet: a live/missed/sample trade type in the fixtures (Dashboard counts every fixture trade as live).
+- **Checkpoint B approved by Ikram (18 Nov):** shell, Dashboard, Filters open and collapsed rail, both themes (PR #4).
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoint A closed 18 Nov, branch `phase-1c-i-shell-dashboard`):** app shell + lab screens, Dashboard and Trade page first. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4):** next is the Trade page (all variants) on `phase-1c-ii-trade-page`, then Trades, Start My Day, Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
