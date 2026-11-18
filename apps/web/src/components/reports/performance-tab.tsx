@@ -1,21 +1,39 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { SampleSized } from "@/components/sample-size";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dayStats, maxDrawdown, reportStats } from "@/lab/reports-data";
 import { slugOf } from "@/lab/trade-page-data";
 import { MetricChart } from "./metric-chart";
-import { AmountText, duration, Figure, pct, PlainText, ratio, signedR } from "./stat-parts";
+import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, useNetLabel } from "./stat-parts";
 
 /** Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades. */
 export function PerformanceTab() {
   const s = reportStats();
   const d = dayStats();
   const dd = maxDrawdown();
+  const netLabel = useNetLabel();
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <section aria-labelledby="perf-net" className="flex flex-col gap-1">
+          <h2 id="perf-net" className="type-label text-muted-foreground">
+            {netLabel("Net result")} · Nov 2026
+          </h2>
+          <AmountText amount={s.net} className="type-kpi-hero" />
+        </section>
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="secondary" disabled aria-disabled="true" />}>
+            <Download aria-hidden strokeWidth={1.5} /> Export PDF
+          </TooltipTrigger>
+          <TooltipContent>Export comes in Phase 5</TooltipContent>
+        </Tooltip>
+      </div>
       <div className="grid gap-6 xl:grid-cols-2">
-        <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" hero />
+        <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />
         <MetricChart id="perf-chart-2" title="Second chart" initial="net" />
       </div>
       <section aria-labelledby="perf-kpis" className="card-surface flex flex-col gap-4 p-5">
@@ -30,14 +48,14 @@ export function PerformanceTab() {
           </TabsList>
           <TabsContent value="summary" className="pt-4">
             <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-              <Figure label="Net result">
-                <AmountText amount={s.net} />
+              <Figure label="Average trade">
+                <AmountText amount={s.avgTrade} />
               </Figure>
               <Figure label="Profit factor" definition="Net R of the wins ÷ net R of the losses; breakevens left out.">
                 <PlainText>{ratio(s.profitFactor)}</PlainText>
               </Figure>
-              <Figure label="Trade expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R after costs.">
-                <PlainText>{signedR(s.expectancyR)}</PlainText>
+              <Figure label="Trade expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R after costs. Breakevens count in the total, not in either average.">
+                <SignedRText value={s.expectancyR} />
               </Figure>
               <Figure label="Max drawdown" definition="Largest fall of the cumulative result from a peak, after costs.">
                 <AmountText amount={dd.max} />
@@ -85,8 +103,8 @@ export function PerformanceTab() {
           </TabsContent>
           <TabsContent value="trades" className="pt-4">
             <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-              <Figure label="Average trade">
-                <AmountText amount={s.avgTrade} />
+              <Figure label="Trades">
+                <span className="tabular-nums">{s.trades}</span>
               </Figure>
               <Figure label="Largest win" href={s.largestWin ? `/lab/trade/${slugOf(s.largestWin.day)}` : undefined}>
                 {s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}

@@ -68,6 +68,7 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
             minTickGap={24}
           />
           <YAxis
+            interval={0}
             width={52}
             tickLine={false}
             axisLine={false}

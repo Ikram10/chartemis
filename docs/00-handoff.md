@@ -144,10 +144,35 @@
   - Select and menu options now show a visible keyboard highlight.
 - **Start My Day approved by Ikram (18 Nov)** on the PR #7 preview.
 
+## Decided on 18 Nov (1C-v, Reports)
+- Reports is built in two PRs: 1C-v covers Performance, Overview and Tags; 1C-vi covers Compare, Calendar and Recaps & Insights.
+- **Mistake cost** = (average net R of trades with the mistake − average net R of trades with no Mistakes tag) × the number of mistake trades. The Mistakes tab ranks by it, not by P&L (design-direction §4).
+- Sharpe and Sortino are left out until defined (Q50).
+
+## Done on 18 Nov (1C-v, branch `phase-1c-v-reports`, not pushed)
+- **Lab routes:**
+  - `/lab/reports/performance`: a hero showing net +10.57R, two charts with metric pickers, "Add metric", Day / Week / Month grouping, Summary / Days / Trades figures, and Export PDF disabled until Phase 5.
+  - `/lab/reports/overview`: best month, lowest month and average; the two-column stats table; both charts. The Net/Gross switch works only in $, % and pips; while Gross is on, the rows it doesn't change are marked "(net)".
+  - `/lab/reports/tags/<category>`: one page per taxonomy category, in TradeZella's order with Model first. Each has headline cards with ties shown, two horizontal charts with metric pickers, the summary table and the tag × pair grid.
+- **Data:** `apps/web/src/lab/reports-data.ts`. The tests reproduce the fixtures.md Derived line: net, W/BE/L, 42%, PF 3.54, average R, average win and loss, drawdown −1.15R (5 → 11 Nov), the weeks and the models.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed:
+  - every tag figure is greyed under 10 trades with its count;
+  - a mistake that beat the clean trades is shown muted as "beat clean trades", never in laurel;
+  - pips mode labels figures as gross;
+  - expectancy and realized R are signed and coloured;
+  - all Y-axis ticks are kept;
+  - horizontal tag charts;
+  - average planned R leaves out trades with no stop.
+- **Applied, to confirm (Ikram):**
+  - The mistake baseline uses **reviewed trades only** (19 Nov is unreviewed). The clean average is +0.94R over 6 trades (Q43).
+  - The scratch hold time is computed as the **breakeven (±0.1R) hold time** (Q45).
+- **Not yet:** average drawdown (shown as "Needs a definition", Q48).
+
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7):** next is Reports on `phase-1c-v-reports`, then the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one built on `phase-1c-v-reports`):** Ikram reviews Reports part one, then 1C-vi (Compare, Calendar, Recaps & Insights), then the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -183,6 +208,14 @@
 | 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
 | 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with Q3)? | Any time |
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
+| 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
+| 44 | A mistake whose trades beat the clean average gets a positive "cost" (e.g. entry can be refined, +3.09R). The lab shows it muted as "beat clean trades". Keep, show 0, or flag it as a lucky win? | Phase 5 |
+| 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
+| 46 | Is a **day** breakeven when its summed net R is within ±0.1R? The docs define breakeven per trade only. | Phase 5 |
+| 47 | Does a breakeven trade break a run of consecutive wins or losses? The code says yes. | Phase 5 |
+| 48 | "Average drawdown" and "average / max daily drawdown" (feature-parity Overview list): which definitions? | Phase 5 |
+| 49 | In privacy mode, should lots and average daily volume be masked (they show position size)? | Phase 5 |
+| 50 | Sharpe and Sortino: period, unit (R or $) and risk-free rate? Left out until then. | Phase 5 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

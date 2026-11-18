@@ -11,11 +11,29 @@ import { inMode } from "@/lab/trades-data";
 
 const TONE = (r: number) => (r > 0.1 ? "text-laurel" : r < -0.1 ? "text-terracotta" : "text-muted-foreground");
 
-/** An amount in the view mode, coloured by net R (sign always shown). */
-export function AmountText({ amount, className, signed = true }: { amount: Amount; className?: string; signed?: boolean }) {
+/**
+ * An amount in the view mode, coloured by net R (sign always shown). `muted` greys it for a low
+ * sample (design-direction §4): no win/loss colour, the sign stays.
+ */
+export function AmountText({ amount, className, signed = true, muted = false }: { amount: Amount; className?: string; signed?: boolean; muted?: boolean }) {
   const mode = useViewMode((s) => s.mode);
   const unit = unitFor(mode, { signed });
-  return <span className={cn("tabular-nums", unit.masked ? undefined : TONE(amount.r), className)}>{unit.full(inMode(amount, mode))}</span>;
+  return (
+    <span className={cn("tabular-nums", unit.masked ? undefined : muted ? "text-muted-foreground" : TONE(amount.r), className)}>{unit.full(inMode(amount, mode))}</span>
+  );
+}
+
+/** A signed R figure (expectancy, realized R): sign and colour; masked in privacy; greyed when muted. */
+export function SignedRText({ value, className, muted = false }: { value: number; className?: string; muted?: boolean }) {
+  const mode = useViewMode((s) => s.mode);
+  if (mode === "privacy") return <span className={cn("tabular-nums", className)}>{MASK}</span>;
+  return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : TONE(value), className)}>{signedR(value)}</span>;
+}
+
+/** "Net result" in R, $ and %; "Gross pips" in pips mode, where every figure is before costs. */
+export function useNetLabel() {
+  const mode = useViewMode((s) => s.mode);
+  return (net: string, gross = "Gross pips") => (mode === "pips" ? gross : net);
 }
 
 /** A ratio or percentage: R-based, the same in every mode; masked in privacy. */
@@ -25,6 +43,8 @@ export function PlainText({ children, className }: { children: string; className
 }
 
 export const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
+/** A signed percentage with the typographic minus, one decimal. */
+export const signedPct = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(roundTo(v, 1)).toFixed(1)}%`);
 export const ratio = (v: number | null) => (v === null ? "—" : roundTo(v, 2).toFixed(2));
 export const signedR = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(roundTo(v, 2)).toFixed(2)}R`;
 export function duration(minutes: number | null): string {

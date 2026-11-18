@@ -21,8 +21,10 @@ const GROUPINGS: readonly { value: Grouping; label: string }[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ];
-const METRIC_ITEMS = PERFORMANCE_METRICS.map((m) => ({ value: m.id, label: m.label }));
-const metricOf = (id: PerformanceMetric) => PERFORMANCE_METRICS.find((m) => m.id === id)!;
+/** In pips mode every amount is the gross price move, so "Net result" reads "Gross pips". */
+const labelIn = (label: string, pips: boolean) => (pips ? label.replace("Net result", "Gross pips") : label);
+const metricsIn = (pips: boolean) => PERFORMANCE_METRICS.map((m) => ({ ...m, label: labelIn(m.label, pips) }));
+const metricOf = (id: PerformanceMetric, pips = false) => metricsIn(pips).find((m) => m.id === id)!;
 
 /** The metric's value for one period, in the view mode for amounts; % , counts and R ratios otherwise. */
 function valueOf(p: PerformancePoint, id: PerformanceMetric, mode: ReturnType<typeof useViewMode.getState>["mode"]): number | null {
@@ -54,14 +56,15 @@ function formatterFor(id: PerformanceMetric, unit: Unit) {
   return { full: (v: number) => v.toFixed(2), tick: (v: number, step = 1) => v.toFixed(step < 1 ? 1 : 0) };
 }
 
-function MetricSelect({ value, onChange, label }: { value: PerformanceMetric; onChange: (v: PerformanceMetric) => void; label: string }) {
+function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetric; onChange: (v: PerformanceMetric) => void; label: string; pips: boolean }) {
+  const items = metricsIn(pips).map((m) => ({ value: m.id, label: m.label }));
   return (
-    <Select items={METRIC_ITEMS} value={value} onValueChange={(v) => v && onChange(v as PerformanceMetric)}>
+    <Select items={items} value={value} onValueChange={(v) => v && onChange(v as PerformanceMetric)}>
       <SelectTrigger aria-label={label} className="h-8 w-52">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {METRIC_ITEMS.map((m) => (
+        {items.map((m) => (
           <SelectItem key={m.value} value={m.value}>
             {m.label}
           </SelectItem>
@@ -76,8 +79,9 @@ function MetricSelect({ value, onChange, label }: { value: PerformanceMetric; on
  * second series on its own axis, and a Day / Week / Month grouping. Amounts follow the view mode;
  * the cumulative result is the gold area of §5.4, period results are win/loss bars.
  */
-export function MetricChart({ id, title, initial, hero = false }: { id: string; title: string; initial: PerformanceMetric; hero?: boolean }) {
+export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
   const mode = useViewMode((s) => s.mode);
+  const pips = mode === "pips";
   const unit = unitFor(mode);
   const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
@@ -85,7 +89,7 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
   const [grouping, setGrouping] = useState<Grouping>("day");
   const series = performanceSeries(grouping);
   const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, a: valueOf(p, metric, mode), b: second ? valueOf(p, second, mode) : null }));
-  const kind = metricOf(metric).kind;
+  const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
   const aValues = data.flatMap((d) => (d.a === null ? [] : [d.a]));
@@ -101,10 +105,10 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
         <h2 id={`${id}-title`} className="sr-only">
           {title}
         </h2>
-        <MetricSelect value={metric} onChange={setMetric} label={`${title}: metric`} />
+        <MetricSelect value={metric} onChange={setMetric} label={`${title}: metric`} pips={pips} />
         {second ? (
           <span className="inline-flex items-center gap-1">
-            <MetricSelect value={second} onChange={setSecond} label={`${title}: second metric`} />
+            <MetricSelect value={second} onChange={setSecond} label={`${title}: second metric`} pips={pips} />
             <Button variant="ghost" size="icon-sm" aria-label="Remove second metric" onClick={() => setSecond(null)}>
               <X aria-hidden strokeWidth={1.5} />
             </Button>
@@ -127,11 +131,10 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
           </SelectContent>
         </Select>
       </div>
-      {hero ? <p className="type-label text-muted-foreground">{metricOf(metric).label}</p> : null}
       <div
         className="h-[280px]"
         role="img"
-        aria-label={`${metricOf(metric).label}${second ? ` and ${metricOf(second).label}` : ""} by ${grouping}, ${data.length} ${data.length === 1 ? "point" : "points"}`}
+        aria-label={`${metricOf(metric, pips).label}${second ? ` and ${metricOf(second, pips).label}` : ""} by ${grouping}, ${data.length} ${data.length === 1 ? "point" : "points"}`}
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ ...chartTheme.margin, right: second ? 8 : 16 }}>
@@ -144,6 +147,7 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
             <CartesianGrid vertical={false} stroke={colors.grid} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={16} />
             <YAxis
+              interval={0}
               yAxisId="a"
               width={56}
               tickLine={false}
@@ -156,6 +160,7 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
             />
             {second ? (
               <YAxis
+                interval={0}
                 yAxisId="b"
                 orientation="right"
                 width={44}
@@ -180,11 +185,11 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
                       {p.label} · {p.trades} {p.trades === 1 ? "trade" : "trades"}
                     </p>
                     <p className="type-card-title tabular-nums">
-                      {metricOf(metric).label}: {p.a === null ? "—" : fa.full(p.a)}
+                      {metricOf(metric, pips).label}: {p.a === null ? "—" : fa.full(p.a)}
                     </p>
                     {second ? (
                       <p className="type-label tabular-nums">
-                        {metricOf(second).label}: {p.b === null ? "—" : fb!.full(p.b)}
+                        {metricOf(second, pips).label}: {p.b === null ? "—" : fb!.full(p.b)}
                       </p>
                     ) : null}
                   </div>
@@ -194,7 +199,7 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
             {asArea ? (
               <Area
                 yAxisId="a"
-                type="monotone"
+                type="linear"
                 dataKey="a"
                 stroke={colors.cumulative}
                 strokeWidth={chartTheme.line.strokeWidth}
@@ -228,12 +233,12 @@ export function MetricChart({ id, title, initial, hero = false }: { id: string; 
       <ul className="type-label flex items-center justify-center gap-4 text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
           <span className="size-2 rounded-full" style={{ background: asArea ? colors.cumulative : kind === "amount" ? colors.win : colors.info }} />
-          {metricOf(metric).label}
+          {metricOf(metric, pips).label}
         </li>
         {second ? (
           <li className="flex items-center gap-1.5">
             <span className="size-2 rounded-full" style={{ background: colors.info }} />
-            {metricOf(second).label}
+            {metricOf(second, pips).label}
           </li>
         ) : null}
       </ul>

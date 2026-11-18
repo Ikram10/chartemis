@@ -40,10 +40,11 @@ export interface ReportStats extends PeriodStats {
   readonly longs: number;
   readonly shorts: number;
   /** Minutes. */
-  readonly avgHold: { readonly all: number; readonly winners: number | null; readonly losers: number | null };
+  readonly avgHold: { readonly all: number; readonly winners: number | null; readonly losers: number | null; readonly breakevens: number | null };
   readonly longestHoldMin: number;
-  /** Mean of the trades' planned R (gross reward ÷ stop distance). */
-  readonly avgPlannedR: number;
+  /** Mean of the trades' planned R (gross reward ÷ stop distance), over trades with a stop; null when none has one. */
+  readonly avgPlannedR: number | null;
+  readonly plannedRTrades: number;
   readonly avgRealizedR: number;
 }
 
@@ -85,9 +86,16 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
     shortWinRatePct: shorts.length ? (shorts.filter(isWin).length / shorts.length) * 100 : null,
     longs: longs.length,
     shorts: shorts.length,
-    avgHold: { all: mean(trades.map((t) => t.durationMin)) ?? 0, winners: mean(wins.map((t) => t.durationMin)), losers: mean(losses.map((t) => t.durationMin)) },
+    avgHold: {
+      all: mean(trades.map((t) => t.durationMin)) ?? 0,
+      winners: mean(wins.map((t) => t.durationMin)),
+      losers: mean(losses.map((t) => t.durationMin)),
+      breakevens: mean(trades.filter((t) => resultOf(t.r) === "breakeven").map((t) => t.durationMin)),
+    },
     longestHoldMin: Math.max(0, ...trades.map((t) => t.durationMin)),
-    avgPlannedR: mean(rows.map((r) => r.page.plannedR ?? 0)) ?? 0,
+    // No stop, no planned R (design-direction §3): such trades are left out, never counted as 0.
+    avgPlannedR: mean(rows.flatMap((r) => (r.page.plannedR === null ? [] : [r.page.plannedR]))),
+    plannedRTrades: rows.filter((r) => r.page.plannedR !== null).length,
     avgRealizedR: mean(trades.map((t) => t.r)) ?? 0,
   };
 }
@@ -269,6 +277,8 @@ export interface TagReport {
     readonly least: TagRowStats;
     readonly mostActive: TagRowStats;
     readonly bestWinRate: TagRowStats;
+    /** How many tags share each top spot (1 = no tie). Ties are shown, not broken silently. */
+    readonly ties: { readonly best: number; readonly least: number; readonly mostActive: number; readonly bestWinRate: number };
   } | null;
   /** Mistakes only: net R average of the clean trades the cost is measured against. */
   readonly cleanAvgR?: number;
@@ -310,7 +320,8 @@ export function tagReport(categoryId: string): TagReport | undefined {
   let cleanAvgR: number | undefined;
   let cleanTrades: number | undefined;
   if (categoryId === "mistakes") {
-    const clean = TRADE_ROWS.filter((r) => tagsOf(r, "mistakes").length === 0).map((r) => r.fixture.r);
+    // Reviewed trades only: an unreviewed trade has no Mistakes tag because nobody has looked yet (handoff Q43).
+    const clean = TRADE_ROWS.filter((r) => r.fixture.reviewed && tagsOf(r, "mistakes").length === 0).map((r) => r.fixture.r);
     cleanTrades = clean.length;
     cleanAvgR = clean.reduce((a, b) => a + b, 0) / clean.length;
     rows = rows.map((row) => ({ ...row, costR: (row.net.r / row.trades - cleanAvgR!) * row.trades })).sort((a, b) => a.costR! - b.costR!);
@@ -338,6 +349,12 @@ export function tagReport(categoryId: string): TagReport | undefined {
         least: byNet.at(-1)!,
         mostActive: [...rows].sort((a, b) => b.trades - a.trades || b.net.r - a.net.r)[0]!,
         bestWinRate: [...rows].sort((a, b) => b.winRatePct - a.winRatePct || b.trades - a.trades)[0]!,
+        ties: {
+          best: rows.filter((x) => x.net.r === byNet[0]!.net.r).length,
+          least: rows.filter((x) => x.net.r === byNet.at(-1)!.net.r).length,
+          mostActive: rows.filter((x) => x.trades === Math.max(...rows.map((y) => y.trades))).length,
+          bestWinRate: rows.filter((x) => x.winRatePct === Math.max(...rows.map((y) => y.winRatePct))).length,
+        },
       }
     : null;
 

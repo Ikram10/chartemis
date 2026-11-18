@@ -34,7 +34,8 @@ test("Performance: the metric picker changes the chart; Summary shows PF 3.54 an
   await expect(page.getByRole("img", { name: /^Win % by day/ })).toBeVisible();
   const kpis = page.locator("section[aria-labelledby=perf-kpis]");
   await expect(kpis).toContainText("3.54");
-  await expect(kpis).toContainText("+10.57R");
+  await expect(kpis).toContainText("+0.89R");
+  await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
 test("Overview: R first, then $, then masked; gross only outside R", async ({ page }) => {
@@ -63,7 +64,7 @@ test("Tags (Setups): every figure shows its trade count and is marked low sample
 test("Tags (Mistakes): ranked by cost against the trades with no mistake; market chased first", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
   await expect(page.getByRole("region", { name: "Costliest mistake" })).toContainText("market chased");
-  await expect(page.getByRole("region", { name: "Clean trades" })).toContainText("7 trades");
+  await expect(page.getByRole("region", { name: "Clean trades" })).toContainText("6 trades");
   const firstRow = page.locator("section[aria-labelledby=tag-summary] tbody tr").first();
   await expect(firstRow).toContainText("market chased");
 });
@@ -81,4 +82,18 @@ test("the Reports menu lists the tag reports", async ({ page }) => {
   await page.getByRole("button", { name: /^Reports/ }).click();
   await page.getByRole("menuitem", { name: "Tags: Mistakes" }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
+});
+
+test("Tags (Mistakes): a mistake that beat clean trades is never shown as a gain", async ({ page }) => {
+  await open(page, "/lab/reports/tags/mistakes");
+  const summary = page.locator("section[aria-labelledby=tag-summary]");
+  await expect(summary.getByRole("row", { name: /entry can be refined/ })).toContainText("beat clean trades");
+  await expect(summary.locator(".text-laurel")).toHaveCount(0);
+});
+
+test("pips mode labels gross figures as gross", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /pips/i }).click();
+  await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("Gross pips");
+  await expect(page.getByRole("combobox", { name: "First chart: metric" })).toContainText("Gross pips, cumulative");
 });

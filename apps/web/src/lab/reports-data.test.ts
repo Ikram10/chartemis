@@ -55,7 +55,8 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
   it("days: 12 trading days, 5 / 4 / 3, logged days 13 (11 trading days before today plus 4 and 10 Nov)", () => {
     const d = dayStats();
     expect([d.tradingDays, d.winningDays, d.losingDays, d.breakevenDays]).toEqual([12, 5, 4, 3]);
-    expect(d.loggedDays).toBe(FIXTURE_SUMMARY.journalingStreakDays);
+    // 11 trading days before today (19 Nov is unfinished) plus the journaled no-trade days 4 and 10 Nov.
+    expect(d.loggedDays).toBe(11 + 2);
     expect(d.bestDay.day).toBe("12 Nov");
   });
 
@@ -93,9 +94,10 @@ describe("Reports data: tag reports", () => {
 
   it("Mistakes: cost = (avg R with the mistake − avg R of trades with no mistake) × trades (Ikram, 18 Nov)", () => {
     const rep = tagReport("mistakes")!;
-    const clean = ["5 Nov", "6 Nov", "9 Nov", "13 Nov", "17 Nov", "18 Nov", "19 Nov"].map(r);
+    // Reviewed trades with no mistake: 19 Nov is unreviewed, so it is not in the baseline.
+    const clean = ["5 Nov", "6 Nov", "9 Nov", "13 Nov", "17 Nov", "18 Nov"].map(r);
     const cleanAvg = clean.reduce((a, b) => a + b, 0) / clean.length;
-    expect(rep.cleanTrades).toBe(7);
+    expect(rep.cleanTrades).toBe(6);
     expect(rep.cleanAvgR).toBeCloseTo(cleanAvg, 12);
     const cost = (v: string) => rep.rows.find((x) => x.value === v)!.costR!;
     expect(cost("market chased")).toBeCloseTo(r("3 Nov") - cleanAvg, 12);
@@ -103,6 +105,16 @@ describe("Reports data: tag reports", () => {
     // Ranked by cost, costliest first.
     const costs = rep.rows.map((x) => x.costR!);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
+  });
+
+  it("ties are counted, not broken silently (Mistakes: five tags with one trade each)", () => {
+    expect(tagReport("mistakes")!.headline!.ties.mostActive).toBe(5);
+  });
+
+  it("average planned R leaves out trades with no stop and breakeven holds are averaged", () => {
+    const s = reportStats();
+    expect(s.plannedRTrades).toBe(12);
+    expect(s.avgHold.breakevens).not.toBeNull();
   });
 
   it("headline cards: best and least by net R, most active by count", () => {

@@ -3,14 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
 import { DailyRBars } from "@/components/charts/series-charts";
-import { SampleSized } from "@/components/sample-size";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, unitFor, useViewMode, type Amount } from "@/lib/view-mode";
 import { cumulativeIn, dailyIn } from "@/lab/dashboard-data";
 import { FIXTURE_TRADES } from "@/lab/fixtures";
 import { dayStats, maxDrawdown, monthHeadline, reportStats } from "@/lab/reports-data";
-import { AmountText, duration, pct, PlainText, ratio, signedR } from "./stat-parts";
+import { AmountText, duration, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
 
 const SHOWING = [
   { value: "net", label: "Net" },
@@ -48,6 +47,9 @@ export function OverviewTab() {
   const total: Amount = gross ? s.gross : s.net;
   const avgTrade: Amount = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
   const costs = FIXTURE_TRADES.reduce((a, t) => a + t.commission, 0);
+  const netLabel = useNetLabel();
+  /** While Gross is on, every row it does not change says it is still net. */
+  const net = gross ? "(net)" : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,16 +102,16 @@ export function OverviewTab() {
 
         <div className="grid gap-x-10 md:grid-cols-2">
           <dl>
-            <Row label={gross ? "Total gross result" : "Total result"}>
+            <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
               <AmountText amount={total} />
             </Row>
             <Row label="Average daily volume">
               <span className="font-mono">{d.avgDailyVolume.toFixed(2)}</span> lots
             </Row>
-            <Row label="Average winning trade">
+            <Row label="Average winning trade" note={net}>
               <AmountText amount={s.avgWin} />
             </Row>
-            <Row label="Average losing trade">
+            <Row label="Average losing trade" note={net}>
               <AmountText amount={s.avgLoss} />
             </Row>
             <Row label="Total trades">{s.trades}</Row>
@@ -125,12 +127,14 @@ export function OverviewTab() {
               {money(0)}
             </Row>
             <Row label="Total swap ($)">{money(0)}</Row>
-            <Row label="Largest win">{s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}</Row>
-            <Row label="Largest loss">{s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}</Row>
+            <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}</Row>
+            <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}</Row>
             <Row label="Average hold, all trades">{duration(s.avgHold.all)}</Row>
             <Row label="Average hold, winners">{duration(s.avgHold.winners)}</Row>
             <Row label="Average hold, losers">{duration(s.avgHold.losers)}</Row>
-            <Row label="Average hold, scratch trades">Not applicable</Row>
+            <Row label="Average hold, breakeven trades" note="(±0.1R)">
+              {duration(s.avgHold.breakevens)}
+            </Row>
             <Row label={gross ? "Average trade, gross" : "Average trade"}>
               <AmountText amount={avgTrade} />
             </Row>
@@ -149,41 +153,34 @@ export function OverviewTab() {
             </Row>
             <Row label="Max winning days in a row">{d.maxConsecutiveWinningDays}</Row>
             <Row label="Max losing days in a row">{d.maxConsecutiveLosingDays}</Row>
-            <Row label="Average day">
+            <Row label="Average day" note={net}>
               <AmountText amount={d.avgDay} />
             </Row>
-            <Row label="Average winning day">{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Row>
-            <Row label="Average losing day">{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Row>
-            <Row label="Largest winning day">
+            <Row label="Average winning day" note={net}>{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Row>
+            <Row label="Average losing day" note={net}>{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Row>
+            <Row label="Largest winning day" note={net}>
               <AmountText amount={d.bestDay.net} />
             </Row>
-            <Row label="Largest losing day">
+            <Row label="Largest losing day" note={net}>
               <AmountText amount={d.worstDay.net} />
             </Row>
-            <Row label="Average planned R" note="(target ÷ stop, before costs)">
-              <PlainText>{`${s.avgPlannedR.toFixed(2)}R`}</PlainText>
+            <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
+              <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
             </Row>
             <Row label="Average realized R" note="(net)">
-              <PlainText>{signedR(s.avgRealizedR)}</PlainText>
+              <SignedRText value={s.avgRealizedR} />
             </Row>
             <Row label="Trade expectancy" note="(R)">
-              <PlainText>{signedR(s.expectancyR)}</PlainText>
+              <SignedRText value={s.expectancyR} />
             </Row>
-            <Row label="Max drawdown" note={`(${dd.from} → ${dd.to})`}>
+            <Row label="Max drawdown" note={`(${dd.from} → ${dd.to}${mode === "percent" ? "; of starting balance" : ""})`}>
               <AmountText amount={dd.max} />
             </Row>
             <Row label="Max drawdown, %" note="(of the peak before it)">
-              <PlainText>{dd.maxPct === null ? "—" : `${dd.maxPct.toFixed(1)}%`}</PlainText>
+              <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText>
             </Row>
-            <Row label="Longs win %">
-              <SampleSized trades={s.longs}>
-                <PlainText>{pct(s.longWinRatePct)}</PlainText>
-              </SampleSized>
-            </Row>
-            <Row label="Shorts win %">
-              <SampleSized trades={s.shorts}>
-                <PlainText>{pct(s.shortWinRatePct)}</PlainText>
-              </SampleSized>
+            <Row label="Average drawdown">
+              <span className="font-normal text-muted-foreground">Needs a definition</span>
             </Row>
           </dl>
         </div>
