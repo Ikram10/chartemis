@@ -15,11 +15,16 @@ import { useViewMode } from "@/lib/view-mode";
 import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
 import { formatLots, formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
+/** design-direction §2.4 order; Execution Window and Session are derived, so not picked by hand. */
+const ORDER = ["trend", "setups", "executionWindow", "news", "poi", "premiumDiscount", "session", "mistakes"];
+const DERIVED = new Set(["executionWindow", "session"]);
+const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
+
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-1.5">
+    <div className="grid grid-cols-[164px_1fr] items-center gap-3 py-1.5">
       <dt className="type-label text-muted-foreground">{label}</dt>
       <dd className="type-body min-w-0 tabular-nums">{children}</dd>
     </div>
@@ -34,7 +39,7 @@ function LevelField({ label, price, lots, flag }: { label: string; price: number
     <div className="flex flex-col gap-1.5">
       <p className="type-label text-muted-foreground">{label}</p>
       <div className="grid grid-cols-[1fr_88px] gap-2">
-        <div className="flex h-9 items-center rounded-md border border-input bg-surface px-3">
+        <div className={cn("flex h-9 items-center rounded-md border bg-surface px-3", flag ? "border-ochre" : "border-input")}>
           {price === null ? <span className="type-label text-muted-foreground">Not set</span> : <Mono>{formatPrice(price)}</Mono>}
         </div>
         <div className="flex h-9 items-center justify-end rounded-md border border-input bg-surface px-3">
@@ -49,17 +54,34 @@ function LevelField({ label, price, lots, flag }: { label: string; price: number
 /** Tag categories for the trade's model: Trend, POI and Premium/Discount are SMC only (playbook §3). */
 function TagCategories({ trade }: { trade: TradePageData }) {
   const model = MODEL_ID[trade.model];
-  const categories = TAXONOMY.filter((c) => c.id !== "model" && (!c.models || c.models.includes(model)));
+  const categories = TAXONOMY.filter((c) => c.id !== "model" && (!c.models || c.models.includes(model))).sort(
+    (a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id),
+  );
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <p className="type-label text-muted-foreground">Model</p>
-        <div className="flex min-h-9 items-center rounded-md bg-raised px-3">
+        <div className="flex min-h-9 items-center justify-between rounded-md border border-input bg-surface px-3">
           <span className="type-body">{trade.model}</span>
+          <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
         </div>
       </div>
       {categories.map((category) => {
         const values = trade.tags.filter((t) => t.category === category.id).map((t) => t.value);
+        if (DERIVED.has(category.id)) {
+          // Derived from the open time, not tagged by hand (design-direction §4).
+          return (
+            <div key={category.id} className="flex flex-col gap-1.5">
+              <p className="type-label text-muted-foreground">{category.label}</p>
+              <div className="flex min-h-9 flex-wrap items-center gap-2 rounded-md bg-raised px-1.5 py-1">
+                {values.map((value) => (
+                  <TagChip key={value} category={category.id} value={value} className="bg-surface" />
+                ))}
+                <span className="type-label text-muted-foreground">from the {trade.openTime} open</span>
+              </div>
+            </div>
+          );
+        }
         return (
           <div key={category.id} className="flex flex-col gap-1.5">
             <p className="type-label text-muted-foreground">{category.label}</p>
@@ -108,14 +130,13 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
     <div className="flex flex-col gap-5">
       <section aria-labelledby="trade-net" className="card-surface flex flex-col gap-1 p-5">
         <h2 id="trade-net" className="type-label text-muted-foreground">
-          Net result
+          Net result{mode === "percent" && !net.missing ? " · % of starting balance" : ""}
         </h2>
         {net.missing === "r" ? (
-          <div className="flex flex-col items-start gap-1.5 py-1">
+          <div className="flex flex-col items-start gap-1.5">
+            <p className="type-kpi-hero tabular-nums">{money(trade.net)}</p>
             <NoStopFlag reason={trade.rResult.kind === "invalid-stop" ? trade.rResult.reason : "no-stop"} />
-            <p className="type-label text-muted-foreground">
-              No R without a stop. Net {money(trade.net)} after costs.
-            </p>
+            <p className="type-label text-muted-foreground">No R without a stop; shown in $ after costs.</p>
           </div>
         ) : net.missing === "balance" ? (
           <div className="flex flex-col items-start gap-1 py-1">
@@ -140,17 +161,21 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
             <Mono>{formatLots(trade.lots)}</Mono>
           </Row>
           <Row label="Gross pips">
-            <Mono>{formatPips(trade.pips)}</Mono>
+            <span className={signTone(trade.pips)}>
+              <Mono>{formatPips(trade.pips)}</Mono>
+            </span>
           </Row>
           <Row label="Return per pip">{money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
           <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
           <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
-          <Row label="Net ROI">{roi === null ? <span className="text-muted-foreground">No account balance</span> : mode === "privacy" ? "•••" : `${roi.toFixed(2)}%`}</Row>
-          <Row label="Gross P&L">{money(trade.gross)}</Row>
-          <Row label="Model">{trade.model}</Row>
+          <Row label="Net ROI (of balance before)">{roi === null ? <span className="text-muted-foreground">No account balance</span> : mode === "privacy" ? "•••" : `${roi.toFixed(2)}%`}</Row>
+          <Row label="Gross P&L">
+            <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>
+          </Row>
+          <Row label="Strategy">Core Playbook · {trade.model}</Row>
           <Row label="MAE / MFE">
             {trade.excursion === null ? (
-              <span className="type-label text-muted-foreground">Needs price data (Phase 4)</span>
+              <span className="type-label text-muted-foreground">Needs price data</span>
             ) : trade.excursion.issues.length ? (
               <DataQualityFlag issues={trade.excursion.issues} />
             ) : (

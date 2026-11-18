@@ -3,7 +3,7 @@
 import { CandlestickChart, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
-import { AutoFailFlag, NoStopFlag } from "@/components/flags";
+import { NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { unitFor, useViewMode, valueIn, type ViewMode } from "@/lib/view-mode";
+import { cn } from "@/lib/utils";
 import { UploadZone } from "./other-tabs";
 import { formatPrice } from "./trade-format";
 
@@ -42,7 +43,7 @@ function ReviewDocument({ trade }: { trade: TradePageData }) {
   return (
     <article aria-labelledby="review-title" className="flex flex-col gap-6">
       <h2 id="review-title" className="text-xl font-semibold">
-        Trade review: {trade.pair}, {trade.session === "new york" ? "New York" : "London"}, {trade.setup}
+        Trade review: {trade.pair}, {trade.session === "new york" ? "New York" : trade.session === "london" ? "London" : "no session"}, {trade.setup}
       </h2>
 
       <section aria-labelledby="review-overview" className="flex flex-col gap-2">
@@ -146,7 +147,7 @@ function ReviewDocument({ trade }: { trade: TradePageData }) {
           Rating
         </h3>
         <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} />
-        {trade.autoFail ? <AutoFailFlag id={trade.autoFail} className="self-start" /> : null}
+        {trade.ruleBreak ? <RuleBreakBadge className="self-start" /> : null}
       </section>
 
       <section aria-labelledby="review-takeaways" className="flex flex-col gap-2">
@@ -184,8 +185,9 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
       </TabsList>
       <TabsContent value="trade-note">
         <p className="type-body text-muted-foreground">
-          {trade.grades ? "The review is in the Notes tab." : "No trade note yet."}
+          {trade.grades ? null : "No trade note yet."}
         </p>
+        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} /> : null}
       </TabsContent>
       <TabsContent value="daily-journal">
         <p className="type-body text-muted-foreground">The {trade.dateLabel} journal opens here.</p>
@@ -202,7 +204,7 @@ function RunningPnl({ trade, mode }: { trade: TradePageData; mode: ViewMode }) {
   const points = trade.running.map((p) => ({
     time: p.time,
     label: p.label,
-    value: valueIn({ r: risk ? p.usd / risk : 0, usd: p.usd, pips: p.pips }, shown, { startingBalance: STARTING_BALANCE }),
+    value: valueIn({ r: risk ? p.usd / risk : p.usd, usd: p.usd, pips: p.pips }, shown, { startingBalance: STARTING_BALANCE }),
   }));
   return (
     <section aria-labelledby="running-pnl-title" className="flex flex-col gap-3">
@@ -215,30 +217,30 @@ function RunningPnl({ trade, mode }: { trade: TradePageData; mode: ViewMode }) {
         </p>
       </div>
       {shown !== mode ? <p className="type-label text-muted-foreground">Shown in $: {mode === "r" ? "no R without a stop" : "no starting balance for this trade"}.</p> : null}
-      <RunningPnlChart points={points} unit={unit} />
+      <RunningPnlChart points={points} unit={unit} className="h-[360px]" />
       <p className="type-label text-muted-foreground">
-        Only the fill points are known. The minute path needs price data (Phase 4); the dashed line joins the fills.
+        Only the fill points are known. The minute-by-minute path needs price data; the dashed line joins the fills.
       </p>
     </section>
   );
 }
 
 /** Right pane, three tabs: Chart · Notes · Running P&L (design-direction §2.4). */
-export function TradePane({ trade, defaultPane = "chart" }: { trade: TradePageData; defaultPane?: PaneId }) {
+export function TradePane({ trade, defaultPane = "chart", className }: { trade: TradePageData; defaultPane?: PaneId; className?: string }) {
   const mode = useViewMode((s) => s.mode);
   return (
-    <Tabs defaultValue={defaultPane} className="card-surface gap-4 p-5">
+    <Tabs defaultValue={defaultPane} className={cn("card-surface gap-4 p-5", className)}>
       <TabsList>
         <TabsTrigger value="chart">Chart</TabsTrigger>
         <TabsTrigger value="notes">Notes</TabsTrigger>
         <TabsTrigger value="running-pnl">Running P&L</TabsTrigger>
       </TabsList>
       <TabsContent value="chart" className="flex flex-col gap-5">
-        <div className="flex flex-col items-center gap-2 rounded-lg bg-surface px-6 py-14 text-center">
+        <div className="flex min-h-[360px] flex-col items-center justify-center gap-2 rounded-lg bg-surface px-6 py-14 text-center">
           <CandlestickChart aria-hidden strokeWidth={1.5} className="size-8 text-muted-foreground" />
           <p className="type-card-title">Trade chart needs price data</p>
           <p className="type-body max-w-md text-muted-foreground">
-            Candles with entry and exit markers arrive once the M1 price source is chosen (Phase 4). Until then, add the trade&rsquo;s screenshots.
+            Candles with entry and exit markers need an M1 price source. Until then, add the trade&rsquo;s screenshots.
           </p>
         </div>
         <UploadZone />

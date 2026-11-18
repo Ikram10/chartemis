@@ -1,7 +1,6 @@
 import { AppShell } from "@/components/shell/app-shell";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { AttachmentsTab, ExecutionsTab, StrategyTab } from "./other-tabs";
 import { StatsTab } from "./stats-tab";
@@ -25,15 +24,7 @@ export function TradePage({ trade, tab = "stats", pane = "chart" }: TradePagePro
   return (
     <AppShell active="trades" now={LAB_NOW} collapsed>
       <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-3">
-          <p className="type-label text-muted-foreground">
-            Trades{trade.outsideMonth ? " · data-integrity example, outside the fixture month" : ""}
-          </p>
-          <TradeHeader trade={trade} />
-        </div>
-        <div className="flex justify-end">
-          <ViewModeSwitch />
-        </div>
+        <TradeHeader trade={trade} />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)]">
           <Tabs defaultValue={tab} className="gap-4">
             <TabsList>
@@ -55,7 +46,7 @@ export function TradePage({ trade, tab = "stats", pane = "chart" }: TradePagePro
               <AttachmentsTab />
             </TabsContent>
           </Tabs>
-          <TradePane trade={trade} defaultPane={pane} />
+          <TradePane trade={trade} defaultPane={pane} className="xl:sticky xl:top-4 xl:max-h-[calc(100dvh-88px)] xl:overflow-y-auto" />
         </div>
       </div>
     </AppShell>

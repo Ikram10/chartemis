@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { TRADE_PAGES, type TradePageData } from "@/lab/trade-page-data";
 
 const href = (slug: string) => `/lab/trade/${slug}` as Route;
@@ -57,8 +58,10 @@ export function TradeHeader({ trade }: { trade: TradePageData }) {
         </nav>
         <h1 className="type-section-title">{trade.pair.replace("/", "")}</h1>
         <p className="type-label text-muted-foreground">{trade.dateLabel}</p>
+        {trade.outsideMonth ? <p className="type-label text-muted-foreground">· example trade, outside the fixture month</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <ViewModeSwitch />
         {reviewed ? (
           <span className="type-label inline-flex h-8 items-center gap-1.5 rounded-md bg-raised px-3">
             <Check aria-hidden strokeWidth={1.5} className="size-4 text-laurel" /> Reviewed

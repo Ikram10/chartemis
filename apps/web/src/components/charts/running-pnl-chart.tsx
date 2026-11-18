@@ -64,7 +64,7 @@ export function RunningPnlChart({ points, unit, className }: { points: readonly 
       aria-label={`Running result from ${unit.full(first.value)} at entry to ${unit.full(last.value)} at the close; only the fill points are known until price data`}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={chartTheme.margin}>
+        <AreaChart data={data} margin={{ ...chartTheme.margin, top: 14 }}>
           <defs>
             <linearGradient id={`${id}-stroke`} x1="0" y1="0" x2="0" y2="1">
               <stop offset={zeroOnLine} stopColor={colors.win} />

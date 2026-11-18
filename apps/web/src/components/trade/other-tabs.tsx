@@ -14,14 +14,15 @@ import { formatLots, formatPrice, useMoney } from "./trade-format";
 /**
  * Strategy tab. Chartemis replaces TradeZella's rule checklist with the model's five-star rubric
  * and the automatic-fail flags (design-direction §2.4, §4). The Core Playbook rule checklist is
- * seeded with Strategies in Phase 3, so it is not shown here.
+ * seeded with Strategies in Phase 3, so it is not shown here. The label names the rubric version
+ * the review was graded on (reviews keep their version).
  */
 export function StrategyTab({ trade }: { trade: TradePageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="trade-rubric" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">Core Playbook · {trade.model}</p>
+          <p className="type-label text-muted-foreground">Core Playbook · {trade.model} · rubric v3.4</p>
           <h2 id="trade-rubric" className="type-card-title">
             Rubric
           </h2>
@@ -45,17 +46,23 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
         <ul className="flex flex-col">
           {AUTOMATIC_FAILS.map((fail) => {
             const hit = trade.autoFail === fail.id;
+            // A dual sweep makes Traditional SMC the only valid model (playbook), so the check does not apply to it.
+            const applies = !(fail.id === "dual-sweep" && trade.model === "Traditional SMC");
             return (
               <li key={fail.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                 <span className={cn("type-body", !hit && "text-muted-foreground")}>{fail.label}</span>
-                {hit ? <AutoFailFlag id={fail.id} /> : <span className="type-label text-muted-foreground">{trade.grades ? "Clear" : "Not checked"}</span>}
+                {hit ? (
+                  <AutoFailFlag id={fail.id} />
+                ) : (
+                  <span className="type-label text-muted-foreground">{!applies ? "Not applicable" : trade.grades ? "Clear" : "Not checked"}</span>
+                )}
               </li>
             );
           })}
         </ul>
       </section>
 
-      <p className="type-label px-1 text-muted-foreground">The rule checklist arrives with Strategies (Phase 3).</p>
+      <p className="type-label px-1 text-muted-foreground">The rule checklist comes with the strategy builder.</p>
     </div>
   );
 }
@@ -71,7 +78,7 @@ export function ExecutionsTab({ trade }: { trade: TradePageData }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Time</TableHead>
+            <TableHead>Time (UK)</TableHead>
             <TableHead>Side</TableHead>
             <TableHead className="text-right">Price</TableHead>
             <TableHead className="text-right">Lots</TableHead>
@@ -106,7 +113,7 @@ export function ExecutionsTab({ trade }: { trade: TradePageData }) {
                   <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-disabled aria-label={`Locate the ${e.time} fill on the chart`} />}>
                     <Crosshair aria-hidden strokeWidth={1.5} />
                   </TooltipTrigger>
-                  <TooltipContent>The trade chart needs price data (Phase 4)</TooltipContent>
+                  <TooltipContent>The trade chart needs price data</TooltipContent>
                 </Tooltip>
               </TableCell>
             </TableRow>
@@ -114,7 +121,7 @@ export function ExecutionsTab({ trade }: { trade: TradePageData }) {
         </TableBody>
       </Table>
       <p className="type-label text-muted-foreground">
-        Commission {money(trade.commission, { signed: false })} round turn ({money(5, { signed: false })} per lot) · swap{" "}
+        Commission {money(trade.commission, { signed: false })} round turn ({money(trade.commission / trade.lots, { signed: false })} per lot) · swap{" "}
         {money(trade.swap, { signed: false })}
       </p>
     </section>

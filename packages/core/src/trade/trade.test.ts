@@ -210,7 +210,7 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
 
 describe("checkExcursion (design-direction §3)", () => {
   it("flags TradeZella's 12 Oct MFE of 1.1195 on a long that exited at 1.12086", () => {
-    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1199, mfe: 1.1195 })).toEqual({
+    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1189, mfe: 1.1195 })).toEqual({
       ok: false,
       flag: "data-quality",
       issues: ["mfe-worse-than-exit"],
@@ -218,7 +218,7 @@ describe("checkExcursion (design-direction §3)", () => {
   });
 
   it("passes a consistent long and a consistent short", () => {
-    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1199, mfe: 1.1209 })).toEqual({ ok: true });
+    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1189, mfe: 1.1209 })).toEqual({ ok: true });
     expect(checkExcursion({ direction: "short", entry: 1.08425, exit: 1.08225, mae: 1.0847, mfe: 1.0822 })).toEqual({ ok: true });
   });
 

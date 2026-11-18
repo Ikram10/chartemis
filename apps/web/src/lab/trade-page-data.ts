@@ -8,6 +8,7 @@ import {
   checkExcursion,
   computeR,
   deriveSession,
+  deriveWindow,
   isBreakeven,
   pipValuePerLotUsd,
   TZ_UK,
@@ -254,7 +255,7 @@ function oct12(): TradePageData {
   const stopField = 1.12016;
   const excursion = checkExcursion({ direction: "long", entry, exit, mae: 1.1189, mfe: 1.1195 });
   const session = deriveSession(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK));
-  const window = "7 - 8am";
+  const window = deriveWindow(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK))!;
   return {
     slug: "12-oct",
     day: "12 Oct",
@@ -283,7 +284,7 @@ function oct12(): TradePageData {
     plannedR: null,
     executions: [
       { time: "07:17:05", side: "Buy", price: entry, lots, gross: null, label: "Entry" },
-      { time: "07:30:44", side: "Sell", price: exit, lots, gross, label: "Manual close" },
+      { time: "07:30:44", side: "Sell", price: exit, lots, gross, label: "Exit" },
     ],
     running: runningFrom(entry, "Long", lots, pipValue, commission, "07:17:05", [{ price: exit, lots, time: "07:30:44", label: "Exit" }]),
     excursion: { mae: 1.1189, mfe: 1.1195, issues: excursion.ok ? [] : excursion.issues },
