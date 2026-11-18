@@ -151,3 +151,48 @@ export const TAXONOMY_VERSION = "2026-11-18.1";
 export function tagsFor(categoryId: string): readonly Tag[] {
   return TAXONOMY.find((c) => c.id === categoryId)?.tags ?? [];
 }
+
+export interface TradeTag {
+  readonly category: string;
+  readonly value: string;
+}
+
+/**
+ * Checks one trade's tags against the model scoping in playbook §8 (Ikram, 18 Nov 2026):
+ * - every tag exists, and its category applies to the trade's model;
+ * - exactly one setup tag of that model;
+ * - per pick group of that model: at most one tag, and exactly one when required
+ *   (SLQ: one of `pro trend` / `counter trend`; `pd swept` optional).
+ * Returns the problems found; an empty list means the tags are valid.
+ * `discretion` trades are not covered yet (open question: which categories they carry).
+ */
+export function checkTradeTags(model: ModelId, tags: readonly TradeTag[]): string[] {
+  const problems: string[] = [];
+  for (const tag of tags) {
+    const category = TAXONOMY.find((c) => c.id === tag.category);
+    if (!category) {
+      problems.push(`unknown category: ${tag.category}`);
+      continue;
+    }
+    if (category.models && !category.models.includes(model)) problems.push(`${category.label} is not tagged on ${model} trades`);
+    const known = category.tags.find((t) => t.value === tag.value);
+    if (!known) problems.push(`unknown ${category.label} tag: ${tag.value}`);
+    else if (tag.category === "setups" && known.model !== model) problems.push(`${tag.value} belongs to ${known.model}, not ${model}`);
+  }
+
+  const setups = tags
+    .filter((t) => t.category === "setups")
+    .map((t) => tagsFor("setups").find((s) => s.value === t.value))
+    .filter((t): t is Tag => t !== undefined && t.model === model);
+  const plain = setups.filter((t) => !t.pick);
+  if (plain.length !== 1) problems.push(`needs exactly one ${model} setup tag, has ${plain.length}`);
+
+  const groups = new Map<string, boolean>();
+  for (const t of tagsFor("setups")) if (t.model === model && t.pick) groups.set(t.pick.group, t.pick.required);
+  for (const [group, required] of groups) {
+    const count = setups.filter((t) => t.pick?.group === group).length;
+    if (count > 1) problems.push(`only one ${group} tag allowed, has ${count}`);
+    if (required && count === 0) problems.push(`needs one ${group} tag`);
+  }
+  return problems;
+}

@@ -74,6 +74,7 @@ export function journalHeatMap(): HeatMapCell[] {
 }
 
 const tagsOf = (id: string) => TAXONOMY.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
+const setupTags = () => TAXONOMY.find((c) => c.id === "setups")?.tags ?? [];
 
 /**
  * A subset of the filters in design-direction §2.2, enough to show the panel. Options come
@@ -95,10 +96,14 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: "tags",
     label: "Tags",
-    groups: ["trend", "setups", "poi", "premiumDiscount", "news", "mistakes"].map((id) => ({
-      label: TAXONOMY.find((c) => c.id === id)?.label ?? id,
-      options: tagsOf(id),
-    })),
+    groups: [
+      { label: "Setups", options: setupTags().filter((t) => !t.pick).map((t) => t.value) },
+      { label: "SLQ context", options: setupTags().filter((t) => t.pick).map((t) => t.value) },
+      ...["trend", "poi", "premiumDiscount", "news", "mistakes"].map((id) => ({
+        label: TAXONOMY.find((c) => c.id === id)?.label ?? id,
+        options: tagsOf(id),
+      })),
+    ],
   },
   {
     id: "day-time",

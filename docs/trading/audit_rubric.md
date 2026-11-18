@@ -35,7 +35,7 @@ Overview:
 - Setup: [exact setup tag]
 - Variation: [London V1 / London V2 / NY V1 / NY V2 / n/a]
 - Direction: [Long | Short] — [with | against] M15 bias
-- Market Context: [M15 phase + bias] | [Liquidity swept: Asia H / Asia L / London H / London L / none] | [POI type] | [Execution window]
+- Market Context: [SMC: M15 phase + bias | SLQ: M15 direction → pro trend / counter trend] | [Liquidity swept: Asia H / Asia L / London H / London L / none] [+ PDH / PDL taken → pd swept] | [POI type — SMC only] | [Execution window]
 - DXY: [level swept — session / daily / weekly, high or low] | [M15 close back inside at HH:MM, before entry: yes / no]
 - FRVP: [LVN / VAH / VAL / none]
 
@@ -54,11 +54,11 @@ Rating: ⭐ [X/5] [+ A+ FRVP]
 
 TradeZella Tags:
 - Model: 
-- Trend: 
-- Setups: 
+- Trend: (Traditional SMC / SMC 2.0 only)
+- Setups: (SLQ: setup + pro trend / counter trend [+ pd swept])
 - Session: 
-- Premium/Discount: 
-- Point of Interest: 
+- Premium/Discount: (Traditional SMC / SMC 2.0 only)
+- Point of Interest: (Traditional SMC / SMC 2.0 only)
 - News: 
 - Execution Window: 
 - Mistakes: 

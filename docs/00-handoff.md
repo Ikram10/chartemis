@@ -95,6 +95,7 @@
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
 | 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
 | 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
+| 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
