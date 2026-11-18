@@ -1,6 +1,7 @@
 "use client";
 
 import { RUBRIC_STARS } from "@chartemis/core";
+import { Check, Circle } from "lucide-react";
 import { useMemo } from "react";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
 import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
@@ -22,18 +23,20 @@ import {
   durationIn,
   monthStatsIn,
   netIn,
+  progressHeatMap,
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
 import { amountOf, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
-import { FIXTURE_TODAY, HEALTH_PLACEHOLDER, journalHeatMap } from "@/lab/system-data";
+import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, valueIn } from "@/lib/view-mode";
 import { DashboardCard } from "./dashboard-card";
 import { KpiRow } from "./kpi-row";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
-const STAGE_PHASE: Record<string, MoonPhase> = { done: "full", current: "half", todo: "new" };
+/** design-direction §6: each completed stage fills the moon a step further (new → full). */
+const PROGRESS_PHASE: readonly MoonPhase[] = ["new", "crescent", "half", "gibbous", "full", "full"];
 
 /** Start My Day status under the header (design-direction §2.2, §6): bow glyph and one moon per stage. */
 export function RitualBanner() {
@@ -43,6 +46,11 @@ export function RitualBanner() {
     <div className="card-surface flex flex-wrap items-center justify-between gap-4 px-5 py-3">
       <div className="flex flex-wrap items-center gap-4">
         <BowGlyph size={22} aria-hidden className="text-bronze" />
+        <MoonPhaseGlyph
+          phase={PROGRESS_PHASE[done.length]!}
+          size={22}
+          title={`${done.length} of ${FIXTURE_RITUAL.stages.length} stages done`}
+        />
         <p className="type-body">
           <span className="font-medium">Start My Day</span>
           <span className="text-muted-foreground">
@@ -54,7 +62,13 @@ export function RitualBanner() {
         <ol className="flex items-center gap-3" aria-label="Ritual stages">
           {FIXTURE_RITUAL.stages.map((stage) => (
             <li key={stage.id} className="type-label flex items-center gap-1.5 text-muted-foreground">
-              <MoonPhaseGlyph phase={STAGE_PHASE[stage.state]!} size={16} aria-hidden />
+              {stage.state === "done" ? (
+                <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" />
+              ) : stage.state === "current" ? (
+                <span aria-hidden className="size-2 rounded-full bg-moonlight" />
+              ) : (
+                <Circle aria-hidden strokeWidth={1.5} className="size-3" />
+              )}
               <span className={cn(stage.state !== "todo" && "text-foreground")}>{stage.label}</span>
               <span className="sr-only">
                 {stage.state === "done" ? "done" : stage.state === "current" ? "in progress" : "to do"}
@@ -105,8 +119,8 @@ export function DashboardWidgets() {
               <ScoreRadar title="Discipline score" axes={discipline} labelVoice="display" size={220} />
               <div className="flex w-full items-end justify-between gap-6">
                 <div className="flex flex-col gap-1">
-                  <p className="type-label text-muted-foreground">Discipline score</p>
-                  <p className="type-kpi">{FIXTURE_SUMMARY.disciplineScore}</p>
+                  <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
+                  <p className="type-page-title font-sans tabular-nums">{FIXTURE_SUMMARY.disciplineScore}</p>
                 </div>
                 <ScoreBar value={FIXTURE_SUMMARY.disciplineScore} label="Discipline score" />
               </div>
@@ -134,28 +148,31 @@ export function DashboardWidgets() {
           title="Progress tracker"
           definition="Journaled days this month. The daily rule checks come with the Progress Tracker screen."
           aside={
-            <Button variant="link" className="h-auto p-0">
+            <Button variant="ghost" size="sm">
               View more
             </Button>
           }
         >
-          <HeatMap cells={journalHeatMap()} />
+          <HeatMap cells={progressHeatMap()} />
           <div className="mt-auto flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
               <p className="type-label text-muted-foreground">Journaling streak</p>
-              <p className="type-kpi font-display">{FIXTURE_SUMMARY.journalingStreakDays}</p>
+              <p className="flex items-baseline gap-2">
+                <span className="type-page-title tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
+                <span className="type-label text-muted-foreground">trading days</span>
+              </p>
             </div>
-            <p className="type-label text-muted-foreground">trading days</p>
+            <Button variant="secondary">Daily checklist</Button>
           </div>
         </DashboardCard>
 
         <DashboardCard id="cumulative" title={`Cumulative ${unit.netName}`} definition="Running total of every live trade's result, trade by trade.">
-          <CumulativeRChart data={cumulativeIn(mode)} unit={unit} className="h-[300px]" />
+          <CumulativeRChart data={cumulativeIn(mode)} unit={unit} className="min-h-[300px] flex-1" />
         </DashboardCard>
 
         {/* Row 3 */}
         <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={mode === "pips" ? "Each trading day's price move in pips, before costs." : "Each trading day's net result, after costs."}>
-          <DailyRBars data={dailyIn(mode)} unit={unit} className="h-[260px]" />
+          <DailyRBars data={dailyIn(mode)} unit={unit} className="min-h-[260px] flex-1" />
         </DashboardCard>
 
         <DashboardCard id="recent" title="Trades" definition="The latest closed trades, and any position still open.">
@@ -195,7 +212,15 @@ export function DashboardWidgets() {
         </DashboardCard>
 
         <DashboardCard id="balance" title="Account balance" definition="Balance after each closed trade, against the starting balance (dashed).">
-          <BalanceChart data={balance.points} start={balance.start} unit={balanceUnit} className="h-[260px]" />
+          <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
+            <li className="flex items-center gap-1.5">
+              <span className="h-0.5 w-4 rounded-full bg-moonlight" /> Balance
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="w-4 border-t border-dashed border-muted-foreground" /> Starting balance
+            </li>
+          </ul>
+          <BalanceChart data={balance.points} start={balance.start} unit={balanceUnit} className="min-h-[230px] flex-1" />
         </DashboardCard>
 
         {/* Row 4: calendar over two columns, drawdown and trade time stacked on the right */}

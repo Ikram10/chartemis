@@ -85,7 +85,7 @@ export function DailyRBars({ data, unit = R_UNIT, className }: { data: readonly 
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={points} margin={chartTheme.margin} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
-          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={16} />
+          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
           <YAxis
             width={52}
             tickLine={false}
@@ -304,11 +304,13 @@ function ResultScatter({
   xDomain,
   xTicks,
   xFormat,
+  xScale = "linear",
   ariaLabel,
   className,
 }: {
   data: readonly ScatterPoint[];
   unit: Unit;
+  xScale?: "linear" | "sqrt";
   xDomain: [number, number];
   xTicks: number[];
   xFormat: (x: number) => string;
@@ -332,6 +334,7 @@ function ResultScatter({
             <XAxis
               type="number"
               dataKey="x"
+              scale={xScale}
               domain={xDomain}
               ticks={xTicks}
               tickFormatter={xFormat}
@@ -424,8 +427,11 @@ export interface DurationPoint {
 const duration = (minutes: number) => {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 };
+
+/** Duration ticks on a square-root axis, so short trades spread out instead of piling up at 0. */
+const DURATION_TICKS = [0, 5, 15, 30, 60, 120, 240, 480] as const;
 
 /** Each trade by how long it was open against its net result. */
 export function TradeDurationScatter({
@@ -437,15 +443,15 @@ export function TradeDurationScatter({
   unit?: Unit;
   className?: string;
 }) {
-  // Half-hour steps from zero to the longest trade, rounded up.
   const longest = Math.max(30, ...data.map((p) => p.minutes));
-  const to = Math.ceil(longest / 30) * 30;
+  const to = DURATION_TICKS.find((t) => t >= longest) ?? longest;
   return (
     <ResultScatter
       data={data.map((p) => ({ label: p.label, x: p.minutes, r: p.r, value: p.value ?? p.r }))}
       unit={unit}
+      xScale="sqrt"
       xDomain={[0, to]}
-      xTicks={Array.from({ length: to / 30 + 1 }, (_, i) => i * 30)}
+      xTicks={DURATION_TICKS.filter((t) => t <= to)}
       xFormat={duration}
       ariaLabel={`${unit.netName} by trade duration for ${data.length} trades`}
       className={className}

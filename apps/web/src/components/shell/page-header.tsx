@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarDays, ChevronDown, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { chipLabel, useFilters } from "@/lib/filters";
 
 export interface PageHeaderProps {
   readonly breadcrumb: string;
@@ -22,10 +23,15 @@ export interface PageHeaderProps {
 }
 
 /**
- * design-direction §2.1: breadcrumb over the page title; on the right Filters, Date range,
- * Account selector and the view-mode switch.
+ * design-direction §2.1: breadcrumb over the page title; on the right Filters (a chip with the
+ * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
+ * as removable chips under the header.
  */
 export function PageHeader({ breadcrumb, title, slogan, filterCategories, filtersOpen, dateRange, account, actions }: PageHeaderProps) {
+  const filters = useFilters();
+  const [open, setOpen] = useState(filtersOpen ?? false);
+  const count = filters.selected.length;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -35,14 +41,23 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories, filter
           {slogan ? <p className="type-label text-muted-foreground">{slogan}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Popover defaultOpen={filtersOpen}>
-            <PopoverTrigger render={<Button variant="secondary" />}>
-              <SlidersHorizontal aria-hidden strokeWidth={1.5} /> Filters <ChevronDown aria-hidden strokeWidth={1.5} />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[640px] max-w-[calc(100vw-2rem)] p-0">
-              <FilterPanel categories={filterCategories} />
-            </PopoverContent>
-          </Popover>
+          <span className="inline-flex h-8 items-center rounded-md bg-secondary">
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
+                <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+                {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
+                <ChevronDown aria-hidden strokeWidth={1.5} />
+              </PopoverTrigger>
+              <PopoverContent align="start" collisionPadding={{ left: 264, right: 16 }} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
+                <FilterPanel categories={filterCategories} selection={filters} onClose={() => setOpen(false)} />
+              </PopoverContent>
+            </Popover>
+            {count ? (
+              <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={filters.clear}>
+                <X aria-hidden strokeWidth={1.5} />
+              </Button>
+            ) : null}
+          </span>
           <Button variant="secondary">
             <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange} <ChevronDown aria-hidden strokeWidth={1.5} />
           </Button>
@@ -52,6 +67,20 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories, filter
           <ViewModeSwitch />
         </div>
       </div>
+      {count ? (
+        <ul className="flex flex-wrap gap-2" aria-label="Active filters">
+          {filters.selected.map((key) => (
+            <li key={key}>
+              <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5">
+                {chipLabel(key)}
+                <Button variant="ghost" size="icon-xs" aria-label={`Remove filter ${chipLabel(key)}`} onClick={() => filters.remove(key)}>
+                  <X aria-hidden strokeWidth={1.5} />
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {actions}
     </div>
   );

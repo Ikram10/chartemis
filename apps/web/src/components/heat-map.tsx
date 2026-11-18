@@ -33,11 +33,29 @@ export function HeatMap({ cells, className }: { cells: readonly HeatMapCell[]; c
   if (cells.length === 0) return null;
   const first = new Date(`${cells[0]!.date}T00:00:00Z`);
   const lead = (first.getUTCDay() + 6) % 7;
+  const columns = Math.ceil((lead + cells.length) / 7);
+  // A month label sits over the week column that holds the 1st of that month.
+  const months = new Map<number, string>();
+  cells.forEach((cell, i) => {
+    const date = new Date(`${cell.date}T00:00:00Z`);
+    if (date.getUTCDate() === 1 || i === 0) {
+      months.set(Math.floor((lead + i) / 7), date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }));
+    }
+  });
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
+      <div className="flex gap-2 pl-9" aria-hidden>
+        <div className="grid grid-flow-col gap-1" style={{ gridTemplateColumns: `repeat(${columns}, 1rem)` }}>
+          {Array.from({ length: columns }, (_, column) => (
+            <span key={column} className="type-micro h-4 whitespace-nowrap text-muted-foreground normal-case">
+              {months.get(column) ?? ""}
+            </span>
+          ))}
+        </div>
+      </div>
       <div className="flex gap-2">
-        <div className="grid grid-rows-7 gap-1" aria-hidden>
+        <div className="grid w-7 grid-rows-7 gap-1" aria-hidden>
           {WEEKDAYS.map((day, i) => (
             <span key={i} className="type-micro flex h-4 items-center text-muted-foreground">
               {day}

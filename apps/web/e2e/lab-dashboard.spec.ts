@@ -13,7 +13,7 @@ async function openDashboard(page: Page, theme: (typeof THEMES)[number] = "midni
 
 /** The Net KPI numeral: the innermost card around the "Net …" heading. */
 const netKpi = (page: Page) =>
-  page.getByRole("heading", { level: 3, name: /^Net / }).locator("xpath=ancestor::section[1]").locator("p.type-kpi");
+  page.getByRole("heading", { level: 3, name: /^(Net |Gross pips$)/ }).locator("xpath=ancestor::section[1]").locator("p.type-kpi");
 
 test("the Dashboard opens in the shell with the active nav item and R by default", async ({ page }) => {
   await openDashboard(page);
@@ -45,15 +45,21 @@ test("the view-mode switch changes every amount: R → $ → % → masked", asyn
 
   await group.getByRole("radio", { name: "Gross pips" }).click();
   await expect(netKpi(page)).toContainText("+124.5 pips");
+  await expect(page.getByRole("heading", { level: 3, name: "Gross pips" })).toBeVisible();
 
   await group.getByRole("radio", { name: /Privacy/ }).click();
   await expect(netKpi(page)).toContainText("•••");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
 });
 
-test("?filters=open shows the Filters panel", async ({ page }) => {
+test("?filters=open shows the Filters panel; a pick shows as a count and a removable chip", async ({ page }) => {
   await openDashboard(page, "midnight", "/lab/dashboard?filters=open");
   await expect(page.getByRole("tablist", { name: "Filter categories" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Long" }).click();
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("button", { name: /1 filter/ })).toBeVisible();
+  await page.getByRole("button", { name: "Remove filter Side: Long" }).click();
+  await expect(page.getByRole("list", { name: "Active filters" })).toHaveCount(0);
 });
 
 test("the collapsed rail keeps every item reachable, with a tooltip", async ({ page }) => {

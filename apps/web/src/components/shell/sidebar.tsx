@@ -102,7 +102,7 @@ export function Sidebar({ active, collapsed }: { active: NavId; collapsed: boole
           </li>
         ))}
       </ul>
-      <hr className="my-2 border-border" />
+      <hr className="my-2 w-full self-stretch border-border" />
       <ul className="flex flex-col gap-1">
         {SECONDARY.map((item) => (
           <li key={item.id}>

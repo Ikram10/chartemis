@@ -135,6 +135,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | AI market sentiment, auto-tagger, AI recaps | None in V1; recaps are computed | Predictable and auditable |
 | Five-face mood picker | 1–10 mood, sleep, confidence plus one emotion tag per trade | Finer signal for review |
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
+| Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
 
 ## 5. Visual system

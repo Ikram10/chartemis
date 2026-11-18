@@ -76,21 +76,36 @@ export function journalHeatMap(): HeatMapCell[] {
 const tagsOf = (id: string) => TAXONOMY.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
 const setupTags = () => TAXONOMY.find((c) => c.id === "setups")?.tags ?? [];
 
+/** Model tag values shown by their model name. */
+const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
+
 /**
- * A subset of the filters in design-direction §2.2, enough to show the panel. Options come
- * from the taxonomy where one exists. Not shown: the Insights category, Mood, date, version.
+ * The filters of design-direction §2.2: TradeZella's General list (seen in 089af181 / 67fd8c80)
+ * plus Chartemis's Model, Rule break, Automatic fail and Mood. Options come from the taxonomy
+ * where one exists. Insights arrive with the insights engine (Phase 5).
  */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: "general",
     label: "General",
     groups: [
+      { label: "Instrument", options: ["Forex"] },
       { label: "Symbol", options: ["EUR/USD", "USD/CAD"] },
       { label: "Side", options: ["Long", "Short"] },
+      { label: "Status", options: ["Win", "Loss", "Breakeven"] },
+      { label: "Intraday / Multiday", options: ["Intraday", "Multiday"] },
+      { label: "Open / Closed", options: ["Open", "Closed"] },
       { label: "Reviewed", options: ["Reviewed", "Unreviewed"] },
-      { label: "Model", options: tagsOf("model") },
+      { label: "Model", options: tagsOf("model").map((v) => MODEL_NAMES[v] ?? v) },
+      { label: "Trade rating", options: ["5 stars", "4 stars", "3 stars or fewer"] },
       { label: "Rule break", options: ["Rule break", "No rule break"] },
       { label: "Automatic fail", options: ["Automatic fail", "No automatic fail"] },
+      { label: "R-multiple", range: { unit: "R" } },
+      { label: "Entry price", range: {} },
+      { label: "Exit price", range: {} },
+      { label: "Position size", range: { unit: "lots" } },
+      { label: "Volume", range: { unit: "lots" } },
+      { label: "Mood", range: { unit: "1–10" } },
     ],
   },
   {
@@ -115,6 +130,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     ],
   },
   { id: "strategy", label: "Strategy", groups: [{ label: "Strategy", options: ["Core Playbook"] }] },
+  { id: "insights", label: "Insights", groups: [{ label: "Insights", note: "Available with the insights engine (Phase 5)." }] },
 ];
 
 /* ------------------------------ chart data, from the fixture rows ------------------------------ */

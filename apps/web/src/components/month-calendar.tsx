@@ -33,7 +33,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const CELL = {
   win: "bg-[color-mix(in_srgb,var(--color-laurel)_var(--tint-strength),transparent)] ring-1 ring-inset ring-laurel/60",
   loss: "bg-[color-mix(in_srgb,var(--color-terracotta)_var(--tint-strength),transparent)] ring-1 ring-inset ring-terracotta/60",
-  breakeven: "bg-raised ring-1 ring-inset ring-border",
+  breakeven: "outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/60",
   empty: "ring-1 ring-inset ring-border",
 } as const;
 
