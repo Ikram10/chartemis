@@ -85,11 +85,15 @@ Entry OB/FVG overlaps an LVN, VAH or VAL. Strengthens the grade; absence does no
 
 ### M15 Trend Phases (TradeZella Trend tags)
 
+Tagged on Traditional SMC and SMC 2.0 trades only. SLQ trades use `pro trend` / `counter trend` instead (§8).
+
 - `change of character` — M15 swing range formed from a CHoCH (first phase of reversal)
 - `confirmed reversal` — first M15 BOS after the CHoCH
 - `trending` — after the second BOS
 
 ### POI Types (marked on M15)
+
+Tagged on Traditional SMC and SMC 2.0 trades only (§8).
 
 - `strong` — formed from an area that caused a structural break (impact)
 - `broad` — large auction range / previous cluster
@@ -272,16 +276,24 @@ All Traditional SMC setups are pro-trend M15 with an M1 CHoCH (or BOS after a CH
 | --- | --- |
 | `london poi continuation` | No Asia sweep; London trade from a strong M15 POI with no M5 swing taken; M1 CHoCH |
 
-### SLQ — new tags (create in TradeZella)
+### SLQ — tags (create in TradeZella)
 
 All SLQ setups fade a single-side sweep with an M1 MSS; with or against M15.
+
+**Every SLQ trade carries, in the Setups category:** exactly one setup tag, exactly one of `pro trend` / `counter trend`, and `pd swept` when it applies. SLQ trades carry **no** Trend (M15 phase), Point of Interest or Premium/Discount tags; those are SMC only. News, Execution Window, Session and Mistakes apply to every model.
 
 | Tag | Variation |
 | --- | --- |
 | `slq london sweep asia` | London V1 — Asia taken during London |
 | `slq frankfurt sweep asia` | London V2 — Asia taken in Frankfurt (05:00–07:00), M5 manipulation after London opens |
 | `slq ny sweep london` | NY V1 — London taken during New York |
-| `slq lull sweep london` | NY V2 — London taken in the Lull (10:00–12:00), M5 manipulation after NY opens |
+| `slq lull sweep london` | NY V2 — London taken in the Lull (10:00–12:00, between London and New York), M5 manipulation after NY opens |
+
+| Context tag | Meaning |
+| --- | --- |
+| `pro trend` | The trade is in the direction of the M15 structure (SMC Engine table), whatever the phase. |
+| `counter trend` | The trade is against the M15 structure direction, whatever the phase. |
+| `pd swept` | The session sweep also took the previous day's high or low (PDH / PDL). A PWH / PWL alone does not count. Context only: it changes no rule and no star. |
 
 ### SMC 2.0 — new tag (create in TradeZella)
 

@@ -14,6 +14,11 @@ export interface Tag {
   readonly aliases?: readonly string[];
   /** For setup tags: the model the setup belongs to. */
   readonly model?: ModelId | "discretion";
+  /**
+   * For SLQ context tags in Setups (playbook §8): tags sharing a `pick` group are mutually
+   * exclusive; `required` means every trade of that model carries one of the group.
+   */
+  readonly pick?: { readonly group: string; readonly required: boolean };
 }
 
 export interface TagCategory {
@@ -22,6 +27,8 @@ export interface TagCategory {
   readonly src: string;
   /** Category-level note, shown with the tags. */
   readonly description?: string;
+  /** Models whose trades carry this category; absent = every model. */
+  readonly models?: readonly ModelId[];
   readonly tags: readonly Tag[];
 }
 
@@ -46,6 +53,7 @@ export const TAXONOMY: readonly TagCategory[] = [
     id: "trend",
     label: "Trend",
     src: "audit_rubric.md §4 Trend; playbook.md §3 M15 Trend Phases",
+    models: ["smc", "smc 2.0"],
     tags: [
       a("change of character", "M15 swing range formed from a CHoCH (first phase of reversal)"),
       a("confirmed reversal", "First M15 BOS after the CHoCH"),
@@ -69,7 +77,10 @@ export const TAXONOMY: readonly TagCategory[] = [
       a("slq london sweep asia", "London V1 — Asia taken during London", { model: "slq" }),
       a("slq frankfurt sweep asia", "London V2 — Asia taken in Frankfurt (05:00–07:00), M5 manipulation after London opens", { model: "slq" }),
       a("slq ny sweep london", "NY V1 — London taken during New York", { model: "slq" }),
-      a("slq lull sweep london", "NY V2 — London taken in the Lull (10:00–12:00), M5 manipulation after NY opens", { model: "slq" }),
+      a("slq lull sweep london", "NY V2 — London taken in the Lull (10:00–12:00, between London and New York), M5 manipulation after NY opens", { model: "slq" }),
+      a("pro trend", "SLQ context: trade in the direction of the M15 structure, any phase", { model: "slq", pick: { group: "slq trend", required: true } }),
+      a("counter trend", "SLQ context: trade against the M15 structure direction, any phase", { model: "slq", pick: { group: "slq trend", required: true } }),
+      a("pd swept", "SLQ context: the session sweep also took PDH / PDL (PWH / PWL alone does not count); changes no rule or star", { model: "slq", pick: { group: "slq pd", required: false } }),
       a("smc 2.0 m5 liquidation", "No dual sweep (one side swept allowed); M15 `trending`; strong M15 POI; M5 liquidation at the POI + M1 MSS", { model: "smc 2.0" }),
       a("discretion", "Outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail)", { model: "discretion" }),
     ],
@@ -84,12 +95,14 @@ export const TAXONOMY: readonly TagCategory[] = [
     id: "premiumDiscount",
     label: "Premium/Discount",
     src: "audit_rubric.md §4 Premium/Discount",
+    models: ["smc", "smc 2.0"],
     tags: [a("discount"), a("premium")],
   },
   {
     id: "poi",
     label: "Point of Interest",
     src: "audit_rubric.md §4 Point of Interest; playbook.md §3 POI Types",
+    models: ["smc", "smc 2.0"],
     tags: [
       a("strong", "Formed from an area that caused a structural break (impact)"),
       a("broad", "Large auction range / previous cluster"),
@@ -133,7 +146,7 @@ export const TAXONOMY: readonly TagCategory[] = [
   },
 ] as const;
 
-export const TAXONOMY_VERSION = "2026-11-15.1";
+export const TAXONOMY_VERSION = "2026-11-18.1";
 
 export function tagsFor(categoryId: string): readonly Tag[] {
   return TAXONOMY.find((c) => c.id === categoryId)?.tags ?? [];

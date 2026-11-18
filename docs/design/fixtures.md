@@ -60,22 +60,24 @@ Starting balance $100,000.00; balance after the month $110,554.45 (+$10,554.45, 
 
 ### Tags
 
-Session and Execution Window are derived from the open time and are not listed. Premium/Discount is left blank for SLQ, where the playbook says location is not graded.
+Session and Execution Window are derived from the open time and are not listed. Per playbook §8 (Ikram, 18 Nov 2026), SLQ trades carry no Trend, Point of Interest or Premium/Discount tags; instead each carries one of `pro trend` / `counter trend` and, when the sweep also took PDH / PDL, `pd swept` (in Setups, next to the setup tag).
 
-| Day | Trend (M15) | Point of Interest | Premium/Discount | News | Mistakes |
-|---|---|---|---|---|---|
-| 2 Nov | `trending` | `strong` | – | `no news` | `pre-target exit` |
-| 3 Nov | `trending` | `weak` | – | `no news` | `market chased` |
-| 5 Nov | `confirmed reversal` | `strong` | `discount` | `no news` | – |
-| 6 Nov | `trending` | `strong` | `discount` | `no news` | – |
-| 9 Nov | `trending` | `strong` | – | `no news` | – |
-| 11 Nov | `confirmed reversal` | `strong` | – | `no news` | `premature breakeven` |
-| 12 Nov | `trending` | `strong` | `premium` | `no news` | `entry can be refined` |
-| 13 Nov | `trending` | `strong` | `premium` | `no news` | – |
-| 16 Nov | `change of character` | `broad` | – | `no news` | `no dxy confirmation` |
-| 17 Nov | `trending` | `strong` | `discount` | `no news` | – |
-| 18 Nov | `trending` | `strong` | `discount` | `no news` | – |
-| 19 Nov | `trending` | `strong` | – | `no news` | – |
+| Day | Model | SLQ context | Trend (M15) | Point of Interest | Premium/Discount | News | Mistakes |
+|---|---|---|---|---|---|---|---|
+| 2 Nov | SLQ | `counter trend` | – | – | – | `no news` | `pre-target exit` |
+| 3 Nov | SLQ | `pro trend` | – | – | – | `no news` | `market chased` |
+| 5 Nov | Traditional SMC | – | `confirmed reversal` | `strong` | `discount` | `no news` | – |
+| 6 Nov | Traditional SMC | – | `trending` | `strong` | `discount` | `no news` | – |
+| 9 Nov | SLQ | `counter trend`, `pd swept` | – | – | – | `no news` | – |
+| 11 Nov | SLQ | `pro trend` | – | – | – | `no news` | `premature breakeven` |
+| 12 Nov | Traditional SMC | – | `trending` | `strong` | `premium` | `no news` | `entry can be refined` |
+| 13 Nov | SMC 2.0 | – | `trending` | `strong` | `premium` | `no news` | – |
+| 16 Nov | SLQ | `counter trend` | – | – | – | `no news` | `no dxy confirmation` |
+| 17 Nov | Traditional SMC | – | `trending` | `strong` | `discount` | `no news` | – |
+| 18 Nov | SMC 2.0 | – | `trending` | `strong` | `discount` | `no news` | – |
+| 19 Nov | SLQ | `pro trend` | – | – | – | `no news` | – |
+
+**SLQ context — DRAFT, for Ikram to check.** The fixtures never recorded the M15 direction, so the pro/counter tags above are Claude Code's sample choice (three of each), and `pd swept` is placed on 9 Nov only.
 
 ### Failed-star reasons (approved by Ikram, 18 Nov 2026)
 

@@ -111,7 +111,7 @@ PRE-MARKET BIAS MEMO — [Day, Date]
 - `smc` — Traditional SMC model
 - `smc 2.0` — SMC 2.0 model
 
-### Trend
+### Trend *(Traditional SMC and SMC 2.0 only)*
 - `change of character` — M15 swing range formed from a CHoCH (first phase of reversal)
 - `confirmed reversal` — first M15 BOS after the CHoCH
 - `trending` — after the second BOS
@@ -119,17 +119,17 @@ PRE-MARKET BIAS MEMO — [Day, Date]
 ### Setups
 - **Traditional SMC (existing):** `london sweep asia`, `frankfurt sweep continuation`, `frankfurt sweep reversal`, `lull continuation`, `lull reversal`, `ny continuation from london`, `ny sweep asia`, `ny sweep london`
 - **Traditional SMC (new — create):** `london poi continuation`
-- **SLQ (new — create):** `slq london sweep asia`, `slq frankfurt sweep asia`, `slq ny sweep london`, `slq lull sweep london`
+- **SLQ (new — create):** `slq london sweep asia`, `slq frankfurt sweep asia`, `slq ny sweep london`, `slq lull sweep london`; plus one of `pro trend` / `counter trend` (trade vs M15 structure direction, any phase) and `pd swept` when the sweep also took PDH / PDL (playbook §8)
 - **SMC 2.0 (new — create):** `smc 2.0 m5 liquidation`
 - `discretion` — outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail)
 
 ### Session
 - `london`, `new york`
 
-### Premium/Discount
+### Premium/Discount *(Traditional SMC and SMC 2.0 only)*
 - `discount`, `premium`
 
-### Point of Interest
+### Point of Interest *(Traditional SMC and SMC 2.0 only)*
 - `strong`, `broad`, `weak`, `empty leg`
 
 ### News
