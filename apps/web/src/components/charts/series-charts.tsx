@@ -8,6 +8,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -18,15 +20,18 @@ import {
   ZAxis,
 } from "recharts";
 import { resultOf } from "@/components/result-badge";
-import { formatR } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { chartTheme, rAxis } from "./chart-theme";
+import { unitFor, type Unit } from "@/lib/view-mode";
+import { chartTheme, niceAxis, rAxis } from "./chart-theme";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
-const MINUS = "\u2212";
-/** Axis label in R with a true minus sign, like every other R figure. */
-const rTick = (value: number) => `${value < 0 ? MINUS : ""}${Math.abs(value)}R`;
+const R_UNIT = unitFor("r");
+
+/** Even gridlines in the unit shown: 1R / 2R steps for R, 1-2-5 steps for $, % and pips. */
+export function axisFor(unit: Unit, values: readonly number[]) {
+  return unit.mode === "r" || unit.mode === "privacy" ? rAxis(values) : niceAxis(values);
+}
 
 const TONE = { win: colors.win, loss: colors.loss, breakeven: colors.axis } as const;
 const TONE_CLASS = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -43,22 +48,26 @@ function TooltipCard({ eyebrow, children }: { eyebrow: string; children: ReactNo
 interface TipProps<T> {
   readonly active?: boolean;
   readonly payload?: readonly { readonly payload: T }[];
+  readonly unit?: Unit;
 }
 
-/* ---------------------------------- Daily net R bars ---------------------------------- */
+/* ---------------------------------- Daily net bars ---------------------------------- */
 
 export interface DailyPoint {
   readonly day: string;
+  /** Net R: decides win, loss or breakeven whatever the unit shown. */
   readonly r: number;
   readonly trades: number;
+  /** The amount in the unit shown; defaults to `r`. */
+  readonly value?: number;
 }
 
-function DailyTip({ active, payload }: TipProps<DailyPoint>) {
+function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
   const p = payload?.[0]?.payload;
   if (!active || !p) return null;
   return (
     <TooltipCard eyebrow={p.day}>
-      <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{formatR(p.r)}</p>
+      <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{unit.full(p.value ?? p.r)}</p>
       <p className="type-label text-muted-foreground tabular-nums">
         {p.trades} {p.trades === 1 ? "trade" : "trades"}
       </p>
@@ -66,30 +75,31 @@ function DailyTip({ active, payload }: TipProps<DailyPoint>) {
   );
 }
 
-/** Net R per day: laurel above zero, terracotta below, muted inside the breakeven band. */
-export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; className?: string }) {
+/** Net result per day: laurel above zero, terracotta below, muted inside the breakeven band. */
+export function DailyRBars({ data, unit = R_UNIT, className }: { data: readonly DailyPoint[]; unit?: Unit; className?: string }) {
   const reducedMotion = useReducedMotion();
-  const yAxis = rAxis(data.map((d) => d.r));
+  const points = data.map((p) => ({ ...p, plotted: p.value ?? p.r }));
+  const yAxis = axisFor(unit, points.map((p) => p.plotted));
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R per day for ${data.length} trading days`}>
+    <div className={className ?? "h-[220px]"} role="img" aria-label={`Net ${unit.name} per day for ${data.length} trading days`}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={[...data]} margin={chartTheme.margin} barCategoryGap="12%">
+        <BarChart data={points} margin={chartTheme.margin} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={16} />
           <YAxis
-            width={44}
+            width={52}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={tick}
-            tickFormatter={rTick}
+            tickFormatter={unit.tick}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
           <ReferenceLine y={0} stroke={colors.cursor} />
-          <Tooltip content={<DailyTip />} cursor={{ fill: colors.grid }} />
+          <Tooltip content={<DailyTip unit={unit} />} cursor={{ fill: colors.grid }} />
           <Bar
-            dataKey="r"
+            dataKey="plotted"
             // rounded at the free end only; Recharts mirrors this for bars below zero
             radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]}
             minPointSize={3}
@@ -97,7 +107,7 @@ export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; c
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}
           >
-            {data.map((p) => (
+            {points.map((p) => (
               <Cell key={p.day} fill={TONE[resultOf(p.r)]} />
             ))}
           </Bar>
@@ -111,63 +121,254 @@ export function DailyRBars({ data, className }: { data: readonly DailyPoint[]; c
 
 export interface DrawdownPoint {
   readonly day: string;
-  /** Distance below the running peak of cumulative net R; zero or negative. */
+  /** Distance below the running peak of the cumulative result, in the unit shown; zero or negative. */
   readonly drawdown: number;
 }
 
-function DrawdownTip({ active, payload }: TipProps<DrawdownPoint>) {
+function DrawdownTip({ active, payload, unit = R_UNIT }: TipProps<DrawdownPoint>) {
   const p = payload?.[0]?.payload;
   if (!active || !p) return null;
   return (
     <TooltipCard eyebrow={p.day}>
-      <p className="type-card-title tabular-nums">{p.drawdown === 0 ? "At the peak" : formatR(p.drawdown)}</p>
+      <p className="type-card-title tabular-nums">{p.drawdown === 0 ? "At the peak" : unit.full(p.drawdown)}</p>
       {p.drawdown === 0 ? null : <p className="type-label text-muted-foreground">below the peak</p>}
     </TooltipCard>
   );
 }
 
-/** How far cumulative net R sits below its running peak. Terracotta: it only ever shows loss. */
-export function DrawdownChart({ data, className }: { data: readonly DrawdownPoint[]; className?: string }) {
+/** How far the cumulative result sits below its running peak. Terracotta: it only ever shows loss. */
+export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readonly DrawdownPoint[]; unit?: Unit; className?: string }) {
   const gradientId = useId();
   const reducedMotion = useReducedMotion();
   const deepest = Math.min(0, ...data.map((p) => p.drawdown));
+  const yAxis = axisFor(unit, [deepest]);
   return (
     <div className="flex flex-col gap-3">
       <p className="type-label text-muted-foreground">
-        Deepest <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? formatR(deepest) : "none"}</span>
+        Deepest <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? unit.full(deepest) : "none"}</span>
       </p>
-      <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${formatR(deepest)}`}>
+      <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${unit.full(deepest)}`}>
         <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={[...data]} margin={chartTheme.margin}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={colors.loss} stopOpacity={0} />
-              <stop offset="100%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity} />
-            </linearGradient>
-          </defs>
+          <AreaChart data={[...data]} margin={chartTheme.margin}>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={colors.loss} stopOpacity={0} />
+                <stop offset="100%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke={colors.grid} />
+            <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
+            <YAxis
+              width={52}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={axis.tickMargin}
+              tick={tick}
+              tickFormatter={unit.tick}
+              domain={yAxis.domain}
+              ticks={yAxis.ticks}
+            />
+            {deepest < 0 ? <ReferenceLine y={deepest} stroke={colors.cursor} strokeDasharray="3 4" /> : null}
+            <Tooltip content={<DrawdownTip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
+            <Area
+              type="step"
+              dataKey="drawdown"
+              stroke={colors.loss}
+              strokeWidth={chartTheme.line.strokeWidth}
+              fill={`url(#${gradientId})`}
+              dot={false}
+              activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}
+              isAnimationActive={!reducedMotion}
+              animationDuration={chartTheme.drawInMs}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------ Account balance ------------------------------------ */
+
+export interface BalancePoint {
+  readonly day: string;
+  /** Balance after the day's trades, in the unit shown (a level, so unsigned). */
+  readonly balance: number;
+}
+
+function BalanceTip({ active, payload, unit = R_UNIT }: TipProps<BalancePoint>) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p) return null;
+  return (
+    <TooltipCard eyebrow={p.day}>
+      <p className="type-card-title tabular-nums">{unit.full(p.balance)}</p>
+    </TooltipCard>
+  );
+}
+
+/**
+ * Account balance after each trade, with the starting balance as a reference line. Moonlight,
+ * not gold: gold is for the cumulative line only, and win/loss colours are kept for results.
+ */
+export function BalanceChart({
+  data,
+  start,
+  unit,
+  className,
+}: {
+  data: readonly BalancePoint[];
+  /** Starting balance in the same unit, drawn as a dashed reference. */
+  start: number;
+  unit: Unit;
+  className?: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const yAxis = niceAxis([start, ...data.map((p) => p.balance)], { includeZero: false });
+  return (
+    <div className={className ?? "h-[220px]"} role="img" aria-label={`Account balance, ending at ${unit.full(data.at(-1)?.balance ?? start)}`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={[...data]} margin={chartTheme.margin}>
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
-          <YAxis width={48} tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={rTick} domain={rAxis([deepest]).domain} ticks={rAxis([deepest]).ticks} />
-          {deepest < 0 ? (
-            <ReferenceLine
-              y={deepest}
-              stroke={colors.cursor}
-              strokeDasharray="3 4"
-            />
-          ) : null}
-          <Tooltip content={<DrawdownTip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
-          <Area
-            type="step"
-            dataKey="drawdown"
-            stroke={colors.loss}
+          <YAxis
+            width={56}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={axis.tickMargin}
+            tick={tick}
+            tickFormatter={unit.tick}
+            domain={yAxis.domain}
+            ticks={yAxis.ticks}
+          />
+          <ReferenceLine y={start} stroke={colors.cursor} strokeDasharray="3 4" />
+          <Tooltip content={<BalanceTip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
+          <Line
+            type="linear"
+            dataKey="balance"
+            stroke={colors.info}
             strokeWidth={chartTheme.line.strokeWidth}
-            fill={`url(#${gradientId})`}
             dot={false}
-            activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}
+            activeDot={{ r: 4, fill: colors.info, stroke: colors.surface, strokeWidth: 2 }}
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}
           />
-        </AreaChart>
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/* ---------------------------------- Result scatters ---------------------------------- */
+
+interface ScatterPoint {
+  readonly label: string;
+  readonly x: number;
+  /** Net R: decides the marker, whatever the unit shown. */
+  readonly r: number;
+  readonly value: number;
+}
+
+function ScatterLegend() {
+  return (
+    <ul className="type-label flex gap-4 text-muted-foreground">
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden className="size-2.5 rounded-full bg-laurel" /> Win
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden className="size-2 rotate-45 bg-terracotta" /> Loss
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden className="size-2.5 rounded-full ring-2 ring-muted-foreground ring-inset" /> Breakeven
+      </li>
+    </ul>
+  );
+}
+
+function ScatterTip({ active, payload, unit = R_UNIT, xFormat }: TipProps<ScatterPoint> & { xFormat: (x: number) => string }) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p) return null;
+  return (
+    <TooltipCard eyebrow={`${p.label} · ${xFormat(p.x)}`}>
+      <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{unit.full(p.value)}</p>
+    </TooltipCard>
+  );
+}
+
+/**
+ * Each trade against its net result. Wins are filled circles, losses are diamonds and
+ * breakevens are hollow, so the result does not rest on colour alone.
+ */
+function ResultScatter({
+  data,
+  unit,
+  xDomain,
+  xTicks,
+  xFormat,
+  ariaLabel,
+  className,
+}: {
+  data: readonly ScatterPoint[];
+  unit: Unit;
+  xDomain: [number, number];
+  xTicks: number[];
+  xFormat: (x: number) => string;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const groups = (["win", "loss", "breakeven"] as const).map((result) => ({
+    result,
+    points: data.filter((p) => resultOf(p.r) === result),
+  }));
+  const yAxis = axisFor(unit, data.map((p) => p.value));
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ScatterLegend />
+      <div className={className ?? "h-[220px]"} role="img" aria-label={ariaLabel}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={chartTheme.margin}>
+            <CartesianGrid stroke={colors.grid} />
+            <XAxis
+              type="number"
+              dataKey="x"
+              domain={xDomain}
+              ticks={xTicks}
+              tickFormatter={xFormat}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={axis.tickMargin}
+              tick={tick}
+            />
+            <YAxis
+              type="number"
+              dataKey="value"
+              width={52}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={axis.tickMargin}
+              tick={tick}
+              tickFormatter={unit.tick}
+              domain={yAxis.domain}
+              ticks={yAxis.ticks}
+            />
+            <ZAxis range={[70, 70]} />
+            <ReferenceLine y={0} stroke={colors.cursor} />
+            <Tooltip content={<ScatterTip unit={unit} xFormat={xFormat} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
+            {groups.map(({ result, points }) => (
+              <Scatter
+                key={result}
+                name={result}
+                data={[...points]}
+                shape={result === "loss" ? "diamond" : "circle"}
+                fill={result === "breakeven" ? colors.surface : TONE[result]}
+                stroke={TONE[result]}
+                strokeWidth={result === "breakeven" ? 2 : 0}
+                isAnimationActive={!reducedMotion}
+                animationDuration={chartTheme.drawInMs}
+              />
+            ))}
+          </ScatterChart>
         </ResponsiveContainer>
       </div>
     </div>
@@ -181,6 +382,8 @@ export interface TimePoint {
   /** Open time as hours since midnight, UK time (8.5 = 08:30). */
   readonly hour: number;
   readonly r: number;
+  /** The amount in the unit shown; defaults to `r`. */
+  readonly value?: number;
 }
 
 const clock = (hour: number) => {
@@ -189,90 +392,63 @@ const clock = (hour: number) => {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 };
 
-function TimeTip({ active, payload }: TipProps<TimePoint>) {
-  const p = payload?.[0]?.payload;
-  if (!active || !p) return null;
-  return (
-    <TooltipCard eyebrow={`${p.label} · ${clock(p.hour)}`}>
-      <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{formatR(p.r)}</p>
-    </TooltipCard>
-  );
-}
-
-/**
- * Each trade by open time against net R. Wins are filled circles, losses are diamonds and
- * breakevens are hollow, so the result does not rest on colour alone.
- */
-export function TradeTimeScatter({ data, className }: { data: readonly TimePoint[]; className?: string }) {
-  const reducedMotion = useReducedMotion();
-  const groups = (["win", "loss", "breakeven"] as const).map((result) => ({
-    result,
-    points: data.filter((p) => resultOf(p.r) === result),
-  }));
+/** Each trade by open time against its net result. */
+export function TradeTimeScatter({ data, unit = R_UNIT, className }: { data: readonly TimePoint[]; unit?: Unit; className?: string }) {
   // The hour range comes from the data (whole hours, at least four wide), never from a fixed window.
   const hours = data.map((p) => p.hour);
   const from = hours.length ? Math.floor(Math.min(...hours)) : 0;
   const to = Math.max(from + 4, hours.length ? Math.ceil(Math.max(...hours)) : 24);
-  const hourTicks = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="type-label flex gap-4 text-muted-foreground">
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-full bg-laurel" /> Win
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 rotate-45 bg-terracotta" /> Loss
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-full ring-2 ring-muted-foreground ring-inset" /> Breakeven
-        </li>
-      </ul>
-      <div className={className ?? "h-[220px]"} role="img" aria-label={`Net R by open time for ${data.length} trades`}>
-        <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart margin={chartTheme.margin}>
-          <CartesianGrid stroke={colors.grid} />
-          <XAxis
-            type="number"
-            dataKey="hour"
-            domain={[from, to]}
-            ticks={hourTicks}
-            tickFormatter={(h: number) => `${String(h).padStart(2, "0")}:00`}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={axis.tickMargin}
-            tick={tick}
-          />
-          <YAxis
-            type="number"
-            dataKey="r"
-            width={44}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={axis.tickMargin}
-            tick={tick}
-            tickFormatter={rTick}
-            allowDecimals={false}
-            padding={{ top: 12, bottom: 12 }}
-          />
-          <ZAxis range={[70, 70]} />
-          <ReferenceLine y={0} stroke={colors.cursor} />
-          <Tooltip content={<TimeTip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
-          {groups.map(({ result, points }) => (
-            <Scatter
-              key={result}
-              name={result}
-              data={[...points]}
-              shape={result === "loss" ? "diamond" : "circle"}
-              fill={result === "breakeven" ? colors.surface : TONE[result]}
-              stroke={TONE[result]}
-              strokeWidth={result === "breakeven" ? 2 : 0}
-              isAnimationActive={!reducedMotion}
-              animationDuration={chartTheme.drawInMs}
-            />
-          ))}
-        </ScatterChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+    <ResultScatter
+      data={data.map((p) => ({ label: p.label, x: p.hour, r: p.r, value: p.value ?? p.r }))}
+      unit={unit}
+      xDomain={[from, to]}
+      xTicks={Array.from({ length: to - from + 1 }, (_, i) => from + i)}
+      xFormat={(h) => (Number.isInteger(h) ? `${String(h).padStart(2, "0")}:00` : clock(h))}
+      ariaLabel={`Net ${unit.name} by open time for ${data.length} trades`}
+      className={className}
+    />
+  );
+}
+
+/* -------------------------------- Trade duration scatter -------------------------------- */
+
+export interface DurationPoint {
+  readonly label: string;
+  /** Minutes from open to the last exit. */
+  readonly minutes: number;
+  readonly r: number;
+  readonly value?: number;
+}
+
+const duration = (minutes: number) => {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+};
+
+/** Each trade by how long it was open against its net result. */
+export function TradeDurationScatter({
+  data,
+  unit = R_UNIT,
+  className,
+}: {
+  data: readonly DurationPoint[];
+  unit?: Unit;
+  className?: string;
+}) {
+  // Half-hour steps from zero to the longest trade, rounded up.
+  const longest = Math.max(30, ...data.map((p) => p.minutes));
+  const to = Math.ceil(longest / 30) * 30;
+  return (
+    <ResultScatter
+      data={data.map((p) => ({ label: p.label, x: p.minutes, r: p.r, value: p.value ?? p.r }))}
+      unit={unit}
+      xDomain={[0, to]}
+      xTicks={Array.from({ length: to / 30 + 1 }, (_, i) => i * 30)}
+      xFormat={duration}
+      ariaLabel={`Net ${unit.name} by trade duration for ${data.length} trades`}
+      className={className}
+    />
   );
 }

@@ -1,19 +1,16 @@
 "use client";
 
 import { EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useViewMode, type ViewMode } from "@/lib/view-mode";
 import { SegmentedControl, type SegmentOption } from "./segmented-control";
 
-/** master-plan §1: view modes are $, %, R, pips and privacy; R is the default. */
-export const VIEW_MODES = ["currency", "percent", "r", "pips", "privacy"] as const;
-export type ViewMode = (typeof VIEW_MODES)[number];
-export const DEFAULT_VIEW_MODE: ViewMode = "r";
+export { DEFAULT_VIEW_MODE, VIEW_MODES, type ViewMode } from "@/lib/view-mode";
 
 const OPTIONS: readonly SegmentOption<ViewMode>[] = [
   { value: "currency", label: "$", ariaLabel: "Account currency" },
-  { value: "percent", label: "%", ariaLabel: "Percent" },
+  { value: "percent", label: "%", ariaLabel: "Percent of starting balance" },
   { value: "r", label: "R", ariaLabel: "R multiple" },
-  { value: "pips", label: "pips" },
+  { value: "pips", label: "pips", ariaLabel: "Gross pips" },
   { value: "privacy", label: <EyeOff aria-hidden strokeWidth={1.5} />, ariaLabel: "Privacy: hide amounts" },
 ];
 
@@ -22,10 +19,14 @@ export interface ViewModeSwitchProps {
   readonly onValueChange?: (mode: ViewMode) => void;
 }
 
-/** Sits beside Filters, Date range and the account selector in the page header. */
+/**
+ * Sits beside Filters, Date range and the account selector in the page header. Uncontrolled, it
+ * drives the shared view-mode store, so every number on the page follows it.
+ */
 export function ViewModeSwitch({ value, onValueChange }: ViewModeSwitchProps) {
-  const [internal, setInternal] = useState<ViewMode>(DEFAULT_VIEW_MODE);
-  const mode = value ?? internal;
+  const stored = useViewMode((s) => s.mode);
+  const setMode = useViewMode((s) => s.setMode);
+  const mode = value ?? stored;
 
   return (
     <SegmentedControl
@@ -33,7 +34,7 @@ export function ViewModeSwitch({ value, onValueChange }: ViewModeSwitchProps) {
       options={OPTIONS}
       value={mode}
       onValueChange={(next) => {
-        setInternal(next);
+        if (value === undefined) setMode(next);
         onValueChange?.(next);
       }}
     />

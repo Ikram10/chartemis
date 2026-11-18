@@ -1,12 +1,14 @@
 import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
-import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { unitFor, type Unit } from "@/lib/view-mode";
 
 export interface CalendarDay {
   /** Net R for the day; omit for a day without trades. */
   readonly r?: number;
+  /** The day's result in the unit shown; defaults to `r`. Win/loss colour always follows `r`. */
+  readonly value?: number;
   readonly trades?: number;
   /** A journal entry exists for the day (no-trade days can be journaled too). */
   readonly journaled?: boolean;
@@ -20,6 +22,8 @@ export interface MonthCalendarProps {
   readonly days: Readonly<Record<number, CalendarDay>>;
   /** Day of month to mark as today. */
   readonly today?: number;
+  /** View-mode unit for the amounts; R by default. */
+  readonly unit?: Unit;
   readonly className?: string;
 }
 
@@ -41,7 +45,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Month grid with a weekly-total column and a journal mark on logged days (design-direction
  * §2.2). Month navigation is shown here; it is wired when the calendar gets real data.
  */
-export function MonthCalendar({ year, month, days, today, className }: MonthCalendarProps) {
+export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), className }: MonthCalendarProps) {
   const first = new Date(Date.UTC(year, month - 1, 1));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // Monday-first
@@ -85,6 +89,7 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
           {weeks.map((week, index) => {
             const traded = week.filter((d): d is number => d !== null && days[d]?.r !== undefined);
             const total = traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0);
+            const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
             return (
               <tr key={index}>
@@ -116,7 +121,7 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                       </div>
                       {r !== undefined && result ? (
                         <div className="mt-2 flex flex-col">
-                          <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{formatR(r)}</span>
+                          <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{unit.full(data?.value ?? r)}</span>
                           <span className="type-label text-muted-foreground tabular-nums">
                             {plural(data?.trades ?? 0, "trade")}
                           </span>
@@ -128,7 +133,7 @@ export function MonthCalendar({ year, month, days, today, className }: MonthCale
                 <td className="h-24 p-2 text-right align-top">
                   <p className="type-micro text-muted-foreground">Week {index + 1}</p>
                   {count > 0 ? (
-                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{formatR(total)}</p>
+                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{unit.full(totalShown)}</p>
                   ) : null}
                   <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
                     {plural(count, "trade")}

@@ -2,6 +2,7 @@
 
 Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
 "Today" for fixtures = Thu 19 Nov 2026, 10:48 UK (London lull; New York opens in 1h 12m).
+Start My Day on 19 Nov (Ikram, 18 Nov 2026): plan finished 07:12; trading session open. Stages: Planning done · Trading current · Import, Review, Recap to do.
 3 Nov's setup is `slq lull sweep london` (NY Variation 2; Ikram, 17 Nov 2026), so its star II reason fits the row.
 The R column is net of commission and swap, computed from the prices, size and costs in the table further down (Ikram, 17 Nov 2026: costs fall where they really fall). This replaces the 15 Nov decision to keep the R values as given. A full stop is therefore about −1.05R and a 2R exit about +1.95R.
 **Rounding (Ikram, 17 Nov 2026):** every statistic adds up the unrounded R and rounds only the result for display. Win, loss and breakeven (±0.1R) are decided on the unrounded R. The R column shows each trade rounded to 2 decimals.
@@ -52,6 +53,23 @@ Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures
 | 19 Nov | 08:42 | 09:57 | EUR/USD | Short | 1.08425 | 1.08525 | 10.0 | 1.08225 | 10.00 | $1,000.00 | 1.08225 × 10.00 (Target, 09:57) | $50.00 | +$2,000.00 | +$1,950.00 | +1.95R | $110,554.45 |
 
 Starting balance $100,000.00; balance after the month $110,554.45 (+$10,554.45, matching the Derived line).
+
+**Gross pips and duration** (for the pips view mode and the trade-duration chart). Gross pips are the price move from entry, lot-weighted across exits, before costs; they are labelled "gross pips" wherever shown.
+
+| Day | Gross pips | Duration (min) |
+|---|---|---|
+| 2 Nov | +10.0 | 79 |
+| 3 Nov | −8.0 | 12 |
+| 5 Nov | +40.0 | 155 |
+| 6 Nov | 0.0 | 111 |
+| 9 Nov | −10.0 | 19 |
+| 11 Nov | 0.0 | 36 |
+| 12 Nov | +42.5 | 149 |
+| 13 Nov | 0.0 | 46 |
+| 16 Nov | −10.0 | 23 |
+| 17 Nov | +48.0 | 123 |
+| 18 Nov | −8.0 | 16 |
+| 19 Nov | +20.0 | 75 |
 
 **SMC exits (approved by Ikram, 18 Nov 2026).** The stop is trailed only **after** the 5R partial; before it, the stop sits at breakeven once an M5 BOS has printed (playbook §6 Breakeven and Exit). The five Traditional SMC and SMC 2.0 trades are redrafted to fit:
 - **5, 12 and 17 Nov:** 50% closed at 5R; the other 50% closed on the stop trailed behind a new M15 higher low (longs) or lower high (shorts) formed after the partial (+3R, +3.5R, +3R). The next M15 structural level was not reached first, so the 25% legs never triggered and star V passes. Partial to trailed exit: 54, 55 and 41 minutes.

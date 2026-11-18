@@ -86,6 +86,10 @@ export interface FixtureTrade {
   readonly balanceAfter: number;
   /** Net R, after commission and swap. Unrounded. */
   readonly r: number;
+  /** Gross price move in pips, lot-weighted across exits (before costs). */
+  readonly pips: number;
+  /** Minutes from open to the last exit. */
+  readonly durationMin: number;
   /** Stars passed out of five; null when unreviewed. */
   readonly stars: number | null;
   readonly failedStars: readonly number[];
@@ -97,6 +101,10 @@ export interface FixtureTrade {
 const cents = (n: number) => roundTo(n, 2);
 const fivePlaces = (n: number) => Math.round(n * 1e5) / 1e5;
 const floorLots = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
+const minutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  return h * 60 + m;
+};
 
 function build(inputs: readonly TradeInput[]): FixtureTrade[] {
   let balance = STARTING_BALANCE;
@@ -154,6 +162,8 @@ function build(inputs: readonly TradeInput[]): FixtureTrade[] {
       net: cents(result.netPnl),
       balanceAfter: balance,
       r: result.r,
+      pips: exits.reduce((sum, e) => sum + ((sign * (e.price - t.entry)) / PIP) * e.lots, 0) / lots,
+      durationMin: minutes(exits.at(-1)!.time) - minutes(t.time),
       stars: t.stars,
       failedStars: t.failedStars ?? [],
       autoFail: t.autoFail ?? null,
@@ -230,3 +240,20 @@ export function avgWinLossRatio(trades: readonly FixtureTrade[] = FIXTURE_TRADES
   const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   return avg(wins) / Math.abs(avg(losses));
 }
+
+/** A trade's net result in every view-mode unit (R and $ net of costs, pips gross). */
+export const amountOf = (t: FixtureTrade) => ({ r: t.r, usd: t.net, pips: t.pips });
+
+/**
+ * Start My Day for "today" (Thu 19 Nov, 10:48 UK), from fixtures.md (Ikram, 18 Nov 2026):
+ * the plan was finished at 07:12 and the trading session is open.
+ */
+export const FIXTURE_RITUAL = {
+  stages: [
+    { id: "planning", label: "Planning", state: "done", at: "07:12" },
+    { id: "trading", label: "Trading", state: "current", at: null },
+    { id: "import", label: "Import", state: "todo", at: null },
+    { id: "review", label: "Review", state: "todo", at: null },
+    { id: "recap", label: "Recap", state: "todo", at: null },
+  ],
+} as const;

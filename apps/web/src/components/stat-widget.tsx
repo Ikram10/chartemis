@@ -21,7 +21,8 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 export interface StatWidgetProps {
   readonly label: string;
   readonly value: number;
-  readonly format: StatFormat;
+  /** A named format, or a formatter (memoise it: a new function restarts the count-up). */
+  readonly format: StatFormat | ((value: number) => string);
   /** Plain-language definition shown from the (i) button. */
   readonly definition: string;
   /** Small line under the numeral, e.g. "12 trades". */
@@ -49,7 +50,7 @@ export function StatWidget({
 }: StatWidgetProps) {
   const numeral = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
-  const formatValue = FORMATTERS[format];
+  const formatValue = typeof format === "function" ? format : FORMATTERS[format];
 
   useEffect(() => {
     const node = numeral.current;

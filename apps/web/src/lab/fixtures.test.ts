@@ -247,6 +247,13 @@ describe("docs/design/fixtures.md matches the code", () => {
     for (const t of FIXTURE_TRADES) expect(lines, t.day).toContain(priceRow(t));
   });
 
+  it("states each trade's gross pips and duration as computed here", () => {
+    for (const t of FIXTURE_TRADES) {
+      const pips = `${t.pips > 0.05 ? "+" : t.pips < -0.05 ? "−" : ""}${Math.abs(roundTo(t.pips, 1)).toFixed(1)}`;
+      expect(lines, t.day).toContain(`| ${t.day} | ${pips} | ${t.durationMin} |`);
+    }
+  });
+
   it("shows each trade's R in the month table as computed here", () => {
     for (const t of FIXTURE_TRADES) {
       const row = lines.find((line) => line.startsWith(`| ${t.day} | ${t.time} | ${t.pair} |`));
