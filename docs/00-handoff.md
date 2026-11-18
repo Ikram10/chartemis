@@ -63,6 +63,11 @@
 - Written into playbook §3 and §8, audit_rubric §4 and the core taxonomy (version 2026-11-18.1). **Ikram to mirror it in the claude.ai Trading project and create the three tags in TradeZella.**
 - Fixture SLQ trades retagged and approved (18 Nov): `pro trend` 3, 11, 19 Nov; `counter trend` 2, 9, 16 Nov; `pd swept` 9 Nov.
 
+## Done on 18 Nov (1C-i, branch `phase-1c-i-shell-dashboard`)
+- Decided: view-mode switch works fully (R · $ · % · gross pips · privacy); Start my day lives under the header (ritual banner), Settings in the avatar menu, no Resources in V1 (question 10 closed); Discipline and Health share one tabbed card, Discipline first; 19 Nov ritual = plan done 07:12, trading open.
+- Built: app shell (top bar with session moon phase, sidebar with icon rail and tooltips, page header with Filters, date range, account and view mode), `/lab/dashboard`, `/lab/dashboard?filters=open`, `/lab/collapsed`; view-mode store and units; balance and duration charts; Dashboard data per mode; e2e (axe both themes, keyboard, view mode, filters, rail).
+- Ratios (profit factor, avg win / avg loss) stay in R in every mode; pips are gross and labelled so; a balance shows dollars in R and pips modes.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -80,7 +85,6 @@
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
-| 10 | Sidebar (design-direction §2.1) has no entry for Start My Day or Settings and keeps "Resources". | 1C |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |

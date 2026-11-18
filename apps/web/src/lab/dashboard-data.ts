@@ -29,6 +29,13 @@ export function averagesIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIX
   return { win: avg("win"), loss: avg("loss") };
 }
 
+/** Gross profit and gross loss in the unit shown (breakevens left out), as positive amounts. */
+export function grossIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
+  const sum = (result: "win" | "loss") =>
+    Math.abs(trades.filter((t) => resultOf(t.r) === result).reduce((s, t) => s + valueOf(t, mode), 0));
+  return { profit: sum("win"), loss: sum("loss") };
+}
+
 /** Net result per traded day. */
 export function dailyIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIXTURE_TRADES): DailyPoint[] {
   const days = new Map<string, { day: string; r: number; value: number; trades: number }>();

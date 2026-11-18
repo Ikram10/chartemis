@@ -1,15 +1,13 @@
 import { RUBRIC_STARS } from "@chartemis/core";
 import type { ReactNode } from "react";
-import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
 import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
 import { DailyRBars, DrawdownChart, TradeTimeScatter } from "@/components/charts/series-charts";
 import { BowGlyph, LaurelGlyph, MeanderBorder, MOON_PHASES, MoonPhaseGlyph, OwlGlyph } from "@/components/glyphs/glyphs";
 import { LogoMark } from "@/components/glyphs/logo-mark";
 import { ColumnGlyph } from "@/components/states";
-import { StatWidget } from "@/components/stat-widget";
-import { avgWinLossRatio, FIXTURE_SUMMARY } from "@/lab/fixtures";
-import { dailyR, dayResults, drawdownSeries, grossR, HEALTH_PLACEHOLDER, timePoints } from "@/lab/system-data";
-import { formatR } from "@/lib/format";
+import { KpiRow } from "@/components/dashboard/kpi-row";
+import { FIXTURE_SUMMARY } from "@/lab/fixtures";
+import { dailyR, drawdownSeries, HEALTH_PLACEHOLDER, timePoints } from "@/lab/system-data";
 
 function Card({ title, note, children, className }: { title: string; note?: string; children: ReactNode; className?: string }) {
   return (
@@ -31,61 +29,9 @@ function Placeholder({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Dashboard's first row (design-direction §2.2), with each widget's visual in place. */
+/** The Dashboard's first row (design-direction §2.2), shared with /lab/dashboard. */
 export function KpiRowDemo() {
-  const days = dayResults();
-  const gross = grossR();
-  const dayWinPct = Math.round((days.wins / (days.wins + days.breakevens + days.losses)) * 100);
-
-  return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-5">
-      <StatWidget
-        label="Net R"
-        value={FIXTURE_SUMMARY.netR}
-        format="r"
-        signed
-        definition="Sum of the R of every live trade, after commission and swap."
-        detail={`${FIXTURE_SUMMARY.trades} trades`}
-      />
-      <StatWidget
-        label="Trade win %"
-        value={FIXTURE_SUMMARY.winRatePct}
-        format="percent"
-        definition="Wins ÷ live trades. A trade inside the account's breakeven band (±0.1R by default) is not a win."
-        visual={<WinGauge wins={FIXTURE_SUMMARY.wins} breakevens={FIXTURE_SUMMARY.breakevens} losses={FIXTURE_SUMMARY.losses} />}
-      />
-      <StatWidget
-        label="Profit factor"
-        value={FIXTURE_SUMMARY.profitFactor}
-        format="ratio"
-        definition="Gross profit ÷ gross loss, in R after costs, from unrounded R. Breakeven trades are left out."
-        detail={`${formatR(gross.profit)} / ${formatR(-gross.loss)}`}
-        visual={<ProfitRing grossProfit={gross.profit} grossLoss={gross.loss} />}
-      />
-      <StatWidget
-        label="Day win %"
-        value={dayWinPct}
-        format="percent"
-        definition="Winning days ÷ days with a trade."
-        detail={`${days.wins + days.breakevens + days.losses} days`}
-        visual={<WinGauge wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
-      />
-      <StatWidget
-        label="Avg win / avg loss"
-        value={avgWinLossRatio()}
-        format="ratio"
-        definition="Average winning trade ÷ average losing trade, in R after costs."
-        visual={
-          <TwoBar
-            win={FIXTURE_SUMMARY.avgWinR}
-            loss={Math.abs(FIXTURE_SUMMARY.avgLossR)}
-            winLabel={formatR(FIXTURE_SUMMARY.avgWinR)}
-            lossLabel={formatR(FIXTURE_SUMMARY.avgLossR)}
-          />
-        }
-      />
-    </div>
-  );
+  return <KpiRow />;
 }
 
 export function ChartsDemo() {

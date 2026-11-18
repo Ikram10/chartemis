@@ -48,7 +48,7 @@ Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost a
 
 **Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.
 
-## 1C — App shell + lab screens (branch `phase-1c-lab`)
+## 1C — App shell + lab screens (1C-i shell + Dashboard: branch `phase-1c-i-shell-dashboard`, built 18 Nov 2026)
 App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add trade, collapsible icon rail with tooltips, page header with Filters, Date range, Account selector and the view-mode switch. Lab pages use `docs/design/fixtures.md`.
 
 | Route | Screen |

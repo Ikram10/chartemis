@@ -28,7 +28,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.1 App shell (seen)
 - **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
-- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1.
+- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Start my day sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026).
 - **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Start My Day, expanded elsewhere.
 - **Page header:** small breadcrumb ("Tracking") over the page title; on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
 - Filters apply to every page and show as removable chips.
