@@ -71,6 +71,10 @@
 - Not yet: a live/missed/sample trade type in the fixtures (Dashboard counts every fixture trade as live).
 - **Checkpoint B approved by Ikram (18 Nov):** shell, Dashboard, Filters open and collapsed rail, both themes (PR #4).
 
+## Decided on 18 Nov (1C-ii, Trade page)
+- 12 Oct trade (question 2 closed): SLQ, `slq frankfurt sweep asia`, `pro trend`, no `pd swept`; TradeZella's times were two hours ahead, UK entry 07:17:05, window `7 - 8am`. The lab shows its stop as imported (rejected, No stop flag, no R).
+- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data (Phase 4).
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -81,7 +85,6 @@
 
 | # | Question | Needed by |
 |---|---|---|
-| 2 | 12 Oct trade: setup `frankfurt sweep reversal` (Traditional SMC) is logged against the Session Liquidity Model. Which model was it? | 1C (`/lab/trade/12-oct`) |
 | 3 | Drawdown rule, follow-ups: when does "deepest drawdown" reset (at a new equity peak?), and does a fall back to −5% after restoring cut risk again? Also: does the reworded §3 make risk_management v4.1? | Phase 2 |
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |

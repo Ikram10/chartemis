@@ -111,12 +111,13 @@ Drafted by Claude Code from the audit_rubric.md §1 wording for each model and s
 
 ### Not drafted, on purpose
 
-Health score values (the formula's edge cases are open, question 12), and the model of the 12 Oct trade (question 2).
+Health score values (the formula's edge cases are open, question 12).
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
-12 Oct 2026, EUR/USD long, setup tag `frankfurt sweep reversal`, strategy logged as "Session Liquidity Model", 5★ review, 16 lots, $160 per pip, entry 09:17:05 at 1.12016, exit 09:30:44 at 1.12086 (7.0 pips), commission $80, swap $0, gross $1,120, net $1,040.
+12 Oct 2026, EUR/USD long, **Session Liquidity model**, setup `slq frankfurt sweep asia`, `pro trend`, no `pd swept`, `no news`, 5★ review, 16 lots, $160 per pip, entry **07:17:05 UK** at 1.12016, exit **07:30:44 UK** at 1.12086 (7.0 pips), window `7 - 8am`, session `london`, commission $80, swap $0, gross $1,120, net $1,040.
+Ikram, 18 Nov 2026 (closes question 2): the trade was SLQ. TradeZella logged the setup as `frankfurt sweep reversal` (a Traditional SMC tag) and showed the times two hours ahead (09:17:05 → 09:30:44); the UK times above derive the `7 - 8am` window the review note gives.
 Review levels: stop 1.11979 (3.7 pips, about $592 risk), take profit 1.12090. Expected: gross ≈ 1.89R, net ≈ 1.76R, commission ≈ 0.14R.
 TradeZella's own fields for this trade are wrong and must be flagged, not copied: stop field = 1.12016 (equals entry, so R shows blank), target field = 1.12118, MFE = 1.1195 (below the exit), Running P&L starting near −$1,000.
 
-Open check for Ikram: in `audit_rubric.md` §4 `frankfurt sweep reversal` is listed under the Traditional SMC setups, but this trade is logged against the Session Liquidity Model (the note says "Model 2"). Confirm which model it was; a setup tag from one model on another model's trade is the `wrong trigger` mistake.
+`/lab/trade/12-oct` shows the stop as imported: rejected, no R, a **No stop** flag, with the review note's stop (1.11979) offered as the level to enter. The MAE / MFE row shows a data-quality flag, and the note's target (1.12090) is shown as differing from the target field (1.12118). Running P&L uses only the known points (entry ≈ −$80, exit +$1,040).
