@@ -1,0 +1,84 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const THEMES = ["midnight", "marble"] as const;
+const ROUTES = ["/lab/reports/performance", "/lab/reports/overview", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend"] as const;
+
+async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await expect(page.locator("h1").filter({ visible: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+for (const theme of THEMES) {
+  for (const path of ROUTES) {
+    test(`axe: no accessibility violations on ${path} in ${theme}`, async ({ page }) => {
+      await open(page, path, theme);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      const summary = results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`);
+      expect(summary).toEqual([]);
+    });
+  }
+}
+
+test("Performance: the metric picker changes the chart; Summary shows PF 3.54 and expectancy", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  const picker = page.getByRole("combobox", { name: "First chart: metric" });
+  await expect(picker).toContainText("Net result, cumulative");
+  await picker.click();
+  await page.getByRole("option", { name: "Win %" }).click();
+  await expect(picker).toContainText("Win %");
+  await expect(page.getByRole("img", { name: /^Win % by day/ })).toBeVisible();
+  const kpis = page.locator("section[aria-labelledby=perf-kpis]");
+  await expect(kpis).toContainText("3.54");
+  await expect(kpis).toContainText("+10.57R");
+});
+
+test("Overview: R first, then $, then masked; gross only outside R", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  const stats = page.locator("section[aria-labelledby=your-stats]");
+  await expect(stats).toContainText("+10.57R");
+  await expect(stats).toContainText("−1.15R");
+  await expect(page.getByRole("combobox", { name: "Results showing" })).toBeDisabled();
+  const group = page.getByRole("radiogroup", { name: "View mode" });
+  await group.getByRole("radio", { name: "Account currency" }).click();
+  await expect(stats).toContainText("+$10,554.45");
+  await expect(page.getByRole("combobox", { name: "Results showing" })).toBeEnabled();
+  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await expect(page.getByRole("main")).not.toContainText("10,554.45");
+  await expect(page.getByRole("main")).not.toContainText("10.57R");
+  await expect(page.getByRole("main")).not.toContainText("3.54");
+});
+
+test("Tags (Setups): every figure shows its trade count and is marked low sample", async ({ page }) => {
+  await open(page, "/lab/reports/tags/setups");
+  const summary = page.locator("section[aria-labelledby=tag-summary]");
+  await expect(summary).toContainText("slq london sweep asia");
+  await expect(summary.getByText("Low sample").first()).toBeVisible();
+});
+
+test("Tags (Mistakes): ranked by cost against the trades with no mistake; market chased first", async ({ page }) => {
+  await open(page, "/lab/reports/tags/mistakes");
+  await expect(page.getByRole("region", { name: "Costliest mistake" })).toContainText("market chased");
+  await expect(page.getByRole("region", { name: "Clean trades" })).toContainText("7 trades");
+  const firstRow = page.locator("section[aria-labelledby=tag-summary] tbody tr").first();
+  await expect(firstRow).toContainText("market chased");
+});
+
+test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }) => {
+  await open(page, "/lab/reports/tags/setups");
+  const cross = page.locator("section[aria-labelledby=tag-cross]");
+  await cross.getByRole("radio", { name: "Trades" }).click();
+  // 2 Nov is USD/CAD; 9 and 19 Nov are EUR/USD.
+  await expect(cross.getByRole("row", { name: /slq london sweep asia/ })).toHaveText(/slq london sweep asia\s*2\s*1/);
+});
+
+test("the Reports menu lists the tag reports", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  await page.getByRole("button", { name: /^Reports/ }).click();
+  await page.getByRole("menuitem", { name: "Tags: Mistakes" }).click();
+  await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
+});

@@ -92,4 +92,29 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Start My Day, Review your day",
     description: "Today's result, win rate and session; the day's trade; 1–10 mood, sleep and confidence; Finish my day.",
   },
+  {
+    path: "/lab/reports/performance",
+    title: "Reports, Performance",
+    description: "Two metric charts with pickers and grouping; Summary, Days and Trades figures.",
+  },
+  {
+    path: "/lab/reports/overview",
+    title: "Reports, Overview",
+    description: "Best and lowest month, the two-column stats table, cumulative and daily charts; gross only in $, % and pips.",
+  },
+  {
+    path: "/lab/reports/tags/setups" as Route,
+    title: "Reports, Tags: Setups",
+    description: "Headline cards, two charts, the summary table and the tag × pair cross analysis; low samples greyed.",
+  },
+  {
+    path: "/lab/reports/tags/mistakes" as Route,
+    title: "Reports, Tags: Mistakes",
+    description: "Mistakes ranked by their cost in R against the trades with no mistake (Ikram, 18 Nov).",
+  },
+  {
+    path: "/lab/reports/tags/trend" as Route,
+    title: "Reports, Tags: Trend",
+    description: "An SMC-only category: only the SMC trades carry it.",
+  },
 ];

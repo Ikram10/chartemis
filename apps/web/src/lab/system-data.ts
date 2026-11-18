@@ -9,7 +9,7 @@ import { cumulativeR, FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 /** Fixture data reshaped for the components on /lab/system. Nothing here adds facts to fixtures.md. */
 
 /** fixtures.md: "journaled no-trade days: 4 and 10 Nov". */
-const JOURNALED_NO_TRADE_DAYS = [4, 10];
+export const JOURNALED_NO_TRADE_DAYS = [4, 10];
 export const FIXTURE_TODAY = 19;
 
 /**
