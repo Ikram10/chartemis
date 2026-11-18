@@ -1,0 +1,75 @@
+"use client";
+
+import { ChevronRight, NotebookPen, Plus } from "lucide-react";
+import { useId, useState } from "react";
+import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { unitFor, useViewMode } from "@/lib/view-mode";
+import { inMode, type TradingDay } from "@/lab/trades-data";
+import { TradeTable } from "./trade-table";
+import { NetFigure, StatsGrid } from "./trades-parts";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * A day card (design-direction §2.3, TradeZella's Day view): date and net over the day's running
+ * result and its stats; expanded, the day's trades. Mood and insights icons join the header once
+ * the fixtures carry them (Phase 4–5).
+ */
+export function DayCard({ day, defaultOpen = false }: { day: TradingDay; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const id = useId();
+  const mode = useViewMode((s) => s.mode);
+  const unit = unitFor(mode);
+  const curve = day.curve.map((p) => ({ time: p.time, label: p.label, value: inMode(p, mode) }));
+
+  return (
+    <article id={`day-${day.dayOfMonth}`} aria-labelledby={`${id}-title`} className="card-surface flex scroll-mt-4 flex-col gap-4 p-5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 id={`${id}-title`} className="contents">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={`${id}-trades`}
+            onClick={() => setOpen((o) => !o)}
+            className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronRight
+              aria-hidden
+              strokeWidth={1.5}
+              className={cn("size-4 transition-transform duration-(--duration-ui)", open && "rotate-90")}
+            />
+            {day.dateLabel}
+          </button>
+        </h2>
+        <p className="type-label text-muted-foreground">
+          Net <NetFigure stats={day.stats} className="text-sm font-semibold" />
+        </p>
+        <div className="ml-auto flex items-center gap-2">
+          {day.journaled ? (
+            <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
+              <NotebookPen aria-hidden strokeWidth={1.5} className="size-4" /> Journaled
+            </span>
+          ) : null}
+          <Button variant="secondary" size="sm">
+            <Plus aria-hidden strokeWidth={1.5} /> Add note
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
+        <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
+        <StatsGrid stats={day.stats} />
+      </div>
+
+      <div id={`${id}-trades`} hidden={!open}>
+        <TradeTable
+          rows={day.rows}
+          columns={["time", "pair", "side", "setup", "net", "r", "stars", "reviewed"]}
+          caption={`${day.dateLabel}: ${plural(day.rows.length, "trade")}`}
+        />
+      </div>
+    </article>
+  );
+}

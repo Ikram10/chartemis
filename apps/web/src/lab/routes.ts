@@ -47,4 +47,24 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Trade page, Running P&L",
     description: "19 Nov: running P&L from the fills only, until price data.",
   },
+  {
+    path: "/lab/trades/day",
+    title: "Trades, Day view",
+    description: "Day cards newest first, 19 Nov opened to its trades; running result and stats per day.",
+  },
+  {
+    path: "/lab/trades/week",
+    title: "Trades, Week view",
+    description: "Monday-start week cards: Mon–Fri tiles and bars, stats and the week's Discipline score.",
+  },
+  {
+    path: "/lab/trades/table",
+    title: "Trades, Table view",
+    description: "Summary strip and every trade in a dense table with selection and pagination.",
+  },
+  {
+    path: "/lab/trades/table?columns=open" as Route,
+    title: "Trades, column chooser",
+    description: "The Table view with its column chooser open.",
+  },
 ];

@@ -65,6 +65,13 @@ export interface DailyPoint {
 function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
   const p = payload?.[0]?.payload;
   if (!active || !p) return null;
+  if (p.trades === 0) {
+    return (
+      <TooltipCard eyebrow={p.day}>
+        <p className="type-label text-muted-foreground">No trades</p>
+      </TooltipCard>
+    );
+  }
   return (
     <TooltipCard eyebrow={p.day}>
       <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{unit.full(p.value ?? p.r)}</p>
@@ -76,16 +83,40 @@ function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
 }
 
 /** Net result per day: laurel above zero, terracotta below, muted inside the breakeven band. */
-export function DailyRBars({ data, unit = R_UNIT, className }: { data: readonly DailyPoint[]; unit?: Unit; className?: string }) {
+export function DailyRBars({
+  data,
+  unit = R_UNIT,
+  className,
+  allTicks = false,
+}: {
+  data: readonly DailyPoint[];
+  unit?: Unit;
+  className?: string;
+  /** Label every day (a week's five days) instead of thinning the labels to fit. */
+  allTicks?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
-  const points = data.map((p) => ({ ...p, plotted: p.value ?? p.r }));
-  const yAxis = axisFor(unit, points.map((p) => p.plotted));
+  // A day without trades keeps its slot on the axis but draws no bar.
+  const points = data.map((p) => ({ ...p, plotted: p.trades === 0 ? null : (p.value ?? p.r) }));
+  const yAxis = axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted])));
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Daily ${unit.netName} for ${data.length} trading days`}>
+    <div
+      className={className ?? "h-[220px]"}
+      role="img"
+      aria-label={`Daily ${unit.netName} for ${data.filter((p) => p.trades > 0).length} trading days`}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={points} margin={chartTheme.margin} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
-          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
+          <XAxis
+            dataKey="day"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={axis.tickMargin}
+            tick={tick}
+            interval={allTicks ? 0 : "preserveEnd"}
+            minTickGap={allTicks ? 0 : 24}
+          />
           <YAxis
             width={52}
             tickLine={false}

@@ -1,0 +1,162 @@
+"use client";
+
+import { Check } from "lucide-react";
+import Link from "next/link";
+import { RValue } from "@/components/r-value";
+import { resultOf } from "@/components/result-badge";
+import { StarRating } from "@/components/star-rating";
+import { TagChip } from "@/components/tag-chip";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { MASK, unitFor, useViewMode } from "@/lib/view-mode";
+import { amountOf } from "@/lab/fixtures";
+import { inMode, type TradeRow } from "@/lab/trades-data";
+
+export const TRADE_COLUMNS = [
+  { id: "date", label: "Date / time" },
+  { id: "time", label: "Open time" },
+  { id: "pair", label: "Pair" },
+  { id: "side", label: "Side" },
+  { id: "model", label: "Model" },
+  { id: "setup", label: "Setup" },
+  { id: "window", label: "Window" },
+  { id: "net", label: "Net" },
+  { id: "r", label: "R" },
+  { id: "stars", label: "Stars" },
+  { id: "tags", label: "Tags" },
+  { id: "reviewed", label: "Reviewed" },
+] as const;
+export type ColumnId = (typeof TRADE_COLUMNS)[number]["id"];
+
+const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+/** Model and setup have their own columns, and Execution Window and Session are derived, so they are not repeated as tags. */
+const NOT_IN_TAGS = new Set(["model", "setups", "executionWindow", "session"]);
+
+export interface TradeTableProps {
+  readonly rows: readonly TradeRow[];
+  readonly columns: readonly ColumnId[];
+  readonly caption: string;
+  /** Row selection for bulk actions (the Table view). */
+  readonly selected?: ReadonlySet<string>;
+  readonly onToggle?: (slug: string) => void;
+  readonly onToggleAll?: () => void;
+  readonly className?: string;
+}
+
+/**
+ * The trade table of the Trades page (design-direction §2.3): 40px rows; the first cell links to
+ * the trade page. R is net with a flag when missing; Execution Window is derived from the open time.
+ */
+export function TradeTable({ rows, columns, caption, selected, onToggle, onToggleAll, className }: TradeTableProps) {
+  const mode = useViewMode((s) => s.mode);
+  const unit = unitFor(mode);
+  // In R mode the net column already is R (with its No stop flag), so the R column is not repeated.
+  const show = new Set(mode === "r" ? columns.filter((c) => c !== "r") : columns);
+  const allSelected = selected ? rows.length > 0 && rows.every((r) => selected.has(r.slug)) : false;
+  const label = (id: ColumnId) =>
+    id === "net" && mode === "pips" ? "Gross pips" : id === "net" && mode === "r" ? "Net R" : TRADE_COLUMNS.find((c) => c.id === id)!.label;
+  const right = (id: ColumnId) => id === "net" || id === "r";
+
+  return (
+    <Table className={cn("text-[13px]", className)}>
+      <caption className="sr-only">{caption}</caption>
+      <TableHeader>
+        <TableRow>
+          {selected ? (
+            <TableHead className="w-10">
+              <Checkbox aria-label="Select all trades" checked={allSelected} onCheckedChange={() => onToggleAll?.()} />
+            </TableHead>
+          ) : null}
+          {TRADE_COLUMNS.filter((c) => show.has(c.id)).map((c) => (
+            <TableHead key={c.id} className={cn("type-micro text-muted-foreground", right(c.id) && "text-right")}>
+              {label(c.id)}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(({ fixture: t, page, slug }) => {
+          const tone = TONE[resultOf(t.r)];
+          const href = `/lab/trade/${slug}`;
+          const name = `${t.pair} ${t.direction.toLowerCase()}, ${t.day} ${t.time}`;
+          // Mistakes first, so a truncated cell never hides one.
+          const tags = page.tags
+            .filter((tag) => !NOT_IN_TAGS.has(tag.category))
+            .sort((a, b) => Number(b.category === "mistakes") - Number(a.category === "mistakes"));
+          return (
+            <TableRow key={slug} className="h-10" data-state={selected?.has(slug) ? "selected" : undefined}>
+              {selected ? (
+                <TableCell>
+                  <Checkbox aria-label={`Select ${name}`} checked={selected.has(slug)} onCheckedChange={() => onToggle?.(slug)} />
+                </TableCell>
+              ) : null}
+              {show.has("date") ? (
+                <TableCell className="tabular-nums">
+                  <Link href={href} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    {t.day} · {t.time}
+                  </Link>
+                </TableCell>
+              ) : null}
+              {show.has("time") ? (
+                <TableCell className="tabular-nums">
+                  <Link
+                    href={href}
+                    aria-label={`Open ${name}`}
+                    className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t.time}
+                  </Link>
+                </TableCell>
+              ) : null}
+              {show.has("pair") ? <TableCell>{t.pair}</TableCell> : null}
+              {show.has("side") ? <TableCell className="font-semibold uppercase">{t.direction}</TableCell> : null}
+              {show.has("model") ? <TableCell>{t.model}</TableCell> : null}
+              {show.has("setup") ? (
+                <TableCell>
+                  <TagChip category="setups" value={t.setup} />
+                </TableCell>
+              ) : null}
+              {show.has("window") ? <TableCell className="whitespace-nowrap tabular-nums">{t.window}</TableCell> : null}
+              {show.has("net") ? (
+                <TableCell className={cn("text-right font-medium tabular-nums", unit.masked ? undefined : tone)}>
+                  {mode === "r" ? <RValue value={page.rResult} /> : unit.full(inMode(amountOf(t), mode))}
+                </TableCell>
+              ) : null}
+              {show.has("r") ? (
+                <TableCell className="text-right">{mode === "privacy" ? MASK : <RValue value={page.rResult} />}</TableCell>
+              ) : null}
+              {show.has("stars") ? (
+                <TableCell>
+                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} />
+                </TableCell>
+              ) : null}
+              {show.has("tags") ? (
+                <TableCell>
+                  <span className="flex items-center gap-1">
+                    {tags.slice(0, 2).map((tag) => (
+                      <TagChip key={`${tag.category}-${tag.value}`} category={tag.category} value={tag.value} />
+                    ))}
+                    {tags.length > 2 ? <span className="type-label text-muted-foreground">+{tags.length - 2}</span> : null}
+                    {tags.length === 0 ? <span className="type-label text-muted-foreground">None</span> : null}
+                  </span>
+                </TableCell>
+              ) : null}
+              {show.has("reviewed") ? (
+                <TableCell>
+                  {t.reviewed ? (
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <Check aria-hidden strokeWidth={1.5} className="size-4" /> Yes
+                    </span>
+                  ) : (
+                    <span className="type-label text-muted-foreground">Not yet</span>
+                  )}
+                </TableCell>
+              ) : null}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
