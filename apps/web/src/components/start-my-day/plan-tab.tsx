@@ -93,12 +93,24 @@ const SESSION_LABEL = { london: "London", newYork: "New York" } as const;
 /** What the news rules say about one release (risk_management §4). */
 function Restriction({ event }: { event: CalendarEvent }) {
   const r = event.restriction;
+  if (r.kind === "session-blocked" && r.session === null) {
+    // Before London opens the rules name no session (handoff Q37): information, not a ban.
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
+          <Info aria-hidden strokeWidth={2} className="size-3.5" /> {r.matched} before London opens: not covered by the news rules. Ask before trading.
+        </span>
+        <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+        <span className="type-label text-muted-foreground">Open positions: close before high impact</span>
+      </span>
+    );
+  }
   if (r.kind === "session-blocked") {
     return (
       <span className="flex flex-col items-start gap-1">
         <span className={OCHRE_CHIP}>
           <Ban aria-hidden strokeWidth={2} className="size-3.5" />
-          {r.session ? `No trading the ${SESSION_LABEL[r.session]} session (${r.matched})` : `${r.matched} before London opens: not covered by the rules`}
+          No trading the {SESSION_LABEL[r.session!]} session ({r.matched})
         </span>
         <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
         <span className="type-label text-muted-foreground">Open positions: close before high impact</span>
@@ -118,7 +130,7 @@ function Restriction({ event }: { event: CalendarEvent }) {
   if (r.kind === "warning") {
     return (
       <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
-        <Info aria-hidden strokeWidth={2} className="size-3.5" /> Warning, not a rule: {r.reason}
+        <Info aria-hidden strokeWidth={2} className="size-3.5" /> Not a rule: {r.reason}
       </span>
     );
   }
@@ -129,7 +141,7 @@ function Restriction({ event }: { event: CalendarEvent }) {
  * The week's economic calendar with Ikram's news rules applied (risk_management §4). The
  * calendar's own impact label is not shown: only the rules decide (design-direction §2.6).
  */
-function EventCalendar() {
+function EventCalendar({ events }: { events: readonly CalendarEvent[] }) {
   return (
     <section aria-labelledby="event-calendar" className="flex flex-col gap-4 rounded-xl bg-raised/60 p-5">
       <div className="flex items-center justify-between gap-3">
@@ -138,13 +150,13 @@ function EventCalendar() {
         </h2>
         <span className="type-micro rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Sample events</span>
       </div>
-      <p className="type-micro text-muted-foreground">This week · UK times · US releases · news rules applied</p>
-      {WEEK_EVENTS.length ? (
+      <p className="type-micro text-muted-foreground">This week · UK times · rules apply to US releases</p>
+      {events.length ? (
         <ul className="flex flex-col divide-y divide-border">
-          {WEEK_EVENTS.map((e) => (
+          {events.map((e) => (
             <li key={`${e.day}-${e.time}-${e.currency}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm font-medium">
+                <p className="min-w-0 text-sm font-medium">
                   {e.names.join(" · ")}
                   {e.currency !== "USD" ? <span className="type-label ml-1.5 text-muted-foreground">{e.currency}</span> : null}
                 </p>
@@ -180,7 +192,16 @@ function ImportBanner({ day }: { day: string }) {
   );
 }
 
-export function PlanTab({ templatesOpen = false, importPending = false }: { templatesOpen?: boolean; importPending?: boolean }) {
+export function PlanTab({
+  templatesOpen = false,
+  importPending = false,
+  events = WEEK_EVENTS,
+}: {
+  templatesOpen?: boolean;
+  importPending?: boolean;
+  /** The week's events; the lab's news-rules screen passes a sample of every rule state. */
+  events?: readonly CalendarEvent[];
+}) {
   const [picker, setPicker] = useState(templatesOpen);
   const planned = RITUAL_STAGES.find((s) => s.id === "planning");
   const memo = NOTE_TEMPLATES.find((t) => t.isDefault)!;
@@ -219,7 +240,7 @@ export function PlanTab({ templatesOpen = false, importPending = false }: { temp
           <UploadZone />
         </section>
       </div>
-      <EventCalendar />
+      <EventCalendar events={events} />
       <TemplatePicker open={picker} onOpenChange={setPicker} />
     </div>
   );

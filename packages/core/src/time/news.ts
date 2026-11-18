@@ -1,5 +1,5 @@
 import { RULES } from "../config/rules";
-import { normalUkMinutes, sessionAt, sessionScheduleForUkDate } from "./sessions";
+import { sessionScheduleForUkDate } from "./sessions";
 import { TZ_UK, wallTime, zonedWallTimeToUtc } from "./zones";
 
 /**
@@ -94,13 +94,19 @@ export function groupReleases(items: readonly CalendarItem[]): Release[] {
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-/** The session a blocking release blocks (risk_management §4). */
-function blockedSessionFor(at: Date): BlockedSession | null {
-  const session = sessionAt(at)?.id;
-  if (session === "london") return "london";
-  if (session === "newYork" || session === "lull") return "newYork";
-  // After the New York close (16:00 normal-period UK label) the same day's New York session is blocked.
-  if (normalUkMinutes(at) >= 16 * 60) return RULES.news.lullOrAfterCloseBlocks.value;
+/**
+ * The session a blocking release blocks (risk_management §4): London if it falls in London;
+ * New York if it falls in the Lull, in New York or after the close, all on the release's own UK
+ * date (the real session times of that date, so DST-mismatch weeks are right). Null before
+ * London opens, which the rules do not cover (handoff Q37).
+ */
+function blockedSessionFor(release: Release): BlockedSession | null {
+  const schedule = sessionScheduleForUkDate(release.date);
+  const at = release.at.getTime();
+  const london = schedule.find((s) => s.id === "london")!;
+  const lull = schedule.find((s) => s.id === "lull")!;
+  if (at >= lull.start.getTime()) return RULES.news.lullOrAfterCloseBlocks.value;
+  if (at >= london.start.getTime()) return "london";
   return null;
 }
 
@@ -115,7 +121,7 @@ export function newsRestriction(release: Release): NewsRestriction {
   if (isRuleCurrency) {
     for (const matched of ["CPI", "NFP", "FOMC"] as const) {
       if (!names.some((n) => matches(n, releases[matched].patterns))) continue;
-      const session = blockedSessionFor(release.at);
+      const session = blockedSessionFor(release);
       const sessionStart = session ? sessionScheduleForUkDate(release.date).find((s) => s.id === session)?.start : undefined;
       const cancel = sessionStart && sessionStart < cancelBefore ? sessionStart : cancelBefore;
       return { kind: "session-blocked", matched, session, cancelPendingAt: clockUk(cancel), closeOpenPositions: true };

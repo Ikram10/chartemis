@@ -6,6 +6,7 @@ const ROUTES = [
   "/lab/start-my-day/plan",
   "/lab/start-my-day/plan?templates=open",
   "/lab/start-my-day/plan?import=pending",
+  "/lab/start-my-day/news-rules",
   "/lab/start-my-day/review",
 ] as const;
 
@@ -110,4 +111,30 @@ test("Review tab: the emotion picker offers Ikram's twelve emotions", async ({ p
   await expect(page.getByRole("option")).toHaveCount(12);
   await page.getByRole("option", { name: "Patient", exact: true }).click();
   await expect(picker).toContainText("Patient");
+});
+
+test("news-rules sample: every rule state shows with the right wording", async ({ page }) => {
+  await open(page, "/lab/start-my-day/news-rules");
+  const calendar = page.locator("section[aria-labelledby=event-calendar]");
+  await expect(calendar).toContainText("CPI before London opens: not covered by the news rules");
+  await expect(calendar).toContainText("No trading the London session (CPI)");
+  await expect(calendar).toContainText("No new entries 13:15–13:45");
+  await expect(calendar).toContainText("Not a rule: FOMC minutes or Fed speech");
+  await expect(calendar).toContainText("No trading the New York session (FOMC)");
+  await expect(calendar).toContainText("Not a rule: ECB or BoC rate decision");
+  await expect(calendar).toContainText("Not a rule: Euro-area or Canadian jobs");
+  await expect(calendar).toContainText("Open positions: close before high impact");
+  await expect(calendar).toContainText("No restriction");
+});
+
+test("Review tab: the highlighted emotion is visible from the keyboard", async ({ page }) => {
+  await open(page, "/lab/start-my-day/review");
+  const picker = page.getByRole("combobox", { name: "Emotion for the 08:42 trade" });
+  await picker.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  const highlighted = page.locator("[data-slot=select-item][data-highlighted]");
+  await expect(highlighted).toHaveCount(1);
+  const shadow = await highlighted.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe("none");
 });

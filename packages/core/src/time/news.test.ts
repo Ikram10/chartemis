@@ -78,9 +78,36 @@ describe("news rules (risk_management.md §4, Ikram 18 Nov 2026)", () => {
     expect(cancel("07:00")).toBe("06:45");
   });
 
+  it.each(["ADP Non-Farm Employment Change", "ADP Nonfarm Employment Change"])("%s is not NFP (ADP is a separate release)", (name) => {
+    expect(one(item(name, "13:15"))).toEqual({ kind: "none" });
+  });
+
+  it.each(["Non Farm Payrolls", "Consumer Price Index m/m"])("%s is caught under its other spelling", (name) => {
+    expect(one(item(name, "13:30"))).toMatchObject({ kind: "session-blocked" });
+  });
+
+  it("GDP's quarterly PCE line items are not the monthly PCE release", () => {
+    expect(one(item("Core PCE Prices q/q", "13:30"), item("Advance GDP q/q", "13:30"))).toEqual({ kind: "none" });
+    expect(one(item("Core PCE Price Index QoQ", "13:30"))).toEqual({ kind: "none" });
+  });
+
+  it("the Cleveland Fed median CPI is not CPI (handoff Q42)", () => {
+    expect(one(item("Cleveland CPI m/m", "15:00"))).toEqual({ kind: "none" });
+  });
+
+  it("after the close is decided on the release's own date, also late at night in a DST-mismatch week", () => {
+    const r = one(item("FOMC Statement", "23:30", "USD", "2026-03-11"));
+    expect(r).toMatchObject({ kind: "session-blocked", session: "newYork" });
+  });
+
+  it("in a DST-mismatch week the sessions move with New York (CPI at 12:30 UK cancels at the 11:00 New York start)", () => {
+    expect(one(item("CPI m/m", "12:30", "USD", "2026-03-11"))).toMatchObject({ session: "newYork", cancelPendingAt: "11:00" });
+  });
+
   it("FOMC minutes and Fed speeches are warnings, not rules", () => {
     expect(one(item("FOMC Meeting Minutes", "19:00"))).toEqual({ kind: "warning", reason: "FOMC minutes or Fed speech" });
     expect(one(item("Fed Chair Powell Speaks", "15:30"))).toEqual({ kind: "warning", reason: "FOMC minutes or Fed speech" });
+    expect(one(item("Powell Speaks", "15:30"))).toEqual({ kind: "warning", reason: "FOMC minutes or Fed speech" });
   });
 
   it("ECB / BoC decisions and euro-area / Canadian CPI and jobs are warnings; other non-US releases are nothing", () => {

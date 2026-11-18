@@ -80,14 +80,20 @@ export const RULES = {
      */
     releases: s(
       {
-        CPI: { blocks: "session", patterns: ["\\bCPI\\b"] },
-        NFP: { blocks: "session", patterns: ["\\bNFP\\b", "\\bnon-?farm\\s+(employment\\s+change|payrolls)\\b"] },
+        // Cleveland Fed median CPI is its own release, not CPI or Core CPI (handoff Q42).
+        CPI: { blocks: "session", patterns: ["^(?!.*\\bcleveland\\b).*\\bCPI\\b", "^(?!.*\\bcleveland\\b).*\\bconsumer\\s+price\\s+index\\b"] },
+        // Payrolls only: ADP's private payrolls estimate is a different release.
+        NFP: { blocks: "session", patterns: ["\\bNFP\\b", "^(?!.*\\bADP\\b).*\\bnon[-\\s]?farm\\s+(employment\\s+change|payrolls)\\b"] },
         FOMC: {
           blocks: "session",
           patterns: ["\\bfederal\\s+funds\\s+rate\\b", "\\bfed\\s+interest\\s+rate\\s+decision\\b", "\\bFOMC\\s+statement\\b", "\\bFOMC\\s+press\\s+conference\\b"],
         },
         "Retail Sales": { blocks: "window", patterns: ["\\bretail\\s+sales\\b", "\\bretail\\s+control\\b"] },
-        "Core PCE": { blocks: "window", patterns: ["\\bPCE\\b", "\\bpersonal\\s+consumption\\s+expenditures?\\b"] },
+        // The monthly PCE release; GDP's quarterly PCE line items (q/q) are not it.
+        "Core PCE": {
+          blocks: "window",
+          patterns: ["^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b).*\\bPCE\\b", "^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b).*\\bpersonal\\s+consumption\\s+expenditures?\\b"],
+        },
       } as const,
       "risk_management.md §4 (Ikram, 18 Nov 2026)",
     ),
@@ -104,7 +110,7 @@ export const RULES = {
       {
         "FOMC minutes or Fed speech": {
           currencies: ["USD"],
-          patterns: ["\\bFOMC\\s+(meeting\\s+)?minutes\\b", "\\b(FOMC|Fed)\\b.*\\b(speaks|speech|testifies|testimony)\\b"],
+          patterns: ["\\bFOMC\\s+(meeting\\s+)?minutes\\b", "\\b(FOMC|Fed|Powell)\\b.*\\b(speaks|speech|testifies|testimony)\\b"],
         },
         "ECB or BoC rate decision": {
           currencies: ["EUR", "CAD"],

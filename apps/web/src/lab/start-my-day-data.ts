@@ -60,19 +60,43 @@ const WEEK_ITEMS: readonly CalendarItem[] = [
   { currency: "USD", date: "2026-11-20", time: "15:00", name: "Prelim UoM Consumer Sentiment" },
 ];
 
-export const WEEK_EVENTS: readonly CalendarEvent[] = groupReleases(WEEK_ITEMS).map((release) => {
-  const dayOfMonth = Number(release.date.slice(8));
-  const day = new Date(Date.UTC(2026, 10, dayOfMonth)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  return {
-    day,
-    dayOfMonth,
-    time: release.time,
-    currency: release.currency,
-    names: release.items.map((i) => i.name),
-    restriction: newsRestriction(release),
-    sample: true,
-  };
-});
+function toEvents(items: readonly CalendarItem[]): CalendarEvent[] {
+  return groupReleases(items).map((release) => {
+    const dayOfMonth = Number(release.date.slice(8));
+    const day = new Date(Date.UTC(2026, 10, dayOfMonth)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    return {
+      day,
+      dayOfMonth,
+      time: release.time,
+      currency: release.currency,
+      names: release.items.map((i) => i.name),
+      restriction: newsRestriction(release),
+      sample: true,
+    };
+  });
+}
+
+export const WEEK_EVENTS: readonly CalendarEvent[] = toEvents(WEEK_ITEMS);
+
+/**
+ * Lab only: one sample week showing every news-rule state (risk_management §4), so each row
+ * type can be seen and captured. Not part of the fixture month.
+ */
+const RULE_STATE_ITEMS: readonly CalendarItem[] = [
+  { currency: "USD", date: "2026-11-16", time: "06:00", name: "CPI m/m" },
+  { currency: "USD", date: "2026-11-17", time: "08:00", name: "CPI m/m" },
+  { currency: "USD", date: "2026-11-17", time: "08:00", name: "Core CPI m/m" },
+  { currency: "EUR", date: "2026-11-17", time: "13:15", name: "Main Refinancing Rate" },
+  { currency: "USD", date: "2026-11-18", time: "13:30", name: "Retail Sales m/m" },
+  { currency: "USD", date: "2026-11-18", time: "13:30", name: "Core Retail Sales m/m" },
+  { currency: "USD", date: "2026-11-18", time: "19:00", name: "FOMC Meeting Minutes" },
+  { currency: "USD", date: "2026-11-19", time: "19:00", name: "Federal Funds Rate" },
+  { currency: "USD", date: "2026-11-19", time: "19:00", name: "FOMC Statement" },
+  { currency: "CAD", date: "2026-11-20", time: "13:30", name: "Employment Change" },
+  { currency: "USD", date: "2026-11-20", time: "15:00", name: "Prelim UoM Consumer Sentiment" },
+];
+
+export const RULE_STATE_EVENTS: readonly CalendarEvent[] = toEvents(RULE_STATE_ITEMS);
 
 export interface NoteTemplate {
   readonly id: string;

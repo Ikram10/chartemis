@@ -117,9 +117,31 @@
 - **Choices to confirm (Ikram):**
   - The session timer and Stop trading sit in the ritual bar, not next to the date as in TradeZella. If you keep this, add it to design-direction §4.
   - The KPIs stack in a middle column, as in the reference.
-- **Not yet:**
-  - Emotion tags: the picker is disabled until the list exists (Q36).
-  - Name matching for real calendars: see Q31–Q35. Until those are answered, the news rules must not drive a real trading day.
+- **Not yet:** the final calendar names depend on the calendar source (Phase 4 research).
+
+## Decided on 18 Nov (news rules, Q31–Q36)
+- Ikram's answers are written into risk_management §4 and master-plan §1:
+  - one release per time;
+  - US releases only;
+  - what counts as each release;
+  - the Lull and after-close releases block New York;
+  - the ±15 min windows are time-based;
+  - FOMC minutes and speeches, ECB / BoC decisions, and euro-area / Canadian CPI and jobs are warnings, not rules;
+  - pending limits are cancelled at the earlier of release −15 and the blocked session's start;
+  - open positions are flagged "close before high impact";
+  - twelve emotions.
+- Pending Ikram's decision:
+  - promoting the non-US warnings to rules (Q33);
+  - confirming the Q35 cancel and close parts (Q38).
+- **Core:** `groupReleases`, `newsRestriction(release)` and `RULES.news.releases / warnings` (RULES_VERSION 2026-11-18.1). The rules-auditor's fixes:
+  - ADP is not NFP;
+  - GDP's quarterly PCE lines are not PCE;
+  - the Cleveland CPI is excluded (Q42);
+  - the session is decided on the release's own date, so DST-mismatch weeks and late-night releases are right.
+- **Lab:**
+  - `/lab/start-my-day/news-rules` shows every rule state in a sample week, so each row type can be seen.
+  - The Review tab's emotion picker has the twelve emotions in two labelled groups.
+  - Select and menu options now show a visible keyboard highlight.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
@@ -154,12 +176,12 @@
 | 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
-| 31 | News rules: which calendar event names count as CPI, NFP, FOMC, Retail Sales and Core PCE? Calendars print "Non-Farm Employment Change", "Federal Funds Rate", "Core Personal Consumption Expenditures"; today only names containing the doc's words match, so these come back as no restriction. | Phase 4 |
-| 32 | Do FOMC Meeting Minutes and FOMC member speeches block the session, or only the rate decision? | Phase 4 |
-| 33 | Do the news rules cover US releases only, or also Canadian CPI / Retail Sales (USD/CAD) and euro-area CPI? | Phase 4 |
-| 34 | "The session containing" a release: what does a release in the Lull (11:00) or after New York (19:00) block? Today the lab says "outside the trading sessions". | Phase 4 |
-| 35 | Does "cancel unfilled limit orders 15 minutes before" (risk_management §4) also apply to CPI, NFP and FOMC? | Phase 4 |
-| 36 | The emotion tag list for "one emotion tag per trade" (master-plan §1): which emotions? | Phase 4 |
+| 37 | A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
+| 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
+| 39 | Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
+| 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
+| 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with Q3)? | Any time |
+| 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

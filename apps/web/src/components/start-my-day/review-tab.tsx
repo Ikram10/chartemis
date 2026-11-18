@@ -5,7 +5,7 @@ import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { TradeTable } from "@/components/trades/trade-table";
 import { toneOf } from "@/components/trades/trades-parts";
 import { RULES } from "@chartemis/core";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
@@ -22,15 +22,16 @@ function EmotionPicker({ time }: { time: string }) {
   const id = useId();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <p id={id} className="type-label text-muted-foreground">
+      <label htmlFor={id} className="type-label text-muted-foreground">
         Emotion for the {time} trade
-      </p>
+      </label>
       <Select items={EMOTION_ITEMS}>
-        <SelectTrigger aria-labelledby={id} className="w-44">
+        <SelectTrigger id={id} className="h-9 w-44">
           <SelectValue placeholder="Choose emotion" />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
+            <SelectLabel>Positive</SelectLabel>
             {EMOTIONS.positive.map((e) => (
               <SelectItem key={e} value={e}>
                 {e}
@@ -39,6 +40,7 @@ function EmotionPicker({ time }: { time: string }) {
           </SelectGroup>
           <SelectSeparator />
           <SelectGroup>
+            <SelectLabel>Negative</SelectLabel>
             {EMOTIONS.negative.map((e) => (
               <SelectItem key={e} value={e}>
                 {e}
