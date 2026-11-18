@@ -77,7 +77,7 @@ Session and Execution Window are derived from the open time and are not listed. 
 | 18 Nov | SMC 2.0 | – | `trending` | `strong` | `discount` | `no news` | – |
 | 19 Nov | SLQ | `pro trend` | – | – | – | `no news` | – |
 
-**SLQ context — DRAFT, for Ikram to check.** The fixtures never recorded the M15 direction, so the pro/counter tags above are Claude Code's sample choice (three of each), and `pd swept` is placed on 9 Nov only.
+**SLQ context (approved by Ikram, 18 Nov 2026).** `pro trend` on 3, 11 and 19 Nov; `counter trend` on 2, 9 and 16 Nov; `pd swept` on 9 Nov only. Sample data: the fixtures do not record the M15 direction itself.
 
 ### Failed-star reasons (approved by Ikram, 18 Nov 2026)
 

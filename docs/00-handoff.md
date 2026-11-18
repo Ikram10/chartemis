@@ -61,7 +61,7 @@
 - SLQ trades carry, in Setups: one of the four `slq …` setup tags (prefix kept; the unprefixed names stay Traditional SMC), one of `pro trend` / `counter trend` (trade vs M15 structure direction, any phase), and `pd swept` when the sweep also took PDH / PDL (PWH / PWL alone does not count).
 - Trend (M15 phase), Point of Interest and Premium/Discount are SMC only. News, Execution Window, Session and Mistakes apply to every model.
 - Written into playbook §3 and §8, audit_rubric §4 and the core taxonomy (version 2026-11-18.1). **Ikram to mirror it in the claude.ai Trading project and create the three tags in TradeZella.**
-- Fixture SLQ trades retagged; their pro/counter and `pd swept` choices are a DRAFT for Ikram to check.
+- Fixture SLQ trades retagged and approved (18 Nov): `pro trend` 3, 11, 19 Nov; `counter trend` 2, 9, 16 Nov; `pd swept` 9 Nov.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
