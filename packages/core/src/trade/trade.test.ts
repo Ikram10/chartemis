@@ -149,10 +149,14 @@ describe("isBreakeven — ±0.1R, boundary included (master-plan §1)", () => {
 });
 
 describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)", () => {
-  it("12 Oct 09:17 UK → 9 - 10am, london", () => {
-    const open = uk(2026, 10, 12, 9, 17);
-    expect(deriveWindow(open)).toBe("9 - 10am");
+  it("12 Oct 07:17 UK (TradeZella showed 09:17, two hours ahead; Ikram, 18 Nov 2026) → 7 - 8am, london", () => {
+    const open = uk(2026, 10, 12, 7, 17);
+    expect(deriveWindow(open)).toBe("7 - 8am");
     expect(deriveSession(open)).toBe("london");
+  });
+
+  it("09:17 UK on a normal-period day → 9 - 10am", () => {
+    expect(deriveWindow(uk(2026, 10, 12, 9, 17))).toBe("9 - 10am");
   });
 
   it("fixture 16 Nov 12:36 UK → 12 - 1pm, new york", () => {

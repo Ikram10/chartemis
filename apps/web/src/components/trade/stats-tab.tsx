@@ -1,0 +1,202 @@
+"use client";
+
+import { TAXONOMY } from "@chartemis/core";
+import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
+import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
+import { DataQualityFlag, NoStopFlag } from "@/components/flags";
+import { resultOf } from "@/components/result-badge";
+import { RValue } from "@/components/r-value";
+import { StarRating } from "@/components/star-rating";
+import { TagChip } from "@/components/tag-chip";
+import { formatR } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { useViewMode } from "@/lib/view-mode";
+import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
+import { formatLots, formatPips, formatPrice, netIn, useMoney } from "./trade-format";
+
+const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-1.5">
+      <dt className="type-label text-muted-foreground">{label}</dt>
+      <dd className="type-body min-w-0 tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular-nums">{children}</span>;
+
+/** A read-only price + lots field, the shape of TradeZella's Profit target / Stop loss inputs. */
+function LevelField({ label, price, lots, flag }: { label: string; price: number | null; lots: number; flag?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="type-label text-muted-foreground">{label}</p>
+      <div className="grid grid-cols-[1fr_88px] gap-2">
+        <div className="flex h-9 items-center rounded-md border border-input bg-surface px-3">
+          {price === null ? <span className="type-label text-muted-foreground">Not set</span> : <Mono>{formatPrice(price)}</Mono>}
+        </div>
+        <div className="flex h-9 items-center justify-end rounded-md border border-input bg-surface px-3">
+          <Mono>{formatLots(lots)}</Mono>
+        </div>
+      </div>
+      {flag}
+    </div>
+  );
+}
+
+/** Tag categories for the trade's model: Trend, POI and Premium/Discount are SMC only (playbook §3). */
+function TagCategories({ trade }: { trade: TradePageData }) {
+  const model = MODEL_ID[trade.model];
+  const categories = TAXONOMY.filter((c) => c.id !== "model" && (!c.models || c.models.includes(model)));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <p className="type-label text-muted-foreground">Model</p>
+        <div className="flex min-h-9 items-center rounded-md bg-raised px-3">
+          <span className="type-body">{trade.model}</span>
+        </div>
+      </div>
+      {categories.map((category) => {
+        const values = trade.tags.filter((t) => t.category === category.id).map((t) => t.value);
+        return (
+          <div key={category.id} className="flex flex-col gap-1.5">
+            <p className="type-label text-muted-foreground">{category.label}</p>
+            <div className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-input bg-surface py-1 pr-2 pl-1.5">
+              <div className="flex flex-wrap gap-1">
+                {values.length ? (
+                  values.map((value) => <TagChip key={value} category={category.id} value={value} />)
+                ) : (
+                  <span className="type-label px-1.5 text-muted-foreground">None</span>
+                )}
+              </div>
+              <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Stats tab (design-direction §2.4): the net result is the screen's one hero, then the trade's
+ * figures, the stop and target fields, risk and R, and the tag categories.
+ */
+export function StatsTab({ trade }: { trade: TradePageData }) {
+  const mode = useViewMode((s) => s.mode);
+  const money = useMoney();
+  const net = netIn(trade, mode);
+  const ok = trade.rResult.kind === "ok" ? trade.rResult : null;
+  const tone = ok ? TONE[resultOf(ok.r)] : "text-foreground";
+  const risk = riskOf(trade);
+  const roi = netRoiPct(trade);
+  const running = trade.running.map((p) => ({ time: p.time, label: p.label, value: p.usd }));
+  const stopFlag = ok ? undefined : (
+    <div className="flex flex-col gap-1">
+      <NoStopFlag reason={trade.rResult.kind === "invalid-stop" ? trade.rResult.reason : "no-stop"} className="self-start" />
+      {trade.noteLevels ? (
+        <p className="type-label text-muted-foreground">
+          The review note gives <Mono>{formatPrice(trade.noteLevels.stop)}</Mono>. Enter it as the stop to get R.
+        </p>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <section aria-labelledby="trade-net" className="card-surface flex flex-col gap-1 p-5">
+        <h2 id="trade-net" className="type-label text-muted-foreground">
+          Net result
+        </h2>
+        {net.missing === "r" ? (
+          <div className="flex flex-col items-start gap-1.5 py-1">
+            <NoStopFlag reason={trade.rResult.kind === "invalid-stop" ? trade.rResult.reason : "no-stop"} />
+            <p className="type-label text-muted-foreground">
+              No R without a stop. Net {money(trade.net)} after costs.
+            </p>
+          </div>
+        ) : net.missing === "balance" ? (
+          <div className="flex flex-col items-start gap-1 py-1">
+            <p className="type-card-title">No % for this trade</p>
+            <p className="type-label text-muted-foreground">Outside the fixture account, so there is no starting balance. Net {money(trade.net)}.</p>
+          </div>
+        ) : (
+          <p className={cn("type-kpi-hero tabular-nums", tone)}>{net.text}</p>
+        )}
+      </section>
+
+      <section aria-labelledby="trade-figures" className="card-surface flex flex-col gap-4 p-5">
+        <h2 id="trade-figures" className="sr-only">
+          Trade figures
+        </h2>
+        <dl className="flex flex-col">
+          <Row label="Side">
+            <span className="font-semibold uppercase">{trade.direction}</span>
+          </Row>
+          <Row label="Account">{trade.outsideMonth ? "FTMO" : "FTMO 100k · Challenge"}</Row>
+          <Row label="Lots traded">
+            <Mono>{formatLots(trade.lots)}</Mono>
+          </Row>
+          <Row label="Gross pips">
+            <Mono>{formatPips(trade.pips)}</Mono>
+          </Row>
+          <Row label="Return per pip">{money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
+          <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
+          <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
+          <Row label="Net ROI">{roi === null ? <span className="text-muted-foreground">No account balance</span> : mode === "privacy" ? "•••" : `${roi.toFixed(2)}%`}</Row>
+          <Row label="Gross P&L">{money(trade.gross)}</Row>
+          <Row label="Model">{trade.model}</Row>
+          <Row label="MAE / MFE">
+            {trade.excursion === null ? (
+              <span className="type-label text-muted-foreground">Needs price data (Phase 4)</span>
+            ) : trade.excursion.issues.length ? (
+              <DataQualityFlag issues={trade.excursion.issues} />
+            ) : (
+              <Mono>
+                {formatPrice(trade.excursion.mae)} / {formatPrice(trade.excursion.mfe)}
+              </Mono>
+            )}
+          </Row>
+          <Row label="Running P&L">
+            <RunningPnlSparkline points={running} />
+          </Row>
+          <Row label="Rubric">
+            <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} />
+          </Row>
+        </dl>
+      </section>
+
+      <section aria-labelledby="trade-levels" className="card-surface flex flex-col gap-4 p-5">
+        <h2 id="trade-levels" className="type-card-title">
+          Stop, target and R
+        </h2>
+        <LevelField label="Profit target" price={trade.targetField} lots={trade.lots} />
+        <LevelField label="Stop loss" price={trade.stopField} lots={trade.lots} flag={stopFlag} />
+        <dl className="flex flex-col">
+          <Row label="Trade risk">{risk === null ? <span className="text-muted-foreground">No stop</span> : money(-risk)}</Row>
+          <Row label="Planned R">{trade.plannedR === null ? <span className="text-muted-foreground">No stop</span> : formatR(trade.plannedR)}</Row>
+          <Row label="Realized R (net)">
+            {mode === "privacy" && ok ? "•••" : <RValue value={trade.rResult} />}
+          </Row>
+          <Row label="Average entry">
+            <Mono>{formatPrice(trade.entry)}</Mono>
+          </Row>
+          <Row label="Average exit">
+            <Mono>{formatPrice(trade.avgExit)}</Mono>
+          </Row>
+          <Row label="Entry time">{trade.openTime}</Row>
+          <Row label="Exit time">{trade.closeTime}</Row>
+        </dl>
+      </section>
+
+      <section aria-labelledby="trade-tags" className="card-surface flex flex-col gap-4 p-5">
+        <h2 id="trade-tags" className="type-card-title">
+          Tags
+        </h2>
+        <TagCategories trade={trade} />
+      </section>
+    </div>
+  );
+}
