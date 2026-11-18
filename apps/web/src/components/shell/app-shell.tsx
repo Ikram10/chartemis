@@ -39,7 +39,8 @@ function subscribe(listener: () => void) {
 }
 
 export interface AppShellProps {
-  readonly active: NavId;
+  /** The current nav item; null on screens outside the nav (Start My Day). */
+  readonly active: NavId | null;
   readonly now: SessionNow;
   /** Forces the rail state on load (the lab's collapsed screen). Otherwise the last choice is used. */
   readonly collapsed?: boolean;

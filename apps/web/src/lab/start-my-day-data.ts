@@ -1,0 +1,98 @@
+import { newsRestriction, RUBRIC_STARS, type NewsRestriction } from "@chartemis/core";
+import { FIXTURE_RITUAL } from "./fixtures";
+import { tradingDays } from "./trades-data";
+
+/**
+ * Start My Day lab data (design-direction §2.6) for "today", Thu 19 Nov 2026 at 10:48 UK.
+ * Ikram, 18 Nov 2026: the session started at 07:12 (right after the plan); the plan note is the
+ * Pre-Market Bias Memo template, unfilled; the week's calendar shows sample events on Fri 20 Nov.
+ */
+
+export const RITUAL_STAGES = FIXTURE_RITUAL.stages;
+export const SESSION_START = "07:12";
+export const LAB_NOW_UK = "10:48";
+
+const minutesOf = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h! * 60 + m!;
+};
+
+/** "3h 36m" */
+export function sessionLength(from: string, to: string): string {
+  const total = minutesOf(to) - minutesOf(from);
+  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
+}
+
+/** Today's trades and stats (19 Nov). */
+export const TODAY = tradingDays().find((d) => d.day === "19 Nov")!;
+
+export interface CalendarEvent {
+  /** "Fri 20 Nov" */
+  readonly day: string;
+  readonly dayOfMonth: number;
+  /** Release time, UK. */
+  readonly time: string;
+  readonly name: string;
+  readonly restriction: NewsRestriction;
+  /** Fixture-only sample (Ikram, 18 Nov 2026), not a real release. */
+  readonly sample: boolean;
+}
+
+const event = (day: string, dayOfMonth: number, time: string, name: string): CalendarEvent => ({
+  day,
+  dayOfMonth,
+  time,
+  name,
+  restriction: newsRestriction(name, time),
+  sample: true,
+});
+
+/** This week's events. Core PCE falls under the 15-minute rule; the other event under none. */
+export const WEEK_EVENTS: readonly CalendarEvent[] = [
+  event("Fri 20 Nov", 20, "13:30", "Core PCE Price Index MoM"),
+  event("Fri 20 Nov", 20, "15:00", "Prelim UoM Consumer Sentiment"),
+];
+
+export interface NoteTemplate {
+  readonly id: string;
+  readonly name: string;
+  readonly source: string;
+  readonly isDefault: boolean;
+  /** Plain text; [brackets] are the placeholders to fill. */
+  readonly body: string;
+}
+
+/** audit_rubric.md §3, verbatim (a test checks it against the doc). */
+export const MEMO_TEMPLATE_BODY = `PRE-MARKET BIAS MEMO — [Day, Date]
+
+📅 News: [events + UK times] → [Session status: clear | no entries before X | session blocked]
+
+💵 DXY
+- HTF draw: [Daily — PDH/PDL, PWH/PWL, Daily FVG/OB]
+- M15: [phase + bias]
+- Liquidity map: [Asia H/L, London H/L, PDH/PDL, PWH/PWL, M15 equal highs/lows — which are already swept]
+- Needed for confirmation: [EUR/USD long = DXY sweeps X high | EUR/USD short = DXY sweeps X low | USD/CAD mirrors DXY] — M15 close back inside before entry
+
+🇪🇺 EUR/USD
+- HTF draw: [PDH/PDL, PWH/PWL, Daily FVG/OB]
+- M15: [phase] → bias [long / short]
+- Asia range: [H] / [L] → swept: [none / high / low / both]
+- Key POIs (M15): [strong / broad, with levels]
+- FRVP: [LVN / VAH / VAL levels]
+- Eligible models: [SLQ / SMC / SMC 2.0 + why, per playbook §4]
+
+🇨🇦 USD/CAD
+- (same structure)
+
+🎯 Plan
+- London: [model + scenario + trigger to wait for]
+- New York: [model + scenario, London H/L to watch]
+- Invalidation: [what kills the bias]`;
+
+/** The star review table of design-direction §2.7 (Star, Result, Reason), one row per rubric star. */
+const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...RUBRIC_STARS.map((s) => `${s.numeral} · ${s.name} | [Pass / Fail] | [Reason]`)].join("\n");
+
+export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
+  { id: "memo", name: "Pre-Market Bias Memo", source: "Audit rubric §3", isDefault: true, body: MEMO_TEMPLATE_BODY },
+  { id: "review", name: "Trade review (star table)", source: "Your review note", isDefault: false, body: REVIEW_TEMPLATE_BODY },
+];
