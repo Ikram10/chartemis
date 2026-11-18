@@ -62,10 +62,15 @@ export interface Unit {
   readonly mode: ViewMode;
   /** Full label: "+1.95R", "+$1,950.00", "+1.95%", "+20.0 pips", "•••". */
   readonly full: (value: number) => string;
-  /** Short axis label: "2R", "$2k", "2%", "20", "" (privacy hides axis values). */
-  readonly tick: (value: number) => string;
+  /**
+   * Short axis label: "2R", "$2k", "2%", "20", "" (privacy hides axis values). `step` is the
+   * gap between ticks; it sets the decimals so a 0.5 step never prints as duplicated integers.
+   */
+  readonly tick: (value: number, step?: number) => string;
   /** Short name for headings and aria labels. */
   readonly name: string;
+  /** The result's name in headings: "net R", "net $", "net %", "gross pips" (pips are never net), "net result". */
+  readonly netName: string;
   readonly masked: boolean;
 }
 
@@ -73,6 +78,9 @@ const plain = (value: number, digits: number, suffix: string, signed: boolean) =
   const rounded = roundTo(value, digits);
   return `${signOf(rounded, signed)}${Math.abs(rounded).toFixed(digits)}${suffix}`;
 };
+
+/** Decimals that keep each tick distinct at a 1-2-5 step: 1 → 0, 0.5 → 1, 0.05 → 2. */
+const tickDecimals = (step = 1) => Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
 
 const compactUsd = (value: number) => {
   const sign = value < 0 ? MINUS : "";
@@ -84,15 +92,36 @@ const compactUsd = (value: number) => {
 export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } = {}): Unit {
   switch (mode) {
     case "currency":
-      return { mode, name: "$", masked: false, full: (v) => formatUsd(v, { signed }), tick: compactUsd };
+      return { mode, name: "$", netName: "net $", masked: false, full: (v) => formatUsd(v, { signed }), tick: compactUsd };
     case "percent":
-      return { mode, name: "%", masked: false, full: (v) => plain(v, 2, "%", signed), tick: (v) => plain(v, 0, "%", false) };
+      return {
+        mode,
+        name: "%",
+        netName: "net %",
+        masked: false,
+        full: (v) => plain(v, 2, "%", signed),
+        tick: (v, step) => plain(v, tickDecimals(step), "%", false),
+      };
     case "pips":
-      return { mode, name: "gross pips", masked: false, full: (v) => plain(v, 1, " pips", signed), tick: (v) => plain(v, 0, "", false) };
+      return {
+        mode,
+        name: "gross pips",
+        netName: "gross pips",
+        masked: false,
+        full: (v) => plain(v, 1, " pips", signed),
+        tick: (v, step) => plain(v, tickDecimals(step), "", false),
+      };
     case "privacy":
-      return { mode, name: "hidden", masked: true, full: () => MASK, tick: () => "" };
+      return { mode, name: "hidden", netName: "net result", masked: true, full: () => MASK, tick: () => "" };
     case "r":
-      return { mode, name: "R", masked: false, full: (v) => plain(v, 2, "R", signed), tick: (v) => plain(v, 0, "R", false) };
+      return {
+        mode,
+        name: "R",
+        netName: "net R",
+        masked: false,
+        full: (v) => plain(v, 2, "R", signed),
+        tick: (v, step) => plain(v, tickDecimals(step), "R", false),
+      };
   }
 }
 

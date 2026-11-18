@@ -22,7 +22,7 @@ import {
 import { resultOf } from "@/components/result-badge";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit } from "@/lib/view-mode";
-import { chartTheme, niceAxis, rAxis } from "./chart-theme";
+import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
@@ -81,7 +81,7 @@ export function DailyRBars({ data, unit = R_UNIT, className }: { data: readonly 
   const points = data.map((p) => ({ ...p, plotted: p.value ?? p.r }));
   const yAxis = axisFor(unit, points.map((p) => p.plotted));
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Net ${unit.name} per day for ${data.length} trading days`}>
+    <div className={className ?? "h-[220px]"} role="img" aria-label={`Daily ${unit.netName} for ${data.length} trading days`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={points} margin={chartTheme.margin} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
@@ -92,7 +92,7 @@ export function DailyRBars({ data, unit = R_UNIT, className }: { data: readonly 
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={tick}
-            tickFormatter={unit.tick}
+            tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
@@ -164,7 +164,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
               axisLine={false}
               tickMargin={axis.tickMargin}
               tick={tick}
-              tickFormatter={unit.tick}
+              tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
               domain={yAxis.domain}
               ticks={yAxis.ticks}
             />
@@ -236,7 +236,7 @@ export function BalanceChart({
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={tick}
-            tickFormatter={unit.tick}
+            tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
@@ -348,7 +348,7 @@ function ResultScatter({
               axisLine={false}
               tickMargin={axis.tickMargin}
               tick={tick}
-              tickFormatter={unit.tick}
+              tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
               domain={yAxis.domain}
               ticks={yAxis.ticks}
             />
@@ -405,7 +405,7 @@ export function TradeTimeScatter({ data, unit = R_UNIT, className }: { data: rea
       xDomain={[from, to]}
       xTicks={Array.from({ length: to - from + 1 }, (_, i) => from + i)}
       xFormat={(h) => (Number.isInteger(h) ? `${String(h).padStart(2, "0")}:00` : clock(h))}
-      ariaLabel={`Net ${unit.name} by open time for ${data.length} trades`}
+      ariaLabel={`${unit.netName} by open time for ${data.length} trades`}
       className={className}
     />
   );
@@ -447,7 +447,7 @@ export function TradeDurationScatter({
       xDomain={[0, to]}
       xTicks={Array.from({ length: to / 30 + 1 }, (_, i) => i * 30)}
       xFormat={duration}
-      ariaLabel={`Net ${unit.name} by trade duration for ${data.length} trades`}
+      ariaLabel={`${unit.netName} by trade duration for ${data.length} trades`}
       className={className}
     />
   );

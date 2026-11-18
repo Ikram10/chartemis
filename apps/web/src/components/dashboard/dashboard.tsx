@@ -21,6 +21,7 @@ import {
   drawdownIn,
   durationIn,
   monthStatsIn,
+  netIn,
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
@@ -148,12 +149,12 @@ export function DashboardWidgets() {
           </div>
         </DashboardCard>
 
-        <DashboardCard id="cumulative" title={`Cumulative net ${unit.masked ? "result" : unit.name}`} definition="Running total of every live trade's result, trade by trade.">
+        <DashboardCard id="cumulative" title={`Cumulative ${unit.netName}`} definition="Running total of every live trade's result, trade by trade.">
           <CumulativeRChart data={cumulativeIn(mode)} unit={unit} className="h-[300px]" />
         </DashboardCard>
 
         {/* Row 3 */}
-        <DashboardCard id="daily" title={`Net daily ${unit.masked ? "result" : unit.name}`} definition="Each trading day's net result.">
+        <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={mode === "pips" ? "Each trading day's price move in pips, before costs." : "Each trading day's net result, after costs."}>
           <DailyRBars data={dailyIn(mode)} unit={unit} className="h-[260px]" />
         </DashboardCard>
 
@@ -169,7 +170,7 @@ export function DashboardWidgets() {
                   <TableRow>
                     <TableHead>Close</TableHead>
                     <TableHead>Symbol</TableHead>
-                    <TableHead className="text-right">Net</TableHead>
+                    <TableHead className="text-right">{mode === "pips" ? "Gross pips" : "Net"}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -206,7 +207,7 @@ export function DashboardWidgets() {
           aside={
             <p className="type-label text-muted-foreground">
               Monthly stats{" "}
-              <span className={cn("font-semibold tabular-nums", TONE[resultOf(FIXTURE_SUMMARY.netR)])}>{unit.full(month.net)}</span>
+              <span className={cn("font-semibold tabular-nums", mode !== "privacy" && TONE[resultOf(netIn("r"))])}>{unit.full(month.net)}</span>
               {" · "}
               <span className="tabular-nums">{month.days} days</span>
             </p>
@@ -219,12 +220,12 @@ export function DashboardWidgets() {
           <DrawdownChart data={drawdownIn(mode)} unit={unit} />
         </DashboardCard>
 
-        <DashboardCard id="trade-time" title="Trade time performance" definition="Each trade's net result by its open time (UK).">
+        <DashboardCard id="trade-time" title="Trade time performance" definition="Each trade's result by its open time (UK), in the unit shown.">
           <TradeTimeScatter data={timeIn(mode)} unit={unit} />
         </DashboardCard>
 
         {/* Row 5 */}
-        <DashboardCard id="trade-duration" title="Trade duration performance" definition="Each trade's net result by how long it was open.">
+        <DashboardCard id="trade-duration" title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
           <TradeDurationScatter data={durationIn(mode)} unit={unit} />
         </DashboardCard>
       </div>

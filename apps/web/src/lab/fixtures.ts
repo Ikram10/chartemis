@@ -14,7 +14,7 @@
  *   unrounded R and round only for display.
  */
 
-import { computeR, pipValuePerLotUsd, type AutomaticFailId } from "@chartemis/core";
+import { computeR, isBreakeven, pipValuePerLotUsd, type AutomaticFailId } from "@chartemis/core";
 import { roundTo } from "@/lib/format";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
@@ -235,8 +235,8 @@ export function rByModel(model?: FixtureModel, trades: readonly FixtureTrade[] =
 
 /** Average winning R ÷ average losing R, from unrounded R (breakevens left out). */
 export function avgWinLossRatio(trades: readonly FixtureTrade[] = FIXTURE_TRADES) {
-  const wins = trades.filter((t) => t.r > 0 && Math.abs(t.r) > 0.1 + 1e-9).map((t) => t.r);
-  const losses = trades.filter((t) => t.r < 0 && Math.abs(t.r) > 0.1 + 1e-9).map((t) => t.r);
+  const wins = trades.filter((t) => t.r > 0 && !isBreakeven(t.r)).map((t) => t.r);
+  const losses = trades.filter((t) => t.r < 0 && !isBreakeven(t.r)).map((t) => t.r);
   const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   return avg(wins) / Math.abs(avg(losses));
 }

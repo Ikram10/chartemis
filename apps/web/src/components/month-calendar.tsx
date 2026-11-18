@@ -72,7 +72,9 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), c
         </Button>
       </div>
       <table className="w-full table-fixed border-separate border-spacing-1">
-        <caption className="sr-only">{title}: net R per day and per week</caption>
+        <caption className="sr-only">
+          {title}: {unit.netName} per day and per week
+        </caption>
         <thead>
           <tr>
             {WEEKDAYS.map((d) => (

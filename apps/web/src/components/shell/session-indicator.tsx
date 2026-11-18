@@ -1,4 +1,4 @@
-import { SESSIONS, sessionAt, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
+import { sessionAt, sessionScheduleForUkDate, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
 import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -23,14 +23,13 @@ export interface SessionNow {
   readonly minute: number;
 }
 
-/** New York open in normal-period UK minutes. DST-mismatch weeks are not handled in the lab. */
-const NY_OPEN_MIN = SESSIONS.find((s) => s.id === "newYork")!.startUk;
-
 export function sessionPhase(now: SessionNow) {
   const instant = zonedWallTimeToUtc(now.year, now.month, now.day, now.hour, now.minute, TZ_UK);
   const session = sessionAt(instant);
-  const minutes = now.hour * 60 + now.minute;
-  const toNy = NY_OPEN_MIN - minutes;
+  // The real New York open on this date, so DST-mismatch weeks shift it like sessionAt does.
+  const date = `${now.year}-${String(now.month).padStart(2, "0")}-${String(now.day).padStart(2, "0")}`;
+  const nyOpen = sessionScheduleForUkDate(date).find((s) => s.id === "newYork")!.start;
+  const toNy = Math.round((nyOpen.getTime() - instant.getTime()) / 60_000);
   const next = toNy > 0 ? `New York opens in ${Math.floor(toNy / 60)}h ${String(toNy % 60).padStart(2, "0")}m` : null;
   return {
     label: session?.label ?? "No session",

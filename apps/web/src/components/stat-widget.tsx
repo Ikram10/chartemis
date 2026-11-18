@@ -31,6 +31,8 @@ export interface StatWidgetProps {
   readonly visual?: ReactNode;
   /** Colours the numeral by sign. Only for values where the sign is the message (net R). */
   readonly signed?: boolean;
+  /** Colours the numeral by a result decided elsewhere (net R), overriding `signed`. */
+  readonly result?: "win" | "loss" | "breakeven";
   readonly className?: string;
 }
 
@@ -46,6 +48,7 @@ export function StatWidget({
   detail,
   visual,
   signed = false,
+  result,
   className,
 }: StatWidgetProps) {
   const numeral = useRef<HTMLSpanElement>(null);
@@ -68,7 +71,13 @@ export function StatWidget({
     };
   }, [value, formatValue, reducedMotion]);
 
-  const tone = !signed || value === 0 ? "text-foreground" : value > 0 ? "text-laurel" : "text-terracotta";
+  const tone = result
+    ? { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" }[result]
+    : !signed || value === 0
+      ? "text-foreground"
+      : value > 0
+        ? "text-laurel"
+        : "text-terracotta";
 
   return (
     <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5", className)}>

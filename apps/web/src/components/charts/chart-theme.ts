@@ -65,3 +65,6 @@ function evenAxis(
   for (let i = 0; min + i * step <= max + step / 1e6; i++) ticks.push(Number((min + i * step).toPrecision(12)) || 0);
   return { domain: [min, max], ticks };
 }
+
+/** Gap between two ticks of an axis (1 when there is only one tick). */
+export const stepOf = (ticks: readonly number[]) => (ticks.length > 1 ? Math.abs(ticks[1]! - ticks[0]!) : 1);

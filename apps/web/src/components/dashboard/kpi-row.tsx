@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
+import { resultOf } from "@/components/result-badge";
 import { StatWidget } from "@/components/stat-widget";
 import { averagesIn, grossIn, netIn } from "@/lab/dashboard-data";
 import { avgWinLossRatio, FIXTURE_SUMMARY } from "@/lab/fixtures";
@@ -12,7 +13,7 @@ const NET_LABEL: Record<ViewMode, string> = {
   r: "Net R",
   currency: "Net P&L",
   percent: "Net return",
-  pips: "Net gross pips",
+  pips: "Gross pips",
   privacy: "Net P&L",
 };
 
@@ -25,7 +26,10 @@ export function KpiRow() {
   const mode = useViewMode((s) => s.mode);
   const unit = useMemo(() => unitFor(mode), [mode]);
   const days = dayResults();
-  const gross = grossIn(mode);
+  // Ratios stay in R in every mode, so their ring and bar are sized in R too; privacy masks the labels.
+  const ratioUnit = useMemo(() => unitFor(mode === "privacy" ? "privacy" : "r"), [mode]);
+  const grossR = grossIn("r");
+  const avgR = averagesIn("r");
   const avg = averagesIn(mode);
   const dayCount = days.wins + days.breakevens + days.losses;
 
@@ -35,7 +39,7 @@ export function KpiRow() {
         label={NET_LABEL[mode]}
         value={netIn(mode)}
         format={unit.full}
-        signed
+        result={mode === "privacy" ? undefined : resultOf(netIn("r"))}
         definition={
           mode === "pips"
             ? "Sum of the price move of every live trade, in pips, before costs. Not net: R and $ include commission and swap."
@@ -55,8 +59,14 @@ export function KpiRow() {
         value={FIXTURE_SUMMARY.profitFactor}
         format="ratio"
         definition="Gross profit ÷ gross loss, in R after costs, from unrounded R. Breakeven trades are left out."
-        detail={`${unit.full(gross.profit)} / ${unit.full(-gross.loss)}`}
-        visual={<ProfitRing grossProfit={gross.profit} grossLoss={gross.loss} />}
+        detail={`${ratioUnit.full(grossR.profit)} / ${ratioUnit.full(-grossR.loss)}`}
+        visual={
+          <ProfitRing
+            grossProfit={grossR.profit}
+            grossLoss={grossR.loss}
+            label={`Gross profit ${ratioUnit.full(grossR.profit)}, gross loss ${ratioUnit.full(-grossR.loss)}`}
+          />
+        }
       />
       <StatWidget
         label="Day win %"
@@ -71,7 +81,7 @@ export function KpiRow() {
         value={avgWinLossRatio()}
         format="ratio"
         definition="Average winning trade ÷ average losing trade, in R after costs."
-        visual={<TwoBar win={avg.win} loss={avg.loss} winLabel={unit.full(avg.win)} lossLabel={unit.full(-avg.loss)} />}
+        visual={<TwoBar win={avgR.win} loss={avgR.loss} winLabel={unit.full(avg.win)} lossLabel={unit.full(-avg.loss)} />}
       />
     </div>
   );

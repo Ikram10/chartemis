@@ -85,11 +85,13 @@ export interface ProfitRingProps {
   /** Gross profit and gross loss as positive amounts, in the same unit. */
   readonly grossProfit: number;
   readonly grossLoss: number;
+  /** Spoken label with formatted (or masked) amounts; defaults to the raw numbers. */
+  readonly label?: string;
   readonly className?: string;
 }
 
 /** Ring showing how gross profit and gross loss split the total. */
-export function ProfitRing({ grossProfit, grossLoss, className }: ProfitRingProps) {
+export function ProfitRing({ grossProfit, grossLoss, label, className }: ProfitRingProps) {
   const total = grossProfit + grossLoss;
   const r = 20;
   const length = 2 * Math.PI * r;
@@ -102,7 +104,7 @@ export function ProfitRing({ grossProfit, grossLoss, className }: ProfitRingProp
       viewBox="0 0 56 56"
       className={cn("size-14 -rotate-90", className)}
       role="img"
-      aria-label={`Gross profit ${grossProfit.toFixed(2)}, gross loss ${grossLoss.toFixed(2)}`}
+      aria-label={label ?? `Gross profit ${grossProfit.toFixed(2)}, gross loss ${grossLoss.toFixed(2)}`}
     >
       <circle cx="28" cy="28" r={r} fill="none" stroke={COLOR.track} strokeWidth={6} />
       <circle cx="28" cy="28" r={r} fill="none" stroke={COLOR.win} strokeWidth={6} strokeDasharray={`${profit} ${length}`} />

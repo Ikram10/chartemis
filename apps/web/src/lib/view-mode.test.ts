@@ -48,6 +48,13 @@ describe("view modes", () => {
     expect(unitFor("currency").full(total.usd)).toBe("−$1,125.00");
   });
 
+  it("pips are never called net; ticks keep their decimals at small steps", () => {
+    expect(unitFor("pips").netName).toBe("gross pips");
+    expect(unitFor("r").netName).toBe("net R");
+    expect([-1.5, -1, -0.5, 0].map((v) => unitFor("percent").tick(v, 0.5))).toEqual(["−1.5%", "−1.0%", "−0.5%", "0.0%"]);
+    expect(unitFor("percent").tick(-2, 1)).toBe("−2%");
+  });
+
   it("axis ticks are short", () => {
     expect(unitFor("currency").tick(4000)).toBe("$4k");
     expect(unitFor("currency").tick(-500)).toBe("−$500");

@@ -4,7 +4,8 @@ import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit } from "@/lib/view-mode";
-import { chartTheme, niceAxis, rAxis } from "./chart-theme";
+import { resultOf } from "@/components/result-badge";
+import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
 const R_UNIT = unitFor("r");
 
@@ -27,7 +28,8 @@ interface TooltipProps {
 function CumulativeTooltip({ active, payload, unit = R_UNIT }: TooltipProps) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
-  const tone = point.r > 0 ? "text-laurel" : point.r < 0 ? "text-terracotta" : "text-muted-foreground";
+  // Breakeven (±0.1R) is neutral, never a loss: the colour follows the result, not the sign.
+  const tone = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" }[resultOf(point.r)];
 
   return (
     <div className="flex flex-col gap-1 rounded-md bg-popover px-3 py-2 text-popover-foreground shadow-pop">
@@ -47,7 +49,7 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
   const yAxis = unit.mode === "r" || unit.mode === "privacy" ? rAxis(values) : niceAxis(values);
 
   return (
-    <div className={className ?? "h-[260px]"} role="img" aria-label={`Cumulative net ${unit.name}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}>
+    <div className={className ?? "h-[260px]"} role="img" aria-label={`Cumulative ${unit.netName}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={[...data]} margin={chartTheme.margin}>
           <defs>
@@ -71,7 +73,7 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
             axisLine={false}
             tickMargin={axis.tickMargin}
             tick={{ fill: colors.axis, fontSize: axis.fontSize }}
-            tickFormatter={unit.tick}
+            tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
