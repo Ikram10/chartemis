@@ -75,16 +75,17 @@
 - 12 Oct trade (question 2 closed): SLQ, `slq frankfurt sweep asia`, `pro trend`, no `pd swept`; TradeZella's times were two hours ahead, UK entry 07:17:05, window `7 - 8am`. The lab shows its stop as imported (rejected, No stop flag, no R).
 - Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data (Phase 4).
 
-## Done on 18 Nov (1C-ii, branch `phase-1c-ii-trade-page`, not pushed)
+## Done on 18 Nov (1C-ii, branch `phase-1c-ii-trade-page`, PR #5 on top of PR #4)
 - Built: `/lab/trade/[day]` for the 12 Oct trade and every fixture trade; lab routes 19 Nov (Stats, chart placeholder), 16 Nov (Strategy; Executions + review in Notes), 12 Oct (No stop, data-quality flag, note levels that differ), 19 Nov Running P&L. Header with view mode, prev/next, Mark as reviewed; Stats (net hero, figures, stop/target, R, tags with Execution Window and Session shown as derived); Strategy (rubric v3.4, automatic fails, rule break); Executions; Attachments; Notes renders the review in the shape of the review note; Running P&L from the fill points.
 - Data: `apps/web/src/lab/trade-page-data.ts` (fills, running points, tags from the fixtures.md Tags table, 12 Oct through `computeR` and `checkExcursion`); 12 Oct MAE 1.1189 recorded from TradeZella.
 - Reviews: ui-reviewer and rules-auditor findings fixed (frame, derived tags, sign colours, 12 Oct hero in $, privacy masking, per-lot commission from the trade, dual sweep "Not applicable" on Traditional SMC).
 - Known issue: a lab route with a query (`?filters=open`, `?tab=…`) leaves a hidden copy of the prerendered page in the DOM after streaming (also on `/lab/dashboard?filters=open`). Visible page is correct; e2e locators use visible elements. Look at it before the real pages use search params.
+- **Trade page approved by Ikram (18 Nov)** on the PR #5 preview.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4):** next is the Trade page (all variants) on `phase-1c-ii-trade-page`, then Trades, Start My Day, Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5):** next is Trades (Day, Week, Table) on `phase-1c-iii-trades`, then Start My Day, Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
