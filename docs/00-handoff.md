@@ -105,7 +105,7 @@
 - The plan note shows the **Pre-Market Bias Memo template, unfilled** (audit_rubric §3, verbatim; a test checks it against the doc).
 - The trading session started at **07:12**, right after the plan (3h 36m at 10:48).
 
-## Done on 18 Nov (1C-iv, branch `phase-1c-iv-start-my-day`, not pushed)
+## Done on 18 Nov (1C-iv, branch `phase-1c-iv-start-my-day`, PR #7 on top of PR #6)
 - **Core:** `newsRestriction` and `isInsideNoEntryWindow` (`packages/core/src/time/news.ts`) apply risk_management §4 to one calendar event. A CPI, NFP or FOMC block names the session the release falls in (`sessionAt`). Windows use real instants, so they work across midnight. The calendar's impact label is ignored.
 - **Lab routes:**
   - `/lab/start-my-day/plan`: ritual bar with the bow and a 40px moon showing "1 of 5 stages" (full only at 5 of 5), memo note, screenshots, event calendar.
@@ -142,11 +142,12 @@
   - `/lab/start-my-day/news-rules` shows every rule state in a sample week, so each row type can be seen.
   - The Review tab's emotion picker has the twelve emotions in two labelled groups.
   - Select and menu options now show a visible keyboard highlight.
+- **Start My Day approved by Ikram (18 Nov)** on the PR #7 preview.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day built on `phase-1c-iv-start-my-day`):** Ikram reviews Start My Day, then Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7):** next is Reports on `phase-1c-v-reports`, then the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
