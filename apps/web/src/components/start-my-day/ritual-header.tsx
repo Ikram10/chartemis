@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, Circle, Download, Square } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Circle, Download, Flag, Square } from "lucide-react";
 import Link from "next/link";
-import { BowGlyph, MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
+import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";
-import { LAB_NOW_UK, RITUAL_STAGES, SESSION_START, sessionLength } from "@/lab/start-my-day-data";
+import { LAB_NOW_UK, RITUAL_STAGES, ritualMoonPhase, SESSION_START, sessionLength } from "@/lab/start-my-day-data";
 
 export type RitualTab = "plan" | "review";
 
@@ -15,22 +16,23 @@ const TABS: readonly { id: RitualTab; label: string }[] = [
   { id: "review", label: "Review your day" },
 ];
 
-/** One moon fills as the stages complete, new → full (design-direction §6). */
-const PROGRESS_PHASE: readonly MoonPhase[] = ["new", "crescent", "half", "gibbous", "full", "full"];
-
 /**
- * Start My Day header (design-direction §2.6): date and the trading-session timer on the left,
- * the two tabs in the middle, import and account on the right; under it the ritual stages with
- * the bow glyph and the moon (a signature moment, §6).
+ * Start My Day header (design-direction §2.6): title and date on the left, the two tabs, and on
+ * the right Import trades, the account and, on Review, Finish my day (the screen's primary
+ * action, as in TradeZella). Under it the ritual bar: the bow and the moon that fills stage by
+ * stage (a signature moment, §6), and on Plan the trading-session timer.
  */
 export function RitualHeader({ tab }: { tab: RitualTab }) {
   const done = RITUAL_STAGES.filter((s) => s.state === "done").length;
+  const total = RITUAL_STAGES.length;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="type-page-title">Start my day</h1>
-          <p className="type-label text-muted-foreground">Thursday, 19 November 2026</p>
+          <Button variant="ghost" size="sm" className="text-muted-foreground">
+            <CalendarDays aria-hidden strokeWidth={1.5} /> Thu, 19 Nov 2026 <ChevronDown aria-hidden strokeWidth={1.5} />
+          </Button>
         </div>
         <nav aria-label="Start my day" className="order-last inline-flex h-9 w-full max-w-fit items-center gap-0.5 rounded-md bg-raised p-0.5 xl:order-none xl:w-auto">
           {TABS.map((t) => (
@@ -48,6 +50,14 @@ export function RitualHeader({ tab }: { tab: RitualTab }) {
           ))}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          {tab === "review" ? (
+            <Tooltip>
+              <TooltipTrigger render={<Button />}>
+                <Flag aria-hidden strokeWidth={1.5} /> Finish my day
+              </TooltipTrigger>
+              <TooltipContent>Closes the session and the day&rsquo;s journal. Import, review and recap are still to do.</TooltipContent>
+            </Tooltip>
+          ) : null}
           <Button variant="secondary">
             <Download aria-hidden strokeWidth={1.5} /> Import trades
           </Button>
@@ -60,8 +70,11 @@ export function RitualHeader({ tab }: { tab: RitualTab }) {
 
       <div className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
         <div className="flex items-center gap-3">
-          <BowGlyph size={24} aria-hidden className="text-bronze" />
-          <MoonPhaseGlyph phase={PROGRESS_PHASE[done]!} size={24} title={`${done} of ${RITUAL_STAGES.length} stages done`} />
+          <BowGlyph size={32} aria-hidden className="text-bronze" />
+          <MoonPhaseGlyph phase={ritualMoonPhase(done, total)} size={40} aria-hidden />
+          <p className="type-label text-muted-foreground tabular-nums">
+            {done} of {total} stages
+          </p>
         </div>
         <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Ritual stages">
           {RITUAL_STAGES.map((stage) => (
@@ -83,15 +96,17 @@ export function RitualHeader({ tab }: { tab: RitualTab }) {
             </li>
           ))}
         </ol>
-        <div className="ml-auto flex items-center gap-3">
-          <p className="type-label tabular-nums">
-            <span className="text-muted-foreground">Trading since {SESSION_START} · </span>
-            <span className="font-semibold">{sessionLength(SESSION_START, LAB_NOW_UK)}</span>
-          </p>
-          <Button variant="secondary" size="sm">
-            <Square aria-hidden strokeWidth={1.5} /> Stop trading
-          </Button>
-        </div>
+        {tab === "plan" ? (
+          <div className="ml-auto flex items-center gap-3">
+            <p className="type-label tabular-nums">
+              <span className="text-muted-foreground">Trading since {SESSION_START} · </span>
+              <span className="font-semibold">{sessionLength(SESSION_START, LAB_NOW_UK)}</span>
+            </p>
+            <Button variant="secondary" size="sm">
+              <Square aria-hidden strokeWidth={1.5} /> Stop trading
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

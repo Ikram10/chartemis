@@ -2,7 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/start-my-day/plan", "/lab/start-my-day/plan?templates=open", "/lab/start-my-day/review"] as const;
+const ROUTES = [
+  "/lab/start-my-day/plan",
+  "/lab/start-my-day/plan?templates=open",
+  "/lab/start-my-day/plan?import=pending",
+  "/lab/start-my-day/review",
+] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -82,4 +87,17 @@ test("the two tabs are links that work with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/start-my-day\/review$/);
   await expect(page.getByRole("link", { name: "Review your day" })).toHaveAttribute("aria-current", "page");
+});
+
+test("Plan tab: the Import banner shows only while the last trading day is not imported", async ({ page }) => {
+  await open(page, "/lab/start-my-day/plan");
+  await expect(page.getByText(/not imported yet/)).toHaveCount(0);
+  await open(page, "/lab/start-my-day/plan?import=pending");
+  await expect(page.getByText("Trades from Wed 18 Nov are not imported yet.").filter({ visible: true })).toBeVisible();
+});
+
+test("Review tab: Finish my day is the header's primary action; the moon shows 1 of 5 stages", async ({ page }) => {
+  await open(page, "/lab/start-my-day/review");
+  await expect(page.getByRole("button", { name: "Finish my day" })).toBeVisible();
+  await expect(page.getByText("1 of 5 stages")).toBeVisible();
 });

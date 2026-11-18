@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { isInsideNoEntryWindow } from "@chartemis/core";
+import { isInsideNoEntryWindow, ukInstant } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_TRADES } from "./fixtures";
-import { LAB_NOW_UK, MEMO_TEMPLATE_BODY, NOTE_TEMPLATES, SESSION_START, sessionLength, TODAY, WEEK_EVENTS } from "./start-my-day-data";
+import { LAB_NOW_UK, MEMO_TEMPLATE_BODY, NOTE_TEMPLATES, ritualMoonPhase, SESSION_START, sessionLength, TODAY, WEEK_EVENTS } from "./start-my-day-data";
 
 describe("Start My Day lab data", () => {
   it("the session runs 3h 36m from 07:12 to 10:48 (Ikram, 18 Nov)", () => {
@@ -24,8 +24,9 @@ describe("Start My Day lab data", () => {
 
   it("no fixture trade falls inside a sample restriction", () => {
     for (const e of WEEK_EVENTS) {
-      for (const t of FIXTURE_TRADES.filter((t) => Number(t.day.split(" ")[0]) === e.dayOfMonth)) {
-        expect(isInsideNoEntryWindow(e.restriction, t.time)).toBe(false);
+      for (const t of FIXTURE_TRADES) {
+        const [date, time] = t.openedAt.split("T") as [string, string];
+        expect(isInsideNoEntryWindow(e.restriction, ukInstant({ date, time }))).toBe(false);
       }
     }
   });
@@ -36,6 +37,10 @@ describe("Start My Day lab data", () => {
     const open = doc.indexOf("```", start) + 3;
     const close = doc.indexOf("```", open);
     expect(MEMO_TEMPLATE_BODY).toBe(doc.slice(open, close).replace(/^\n+|\n+$/g, ""));
+  });
+
+  it("the ritual moon is full only when all five stages are done", () => {
+    expect([0, 1, 2, 3, 4, 5].map((done) => ritualMoonPhase(done, 5))).toEqual(["new", "crescent", "half", "half", "gibbous", "full"]);
   });
 
   it("the memo is the one default template", () => {

@@ -1,4 +1,5 @@
 import { newsRestriction, RUBRIC_STARS, type NewsRestriction } from "@chartemis/core";
+import type { MoonPhase } from "@/components/glyphs/glyphs";
 import { FIXTURE_RITUAL } from "./fixtures";
 import { tradingDays } from "./trades-data";
 
@@ -9,6 +10,19 @@ import { tradingDays } from "./trades-data";
  */
 
 export const RITUAL_STAGES = FIXTURE_RITUAL.stages;
+
+/**
+ * The ritual moon (design-direction §6: each completed stage fills it, new → full). Full is
+ * earned only when every stage is done (Finish my day); before that it waxes with the share done.
+ */
+export function ritualMoonPhase(done: number, total: number): MoonPhase {
+  if (done >= total) return "full";
+  const share = done / total;
+  return share === 0 ? "new" : share <= 1 / 3 ? "crescent" : share <= 2 / 3 ? "half" : "gibbous";
+}
+
+/** The last trading day's import, for the Plan tab banner: imported in the fixtures (18 Nov is in the log). */
+export const LAST_TRADING_DAY = { label: "Wed 18 Nov", imported: true } as const;
 export const SESSION_START = "07:12";
 export const LAB_NOW_UK = "10:48";
 
@@ -43,7 +57,7 @@ const event = (day: string, dayOfMonth: number, time: string, name: string): Cal
   dayOfMonth,
   time,
   name,
-  restriction: newsRestriction(name, time),
+  restriction: newsRestriction(name, { date: `2026-11-${String(dayOfMonth).padStart(2, "0")}`, time }),
   sample: true,
 });
 

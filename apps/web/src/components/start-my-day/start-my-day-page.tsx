@@ -8,12 +8,12 @@ import { RitualHeader, type RitualTab } from "./ritual-header";
  * Start My Day (design-direction §2.6): a full page with the slim icon rail and no sidebar,
  * collapsed by default here (§2.1).
  */
-export function StartMyDayPage({ tab, templatesOpen }: { tab: RitualTab; templatesOpen?: boolean }) {
+export function StartMyDayPage({ tab, templatesOpen, importPending }: { tab: RitualTab; templatesOpen?: boolean; importPending?: boolean }) {
   return (
     <AppShell active={null} now={LAB_NOW} collapsed>
       <div className="flex flex-col gap-6">
         <RitualHeader tab={tab} />
-        {tab === "plan" ? <PlanTab templatesOpen={templatesOpen} /> : <ReviewTab />}
+        {tab === "plan" ? <PlanTab templatesOpen={templatesOpen} importPending={importPending} /> : <ReviewTab />}
       </div>
     </AppShell>
   );

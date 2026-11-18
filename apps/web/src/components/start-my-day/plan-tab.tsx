@@ -1,13 +1,13 @@
 "use client";
 
-import { Ban, Check, Clock } from "lucide-react";
-import { useState } from "react";
+import { Ban, Check, Clock, History } from "lucide-react";
+import { useRef, useState } from "react";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { UploadZone } from "@/components/trade/other-tabs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { NOTE_TEMPLATES, RITUAL_STAGES, WEEK_EVENTS, type CalendarEvent, type NoteTemplate } from "@/lab/start-my-day-data";
+import { LAST_TRADING_DAY, NOTE_TEMPLATES, RITUAL_STAGES, WEEK_EVENTS, type CalendarEvent, type NoteTemplate } from "@/lab/start-my-day-data";
 
 /** Template text with its [placeholders] muted, so what is still to fill stands out. */
 function TemplateText({ body, className }: { body: string; className?: string }) {
@@ -29,9 +29,11 @@ function TemplateText({ body, className }: { body: string; className?: string })
 /** The template picker (not captured in TradeZella; fallback §2.6: a list with a preview). */
 function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selected, setSelected] = useState<NoteTemplate>(NOTE_TEMPLATES[0]!);
+  // Focus starts on the preview, so the gold focus ring is not mistaken for the selection.
+  const preview = useRef<HTMLElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-3xl">
+      <DialogContent initialFocus={preview} className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Choose template</DialogTitle>
           <DialogDescription>The default fills every new plan note.</DialogDescription>
@@ -59,6 +61,7 @@ function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (
             ))}
           </ul>
           <section
+            ref={preview}
             aria-label={`Preview: ${selected.name}`}
             tabIndex={0}
             className="min-h-0 overflow-y-auto rounded-md bg-raised p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -88,7 +91,8 @@ function Restriction({ event }: { event: CalendarEvent }) {
   if (r.kind === "session-blocked") {
     return (
       <span className="type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre">
-        <Ban aria-hidden strokeWidth={2} className="size-3.5" /> No trading this session ({r.matched})
+        <Ban aria-hidden strokeWidth={2} className="size-3.5" />
+        {r.session ? `No trading the ${r.session.label} session (${r.matched})` : `${r.matched}: outside the trading sessions`}
       </span>
     );
   }
@@ -111,7 +115,7 @@ function Restriction({ event }: { event: CalendarEvent }) {
  */
 function EventCalendar() {
   return (
-    <section aria-labelledby="event-calendar" className="card-surface flex flex-col gap-4 p-5">
+    <section aria-labelledby="event-calendar" className="flex flex-col gap-4 rounded-xl bg-raised/60 p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 id="event-calendar" className="type-card-title">
           Event calendar
@@ -141,12 +145,33 @@ function EventCalendar() {
 }
 
 /** Plan & Trade (design-direction §2.6, `9ef29892`): the plan note, screenshots and the week's events. */
-export function PlanTab({ templatesOpen = false }: { templatesOpen?: boolean }) {
+/** TradeZella's Import banner for the last trading day (§2.6). Shown only while that day is not imported. */
+function ImportBanner({ day }: { day: string }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-3 rounded-xl bg-[color-mix(in_srgb,var(--color-moonlight)_var(--tint-strength),transparent)] px-5 py-3"
+    >
+      <History aria-hidden strokeWidth={1.5} className="size-5 text-moonlight" />
+      <p className="type-body">Trades from {day} are not imported yet.</p>
+      <Button variant="secondary" size="sm" className="bg-surface">
+        Import
+      </Button>
+    </div>
+  );
+}
+
+export function PlanTab({ templatesOpen = false, importPending = false }: { templatesOpen?: boolean; importPending?: boolean }) {
   const [picker, setPicker] = useState(templatesOpen);
   const planned = RITUAL_STAGES.find((s) => s.id === "planning");
   const memo = NOTE_TEMPLATES.find((t) => t.isDefault)!;
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {importPending || !LAST_TRADING_DAY.imported ? (
+        <div className="xl:col-span-2">
+          <ImportBanner day={LAST_TRADING_DAY.label} />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-6">
         <section aria-labelledby="plan-notes" className="card-surface flex flex-col gap-3 p-5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -154,9 +179,9 @@ export function PlanTab({ templatesOpen = false }: { templatesOpen?: boolean }) 
               Notes
             </h2>
             <p className="type-label text-muted-foreground">
-              {memo.name} (default){planned?.at ? ` · Plan finished ${planned.at}` : ""}
+              {memo.name} (default){planned?.at ? ` · Planning marked done ${planned.at}` : ""}
             </p>
-            <Button variant="link" className="ml-auto h-auto px-0" onClick={() => setPicker(true)}>
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPicker(true)}>
               Choose template
             </Button>
           </div>

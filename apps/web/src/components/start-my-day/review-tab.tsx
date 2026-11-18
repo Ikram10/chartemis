@@ -1,6 +1,5 @@
 "use client";
 
-import { Flag } from "lucide-react";
 import { useId, useState } from "react";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { TradeTable } from "@/components/trades/trade-table";
@@ -47,11 +46,11 @@ function Scale({ label, hint }: { label: string; hint: string }) {
   );
 }
 
-function Kpi({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
+function Kpi({ label, children, note, muted = false }: { label: string; children: React.ReactNode; note?: string; muted?: boolean }) {
   return (
     <div className="card-surface flex flex-col gap-1 p-5">
       <h2 className="type-label text-muted-foreground">{label}</h2>
-      <p className="text-2xl font-semibold tabular-nums">
+      <p className={cn("text-2xl font-semibold tabular-nums", muted && "text-muted-foreground")}>
         {children}
         {note ? <span className="type-label ml-1.5 font-normal text-muted-foreground">{note}</span> : null}
       </p>
@@ -64,78 +63,67 @@ export function ReviewTab() {
   const mode = useViewMode((s) => s.mode);
   const unit = unitFor(mode);
   const { stats } = TODAY;
+  const notesId = useId();
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-6">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <section aria-labelledby="today-net" className="card-surface flex flex-col gap-1 p-5">
-            <h2 id="today-net" className="type-label text-muted-foreground">
-              {mode === "pips" ? "Today's gross pips" : "Today's result"}
-            </h2>
-            <p className={cn("type-kpi-hero tabular-nums", unit.masked ? undefined : toneOf(stats.net.r))}>{unit.full(inMode(stats.net, mode))}</p>
-          </section>
-          <Kpi label="Win rate" note={`of ${plural(stats.trades, "trade")}`}>
-            {Math.round(stats.winRatePct)}%
-          </Kpi>
-          <Kpi label="Session" note={`since ${SESSION_START}`}>
-            {sessionLength(SESSION_START, LAB_NOW_UK)}
-          </Kpi>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px_300px]">
+      <section aria-labelledby="your-trades" className="card-surface flex flex-col gap-3 p-5 xl:row-span-1">
+        <div className="flex items-center gap-2">
+          <h2 id="your-trades" className="type-card-title">
+            Your trades
+          </h2>
+          <span className="type-label rounded-full bg-raised px-2 tabular-nums">{stats.trades}</span>
         </div>
+        <TradeTable rows={TODAY.rows} columns={["time", "pair", "side", "setup", "net", "r", "stars", "reviewed"]} caption="Today's trades" />
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          {TODAY.rows.map((row) => (
+            <div key={row.slug} className="flex flex-wrap items-center gap-3">
+              <p className="type-label text-muted-foreground">Emotion for the {row.fixture.time} trade</p>
+              <Button variant="secondary" size="sm" disabled>
+                Choose emotion
+              </Button>
+            </div>
+          ))}
+          <p className="type-label text-muted-foreground">The emotion list will be set in Settings.</p>
+        </div>
+      </section>
 
-        <section aria-labelledby="your-trades" className="card-surface flex flex-col gap-3 p-5">
-          <div className="flex items-center gap-2">
-            <h2 id="your-trades" className="type-card-title">
-              Your trades
-            </h2>
-            <span className="type-label rounded-full bg-raised px-2 tabular-nums">{stats.trades}</span>
-          </div>
-          <TradeTable rows={TODAY.rows} columns={["time", "pair", "side", "setup", "net", "r", "stars", "reviewed"]} caption="Today's trades" />
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-            <p className="type-label text-muted-foreground">Emotion for the 08:42 trade</p>
-            <Button variant="secondary" size="sm" disabled>
-              Choose emotion
-            </Button>
-            <p className="type-label text-muted-foreground">The emotion list will be set in Settings.</p>
-          </div>
-        </section>
-
-        <section aria-labelledby="session-review" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="session-review" className="type-card-title">
-            Session review
+      <div className="flex flex-col gap-4">
+        <section aria-labelledby="today-net" className="card-surface flex flex-col gap-1 p-5">
+          <h2 id="today-net" className="type-label text-muted-foreground">
+            {mode === "pips" ? "Today's gross pips" : "Today's result"}
           </h2>
-          <RichTextToolbar />
-          <div
-            role="textbox"
-            aria-multiline="true"
-            aria-label="Session review notes"
-            tabIndex={0}
-            className="min-h-[200px] rounded-md border border-input bg-surface p-4 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Add a reflection on this session…
-          </div>
+          <p className={cn("type-kpi-hero tabular-nums", unit.masked ? undefined : toneOf(stats.net.r))}>{unit.full(inMode(stats.net, mode))}</p>
         </section>
+        {/* Under ~10 trades a rate is shown muted with its count (design-direction §4, §8). */}
+        <Kpi label="Win rate" note={`of ${plural(stats.trades, "trade")}`} muted={stats.trades < 10}>
+          {Math.round(stats.winRatePct)}%
+        </Kpi>
+        <Kpi label="Session length" note={`since ${SESSION_START}`}>
+          {sessionLength(SESSION_START, LAB_NOW_UK)}
+        </Kpi>
       </div>
 
-      <div className="flex flex-col gap-6">
-        <section aria-labelledby="check-in" className="card-surface flex flex-col gap-4 p-5">
-          <h2 id="check-in" className="type-card-title">
-            How was this trading day?
-          </h2>
-          <Scale label="Mood" hint="1 low · 10 high" />
-          <Scale label="Sleep" hint="1 poor · 10 rested" />
-          <Scale label="Confidence" hint="1 low · 10 high" />
-        </section>
-        <section aria-labelledby="finish-day" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="finish-day" className="type-card-title">
-            Finish my day
-          </h2>
-          <p className="type-label text-muted-foreground">Import, review and recap are still to do. Finishing closes the session and the day&rsquo;s journal.</p>
-          <Button size="lg" className="self-start">
-            <Flag aria-hidden strokeWidth={1.5} /> Finish my day
-          </Button>
-        </section>
-      </div>
+      <section aria-labelledby="check-in" className="card-surface flex flex-col gap-4 p-5 xl:row-span-2">
+        <h2 id="check-in" className="type-card-title">
+          How was this trading day?
+        </h2>
+        <Scale label="Mood" hint="1 low · 10 high" />
+        <Scale label="Sleep" hint="1 poor · 10 rested" />
+        <Scale label="Confidence" hint="1 low · 10 high" />
+      </section>
+
+      <section aria-labelledby="session-review" className="card-surface flex flex-col gap-3 p-5 xl:col-span-2">
+        <h2 id="session-review" className="type-card-title">
+          <label htmlFor={notesId}>Session review</label>
+        </h2>
+        <RichTextToolbar />
+        <textarea
+          id={notesId}
+          placeholder="Add a reflection on this session…"
+          className="min-h-[200px] resize-y rounded-md border border-input bg-surface p-4 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </section>
     </div>
   );
 }

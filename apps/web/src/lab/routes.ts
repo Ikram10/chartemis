@@ -78,6 +78,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The template list with a preview; the Pre-Market Bias Memo is the default.",
   },
   {
+    path: "/lab/start-my-day/plan?import=pending" as Route,
+    title: "Start My Day, import pending",
+    description: "The Import banner for a last trading day not yet imported (a sample state: 18 Nov is imported in the fixtures).",
+  },
+  {
     path: "/lab/start-my-day/review",
     title: "Start My Day, Review your day",
     description: "Today's result, win rate and session; the day's trade; 1–10 mood, sleep and confidence; Finish my day.",

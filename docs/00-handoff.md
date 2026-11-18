@@ -100,10 +100,31 @@
   - Missed and sample trades: the fixtures have no trade type, so nothing filters them out yet. Needed before real data.
 - **Trades approved by Ikram (18 Nov)** on the PR #6 preview.
 
+## Decided on 18 Nov (1C-iv, Start My Day)
+- The week's calendar shows **sample events on Fri 20 Nov**: Core PCE at 13:30 UK ("No new entries 13:15–13:45", "Cancel pending limits at 13:15") and Prelim UoM Consumer Sentiment at 15:00 (no restriction). They are labelled "Sample events" and fall outside every fixture trade.
+- The plan note shows the **Pre-Market Bias Memo template, unfilled** (audit_rubric §3, verbatim; a test checks it against the doc).
+- The trading session started at **07:12**, right after the plan (3h 36m at 10:48).
+
+## Done on 18 Nov (1C-iv, branch `phase-1c-iv-start-my-day`, not pushed)
+- **Core:** `newsRestriction` and `isInsideNoEntryWindow` (`packages/core/src/time/news.ts`) apply risk_management §4 to one calendar event. A CPI, NFP or FOMC block names the session the release falls in (`sessionAt`). Windows use real instants, so they work across midnight. The calendar's impact label is ignored.
+- **Lab routes:**
+  - `/lab/start-my-day/plan`: ritual bar with the bow and a 40px moon showing "1 of 5 stages" (full only at 5 of 5), memo note, screenshots, event calendar.
+  - `?templates=open`: template picker.
+  - `?import=pending`: Import banner, a sample state; 18 Nov is imported in the fixtures.
+  - `/lab/start-my-day/review`: your trades, today's result as the hero, win rate muted under 10 trades, session length, 1–10 mood, sleep and confidence, session review, and **Finish my day** in the header.
+- **Elsewhere:** the Dashboard's "Continue my day" and the Trades nav now link to their lab pages.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed or listed below.
+- **Choices to confirm (Ikram):**
+  - The session timer and Stop trading sit in the ritual bar, not next to the date as in TradeZella. If you keep this, add it to design-direction §4.
+  - The KPIs stack in a middle column, as in the reference.
+- **Not yet:**
+  - Emotion tags: the picker is disabled until the list exists (Q36).
+  - Name matching for real calendars: see Q31–Q35. Until those are answered, the news rules must not drive a real trading day.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6):** next is Start My Day on `phase-1c-iv-start-my-day`, then Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day built on `phase-1c-iv-start-my-day`):** Ikram reviews Start My Day, then Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -133,6 +154,12 @@
 | 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
+| 31 | News rules: which calendar event names count as CPI, NFP, FOMC, Retail Sales and Core PCE? Calendars print "Non-Farm Employment Change", "Federal Funds Rate", "Core Personal Consumption Expenditures"; today only names containing the doc's words match, so these come back as no restriction. | Phase 4 |
+| 32 | Do FOMC Meeting Minutes and FOMC member speeches block the session, or only the rate decision? | Phase 4 |
+| 33 | Do the news rules cover US releases only, or also Canadian CPI / Retail Sales (USD/CAD) and euro-area CPI? | Phase 4 |
+| 34 | "The session containing" a release: what does a release in the Lull (11:00) or after New York (19:00) block? Today the lab says "outside the trading sessions". | Phase 4 |
+| 35 | Does "cancel unfilled limit orders 15 minutes before" (risk_management §4) also apply to CPI, NFP and FOMC? | Phase 4 |
+| 36 | The emotion tag list for "one emotion tag per trade" (master-plan §1): which emotions? | Phase 4 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

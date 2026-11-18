@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { StartMyDayPage } from "@/components/start-my-day/start-my-day-page";
 
-/** Reads `?templates=open` (the template picker) at request time. */
+/** Reads `?templates=open` (the template picker) and `?import=pending` (the Import banner) at request time. */
 async function WithQuery({ searchParams }: { searchParams: PageProps<"/lab/start-my-day/plan">["searchParams"] }) {
-  const { templates } = await searchParams;
-  return <StartMyDayPage tab="plan" templatesOpen={templates === "open"} />;
+  const { templates, import: importState } = await searchParams;
+  return <StartMyDayPage tab="plan" templatesOpen={templates === "open"} importPending={importState === "pending"} />;
 }
 
 export default function LabStartMyDayPlanPage({ searchParams }: PageProps<"/lab/start-my-day/plan">) {

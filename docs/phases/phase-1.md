@@ -48,7 +48,7 @@ Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost a
 
 **Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.
 
-## 1C — App shell + lab screens (1C-i shell + Dashboard: branch `phase-1c-i-shell-dashboard`, built 18 Nov 2026; 1C-ii Trade page: branch `phase-1c-ii-trade-page`, built 18 Nov 2026; 1C-iii Trades: branch `phase-1c-iii-trades`, built 18 Nov 2026)
+## 1C — App shell + lab screens (1C-i shell + Dashboard: branch `phase-1c-i-shell-dashboard`, built 18 Nov 2026; 1C-ii Trade page: branch `phase-1c-ii-trade-page`, built 18 Nov 2026; 1C-iii Trades: branch `phase-1c-iii-trades`, built 18 Nov 2026; 1C-iv Start My Day: branch `phase-1c-iv-start-my-day`, built 18 Nov 2026)
 App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add trade, collapsible icon rail with tooltips, page header with Filters, Date range, Account selector and the view-mode switch. Lab pages use `docs/design/fixtures.md`.
 
 | Route | Screen |
@@ -61,7 +61,7 @@ App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add 
 | `/lab/trade/12-oct` | Trade page showing the data-integrity flags (No stop, excursion error) from design-direction §3 |
 | `/lab/trade/19-nov?pane=running-pnl` | Running P&L pane |
 | `/lab/add-trade` · `/lab/import` | Add trade (executions table) and CSV import flow with preview |
-| `/lab/start-my-day/plan` · `/review` | Start My Day, two tabs, with news-rule flags on the Plan tab |
+| `/lab/start-my-day/plan` (`?templates=open`, `?import=pending`) · `/review` | Start My Day, two tabs, with news-rule flags on the Plan tab (sample events on Fri 20 Nov) |
 | `/lab/notebook` | Notebook, including a trade note and the review template |
 | `/lab/reports/performance` · `/overview` · `/tags` · `/compare` · `/calendar` · `/recaps` | Reports; Tags shows every category tab, the cross-analysis grid and sample-size greying |
 | `/lab/strategies` · `/lab/strategies/core-playbook` | Strategies list and detail (rules, models, rubric, automatic fails, taxonomy, versions) |

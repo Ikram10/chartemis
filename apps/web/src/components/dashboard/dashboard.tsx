@@ -2,11 +2,12 @@
 
 import { RUBRIC_STARS } from "@chartemis/core";
 import { Check, Circle } from "lucide-react";
+import Link from "next/link";
 import { useMemo } from "react";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
 import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
 import { BalanceChart, DailyRBars, DrawdownChart, TradeDurationScatter, TradeTimeScatter } from "@/components/charts/series-charts";
-import { BowGlyph, MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
+import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { HeatMap } from "@/components/heat-map";
 import { MonthCalendar } from "@/components/month-calendar";
 import { resultOf } from "@/components/result-badge";
@@ -28,6 +29,7 @@ import {
   timeIn,
 } from "@/lab/dashboard-data";
 import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
+import { ritualMoonPhase } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, valueIn } from "@/lib/view-mode";
@@ -36,7 +38,6 @@ import { KpiRow } from "./kpi-row";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 /** design-direction §6: each completed stage fills the moon a step further (new → full). */
-const PROGRESS_PHASE: readonly MoonPhase[] = ["new", "crescent", "half", "gibbous", "full", "full"];
 
 /** Start My Day status under the header (design-direction §2.2, §6): bow glyph and one moon per stage. */
 export function RitualBanner() {
@@ -47,7 +48,7 @@ export function RitualBanner() {
       <div className="flex flex-wrap items-center gap-4">
         <BowGlyph size={22} aria-hidden className="text-bronze" />
         <MoonPhaseGlyph
-          phase={PROGRESS_PHASE[done.length]!}
+          phase={ritualMoonPhase(done.length, FIXTURE_RITUAL.stages.length)}
           size={22}
           title={`${done.length} of ${FIXTURE_RITUAL.stages.length} stages done`}
         />
@@ -77,7 +78,9 @@ export function RitualBanner() {
           ))}
         </ol>
       </div>
-      <Button variant="secondary">Continue my day</Button>
+      <Button variant="secondary" nativeButton={false} render={<Link href="/lab/start-my-day/plan" />}>
+        Continue my day
+      </Button>
     </div>
   );
 }
