@@ -81,3 +81,12 @@ test("the left tabs are keyboard reachable and switch with the arrow keys", asyn
   await page.keyboard.press("Enter");
   await expect(visible(page, "section[aria-labelledby=trade-rubric]")).toBeVisible();
 });
+
+test("privacy masks lots, commission and swap on the trade page; pips stay visible", async ({ page }) => {
+  await openTrade(page, "/lab/trade/19-nov");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  const main = page.getByRole("main");
+  await expect(main).not.toContainText("10.00");
+  await expect(main).not.toContainText("$50.00");
+  await expect(main).toContainText("+20.0");
+});

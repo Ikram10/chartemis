@@ -1,14 +1,16 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
 import { DailyRBars } from "@/components/charts/series-charts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { formatUsd, MASK, unitFor, useViewMode, type Amount } from "@/lib/view-mode";
+import { formatUsd, MASK, unitFor, useLots, useViewMode, type Amount } from "@/lib/view-mode";
 import { cumulativeIn, dailyIn } from "@/lab/dashboard-data";
 import { FIXTURE_TRADES } from "@/lab/fixtures";
-import { dayStats, maxDrawdown, monthHeadline, reportStats } from "@/lab/reports-data";
+import { dailyDrawdowns, dayStats, maxDrawdown, monthHeadline, reportStats } from "@/lab/reports-data";
 import { AmountText, duration, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
 
 const SHOWING = [
@@ -16,12 +18,20 @@ const SHOWING = [
   { value: "gross", label: "Gross" },
 ] as const;
 
-function Row({ label, children, note }: { label: string; children: ReactNode; note?: string }) {
+function Row({ label, children, note, hint }: { label: string; children: ReactNode; note?: string; hint?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-border py-2 last:border-b-0">
-      <dt className="text-[13px] text-muted-foreground">
+      <dt className="flex items-center gap-1 text-[13px] text-muted-foreground">
         {label}
-        {note ? <span className="type-label ml-1.5">{note}</span> : null}
+        {note ? <span className="type-label ml-0.5">{note}</span> : null}
+        {hint ? (
+          <Tooltip>
+            <TooltipTrigger aria-label={`About ${label}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{hint}</TooltipContent>
+          </Tooltip>
+        ) : null}
       </dt>
       <dd className="text-[13px] font-medium tabular-nums">{children}</dd>
     </div>
@@ -42,6 +52,8 @@ export function OverviewTab() {
   const s = reportStats();
   const d = dayStats();
   const dd = maxDrawdown();
+  const daily = dailyDrawdowns();
+  const lots = useLots();
   const m = monthHeadline();
   const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
   const total: Amount = gross ? s.gross : s.net;
@@ -106,7 +118,7 @@ export function OverviewTab() {
               <AmountText amount={total} />
             </Row>
             <Row label="Average daily volume">
-              <span className="font-mono">{d.avgDailyVolume.toFixed(2)}</span> lots
+              <span className="font-mono">{lots(d.avgDailyVolume)}</span> lots
             </Row>
             <Row label="Average winning trade" note={net}>
               <AmountText amount={s.avgWin} />
@@ -120,8 +132,8 @@ export function OverviewTab() {
             <Row label="Breakeven trades" note="(±0.1R)">
               {s.breakevens}
             </Row>
-            <Row label="Max wins in a row">{s.maxConsecutiveWins}</Row>
-            <Row label="Max losses in a row">{s.maxConsecutiveLosses}</Row>
+            <Row label="Max wins in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveWins}</Row>
+            <Row label="Max losses in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveLosses}</Row>
             <Row label="Total commissions ($)">{money(costs)}</Row>
             <Row label="Total fees ($)" note="none in the import">
               {money(0)}
@@ -151,8 +163,8 @@ export function OverviewTab() {
             <Row label="Logged days" note="(journal entries)">
               {d.loggedDays}
             </Row>
-            <Row label="Max winning days in a row">{d.maxConsecutiveWinningDays}</Row>
-            <Row label="Max losing days in a row">{d.maxConsecutiveLosingDays}</Row>
+            <Row label="Max winning days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveWinningDays}</Row>
+            <Row label="Max losing days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveLosingDays}</Row>
             <Row label="Average day" note={net}>
               <AmountText amount={d.avgDay} />
             </Row>
@@ -173,14 +185,34 @@ export function OverviewTab() {
             <Row label="Trade expectancy" note="(R)">
               <SignedRText value={s.expectancyR} />
             </Row>
-            <Row label="Max drawdown" note={`(${dd.from} → ${dd.to}${mode === "percent" ? "; of starting balance" : ""})`}>
+            <Row
+              label="Max drawdown, realised"
+              note={`(${dd.from} → ${dd.to}${mode === "percent" ? "; of starting balance" : ""})`}
+              hint="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak."
+            >
               <AmountText amount={dd.max} />
             </Row>
-            <Row label="Max drawdown, %" note="(of the peak before it)">
+            <Row label="Max drawdown, realised, %" note="(of peak equity)">
               <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText>
             </Row>
-            <Row label="Average drawdown">
-              <span className="font-normal text-muted-foreground">Needs a definition</span>
+            <Row
+              label="Average drawdown, realised, %"
+              note={`(${dd.episodes.length} episodes)`}
+              hint="Mean of each episode's deepest fall; an episode runs from a new peak to the next new peak."
+            >
+              <PlainText>{dd.average ? signedPct(dd.average.pct) : "—"}</PlainText>
+            </Row>
+            <Row label="Max daily drawdown, realised" note={`(${daily.max.day}; daily stop ${signedPct(daily.dailyStopPct)})`} hint="Worst cumulative realised net during a day ÷ that day's starting balance.">
+              <PlainText>{signedPct(daily.max.pct)}</PlainText>
+            </Row>
+            <Row label="Average daily drawdown, realised" note={`(${daily.days.length} trading days)`}>
+              <PlainText>{signedPct(daily.averagePct)}</PlainText>
+            </Row>
+            <Row label="Sharpe ratio">
+              <span className="font-normal text-muted-foreground">Not in V1</span>
+            </Row>
+            <Row label="Sortino ratio">
+              <span className="font-normal text-muted-foreground">Not in V1</span>
             </Row>
           </dl>
         </div>

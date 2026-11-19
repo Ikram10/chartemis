@@ -129,3 +129,13 @@ export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } 
 export function sumAmounts(amounts: readonly Amount[]): Amount {
   return amounts.reduce((acc, a) => ({ r: acc.r + a.r, usd: acc.usd + a.usd, pips: acc.pips + a.pips }), { r: 0, usd: 0, pips: 0 });
 }
+
+/**
+ * Lots in privacy mode (Ikram, 19 Nov 2026): position size is private, so the number never
+ * reaches the page; pips and R stay visible. Commission, swap and balance are masked the same
+ * way through their money formatters.
+ */
+export function useLots() {
+  const mode = useViewMode((s) => s.mode);
+  return (lots: number) => (mode === "privacy" ? MASK : roundTo(lots, 2).toFixed(2));
+}

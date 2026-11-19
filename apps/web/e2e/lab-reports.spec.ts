@@ -87,7 +87,7 @@ test("the Reports menu lists the tag reports", async ({ page }) => {
 test("Tags (Mistakes): a mistake that beat clean trades is never shown as a gain", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
   const summary = page.locator("section[aria-labelledby=tag-summary]");
-  await expect(summary.getByRole("row", { name: /entry can be refined/ })).toContainText("beat clean trades");
+  await expect(summary.getByRole("row", { name: /entry can be refined/ })).toContainText("Outperformed clean trades");
   await expect(summary.locator(".text-laurel")).toHaveCount(0);
 });
 
@@ -96,4 +96,31 @@ test("pips mode labels gross figures as gross", async ({ page }) => {
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /pips/i }).click();
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("Gross pips");
   await expect(page.getByRole("combobox", { name: "First chart: metric" })).toContainText("Gross pips, cumulative");
+});
+
+test("Overview: drawdowns are realised, Sharpe and Sortino are not in V1, streak rule in the tooltip", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  const stats = page.locator("section[aria-labelledby=your-stats]");
+  await expect(stats).toContainText("Max drawdown, realised");
+  await expect(stats).toContainText("Average drawdown, realised, %");
+  await expect(stats).toContainText("Max daily drawdown, realised");
+  await expect(stats).toContainText("daily stop −2.0%");
+  await expect(stats.getByText("Not in V1")).toHaveCount(2);
+  await stats.getByRole("button", { name: "About Max wins in a row" }).hover();
+  await expect(page.getByText("A breakeven trade neither extends nor breaks a run.")).toBeVisible();
+});
+
+test("Mistakes: a mistake that outperformed carries the neutral note", async ({ page }) => {
+  await open(page, "/lab/reports/tags/mistakes");
+  const row = page.locator("section[aria-labelledby=tag-summary]").getByRole("row", { name: /entry can be refined/ });
+  await expect(row).toContainText("Outperformed clean trades (n = 1). Execution is graded separately from outcome.");
+});
+
+test("privacy masks lots in the page, not only on screen (Overview and Performance)", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  const html = await page.locator("main").innerHTML();
+  const avgLots = await page.locator("section[aria-labelledby=your-stats] dt", { hasText: "Average daily volume" }).locator("xpath=..").innerText();
+  expect(avgLots).toMatch(/•••\s*lots/);
+  expect(html).not.toMatch(/\d+\.\d{2}<\/span> lots/);
 });

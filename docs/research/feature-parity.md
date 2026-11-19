@@ -100,7 +100,19 @@ R after commission and swap; breakeven = ±0.1R; closed trades on close day.
 - Max drawdown % = largest peak-to-trough drop ÷ peak cumulative P&L before the drop × 100 · Recovery factor = net profit ÷ max drawdown
 - Consistency = 0 if average profit < 0, else σ(profits) ÷ total profit
 
-Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe; Sortino; long and short win rate; avg and max daily drawdown.
+Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
+- **Breakeven day:** the day's summed net R is within ±0.1R (the same `isBreakeven`, boundary included). A day with no trades stays blank.
+- **Streaks:** a breakeven trade (or breakeven day) neither extends nor breaks a run of wins or losses.
+- **Drawdown, all on the realised balance and labelled "realised":**
+  - drawdown = (peak equity − current) ÷ peak;
+  - max drawdown = the deepest;
+  - average drawdown = the mean of each episode's max depth (an episode runs from a new peak to the next new peak);
+  - daily drawdown = the worst cumulative realised net P&L during the day ÷ the day's starting balance (≤ 0), shown against the −2% daily stop.
+- **Mistake rows** are shown as they are, with no reordering and no good-colouring. A mistake whose trades beat the clean trades carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome." and is greyed under the sample threshold.
+- **Privacy mode** masks lots, commission, swap and balance at the data layer; pips and R stay visible.
+- **Sharpe and Sortino** are not in V1.
+
+Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.
 
 ### Health score (Zella Score formula, linear interpolation inside bands)
 | Metric | Weight | Scoring |

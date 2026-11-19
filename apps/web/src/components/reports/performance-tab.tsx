@@ -3,6 +3,7 @@
 import { Download } from "lucide-react";
 import { SampleSized } from "@/components/sample-size";
 import { Button } from "@/components/ui/button";
+import { useLots } from "@/lib/view-mode";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dayStats, maxDrawdown, reportStats } from "@/lab/reports-data";
@@ -16,6 +17,7 @@ export function PerformanceTab() {
   const d = dayStats();
   const dd = maxDrawdown();
   const netLabel = useNetLabel();
+  const lots = useLots();
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -57,7 +59,7 @@ export function PerformanceTab() {
               <Figure label="Trade expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R after costs. Breakevens count in the total, not in either average.">
                 <SignedRText value={s.expectancyR} />
               </Figure>
-              <Figure label="Max drawdown" definition="Largest fall of the cumulative result from a peak, after costs.">
+              <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">
                 <AmountText amount={dd.max} />
               </Figure>
               <Figure label="Win %" definition="Wins ÷ all trades. Breakevens (±0.1R) count in the total.">
@@ -88,7 +90,7 @@ export function PerformanceTab() {
                 <AmountText amount={d.avgDay} />
               </Figure>
               <Figure label="Average daily volume">
-                <span className="font-mono text-[15px] tabular-nums">{d.avgDailyVolume.toFixed(2)}</span>
+                <span className="font-mono text-[15px] tabular-nums">{lots(d.avgDailyVolume)}</span>
                 <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
               </Figure>
               <Figure label="Best day" href={`/lab/trades/day#day-${d.bestDay.day.split(" ")[0]}`}>
@@ -128,7 +130,7 @@ export function PerformanceTab() {
               <Figure label="Average hold">
                 <span className="tabular-nums">{duration(s.avgHold.all)}</span>
               </Figure>
-              <Figure label="Max wins / losses in a row">
+              <Figure label="Max wins / losses in a row" definition="A breakeven trade neither extends nor breaks a run.">
                 <span className="tabular-nums">
                   {s.maxConsecutiveWins} / {s.maxConsecutiveLosses}
                 </span>

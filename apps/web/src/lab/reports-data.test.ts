@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roundTo } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
-import { byModel, dayStats, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
+import { byModel, dailyDrawdowns, dayStats, longestStreak, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
 
 const r = (day: string) => FIXTURE_TRADES.find((t) => t.day === day)!.r;
 const r2 = (x: number) => roundTo(x, 2);
@@ -32,13 +32,42 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
     expect(s.expectancyR).toBeCloseTo(expected, 12);
   });
 
-  it("deepest drawdown −1.15R, from +3.82R after 5 Nov to +2.67R after 11 Nov", () => {
+  it("max drawdown on the realised balance: −1.15R from the 5 Nov peak to 11 Nov, as % of peak equity", () => {
     const dd = maxDrawdown();
     expect(r2(dd.max.r)).toBe(FIXTURE_SUMMARY.deepestDrawdownR);
     expect([dd.from, dd.to]).toEqual(["5 Nov", "11 Nov"]);
-    // feature-parity: drop ÷ peak cumulative before the drop × 100.
-    const peak = r("2 Nov") + r("3 Nov") + r("5 Nov");
-    expect(dd.maxPct).toBeCloseTo((dd.max.r / peak) * 100, 9);
+    const peakBalance = FIXTURE_TRADES.find((t) => t.day === "5 Nov")!.balanceAfter;
+    const trough = FIXTURE_TRADES.find((t) => t.day === "11 Nov")!.balanceAfter;
+    expect(dd.maxPct).toBeCloseTo(((trough - peakBalance) / peakBalance) * 100, 12);
+  });
+
+  it("drawdown episodes run from a new peak to the next; the average is the mean of their max depths", () => {
+    const dd = maxDrawdown();
+    // Peaks: 2 Nov, 5 Nov, 12 Nov, 17 Nov, 19 Nov (each a new high of the realised balance).
+    expect(dd.episodes.map((e) => [e.from, e.trough, e.to])).toEqual([
+      ["2 Nov", "3 Nov", "5 Nov"],
+      ["5 Nov", "11 Nov", "12 Nov"],
+      ["12 Nov", "16 Nov", "17 Nov"],
+      ["17 Nov", "18 Nov", "19 Nov"],
+    ]);
+    const bal = (day: string) => FIXTURE_TRADES.find((t) => t.day === day)!.balanceAfter;
+    const depth = (peak: string, trough: string) => ((bal(trough) - bal(peak)) / bal(peak)) * 100;
+    const expected = (depth("2 Nov", "3 Nov") + depth("5 Nov", "11 Nov") + depth("12 Nov", "16 Nov") + depth("17 Nov", "18 Nov")) / 4;
+    expect(dd.average!.pct).toBeCloseTo(expected, 12);
+  });
+
+  it("daily drawdown = worst realised net during the day ÷ the day's starting balance, against the −2% stop", () => {
+    const dd = dailyDrawdowns();
+    expect(dd.dailyStopPct).toBe(-2);
+    const t18 = FIXTURE_TRADES.find((t) => t.day === "18 Nov")!;
+    const d18 = dd.days.find((d) => d.day === "18 Nov")!;
+    expect(d18.startBalance).toBeCloseTo(t18.balanceAfter - t18.net, 9);
+    expect(d18.pct).toBeCloseTo((t18.net / (t18.balanceAfter - t18.net)) * 100, 9);
+    // A winning day's worst point is its entry costs.
+    const d12 = dd.days.find((d) => d.day === "12 Nov")!;
+    expect(d12.worstUsd).toBeCloseTo(-FIXTURE_TRADES.find((t) => t.day === "12 Nov")!.commission, 9);
+    expect(dd.days.every((d) => d.pct <= 0)).toBe(true);
+    expect(dd.max.pct).toBeGreaterThan(dd.dailyStopPct);
   });
 
   it("by model: Traditional SMC +12.01R (4), SLQ −0.32R (6), SMC 2.0 −1.13R (2)", () => {
@@ -66,6 +95,26 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
     }
     expect(performanceSeries("week").map((p) => r2(p.net.r))).toEqual([3.76, 3.03, 3.78]);
     expect(monthHeadline().months).toBe(1);
+  });
+});
+
+describe("Reports data: breakeven days and streaks (Ikram, 19 Nov 2026)", () => {
+  it("a day is breakeven when its summed net R is within ±0.1R, boundary included", () => {
+    const d = dayStats();
+    expect(d.breakevenDays).toBe(3); // 6, 11 and 13 Nov: −0.06R, −0.04R, −0.06R
+  });
+
+  it("a breakeven neither extends nor breaks a streak", () => {
+    expect(longestStreak(["win", "breakeven", "win"], "win")).toBe(2);
+    expect(longestStreak(["loss", "breakeven", "loss", "win", "loss"], "loss")).toBe(2);
+    expect(longestStreak(["breakeven", "breakeven"], "win")).toBe(0);
+  });
+
+  it("the fixture month: W L W BE L BE W BE L W L W gives runs of 1 win and 1 loss", () => {
+    const s = reportStats();
+    expect([s.maxConsecutiveWins, s.maxConsecutiveLosses]).toEqual([1, 1]);
+    const d = dayStats();
+    expect([d.maxConsecutiveWinningDays, d.maxConsecutiveLosingDays]).toEqual([1, 1]);
   });
 });
 

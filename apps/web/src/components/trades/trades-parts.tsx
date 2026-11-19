@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { roundTo } from "@/lib/format";
-import { formatUsd, MASK, unitFor, useViewMode } from "@/lib/view-mode";
+import { formatUsd, MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { inMode, type PeriodStats, type TradingDay } from "@/lab/trades-data";
 
 export type TradesView = "day" | "week" | "table";
@@ -77,6 +77,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  */
 export function StatsGrid({ stats }: { stats: PeriodStats }) {
   const mode = useViewMode((s) => s.mode);
+  const lots = useLots();
   // Gross is before costs, so it is never shown as R (R is net, CLAUDE.md #2): $ in R mode.
   const grossMode = mode === "r" ? "currency" : mode;
   const gross = inMode(stats.gross, grossMode);
@@ -95,7 +96,7 @@ export function StatsGrid({ stats }: { stats: PeriodStats }) {
         {Math.round(stats.winRatePct)}%
       </Stat>
       <Stat label="Volume">
-        <span className="font-mono text-[13px]">{formatRatio(stats.volume)}</span>
+        <span className="font-mono text-[13px]">{lots(stats.volume)}</span>
         <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
       </Stat>
       <Stat label="Profit factor" note={stats.profitFactor === null ? undefined : `of ${stats.wins + stats.losses} W / L`}>

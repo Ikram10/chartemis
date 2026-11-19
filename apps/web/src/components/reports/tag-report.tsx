@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useViewMode } from "@/lib/view-mode";
+import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { inMode } from "@/lab/trades-data";
 import { TAG_CATEGORIES, tagReport, type TagRowStats } from "@/lab/reports-data";
 import { AmountText, pct, PlainText, signedR, useNetLabel } from "./stat-parts";
@@ -78,7 +78,15 @@ function CostText({ costR, trades, className }: { costR: number; trades: number;
   if (mode === "privacy") return <span className={cn("tabular-nums", className)}>{MASK}</span>;
   const small = isSmallSample(trades);
   if (costR >= 0) {
-    return <span className={cn("tabular-nums text-muted-foreground", className)}>{signedR(costR)} · beat clean trades</span>;
+    // Shown as it is, never as a gain (Ikram, 19 Nov 2026): neutral, with the note, greyed like any low sample.
+    return (
+      <span className="inline-flex flex-col items-end gap-0.5">
+        <span className={cn("tabular-nums text-muted-foreground", className)}>{signedR(costR)}</span>
+        <span className="type-label max-w-64 text-right font-normal text-muted-foreground">
+          Outperformed clean trades (n = {trades}). Execution is graded separately from outcome.
+        </span>
+      </span>
+    );
   }
   return <span className={cn("tabular-nums", small ? "text-muted-foreground" : "text-terracotta", className)}>{signedR(costR)}</span>;
 }
@@ -224,6 +232,7 @@ export function TagReport({ categoryId }: { categoryId: string }) {
   const mode = useViewMode((s) => s.mode);
   const unit = unitFor(mode);
   const netLabel = useNetLabel();
+  const lots = useLots();
   const [cross, setCross] = useState<CrossView>("net");
   const rep = tagReport(categoryId)!;
   const mistakes = categoryId === "mistakes";
@@ -331,7 +340,7 @@ export function TagReport({ categoryId }: { categoryId: string }) {
                     <TableCell className="text-right">
                       <AmountText amount={row.net} className="font-medium" muted={small} />
                     </TableCell>
-                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{row.avgDailyVolume.toFixed(2)}</TableCell>
+                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{lots(row.avgDailyVolume)}</TableCell>
                     <TableCell className="text-right">{row.avgWin ? <AmountText amount={row.avgWin} muted={small} /> : "—"}</TableCell>
                     <TableCell className="text-right">{row.avgLoss ? <AmountText amount={row.avgLoss} muted={small} /> : "—"}</TableCell>
                   </TableRow>
