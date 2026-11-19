@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { roundTo } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
 import { TRADE_ROWS } from "./trades-data";
-import { byModel, dailyDrawdowns, dayResult, dayStats, longestStreak, realisedPath, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
+import { byModel, calendarDayRs, dailyDrawdowns, dayResult, dayStats, longestDayStreak, longestStreak, realisedPath, recoveryFactor, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
 
 const r = (day: string) => FIXTURE_TRADES.find((t) => t.day === day)!.r;
 const r2 = (x: number) => roundTo(x, 2);
@@ -142,6 +142,40 @@ describe("Reports data: breakeven days and streaks (Ikram, 19 Nov 2026)", () => 
     expect([s.maxConsecutiveWins, s.maxConsecutiveLosses]).toEqual([1, 1]);
     const d = dayStats();
     expect([d.maxConsecutiveWinningDays, d.maxConsecutiveLosingDays]).toEqual([1, 1]);
+  });
+});
+
+describe("Reports data: day streaks, daily drawdown average, recovery factor (Ikram, 19 Nov 2026)", () => {
+  it("a breakeven day and a day with no trades neither break nor extend a day streak", () => {
+    // win · no trades · breakeven (+0.05R) · win  →  2 winning days in a row
+    expect(longestDayStreak([[1], [], [0.05], [1.2]], "win")).toBe(2);
+    // loss · no trades · a win and a loss that net to −0.05R (breakeven) · loss  →  2 losing days in a row
+    expect(longestDayStreak([[-1], [], [-1, 0.95], [-1]], "loss")).toBe(2);
+    // a real win still breaks a losing run
+    expect(longestDayStreak([[-1], [0.5], [-1]], "loss")).toBe(1);
+  });
+
+  it("the fixture month runs over calendar days 2–19 Nov: six days have no trades and are skipped", () => {
+    const days = calendarDayRs();
+    expect(days).toHaveLength(18);
+    expect(days.filter((d) => d.length === 0)).toHaveLength(6); // 4, 7, 8, 10, 14, 15 Nov
+    const d = dayStats();
+    expect([d.maxConsecutiveWinningDays, d.maxConsecutiveLosingDays]).toEqual([longestDayStreak(days, "win"), longestDayStreak(days, "loss")]);
+  });
+
+  it("average daily drawdown = the mean over the 12 trading days, winning days included", () => {
+    // One trade a day; half the commission is realised at entry, and every partial exit is a profit,
+    // so each day's worst realised point is the lower of −commission/2 and the day's net.
+    const expected =
+      FIXTURE_TRADES.map((t) => (Math.min(-t.commission / 2, t.net) / (t.balanceAfter - t.net)) * 100).reduce((a, b) => a + b, 0) / FIXTURE_TRADES.length;
+    const dd = dailyDrawdowns();
+    expect(dd.days).toHaveLength(12);
+    expect(dd.averagePct).toBeCloseTo(expected, 12);
+    expect(dd.max.day).toBe("3 Nov");
+  });
+
+  it("recovery factor = net profit $ ÷ max realised drawdown $", () => {
+    expect(recoveryFactor()).toBeCloseTo(FIXTURE_SUMMARY.netUsd / Math.abs(maxDrawdown().max.usd), 2);
   });
 });
 

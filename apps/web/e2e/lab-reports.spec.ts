@@ -107,6 +107,8 @@ test("Overview: drawdowns are realised, Sharpe and Sortino are not in V1, streak
   await expect(stats).toContainText("Max daily drawdown, realised");
   await expect(stats).toContainText("daily stop −2.0%");
   await expect(stats.getByText("Not in V1")).toHaveCount(2);
+  await expect(stats).toContainText("avg over 12 trading days");
+  await expect(stats).toContainText("worst 3 Nov −1.1%");
   await stats.getByRole("button", { name: "About Max wins in a row" }).hover();
   await expect(page.getByText("A breakeven trade neither extends nor breaks a run.")).toBeVisible();
 });

@@ -206,8 +206,15 @@ export function OverviewTab() {
             <Row label="Max daily drawdown, realised" note={`(${daily.max.day}; daily stop ${signedPct(daily.dailyStopPct)})`} hint="Worst cumulative realised net during a day ÷ that day's starting balance.">
               <PlainText>{signedPct(daily.max.pct)}</PlainText>
             </Row>
-            <Row label="Average daily drawdown, realised" note={`(${daily.days.length} trading days)`}>
+            <Row
+              label="Average daily drawdown, realised"
+              note={`(avg over ${daily.days.length} trading days)`}
+              hint="Days with at least one closed trade, winning days included."
+            >
               <PlainText>{signedPct(daily.averagePct)}</PlainText>
+              <span className="type-label ml-2 font-normal text-muted-foreground tabular-nums">
+                worst {daily.max.day} {signedPct(daily.max.pct)}
+              </span>
             </Row>
             <Row label="Sharpe ratio">
               <span className="font-normal text-muted-foreground">Not in V1</span>

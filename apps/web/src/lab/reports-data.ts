@@ -110,6 +110,25 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
 /** A day's result from its trades' net R: breakeven when the sum is within ±0.1R, boundary included (Ikram, 19 Nov 2026). */
 export const dayResult = (netRs: readonly number[]): TradeResult => resultOf(netRs.reduce((a, b) => a + b, 0));
 
+/**
+ * Longest run of winning or losing days over calendar days, oldest first. Each entry is that
+ * day's trades' net R; an empty entry is a day with no trades, which is skipped (neither breaks
+ * nor extends). A breakeven day (summed net within ±0.1R) is skipped too (Ikram, 19 Nov 2026).
+ */
+export function longestDayStreak(days: readonly (readonly number[])[], want: "win" | "loss"): number {
+  return longestStreak(
+    days.filter((d) => d.length > 0).map(dayResult),
+    want,
+  );
+}
+
+/** The fixture month's calendar days from the first trade to today, each with its trades' net R. */
+export function calendarDayRs(): number[][] {
+  const out: number[][] = [];
+  for (let dom = 2; dom <= 19; dom++) out.push(TRADE_ROWS.filter((r) => Number(r.fixture.day.split(" ")[0]) === dom).map((r) => r.fixture.r));
+  return out;
+}
+
 export interface DayStats {
   readonly tradingDays: number;
   readonly winningDays: number;
@@ -131,9 +150,8 @@ export interface DayStats {
 
 export function dayStats(): DayStats {
   const days = [...tradingDays()].reverse(); // oldest first, for the runs
-  const res = days.map((d) => dayResult(d.rows.map((r) => r.fixture.r)));
-  // A day is breakeven when its summed net R is within ±0.1R (Ikram, 19 Nov 2026); a BE day neither extends nor breaks a run.
-  const run = (want: "win" | "loss") => longestStreak(res, want);
+  // Runs over calendar days: a breakeven day or a day with no trades neither extends nor breaks a run (Ikram, 19 Nov 2026).
+  const run = (want: "win" | "loss") => longestDayStreak(calendarDayRs(), want);
   const by = (want: string) => days.filter((d) => resultOf(d.stats.net.r) === want).map((d) => d.stats.net);
   const sorted = [...days].sort((a, b) => b.stats.net.r - a.stats.net.r);
   const won = by("win");
@@ -219,6 +237,13 @@ export function maxDrawdown(rows: readonly TradeRow[] = TRADE_ROWS): Drawdown {
       ? { amount: avgAmount(episodes.map((e) => e.depth)), pct: episodes.reduce((a, e) => a + e.pct, 0) / episodes.length }
       : null,
   };
+}
+
+/** Recovery factor = net profit $ ÷ max realised drawdown $ (Ikram, 19 Nov 2026, for the Health score); null with no drawdown. */
+export function recoveryFactor(rows: readonly TradeRow[] = TRADE_ROWS): number | null {
+  const dd = maxDrawdown(rows);
+  if (dd.max.usd === 0) return null;
+  return rows.reduce((a, r) => a + r.fixture.net, 0) / Math.abs(dd.max.usd);
 }
 
 export interface DailyDrawdown {

@@ -185,6 +185,15 @@
   - privacy e2e for the Trade page, Executions, Trades Week, Overview and the Dashboard;
   - Dashboard drawdown labelled "realised".
 
+## Decided on 19 Nov (Q51–Q53, written into feature-parity "Metric definitions")
+- **Health score:** uses the realised drawdown. Max drawdown % is ÷ peak equity, and recovery factor = net profit $ ÷ max drawdown $. The older feature-parity lines are marked superseded. The Health score stays a labelled placeholder composite until Ikram defines its axes and weights.
+- **Day streaks:** a breakeven day neither extends nor breaks a day streak, and a day with no trades is skipped.
+- **Average daily drawdown:** the mean over all trading days (days with at least one closed trade), winning days included. It is labelled "avg over N trading days" and shown beside the worst day.
+- **Done:**
+  - `longestDayStreak` over calendar days (`calendarDayRs`) and `recoveryFactor`;
+  - tests for a breakeven day, a no-trade day, the 12-day daily-drawdown average and the recovery factor on the fixture month;
+  - Overview row "avg over 12 trading days · worst 3 Nov −1.1%".
+
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
@@ -227,9 +236,6 @@
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
-| 51 | Do the Health score's max drawdown % and recovery factor switch to the realised ÷ peak-equity definition (feature-parity's older "÷ peak cumulative P&L" line is marked superseded)? | Phase 5 |
-| 52 | The streak rule (a breakeven neither extends nor breaks) is applied to **days** as well as trades. Confirm. | Phase 5 |
-| 53 | Average daily drawdown is the mean over all trading days, winning days included. Confirm. | Phase 5 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use
