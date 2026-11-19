@@ -83,10 +83,12 @@ export function durationIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIX
 }
 
 /** Calendar days with the amount in the unit shown. */
-export function calendarIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIXTURE_TRADES): Record<number, CalendarDay> {
+export function calendarIn(mode: ViewMode, trades: readonly FixtureTrade[] = FIXTURE_TRADES, gross = false): Record<number, CalendarDay> {
   const days = { ...calendarDays() };
   const values = new Map<number, number>();
-  for (const t of trades) values.set(dayOf(t), (values.get(dayOf(t)) ?? 0) + valueOf(t, mode));
+  // Gross (before costs) exists in $, % and pips only; R is always net.
+  const amount = (t: FixtureTrade) => (gross ? valueIn({ r: t.r, usd: t.gross, pips: t.pips }, mode, ctx) : valueOf(t, mode));
+  for (const t of trades) values.set(dayOf(t), (values.get(dayOf(t)) ?? 0) + amount(t));
   for (const [day, value] of values) days[day] = { ...days[day], value };
   return days;
 }

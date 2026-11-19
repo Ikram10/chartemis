@@ -511,11 +511,25 @@ export function filterRows(filter: CompareFilter, source: readonly TradeRow[] = 
   });
 }
 
+/** Deepest peak-to-trough fall of a set of trades' cumulative net R (≤ 0), starting from zero. */
+export function deepestFallR(rows: readonly TradeRow[]): number {
+  let cum = 0;
+  let peak = 0;
+  let worst = 0;
+  for (const r of rows) {
+    cum += r.fixture.r;
+    peak = Math.max(peak, cum);
+    worst = Math.min(worst, cum - peak);
+  }
+  return worst;
+}
+
 export interface CompareSide {
   readonly label: string;
   readonly rows: readonly TradeRow[];
   readonly stats: ReportStats;
-  readonly drawdown: Drawdown;
+  /** Deepest fall of the group's own cumulative net R, peak to trough, from zero (Ikram, 19 Nov 2026): no balance, no %. */
+  readonly deepestFallR: number;
   /** Cumulative net after each trade, from zero, by day. */
   readonly cumulative: readonly { readonly day: string; readonly cum: Amount }[];
 }
@@ -527,7 +541,7 @@ function compareSide(label: string, filter: CompareFilter): CompareSide {
     label,
     rows,
     stats: reportStats(rows),
-    drawdown: maxDrawdown(rows),
+    deepestFallR: deepestFallR(rows),
     cumulative: rows.map((r) => {
       cum = sumAmounts([cum, amountOf(r.fixture)]);
       return { day: r.fixture.day, cum };
@@ -607,8 +621,14 @@ export interface Recap {
   readonly ruleBreaks: { readonly trades: readonly TradeRow[]; readonly netR: number };
   /** Mistake tags seen on 2 or more trades in the period. */
   readonly recurringMistakes: readonly { readonly value: string; readonly trades: number }[];
-  /** "Fix this first": the costliest mistake (Ikram, 19 Nov 2026), or null when no mistake cost R. */
-  readonly fixFirst: { readonly value: string; readonly costR: number; readonly trades: number } | null;
+  /**
+   * "Fix this first" (Ikram, 19 Nov 2026): the costliest mistake with its sample sizes; "none" when
+   * no mistake cost R; "no-baseline" when the period has no clean reviewed trade to measure against.
+   */
+  readonly fixFirst:
+    | { readonly kind: "cost"; readonly value: string; readonly costR: number; readonly trades: number; readonly cleanTrades: number; readonly cleanAvgR: number }
+    | { readonly kind: "none" }
+    | { readonly kind: "no-baseline" };
 }
 
 const groupLines = (rows: readonly TradeRow[], key: (r: TradeRow) => string): GroupLine[] => {
@@ -641,8 +661,14 @@ function buildRecap(kind: "weekly" | "monthly", id: string, label: string, creat
     byModel: groupLines(rows, (r) => r.fixture.model),
     bySetup: groupLines(rows, (r) => r.fixture.setup),
     ruleBreaks: { trades: breaks, netR: breaks.reduce((a, r) => a + r.fixture.r, 0) },
+    // Recurring = seen on 2 or more trades in the period (Ikram, 19 Nov 2026).
     recurringMistakes: (mistakes?.rows ?? []).filter((r) => r.trades >= 2).map((r) => ({ value: r.value, trades: r.trades })),
-    fixFirst: costly.length ? { value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades } : null,
+    fixFirst:
+      mistakes?.rows.length && mistakes.cleanAvgR === undefined
+        ? { kind: "no-baseline" }
+        : costly.length
+          ? { kind: "cost", value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades, cleanTrades: mistakes!.cleanTrades!, cleanAvgR: mistakes!.cleanAvgR! }
+          : { kind: "none" },
   };
 }
 
@@ -652,12 +678,15 @@ function buildRecap(kind: "weekly" | "monthly", id: string, label: string, creat
  * November's monthly recap is added as a labelled sample (Ikram, 19 Nov 2026). Newest first.
  */
 export function recaps(): Recap[] {
+  // Lab shortcut: day-of-month arithmetic inside the fixture month; real dates in Phase 5.
+  // "Viewed" on the first week is sample state.
   const weekly = [...tradingWeeks()]
     .filter((w) => w.monday + 7 <= FIXTURE_TODAY && w.stats.trades >= 4)
     .map((w) =>
       buildRecap("weekly", `week-2026-11-${String(w.monday).padStart(2, "0")}`, `Week of ${w.monday} Nov`, `Mon ${w.monday + 7} Nov 2026`, w.monday, w.monday + 4, false, w.monday === 2),
     );
-  const sample = buildRecap("monthly", "month-2026-11", "November 2026", "Sample", 1, 30, true, false);
+  // The month is not finished: the sample covers 1 Nov to today.
+  const sample = buildRecap("monthly", "month-2026-11", "November 2026", "—", 1, FIXTURE_TODAY, true, false);
   return [sample, ...weekly.sort((x, y) => y.from - x.from)];
 }
 

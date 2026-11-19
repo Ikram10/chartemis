@@ -281,9 +281,9 @@ export function TagReport({ categoryId }: { categoryId: string }) {
             <section className="card-surface flex flex-col gap-2 p-5" aria-label="Clean trades">
               <p className="type-label text-muted-foreground">Reviewed trades with no mistake</p>
               <p className="text-base font-semibold">
-                Average <PlainText>{signedR(rep.cleanAvgR!)}</PlainText>
+                {rep.cleanAvgR === undefined ? "No clean reviewed trades" : <>Average <PlainText>{signedR(rep.cleanAvgR)}</PlainText></>}
               </p>
-              <SampleSized trades={rep.cleanTrades!}>
+              <SampleSized trades={rep.cleanTrades ?? 0}>
                 <span className="type-label text-muted-foreground">the baseline every cost uses</span>
               </SampleSized>
             </section>

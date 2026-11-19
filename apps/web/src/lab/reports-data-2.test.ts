@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roundTo } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
-import { compareGroups, filterRows, recapById, recaps, yearCalendar } from "./reports-data";
+import { compareGroups, filterRows, recapById, recaps, tagReport, yearCalendar } from "./reports-data";
 import { tradingDays } from "./trades-data";
 
 const r2 = (x: number) => roundTo(x, 2);
@@ -20,6 +20,15 @@ describe("Compare (sample: EUR/USD vs USD/CAD, Ikram 19 Nov 2026)", () => {
     expect(b.stats.net.r).toBeCloseTo(r("2 Nov") + r("6 Nov") + r("12 Nov") + r("17 Nov"), 12);
     expect(b.cumulative.at(-1)!.cum.r).toBeCloseTo(b.stats.net.r, 12);
     expect(a.stats.trades).toBe(8);
+  });
+
+  it("the group drawdown is the deepest fall of its own cumulative net R, with no balance", () => {
+    // EUR/USD cumulative: 3 Nov −1.06, 5 Nov +2.89 (peak), 9 Nov, 11 Nov, 13 Nov, 16 Nov, 18 Nov … trough after 18 Nov.
+    const eur = ["3 Nov", "5 Nov", "9 Nov", "11 Nov", "13 Nov", "16 Nov", "18 Nov", "19 Nov"].map(r);
+    let cum = 0, peak = 0, worst = 0;
+    for (const x of eur) { cum += x; peak = Math.max(peak, cum); worst = Math.min(worst, cum - peak); }
+    expect(a.deepestFallR).toBeCloseTo(worst, 12);
+    expect(b.deepestFallR).toBeLessThanOrEqual(0);
   });
 
   it("filters combine: side, result and dates", () => {
@@ -61,14 +70,14 @@ describe("Recaps (due at Thu 19 Nov 2026)", () => {
     expect(w.stats.trades).toBe(4);
     expect(Math.round(w.discipline.score!)).toBe(95);
     // Clean reviewed trades 9 and 13 Nov average −0.555R; both mistakes (11 and 12 Nov) did better, so no fix-first line.
-    expect(w.fixFirst).toBeNull();
+    expect(w.fixFirst).toEqual({ kind: "none" });
   });
 
   it("week of 2 Nov: fix first = market chased, cost against that week's clean trades", () => {
     const w = recapById("week-2026-11-02")!;
     const clean = (r("5 Nov") + r("6 Nov")) / 2;
-    expect(w.fixFirst!.value).toBe("market chased");
-    expect(w.fixFirst!.costR).toBeCloseTo(r("3 Nov") - clean, 12);
+    expect(w.fixFirst).toMatchObject({ kind: "cost", value: "market chased", trades: 1, cleanTrades: 2 });
+    expect(w.fixFirst.kind === "cost" && w.fixFirst.costR).toBeCloseTo(r("3 Nov") - clean, 12);
   });
 
   it("November sample: rule breaks 2, costing −2.11R (fixtures.md); by model matches the Derived line", () => {
@@ -77,7 +86,17 @@ describe("Recaps (due at Thu 19 Nov 2026)", () => {
     expect(r2(m.ruleBreaks.netR)).toBe(FIXTURE_SUMMARY.ruleBreakCostR);
     const tsmc = m.byModel.find((g) => g.name === "Traditional SMC")!;
     expect([tsmc.trades, r2(tsmc.avgR * tsmc.trades)]).toEqual([4, 12.01]);
-    expect(m.fixFirst!.value).toBe("market chased");
+    expect(m.fixFirst).toMatchObject({ kind: "cost", value: "market chased" });
+    expect(m.to).toBe(19);
     expect(m.recurringMistakes).toEqual([]);
+  });
+});
+
+describe("Fix this first with no baseline", () => {
+  it("a set with mistakes but no clean reviewed trade has no cost to measure", () => {
+    const rep = tagReport("mistakes", filterRows({ from: 3, to: 3 }))!;
+    expect(rep.cleanTrades).toBe(0);
+    expect(rep.cleanAvgR).toBeUndefined();
+    expect(rep.rows.every((x) => x.costR === undefined)).toBe(true);
   });
 });

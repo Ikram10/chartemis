@@ -1,10 +1,11 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { recaps } from "@/lab/reports-data";
 
 type Pill = "all" | "weekly" | "monthly";
@@ -52,9 +53,13 @@ export function RecapsTab() {
                 <TableCell>
                   <Link
                     href={`/lab/reports/recaps/${r.id}`}
-                    className="rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                      r.viewed ? "font-medium" : "font-semibold",
+                    )}
                   >
                     {r.kind === "weekly" ? "Weekly Recap" : "Monthly Recap"}
+                    <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
                   </Link>
                   {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 text-muted-foreground">Sample</span> : null}
                 </TableCell>
@@ -71,7 +76,7 @@ export function RecapsTab() {
                       <Check aria-hidden strokeWidth={1.5} className="size-4" /> Viewed
                     </span>
                   ) : (
-                    <span className="type-label text-muted-foreground">New</span>
+                    <span className="type-micro rounded-sm bg-[color-mix(in_srgb,var(--color-moonlight)_var(--tint-strength),transparent)] px-1.5 py-0.5 text-moonlight">New</span>
                   )}
                 </TableCell>
               </TableRow>

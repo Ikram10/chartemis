@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronDown, GitCompareArrows } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
 import { isSmallSample } from "@/components/sample-size";
+import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -50,12 +51,12 @@ function GroupCard({ title, symbol }: { title: string; symbol: string }) {
 }
 
 /** One comparison row: both groups and the difference (#1 − #2); figures under ~10 trades are greyed. */
-function Line_({ label, a, b, diff, small }: { label: string; a: ReactNode; b: ReactNode; diff: ReactNode; small: boolean }) {
+function Line_({ label, a, b, diff, smallA, smallB }: { label: string; a: ReactNode; b: ReactNode; diff: ReactNode; smallA: boolean; smallB: boolean }) {
   return (
     <TableRow className="h-10">
       <TableCell className="text-muted-foreground">{label}</TableCell>
-      <TableCell className={cn("text-right", small && "text-muted-foreground")}>{a}</TableCell>
-      <TableCell className={cn("text-right", small && "text-muted-foreground")}>{b}</TableCell>
+      <TableCell className={cn("text-right", smallA && "text-muted-foreground")}>{a}</TableCell>
+      <TableCell className={cn("text-right", smallB && "text-muted-foreground")}>{b}</TableCell>
       <TableCell className={cn("text-right text-muted-foreground")}>{diff}</TableCell>
     </TableRow>
   );
@@ -126,10 +127,10 @@ function CompareChart({ a, b }: { a: CompareSide; b: CompareSide }) {
       </div>
       <ul className="type-label flex justify-center gap-5 text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full bg-primary" /> {a.label}
+          <span className="h-0.5 w-4 rounded-full" style={{ background: colors.cumulative }} /> {a.label}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="w-4 border-t-2 border-dashed border-moonlight" /> {b.label}
+          <span className="w-4 border-t-2 border-dashed" style={{ borderColor: colors.info }} /> {b.label}
         </li>
       </ul>
     </section>
@@ -143,10 +144,15 @@ function CompareChart({ a, b }: { a: CompareSide; b: CompareSide }) {
 export function CompareTab({ generated: initiallyGenerated = true }: { generated?: boolean }) {
   const [generated, setGenerated] = useState(initiallyGenerated);
   const [a, b] = compareGroups();
-  const small = isSmallSample(a.stats.trades) || isSmallSample(b.stats.trades);
+  const smallA = isSmallSample(a.stats.trades);
+  const smallB = isSmallSample(b.stats.trades);
+  const diffSmall = smallA || smallB;
   const diffAmount = (x: Amount, y: Amount) => <AmountText amount={sumAmounts([x, neg(y)])} muted />;
-  const diffNum = (x: number | null, y: number | null, f: (v: number) => string) => (x === null || y === null ? "—" : <PlainText>{f(x - y)}</PlainText>);
   const sp = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))} pts`;
+  const noLoss = (side: CompareSide) => side.stats.losses === 0;
+  const noWin = (side: CompareSide) => side.stats.wins === 0;
+  const dash = (why: string) => <span className="type-label text-muted-foreground">— {why}</span>;
+  const smallNote = [smallA ? a.label : null, smallB ? b.label : null].filter(Boolean);
 
   return (
     <div className="flex flex-col gap-6">
@@ -163,7 +169,7 @@ export function CompareTab({ generated: initiallyGenerated = true }: { generated
 
       {!generated ? (
         <div className="card-surface flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <GitCompareArrows aria-hidden strokeWidth={1.5} className="size-8 text-muted-foreground" />
+          <ColumnGlyph size={48} className="text-bronze" />
           <p className="type-card-title">Pick two groups and generate the report</p>
           <p className="type-label text-muted-foreground">Each group filters by symbol, tags, side, result and dates.</p>
         </div>
@@ -172,17 +178,27 @@ export function CompareTab({ generated: initiallyGenerated = true }: { generated
           <section aria-labelledby="compare-net" className="card-surface flex flex-wrap items-end gap-x-12 gap-y-4 p-5">
             <div className="flex flex-col gap-1">
               <h2 id="compare-net" className="type-label text-muted-foreground">
-                {a.label} · net · {plural(a.stats.trades)}
+                Difference · {a.label} − {b.label}
               </h2>
-              <AmountText amount={a.stats.net} className="type-kpi-hero" muted={isSmallSample(a.stats.trades)} />
+              <AmountText amount={sumAmounts([a.stats.net, neg(b.stats.net)])} className="type-kpi-hero" muted={diffSmall} />
             </div>
             <div className="flex flex-col gap-1 pb-1.5">
               <p className="type-label text-muted-foreground">
-                {b.label} · net · {plural(b.stats.trades)}
+                {a.label} · {plural(a.stats.trades)}
               </p>
-              <AmountText amount={b.stats.net} className="text-2xl font-semibold" muted={isSmallSample(b.stats.trades)} />
+              <AmountText amount={a.stats.net} className="type-kpi" muted={smallA} />
             </div>
-            {small ? <p className="type-label pb-2 text-muted-foreground">Both groups have fewer than 10 trades, so their figures are greyed.</p> : null}
+            <div className="flex flex-col gap-1 pb-1.5">
+              <p className="type-label text-muted-foreground">
+                {b.label} · {plural(b.stats.trades)}
+              </p>
+              <AmountText amount={b.stats.net} className="type-kpi" muted={smallB} />
+            </div>
+            {smallNote.length ? (
+              <p className="type-label pb-2 text-muted-foreground">
+                {smallNote.join(" and ")} {smallNote.length === 1 ? "has" : "have"} fewer than 10 trades, so {smallNote.length === 1 ? "its" : "their"} figures are greyed.
+              </p>
+            ) : null}
           </section>
 
           <section aria-labelledby="compare-table" className="card-surface flex flex-col gap-3 p-5">
@@ -199,16 +215,45 @@ export function CompareTab({ generated: initiallyGenerated = true }: { generated
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <Line_ label="Trades" a={a.stats.trades} b={b.stats.trades} diff={a.stats.trades - b.stats.trades} small={false} />
-                <Line_ label="Net result" a={<AmountText amount={a.stats.net} muted={small} />} b={<AmountText amount={b.stats.net} muted={small} />} diff={diffAmount(a.stats.net, b.stats.net)} small={small} />
-                <Line_ label="Win %" a={<PlainText>{pct(a.stats.winRatePct)}</PlainText>} b={<PlainText>{pct(b.stats.winRatePct)}</PlainText>} diff={diffNum(a.stats.winRatePct, b.stats.winRatePct, sp)} small={small} />
-                <Line_ label="Profit factor (R)" a={<PlainText>{ratio(a.stats.profitFactor)}</PlainText>} b={<PlainText>{ratio(b.stats.profitFactor)}</PlainText>} diff={diffNum(a.stats.profitFactor, b.stats.profitFactor, (v) => ratio(v))} small={small} />
-                <Line_ label="Trade expectancy (R)" a={<SignedRText value={a.stats.expectancyR} muted={small} />} b={<SignedRText value={b.stats.expectancyR} muted={small} />} diff={<SignedRText value={a.stats.expectancyR - b.stats.expectancyR} muted />} small={small} />
-                <Line_ label="Average win" a={<AmountText amount={a.stats.avgWin} muted={small} />} b={<AmountText amount={b.stats.avgWin} muted={small} />} diff={diffAmount(a.stats.avgWin, b.stats.avgWin)} small={small} />
-                <Line_ label="Average loss" a={<AmountText amount={a.stats.avgLoss} muted={small} />} b={<AmountText amount={b.stats.avgLoss} muted={small} />} diff={diffAmount(a.stats.avgLoss, b.stats.avgLoss)} small={small} />
-                <Line_ label="Max drawdown, realised" a={<AmountText amount={a.drawdown.max} muted={small} />} b={<AmountText amount={b.drawdown.max} muted={small} />} diff={diffAmount(a.drawdown.max, b.drawdown.max)} small={small} />
+                <Line_ label="Trades" a={a.stats.trades} b={b.stats.trades} diff={a.stats.trades - b.stats.trades} smallA={false} smallB={false} />
+                <Line_ label="Net result" a={<AmountText amount={a.stats.net} muted={smallA} />} b={<AmountText amount={b.stats.net} muted={smallB} />} diff={diffAmount(a.stats.net, b.stats.net)} smallA={smallA} smallB={smallB} />
+                <Line_ label="Win %" a={<PlainText>{pct(a.stats.winRatePct)}</PlainText>} b={<PlainText>{pct(b.stats.winRatePct)}</PlainText>} diff={<PlainText>{sp(a.stats.winRatePct - b.stats.winRatePct)}</PlainText>} smallA={smallA} smallB={smallB} />
+                <Line_
+                  label="Profit factor (R)"
+                  a={a.stats.profitFactor === null ? dash("no losses") : <PlainText>{ratio(a.stats.profitFactor)}</PlainText>}
+                  b={b.stats.profitFactor === null ? dash("no losses") : <PlainText>{ratio(b.stats.profitFactor)}</PlainText>}
+                  diff={a.stats.profitFactor === null || b.stats.profitFactor === null ? dash("") : <PlainText>{ratio(a.stats.profitFactor - b.stats.profitFactor)}</PlainText>}
+                  smallA={smallA}
+                  smallB={smallB}
+                />
+                <Line_ label="Trade expectancy (R)" a={<SignedRText value={a.stats.expectancyR} muted={smallA} />} b={<SignedRText value={b.stats.expectancyR} muted={smallB} />} diff={<SignedRText value={a.stats.expectancyR - b.stats.expectancyR} muted />} smallA={smallA} smallB={smallB} />
+                <Line_
+                  label="Average win"
+                  a={noWin(a) ? dash("no wins") : <AmountText amount={a.stats.avgWin} muted={smallA} />}
+                  b={noWin(b) ? dash("no wins") : <AmountText amount={b.stats.avgWin} muted={smallB} />}
+                  diff={noWin(a) || noWin(b) ? dash("") : diffAmount(a.stats.avgWin, b.stats.avgWin)}
+                  smallA={smallA}
+                  smallB={smallB}
+                />
+                <Line_
+                  label="Average loss"
+                  a={noLoss(a) ? dash("no losses") : <AmountText amount={a.stats.avgLoss} muted={smallA} />}
+                  b={noLoss(b) ? dash("no losses") : <AmountText amount={b.stats.avgLoss} muted={smallB} />}
+                  diff={noLoss(a) || noLoss(b) ? dash("") : diffAmount(a.stats.avgLoss, b.stats.avgLoss)}
+                  smallA={smallA}
+                  smallB={smallB}
+                />
+                <Line_
+                  label="Deepest fall of the group's trades (R)"
+                  a={<SignedRText value={a.deepestFallR} muted={smallA} />}
+                  b={<SignedRText value={b.deepestFallR} muted={smallB} />}
+                  diff={<SignedRText value={a.deepestFallR - b.deepestFallR} muted />}
+                  smallA={smallA}
+                  smallB={smallB}
+                />
               </TableBody>
             </Table>
+            <p className="type-label text-muted-foreground">A group is not an account, so its fall is measured on its own cumulative net R, with no balance or %.</p>
           </section>
 
           <CompareChart a={a} b={b} />

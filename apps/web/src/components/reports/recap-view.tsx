@@ -2,13 +2,25 @@
 
 import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
+import { RuleBreakBadge } from "@/components/flags";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { slugOf } from "@/lab/trade-page-data";
+import { RUBRIC_STARS, AUTOMATIC_FAILS } from "@chartemis/core";
+import type { FixtureTrade } from "@/lab/fixtures";
 import { recapById, type GroupLine } from "@/lab/reports-data";
+
+/** Why a trade is a rule break: its automatic fail, else its failed stars (audit_rubric §1). */
+function breakReason(t: FixtureTrade): string {
+  if (t.autoFail) {
+    const fail = AUTOMATIC_FAILS.find((f) => f.id === t.autoFail);
+    return `Automatic fail: ${fail?.label ?? t.autoFail}`;
+  }
+  const stars = t.failedStars.map((n) => RUBRIC_STARS.find((s) => s.star === n)?.numeral ?? String(n));
+  return stars.length ? `Star${stars.length > 1 ? "s" : ""} ${stars.join(", ")} failed` : "Rule break";
+}
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
 
 function GroupTable({ title, lines, id }: { title: string; lines: readonly GroupLine[]; id: string }) {
@@ -21,8 +33,7 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly Group
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">{title === "By model" ? "Model" : "Setup"}</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Win % · trades</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           </TableRow>
         </TableHeader>
@@ -32,7 +43,6 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly Group
             return (
               <TableRow key={g.name} className="h-10">
                 <TableCell>{g.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{g.trades}</TableCell>
                 <TableCell className="text-right">
                   <SampleSized trades={g.trades} className="justify-end">
                     <PlainText>{pct(g.winRatePct)}</PlainText>
@@ -74,9 +84,8 @@ export function RecapView({ id }: { id: string }) {
               {r.kind === "weekly" ? "Weekly Recap" : "Monthly Recap"} · {r.label}
               {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 align-middle text-muted-foreground">Sample: month not finished</span> : null}
             </h2>
-            <p className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
-              <OwlGlyph size={16} aria-hidden className="text-bronze" />
-              Computed from your trades, not written by AI · {r.from}–{r.to} Nov 2026 · FTMO 100k · Challenge
+            <p className="type-label text-muted-foreground">
+              Computed from your trades · {r.from}–{r.to} Nov 2026{r.sample ? " (month not finished)" : ""} · FTMO 100k · Challenge
             </p>
           </div>
           <div className="flex flex-col items-end gap-1">
@@ -114,14 +123,21 @@ export function RecapView({ id }: { id: string }) {
         <h2 id="fix-first" className="type-card-title inline-flex items-center gap-2">
           <Target aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Fix this first
         </h2>
-        {r.fixFirst ? (
-          <p className="text-sm">
-            <TagChip category="mistakes" value={r.fixFirst.value} />{" "}
-            <PlainText className="ml-1 font-semibold text-terracotta">{signedR(r.fixFirst.costR)}</PlainText>
-            <span className="type-label ml-1 text-muted-foreground">
-              over {r.fixFirst.trades} {r.fixFirst.trades === 1 ? "trade" : "trades"}, against the period&rsquo;s reviewed trades with no mistake
-            </span>
-          </p>
+        {r.fixFirst.kind === "cost" ? (
+          <div className="flex flex-col gap-1.5">
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <TagChip category="mistakes" value={r.fixFirst.value} />
+              <SampleSized trades={r.fixFirst.trades}>
+                <PlainText className={cn("font-semibold", isSmallSample(r.fixFirst.trades) ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.fixFirst.costR)}</PlainText>
+              </SampleSized>
+            </p>
+            <p className="type-label text-muted-foreground">
+              Cost against the period&rsquo;s reviewed trades with no mistake: n = {r.fixFirst.trades} mistake {r.fixFirst.trades === 1 ? "trade" : "trades"}, baseline n = {r.fixFirst.cleanTrades} clean{" "}
+              {r.fixFirst.cleanTrades === 1 ? "trade" : "trades"} averaging {signedR(r.fixFirst.cleanAvgR)}.
+            </p>
+          </div>
+        ) : r.fixFirst.kind === "no-baseline" ? (
+          <p className="type-label text-muted-foreground">No clean reviewed trades this period, so mistake cost can&rsquo;t be measured.</p>
         ) : (
           <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>
         )}
@@ -141,17 +157,25 @@ export function RecapView({ id }: { id: string }) {
             <>
               <ul className="flex flex-col gap-1.5">
                 {r.ruleBreaks.trades.map((t) => (
-                  <li key={t.slug} className="flex items-center justify-between gap-3 text-sm">
-                    <Link href={`/lab/trade/${slugOf(t.fixture.day)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                      {t.fixture.day} · {t.fixture.pair} {t.fixture.direction.toLowerCase()} · {t.fixture.model}
-                    </Link>
-                    <SignedRText value={t.fixture.r} />
+                  <li key={t.slug} className="flex flex-col gap-1 text-sm">
+                    <span className="flex items-center justify-between gap-3">
+                      <Link href={`/lab/trade/${slugOf(t.fixture.day)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                        {t.fixture.day} · {t.fixture.pair} {t.fixture.direction.toLowerCase()} · {t.fixture.model}
+                      </Link>
+                      <SignedRText value={t.fixture.r} />
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <RuleBreakBadge />
+                      <span className="type-label text-muted-foreground">{breakReason(t.fixture)}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
-              <p className="type-label text-muted-foreground">
-                Together <SignedRText value={r.ruleBreaks.netR} />
-              </p>
+              {r.ruleBreaks.trades.length > 1 ? (
+                <p className="type-label text-muted-foreground">
+                  Together <SignedRText value={r.ruleBreaks.netR} />
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="type-label text-muted-foreground">No rule breaks.</p>

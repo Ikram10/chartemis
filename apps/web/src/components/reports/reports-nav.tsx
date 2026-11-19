@@ -19,7 +19,6 @@ const tabClass = (active: boolean) =>
 /**
  * Reports tabs (design-direction §2.8): Performance · Overview · Reports ▾ · Compare · Calendar ·
  * Recaps & Insights. The Reports menu lists the tag reports (TradeZella's list is not captured);
- * Compare, Calendar and Recaps arrive in the next lab step.
  */
 export function ReportsNav({ tab, category }: { tab: ReportsTab; category?: string }) {
   const router = useRouter();

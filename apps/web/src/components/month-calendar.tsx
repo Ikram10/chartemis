@@ -134,12 +134,16 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), c
                 })}
                 <td className="h-24 p-2 text-right align-top">
                   <p className="type-micro text-muted-foreground">Week {index + 1}</p>
-                  {count > 0 ? (
+                  {today !== undefined && week.every((d) => d === null || d > today) ? (
+                    <p className="type-label mt-1 text-muted-foreground">—</p>
+                  ) : count > 0 ? (
                     <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{unit.full(totalShown)}</p>
                   ) : null}
-                  <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
-                    {plural(count, "trade")}
-                  </p>
+                  {today !== undefined && week.every((d) => d === null || d > today) ? null : (
+                    <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
+                      {plural(count, "trade")}
+                    </p>
+                  )}
                 </td>
               </tr>
             );
