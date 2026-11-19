@@ -2,8 +2,8 @@ import { RULES, TAXONOMY } from "@chartemis/core";
 import { resultOf, type TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
 import { amountOf, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
-import { JOURNALED_NO_TRADE_DAYS } from "./system-data";
-import { periodStats, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
+import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
+import { disciplineScore, periodStats, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
 
 /**
  * Reports lab data (design-direction §2.8) from the fixture month. Every formula is from
@@ -419,21 +419,25 @@ function statsFor(value: string, rows: readonly TradeRow[]): TagRowStats {
   };
 }
 
-export function tagReport(categoryId: string): TagReport | undefined {
+export function tagReport(categoryId: string, source: readonly TradeRow[] = TRADE_ROWS): TagReport | undefined {
   const category = TAXONOMY.find((c) => c.id === categoryId);
   if (!category) return undefined;
-  const values = [...new Set(TRADE_ROWS.flatMap((r) => tagsOf(r, categoryId)))];
-  let rows = values.map((v) => statsFor(v, TRADE_ROWS.filter((r) => tagsOf(r, categoryId).includes(v))));
-  const pairs = [...new Set(TRADE_ROWS.map((r) => r.fixture.pair))].sort();
+  const values = [...new Set(source.flatMap((r) => tagsOf(r, categoryId)))];
+  let rows = values.map((v) => statsFor(v, source.filter((r) => tagsOf(r, categoryId).includes(v))));
+  const pairs = [...new Set(source.map((r) => r.fixture.pair))].sort();
 
   let cleanAvgR: number | undefined;
   let cleanTrades: number | undefined;
   if (categoryId === "mistakes") {
     // Reviewed trades only: an unreviewed trade has no Mistakes tag because nobody has looked yet (handoff Q43).
-    const clean = TRADE_ROWS.filter((r) => r.fixture.reviewed && tagsOf(r, "mistakes").length === 0).map((r) => r.fixture.r);
+    const clean = source.filter((r) => r.fixture.reviewed && tagsOf(r, "mistakes").length === 0).map((r) => r.fixture.r);
     cleanTrades = clean.length;
-    cleanAvgR = clean.reduce((a, b) => a + b, 0) / clean.length;
-    rows = rows.map((row) => ({ ...row, costR: (row.net.r / row.trades - cleanAvgR!) * row.trades })).sort((a, b) => a.costR! - b.costR!);
+    // With no clean trade in the set there is no baseline, so no cost (a recap then has no "Fix this first").
+    cleanAvgR = clean.length ? clean.reduce((a, b) => a + b, 0) / clean.length : undefined;
+    if (cleanAvgR !== undefined) {
+      const base = cleanAvgR;
+      rows = rows.map((row) => ({ ...row, costR: (row.net.r / row.trades - base) * row.trades })).sort((a, b) => a.costR! - b.costR!);
+    }
   } else {
     rows = rows.sort((a, b) => b.net.r - a.net.r);
   }
@@ -478,3 +482,183 @@ export function byModel() {
     return { model, trades: rows.length, net: sumAmounts(rows.map((r) => amountOf(r.fixture))) };
   });
 }
+
+/* ----------------------------------------------------------------------- Compare ----------------------------------------------------------------------- */
+
+/** One Compare group (TradeZella's fields: Symbol, Tags, Side, Trade P&L, start and end date). Empty = any. */
+export interface CompareFilter {
+  readonly symbols?: readonly string[];
+  /** "category:value" */
+  readonly tags?: readonly string[];
+  readonly side?: "Long" | "Short";
+  /** Trade P&L by result (net R, ±0.1R breakeven). */
+  readonly result?: TradeResult;
+  /** Day of month, inclusive (the fixture month). */
+  readonly from?: number;
+  readonly to?: number;
+}
+
+export function filterRows(filter: CompareFilter, source: readonly TradeRow[] = TRADE_ROWS): TradeRow[] {
+  return source.filter(({ fixture: t, page }) => {
+    const dom = Number(t.day.split(" ")[0]);
+    if (filter.symbols?.length && !filter.symbols.includes(t.pair)) return false;
+    if (filter.tags?.length && !filter.tags.every((k) => page.tags.some((tag) => `${tag.category}:${tag.value}` === k))) return false;
+    if (filter.side && t.direction !== filter.side) return false;
+    if (filter.result && resultOf(t.r) !== filter.result) return false;
+    if (filter.from !== undefined && dom < filter.from) return false;
+    if (filter.to !== undefined && dom > filter.to) return false;
+    return true;
+  });
+}
+
+export interface CompareSide {
+  readonly label: string;
+  readonly rows: readonly TradeRow[];
+  readonly stats: ReportStats;
+  readonly drawdown: Drawdown;
+  /** Cumulative net after each trade, from zero, by day. */
+  readonly cumulative: readonly { readonly day: string; readonly cum: Amount }[];
+}
+
+function compareSide(label: string, filter: CompareFilter): CompareSide {
+  const rows = filterRows(filter);
+  let cum: Amount = ZERO;
+  return {
+    label,
+    rows,
+    stats: reportStats(rows),
+    drawdown: maxDrawdown(rows),
+    cumulative: rows.map((r) => {
+      cum = sumAmounts([cum, amountOf(r.fixture)]);
+      return { day: r.fixture.day, cum };
+    }),
+  };
+}
+
+/** The lab's sample comparison (Ikram, 19 Nov 2026): EUR/USD vs USD/CAD, all of November. */
+export const COMPARE_SAMPLE = {
+  a: { label: "EUR/USD", filter: { symbols: ["EUR/USD"] } as CompareFilter },
+  b: { label: "USD/CAD", filter: { symbols: ["USD/CAD"] } as CompareFilter },
+};
+
+export function compareGroups(a = COMPARE_SAMPLE.a, b = COMPARE_SAMPLE.b): readonly [CompareSide, CompareSide] {
+  return [compareSide(a.label, a.filter), compareSide(b.label, b.filter)];
+}
+
+/* ---------------------------------------------------------------------- Calendar ---------------------------------------------------------------------- */
+
+export interface CalendarCell {
+  readonly date: string;
+  readonly dayOfMonth: number;
+  /** Null on a day with no trades: it stays blank. */
+  readonly result: TradeResult | null;
+  readonly net: Amount | null;
+  readonly trades: number;
+}
+
+/** A year of months, each a Monday-first grid of weeks (null = padding outside the month). */
+export function yearCalendar(year: number): { readonly month: number; readonly label: string; readonly weeks: (CalendarCell | null)[][] }[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = i + 1;
+    const first = new Date(Date.UTC(year, i, 1));
+    const days = new Date(Date.UTC(year, i + 1, 0)).getUTCDate();
+    const lead = (first.getUTCDay() + 6) % 7;
+    const cells: (CalendarCell | null)[] = Array.from({ length: lead }, () => null);
+    for (let d = 1; d <= days; d++) {
+      const rows = year === 2026 && month === 11 ? TRADE_ROWS.filter((r) => Number(r.fixture.day.split(" ")[0]) === d) : [];
+      cells.push({
+        date: `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+        dayOfMonth: d,
+        result: rows.length ? dayResult(rows.map((r) => r.fixture.r)) : null,
+        net: rows.length ? sumAmounts(rows.map((r) => amountOf(r.fixture))) : null,
+        trades: rows.length,
+      });
+    }
+    while (cells.length % 7) cells.push(null);
+    const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+    return { month, label: first.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }), weeks };
+  });
+}
+
+/* ----------------------------------------------------------------------- Recaps ----------------------------------------------------------------------- */
+
+export interface GroupLine {
+  readonly name: string;
+  readonly trades: number;
+  readonly winRatePct: number;
+  readonly avgR: number;
+}
+
+export interface Recap {
+  readonly id: string;
+  readonly kind: "weekly" | "monthly";
+  readonly label: string;
+  /** "Mon 16 Nov 2026" */
+  readonly created: string;
+  readonly from: number;
+  readonly to: number;
+  readonly sample: boolean;
+  readonly viewed: boolean;
+  readonly rows: readonly TradeRow[];
+  readonly stats: ReportStats;
+  readonly discipline: ReturnType<typeof disciplineScore>;
+  readonly byModel: readonly GroupLine[];
+  readonly bySetup: readonly GroupLine[];
+  readonly ruleBreaks: { readonly trades: readonly TradeRow[]; readonly netR: number };
+  /** Mistake tags seen on 2 or more trades in the period. */
+  readonly recurringMistakes: readonly { readonly value: string; readonly trades: number }[];
+  /** "Fix this first": the costliest mistake (Ikram, 19 Nov 2026), or null when no mistake cost R. */
+  readonly fixFirst: { readonly value: string; readonly costR: number; readonly trades: number } | null;
+}
+
+const groupLines = (rows: readonly TradeRow[], key: (r: TradeRow) => string): GroupLine[] => {
+  const names = [...new Set(rows.map(key))];
+  return names
+    .map((name) => {
+      const t = rows.filter((r) => key(r) === name).map((r) => r.fixture);
+      return { name, trades: t.length, winRatePct: (t.filter(isWin).length / t.length) * 100, avgR: t.reduce((a, x) => a + x.r, 0) / t.length };
+    })
+    .sort((x, y) => y.trades - x.trades || y.avgR - x.avgR);
+};
+
+function buildRecap(kind: "weekly" | "monthly", id: string, label: string, created: string, from: number, to: number, sample: boolean, viewed: boolean): Recap {
+  const rows = filterRows({ from, to });
+  const mistakes = tagReport("mistakes", rows);
+  const costly = (mistakes?.rows ?? []).filter((r) => r.costR !== undefined && r.costR < 0);
+  const breaks = rows.filter((r) => r.fixture.ruleBreak);
+  return {
+    id,
+    kind,
+    label,
+    created,
+    from,
+    to,
+    sample,
+    viewed,
+    rows,
+    stats: reportStats(rows),
+    discipline: disciplineScore(rows.map((r) => r.fixture)),
+    byModel: groupLines(rows, (r) => r.fixture.model),
+    bySetup: groupLines(rows, (r) => r.fixture.setup),
+    ruleBreaks: { trades: breaks, netR: breaks.reduce((a, r) => a + r.fixture.r, 0) },
+    recurringMistakes: (mistakes?.rows ?? []).filter((r) => r.trades >= 2).map((r) => ({ value: r.value, trades: r.trades })),
+    fixFirst: costly.length ? { value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades } : null,
+  };
+}
+
+/**
+ * Recaps due at the lab's now (Thu 19 Nov 2026): a weekly recap on the Monday after each Mon–Fri
+ * week with 4 or more trades (feature-parity), and the monthly recap once the month has ended.
+ * November's monthly recap is added as a labelled sample (Ikram, 19 Nov 2026). Newest first.
+ */
+export function recaps(): Recap[] {
+  const weekly = [...tradingWeeks()]
+    .filter((w) => w.monday + 7 <= FIXTURE_TODAY && w.stats.trades >= 4)
+    .map((w) =>
+      buildRecap("weekly", `week-2026-11-${String(w.monday).padStart(2, "0")}`, `Week of ${w.monday} Nov`, `Mon ${w.monday + 7} Nov 2026`, w.monday, w.monday + 4, false, w.monday === 2),
+    );
+  const sample = buildRecap("monthly", "month-2026-11", "November 2026", "Sample", 1, 30, true, false);
+  return [sample, ...weekly.sort((x, y) => y.from - x.from)];
+}
+
+export const recapById = (id: string) => recaps().find((r) => r.id === id);

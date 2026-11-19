@@ -1,0 +1,180 @@
+"use client";
+
+import { ArrowLeft, Target } from "lucide-react";
+import Link from "next/link";
+import { OwlGlyph } from "@/components/glyphs/glyphs";
+import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { TagChip } from "@/components/tag-chip";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { slugOf } from "@/lab/trade-page-data";
+import { recapById, type GroupLine } from "@/lab/reports-data";
+import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
+
+function GroupTable({ title, lines, id }: { title: string; lines: readonly GroupLine[]; id: string }) {
+  return (
+    <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
+      <h2 id={id} className="type-card-title">
+        {title}
+      </h2>
+      <Table className="text-[13px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="type-micro text-muted-foreground">{title === "By model" ? "Model" : "Setup"}</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {lines.map((g) => {
+            const small = isSmallSample(g.trades);
+            return (
+              <TableRow key={g.name} className="h-10">
+                <TableCell>{g.name}</TableCell>
+                <TableCell className="text-right tabular-nums">{g.trades}</TableCell>
+                <TableCell className="text-right">
+                  <SampleSized trades={g.trades} className="justify-end">
+                    <PlainText>{pct(g.winRatePct)}</PlainText>
+                  </SampleSized>
+                </TableCell>
+                <TableCell className="text-right">
+                  <SignedRText value={g.avgR} muted={small} />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+/**
+ * One recap (design-direction §2.8): computed from the trades, never written by AI. Sections:
+ * headline figures; win rate and average R by model and by setup; rule breaks; recurring
+ * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
+ */
+export function RecapView({ id }: { id: string }) {
+  const r = recapById(id)!;
+  const small = isSmallSample(r.stats.trades);
+  return (
+    <div className="flex flex-col gap-6">
+      <Link
+        href="/lab/reports/recaps"
+        className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> All recaps
+      </Link>
+
+      <section aria-labelledby="recap-title" className="card-surface flex flex-col gap-5 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="recap-title" className="type-card-title">
+              {r.kind === "weekly" ? "Weekly Recap" : "Monthly Recap"} · {r.label}
+              {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 align-middle text-muted-foreground">Sample: month not finished</span> : null}
+            </h2>
+            <p className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
+              <OwlGlyph size={16} aria-hidden className="text-bronze" />
+              Computed from your trades, not written by AI · {r.from}–{r.to} Nov 2026 · FTMO 100k · Challenge
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            <p className="type-label text-muted-foreground">Net</p>
+            <AmountText amount={r.stats.net} className="type-kpi-hero" />
+          </div>
+        </div>
+        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
+          <Figure label="Trades">
+            <span className="tabular-nums">{r.stats.trades}</span>
+          </Figure>
+          <Figure label="Win %">
+            <PlainText className={cn(small && "text-muted-foreground")}>{pct(r.stats.winRatePct)}</PlainText>
+          </Figure>
+          <Figure label="Profit factor (R)">
+            <PlainText className={cn(small && "text-muted-foreground")}>{ratio(r.stats.profitFactor)}</PlainText>
+          </Figure>
+          <Figure label="Expectancy (R)">
+            <SignedRText value={r.stats.expectancyR} muted={small} />
+          </Figure>
+          <Figure label="Discipline score" definition="Mean of the five rubric star pass rates over the reviewed trades.">
+            <span className="tabular-nums">
+              {r.discipline.score === null ? "—" : Math.round(r.discipline.score)}
+              <span className="type-label ml-1 font-normal text-muted-foreground">of {r.discipline.reviewed} reviewed</span>
+            </span>
+          </Figure>
+          <Figure label="Rule breaks">
+            <span className="tabular-nums">{r.ruleBreaks.trades.length}</span>
+          </Figure>
+        </dl>
+        {small ? <p className="type-label text-muted-foreground">Fewer than 10 trades: rates and averages are greyed.</p> : null}
+      </section>
+
+      <section aria-labelledby="fix-first" className="card-surface flex flex-col gap-2 p-5">
+        <h2 id="fix-first" className="type-card-title inline-flex items-center gap-2">
+          <Target aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Fix this first
+        </h2>
+        {r.fixFirst ? (
+          <p className="text-sm">
+            <TagChip category="mistakes" value={r.fixFirst.value} />{" "}
+            <PlainText className="ml-1 font-semibold text-terracotta">{signedR(r.fixFirst.costR)}</PlainText>
+            <span className="type-label ml-1 text-muted-foreground">
+              over {r.fixFirst.trades} {r.fixFirst.trades === 1 ? "trade" : "trades"}, against the period&rsquo;s reviewed trades with no mistake
+            </span>
+          </p>
+        ) : (
+          <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>
+        )}
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <GroupTable id="by-model" title="By model" lines={r.byModel} />
+        <GroupTable id="by-setup" title="By setup" lines={r.bySetup} />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section aria-labelledby="rule-breaks" className="card-surface flex flex-col gap-3 p-5">
+          <h2 id="rule-breaks" className="type-card-title">
+            Rule breaks
+          </h2>
+          {r.ruleBreaks.trades.length ? (
+            <>
+              <ul className="flex flex-col gap-1.5">
+                {r.ruleBreaks.trades.map((t) => (
+                  <li key={t.slug} className="flex items-center justify-between gap-3 text-sm">
+                    <Link href={`/lab/trade/${slugOf(t.fixture.day)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      {t.fixture.day} · {t.fixture.pair} {t.fixture.direction.toLowerCase()} · {t.fixture.model}
+                    </Link>
+                    <SignedRText value={t.fixture.r} />
+                  </li>
+                ))}
+              </ul>
+              <p className="type-label text-muted-foreground">
+                Together <SignedRText value={r.ruleBreaks.netR} />
+              </p>
+            </>
+          ) : (
+            <p className="type-label text-muted-foreground">No rule breaks.</p>
+          )}
+        </section>
+        <section aria-labelledby="recurring" className="card-surface flex flex-col gap-3 p-5">
+          <h2 id="recurring" className="type-card-title">
+            Recurring mistakes
+          </h2>
+          {r.recurringMistakes.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {r.recurringMistakes.map((m) => (
+                <li key={m.value} className="inline-flex items-center gap-1.5">
+                  <TagChip category="mistakes" value={m.value} />
+                  <span className="type-label text-muted-foreground">× {m.trades}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="type-label text-muted-foreground">No mistake appeared on more than one trade.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
