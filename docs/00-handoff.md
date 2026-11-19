@@ -213,6 +213,15 @@
 - **Reviews:** rules-auditor and ui-reviewer findings fixed.
 - **Reports part two approved by Ikram (19 Nov)** on the PR #9 preview.
 
+## Decided on 19 Nov (1C-vii, Add trade and Import)
+- **Add trade:** a live R preview through core `computeR`. Required to save: pair, an entry and an exit fill, stop (or "No stop" ticked), and model.
+- **cTrader export format** (from Ikram's real export; only the headers are used, no real rows go into the repo):
+  - one row per closing deal; partials share a Position ID;
+  - de-dupe key = Position ID + Close time + Volume;
+  - `.raw` symbol suffix; commission $5 per lot, signed negative.
+- **Import times** are cTrader server time (Eastern European Time, UTC+2/+3), converted to Europe/London.
+- **Initial stop:** the file's "Stop loss" is the stop at each close. Rows with a stop at or past entry are flagged "Initial stop needed" on the preview; without one the trade imports with the No stop flag.
+
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
