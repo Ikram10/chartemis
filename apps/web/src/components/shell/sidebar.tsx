@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -85,15 +85,15 @@ export function Sidebar({ active, collapsed }: { active: NavId | null; collapsed
     >
       {collapsed ? (
         <Tooltip>
-          <TooltipTrigger render={<Button size="icon" aria-label="Add trade" className="mb-3" />}>
+          <TooltipTrigger render={<Link href="/lab/add-trade" className={cn(buttonVariants({ size: "icon" }), "mb-3")} aria-label="Add trade" />}>
             <Plus aria-hidden strokeWidth={2} />
           </TooltipTrigger>
           <TooltipContent side="right">Add trade</TooltipContent>
         </Tooltip>
       ) : (
-        <Button size="lg" className="mb-3 w-full justify-center">
+        <Link href="/lab/add-trade" className={cn(buttonVariants({ size: "lg" }), "mb-3 w-full justify-center")}>
           <Plus aria-hidden strokeWidth={2} /> Add trade
-        </Button>
+        </Link>
       )}
       <ul className="flex flex-col gap-1">
         {MAIN.map((item) => (

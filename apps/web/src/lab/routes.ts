@@ -147,4 +147,44 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Reports, the sample monthly recap",
     description: "November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first.",
   },
+  {
+    path: "/lab/add-trade",
+    title: "Add trade, empty",
+    description: "The executions table with stop, target, model and setup; required fields marked, Save disabled.",
+  },
+  {
+    path: "/lab/add-trade/filled",
+    title: "Add trade, 19 Nov entered",
+    description: "The live preview: risk, planned 2.00R, net +1.95R after commission; window and session derived.",
+  },
+  {
+    path: "/lab/add-trade/no-stop",
+    title: "Add trade, stop on the wrong side",
+    description: "The No stop flag in place of R; Save blocked until the stop is fixed or No stop is ticked.",
+  },
+  {
+    path: "/lab/add-trade/missed",
+    title: "Add trade, missed trade",
+    description: "Planned entry, stop and target instead of fills.",
+  },
+  {
+    path: "/lab/import",
+    title: "Import, upload",
+    description: "Time zone (cTrader server time), file currency and the drop zone.",
+  },
+  {
+    path: "/lab/import/preview",
+    title: "Import, preview",
+    description: "The month's export again: 1 new, 11 already imported; the column mapping.",
+  },
+  {
+    path: "/lab/import/first",
+    title: "Import, first import",
+    description: "12 new trades; 6 need their initial stop because the file shows a moved stop.",
+  },
+  {
+    path: "/lab/import/done",
+    title: "Import, done",
+    description: "The count, Undo import and the way to the trades.",
+  },
 ];

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Play, Share2 } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { TRADE_PAGES, type TradePageData } from "@/lab/trade-page-data";
@@ -38,18 +38,18 @@ export function TradeHeader({ trade }: { trade: TradePageData }) {
       <div className="flex items-center gap-2">
         <nav aria-label="Trade navigation" className="flex gap-1">
           {prev ? (
-            <Button variant="secondary" size="icon-sm" aria-label={`Previous trade, ${prev.day}`} nativeButton={false} render={<Link href={href(prev.slug)} />}>
+            <Link href={href(prev.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Previous trade, ${prev.day}`}>
               <ChevronLeft aria-hidden strokeWidth={1.5} />
-            </Button>
+            </Link>
           ) : (
             <Button variant="secondary" size="icon-sm" aria-label="No previous trade" disabled>
               <ChevronLeft aria-hidden strokeWidth={1.5} />
             </Button>
           )}
           {next ? (
-            <Button variant="secondary" size="icon-sm" aria-label={`Next trade, ${next.day}`} nativeButton={false} render={<Link href={href(next.slug)} />}>
+            <Link href={href(next.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Next trade, ${next.day}`}>
               <ChevronRight aria-hidden strokeWidth={1.5} />
-            </Button>
+            </Link>
           ) : (
             <Button variant="secondary" size="icon-sm" aria-label="No next trade" disabled>
               <ChevronRight aria-hidden strokeWidth={1.5} />

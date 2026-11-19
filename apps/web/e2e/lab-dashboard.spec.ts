@@ -72,7 +72,7 @@ test("the collapsed rail keeps every item reachable, with a tooltip", async ({ p
   await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("Dashboard");
 
   await page.getByRole("button", { name: "Expand the sidebar" }).click();
-  await expect(nav.getByRole("button", { name: "Add trade" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Add trade" })).toBeVisible();
 });
 
 test("every interactive element can be reached by Tab and shows a focus ring", async ({ page }) => {

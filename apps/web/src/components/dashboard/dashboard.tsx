@@ -12,7 +12,7 @@ import { HeatMap } from "@/components/heat-map";
 import { MonthCalendar } from "@/components/month-calendar";
 import { resultOf } from "@/components/result-badge";
 import { EmptyState } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -78,9 +78,9 @@ export function RitualBanner() {
           ))}
         </ol>
       </div>
-      <Button variant="secondary" nativeButton={false} render={<Link href="/lab/start-my-day/plan" />}>
+      <Link href="/lab/start-my-day/plan" className={buttonVariants({ variant: "secondary" })}>
         Continue my day
-      </Button>
+      </Link>
     </div>
   );
 }
