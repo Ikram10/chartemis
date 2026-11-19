@@ -149,7 +149,7 @@
 - **Mistake cost** = (average net R of trades with the mistake − average net R of trades with no Mistakes tag) × the number of mistake trades. The Mistakes tab ranks by it, not by P&L (design-direction §4).
 - Sharpe and Sortino are left out until defined (Q50).
 
-## Done on 18 Nov (1C-v, branch `phase-1c-v-reports`, not pushed)
+## Done on 18 Nov (1C-v, branch `phase-1c-v-reports`, PR #8 on top of PR #7)
 - **Lab routes:**
   - `/lab/reports/performance`: a hero showing net +10.57R, two charts with metric pickers, "Add metric", Day / Week / Month grouping, Summary / Days / Trades figures, and Export PDF disabled until Phase 5.
   - `/lab/reports/overview`: best month, lowest month and average; the two-column stats table; both charts. The Net/Gross switch works only in $, % and pips; while Gross is on, the rows it doesn't change are marked "(net)".
