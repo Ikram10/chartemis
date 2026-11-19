@@ -235,10 +235,47 @@
 - **Add trade and Import approved by Ikram (19 Nov)** on the PR #10 preview.
 
 
+## Decided on 19 Nov (1C-viii, Notebook)
+- **Day journal notes:** the Pre-Market Bias Memo template, unfilled, plus an empty Session review, labelled "Sample". No journal text is invented. Today (19 Nov) has an open journal (plan done 07:12, not finished), so the streak stays 13 (Q8).
+- **Sessions Recap folder:** one note per finished day (13, 2–18 Nov), holding that day's Finish my day review. Session review, mood, sleep and confidence read "Not recorded". Every note is labelled "Sample".
+- **Notebook plan conditions (Ikram):**
+  - privacy masks lots, commission, gross, net $ and Net ROI at the data layer; R and pips stay visible;
+  - Net ROI stays masked in privacy, in line with Q49;
+  - stop and target come from the trade fields only; the old 12 Oct note levels show as a labelled legacy line with a Data quality flag;
+  - templates are checked against audit_rubric §1–§3;
+  - all counts are derived from the data;
+  - the rows are shaped like the `notes`, `note_folders`, `templates` and `daily_entries` tables;
+  - the folders form an ARIA tree, the notes a list with a live search count, and focus-order tests cover them;
+  - Net ROI is net ÷ balance before the trade (Q30), with a tooltip;
+  - a day's result is ±0.1R on its summed net R (Q46).
+- **Templates:** each folder has its own default. The star table is the default for trade notes and the memo for day notes. audit_rubric §2 is added verbatim as "Trade review (full)".
+- **Trade notes:** every trade has one, as in TradeZella; 19 Nov's is empty until it is reviewed. **Totals:** the reviewed notes cover the 11 reviewed trades, +8.62R, 4 W / 3 BE / 4 L. With 19 Nov they give the Derived line (+10.57R, 5 W / 3 BE / 4 L). The "+7.47R, 7 W / 1 BE / 4 L" in the plan conditions matches nothing in the fixtures (Q54).
+
+## Done on 19 Nov (1C-viii, branch `phase-1c-viii-notebook`)
+- **Lab routes:**
+  - `/lab/notebook` (the 18 Nov trade note);
+  - `/notebook/trade/[day]`: 16 Nov (automatic fail), 12 Oct (legacy levels; % mode falls back to $), 19 Nov (empty note, Use a template);
+  - `/notebook/trade/19-nov/templates`;
+  - `/notebook/day/[day]`: 18 Nov, 19 Nov (in progress), and 4 Nov with no trades;
+  - `/notebook/recap/[day]` and `/notebook/my-notes` (empty state).
+- **Layout:**
+  - folders as one ARIA tree (All 40, Favorites, Trade Notes 13, Daily Journal 14, Sessions Recap 13, My notes, Trash) and Add folder;
+  - a note list with search;
+  - an editor with a stats strip (View trade details) or a day strip (summed net, W/BE/L, day result) above the toolbar and the review, or the memo and Session review.
+- **Elsewhere:** the sidebar Notebook item is live, and the Trade page's Daily journal tab links to the day note.
+- **Data:** `apps/web/src/lab/notebook-data.ts`, with `reviewLevels` used by the Trade page and the Notebook.
+- **Templates:** the picker lists only the folder's templates.
+- **Review:** the structured review (Trade page and Notebook) now has Variation, DXY and FRVP as "Not recorded", plus Lots, Risk % and Result (masked in privacy). Pips are in mono.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (12 Oct %, today's journal, empty trade notes listed, legacy wording from the issues, per-folder templates, Q46 synthetic tests, `finishedAt` and `planDoneAt`; sticky list with the open note in view, outline "View in Trades", no repeated date, tree names, New note in the empty state).
+- **Not yet:**
+  - missed and sample trades are not filtered (no trade type in the fixtures);
+  - "My notes" is kept as a custom folder; feature-parity calls it a system folder of kind `free` (to confirm);
+  - "+" new-note buttons on the folder rows.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; next is Notebook on `phase-1c-viii-notebook`, then Notebook, Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook built on `phase-1c-viii-notebook` (awaiting review); then Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -276,6 +313,7 @@
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
+| 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

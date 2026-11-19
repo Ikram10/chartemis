@@ -53,8 +53,8 @@ test("Plan tab: the template picker opens with the memo as the default", async (
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Pre-Market Bias Memo/ })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("button", { name: "Default", exact: true })).toBeDisabled();
-  await dialog.getByRole("button", { name: /Trade review/ }).click();
-  await expect(dialog.getByRole("button", { name: "Set as default" })).toBeEnabled();
+  // Only plan templates are offered here; the trade-note templates belong to Trade Notes.
+  await expect(dialog.getByRole("list", { name: "Templates" }).getByRole("button")).toHaveCount(1);
 });
 
 test("Review tab: today's +1.95R, in $, then R with no money in privacy; session 3h 36m", async ({ page }) => {

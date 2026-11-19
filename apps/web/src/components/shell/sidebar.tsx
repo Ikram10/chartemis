@@ -35,7 +35,7 @@ interface NavItem {
 const MAIN: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
-  { id: "notebook", label: "Notebook", icon: NotebookPen },
+  { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
   { id: "strategies", label: "Strategies", icon: Target },
   { id: "accounts", label: "Trading accounts", icon: Wallet },

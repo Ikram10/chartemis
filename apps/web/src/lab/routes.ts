@@ -192,4 +192,54 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Import, first import done",
     description: "12 trades imported, 6 with the No stop flag; Undo import asks first.",
   },
+  {
+    path: "/lab/notebook",
+    title: "Notebook, trade note",
+    description: "Folders, note list and the 18 Nov trade note: stats strip, View trade details, the structured review.",
+  },
+  {
+    path: "/lab/notebook/trade/16-nov",
+    title: "Notebook, trade note with an automatic fail",
+    description: "16 Nov: automatic fail and rule break in the review.",
+  },
+  {
+    path: "/lab/notebook/trade/12-oct",
+    title: "Notebook, 12 Oct trade note",
+    description: "No stop; the old note's levels as a flagged legacy line; the strip falls back to $.",
+  },
+  {
+    path: "/lab/notebook/trade/19-nov",
+    title: "Notebook, empty trade note",
+    description: "19 Nov is unreviewed: its note is listed and empty, with Use a template.",
+  },
+  {
+    path: "/lab/notebook/trade/19-nov/templates",
+    title: "Notebook, template picker",
+    description: "The star table is the trade-note default; the full audit rubric §2 template is offered.",
+  },
+  {
+    path: "/lab/notebook/day/18-nov",
+    title: "Notebook, daily journal",
+    description: "Day strip (summed net, W/BE/L, day result) with the unfilled memo and Session review, labelled as a sample.",
+  },
+  {
+    path: "/lab/notebook/day/19-nov",
+    title: "Notebook, today's journal",
+    description: "19 Nov: plan done 07:12, day in progress, no recap yet.",
+  },
+  {
+    path: "/lab/notebook/day/4-nov",
+    title: "Notebook, journal with no trades",
+    description: "4 Nov: a journaled day with no trades.",
+  },
+  {
+    path: "/lab/notebook/recap/18-nov",
+    title: "Notebook, session recap",
+    description: "A sample Sessions Recap note: Session review, mood, sleep and confidence not recorded.",
+  },
+  {
+    path: "/lab/notebook/my-notes",
+    title: "Notebook, empty folder",
+    description: "My notes with no notes: the empty state.",
+  },
 ];

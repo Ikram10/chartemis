@@ -1,17 +1,21 @@
 "use client";
 
-import { CandlestickChart, TriangleAlert } from "lucide-react";
+import { CandlestickChart } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
-import { NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { LegacyLevelsFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STARTING_BALANCE } from "@/lab/fixtures";
+import { NOTES, reviewLevels, type LegacyIssue } from "@/lab/notebook-data";
 import type { TradePageData } from "@/lab/trade-page-data";
-import { unitFor, useViewMode, valueIn, type ViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
+import { MASK, unitFor, useViewMode, valueIn, type ViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
+import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { UploadZone } from "./other-tabs";
 import { formatPrice } from "./trade-format";
@@ -22,24 +26,25 @@ const PIP = 0.0001;
 const pipsBetween = (a: number, b: number) => (Math.abs(a - b) / PIP).toFixed(1);
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular-nums">{children}</span>;
 
-function Ochre({ children }: { children: ReactNode }) {
-  return (
-    <p className="type-label inline-flex items-start gap-1.5 text-ochre">
-      <TriangleAlert aria-hidden strokeWidth={1.5} className="mt-0.5 size-3.5 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-}
-
 /**
  * The review as structured data, rendered in the shape of Ikram's review note (design-direction
  * §2.4): Overview, Setup details, screenshot, Rating, Key takeaways. Stop and target are read
  * from the trade fields, never re-typed; a note level that differs is shown as a warning.
  */
-function ReviewDocument({ trade }: { trade: TradePageData }) {
+const LEGACY_REASONS: Record<LegacyIssue, string> = {
+  "note-stop-not-on-trade": "The note's stop is not the trade's stop field.",
+  "note-target-differs": "The note's target differs from the trade's target field.",
+};
+
+export function ReviewDocument({ trade }: { trade: TradePageData }) {
   const tagsIn = (category: string) => trade.tags.filter((t) => t.category === category);
   const context = trade.tags.filter((t) => t.category === "setups" && t.value !== trade.setup);
-  const stopOk = trade.rResult.kind === "ok";
+  // Stop and target come from the trade fields only (design-direction §3).
+  const levels = reviewLevels(trade);
+  const mode = useViewMode((st) => st.mode);
+  const privacy = mode === "privacy";
+  const risk = trade.rResult.kind === "ok" ? trade.rResult.risk : null;
+  const riskPct = risk !== null && trade.balanceBefore !== null ? (risk / trade.balanceBefore) * 100 : null;
   return (
     <article aria-labelledby="review-title" className="flex flex-col gap-6">
       <h2 id="review-title" className="text-xl font-semibold">
@@ -72,6 +77,13 @@ function ReviewDocument({ trade }: { trade: TradePageData }) {
                 </span>
               </TableCell>
             </TableRow>
+            {/* audit_rubric §2 lines the fixtures do not carry: shown as not recorded, never filled in. */}
+            {["Variation", "DXY", "FRVP"].map((label) => (
+              <TableRow key={label}>
+                <TableHead>{label}</TableHead>
+                <TableCell className="text-muted-foreground">Not recorded</TableCell>
+              </TableRow>
+            ))}
             <TableRow>
               <TableHead>Execution window</TableHead>
               <TableCell>
@@ -105,32 +117,66 @@ function ReviewDocument({ trade }: { trade: TradePageData }) {
             <TableRow>
               <TableCell>Stop loss</TableCell>
               <TableCell>
-                {stopOk && trade.stopField !== null ? (
-                  <Mono>{formatPrice(trade.stopField)}</Mono>
+                {levels.stop !== null ? (
+                  <Mono>{formatPrice(levels.stop)}</Mono>
                 ) : (
                   <NoStopFlag reason={trade.rResult.kind === "invalid-stop" ? trade.rResult.reason : "no-stop"} />
                 )}
               </TableCell>
-              <TableCell className="tabular-nums">{stopOk && trade.stopField !== null ? `${pipsBetween(trade.entry, trade.stopField)} pips` : "–"}</TableCell>
+              <TableCell>{levels.stop !== null ? <Mono>{pipsBetween(levels.entry, levels.stop)} pips</Mono> : "–"}</TableCell>
             </TableRow>
             <TableRow>
               <TableCell>Take profit</TableCell>
               <TableCell>
-                <Mono>{formatPrice(trade.targetField)}</Mono>
+                <Mono>{formatPrice(levels.target)}</Mono>
               </TableCell>
-              <TableCell className="tabular-nums">{pipsBetween(trade.entry, trade.targetField)} pips</TableCell>
+              <TableCell>
+                <Mono>{pipsBetween(levels.entry, levels.target)} pips</Mono>
+              </TableCell>
             </TableRow>
           </TableBody>
         </Table>
-        {trade.noteLevels ? (
-          <div className="flex flex-col gap-1">
-            <Ochre>
-              Review note stop <Mono>{formatPrice(trade.noteLevels.stop)}</Mono> is not on the trade: the stop field equals entry.
-            </Ochre>
-            <Ochre>
-              Review note target <Mono>{formatPrice(trade.noteLevels.target)}</Mono> differs from the trade target{" "}
-              <Mono>{formatPrice(trade.targetField)}</Mono>. The trade field is used.
-            </Ochre>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[13px]">
+          <div className="flex gap-2">
+            <dt className="text-muted-foreground">Lots</dt>
+            <dd>
+              <Mono>{privacy ? MASK : trade.lots.toFixed(2)}</Mono>
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted-foreground">Risk</dt>
+            <dd className="tabular-nums">{riskPct === null ? "–" : privacy ? MASK : `${riskPct.toFixed(2)}% of the balance before the trade`}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted-foreground">Result</dt>
+            <dd>
+              {trade.rResult.kind === "ok" ? (
+                <span className={cn("font-medium tabular-nums", trade.rResult.r > 0.1 ? "text-laurel" : trade.rResult.r < -0.1 ? "text-terracotta" : "")}>
+                  {formatR(trade.rResult.r)} net
+                </span>
+              ) : (
+                <span className="text-muted-foreground">No R (no usable stop)</span>
+              )}
+            </dd>
+          </div>
+        </dl>
+        {levels.legacy ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-raised px-3 py-2">
+            <LegacyLevelsFlag reasons={levels.legacy.issues.map((i) => LEGACY_REASONS[i])} />
+            <p className="type-label text-muted-foreground">
+              Legacy review note, not used:{" "}
+              {levels.legacy.issues.includes("note-stop-not-on-trade") ? (
+                <>
+                  its stop <Mono>{formatPrice(levels.legacy.stop)}</Mono> is not the trade&rsquo;s stop field.{" "}
+                </>
+              ) : null}
+              {levels.legacy.issues.includes("note-target-differs") ? (
+                <>
+                  Its target <Mono>{formatPrice(levels.legacy.target)}</Mono> differs from the trade target <Mono>{formatPrice(levels.target)}</Mono>.{" "}
+                </>
+              ) : null}
+              The trade fields are used.
+            </p>
           </div>
         ) : null}
       </section>
@@ -175,6 +221,14 @@ function NotesEditor({ trade }: { trade: TradePageData }) {
   );
 }
 
+/** The day journal note for a trade's date, if the day is journaled. */
+function journalFor(trade: TradePageData): Route | null {
+  const [d, m] = trade.day.split(" ");
+  if (m !== "Nov") return null;
+  const note = NOTES.find((n) => n.folderId === "daily-journal" && n.date === `2026-11-${d!.padStart(2, "0")}`);
+  return note ? (`/lab/notebook/day/${Number(d)}-nov` as Route) : null;
+}
+
 /** Trade note / Daily journal tabs, under the chart and the editor (design-direction §2.4). */
 function NoteTabs({ trade }: { trade: TradePageData }) {
   return (
@@ -190,7 +244,13 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
         {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} /> : null}
       </TabsContent>
       <TabsContent value="daily-journal">
-        <p className="type-body text-muted-foreground">The {trade.dateLabel} journal opens here.</p>
+        {journalFor(trade) ? (
+          <Link href={journalFor(trade)!} className="type-body rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Open the {trade.dateLabel} journal in the Notebook
+          </Link>
+        ) : (
+          <p className="type-body text-muted-foreground">No journal for {trade.dateLabel} yet.</p>
+        )}
       </TabsContent>
     </Tabs>
   );

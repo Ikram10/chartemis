@@ -102,6 +102,9 @@ export interface NoteTemplate {
   readonly id: string;
   readonly name: string;
   readonly source: string;
+  /** The folder kind whose new notes it fills when it is the default. */
+  readonly folder: "day" | "trade";
+  /** Default for its folder. */
   readonly isDefault: boolean;
   /** Plain text; [brackets] are the placeholders to fill. */
   readonly body: string;
@@ -134,10 +137,53 @@ export const MEMO_TEMPLATE_BODY = `PRE-MARKET BIAS MEMO — [Day, Date]
 - New York: [model + scenario, London H/L to watch]
 - Invalidation: [what kills the bias]`;
 
+/** audit_rubric.md §2, verbatim (a test checks it against the doc). */
+export const RUBRIC_REVIEW_TEMPLATE_BODY = `TRADE REVIEW: [Pair] [Session] [Setup Tag] 🔥
+
+Overview:
+- Model: [SLQ | Traditional SMC | SMC 2.0]
+- Setup: [exact setup tag]
+- Variation: [London V1 / London V2 / NY V1 / NY V2 / n/a]
+- Direction: [Long | Short] — [with | against] M15 bias
+- Market Context: [SMC: M15 phase + bias | SLQ: M15 direction → pro trend / counter trend] | [Liquidity swept: Asia H / Asia L / London H / London L / none] [+ PDH / PDL taken → pd swept] | [POI type — SMC only] | [Execution window]
+- DXY: [level swept — session / daily / weekly, high or low] | [M15 close back inside at HH:MM, before entry: yes / no]
+- FRVP: [LVN / VAH / VAL / none]
+
+Setup Details:
+- Entry: [Price] (Limit at M1/M5 [OB | FVG])
+- Stop Loss: [Price] ([X.X] pips) | Lots: [X.XX] | Risk: [X.XX]%
+- Target: [Price] ([SLQ Option 1: 2R fixed | SLQ Option 2: opposing Asia | 50% 5R → 25% M15 level → 25% external swing])
+- Result: [+/− X.XR]
+
+Rating: ⭐ [X/5] [+ A+ FRVP]
+⭐ 1 Context & Window: [Pass / Fail + reason]
+⭐ 2 Liquidity & DXY: [Pass / Fail + reason]
+⭐ 3 Trigger & Location: [Pass / Fail + reason]
+⭐ 4 Execution & Risk: [Pass / Fail + reason]
+⭐ 5 Management: [Pass / Fail + reason]
+
+TradeZella Tags:
+- Model: 
+- Trend: (Traditional SMC / SMC 2.0 only)
+- Setups: (SLQ: setup + pro trend / counter trend [+ pd swept])
+- Session: 
+- Premium/Discount: (Traditional SMC / SMC 2.0 only)
+- Point of Interest: (Traditional SMC / SMC 2.0 only)
+- News: 
+- Execution Window: 
+- Mistakes: 
+
+Key Takeaways:
+- Lesson 1:
+- Lesson 2:
+- Missed Opportunities:
+- External / Psychological Factors:`;
+
 /** The star review table of design-direction §2.7 (Star, Result, Reason), one row per rubric star. */
-const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...RUBRIC_STARS.map((s) => `${s.numeral} · ${s.name} | [Pass / Fail] | [Reason]`)].join("\n");
+export const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...RUBRIC_STARS.map((s) => `${s.numeral} · ${s.name} | [Pass / Fail] | [Reason]`)].join("\n");
 
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
-  { id: "memo", name: "Pre-Market Bias Memo", source: "Audit rubric §3", isDefault: true, body: MEMO_TEMPLATE_BODY },
-  { id: "review", name: "Trade review (star table)", source: "Your review note", isDefault: false, body: REVIEW_TEMPLATE_BODY },
+  { id: "memo", name: "Pre-Market Bias Memo", source: "Audit rubric §3", folder: "day", isDefault: true, body: MEMO_TEMPLATE_BODY },
+  { id: "review", name: "Trade review (star table)", source: "Your review note", folder: "trade", isDefault: true, body: REVIEW_TEMPLATE_BODY },
+  { id: "rubric-review", name: "Trade review (full)", source: "Audit rubric §2", folder: "trade", isDefault: false, body: RUBRIC_REVIEW_TEMPLATE_BODY },
 ];

@@ -67,8 +67,9 @@ test("16 Nov: the rubric shows 4/5, the star II reason and the automatic fail", 
 
 test("the Running P&L pane shows the fill points and the price-data note", async ({ page }) => {
   await openTrade(page, "/lab/trade/19-nov?pane=running-pnl");
-  await expect(page.getByText(/minute path needs price data/)).toBeVisible();
-  await expect(page.getByText("Entry −0.05R · close +1.95R")).toBeVisible();
+  // Query routes leave a hidden prerendered copy (handoff, known issue): match visible text only.
+  await expect(page.getByText(/minute path needs price data/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Entry −0.05R · close +1.95R").filter({ visible: true })).toBeVisible();
 });
 
 test("the left tabs are keyboard reachable and switch with the arrow keys", async ({ page }) => {

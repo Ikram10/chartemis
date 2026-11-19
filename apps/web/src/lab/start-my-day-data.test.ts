@@ -43,7 +43,7 @@ describe("Start My Day lab data", () => {
     expect([0, 1, 2, 3, 4, 5].map((done) => ritualMoonPhase(done, 5))).toEqual(["new", "crescent", "half", "half", "gibbous", "full"]);
   });
 
-  it("the memo is the one default template", () => {
-    expect(NOTE_TEMPLATES.filter((t) => t.isDefault).map((t) => t.id)).toEqual(["memo"]);
+  it("the memo is the one default template for day notes", () => {
+    expect(NOTE_TEMPLATES.filter((t) => t.folder === "day" && t.isDefault).map((t) => t.id)).toEqual(["memo"]);
   });
 });

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { LAST_TRADING_DAY, NOTE_TEMPLATES, RITUAL_STAGES, WEEK_EVENTS, type CalendarEvent, type NoteTemplate } from "@/lab/start-my-day-data";
 
 /** Template text with its [placeholders] muted, so what is still to fill stands out. */
-function TemplateText({ body, className }: { body: string; className?: string }) {
+export function TemplateText({ body, className }: { body: string; className?: string }) {
   return (
     <div className={cn("text-sm leading-relaxed whitespace-pre-wrap", className)}>
       {body.split(/(\[[^\]]*\])/g).map((part, i) =>
@@ -27,8 +27,18 @@ function TemplateText({ body, className }: { body: string; className?: string })
 }
 
 /** The template picker (not captured in TradeZella; fallback §2.6: a list with a preview). */
-function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [selected, setSelected] = useState<NoteTemplate>(NOTE_TEMPLATES[0]!);
+export function TemplatePicker({
+  open,
+  onOpenChange,
+  folder = "day",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Which folder's default is marked and selected first. */
+  folder?: NoteTemplate["folder"];
+}) {
+  const isDefault = (t: NoteTemplate) => t.folder === folder && t.isDefault;
+  const [selected, setSelected] = useState<NoteTemplate>(NOTE_TEMPLATES.find(isDefault)!);
   // Focus starts on the preview, so the gold focus ring is not mistaken for the selection.
   const preview = useRef<HTMLElement>(null);
   return (
@@ -36,11 +46,11 @@ function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (
       <DialogContent initialFocus={preview} className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Choose template</DialogTitle>
-          <DialogDescription>The default fills every new plan note.</DialogDescription>
+          <DialogDescription>{folder === "day" ? "The default fills every new plan note." : "The default fills every new trade note."}</DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
           <ul className="flex flex-col gap-1" aria-label="Templates">
-            {NOTE_TEMPLATES.map((t) => (
+            {NOTE_TEMPLATES.filter((t) => t.folder === folder).map((t) => (
               <li key={t.id}>
                 <button
                   type="button"
@@ -54,7 +64,7 @@ function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   <span className="text-sm font-medium">{t.name}</span>
                   <span className="type-label text-muted-foreground">
                     {t.source}
-                    {t.isDefault ? " · Default" : ""}
+                    {isDefault(t) ? " · Default" : ""}
                   </span>
                 </button>
               </li>
@@ -70,8 +80,8 @@ function TemplatePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </section>
         </div>
         <DialogFooter>
-          <Button variant="secondary" disabled={selected.isDefault}>
-            {selected.isDefault ? (
+          <Button variant="secondary" disabled={isDefault(selected)}>
+            {isDefault(selected) ? (
               <>
                 <Check aria-hidden strokeWidth={1.5} /> Default
               </>
@@ -204,7 +214,7 @@ export function PlanTab({
 }) {
   const [picker, setPicker] = useState(templatesOpen);
   const planned = RITUAL_STAGES.find((s) => s.id === "planning");
-  const memo = NOTE_TEMPLATES.find((t) => t.isDefault)!;
+  const memo = NOTE_TEMPLATES.find((t) => t.folder === "day" && t.isDefault)!;
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       {importPending || !LAST_TRADING_DAY.imported ? (
