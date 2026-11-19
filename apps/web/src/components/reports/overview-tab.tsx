@@ -187,10 +187,11 @@ export function OverviewTab() {
             </Row>
             <Row
               label="Max drawdown, realised"
-              note={`(${dd.from} → ${dd.to}${mode === "percent" ? "; of starting balance" : ""})`}
+              note={`(${dd.from} → ${dd.trough}${mode === "percent" ? "; of peak equity" : ""})`}
               hint="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak."
             >
-              <AmountText amount={dd.max} />
+              {/* In % mode the one definition is ÷ peak equity, not ÷ starting balance. */}
+              {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
             </Row>
             <Row label="Max drawdown, realised, %" note="(of peak equity)">
               <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText>

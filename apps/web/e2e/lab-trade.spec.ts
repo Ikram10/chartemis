@@ -36,7 +36,7 @@ for (const theme of THEMES) {
   }
 }
 
-test("19 Nov: unreviewed, net +1.95R in R and +$1,950.00 in $, masked in privacy", async ({ page }) => {
+test("19 Nov: unreviewed, net +1.95R in R and +$1,950.00 in $, R without money in privacy", async ({ page }) => {
   await openTrade(page, "/lab/trade/19-nov");
   await expect(page.getByRole("button", { name: "Mark as reviewed" })).toBeVisible();
   await expect(hero(page)).toContainText("+1.95R");
@@ -44,9 +44,8 @@ test("19 Nov: unreviewed, net +1.95R in R and +$1,950.00 in $, masked in privacy
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(hero(page)).toContainText("+$1,950.00");
   await group.getByRole("radio", { name: /Privacy/ }).click();
-  await expect(hero(page)).toContainText("•••");
+  await expect(hero(page)).toContainText("+1.95R");
   await expect(page.getByRole("main")).not.toContainText("$1,950.00");
-  await expect(page.getByRole("main")).not.toContainText("1.95R");
 });
 
 test("12 Oct: stop equals entry, so No stop and no R figure; MFE gets a data-quality flag", async ({ page }) => {
@@ -89,4 +88,14 @@ test("privacy masks lots, commission and swap on the trade page; pips stay visib
   await expect(main).not.toContainText("10.00");
   await expect(main).not.toContainText("$50.00");
   await expect(main).toContainText("+20.0");
+});
+
+test("privacy on the Executions tab hides lots and commission; prices stay", async ({ page }) => {
+  await openTrade(page, "/lab/trade/16-nov?tab=executions");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  const tab = page.getByRole("tabpanel").filter({ visible: true }).first();
+  await expect(tab).toContainText("1.08310");
+  const html = await tab.innerHTML();
+  expect(html).not.toContain("10.00");
+  expect(html).not.toContain("$50.00");
 });

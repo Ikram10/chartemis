@@ -204,7 +204,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           <Row label="Trade risk">{risk === null ? <span className="text-muted-foreground">No stop</span> : money(-risk)}</Row>
           <Row label="Planned R">{trade.plannedR === null ? <span className="text-muted-foreground">No stop</span> : formatR(trade.plannedR)}</Row>
           <Row label="Realized R (net)">
-            {mode === "privacy" && ok ? "•••" : <RValue value={trade.rResult} />}
+            <RValue value={trade.rResult} />
           </Row>
           <Row label="Average entry">
             <Mono>{formatPrice(trade.entry)}</Mono>

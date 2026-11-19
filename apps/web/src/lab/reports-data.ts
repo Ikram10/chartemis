@@ -107,6 +107,9 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
 
 /* ------------------------------------------------------------------- Day stats ------------------------------------------------------------------- */
 
+/** A day's result from its trades' net R: breakeven when the sum is within ±0.1R, boundary included (Ikram, 19 Nov 2026). */
+export const dayResult = (netRs: readonly number[]): TradeResult => resultOf(netRs.reduce((a, b) => a + b, 0));
+
 export interface DayStats {
   readonly tradingDays: number;
   readonly winningDays: number;
@@ -128,7 +131,7 @@ export interface DayStats {
 
 export function dayStats(): DayStats {
   const days = [...tradingDays()].reverse(); // oldest first, for the runs
-  const res = days.map((d) => resultOf(d.stats.net.r));
+  const res = days.map((d) => dayResult(d.rows.map((r) => r.fixture.r)));
   // A day is breakeven when its summed net R is within ±0.1R (Ikram, 19 Nov 2026); a BE day neither extends nor breaks a run.
   const run = (want: "win" | "loss") => longestStreak(res, want);
   const by = (want: string) => days.filter((d) => resultOf(d.stats.net.r) === want).map((d) => d.stats.net);
@@ -178,7 +181,8 @@ export interface Drawdown {
   /** Of the peak equity, ≤ 0. */
   readonly maxPct: number;
   readonly from: string;
-  readonly to: string;
+  /** Day of the deepest point. */
+  readonly trough: string;
   readonly episodes: readonly DrawdownEpisode[];
   /** Mean of the episodes' max depth; null with no episode. */
   readonly average: { readonly amount: Amount; readonly pct: number } | null;
@@ -203,12 +207,13 @@ export function maxDrawdown(rows: readonly TradeRow[] = TRADE_ROWS): Drawdown {
     if (pct < 0 && (!open || pct < open.pct)) open = { from: peak.day, trough: fixture.day, depth, pct };
   }
   if (open) episodes.push({ ...open, to: null });
+  // The deepest episode by % of peak equity; its R and $ depth are reported with it.
   const deepest = [...episodes].sort((a, b) => a.pct - b.pct)[0];
   return {
     max: deepest?.depth ?? ZERO,
     maxPct: deepest?.pct ?? 0,
     from: deepest?.from ?? "Start",
-    to: deepest?.trough ?? "Start",
+    trough: deepest?.trough ?? "Start",
     episodes,
     average: episodes.length
       ? { amount: avgAmount(episodes.map((e) => e.depth)), pct: episodes.reduce((a, e) => a + e.pct, 0) / episodes.length }
@@ -227,11 +232,31 @@ export interface DailyDrawdown {
 }
 
 /** Daily drawdown per trading day, from the fill points (realised only), oldest first. */
+/**
+ * The day's cumulative realised net P&L at each fill (Ikram, 19 Nov 2026): half the round-turn
+ * commission is realised at the entry fill and half with each exit's share of the lots, as cTrader
+ * charges it; P&L is realised only at exit fills, and a partial exit realises only its closed lots.
+ * The last point equals the day's net.
+ */
+export function realisedPath(rows: readonly TradeRow[]): number[] {
+  let cum = 0;
+  const points: number[] = [];
+  for (const { fixture, page } of rows) {
+    const half = fixture.commission / 2;
+    for (const e of page.executions) {
+      if (e.gross === null) cum -= half;
+      else cum += e.gross - half * (e.lots / fixture.lots);
+      points.push(cum);
+    }
+  }
+  return points;
+}
+
 export function dailyDrawdowns(): { readonly days: readonly DailyDrawdown[]; readonly max: DailyDrawdown; readonly averagePct: number; readonly dailyStopPct: number } {
   const days = [...tradingDays()].reverse().map((d) => {
     const first = d.rows[0]!.fixture;
     const startBalance = first.balanceAfter - first.net;
-    const worstUsd = Math.min(0, ...d.curve.map((p) => p.usd));
+    const worstUsd = Math.min(0, ...realisedPath(d.rows));
     return { day: d.day, startBalance, worstUsd, pct: (worstUsd / startBalance) * 100 };
   });
   return {

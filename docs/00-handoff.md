@@ -166,7 +166,24 @@
 - **Applied, to confirm (Ikram):**
   - The mistake baseline uses **reviewed trades only** (19 Nov is unreviewed). The clean average is +0.94R over 6 trades (Q43).
   - The scratch hold time is computed as the **breakeven (±0.1R) hold time** (Q45).
-- **Not yet:** average drawdown (shown as "Needs a definition", Q48).
+- **Not yet:** nothing open from the reviews.
+
+## Decided on 19 Nov (stats, Q44 and Q46–Q50, written into feature-parity "Metric definitions")
+- **Mistakes:** rows are shown as they are, with no good-colouring. An outperforming mistake carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome.", greyed under the sample threshold. The "Smallest cost" card picks only among real costs.
+- **Breakeven days:** a day is breakeven when its summed net R is within ±0.1R. A breakeven trade neither extends nor breaks a streak, and the tooltips say so.
+- **Drawdown, all realised:**
+  - (peak − current) ÷ peak equity;
+  - max = the deepest;
+  - average = the mean of each episode's depth (dips only; an episode not yet recovered counts);
+  - daily = the worst realised net in the day ÷ the day's starting balance, against the −2% stop;
+  - realised P&L only at exit fills, half the commission at entry and half with each exit's lots.
+- **Privacy mode** hides money and size: $, % of balance, lots, commission, swap and balance, replaced before they reach the page. **R and pips stay visible.**
+- **Sharpe and Sortino:** not in V1.
+- **Done on `phase-1c-v-reports`:**
+  - `longestStreak`, `dayResult`, `maxDrawdown` (episodes, average), `realisedPath`, `dailyDrawdowns`, `useLots` and `MONEY_HIDDEN`;
+  - tests on the fixture month and boundary cases;
+  - privacy e2e for the Trade page, Executions, Trades Week, Overview and the Dashboard;
+  - Dashboard drawdown labelled "realised".
 
 
 ## Next actions, in order
@@ -209,13 +226,10 @@
 | 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with Q3)? | Any time |
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
-| 44 | A mistake whose trades beat the clean average gets a positive "cost" (e.g. entry can be refined, +3.09R). The lab shows it muted as "beat clean trades". Keep, show 0, or flag it as a lucky win? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
-| 46 | Is a **day** breakeven when its summed net R is within ±0.1R? The docs define breakeven per trade only. | Phase 5 |
-| 47 | Does a breakeven trade break a run of consecutive wins or losses? The code says yes. | Phase 5 |
-| 48 | "Average drawdown" and "average / max daily drawdown" (feature-parity Overview list): which definitions? | Phase 5 |
-| 49 | In privacy mode, should lots and average daily volume be masked (they show position size)? | Phase 5 |
-| 50 | Sharpe and Sortino: period, unit (R or $) and risk-free rate? Left out until then. | Phase 5 |
+| 51 | Do the Health score's max drawdown % and recovery factor switch to the realised ÷ peak-equity definition (feature-parity's older "÷ peak cumulative P&L" line is marked superseded)? | Phase 5 |
+| 52 | The streak rule (a breakeven neither extends nor breaks) is applied to **days** as well as trades. Confirm. | Phase 5 |
+| 53 | Average daily drawdown is the mean over all trading days, winning days included. Confirm. | Phase 5 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

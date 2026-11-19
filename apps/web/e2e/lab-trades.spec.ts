@@ -55,7 +55,7 @@ test("Week view: Monday to Friday tiles, newest week first, and the week's Disci
   await expect(first).toContainText("of 3 reviewed trades");
 });
 
-test("Table view: net +10.57R, then $, then masked in privacy", async ({ page }) => {
+test("Table view: net +10.57R, then $, then R without money in privacy", async ({ page }) => {
   await open(page, "/lab/trades/table");
   const summary = visible(page, "section[aria-labelledby=trades-summary]");
   await expect(summary).toContainText("+10.57R");
@@ -63,10 +63,9 @@ test("Table view: net +10.57R, then $, then masked in privacy", async ({ page })
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(summary).toContainText("+$10,554.45");
   await group.getByRole("radio", { name: /Privacy/ }).click();
-  await expect(summary).toContainText("•••");
+  await expect(summary).toContainText("+10.57R");
+  await expect(summary).toContainText("+2.99R");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
-  await expect(page.getByRole("main")).not.toContainText("10.57R");
-  await expect(page.getByRole("main")).not.toContainText("2.99R");
 });
 
 test("Table view: the column chooser hides a column; selection shows the bulk actions; one page of 12", async ({ page }) => {
@@ -79,4 +78,14 @@ test("Table view: the column chooser hides a column; selection shows the bulk ac
   await table.getByRole("checkbox", { name: /Select EUR\/USD short, 19 Nov/ }).click();
   await expect(visible(page, "[aria-label='Bulk actions']")).toContainText("1 selected");
   await expect(visible(page, "nav[aria-label=Pages]")).toContainText("1–12 of 12");
+});
+
+test("privacy on the Week view hides lots and commissions, keeps R", async ({ page }) => {
+  await open(page, "/lab/trades/week");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  const first = page.getByRole("article").first();
+  await expect(first).toContainText("+3.78R");
+  const html = await first.innerHTML();
+  expect(html).not.toContain("44.07");
+  expect(html).not.toContain("$220.35");
 });

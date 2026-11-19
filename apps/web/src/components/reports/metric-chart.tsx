@@ -46,11 +46,10 @@ function valueOf(p: PerformancePoint, id: PerformanceMetric, mode: ReturnType<ty
   }
 }
 
-/** Formatter for a metric's axis and tooltip. Ratios are R-based and masked in privacy like every figure. */
+/** Formatter for a metric's axis and tooltip. Ratios, rates and counts show no money, so privacy shows them. */
 function formatterFor(id: PerformanceMetric, unit: Unit) {
   const kind = metricOf(id).kind;
   if (kind === "amount") return { full: unit.full, tick: unit.tick };
-  if (unit.masked) return { full: () => "•••", tick: () => "" };
   if (kind === "percent") return { full: (v: number) => `${Math.round(v)}%`, tick: (v: number) => `${Math.round(v)}%` };
   if (kind === "count") return { full: (v: number) => `${v}`, tick: (v: number) => `${v}` };
   return { full: (v: number) => v.toFixed(2), tick: (v: number, step = 1) => v.toFixed(step < 1 ? 1 : 0) };

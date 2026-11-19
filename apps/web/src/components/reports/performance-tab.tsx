@@ -3,13 +3,13 @@
 import { Download } from "lucide-react";
 import { SampleSized } from "@/components/sample-size";
 import { Button } from "@/components/ui/button";
-import { useLots } from "@/lib/view-mode";
+import { useLots, useViewMode } from "@/lib/view-mode";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dayStats, maxDrawdown, reportStats } from "@/lab/reports-data";
 import { slugOf } from "@/lab/trade-page-data";
 import { MetricChart } from "./metric-chart";
-import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, useNetLabel } from "./stat-parts";
+import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
 
 /** Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades. */
 export function PerformanceTab() {
@@ -18,6 +18,7 @@ export function PerformanceTab() {
   const dd = maxDrawdown();
   const netLabel = useNetLabel();
   const lots = useLots();
+  const mode = useViewMode((s) => s.mode);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -60,7 +61,7 @@ export function PerformanceTab() {
                 <SignedRText value={s.expectancyR} />
               </Figure>
               <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">
-                <AmountText amount={dd.max} />
+                {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
               </Figure>
               <Figure label="Win %" definition="Wins ÷ all trades. Breakevens (±0.1R) count in the total.">
                 <PlainText>{pct(s.winRatePct)}</PlainText>

@@ -97,7 +97,7 @@ R after commission and swap; breakeven = ±0.1R; closed trades on close day.
 - Planned R = initial target ÷ trade risk · Realized R = net P&L ÷ trade risk
 - Win % = wins ÷ total × 100 · Profit factor = gross profit ÷ |gross loss|
 - Expectancy = (win rate × avg win) − (loss rate × avg loss)
-- Max drawdown % = largest peak-to-trough drop ÷ peak cumulative P&L before the drop × 100 · Recovery factor = net profit ÷ max drawdown
+- ~~Max drawdown % = largest peak-to-trough drop ÷ peak cumulative P&L before the drop × 100~~ (superseded on 19 Nov 2026 by the realised drawdown below; whether the Health score follows is open question 51) · Recovery factor = net profit ÷ max drawdown
 - Consistency = 0 if average profit < 0, else σ(profits) ÷ total profit
 
 Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
@@ -108,8 +108,10 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
   - max drawdown = the deepest;
   - average drawdown = the mean of each episode's max depth (an episode runs from a new peak to the next new peak);
   - daily drawdown = the worst cumulative realised net P&L during the day ÷ the day's starting balance (≤ 0), shown against the −2% daily stop.
-- **Mistake rows** are shown as they are, with no reordering and no good-colouring. A mistake whose trades beat the clean trades carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome." and is greyed under the sample threshold.
-- **Privacy mode** masks lots, commission, swap and balance at the data layer; pips and R stay visible.
+  - **Realised:** P&L is realised only at exit fills, and a partial exit realises only its closed lots. Half the round-turn commission is realised at the entry and half with each exit's share of the lots, as cTrader charges it (19 Nov 2026).
+  - **Episodes:** only peak-to-peak stretches with a fall count. An episode not yet recovered counts with its depth so far (19 Nov 2026).
+- **Mistake rows** are shown as they are, with no reordering and no good-colouring. A mistake whose trades beat the clean trades carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome." and is greyed under the sample threshold. The "Smallest cost" card picks only among real costs (below zero); outperformers stay in the table and charts with their note (19 Nov 2026).
+- **Privacy mode** hides money and size: $ amounts, % of balance, lots, commission, swap and balance, replaced before they reach the page. R and pips stay visible (confirmed 19 Nov 2026).
 - **Sharpe and Sortino** are not in V1.
 
 Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.

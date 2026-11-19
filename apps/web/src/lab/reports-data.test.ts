@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { roundTo } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
-import { byModel, dailyDrawdowns, dayStats, longestStreak, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
+import { TRADE_ROWS } from "./trades-data";
+import { byModel, dailyDrawdowns, dayResult, dayStats, longestStreak, realisedPath, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
 
 const r = (day: string) => FIXTURE_TRADES.find((t) => t.day === day)!.r;
 const r2 = (x: number) => roundTo(x, 2);
@@ -35,7 +36,7 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
   it("max drawdown on the realised balance: −1.15R from the 5 Nov peak to 11 Nov, as % of peak equity", () => {
     const dd = maxDrawdown();
     expect(r2(dd.max.r)).toBe(FIXTURE_SUMMARY.deepestDrawdownR);
-    expect([dd.from, dd.to]).toEqual(["5 Nov", "11 Nov"]);
+    expect([dd.from, dd.trough]).toEqual(["5 Nov", "11 Nov"]);
     const peakBalance = FIXTURE_TRADES.find((t) => t.day === "5 Nov")!.balanceAfter;
     const trough = FIXTURE_TRADES.find((t) => t.day === "11 Nov")!.balanceAfter;
     expect(dd.maxPct).toBeCloseTo(((trough - peakBalance) / peakBalance) * 100, 12);
@@ -63,9 +64,10 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
     const d18 = dd.days.find((d) => d.day === "18 Nov")!;
     expect(d18.startBalance).toBeCloseTo(t18.balanceAfter - t18.net, 9);
     expect(d18.pct).toBeCloseTo((t18.net / (t18.balanceAfter - t18.net)) * 100, 9);
-    // A winning day's worst point is its entry costs.
+    // Half the commission is realised at entry, so a winning day's worst point is half its commission.
+    const t12 = FIXTURE_TRADES.find((t) => t.day === "12 Nov")!;
     const d12 = dd.days.find((d) => d.day === "12 Nov")!;
-    expect(d12.worstUsd).toBeCloseTo(-FIXTURE_TRADES.find((t) => t.day === "12 Nov")!.commission, 9);
+    expect(d12.worstUsd).toBeCloseTo(-t12.commission / 2, 9);
     expect(dd.days.every((d) => d.pct <= 0)).toBe(true);
     expect(dd.max.pct).toBeGreaterThan(dd.dailyStopPct);
   });
@@ -99,6 +101,25 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
 });
 
 describe("Reports data: breakeven days and streaks (Ikram, 19 Nov 2026)", () => {
+  it("realised path: half the commission at entry, the rest with each exit's lots; it ends on the day's net", () => {
+    for (const row of TRADE_ROWS) {
+      const path = realisedPath([row]);
+      expect(path[0]).toBeCloseTo(-row.fixture.commission / 2, 9);
+      expect(path.at(-1)).toBeCloseTo(row.fixture.net, 9);
+    }
+    // A partial exit realises only its closed lots: 17 Nov partial at 5R, then the trailed stop.
+    const row17 = TRADE_ROWS.find((r) => r.fixture.day === "17 Nov")!;
+    const partial = row17.page.executions[1]!;
+    expect(realisedPath([row17])[1]).toBeCloseTo(-row17.fixture.commission / 2 + partial.gross! - (row17.fixture.commission / 2) * (partial.lots / row17.fixture.lots), 9);
+  });
+
+  it("a day's result uses its summed net R: within ±0.1R is breakeven, boundary included", () => {
+    expect(dayResult([0.06, 0.04])).toBe("breakeven"); // +0.10R exactly
+    expect(dayResult([-0.05, -0.05])).toBe("breakeven"); // −0.10R exactly
+    expect(dayResult([0.05, 0.0501])).toBe("win");
+    expect(dayResult([1.95, -1.9])).toBe("breakeven"); // a win and a loss that net out
+  });
+
   it("a day is breakeven when its summed net R is within ±0.1R, boundary included", () => {
     const d = dayStats();
     expect(d.breakevenDays).toBe(3); // 6, 11 and 13 Nov: −0.06R, −0.04R, −0.06R
@@ -108,6 +129,12 @@ describe("Reports data: breakeven days and streaks (Ikram, 19 Nov 2026)", () => 
     expect(longestStreak(["win", "breakeven", "win"], "win")).toBe(2);
     expect(longestStreak(["loss", "breakeven", "loss", "win", "loss"], "loss")).toBe(2);
     expect(longestStreak(["breakeven", "breakeven"], "win")).toBe(0);
+  });
+
+  it("a W BE W sequence of trades is a run of 2 (the fixture month alternates, so it cannot tell the old rule from the new)", () => {
+    const results = ["win", "breakeven", "win", "loss", "breakeven", "breakeven", "loss"] as const;
+    expect(longestStreak(results, "win")).toBe(2);
+    expect(longestStreak(results, "loss")).toBe(2);
   });
 
   it("the fixture month: W L W BE L BE W BE L W L W gives runs of 1 win and 1 loss", () => {

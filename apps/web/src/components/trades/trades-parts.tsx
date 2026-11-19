@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { roundTo } from "@/lib/format";
-import { formatUsd, MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
+import { formatUsd, MASK, unitFor, useLots, useViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
 import { inMode, type PeriodStats, type TradingDay } from "@/lab/trades-data";
 
 export type TradesView = "day" | "week" | "table";
@@ -79,9 +79,10 @@ export function StatsGrid({ stats }: { stats: PeriodStats }) {
   const mode = useViewMode((s) => s.mode);
   const lots = useLots();
   // Gross is before costs, so it is never shown as R (R is net, CLAUDE.md #2): $ in R mode.
-  const grossMode = mode === "r" ? "currency" : mode;
+  // Gross is before costs, so never R; in privacy it is money, so hidden.
+  const grossMode = mode === "r" || mode === "privacy" ? "currency" : mode;
   const gross = inMode(stats.gross, grossMode);
-  const grossUnit = unitFor(grossMode);
+  const grossUnit = mode === "privacy" ? MONEY_HIDDEN : unitFor(grossMode);
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
       <Stat label="Total trades">{stats.trades}</Stat>

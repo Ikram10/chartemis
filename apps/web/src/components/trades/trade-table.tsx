@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useViewMode } from "@/lib/view-mode";
+import { unitFor, useViewMode } from "@/lib/view-mode";
 import { amountOf } from "@/lab/fixtures";
 import { inMode, type TradeRow } from "@/lab/trades-data";
 
@@ -125,7 +125,9 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
                 </TableCell>
               ) : null}
               {show.has("r") ? (
-                <TableCell className="text-right">{mode === "privacy" ? MASK : <RValue value={page.rResult} />}</TableCell>
+                <TableCell className="text-right">
+                  <RValue value={page.rResult} />
+                </TableCell>
               ) : null}
               {show.has("stars") ? (
                 <TableCell>

@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
+import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { inMode } from "@/lab/trades-data";
 import { TAG_CATEGORIES, tagReport, type TagRowStats } from "@/lab/reports-data";
 import { AmountText, pct, PlainText, signedR, useNetLabel } from "./stat-parts";
@@ -74,14 +74,12 @@ function Headline({ label, row, ties, children, hero = false }: { label: string;
  * a gain (muted, worded). Greyed like every figure under ~10 trades.
  */
 function CostText({ costR, trades, className }: { costR: number; trades: number; className?: string }) {
-  const mode = useViewMode((s) => s.mode);
-  if (mode === "privacy") return <span className={cn("tabular-nums", className)}>{MASK}</span>;
   const small = isSmallSample(trades);
   if (costR >= 0) {
     // Shown as it is, never as a gain (Ikram, 19 Nov 2026): neutral, with the note, greyed like any low sample.
     return (
       <span className="inline-flex flex-col items-end gap-0.5">
-        <span className={cn("tabular-nums text-muted-foreground", className)}>{signedR(costR)}</span>
+        <span className={cn("tabular-nums", small ? "text-muted-foreground" : "text-foreground", className)}>{signedR(costR)}</span>
         <span className="type-label max-w-64 text-right font-normal text-muted-foreground">
           Outperformed clean trades (n = {trades}). Execution is graded separately from outcome.
         </span>
@@ -131,7 +129,7 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
   const amount = metric === "net" || metric === "avgWin" || metric === "avgLoss";
   const xAxis = amount ? axisFor(unit, data.map((d) => d.v)) : metric === "cost" ? rAxis(data.map((d) => d.v)) : niceAxis(data.map((d) => d.v));
   const fmt = (v: number) =>
-    mode === "privacy" ? MASK : amount ? unit.full(v) : metric === "cost" ? signedR(v) : metric === "winRate" ? `${Math.round(v)}%` : `${v}`;
+    amount ? unit.full(v) : metric === "cost" ? signedR(v) : metric === "winRate" ? `${Math.round(v)}%` : `${v}`;
   const fill = (d: (typeof data)[number]) => {
     if (d.small) return colors.axis;
     if (metric === "net") return resultOf(d.sign) === "win" ? colors.win : resultOf(d.sign) === "loss" ? colors.loss : colors.axis;
@@ -171,7 +169,7 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
               domain={xAxis.domain}
               ticks={xAxis.ticks}
               interval={0}
-              tickFormatter={(v: number) => (mode === "privacy" ? "" : amount ? unit.tick(v, stepOf(xAxis.ticks)) : metric === "cost" ? `${v}R` : metric === "winRate" ? `${v}%` : `${v}`)}
+              tickFormatter={(v: number) => (amount ? unit.tick(v, stepOf(xAxis.ticks)) : metric === "cost" ? `${v}R` : metric === "winRate" ? `${v}%` : `${v}`)}
             />
             <YAxis type="category" dataKey="value" width={180} tickLine={false} axisLine={false} tick={tick} interval={0} />
             <ReferenceLine x={0} stroke={colors.cursor} />
@@ -253,6 +251,8 @@ export function TagReport({ categoryId }: { categoryId: string }) {
   const h = rep.headline;
   const byCost = [...rep.rows].sort((a, b) => (a.costR ?? 0) - (b.costR ?? 0));
   const costTies = (v: number) => rep.rows.filter((r) => r.costR === v).length;
+  // Only real costs (below zero) can be the smallest cost (Ikram, 19 Nov 2026); outperformers stay in the table.
+  const costs = byCost.filter((r) => (r.costR ?? 0) < 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -267,9 +267,16 @@ export function TagReport({ categoryId }: { categoryId: string }) {
             <Headline label="Costliest mistake" row={byCost[0]!} ties={costTies(byCost[0]!.costR!)} hero>
               <CostText costR={byCost[0]!.costR!} trades={byCost[0]!.trades} className="text-2xl font-semibold" />
             </Headline>
-            <Headline label="Smallest cost" row={byCost.at(-1)!} ties={costTies(byCost.at(-1)!.costR!)}>
-              <CostText costR={byCost.at(-1)!.costR!} trades={byCost.at(-1)!.trades} className="font-semibold" />
-            </Headline>
+            {costs.length ? (
+              <Headline label="Smallest cost" row={costs.at(-1)!} ties={costTies(costs.at(-1)!.costR!)}>
+                <CostText costR={costs.at(-1)!.costR!} trades={costs.at(-1)!.trades} className="font-semibold" />
+              </Headline>
+            ) : (
+              <section className="card-surface flex flex-col gap-2 p-5" aria-label="Smallest cost">
+                <p className="type-label text-muted-foreground">Smallest cost</p>
+                <p className="type-label text-muted-foreground">No mistake cost R in this range.</p>
+              </section>
+            )}
             <Headline label="Most frequent" row={h.mostActive} ties={h.ties.mostActive} />
             <section className="card-surface flex flex-col gap-2 p-5" aria-label="Clean trades">
               <p className="type-label text-muted-foreground">Reviewed trades with no mistake</p>

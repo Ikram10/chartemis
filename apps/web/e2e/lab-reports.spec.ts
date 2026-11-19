@@ -38,7 +38,7 @@ test("Performance: the metric picker changes the chart; Summary shows PF 3.54 an
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
-test("Overview: R first, then $, then masked; gross only outside R", async ({ page }) => {
+test("Overview: R first, then $; privacy shows R but no money; gross only in $, % and pips", async ({ page }) => {
   await open(page, "/lab/reports/overview");
   const stats = page.locator("section[aria-labelledby=your-stats]");
   await expect(stats).toContainText("+10.57R");
@@ -50,8 +50,9 @@ test("Overview: R first, then $, then masked; gross only outside R", async ({ pa
   await expect(page.getByRole("combobox", { name: "Results showing" })).toBeEnabled();
   await group.getByRole("radio", { name: /Privacy/ }).click();
   await expect(page.getByRole("main")).not.toContainText("10,554.45");
-  await expect(page.getByRole("main")).not.toContainText("10.57R");
-  await expect(page.getByRole("main")).not.toContainText("3.54");
+  await expect(page.getByRole("main")).not.toContainText("682.40");
+  await expect(stats).toContainText("+10.57R");
+  await expect(stats).toContainText("3.54");
 });
 
 test("Tags (Setups): every figure shows its trade count and is marked low sample", async ({ page }) => {

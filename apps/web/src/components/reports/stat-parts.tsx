@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useViewMode, type Amount } from "@/lib/view-mode";
+import { unitFor, useViewMode, type Amount } from "@/lib/view-mode";
 import { roundTo } from "@/lib/format";
 import { inMode } from "@/lab/trades-data";
 
@@ -23,10 +23,8 @@ export function AmountText({ amount, className, signed = true, muted = false }: 
   );
 }
 
-/** A signed R figure (expectancy, realized R): sign and colour; masked in privacy; greyed when muted. */
+/** A signed R figure (expectancy, realized R): sign and colour, visible in privacy too; greyed when muted. */
 export function SignedRText({ value, className, muted = false }: { value: number; className?: string; muted?: boolean }) {
-  const mode = useViewMode((s) => s.mode);
-  if (mode === "privacy") return <span className={cn("tabular-nums", className)}>{MASK}</span>;
   return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : TONE(value), className)}>{signedR(value)}</span>;
 }
 
@@ -36,10 +34,9 @@ export function useNetLabel() {
   return (net: string, gross = "Gross pips") => (mode === "pips" ? gross : net);
 }
 
-/** A ratio or percentage: R-based, the same in every mode; masked in privacy. */
+/** A ratio, rate or R figure: the same in every mode, privacy included (it shows no money). */
 export function PlainText({ children, className }: { children: string; className?: string }) {
-  const mode = useViewMode((s) => s.mode);
-  return <span className={cn("tabular-nums", className)}>{mode === "privacy" ? MASK : children}</span>;
+  return <span className={cn("tabular-nums", className)}>{children}</span>;
 }
 
 export const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);

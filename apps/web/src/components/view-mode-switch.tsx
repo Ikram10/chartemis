@@ -11,7 +11,7 @@ const OPTIONS: readonly SegmentOption<ViewMode>[] = [
   { value: "percent", label: "%", ariaLabel: "Percent of starting balance" },
   { value: "r", label: "R", ariaLabel: "R multiple" },
   { value: "pips", label: "pips", ariaLabel: "Gross pips" },
-  { value: "privacy", label: <EyeOff aria-hidden strokeWidth={1.5} />, ariaLabel: "Privacy: hide amounts" },
+  { value: "privacy", label: <EyeOff aria-hidden strokeWidth={1.5} />, ariaLabel: "Privacy: hide money and size" },
 ];
 
 export interface ViewModeSwitchProps {

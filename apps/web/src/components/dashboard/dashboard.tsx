@@ -32,7 +32,7 @@ import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STAR
 import { ritualMoonPhase } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode, valueIn } from "@/lib/view-mode";
+import { unitFor, useViewMode, valueIn, MONEY_HIDDEN } from "@/lib/view-mode";
 import { DashboardCard } from "./dashboard-card";
 import { KpiRow } from "./kpi-row";
 
@@ -117,7 +117,7 @@ export function DashboardWidgets() {
   const unit = useMemo(() => unitFor(mode), [mode]);
   // A balance is a level, so it carries no sign; R and pips show it in dollars.
   const balanceUnit = useMemo(
-    () => unitFor(mode === "r" || mode === "pips" ? "currency" : mode, { signed: false }),
+    () => (mode === "privacy" ? MONEY_HIDDEN : unitFor(mode === "r" || mode === "pips" ? "currency" : mode, { signed: false })),
     [mode],
   );
   const balance = balanceIn(mode);
@@ -263,7 +263,7 @@ export function DashboardWidgets() {
           aside={
             <p className="type-label text-muted-foreground">
               Monthly stats{" "}
-              <span className={cn("font-semibold tabular-nums", mode !== "privacy" && TONE[resultOf(netIn("r"))])}>{unit.full(month.net)}</span>
+              <span className={cn("font-semibold tabular-nums", TONE[resultOf(netIn("r"))])}>{unit.full(month.net)}</span>
               {" · "}
               <span className="tabular-nums">{month.days} days</span>
             </p>
@@ -272,7 +272,7 @@ export function DashboardWidgets() {
           <MonthCalendar year={2026} month={11} days={calendarIn(mode)} today={FIXTURE_TODAY} unit={unit} />
         </DashboardCard>
 
-        <DashboardCard id="drawdown" title="Drawdown" definition="How far the running total sits below its highest point.">
+        <DashboardCard id="drawdown" title="Drawdown, realised" definition="How far the realised balance sits below its highest point: (peak − current) ÷ peak, after costs.">
           <DrawdownChart data={drawdownIn(mode)} unit={unit} />
         </DashboardCard>
 

@@ -14,7 +14,7 @@ const NET_LABEL: Record<ViewMode, string> = {
   currency: "Net P&L",
   percent: "Net return",
   pips: "Gross pips",
-  privacy: "Net P&L",
+  privacy: "Net R",
 };
 
 /**
@@ -26,8 +26,8 @@ export function KpiRow() {
   const mode = useViewMode((s) => s.mode);
   const unit = useMemo(() => unitFor(mode), [mode]);
   const days = dayResults();
-  // Ratios stay in R in every mode, so their ring and bar are sized in R too; privacy masks the labels.
-  const ratioUnit = useMemo(() => unitFor(mode === "privacy" ? "privacy" : "r"), [mode]);
+  // Ratios stay in R in every mode, so their ring and bar are sized in R too.
+  const ratioUnit = useMemo(() => unitFor("r"), []);
   const grossR = grossIn("r");
   const avgR = averagesIn("r");
   const avg = averagesIn(mode);
@@ -40,7 +40,7 @@ export function KpiRow() {
         value={netIn(mode)}
         format={unit.full}
         hero
-        result={mode === "privacy" ? undefined : resultOf(netIn("r"))}
+        result={resultOf(netIn("r"))}
         definition={
           mode === "pips"
             ? "Sum of the price move of every live trade, in pips, before costs. Not net: R and $ include commission and swap."

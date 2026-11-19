@@ -16,7 +16,7 @@ export const formatPips = (pips: number, signed = true) => `${signed && pips > 0
  */
 export function netIn(t: TradePageData, mode: ViewMode): { text: string; missing?: "r" | "balance" } {
   const amount = amountsOf(t);
-  if (mode === "r" && !amount.hasR) return { text: "", missing: "r" };
+  if ((mode === "r" || mode === "privacy") && !amount.hasR) return { text: "", missing: "r" };
   if (mode === "percent" && t.outsideMonth) return { text: "", missing: "balance" };
   const unit = unitFor(mode);
   return { text: unit.full(valueIn(amount, mode, { startingBalance: STARTING_BALANCE })) };

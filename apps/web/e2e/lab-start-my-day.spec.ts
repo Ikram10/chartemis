@@ -57,7 +57,7 @@ test("Plan tab: the template picker opens with the memo as the default", async (
   await expect(dialog.getByRole("button", { name: "Set as default" })).toBeEnabled();
 });
 
-test("Review tab: today's +1.95R, in $, then masked in privacy; session 3h 36m", async ({ page }) => {
+test("Review tab: today's +1.95R, in $, then R with no money in privacy; session 3h 36m", async ({ page }) => {
   await open(page, "/lab/start-my-day/review");
   const hero = page.locator("section[aria-labelledby=today-net]");
   await expect(hero).toContainText("+1.95R");
@@ -66,9 +66,8 @@ test("Review tab: today's +1.95R, in $, then masked in privacy; session 3h 36m",
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(hero).toContainText("+$1,950.00");
   await group.getByRole("radio", { name: /Privacy/ }).click();
-  await expect(hero).toContainText("•••");
+  await expect(hero).toContainText("+1.95R");
   await expect(page.getByRole("main")).not.toContainText("1,950.00");
-  await expect(page.getByRole("main")).not.toContainText("1.95R");
 });
 
 test("Review tab: mood takes 1–10 and flags 11", async ({ page }) => {

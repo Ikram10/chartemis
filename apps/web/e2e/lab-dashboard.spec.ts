@@ -32,7 +32,7 @@ for (const theme of THEMES) {
   });
 }
 
-test("the view-mode switch changes every amount: R → $ → % → masked", async ({ page }) => {
+test("the view-mode switch changes every amount: R → $ → % → pips → privacy (R, no money)", async ({ page }) => {
   await openDashboard(page);
   const group = page.getByRole("radiogroup", { name: "View mode" });
 
@@ -47,9 +47,11 @@ test("the view-mode switch changes every amount: R → $ → % → masked", asyn
   await expect(netKpi(page)).toContainText("+124.5 pips");
   await expect(page.getByRole("heading", { level: 3, name: "Gross pips" })).toBeVisible();
 
+  // Privacy hides money and size, not results (Ikram, 19 Nov 2026).
   await group.getByRole("radio", { name: /Privacy/ }).click();
-  await expect(netKpi(page)).toContainText("•••");
+  await expect(netKpi(page)).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
+  await expect(page.getByRole("main")).not.toContainText("110,554");
 });
 
 test("?filters=open shows the Filters panel; a pick shows as a count and a removable chip", async ({ page }) => {
