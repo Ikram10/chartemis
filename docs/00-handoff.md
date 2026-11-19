@@ -204,7 +204,7 @@
   - the group drawdown is the deepest fall of its own cumulative net R (no balance, no %);
   - "Trade P&L" is a win / breakeven / loss picker.
 
-## Done on 19 Nov (1C-vi, branch `phase-1c-vi-reports-2`, not pushed)
+## Done on 19 Nov (1C-vi, branch `phase-1c-vi-reports-2`, PR #9 on top of PR #8)
 - **Lab routes:**
   - `/lab/reports/compare` and `/compare/empty`: filter groups, a difference hero, a side-by-side table with "— no losses" where it applies, both cumulative curves, and the bronze column on the empty state.
   - `/lab/reports/calendar`: Net/Gross switch (outside R), year grid with non-colour cues, November month grid (future weeks "—"), cumulative chart, win rate with labelled counts, and the shared stats table.
