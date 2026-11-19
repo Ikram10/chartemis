@@ -11,6 +11,7 @@ const ROUTES = [
   "/lab/import/preview",
   "/lab/import/first",
   "/lab/import/done",
+  "/lab/import/first/done",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -49,7 +50,7 @@ test("Add trade: Save is disabled until pair, fills, stop and model are filled",
 
 test("Add trade: a stop on the profit side shows No stop; ticking No stop allows saving", async ({ page }) => {
   await open(page, "/lab/add-trade/no-stop");
-  await expect(page.getByText("No stop").first()).toBeVisible();
+  await expect(page.getByText("No stop", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Save trade" })).toBeDisabled();
   await page.getByRole("checkbox", { name: "No stop" }).click();
   await expect(page.getByRole("button", { name: "Save trade" })).toBeEnabled();
@@ -60,15 +61,27 @@ test("Import: the month's file again adds only 19 Nov; a first import flags six 
   await expect(page.locator("section[aria-labelledby=import-summary]")).toContainText("1 new");
   await expect(page.locator("section[aria-labelledby=import-summary]")).toContainText("11 (skipped)");
   await open(page, "/lab/import/first");
-  await expect(page.locator("section[aria-labelledby=import-new]").getByText("Initial stop needed", { exact: true })).toHaveCount(6);
-  await page.getByLabel("Initial stop for EUR/USD 2026-11-05").fill("1.08215");
+  await expect(page.locator("section[aria-labelledby=import-new]").getByRole("textbox", { name: /Initial stop needed/ })).toHaveCount(6);
+  const stop5 = page.getByLabel(/Initial stop needed for EUR\/USD 5 Nov/);
+  // A stop above entry on a long is refused, and the trade still counts as missing its stop.
+  await stop5.fill("1.08400");
+  await expect(page.getByText("On the profit side of entry")).toBeVisible();
+  await expect(page.getByText("6 trades have no initial stop yet")).toBeVisible();
+  await stop5.fill("1.08215");
   await expect(page.getByText("5 trades have no initial stop yet")).toBeVisible();
 });
 
 test("Import done: Undo import removes the batch", async ({ page }) => {
   await open(page, "/lab/import/done");
   await page.getByRole("button", { name: "Undo import" }).click();
+  await page.getByRole("button", { name: "Yes, undo import" }).click();
   await expect(page.getByRole("heading", { name: "Import undone" })).toBeVisible();
+});
+
+test("first import done: 12 imported, 6 with the No stop flag", async ({ page }) => {
+  await open(page, "/lab/import/first/done");
+  await expect(page.getByRole("heading", { name: "12 trades imported" })).toBeVisible();
+  await expect(page.getByText(/6 imported with the No stop flag/)).toBeVisible();
 });
 
 test("the sidebar's Add trade opens the form", async ({ page }) => {

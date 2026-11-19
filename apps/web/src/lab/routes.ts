@@ -187,4 +187,9 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Import, done",
     description: "The count, Undo import and the way to the trades.",
   },
+  {
+    path: "/lab/import/first/done",
+    title: "Import, first import done",
+    description: "12 trades imported, 6 with the No stop flag; Undo import asks first.",
+  },
 ];

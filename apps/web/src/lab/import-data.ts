@@ -73,9 +73,9 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 const symbolOf = (pair: FixturePair) => (pair === "EUR/USD" ? "EURUSD.raw" : "USDCAD.raw");
 
 /**
- * The stop cTrader shows on a close (playbook §6 Exit): unchanged on a stop-out, a target or a
- * manual close; at entry once moved to breakeven (an SMC partial at 5R comes after breakeven);
- * at the exit price for a trailed stop.
+ * The stop cTrader shows on a close, for the sample: unchanged on a stop-out, a target or a manual
+ * close; at entry once moved to breakeven; at the exit price for a trailed stop. Assumption for the
+ * sample only: on the SMC fixture trades the M5 BOS (breakeven) came before the 5R partial.
  */
 function fileStop(t: FixtureTrade, kind: FixtureTrade["exits"][number]["kind"], price: number): number {
   if (kind === "Breakeven stop" || kind === "Partial at 5R") return t.entry;
@@ -138,11 +138,14 @@ export interface ExportRow {
   readonly key: string;
 }
 
-const toUk = (server: string, zone: string) => {
+function serverInstant(server: string, zone: string): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(server);
   if (!m) throw new Error(`Not a cTrader time: "${server}"`);
-  const at = zonedWallTimeToUtc(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), zone);
-  return fmt({ ...wallTime(at, TZ_UK), second: Number(m[6]) });
+  return new Date(zonedWallTimeToUtc(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), zone).getTime() + Number(m[6]) * 1000);
+}
+const toUk = (server: string, zone: string) => {
+  const at = serverInstant(server, zone);
+  return fmt({ ...wallTime(at, TZ_UK), second: at.getUTCSeconds() });
 };
 
 const pairOf = (symbol: string): FixturePair => {
@@ -152,21 +155,50 @@ const pairOf = (symbol: string): FixturePair => {
   throw new Error(`Pair not traded: ${symbol}`);
 };
 
+/** Split one CSV line (RFC 4180: quoted fields may hold commas; "" is a quote). */
+export function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
 /** Parse a cTrader export. Times are read in `zone` (server time by default) and returned in UK time. */
 export function parseExport(text: string, zone: string = SERVER_ZONE): ExportRow[] {
   const [header, ...lines] = text.trim().split(/\r?\n/);
-  const cols = header!.split(",");
+  const cols = splitCsvLine(header!);
   const missing = CTRADER_COLUMNS.filter((c) => !cols.includes(c));
   if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}`);
   const at = (cells: string[], name: string) => cells[cols.indexOf(name)] ?? "";
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   return lines.filter((l) => l.trim()).map((line) => {
-    const c = line.split(",");
+    const c = splitCsvLine(line);
+    const side = at(c, "Side").trim().toLowerCase();
+    if (side !== "buy" && side !== "sell") throw new Error(`Side must be Buy or Sell, got "${at(c, "Side")}"`);
+    const volume = Number(at(c, "Volume"));
+    // Volume is plain lots in the export (e.g. "23.28").
+    if (!Number.isFinite(volume) || volume <= 0) throw new Error(`Volume must be lots above 0, got "${at(c, "Volume")}"`);
+    const closeInstant = serverInstant(at(c, "Close time"), zone);
     const row = {
       positionId: at(c, "Position ID"),
       pair: pairOf(at(c, "Symbol")),
-      side: at(c, "Side") as "Buy" | "Sell",
-      volume: Number(at(c, "Volume")),
+      side: (side === "buy" ? "Buy" : "Sell") as "Buy" | "Sell",
+      volume,
       openUk: toUk(at(c, "Open time"), zone),
       closeUk: toUk(at(c, "Close time"), zone),
       openPrice: Number(at(c, "Open price")),
@@ -178,7 +210,8 @@ export function parseExport(text: string, zone: string = SERVER_ZONE): ExportRow
       stop: num(at(c, "Stop loss")),
       target: num(at(c, "Take profit")),
     };
-    return { ...row, key: `${row.positionId}|${at(c, "Close time")}|${row.volume}` };
+    // Keyed on the close as a UTC instant, so a change of file time zone keeps the same key.
+    return { ...row, key: `${row.positionId}|${closeInstant.toISOString()}|${row.volume}` };
   });
 }
 
@@ -193,8 +226,9 @@ export interface ImportTrade {
   readonly closes: readonly ExportRow[];
   readonly lots: number;
   readonly gross: number;
-  /** Positive. */
+  /** Positive = a cost, like core `Costs`. */
   readonly commission: number;
+  /** Positive = a charge (the file signs a charge negative). */
   readonly swap: number;
   readonly net: number;
   readonly target: number | null;
@@ -211,9 +245,13 @@ export function groupTrades(rows: readonly ExportRow[]): ImportTrade[] {
       const first = closes[0]!;
       const direction = first.side === "Buy" ? "Long" : "Short";
       const entry = first.openPrice;
+      if (closes.some((r) => r.pair !== first.pair || r.side !== first.side || r.openPrice !== first.openPrice)) {
+        throw new Error(`Position ${id}: its closes disagree on pair, side or open price`);
+      }
       const stops = closes.map((r) => r.stop).filter((s): s is number => s !== null);
-      // A stop at or past entry has been moved; the initial stop is not in the file.
-      const moved = stops.some((s) => (direction === "Long" ? s >= entry : s <= entry));
+      // The initial stop is not in the file when the stop was moved: at or past entry, or different
+      // between the trade's closes (Ikram, 19 Nov 2026).
+      const moved = stops.some((s) => (direction === "Long" ? s >= entry : s <= entry)) || new Set(stops).size > 1;
       const stop: StopStatus = !stops.length ? { kind: "none" } : moved ? { kind: "needs-initial", fileStops: stops } : { kind: "given", stop: stops[0]! };
       return {
         positionId: id,
@@ -225,7 +263,7 @@ export function groupTrades(rows: readonly ExportRow[]): ImportTrade[] {
         lots: closes.reduce((a, r) => a + r.volume, 0),
         gross: closes.reduce((a, r) => a + r.profit, 0),
         commission: -closes.reduce((a, r) => a + r.commission, 0),
-        swap: closes.reduce((a, r) => a + r.swap, 0),
+        swap: -closes.reduce((a, r) => a + r.swap, 0),
         net: closes.reduce((a, r) => a + r.profit + r.commission + r.swap, 0),
         target: first.target,
         stop,
@@ -237,8 +275,16 @@ export function groupTrades(rows: readonly ExportRow[]): ImportTrade[] {
 
 export interface ImportPreview {
   readonly trades: readonly ImportTrade[];
+  /** Positions with no close in the journal yet. */
   readonly fresh: readonly ImportTrade[];
+  /** Every close already in the journal: skipped. */
   readonly duplicates: readonly ImportTrade[];
+  /**
+   * Positions with some closes already in and new ones in this file: the new closes are added to
+   * the existing trade, never imported as a second trade. (A history export lists closed deals
+   * only, so a part still open is not in it; Phase 4 reads cTrader's open positions to hold those.)
+   */
+  readonly additions: readonly { readonly trade: ImportTrade; readonly newCloses: number }[];
   readonly needsStop: readonly ImportTrade[];
   /** Rows whose Net profit disagrees with Profit + Commission + Swap by more than a cent. */
   readonly netMismatches: readonly ExportRow[];
@@ -248,13 +294,18 @@ export interface ImportPreview {
 export function previewImport(text: string, imported: ReadonlySet<string>, zone: string = SERVER_ZONE): ImportPreview {
   const rows = parseExport(text, zone);
   const trades = groupTrades(rows);
+  // De-dupe close by close (Position ID + close instant + lots).
   const duplicates = trades.filter((t) => t.keys.every((k) => imported.has(k)));
-  const fresh = trades.filter((t) => !duplicates.includes(t));
+  const fresh = trades.filter((t) => t.keys.every((k) => !imported.has(k)));
+  const additions = trades
+    .filter((t) => !duplicates.includes(t) && !fresh.includes(t))
+    .map((trade) => ({ trade, newCloses: trade.keys.filter((k) => !imported.has(k)).length }));
   return {
     trades,
     fresh,
     duplicates,
-    needsStop: fresh.filter((t) => t.stop.kind === "needs-initial"),
+    additions,
+    needsStop: [...fresh, ...additions.map((a) => a.trade)].filter((t) => t.stop.kind === "needs-initial"),
     netMismatches: rows.filter((r) => Math.abs(r.profit + r.commission + r.swap - r.net) > 0.011),
   };
 }

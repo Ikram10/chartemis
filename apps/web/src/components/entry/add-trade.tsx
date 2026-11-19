@@ -1,9 +1,11 @@
 "use client";
 
+import type { StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, Plus, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
+import { resultOf } from "@/components/result-badge";
 import { TagChip } from "@/components/tag-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,28 +13,55 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatR } from "@/lib/format";
+import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
 import { deriveForm, MODELS, PAIRS, type Fill, type TradeForm } from "@/lab/trade-entry";
 
-function Field({ label, required, children, hint }: { label: string; required?: boolean; children: ReactNode; hint?: string }) {
+/** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
+const STOP_WORDS: Record<StopRejection, string> = {
+  "no-stop": "No stop entered",
+  "stop-equals-entry": "Stop equals the entry price",
+  "stop-on-profit-side": "Stop is on the profit side of entry",
+};
+const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+
+/** A labelled field; "required" is a quiet cue, not a warning colour (ochre is kept for invalid input). */
+function Field({ id, label, required, children, hint }: { id: string; label: string; required?: boolean; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="type-label text-muted-foreground">
+      <label htmlFor={id} className="type-label text-muted-foreground">
         {label}
-        {required ? <span className="ml-1 text-ochre">· required</span> : null}
-      </span>
+        {required ? <span className="ml-1">· required</span> : null}
+      </label>
       {children}
       {hint ? <span className="type-label text-muted-foreground">{hint}</span> : null}
     </div>
   );
 }
 
-function Pick<T extends string>({ label, value, items, onChange, placeholder, disabled }: { label: string; value: T | null; items: readonly T[]; onChange: (v: T) => void; placeholder: string; disabled?: boolean }) {
+function Pick<T extends string>({
+  id,
+  value,
+  items,
+  onChange,
+  placeholder,
+  disabled,
+  required,
+  label,
+}: {
+  id?: string;
+  value: T | null;
+  items: readonly T[];
+  onChange: (v: T) => void;
+  placeholder: string;
+  disabled?: boolean;
+  required?: boolean;
+  label?: string;
+}) {
   return (
     <Select items={items.map((i) => ({ value: i, label: i }))} value={value} onValueChange={(v) => v && onChange(v as T)} disabled={disabled}>
-      <SelectTrigger aria-label={label} className="h-9 w-full">
+      <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} className="h-9 w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -46,8 +75,10 @@ function Pick<T extends string>({ label, value, items, onChange, placeholder, di
   );
 }
 
+/** A typed number, or null when empty (half-typed values are kept out by the form model). */
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const priceInput = "h-9 font-mono tabular-nums";
+type Row = Fill & { readonly key: number };
 
 /**
  * Add trade (design-direction §2.5, `222a3bbd`): the executions table, plus Chartemis's stop,
@@ -57,16 +88,40 @@ const priceInput = "h-9 font-mono tabular-nums";
 export function AddTrade({ initial }: { initial: TradeForm }) {
   const id = useId();
   const mode = useViewMode((s) => s.mode);
-  const [form, setForm] = useState<TradeForm>(initial);
+  const nextKey = useRef(initial.fills.length);
+  const [rows, setRows] = useState<Row[]>(initial.fills.map((f, i) => ({ ...f, key: i })));
+  const [form, setForm] = useState<Omit<TradeForm, "fills">>(initial);
   const [saved, setSaved] = useState(false);
-  const d = deriveForm(form);
+  const [focusKey, setFocusKey] = useState<number | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const full: TradeForm = { ...form, fills: rows };
+  const d = deriveForm(full);
+
+  useEffect(() => {
+    if (focusKey !== null) document.getElementById(`${id}-fill-${focusKey}-time`)?.focus();
+  }, [focusKey, id]);
+
   const set = (patch: Partial<TradeForm>) => {
     setSaved(false);
     setForm((f) => ({ ...f, ...patch }));
   };
-  const setFill = (i: number, patch: Partial<Fill>) => set({ fills: form.fills.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
+  const setFill = (key: number, patch: Partial<Fill>) => {
+    setSaved(false);
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  };
+  const addFill = () => {
+    const key = nextKey.current++;
+    setRows((rs) => [...rs, { time: "", side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, key }]);
+    setFocusKey(key);
+  };
+  const removeFill = (key: number) => {
+    setRows((rs) => rs.filter((r) => r.key !== key));
+    addRef.current?.focus();
+  };
   const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
-  const lotsText = (v: number) => (mode === "privacy" ? MASK : v.toFixed(2));
+  const signed = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
+  const stopInvalid = !form.noStop && d.stopCheck !== null && !d.stopCheck.ok && d.stopCheck.reason !== "no-stop";
+  const hidden = mode === "privacy" ? "password" : "text";
 
   return (
     <div className="flex flex-col gap-6">
@@ -79,7 +134,7 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
               <h2 id={`${id}-details`} className="type-card-title">
-                Trade details · FTMO 100k · Challenge
+                Trade details
               </h2>
               <p className="type-label text-muted-foreground">Times in UK time (Europe/London). Forex only.</p>
             </div>
@@ -89,14 +144,14 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Pair" required>
-              <Pick label="Pair" value={form.pair} items={PAIRS} onChange={(pair) => set({ pair })} placeholder="Choose pair" />
+            <Field id={`${id}-pair`} label="Pair" required>
+              <Pick id={`${id}-pair`} value={form.pair} items={PAIRS} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
-            <Field label="Model" required>
-              <Pick label="Model" value={form.model} items={MODELS} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" />
+            <Field id={`${id}-model`} label="Model" required>
+              <Pick id={`${id}-model`} value={form.model} items={MODELS} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" required />
             </Field>
-            <Field label="Setup" hint="Optional now; can be added on review.">
-              <Pick label="Setup" value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
+            <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
+              <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
             </Field>
           </div>
 
@@ -110,21 +165,21 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
 
           {form.missed ? (
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Planned time (UK)" required>
-                <Input type="datetime-local" aria-label="Planned time" className="h-9" value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
+              <Field id={`${id}-ptime`} label="Planned time (UK)" required>
+                <Input id={`${id}-ptime`} type="datetime-local" aria-required className="h-9" value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
               </Field>
-              <Field label="Side" required>
-                <Pick label="Planned side" value={form.planned.side} items={["Buy", "Sell"] as const} onChange={(side) => set({ planned: { ...form.planned, side } })} placeholder="Side" />
+              <Field id={`${id}-pside`} label="Side" required>
+                <Pick id={`${id}-pside`} value={form.planned.side} items={["Buy", "Sell"] as const} onChange={(side) => set({ planned: { ...form.planned, side } })} placeholder="Side" required />
               </Field>
-              <Field label="Planned entry" required>
-                <Input aria-label="Planned entry" inputMode="decimal" className={priceInput} value={form.planned.entry ?? ""} onChange={(e) => set({ planned: { ...form.planned, entry: num(e.target.value) } })} />
+              <Field id={`${id}-pentry`} label="Planned entry" required>
+                <Input id={`${id}-pentry`} aria-required inputMode="decimal" className={priceInput} value={form.planned.entry ?? ""} onChange={(e) => set({ planned: { ...form.planned, entry: num(e.target.value) } })} />
               </Field>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               <div className="overflow-x-auto">
                 <Table className="text-[13px]">
-                  <caption className="sr-only">Executions</caption>
+                  <caption className="sr-only">Executions: at least one entry and one exit fill are required</caption>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="type-micro text-muted-foreground">Date &amp; time (UK)</TableHead>
@@ -137,42 +192,28 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {form.fills.map((f, i) => (
-                      <TableRow key={i}>
+                    {rows.map((f, i) => (
+                      <TableRow key={f.key}>
                         <TableCell className="min-w-52">
-                          <Input type="datetime-local" step={1} aria-label={`Fill ${i + 1} time`} className="h-9" value={f.time} onChange={(e) => setFill(i, { time: e.target.value })} />
+                          <Input id={`${id}-fill-${f.key}-time`} type="datetime-local" step={1} aria-label={`Fill ${i + 1} time`} aria-required className="h-9" value={f.time} onChange={(e) => setFill(f.key, { time: e.target.value })} />
                         </TableCell>
                         <TableCell className="min-w-24">
-                          <Pick label={`Fill ${i + 1} side`} value={f.side} items={["Buy", "Sell"] as const} onChange={(side) => setFill(i, { side })} placeholder="Side" />
+                          <Pick label={`Fill ${i + 1} side`} value={f.side} items={["Buy", "Sell"] as const} onChange={(side) => setFill(f.key, { side })} placeholder="Side" />
                         </TableCell>
                         <TableCell className="min-w-28">
-                          <Input aria-label={`Fill ${i + 1} price`} inputMode="decimal" className={priceInput} value={f.price ?? ""} onChange={(e) => setFill(i, { price: num(e.target.value) })} />
+                          <Input aria-label={`Fill ${i + 1} price`} aria-required inputMode="decimal" className={priceInput} value={f.price ?? ""} onChange={(e) => setFill(f.key, { price: num(e.target.value) })} />
                         </TableCell>
                         <TableCell className="min-w-20">
-                          <Input
-                            aria-label={`Fill ${i + 1} lots`}
-                            inputMode="decimal"
-                            type={mode === "privacy" ? "password" : "text"}
-                            className={priceInput}
-                            value={f.lots ?? ""}
-                            onChange={(e) => setFill(i, { lots: num(e.target.value) })}
-                          />
+                          <Input aria-label={`Fill ${i + 1} lots`} aria-required inputMode="decimal" type={hidden} className={priceInput} value={f.lots ?? ""} onChange={(e) => setFill(f.key, { lots: num(e.target.value) })} />
                         </TableCell>
                         <TableCell className="min-w-24">
-                          <Input
-                            aria-label={`Fill ${i + 1} commission`}
-                            inputMode="decimal"
-                            type={mode === "privacy" ? "password" : "text"}
-                            className="h-9 tabular-nums"
-                            value={f.commission}
-                            onChange={(e) => setFill(i, { commission: num(e.target.value) ?? 0 })}
-                          />
+                          <Input aria-label={`Fill ${i + 1} commission`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.commission} onChange={(e) => setFill(f.key, { commission: num(e.target.value) ?? 0 })} />
                         </TableCell>
                         <TableCell className="min-w-20">
-                          <Input aria-label={`Fill ${i + 1} fee`} inputMode="decimal" type={mode === "privacy" ? "password" : "text"} className="h-9 tabular-nums" value={f.fee} onChange={(e) => setFill(i, { fee: num(e.target.value) ?? 0 })} />
+                          <Input aria-label={`Fill ${i + 1} fee`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.fee} onChange={(e) => setFill(f.key, { fee: num(e.target.value) ?? 0 })} />
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon-sm" aria-label={`Remove fill ${i + 1}`} onClick={() => set({ fills: form.fills.filter((_, j) => j !== i) })}>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Remove fill ${i + 1}`} disabled={rows.length <= 2} onClick={() => removeFill(f.key)}>
                             <Trash2 aria-hidden strokeWidth={1.5} />
                           </Button>
                         </TableCell>
@@ -181,32 +222,60 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
                   </TableBody>
                 </Table>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                onClick={() => set({ fills: [...form.fills, { time: "", side: form.fills[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0 }] })}
-              >
+              <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Stop loss" required={!form.noStop}>
-              <Input aria-label="Stop loss" inputMode="decimal" className={priceInput} value={form.stop ?? ""} onChange={(e) => set({ stop: num(e.target.value) })} disabled={form.noStop} />
+            <Field
+              id={`${id}-stop`}
+              label="Stop loss"
+              required={!form.noStop}
+              hint={
+                stopInvalid && d.stopCheck && !d.stopCheck.ok ? (
+                  <span id={`${id}-stop-error`} className="inline-flex items-center gap-1 text-ochre">
+                    <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {STOP_WORDS[d.stopCheck.reason]}
+                  </span>
+                ) : undefined
+              }
+            >
+              <Input
+                id={`${id}-stop`}
+                inputMode="decimal"
+                aria-required={!form.noStop || undefined}
+                aria-invalid={stopInvalid || undefined}
+                aria-describedby={stopInvalid ? `${id}-stop-error` : undefined}
+                className={cn(priceInput, stopInvalid && "aria-invalid:border-ochre aria-invalid:ring-ochre/20")}
+                value={form.noStop ? "" : (form.stop ?? "")}
+                onChange={(e) => set({ stop: num(e.target.value) })}
+                disabled={form.noStop}
+              />
             </Field>
-            <Field label="Target">
-              <Input aria-label="Target" inputMode="decimal" className={priceInput} value={form.target ?? ""} onChange={(e) => set({ target: num(e.target.value) })} />
+            <Field id={`${id}-target`} label="Target">
+              <Input id={`${id}-target`} inputMode="decimal" className={priceInput} value={form.target ?? ""} onChange={(e) => set({ target: num(e.target.value) })} />
             </Field>
-            <label className="flex items-center gap-2.5 self-end pb-2 text-sm">
-              <Checkbox checked={form.noStop} onCheckedChange={(noStop) => set({ noStop: Boolean(noStop) })} aria-label="No stop" />
-              No stop (saves with the No stop flag)
-            </label>
+            <div className="flex flex-col gap-1.5">
+              <span aria-hidden className="type-label invisible">
+                No stop
+              </span>
+              <label className="flex h-9 items-center gap-2.5 text-sm">
+                <Checkbox checked={form.noStop} onCheckedChange={(noStop) => set({ noStop: Boolean(noStop) })} aria-describedby={`${id}-nostop-hint`} />
+                No stop
+              </label>
+              <span id={`${id}-nostop-hint`} className="type-label text-muted-foreground">
+                Saves with the No stop flag
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-            {saved ? <p role="status" className="type-label text-muted-foreground">Lab only: nothing is saved.</p> : null}
+            {saved ? (
+              <p role="status" className="type-label text-muted-foreground">
+                Lab only: nothing is saved.
+              </p>
+            ) : null}
             <Link href="/lab/trades/table" className={buttonVariants({ variant: "secondary" })}>
               Cancel
             </Link>
@@ -216,7 +285,6 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
           </div>
           {d.missing.length ? (
             <div id={`${id}-missing`} className="flex items-start gap-2 self-end text-right">
-              <CircleAlert aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 text-ochre" />
               <p className="type-label text-muted-foreground">Still needed: {d.missing.join(" · ")}</p>
             </div>
           ) : null}
@@ -227,36 +295,57 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
             Preview
           </h2>
           {form.missed ? (
-            <p className="type-label text-muted-foreground">A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : `${d.plannedR.toFixed(2)}R`}.</p>
+            <p className="type-label text-muted-foreground">
+              A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : `${formatRatio(d.plannedR)}R`}.
+            </p>
           ) : d.r === null ? (
-            <p className="type-label text-muted-foreground">Enter the pair and an entry and exit fill to see the result.</p>
+            <p className="type-label text-muted-foreground">
+              {d.lotsMatch ? "Enter the pair and an entry and exit fill to see the result." : "Exit lots must equal entry lots to see the result."}
+            </p>
           ) : (
             <div aria-live="polite" className="flex flex-col gap-3">
-              {d.r.kind === "ok" ? (
-                <p className={cn("type-kpi tabular-nums", d.r.r > 0.1 ? "text-laurel" : d.r.r < -0.1 ? "text-terracotta" : "text-muted-foreground")}>{formatR(d.r.r)}</p>
-              ) : (
-                <NoStopFlag reason={d.r.kind === "invalid-stop" ? d.r.reason : "no-stop"} className="self-start" />
-              )}
+              {d.r.kind === "ok" && mode !== "currency" && mode !== "pips" ? (
+                <p className={cn("type-kpi tabular-nums", TONE[resultOf(d.r.r)])}>{formatR(d.r.r)}</p>
+              ) : mode === "pips" && d.grossPips !== null ? (
+                <p className={cn("type-kpi font-mono tabular-nums", signed(d.grossPips))}>
+                  {d.grossPips > 0 ? "+" : d.grossPips < 0 ? "−" : ""}
+                  {Math.abs(d.grossPips).toFixed(1)} <span className="type-label text-muted-foreground">gross pips</span>
+                </p>
+              ) : d.net !== null ? (
+                <p className={cn("type-kpi tabular-nums", mode !== "privacy" && signed(d.net))}>{mode === "privacy" ? MASK : formatUsd(d.net)}</p>
+              ) : null}
+              {d.r.kind !== "ok" ? (
+                <div className="flex flex-col items-start gap-1">
+                  <NoStopFlag reason={d.r.kind === "invalid-stop" ? d.r.reason : "no-stop"} />
+                  <p className="type-label text-muted-foreground">{STOP_WORDS[d.r.kind === "invalid-stop" ? d.r.reason : "no-stop"]}, so there is no R.</p>
+                </div>
+              ) : null}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
                 <dt className="text-muted-foreground">Risk</dt>
-                <dd className="text-right tabular-nums">{d.r.kind === "ok" ? money(d.r.risk) : "No stop, no risk"}</dd>
+                <dd className="text-right tabular-nums">{d.r.kind === "ok" ? money(d.r.risk) : d.r.kind === "no-stop" ? "No stop, no risk" : "Stop unusable, no risk"}</dd>
                 <dt className="text-muted-foreground">Planned</dt>
-                <dd className="text-right tabular-nums">{d.plannedR === null ? "—" : `${d.plannedR.toFixed(2)}R`}</dd>
+                <dd className="text-right tabular-nums">{d.plannedR === null ? "—" : `${formatRatio(d.plannedR)}R`}</dd>
                 <dt className="text-muted-foreground">Gross pips</dt>
-                <dd className="text-right font-mono tabular-nums">{d.grossPips === null ? "—" : `${d.grossPips > 0 ? "+" : ""}${d.grossPips.toFixed(1)}`}</dd>
+                <dd className={cn("text-right font-mono tabular-nums", d.grossPips !== null && signed(d.grossPips))}>
+                  {d.grossPips === null ? "—" : `${d.grossPips > 0 ? "+" : d.grossPips < 0 ? "−" : ""}${Math.abs(d.grossPips).toFixed(1)}`}
+                </dd>
                 <dt className="text-muted-foreground">Net after costs</dt>
-                <dd className="text-right tabular-nums">{d.net === null ? "—" : mode === "privacy" ? MASK : formatUsd(d.net)}</dd>
+                <dd className={cn("text-right tabular-nums", mode !== "privacy" && d.net !== null && signed(d.net))}>{d.net === null ? "—" : mode === "privacy" ? MASK : formatUsd(d.net)}</dd>
                 <dt className="text-muted-foreground">Commission and fees</dt>
-                <dd className="text-right tabular-nums">{money(d.commission + d.fees)}</dd>
+                <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${formatUsd(d.commission + d.fees, { signed: false })}` : formatUsd(0, { signed: false })}</dd>
                 <dt className="text-muted-foreground">Lots</dt>
-                <dd className="text-right font-mono tabular-nums">{lotsText(d.lots)}</dd>
+                <dd className="text-right font-mono tabular-nums">{mode === "privacy" ? MASK : formatRatio(d.lots)}</dd>
               </dl>
             </div>
           )}
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-            <p className="type-label text-muted-foreground">From the first fill&rsquo;s time</p>
+            <p className="type-label text-muted-foreground">{form.missed ? "From the planned time" : "From the first fill’s time"}</p>
             <div className="flex flex-wrap gap-2">
-              {d.window ? <TagChip category="executionWindow" value={d.window} /> : <span className="type-label text-muted-foreground">Outside the execution windows</span>}
+              {d.window ? (
+                <TagChip category="executionWindow" value={d.window} />
+              ) : (
+                <span className="type-label text-muted-foreground">{(form.missed ? form.planned.time : rows.some((f) => f.time)) ? "Outside the execution windows" : "Needs a time"}</span>
+              )}
               {d.session ? <TagChip category="session" value={d.session} /> : null}
             </div>
           </div>
