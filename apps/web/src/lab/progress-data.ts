@@ -11,6 +11,7 @@ import {
   maxLossPerTrade,
   playbookMatch,
   RULES,
+  riskCapPct,
   scoreDay,
   stopLossMatch,
   streaks,
@@ -51,7 +52,7 @@ export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
   { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", condition: "Plan finished by 07:00", enabled: true, src: "master-plan §4 seed" },
   { id: "playbook-match", userId: LAB_USER_ID, stage: "trade", title: "Playbook match", format: "percent", condition: "100% of trades have a model", enabled: true, src: "master-plan §4 seed" },
   { id: "stop-loss-match", userId: LAB_USER_ID, stage: "trade", title: "Stop-loss match", format: "percent", condition: "100% of trades have a stop", enabled: true, src: "master-plan §4 seed; design-direction §3" },
-  { id: "max-loss-trade", userId: LAB_USER_ID, stage: "trade", title: "Max loss per trade", format: "risk", condition: "Loss ≤ planned risk + costs", enabled: true, src: "master-plan §4 seed; Ikram, 21 Nov 2026" },
+  { id: "max-loss-trade", userId: LAB_USER_ID, stage: "trade", title: "Max loss per trade", format: "risk", condition: "Risk ≤ 1% and loss ≤ planned risk + costs", enabled: true, src: "master-plan §4 seed; Ikram, 21 Nov 2026" },
   {
     id: "max-loss-day",
     userId: LAB_USER_ID,
@@ -114,7 +115,15 @@ function dayChecks(dom: number): ProgressCheckRow[] {
     value,
     ...(pctOfBalance === undefined ? {} : { pctOfBalance }),
   });
-  const lossInputs = trades.map((t) => ({ net: t.net, risk: t.risk, commission: t.commission, swap: 0 }));
+  // The fixture month never reaches the −5% drawdown trigger and has no discretion trade, so every cap is 1% (tested).
+  const lossInputs = trades.map((t) => ({
+    net: t.net,
+    risk: t.risk,
+    commission: t.commission,
+    swap: 0,
+    riskPct: (t.risk / (t.balanceAfter - t.net)) * 100,
+    capPct: riskCapPct({ discretion: false, reducedRisk: false }),
+  }));
   return [
     check("journal-by", journalBy(planTime), planTime),
     check("playbook-match", playbookMatch(trades.map((t) => ({ model: t.model }))), trades.length ? `${trades.length} of ${trades.length}` : null),
@@ -123,7 +132,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
       stopLossMatch(trades.map((t) => ({ direction: t.direction === "Long" ? "long" : "short", entry: t.entry, stop: t.stop }))),
       trades.length ? `${trades.length} of ${trades.length}` : null,
     ),
-    check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter(tradeWithinMaxLoss).length} of ${trades.length}` : null),
+    check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter((t) => tradeWithinMaxLoss(t) === true).length} of ${trades.length}` : null),
     check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday), null, drawdown?.pct),
   ];
 }

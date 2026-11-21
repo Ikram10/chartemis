@@ -85,10 +85,11 @@ export function RitualBanner() {
   );
 }
 
-/** Today's Progress Tracker score: rules met so far out of today's rules, with a bar. */
+/** Today's Progress Tracker score: rules met out of rules decided, with the open ones named (Q65). */
 function TodayScore() {
   const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
-  const total = FIXTURE_PROGRESS_TODAY.length;
+  const open = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "open").length;
+  const total = FIXTURE_PROGRESS_TODAY.length - open;
   const detail = FIXTURE_PROGRESS_TODAY.map((r) => `${r.rule}: ${r.state}`).join(", ");
   return (
     <div className="flex flex-col gap-2">
@@ -96,11 +97,12 @@ function TodayScore() {
         Today&apos;s score
         <span className="type-card-title tabular-nums text-foreground">
           {met}/{total}
+          {open ? <span className="type-label ml-2 font-normal text-muted-foreground">{open} open</span> : null}
         </span>
       </p>
       <div
         role="meter"
-        aria-label={`Today's score: ${met} of ${total} rules met. ${detail}`}
+        aria-label={`Today's score: ${met} of ${total} decided rules met, ${open} open. ${detail}`}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={met}

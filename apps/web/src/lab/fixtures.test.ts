@@ -248,10 +248,12 @@ describe("docs/design/fixtures.md matches the code", () => {
     for (const t of FIXTURE_TRADES) expect(lines, t.day).toContain(priceRow(t));
   });
 
-  it("states today's Progress Tracker score as built here (3 of 5)", () => {
+  it("states today's Progress Tracker score as built here (3 met of 4 decided, 1 open)", () => {
     const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
-    expect(met).toBe(3);
-    expect(doc).toContain(`today's score **${met} of ${FIXTURE_PROGRESS_TODAY.length}**`);
+    const open = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "open").length;
+    const decided = FIXTURE_PROGRESS_TODAY.length - open;
+    expect([met, decided, open]).toEqual([3, 4, 1]);
+    expect(doc).toContain(`today's score **${met} of ${decided}** (${met} met of ${decided} decided, ${open} open)`);
   });
 
   it("states each trade's gross pips and duration as computed here", () => {

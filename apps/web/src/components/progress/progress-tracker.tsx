@@ -107,7 +107,7 @@ export function ProgressTracker() {
                 <dd className="type-body font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${summary.scoredDays}`}</dd>
               </div>
             </dl>
-            <p className="type-label text-muted-foreground">A perfect day meets every rule decided that day. Days with nothing to score are skipped.</p>
+            <p className="type-label text-muted-foreground">A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped.</p>
           </Card>
           <Card id="progress-period" title="Period score · Nov 2026">
             <p className="text-2xl font-semibold tabular-nums">{pct(summary.periodScore)}</p>

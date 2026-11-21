@@ -5,13 +5,16 @@
  *   plan time are "not-recorded" and left out of scores and follow rates.
  * - Playbook match: every trade of the day has a model.
  * - Stop-loss match: every trade has a usable stop (validateStop).
- * - Max loss per trade: the loss is no bigger than the trade's planned risk plus its own
- *   commission and swap, so a full stop passes and a widened stop or slippage fails.
+ * - Max loss per trade (Q59, Q60): the planned risk is within the risk cap (riskCapPct) and the
+ *   loss is no bigger than that planned risk plus the trade's own commission and swap. A full stop
+ *   passes; a widened stop, slippage or an oversized position fails. A trade with no stop has no
+ *   planned risk, so this rule does not apply to it (Stop-loss match already misses it).
  * - Max loss per day: the day's worst realised result stays within the daily stop
  *   (risk_management.md §3, RULES.risk.dailyStopPct); "open" until the day is closed.
- * - Trade rules are "not-applicable" on a day with no trade.
- * - Day score = met ÷ decided; perfect day = every decided rule met. Streak = consecutive
- *   perfect days; a day with nothing decided is skipped (neither extends nor breaks it).
+ * - Trade rules are "not-applicable" on a day with no trade; Max loss per day stays "open" for
+ *   the whole of an unfinished day (Q61).
+ * - Day score = met ÷ decided; perfect day = every decided rule met, once no rule is open (Q62).
+ *   Streak = consecutive perfect days; a day with nothing decided, or still open, is skipped.
  */
 
 import { RULES } from "../config/rules";
@@ -57,21 +60,40 @@ export interface TradeLossInput {
   /** Costs as positive amounts. */
   readonly commission: number;
   readonly swap: number;
+  /** Planned risk as % of the balance before the trade; null when the trade has no usable stop. */
+  readonly riskPct: number | null;
+  /** The risk cap that applied to the trade, % (riskCapPct). */
+  readonly capPct: number;
+}
+
+/**
+ * The risk cap per trade, %: 1% (risk_management §1), 0.5% for a discretion trade (§1), and
+ * 0.5% while the drawdown rule has cut risk (§3).
+ */
+export function riskCapPct({ discretion, reducedRisk }: { readonly discretion: boolean; readonly reducedRisk: boolean }): number {
+  if (discretion) return RULES.risk.discretionRiskPct.value;
+  if (reducedRisk) return RULES.risk.drawdown.value.reducedRiskPct;
+  return RULES.risk.maxRiskPct.value;
 }
 
 const EPS = 1e-9;
 
-/** One trade: loss ≤ planned risk + its own costs. A trade with no stop has no planned risk, so it misses. */
-export function tradeWithinMaxLoss(t: TradeLossInput): boolean {
+/**
+ * One trade: planned risk within the cap and loss ≤ planned risk + its own costs. null = the rule
+ * does not apply (no usable stop, so no planned risk).
+ */
+export function tradeWithinMaxLoss(t: TradeLossInput): boolean | null {
   // Costs are positive charges (as in computeR); a signed cTrader value must be converted first.
   if (t.commission < 0 || t.swap < 0) throw new RangeError("commission and swap must be positive costs");
-  if (t.risk === null) return false;
+  if (t.risk === null || t.riskPct === null) return null;
+  if (t.riskPct > t.capPct + EPS) return false;
   return t.net >= -(t.risk + t.commission + t.swap) - EPS;
 }
 
 export function maxLossPerTrade(trades: readonly TradeLossInput[]): RuleOutcome {
-  if (!trades.length) return "not-applicable";
-  return trades.every(tradeWithinMaxLoss) ? "met" : "missed";
+  const checked = trades.map(tradeWithinMaxLoss).filter((v): v is boolean => v !== null);
+  if (!checked.length) return "not-applicable";
+  return checked.every(Boolean) ? "met" : "missed";
 }
 
 /**
@@ -92,7 +114,7 @@ export interface DayScore {
   readonly decided: number;
   /** met ÷ decided, 0–1; null when nothing was decided. */
   readonly score: number | null;
-  /** Every decided rule met; null when nothing was decided. */
+  /** Every decided rule met; null when nothing was decided or a rule is still open (the day is unfinished). */
   readonly perfect: boolean | null;
 }
 
@@ -101,7 +123,7 @@ export function scoreDay(outcomes: readonly RuleOutcome[]): DayScore {
   const missed = outcomes.filter((o) => o === "missed").length;
   const open = outcomes.filter((o) => o === "open").length;
   const decided = met + missed;
-  return { met, missed, open, decided, score: decided ? met / decided : null, perfect: decided ? missed === 0 : null };
+  return { met, missed, open, decided, score: decided ? met / decided : null, perfect: decided && !open ? missed === 0 : null };
 }
 
 /**
