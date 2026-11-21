@@ -28,9 +28,16 @@ const minutesOf = (hhmm: string) => {
   return Number(m[1]) * 60 + Number(m[2]);
 };
 
-/** Plan finished at or before the limit (UK wall clock, "HH:MM"). null = no time recorded. */
-export function journalBy(planDoneAt: string | null, limit = "07:00"): RuleOutcome {
-  if (planDoneAt === null) return "not-recorded";
+/**
+ * Plan finished at or before the limit (UK wall clock, "HH:MM"). With no plan time: on today (`now`
+ * given) it is "open" before the limit and "missed" after it; on a past day with nothing recorded it
+ * is "not-recorded".
+ */
+export function journalBy(planDoneAt: string | null, limit = "07:00", now?: string): RuleOutcome {
+  if (planDoneAt === null) {
+    if (now === undefined) return "not-recorded";
+    return minutesOf(now) < minutesOf(limit) ? "open" : "missed";
+  }
   return minutesOf(planDoneAt) <= minutesOf(limit) ? "met" : "missed";
 }
 

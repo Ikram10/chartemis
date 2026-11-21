@@ -6,6 +6,9 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(journalBy("07:00")).toBe("met");
     expect(journalBy("07:12")).toBe("missed");
     expect(journalBy(null)).toBe("not-recorded");
+    // Today with no plan yet: open before 07:00, missed after.
+    expect(journalBy(null, "07:00", "06:45")).toBe("open");
+    expect(journalBy(null, "07:00", "07:01")).toBe("missed");
   });
 
   it("playbook and stop-loss match need every trade; no trade is not applicable", () => {
