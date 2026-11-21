@@ -28,6 +28,9 @@ const MAX_RISK_USD = 1_000;
 const COMMISSION_PER_LOT = 5;
 export const STARTING_BALANCE = 100_000;
 
+/** Each model's current version. Every fixture review was graded on it (Ikram, 21 Nov 2026: no earlier version in the lab). */
+export const MODEL_VERSION_ID: Readonly<Record<FixtureModel, string>> = { SLQ: "slq-v1", "Traditional SMC": "traditional-smc-v1", "SMC 2.0": "smc-2-0-v1" };
+
 /** One exit fill. `atR` is the price distance from entry in stop distances (−1 = the stop, 0 = entry). */
 interface ExitInput {
   readonly atR: number;
@@ -96,6 +99,8 @@ export interface FixtureTrade {
   readonly autoFail: AutomaticFailId | null;
   readonly ruleBreak: boolean;
   readonly reviewed: boolean;
+  /** The model version the review was graded on (reviews keep their version); null when unreviewed. */
+  readonly versionId: string | null;
 }
 
 const cents = (n: number) => roundTo(n, 2);
@@ -169,6 +174,7 @@ function build(inputs: readonly TradeInput[]): FixtureTrade[] {
       autoFail: t.autoFail ?? null,
       ruleBreak: t.ruleBreak ?? false,
       reviewed: t.stars !== null,
+      versionId: t.stars !== null ? MODEL_VERSION_ID[t.model] : null,
     };
   });
 }

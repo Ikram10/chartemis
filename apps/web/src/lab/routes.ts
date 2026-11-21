@@ -242,4 +242,59 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Notebook, empty folder",
     description: "My notes with no notes: the empty state.",
   },
+  {
+    path: "/lab/strategies",
+    title: "Models",
+    description: "SLQ, Traditional SMC and SMC 2.0 as three rows, with headline cards comparing them.",
+  },
+  {
+    path: "/lab/strategies/grid",
+    title: "Models, card view",
+    description: "The three models as cards.",
+  },
+  {
+    path: "/lab/strategies/slq",
+    title: "SLQ, overview",
+    description: "Header with net result and stats; statistics, minimum reward, risk and setups.",
+  },
+  {
+    path: "/lab/strategies/slq/rules",
+    title: "SLQ, rules",
+    description: "The SLQ rubric, one row per star with follow rate, then its automatic fails.",
+  },
+  {
+    path: "/lab/strategies/traditional-smc/rules",
+    title: "Traditional SMC, rules",
+    description: "The Traditional SMC rubric; dual sweep is not one of its automatic fails.",
+  },
+  {
+    path: "/lab/strategies/smc-2-0",
+    title: "SMC 2.0, overview",
+    description: "Two trades: every figure greyed with its count.",
+  },
+  {
+    path: "/lab/strategies/slq/taxonomy",
+    title: "SLQ, taxonomy",
+    description: "The tag categories an SLQ trade carries (no Trend, POI or Premium/Discount).",
+  },
+  {
+    path: "/lab/strategies/slq/trades",
+    title: "SLQ, executed trades",
+    description: "The SLQ trades in the trade table.",
+  },
+  {
+    path: "/lab/strategies/slq/missed",
+    title: "SLQ, missed trades",
+    description: "Empty state until the trade type exists.",
+  },
+  {
+    path: "/lab/strategies/slq/notes",
+    title: "SLQ, notes",
+    description: "An empty model note.",
+  },
+  {
+    path: "/lab/strategies/slq/versions",
+    title: "SLQ, versions",
+    description: "The current version and the reviews graded on it.",
+  },
 ];

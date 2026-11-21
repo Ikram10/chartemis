@@ -1,6 +1,7 @@
 "use client";
 
 import { AUTOMATIC_FAILS } from "@chartemis/core";
+import Link from "next/link";
 import { Crosshair, ImageUp } from "lucide-react";
 import { AutoFailFlag, RuleBreakBadge } from "@/components/flags";
 import { StarRating } from "@/components/star-rating";
@@ -8,22 +9,23 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { TradePageData } from "@/lab/trade-page-data";
+import { slugOfModel } from "@/lab/models-data";
+import { MODEL_ID, type TradePageData } from "@/lab/trade-page-data";
 import { useLots } from "@/lib/view-mode";
 import { formatPrice, useMoney } from "./trade-format";
 
 /**
  * Strategy tab. Chartemis replaces TradeZella's rule checklist with the model's five-star rubric
- * and the automatic-fail flags (design-direction §2.4, §4). The Core Playbook rule checklist is
- * seeded with Strategies in Phase 3, so it is not shown here. The label names the rubric version
- * the review was graded on (reviews keep their version).
+ * and the automatic-fail flags (design-direction §2.4, §4). The model is the strategy (Ikram,
+ * 21 Nov 2026), and its rules are the rubric, so no separate checklist is shown. The label names
+ * the version the review was graded on (reviews keep their version).
  */
 export function StrategyTab({ trade }: { trade: TradePageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="trade-rubric" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">Core Playbook · {trade.model} · rubric v3.4</p>
+          <p className="type-label text-muted-foreground">{trade.model} · version 1 · rubric v3.4</p>
           <h2 id="trade-rubric" className="type-card-title">
             Rubric
           </h2>
@@ -47,8 +49,8 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
         <ul className="flex flex-col">
           {AUTOMATIC_FAILS.map((fail) => {
             const hit = trade.autoFail === fail.id;
-            // A dual sweep makes Traditional SMC the only valid model (playbook), so the check does not apply to it.
-            const applies = !(fail.id === "dual-sweep" && trade.model === "Traditional SMC");
+            // Dual sweep applies to SLQ and SMC 2.0 only (audit_rubric §1, through core).
+            const applies = fail.appliesTo.includes(MODEL_ID[trade.model]);
             return (
               <li key={fail.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                 <span className={cn("type-body", !hit && "text-muted-foreground")}>{fail.label}</span>
@@ -63,7 +65,12 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
         </ul>
       </section>
 
-      <p className="type-label px-1 text-muted-foreground">The rule checklist comes with the strategy builder.</p>
+      <Link
+        href={`/lab/strategies/${slugOfModel(trade.model)}/rules`}
+        className="type-body self-start rounded-sm px-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        View model
+      </Link>
     </div>
   );
 }

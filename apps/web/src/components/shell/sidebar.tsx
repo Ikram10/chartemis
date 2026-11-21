@@ -37,7 +37,7 @@ const MAIN: readonly NavItem[] = [
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
-  { id: "strategies", label: "Strategies", icon: Target },
+  { id: "strategies", label: "Models", icon: Target, href: "/lab/strategies" },
   { id: "accounts", label: "Trading accounts", icon: Wallet },
 ];
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine }];
