@@ -28,6 +28,7 @@ import {
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
+import { today as todayProgress } from "@/lab/progress-data";
 import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
 import { ritualMoonPhase } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
@@ -87,9 +88,8 @@ export function RitualBanner() {
 
 /** Today's Progress Tracker score: rules met out of rules decided, with the open ones named (Q65). */
 function TodayScore() {
-  const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
-  const open = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "open").length;
-  const total = FIXTURE_PROGRESS_TODAY.length - open;
+  // The same score as the Progress Tracker page (core scoreDay), so the two screens cannot disagree.
+  const { met, open, decided: total } = todayProgress().score;
   const detail = FIXTURE_PROGRESS_TODAY.map((r) => `${r.rule}: ${r.state}`).join(", ");
   return (
     <div className="flex flex-col gap-2">
@@ -108,7 +108,7 @@ function TodayScore() {
         aria-valuenow={met}
         className="h-1.5 overflow-hidden rounded-full bg-raised"
       >
-        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${(met / total) * 100}%` }} />
+        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${total ? (met / total) * 100 : 0}%` }} />
       </div>
     </div>
   );

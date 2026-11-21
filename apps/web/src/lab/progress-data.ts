@@ -122,7 +122,8 @@ function dayChecks(dom: number): ProgressCheckRow[] {
     commission: t.commission,
     swap: 0,
     riskPct: (t.risk / (t.balanceAfter - t.net)) * 100,
-    capPct: riskCapPct({ discretion: false, reducedRisk: false }),
+    // Reduced risk needs the running drawdown state and its reset rule (open question 3); the fixtures never reach −5%.
+    capPct: riskCapPct({ discretion: !t.model, reducedRisk: false }),
   }));
   return [
     check("journal-by", journalBy(planTime), planTime),
@@ -132,7 +133,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
       stopLossMatch(trades.map((t) => ({ direction: t.direction === "Long" ? "long" : "short", entry: t.entry, stop: t.stop }))),
       trades.length ? `${trades.length} of ${trades.length}` : null,
     ),
-    check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter((t) => tradeWithinMaxLoss(t) === true).length} of ${trades.length}` : null),
+    check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter((t) => tradeWithinMaxLoss(t) === true).length} of ${lossInputs.filter((t) => tradeWithinMaxLoss(t) !== null).length}` : null),
     check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday), null, drawdown?.pct),
   ];
 }
@@ -205,7 +206,7 @@ export function ruleSummaries(): RuleSummary[] {
 export interface ProgressSummary {
   readonly streak: { readonly current: number; readonly best: number };
   readonly perfectDays: number;
-  /** Days with at least one rule decided. */
+  /** Finished days with at least one rule decided (today is left out until it ends, Q62). */
   readonly scoredDays: number;
   /** Met ÷ decided over the period, 0–1. */
   readonly periodScore: number | null;

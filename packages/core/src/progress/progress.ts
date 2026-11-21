@@ -80,12 +80,15 @@ const EPS = 1e-9;
 
 /**
  * One trade: planned risk within the cap and loss ≤ planned risk + its own costs. null = the rule
- * does not apply (no usable stop, so no planned risk).
+ * does not apply (no usable stop, so no planned risk). Contract: `risk` is null exactly when the
+ * stop fails validateStop (as computeR reports it), so a trade is never counted by both this rule
+ * and Stop-loss match (Q60). A trade with a risk must also carry its risk %.
  */
 export function tradeWithinMaxLoss(t: TradeLossInput): boolean | null {
   // Costs are positive charges (as in computeR); a signed cTrader value must be converted first.
   if (t.commission < 0 || t.swap < 0) throw new RangeError("commission and swap must be positive costs");
-  if (t.risk === null || t.riskPct === null) return null;
+  if (t.risk === null) return null;
+  if (t.riskPct === null) throw new RangeError("a trade with a planned risk needs its risk % to check the cap");
   if (t.riskPct > t.capPct + EPS) return false;
   return t.net >= -(t.risk + t.commission + t.swap) - EPS;
 }

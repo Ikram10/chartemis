@@ -36,6 +36,7 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("a trade with no stop is not checked by max loss per trade (Q60); Stop-loss match misses it", () => {
     const noStop = { net: 200, risk: null, commission: 5, swap: 0, riskPct: null, capPct: 1 };
     expect(tradeWithinMaxLoss(noStop)).toBeNull();
+    expect(() => tradeWithinMaxLoss({ net: -10, risk: 100, commission: 5, swap: 0, riskPct: null, capPct: 1 })).toThrow(RangeError);
     expect(maxLossPerTrade([noStop])).toBe("not-applicable");
     expect(maxLossPerTrade([noStop, { net: -1050, risk: 1000, commission: 50, swap: 0, ...ok }])).toBe("met");
   });
