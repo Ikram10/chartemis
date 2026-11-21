@@ -314,6 +314,8 @@
 - **Reviews:** rules-auditor (today's score on the decided basis, open before not-applicable, negative costs rejected, weekend trade days still scored) and ui-reviewer (contrast of empty and 0% cells, one hero, Average column, privacy, weekday heat map, plain format labels) fixed.
 - **Not done, to confirm:** heat-map cells are reachable by hover only (no keyboard tooltip); period score uses a bar, not TradeZella's semicircle gauge; no "Today" jump on the heat map.
 
+- **Progress Tracker approved by Ikram (21 Nov)** on the PR #13 preview.
+
 ## Decided on 21 Nov (Q59–Q66, Progress Tracker)
 - **Q59:** Max loss per trade also checks the risk cap: planned risk ≤ 1% of the balance before the trade (0.5% for discretion, or while the −5% drawdown rule has cut risk). Core `riskCapPct`. The fixture month stays at 1% throughout (tested).
 - **Q60:** a trade with no stop is counted once: Stop-loss match misses it; Max loss per trade does not apply to it.
@@ -326,7 +328,7 @@
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker built on `phase-1c-x-progress`, PR #13 (awaiting review); then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
