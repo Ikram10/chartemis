@@ -177,7 +177,7 @@ Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: c
 | A+ review | Laurel wreath on the trade and in the trade log; one brief gold shimmer |
 | Discipline score | Pentagon radar with Roman numerals I–V |
 | Insights | Small owl glyph marks automatic insights |
-| Empty states | Bronze line-art column + one slogan |
+| Empty states | Bronze line-art column + a plain message + one action (no slogan: Ikram, 21 Nov 2026, Q20) |
 | Loading | Arrow-in-flight loader + "Patience in the hunt. Precision in the strike." |
 | Session indicator | Moon phase in the top bar (Asia new → New York full) |
 
