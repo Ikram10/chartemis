@@ -281,10 +281,21 @@
 - **Versions:** each model shows its current version and "reviews keep the version they were graded on". No sample earlier version.
 - Routes: `/lab/strategies`, `/lab/strategies/slq`, `/traditional-smc`, `/smc-2-0`, tabs as path segments. Headline cards compare the three models.
 
+## Done on 21 Nov (1C-ix, branch `phase-1c-ix-models`)
+- **Core:** `RUBRIC_CRITERIA` (audit_rubric §1 per model, repeated text kept once), `AUTOMATIC_FAILS.appliesTo` (dual sweep: SLQ and SMC 2.0), `automaticFailsFor`, `validateAutoFail`. A web test checks every criterion against the doc cell by cell.
+- **Lab routes:**
+  - `/lab/strategies` and `/grid`: "Models", the best-performing model as the hero card, three more headline cards, three flat rows (missed trades "not tracked yet").
+  - `/lab/strategies/<slq | traditional-smc | smc-2-0>` and `/rules`, `/taxonomy`, `/trades`, `/missed`, `/notes`, `/versions`: header with net as the hero, day win rate, duration and W/BE/L; Overview (stats, minimum reward, risk, setups); Rules (stars I–V with follow rate over reviewed trades, net / PF / win rate over the trades that passed, automatic fails for the model, A+ modifier note); Taxonomy (Session and Execution Window marked derived); Versions (current version, reviews graded on it).
+- **Elsewhere:** sidebar "Models"; the Filters' Strategy category is now **Model** (SLQ, Traditional SMC, SMC 2.0, No model) and General no longer repeats it; the trade page shows Model (linked) in place of "Strategy: Core Playbook", and its Strategy tab names the version the review was graded on ("not reviewed · current version" when unreviewed) and links "View model".
+- **Data:** `apps/web/src/lab/models-data.ts`; fixtures and trade pages carry `versionId`. Tests: the three models sum to the Derived line; follow rates equal `disciplineScore` per model; no fixture flags a fail outside its model.
+- **Reviews:** rules-auditor (version label from the review, `validateAutoFail`) and ui-reviewer (list hero, greying only under 10 trades, plain copy, distinct SMC 2.0 icon, "Edit rubric" in place of "Add rule group", header menu) fixed. Doc questions Q55–Q58.
+- **Not done, to confirm (Ikram):** the list has no row checkboxes, column gear, pagination or My / Shared / Templates / Backtest tabs (three rows, single user); tabs sit under the header card rather than inside one card; no image slot on the model header.
+- **Not yet:** missed and sample trades (no trade type in the fixtures).
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) on `phase-1c-ix-models`; then Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) built on `phase-1c-ix-models`, PR #12 (awaiting review); then Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

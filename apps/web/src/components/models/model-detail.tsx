@@ -1,7 +1,7 @@
 "use client";
 
 import { A_PLUS_MODIFIER } from "@chartemis/core";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
@@ -26,6 +26,7 @@ import {
 } from "@/lab/models-data";
 import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, useNetLabel } from "@/components/reports/stat-parts";
 import { ModelIcon } from "./model-icon";
+import { RowMenu } from "./models-list";
 
 export type ModelTab = "overview" | "rules" | "taxonomy" | "trades" | "missed" | "notes" | "versions";
 
@@ -72,6 +73,9 @@ function Header({ slug }: { slug: ModelSlug }) {
             {s.name}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Version {version.version} · rubric {version.rubricVersion}</span>
+          <div className="ml-auto">
+            <RowMenu name={s.name} />
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
           <div className="flex flex-col gap-1">
@@ -84,14 +88,11 @@ function Header({ slug }: { slug: ModelSlug }) {
             <Figure label="Win rate">
               <PlainText className={cn(muted && "text-muted-foreground")}>{pct(st.winRatePct)}</PlainText>
             </Figure>
-            <Figure label="Trades">
-              <PlainText>{String(st.trades)}</PlainText>
-            </Figure>
             <Figure label="Profit factor" definition="Net R of the wins over net R of the losses; breakevens left out.">
               <PlainText className={cn(muted && "text-muted-foreground")}>{st.profitFactor === null ? "— no losses" : ratio(st.profitFactor)}</PlainText>
             </Figure>
             <Figure label="Day win rate" definition="Winning days over days traded with this model. A day's result is its summed net R; within ±0.1R it is breakeven.">
-              <PlainText className={cn(muted && "text-muted-foreground")}>{`${pct(st.dayWinRatePct)} of ${st.days}`}</PlainText>
+              <PlainText className={cn(muted && "text-muted-foreground")}>{`${pct(st.dayWinRatePct)} of ${st.days} ${st.days === 1 ? "day" : "days"}`}</PlainText>
             </Figure>
             <Figure label="Average duration">
               <PlainText>{duration(st.avgHold.all)}</PlainText>
@@ -151,11 +152,10 @@ function Overview({ slug }: { slug: ModelSlug }) {
           <Figure label="Longs / shorts">
             <PlainText>{`${st.longs} / ${st.shorts}`}</PlainText>
           </Figure>
-          <Figure label="Missed trades" definition="Missed trades need the trade type (Phase 4).">
+          <Figure label="Missed trades" definition="Not tracked yet.">
             <PlainText className="text-muted-foreground">—</PlainText>
           </Figure>
         </dl>
-        <p className="type-label text-muted-foreground">Fewer than 10 trades: figures are greyed.</p>
       </Card>
       <Card id="model-plan" title="Risk and setups">
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4">
@@ -191,12 +191,15 @@ function Rules({ slug }: { slug: ModelSlug }) {
     <div className="flex flex-col gap-6">
       <Card
         id="model-rubric"
-        title="Rubric (audit_rubric §1)"
+        title="Rubric"
         action={
-          <Button variant="outline" disabled title="The model builder arrives in Phase 3">
-            <Plus aria-hidden strokeWidth={1.5} />
-            Add rule group
-          </Button>
+          <span className="flex items-center gap-3">
+            <span className="type-label text-muted-foreground">Editing creates a new version · coming soon</span>
+            <Button variant="outline" disabled>
+              <Pencil aria-hidden strokeWidth={1.5} />
+              Edit rubric
+            </Button>
+          </span>
         }
       >
         <p className="type-body text-muted-foreground">
@@ -207,7 +210,7 @@ function Rules({ slug }: { slug: ModelSlug }) {
           <TableHeader>
             <TableRow>
               <TableHead>Star</TableHead>
-              <TableHead className="text-right">Follow rate</TableHead>
+              <TableHead className="text-right">Follow rate · {reviewed} reviewed</TableHead>
               <TableHead className="text-right">{netLabel("Net result")}</TableHead>
               <TableHead className="text-right">Profit factor</TableHead>
               <TableHead className="text-right">Win rate</TableHead>
@@ -218,22 +221,20 @@ function Rules({ slug }: { slug: ModelSlug }) {
               const muted = isSmallSample(r.followed);
               return (
                 <TableRow key={r.star} className="align-top">
-                  <TableCell className="max-w-2xl py-3 whitespace-normal">
+                  <TableCell className="max-w-xl py-3 whitespace-normal">
                     <p className="font-medium">
                       <span className="text-muted-foreground">{r.numeral}</span> {r.name}
                     </p>
                     <p className="type-body mt-1 text-muted-foreground">{r.criterion}</p>
                   </TableCell>
                   <TableCell className="py-3 text-right">
-                    <SampleSized trades={r.reviewed}>
-                      <PlainText>{`${pct(r.followRatePct)} (${r.followed} of ${r.reviewed})`}</PlainText>
-                    </SampleSized>
+                    <PlainText className={cn(isSmallSample(r.reviewed) && "text-muted-foreground")}>{`${pct(r.followRatePct)} (${r.followed} of ${r.reviewed})`}</PlainText>
                   </TableCell>
                   <TableCell className="py-3 text-right">{r.followed ? <AmountText amount={r.ofFollowed.net} muted={muted} /> : "—"}</TableCell>
-                  <TableCell className="py-3 text-right text-muted-foreground">
+                  <TableCell className={cn("py-3 text-right", muted && "text-muted-foreground")}>
                     <PlainText>{r.ofFollowed.profitFactor === null ? "— no losses" : ratio(r.ofFollowed.profitFactor)}</PlainText>
                   </TableCell>
-                  <TableCell className="py-3 text-right text-muted-foreground">
+                  <TableCell className={cn("py-3 text-right", muted && "text-muted-foreground")}>
                     <PlainText>{r.followed ? pct(r.ofFollowed.winRatePct) : "—"}</PlainText>
                   </TableCell>
                 </TableRow>
@@ -261,7 +262,7 @@ function Rules({ slug }: { slug: ModelSlug }) {
               <TableRow key={f.fail.id}>
                 <TableCell>{f.fail.label}</TableCell>
                 <TableCell className="text-right tabular-nums">{`${f.flagged} of ${f.reviewed}`}</TableCell>
-                <TableCell className="text-right">{f.flagged ? <AmountText amount={f.ofFlagged.net} muted /> : "—"}</TableCell>
+                <TableCell className="text-right">{f.flagged ? <AmountText amount={f.ofFlagged.net} muted={isSmallSample(f.flagged)} /> : "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -276,12 +277,15 @@ function Taxonomy({ slug }: { slug: ModelSlug }) {
   return (
     <Card id="model-taxonomy" title="Tags">
       <p className="type-body text-muted-foreground">
-        The tag categories a {name} trade carries (playbook §8, audit_rubric §4). Hover or focus a tag for its playbook description.
+        The tag categories a {name} trade carries. Hover or focus a tag for its playbook description.
       </p>
       <dl className="flex flex-col">
         {taxonomyFor(slug).map((c) => (
           <div key={c.id} className="grid grid-cols-1 gap-2 border-t border-border py-3 md:grid-cols-[12rem_1fr]">
-            <dt className="type-body font-medium">{c.label}</dt>
+            <dt className="type-body font-medium">
+              {c.label}
+              {c.id === "session" || c.id === "executionWindow" ? <span className="type-label block font-normal text-muted-foreground">Derived from the open time</span> : null}
+            </dt>
             <dd>
               <ul className="flex flex-wrap gap-2">
                 {c.tags.map((t) => (
@@ -322,9 +326,9 @@ function Versions({ slug }: { slug: ModelSlug }) {
                 Version {v.version} <span className="type-label ml-1 text-muted-foreground">current</span>
               </TableCell>
               <TableCell>{dateLabel(v.publishedAt)}</TableCell>
-              <TableCell className="font-mono">{v.rubricVersion}</TableCell>
-              <TableCell className="font-mono">{v.taxonomyVersion}</TableCell>
-              <TableCell className="font-mono">{v.rulesVersion}</TableCell>
+              <TableCell className="tabular-nums">{v.rubricVersion}</TableCell>
+              <TableCell className="tabular-nums">{v.taxonomyVersion}</TableCell>
+              <TableCell className="tabular-nums">{v.rulesVersion}</TableCell>
               <TableCell className="text-right tabular-nums">{reviewsOn(v.id)}</TableCell>
             </TableRow>
           ))}
@@ -353,7 +357,7 @@ export function ModelDetail({ slug, tab }: { slug: ModelSlug; tab: ModelTab }) {
         </section>
       ) : tab === "missed" ? (
         <div className="card-surface">
-          <EmptyState title="No missed trades" description="Missed trades are a trade type; they arrive with the journal (Phase 4) and are left out of reports by default." />
+          <EmptyState title="No missed trades" description="Missed trades will appear here once you log them. They are left out of reports by default." />
         </div>
       ) : tab === "notes" ? (
         <Card id="model-notes" title="Notes">

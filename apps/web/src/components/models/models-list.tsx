@@ -3,7 +3,7 @@
 import { LayoutGrid, MoreVertical, Plus, Rows3 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { SampleSized } from "@/components/sample-size";
+import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -27,21 +27,30 @@ function Headlines() {
   const ties = modelHeadlineTies();
   if (!rows || !ties) return null;
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
       {HEADLINES.map(({ key, label }, i) => {
         const row = rows[i]!;
         const tie = ties[key] > 1 ? `${ties[key]} models tied` : null;
         const name = STRATEGIES.find((s) => s.id === row.slug)!.name;
         return (
-          <section key={key} aria-label={label} className="card-surface flex flex-col gap-2 p-5">
+          <section key={key} aria-label={label} className={cn("card-surface flex flex-col gap-2 p-5", i === 0 && "md:col-span-2")}>
             <p className="type-label text-muted-foreground">{label}</p>
             <p className="flex items-center gap-2 text-base font-semibold">
               <ModelIcon slug={row.slug} />
               {name}
               {tie ? <span className="type-label font-normal text-muted-foreground">· {tie}</span> : null}
             </p>
-            <SampleSized trades={row.trades}>
-              {key === "bestWinRate" ? <PlainText>{pct(row.winRatePct)}</PlainText> : key === "mostActive" ? <span className="sr-only">{plural(row.trades)}</span> : <AmountText amount={row.net} muted />}
+            <SampleSized trades={row.trades} className="flex-wrap gap-y-1">
+              {key === "bestWinRate" ? (
+                <PlainText className={cn("type-kpi", isSmallSample(row.trades) && "text-muted-foreground")}>{pct(row.winRatePct)}</PlainText>
+              ) : key === "mostActive" ? (
+                <span className="type-kpi tabular-nums">
+                  {row.trades}
+                  <span className="sr-only"> {plural(row.trades)}</span>
+                </span>
+              ) : (
+                <AmountText amount={row.net} muted={isSmallSample(row.trades)} className={i === 0 ? "type-kpi-hero" : "type-kpi"} />
+              )}
             </SampleSized>
           </section>
         );
@@ -50,15 +59,15 @@ function Headlines() {
   );
 }
 
-function RowMenu({ name }: { name: string }) {
+export function RowMenu({ name }: { name: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={`${name} actions`} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring">
         <MoreVertical aria-hidden strokeWidth={1.5} className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem disabled>Edit (Phase 3)</DropdownMenuItem>
-        <DropdownMenuItem disabled>Archive (Phase 3)</DropdownMenuItem>
+        <DropdownMenuItem disabled>Edit (coming soon)</DropdownMenuItem>
+        <DropdownMenuItem disabled>Archive (coming soon)</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -88,7 +97,7 @@ function ModelsTable() {
       <TableBody>
         {STRATEGIES.map((s) => {
           const st = modelStats(s.id);
-          const muted = st.trades < 10;
+          const muted = isSmallSample(st.trades);
           return (
             <TableRow key={s.id}>
               <TableCell>
@@ -97,8 +106,8 @@ function ModelsTable() {
                   {s.name}
                 </Link>
               </TableCell>
-              <TableCell className="text-right tabular-nums text-muted-foreground" title="Missed trades need the trade type (Phase 4)">
-                —
+              <TableCell className="text-right tabular-nums text-muted-foreground">
+                —<span className="sr-only">not tracked yet</span>
               </TableCell>
               <TableCell className="text-right">{st.losses ? <AmountText amount={st.avgLoss} muted={muted} /> : <span className="text-muted-foreground">— no losses</span>}</TableCell>
               <TableCell className="text-right">{st.wins ? <AmountText amount={st.avgWin} muted={muted} /> : <span className="text-muted-foreground">— no wins</span>}</TableCell>
@@ -131,6 +140,7 @@ function ModelsGrid() {
     <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {STRATEGIES.map((s) => {
         const st = modelStats(s.id);
+        const muted = isSmallSample(st.trades);
         return (
           <li key={s.id} className="card-surface flex flex-col gap-4 p-5">
             <Link href={`/lab/strategies/${s.id}`} className="inline-flex items-center gap-2 self-start rounded-sm text-base font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
@@ -139,19 +149,18 @@ function ModelsGrid() {
             </Link>
             <dl className="grid grid-cols-2 gap-3">
               <GridFigure label="Net result">
-                <AmountText amount={st.net} muted />
+                <AmountText amount={st.net} muted={muted} />
               </GridFigure>
               <GridFigure label="Win rate">
-                <PlainText className="text-muted-foreground">{pct(st.winRatePct)}</PlainText>
+                <PlainText className={cn(muted && "text-muted-foreground")}>{pct(st.winRatePct)}</PlainText>
               </GridFigure>
               <GridFigure label="Profit factor">
-                <PlainText className="text-muted-foreground">{st.profitFactor === null ? "— no losses" : ratio(st.profitFactor)}</PlainText>
+                <PlainText className={cn(muted && "text-muted-foreground")}>{st.profitFactor === null ? "— no losses" : ratio(st.profitFactor)}</PlainText>
               </GridFigure>
               <GridFigure label="Trades">
                 <PlainText>{String(st.trades)}</PlainText>
               </GridFigure>
             </dl>
-            <p className="type-label text-muted-foreground">Under 10 trades: figures are greyed.</p>
           </li>
         );
       })}
@@ -173,8 +182,9 @@ export function ModelsList({ view }: { view: "table" | "grid" }) {
   const [status, setStatus] = useState<"active" | "archived">("active");
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-end">
-        <Button disabled title="The model builder arrives in Phase 3">
+      <div className="flex items-center justify-end gap-3">
+        <span className="type-label text-muted-foreground">Model builder coming soon</span>
+        <Button variant="outline" disabled>
           <Plus aria-hidden strokeWidth={1.5} />
           Create model
         </Button>
@@ -206,7 +216,7 @@ export function ModelsList({ view }: { view: "table" | "grid" }) {
         ) : (
           <ModelsTable />
         )}
-        <p className="type-label text-muted-foreground">Each model has fewer than 10 trades this month, so its figures are greyed. Missed trades need the trade type (Phase 4).</p>
+        <p className="type-label text-muted-foreground">Figures under 10 trades are greyed. Missed trades: not tracked yet.</p>
       </section>
     </div>
   );

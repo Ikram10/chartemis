@@ -1,9 +1,9 @@
-import { Droplets, Layers, Layers2, type LucideIcon } from "lucide-react";
+import { Droplets, Layers, Zap, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ModelSlug } from "@/lab/models-data";
 
-/** One Lucide icon per model: liquidity sweeps for SLQ, stacked structure for the two SMC models. */
-const ICONS: Readonly<Record<ModelSlug, LucideIcon>> = { slq: Droplets, "traditional-smc": Layers, "smc-2-0": Layers2 };
+/** One Lucide icon per model: liquidity for SLQ, stacked structure for Traditional SMC, the M5 liquidation for SMC 2.0. */
+const ICONS: Readonly<Record<ModelSlug, LucideIcon>> = { slq: Droplets, "traditional-smc": Layers, "smc-2-0": Zap };
 
 export function ModelIcon({ slug, className }: { slug: ModelSlug; className?: string }) {
   const Icon = ICONS[slug];
