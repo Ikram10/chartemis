@@ -348,6 +348,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Every tag with its playbook description and Used count.",
   },
   {
+    path: "/lab/settings/tags/categories",
+    title: "Settings, tag categories",
+    description: "Each tag category with the models that carry it.",
+  },
+  {
     path: "/lab/settings/import-history",
     title: "Settings, import history",
     description: "The lab's two sample imports with Undo.",

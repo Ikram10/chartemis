@@ -3,8 +3,8 @@ import { SettingsShell } from "@/components/settings/settings-shell";
 
 export default function LabSettingsTags() {
   return (
-    <SettingsShell active="tags" title="Content" description="Your tag categories and tags." wide>
-      <TagsSettings />
+    <SettingsShell active="tags" title="Tags" description="Your tag categories and tags, with each playbook description." wide>
+      <TagsSettings tab="tags" />
     </SettingsShell>
   );
 }

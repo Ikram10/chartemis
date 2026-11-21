@@ -6,7 +6,7 @@
  * through core RULES and apply to every account.
  */
 
-import { RULES, TAXONOMY } from "@chartemis/core";
+import { DEFAULT_BREAKEVEN_R, RULES, TAXONOMY } from "@chartemis/core";
 import { FIXTURE_TRADES, STARTING_BALANCE } from "./fixtures";
 import { importedThrough18Nov, previewImport, sampleExport } from "./import-data";
 import { LAB_USER_ID } from "./notebook-data";
@@ -68,7 +68,7 @@ export const FTMO_ACCOUNT: AccountForm = {
   initialBalance: STARTING_BALANCE,
   startDate: "2026-11-02",
   status: "active",
-  breakevenR: 0.1,
+  breakevenR: DEFAULT_BREAKEVEN_R,
   rules: {
     dailyLoss: { mode: "pct", value: 5, base: "initial-balance", resetTime: "00:00", resetZone: "Europe/Prague" },
     maxLoss: { mode: "pct", value: 10, kind: "static" },
@@ -90,7 +90,7 @@ export const EMPTY_ACCOUNT: AccountForm = {
   initialBalance: 0,
   startDate: "",
   status: "active",
-  breakevenR: 0.1,
+  breakevenR: DEFAULT_BREAKEVEN_R,
   rules: {},
 };
 
@@ -119,11 +119,12 @@ export function validateAccount(form: AccountForm): FormIssue[] {
   if (!form.name.trim()) issues.push({ field: "name", level: "error", message: "Give the account a name." });
   if (!(form.initialBalance > 0)) issues.push({ field: "initialBalance", level: "error", message: "Initial balance must be more than 0." });
   if (!form.startDate) issues.push({ field: "startDate", level: "error", message: "Choose a start date." });
+  // Input sanity only, not a trading rule: a threshold above 1R would call a full-stop loss breakeven.
   if (!(form.breakevenR >= 0) || form.breakevenR > 1) issues.push({ field: "breakevenR", level: "error", message: "Breakeven threshold must be between 0 and 1R." });
   const r = form.rules;
   issues.push(...limitIssues("dailyLoss", "Daily loss", r.dailyLoss, form.initialBalance));
   issues.push(...limitIssues("maxLoss", "Max loss", r.maxLoss, form.initialBalance));
-  if (r.maxLoss?.kind === "trailing" && !r.maxLoss.trailingBase) issues.push({ field: "maxLoss", level: "error", message: "A trailing max loss needs what it trails: highest balance or highest equity." });
+  if (r.maxLoss?.kind === "trailing" && !r.maxLoss.trailingBase) issues.push({ field: "maxLossTrail", level: "error", message: "A trailing max loss needs what it trails: highest balance or highest equity." });
   issues.push(...limitIssues("profitTarget", "Profit target", r.profitTarget, form.initialBalance));
   issues.push(...limitIssues("weeklyTarget", "Weekly target", r.weeklyTarget, form.initialBalance));
   issues.push(...limitIssues("monthlyTarget", "Monthly target", r.monthlyTarget, form.initialBalance));
@@ -144,9 +145,12 @@ export const PERSONAL_RULES = [
   { label: "Combined open risk", value: `≤ ${RULES.risk.maxCombinedOpenRiskPct.value}%`, src: RULES.risk.maxCombinedOpenRiskPct.src },
   {
     label: "Drawdown rule",
-    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%`,
+    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered`,
     src: RULES.risk.drawdown.src,
   },
+  { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },
+  { label: "Stop", value: "Set with the order, never widened", src: RULES.risk.stopNeverWidened.src },
+  { label: "Minimum reward", value: `SLQ ${RULES.minR.value.slq}R · Traditional SMC ${RULES.minR.value.smc}R · SMC 2.0 ${RULES.minR.value["smc 2.0"]}R`, src: RULES.minR.src },
 ] as const;
 
 /* -------------------------------------------------------------- rules and fees -------------------------------------------------------------- */
@@ -169,7 +173,14 @@ export const COMMISSION_RULES: readonly CommissionRule[] = [
   { id: "ftmo-all", userId: LAB_USER_ID, accountId: FTMO_ACCOUNT.id, symbol: null, mode: "per-lot", commission: 5, fee: 0 },
 ];
 
-export const commissionFor = (rule: CommissionRule, lots: number) => Math.round((rule.mode === "per-lot" ? rule.commission * lots : rule.commission) * 100) / 100 + rule.fee;
+/**
+ * A trade's commission and fee under a rule. Per lot: × lots (round turn). Per execution: × the
+ * number of fills. The fee is charged the same way as the commission.
+ */
+export const commissionFor = (rule: CommissionRule, lots: number, executions = 2) => {
+  const units = rule.mode === "per-lot" ? lots : executions;
+  return Math.round((rule.commission + rule.fee) * units * 100) / 100;
+};
 
 export interface CommissionDraft {
   readonly accountId: string;
@@ -208,7 +219,8 @@ export const TAG_ROWS: readonly TagRow[] = TAXONOMY.flatMap((c) =>
     category: c.id,
     categoryLabel: c.label,
     value: t.value,
-    description: t.description ?? c.description ?? null,
+    // The tag's own description; a category-wide note (Execution Window's DST note) is shown once, on the category.
+    description: t.description ?? null,
     used: TRADE_PAGES.filter((p) => p.tags.some((x) => x.category === c.id && x.value === t.value)).length,
     derived: DERIVED.has(c.id),
   })),
@@ -239,10 +251,15 @@ export interface ImportRow {
 export function importHistory(): ImportRow[] {
   const first = previewImport(sampleExport(), new Set());
   const later = previewImport(sampleExport(), importedThrough18Nov());
-  const days = (n: number) => FIXTURE_TRADES[n]!.day;
-  const covers = `${days(0)} – ${days(FIXTURE_TRADES.length - 1)}`;
+  // Each batch covers the trades it added (the earliest and latest UK open dates of its new positions).
+  const coversOf = (trades: readonly { openUk: string }[]) => {
+    const dates = trades.map((t) => t.openUk.slice(0, 10)).sort();
+    const label = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    if (!dates.length) return "—";
+    return dates[0] === dates.at(-1) ? label(dates[0]!) : `${label(dates[0]!)} – ${label(dates.at(-1)!)}`;
+  };
   return [
-    { id: "later", userId: LAB_USER_ID, file: "cTrader history (19 Nov)", accountId: FTMO_ACCOUNT.id, covers, added: later.fresh.length, skipped: later.duplicates.length, needsStop: later.needsStop.length, status: "Sample" },
-    { id: "first", userId: LAB_USER_ID, file: "cTrader history (first import)", accountId: FTMO_ACCOUNT.id, covers, added: first.fresh.length, skipped: first.duplicates.length, needsStop: first.needsStop.length, status: "Sample" },
+    { id: "later", userId: LAB_USER_ID, file: "cTrader history (19 Nov)", accountId: FTMO_ACCOUNT.id, covers: coversOf(later.fresh), added: later.fresh.length, skipped: later.duplicates.length, needsStop: later.needsStop.length, status: "Sample" },
+    { id: "first", userId: LAB_USER_ID, file: "cTrader history (first import)", accountId: FTMO_ACCOUNT.id, covers: coversOf(first.fresh), added: first.fresh.length, skipped: first.duplicates.length, needsStop: first.needsStop.length, status: "Sample" },
   ];
 }

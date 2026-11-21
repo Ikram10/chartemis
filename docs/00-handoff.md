@@ -330,10 +330,20 @@
 - **FTMO limits** in the lab: FTMO's published 100k Challenge figures (daily loss 5%, max loss 10%, profit target 10%, at least 4 trading days), each labelled "FTMO's terms" — account data, never playbook rules. Your own risk rules (risk_management) are shown apart, for all accounts.
 - **Settings navigation:** as TradeZella — a Settings menu replaces the main sidebar, with a back link; content in a centred column. Profile, Notifications, Notebook and Connections are listed but disabled.
 
+## Done on 21 Nov (1C-xi, branch `phase-1c-xi-settings`)
+- **Shell:** a Settings menu replaces the main sidebar (Back to app; Profile, Notifications, Notebook, Connections marked "Soon"); centred column; the view-mode switch sits in the Settings header so privacy works there; the avatar menu opens Settings.
+- **Accounts (any prop firm):** list with each account's firm rules in its row and the source; `/accounts/add` and `/accounts/ftmo-100k`: the account form with optional firm rules (daily loss with "percent of" and reset time, max loss static or trailing, profit / weekly / monthly targets, min trading days, payout dates); checks in ochre, focus moves to the first problem; balances masked in privacy. "Your rules (all accounts)" from risk_management, read only, with sources (drawdown rule in full, limit orders, stop never widened, minimum reward).
+- **Trading:** Markets (forex only) and the per-account breakeven threshold (±0.1R); the account form links here.
+- **Rules & Fees:** TP/SL info strip and empty state; commissions table ($5 per lot round turn) and the Add rule dialog (per lot or per execution).
+- **Tags:** Categories and Tags tabs; descriptions, derived marks, Used counts, search with a live count.
+- **Import history:** the two lab sample imports, each with its own date range; only the newest can be undone, after a confirm.
+- **Data:** `apps/web/src/lab/settings-data.ts` (tests: FTMO account valid with its source, balance = Derived end balance, breakeven ±0.1R both signs, form checks, commission reproduces every fixture cost, Used counts, import samples).
+- **Reviews:** rules-auditor and ui-reviewer findings fixed. Not done: disabled primary buttons still show a faint gold; Back to app always opens the Dashboard; no import date column (the samples have no import time).
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings on `phase-1c-xi-settings`; then empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings built on `phase-1c-xi-settings`, PR #14 (awaiting review); then empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -372,6 +382,10 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
+| 67 | FTMO's daily loss resets at 00:00 Europe/Prague in the lab (FTMO's terms, not in the 21 Nov decision). Confirm, or leave the reset unset. | Phase 2 |
+| 68 | Daily loss needs two parts: what it is a % **of** (initial balance) and where it is measured **from** (balance or equity at day start). The form has only the first. Add the second before the Phase 2 limit maths? | Phase 2 |
+| 69 | Tag Used counts include the 12 Oct trade, which is outside the FTMO account (starts 2 Nov). Count only the account's trades? | 1C |
+| 70 | The breakeven threshold accepts 0–1R (a full-stop loss can never be breakeven). Any other bound? | Phase 2 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

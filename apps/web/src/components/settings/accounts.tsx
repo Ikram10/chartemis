@@ -1,14 +1,15 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { MASK } from "@/lib/view-mode";
 import {
   ACCOUNT_TYPES,
   ACCOUNTS,
@@ -20,13 +21,21 @@ import {
   type FormIssue,
   type LimitMode,
 } from "@/lab/settings-data";
-import { Field, invalidClass, Money, Pick, Section } from "./form-parts";
+import { Field, invalidClass, LAB_NOTE, Money, MoneyInput, Pick, Section, usePrivacy } from "./form-parts";
 
 const dateLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-function limitText(l: { mode: LimitMode; value: number } | undefined) {
-  if (!l) return "Not set";
-  return l.mode === "pct" ? `${l.value}%` : `$${l.value.toLocaleString("en-US")}`;
+/** A firm limit as text; a $ limit is money, so it is masked in privacy. */
+function LimitText({ limit, suffix = "" }: { limit: { mode: LimitMode; value: number } | undefined; suffix?: string }) {
+  const hidden = usePrivacy();
+  if (!limit) return <span className="text-muted-foreground">Not set</span>;
+  const text = limit.mode === "pct" ? `${limit.value}%` : hidden ? MASK : `$${limit.value.toLocaleString("en-US")}`;
+  return (
+    <span className="tabular-nums">
+      {text}
+      {suffix}
+    </span>
+  );
 }
 
 /** Your own rules from risk_management: shown apart from any firm's rules, for every account. */
@@ -36,13 +45,16 @@ export function PersonalRules() {
       <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
         {PERSONAL_RULES.map((r) => (
           <div key={r.label} className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
-            <dt className="type-body text-muted-foreground">{r.label}</dt>
-            <dd>
+            <dt className="type-body flex items-center gap-1 text-muted-foreground">
+              {r.label}
               <Tooltip>
-                <TooltipTrigger className="rounded-sm font-medium tabular-nums underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">{r.value}</TooltipTrigger>
+                <TooltipTrigger aria-label={`Source of ${r.label}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+                </TooltipTrigger>
                 <TooltipContent>Source: {r.src}</TooltipContent>
               </Tooltip>
-            </dd>
+            </dt>
+            <dd className="type-body text-right tabular-nums">{r.value}</dd>
           </div>
         ))}
       </dl>
@@ -50,7 +62,7 @@ export function PersonalRules() {
   );
 }
 
-/** Accounts list (design-direction §2.11): any prop firm, added by you. */
+/** Accounts list (design-direction §2.11): any prop firm, added by you; each row carries its own firm's rules. */
 export function AccountsList() {
   return (
     <>
@@ -69,9 +81,8 @@ export function AccountsList() {
           <caption className="sr-only">Your accounts</caption>
           <TableHeader>
             <TableRow>
-              <TableHead>Account</TableHead>
+              <TableHead>Account and firm rules</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>Firm</TableHead>
               <TableHead className="text-right">Initial</TableHead>
               <TableHead className="text-right">Balance</TableHead>
               <TableHead>Status</TableHead>
@@ -79,49 +90,40 @@ export function AccountsList() {
           </TableHeader>
           <TableBody>
             {ACCOUNTS.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell>
+              <TableRow key={a.id} className="align-top">
+                <TableCell className="py-3 whitespace-normal">
                   <Link href={`/lab/settings/accounts/${a.id}`} className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                     {a.name}
                   </Link>
                   <p className="type-label text-muted-foreground">
-                    {a.currency} · since {dateLabel(a.startDate)}
+                    {a.firm || "Personal"} · {a.currency} · since {dateLabel(a.startDate)}
                   </p>
+                  <p className="type-label mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                    <span>
+                      Daily loss <LimitText limit={a.rules.dailyLoss} />
+                    </span>
+                    <span>
+                      Max loss <LimitText limit={a.rules.maxLoss} suffix={a.rules.maxLoss ? ` ${a.rules.maxLoss.kind}` : ""} />
+                    </span>
+                    <span>
+                      Target <LimitText limit={a.rules.profitTarget} />
+                    </span>
+                    <span>Min days {a.rules.minTradingDays ?? "not set"}</span>
+                  </p>
+                  {a.rules.source ? <p className="type-label mt-1 text-muted-foreground">Firm rules from {a.rules.source}: the firm&apos;s limits, not your playbook rules.</p> : null}
                 </TableCell>
-                <TableCell>{a.type}</TableCell>
-                <TableCell>{a.firm || "—"}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="py-3">{a.type}</TableCell>
+                <TableCell className="py-3 text-right">
                   <Money usd={a.initialBalance} />
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="py-3 text-right">
                   <Money usd={currentBalance(a)} />
                 </TableCell>
-                <TableCell className="capitalize">{a.status}</TableCell>
+                <TableCell className="py-3 capitalize">{a.status}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        {ACCOUNTS.map((a) => (
-          <dl key={a.id} aria-label={`${a.name} firm rules`} className="type-label grid grid-cols-2 gap-2 text-muted-foreground sm:grid-cols-4">
-              <div>
-                <dt>Daily loss</dt>
-                <dd className="text-foreground tabular-nums">{limitText(a.rules.dailyLoss)}</dd>
-              </div>
-              <div>
-                <dt>Max loss</dt>
-                <dd className="text-foreground tabular-nums">{a.rules.maxLoss ? `${limitText(a.rules.maxLoss)} ${a.rules.maxLoss.kind}` : "Not set"}</dd>
-              </div>
-              <div>
-                <dt>Profit target</dt>
-                <dd className="text-foreground tabular-nums">{limitText(a.rules.profitTarget)}</dd>
-              </div>
-              <div>
-                <dt>Min trading days</dt>
-                <dd className="text-foreground tabular-nums">{a.rules.minTradingDays ?? "Not set"}</dd>
-              </div>
-          </dl>
-        ))}
-        <p className="type-label text-muted-foreground">FTMO 100k figures: {ACCOUNTS[0]!.rules.source}. They are the firm&apos;s limits, not your playbook rules.</p>
       </Section>
       <PersonalRules />
     </>
@@ -132,8 +134,8 @@ export function AccountsList() {
 
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 const MODES = [
-  { value: "pct", label: "% of balance" },
-  { value: "usd", label: "$ amount" },
+  { value: "pct", label: "Percent" },
+  { value: "usd", label: "Amount ($)" },
 ] as const;
 
 type LimitKey = "dailyLoss" | "maxLoss" | "profitTarget" | "weeklyTarget" | "monthlyTarget";
@@ -166,20 +168,24 @@ function LimitRow({
       </div>
       {limit ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field id={`${id}-mode`} label="Measured as">
+          <Field id={`${id}-mode`} label="Measured in">
             <Pick id={`${id}-mode`} value={limit.mode} options={MODES} onChange={(mode) => onChange({ ...limit, mode })} />
           </Field>
-          <Field id={`${id}-value`} label={limit.mode === "pct" ? "Value (%)" : "Value ($)"} issue={issue}>
-            <Input
-              id={`${id}-value`}
-              inputMode="decimal"
-              defaultValue={Number.isNaN(limit.value) ? "" : String(limit.value)}
-              onChange={(e) => onChange({ ...limit, value: num(e.target.value) })}
-              aria-invalid={issue?.level === "error" || undefined}
-              aria-describedby={issue ? `${id}-value-issue` : undefined}
-              className={cn("h-9 tabular-nums", invalidClass)}
-            />
-          </Field>
+          {limit.mode === "usd" ? (
+            <Field id={`${id}-value`} label="Amount" issue={issue}>
+              <MoneyInput id={`${id}-value`} value={limit.value} onChange={(value) => onChange({ ...limit, value })} />
+            </Field>
+          ) : (
+            <Field id={`${id}-value`} label="Percent" issue={issue}>
+              <Input
+                id={`${id}-value`}
+                inputMode="decimal"
+                defaultValue={Number.isNaN(limit.value) ? "" : String(limit.value)}
+                onChange={(e) => onChange({ ...limit, value: num(e.target.value) })}
+                className={cn("h-9 tabular-nums", invalidClass)}
+              />
+            </Field>
+          )}
           {children}
         </div>
       ) : null}
@@ -189,12 +195,13 @@ function LimitRow({
 
 /**
  * Add or edit an account with its firm's rules (Ikram, 21 Nov 2026: any prop firm). The rules are
- * the account's own data, shaped like `account_rules`; each one is optional. Saving arrives with
- * accounts (Phase 2): "Check and save" shows what would be saved or what to fix.
+ * the account's own data, shaped like `account_rules`; each one is optional. Nothing saves in the
+ * lab: "Check and save" shows what would be saved or what to fix, and moves focus to the first problem.
  */
 export function AccountFormView({ initial }: { initial: Account }) {
   const [form, setForm] = useState<Account>(initial);
   const [checked, setChecked] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const issues = validateAccount(form);
   const issueFor = (field: string) => (checked ? issues.find((i) => i.field === field) : undefined);
   const set = (patch: Partial<Account>) => setForm((f) => ({ ...f, ...patch }));
@@ -216,22 +223,25 @@ export function AccountFormView({ initial }: { initial: Account }) {
 
   return (
     <form
+      ref={formRef}
       className="flex flex-col gap-6"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         setChecked(true);
+        // After the issues render, take keyboard and screen-reader users to the first one.
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
       }}
     >
       <Section id="account-details" title="Account" description="Any prop firm, broker or personal account.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field id="acc-name" label="Name" issue={issueFor("name")}>
-            <Input id="acc-name" defaultValue={form.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={!!issueFor("name") || undefined} className={cn("h-9", invalidClass)} />
+            <Input id="acc-name" defaultValue={form.name} onChange={(e) => set({ name: e.target.value })} className={cn("h-9", invalidClass)} />
           </Field>
           <Field id="acc-firm" label="Firm" hint="Leave empty for a personal account.">
             <Input id="acc-firm" defaultValue={form.firm} onChange={(e) => set({ firm: e.target.value })} className="h-9" />
           </Field>
-          <Field id="acc-type" label="Type" hint="Add your own types in Phase 2.">
+          <Field id="acc-type" label="Type">
             <Pick id="acc-type" value={form.type as (typeof ACCOUNT_TYPES)[number]} options={ACCOUNT_TYPES.map((t) => ({ value: t, label: t }))} onChange={(type) => set({ type })} />
           </Field>
           <Field id="acc-stage" label="Stage" hint="For example Challenge, Verification, Funded.">
@@ -241,21 +251,18 @@ export function AccountFormView({ initial }: { initial: Account }) {
             <Pick id="acc-currency" value={form.currency} options={(["USD", "GBP", "EUR"] as const).map((c) => ({ value: c, label: c }))} onChange={(currency) => set({ currency })} />
           </Field>
           <Field id="acc-balance" label="Initial balance" issue={issueFor("initialBalance")}>
-            <Input
-              id="acc-balance"
-              inputMode="decimal"
-              defaultValue={form.initialBalance ? String(form.initialBalance) : ""}
-              onChange={(e) => set({ initialBalance: num(e.target.value) })}
-              aria-invalid={!!issueFor("initialBalance") || undefined}
-              className={cn("h-9 tabular-nums", invalidClass)}
-            />
+            <MoneyInput id="acc-balance" value={form.initialBalance} onChange={(initialBalance) => set({ initialBalance })} />
           </Field>
           <Field id="acc-start" label="Start date" issue={issueFor("startDate")}>
-            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} aria-invalid={!!issueFor("startDate") || undefined} className={cn("h-9", invalidClass)} />
+            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className={cn("h-9", invalidClass)} />
           </Field>
-          <Field id="acc-be" label="Breakeven threshold (±R)" issue={issueFor("breakevenR")} hint="A trade within this many R of zero is breakeven.">
-            <Input id="acc-be" inputMode="decimal" defaultValue={String(form.breakevenR)} onChange={(e) => set({ breakevenR: num(e.target.value) })} className={cn("h-9 tabular-nums", invalidClass)} />
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="type-label text-muted-foreground">Breakeven threshold</span>
+            <p className="type-body flex h-9 items-center tabular-nums">±{form.breakevenR}R</p>
+            <Link href="/lab/settings/trading" className="type-label self-start rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              Change in Trading
+            </Link>
+          </div>
         </div>
       </Section>
 
@@ -263,18 +270,20 @@ export function AccountFormView({ initial }: { initial: Account }) {
         <LimitRow id="daily" label="Daily loss" limit={r.dailyLoss} issue={issueFor("dailyLoss")} onToggle={(on) => toggleLimit("dailyLoss", on)} onChange={(l) => r.dailyLoss && setRule("dailyLoss", { ...r.dailyLoss, ...l })}>
           {r.dailyLoss ? (
             <>
-              <Field id="daily-base" label="% of">
-                <Pick
-                  id="daily-base"
-                  value={r.dailyLoss.base}
-                  options={[
-                    { value: "initial-balance", label: "Initial balance" },
-                    { value: "day-start-balance", label: "Balance at day start" },
-                    { value: "day-start-equity", label: "Equity at day start" },
-                  ]}
-                  onChange={(base) => setRule("dailyLoss", { ...r.dailyLoss!, base })}
-                />
-              </Field>
+              {r.dailyLoss.mode === "pct" ? (
+                <Field id="daily-base" label="Percent of">
+                  <Pick
+                    id="daily-base"
+                    value={r.dailyLoss.base}
+                    options={[
+                      { value: "initial-balance", label: "Initial balance" },
+                      { value: "day-start-balance", label: "Balance at day start" },
+                      { value: "day-start-equity", label: "Equity at day start" },
+                    ]}
+                    onChange={(base) => setRule("dailyLoss", { ...r.dailyLoss!, base })}
+                  />
+                </Field>
+              ) : null}
               <Field id="daily-reset" label="Resets at" hint={`Time zone: ${r.dailyLoss.resetZone}`}>
                 <Input id="daily-reset" type="time" defaultValue={r.dailyLoss.resetTime} onChange={(e) => setRule("dailyLoss", { ...r.dailyLoss!, resetTime: e.target.value })} className="h-9 tabular-nums" />
               </Field>
@@ -296,7 +305,7 @@ export function AccountFormView({ initial }: { initial: Account }) {
                 />
               </Field>
               {r.maxLoss.kind === "trailing" ? (
-                <Field id="max-trail" label="Trails">
+                <Field id="max-trail" label="Trails" issue={issueFor("maxLossTrail")}>
                   <Pick
                     id="max-trail"
                     value={r.maxLoss.trailingBase ?? ""}
@@ -305,7 +314,6 @@ export function AccountFormView({ initial }: { initial: Account }) {
                       { value: "highest-equity", label: "Highest equity" },
                     ]}
                     onChange={(trailingBase) => setRule("maxLoss", { ...r.maxLoss!, trailingBase })}
-                    invalid={!!issueFor("maxLoss") && !r.maxLoss.trailingBase}
                   />
                 </Field>
               ) : null}
@@ -332,11 +340,9 @@ export function AccountFormView({ initial }: { initial: Account }) {
       </Section>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {checked ? (
-          <p role="status" className={cn("type-label", errors.length ? "text-ochre" : "text-muted-foreground")}>
-            {errors.length ? `${errors.length} ${errors.length === 1 ? "field needs" : "fields need"} a look.` : "Everything checks out. Saving arrives with accounts (Phase 2)."}
-          </p>
-        ) : null}
+        <p role="status" className={cn("type-label", checked && errors.length ? "text-ochre" : "text-muted-foreground")}>
+          {!checked ? LAB_NOTE : errors.length ? `${errors.length} ${errors.length === 1 ? "field needs" : "fields need"} a look.` : `Everything checks out. ${LAB_NOTE}`}
+        </p>
         <Link href="/lab/settings/accounts" className={buttonVariants({ variant: "outline" })}>
           Cancel
         </Link>

@@ -27,6 +27,8 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
     expect(isBreakeven(0.1)).toBe(true);
     expect(isBreakeven(0.1, FTMO_ACCOUNT.breakevenR)).toBe(true);
     expect(isBreakeven(0.11, FTMO_ACCOUNT.breakevenR)).toBe(false);
+    expect(isBreakeven(-0.1, FTMO_ACCOUNT.breakevenR)).toBe(true);
+    expect(isBreakeven(-0.11, FTMO_ACCOUNT.breakevenR)).toBe(false);
   });
 
   it("an empty Add account form asks for name, balance and start date", () => {
@@ -37,13 +39,15 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
     const base = { ...FTMO_ACCOUNT };
     expect(validateAccount({ ...base, rules: { dailyLoss: { mode: "pct", value: 0, base: "initial-balance", resetTime: "00:00", resetZone: "Europe/London" } } })[0]!.level).toBe("error");
     expect(validateAccount({ ...base, rules: { profitTarget: { mode: "pct", value: 120 } } })[0]!.level).toBe("error");
-    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing" } } })[0]!.field).toBe("maxLoss");
+    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing" } } })[0]!.field).toBe("maxLossTrail");
     expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing", trailingBase: "highest-balance" } } })).toEqual([]);
     expect(validateAccount({ ...base, rules: { maxLoss: { mode: "usd", value: 200_000, kind: "static" } } })[0]!.level).toBe("warning");
   });
 
   it("the $5-per-lot rule reproduces every fixture trade's commission", () => {
     for (const t of FIXTURE_TRADES) expect(commissionFor(COMMISSION_RULES[0]!, t.lots), t.day).toBe(t.commission);
+    const perFill = { ...COMMISSION_RULES[0]!, mode: "per-execution" as const, commission: 3, fee: 0.5 };
+    expect(commissionFor(perFill, 10, 3)).toBe(10.5);
     expect(validateCommission({ accountId: "", symbol: null, mode: "", commission: null, fee: null }).map((i) => i.field)).toEqual(["account", "mode", "commission", "fee"]);
   });
 

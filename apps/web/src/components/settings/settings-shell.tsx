@@ -55,7 +55,7 @@ function MenuItem({ item, active, collapsed }: { item: Item; active: boolean; co
       {body}
     </Link>
   ) : (
-    <span role="link" aria-disabled="true" tabIndex={0} className={classes}>
+    <span aria-disabled="true" className={classes}>
       {body}
     </span>
   );
