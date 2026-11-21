@@ -116,11 +116,6 @@ export function monthStatsIn(mode: ViewMode) {
   return { net: netIn(mode), days: dailyIn(mode).length };
 }
 
-/**
- * Progress heat map from Monday 31 Aug to today (three months, as wide as the card allows), like
- * TradeZella's multi-month view. The account
- * starts on 2 Nov, so the earlier weeks are empty; November shows the journaled days.
- */
 /** The Progress Tracker heat map: day scores (rules met ÷ decided), the same as the Progress Tracker page. */
 export function progressHeatMap(): HeatMapCell[] {
   return progressScoreHeatMap();

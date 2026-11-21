@@ -183,7 +183,7 @@ export function DashboardWidgets() {
             </Button>
           }
         >
-          <HeatMap cells={progressHeatMap()} />
+          <HeatMap cells={progressHeatMap()} weekdaysOnly />
           <TodayScore />
           <div className="mt-auto flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1">

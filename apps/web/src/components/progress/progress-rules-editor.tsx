@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PROGRESS_RULES, STAGES } from "@/lab/progress-data";
 
-const FORMAT: Record<string, string> = { time: "Time", percent: "Percent", risk: "Planned risk" };
+const FORMAT: Record<string, string> = { "journal-by": "Time", "playbook-match": "% of trades", "stop-loss-match": "% of trades", "max-loss-trade": "Planned risk", "max-loss-day": "% of balance" };
 
 /** The rules editor, look only: group, format, condition and on/off per rule. Saving arrives with the journal (Phase 4). */
 export function ProgressRulesEditor() {
@@ -42,7 +42,7 @@ export function ProgressRulesEditor() {
             <TableRow key={r.id}>
               <TableCell className="font-medium">{r.title}</TableCell>
               <TableCell>{STAGES.find((s) => s.id === r.stage)!.label}</TableCell>
-              <TableCell>{FORMAT[r.format]}</TableCell>
+              <TableCell>{FORMAT[r.id]}</TableCell>
               <TableCell>{r.condition}</TableCell>
               <TableCell className="text-right">
                 <Switch defaultChecked={r.enabled} aria-label={`${r.title} on`} />

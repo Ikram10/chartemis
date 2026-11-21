@@ -21,6 +21,7 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(tradeWithinMaxLoss({ net: -1050.01, risk: 1000, commission: 50, swap: 0 })).toBe(false);
     expect(tradeWithinMaxLoss({ net: -10, risk: null, commission: 5, swap: 0 })).toBe(false);
     expect(maxLossPerTrade([])).toBe("not-applicable");
+    expect(() => tradeWithinMaxLoss({ net: -10, risk: 100, commission: -5, swap: 0 })).toThrow(RangeError);
   });
 
   it("max loss per day: −2.00% passes, −2.01% fails, open until the day closes", () => {
@@ -28,6 +29,7 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(maxLossPerDay(-2.01, true)).toBe("missed");
     expect(maxLossPerDay(-3, false)).toBe("open");
     expect(maxLossPerDay(null, true)).toBe("not-applicable");
+    expect(maxLossPerDay(null, false)).toBe("open");
   });
 
   it("scores decided rules only; perfect needs every decided rule met", () => {

@@ -5,13 +5,14 @@ import { CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Pencil } from "
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ScoreBar } from "@/components/charts/score-radar";
-import { HeatMap } from "@/components/heat-map";
+import { EmptyCell, HeatMap } from "@/components/heat-map";
 import { isSmallSample } from "@/components/sample-size";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { PROGRESS_RULES, progressScoreHeatMap, progressSummary, ruleSummaries, STAGES, today } from "@/lab/progress-data";
+import { MASK, useViewMode } from "@/lib/view-mode";
+import { PROGRESS_RULES, progressScoreHeatMap, progressSummary, ruleSummaries, STAGES, today, type ProgressCheckRow, type RuleSummary } from "@/lab/progress-data";
 
 /** Each outcome has an icon and a word; colour is never the only cue. A missed habit is a warning (ochre); crimson stays for rule breaks, laurel and terracotta for trade results. */
 const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
@@ -47,6 +48,37 @@ function Card({ id, title, children, className, aside }: { id: string; title: st
   );
 }
 
+/** "3 met of 4 decided · 1 open": the counts behind today's score, so a still-open rule is never read as missed. */
+function todayNote(met: number, decided: number, open: number, total: number) {
+  const parts = [`${met} met of ${decided} decided`];
+  if (open) parts.push(`${open} open until the day ends`);
+  const other = total - decided - open;
+  if (other) parts.push(`${other} not scored`);
+  return parts.join(" · ");
+}
+
+const signedPct = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`;
+
+/** A % of balance: masked in privacy (Q49), terracotta when it is a loss. */
+function PctOfBalance({ pct: value, suffix }: { pct: number; suffix: string }) {
+  const hidden = useViewMode((s) => s.mode) === "privacy";
+  return (
+    <span className="type-label text-muted-foreground tabular-nums">
+      <span className={cn(!hidden && value < 0 && "text-terracotta")}>{hidden ? MASK : signedPct(value)}</span> {suffix}
+    </span>
+  );
+}
+
+function CheckValue({ check }: { check: ProgressCheckRow }) {
+  if (check.pctOfBalance !== undefined) return <PctOfBalance pct={check.pctOfBalance} suffix="worst dip of the day's start" />;
+  return check.value ? <span className="type-label text-muted-foreground tabular-nums">{check.value}</span> : null;
+}
+
+function Average({ average }: { average: RuleSummary["average"] }) {
+  if (average.kind === "pct-of-balance") return <PctOfBalance pct={average.pct} suffix={average.suffix} />;
+  return <span className="type-label text-muted-foreground tabular-nums">{average.text}</span>;
+}
+
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
@@ -59,10 +91,10 @@ export function ProgressTracker() {
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.6fr)]">
         <div className="flex flex-col gap-6">
-          <Card id="progress-streak" title="Current streak">
-            {/* The streak numeral is a mythos moment (design-direction §6): Cinzel. Laurels only at 20 / 50 / 100. */}
+          <Card id="progress-streak" title="Perfect-day streak">
+            {/* The page's one hero. In Inter: the Cinzel streak of design-direction §6 is the journaling streak (master-plan §1). */}
             <p className="flex items-baseline gap-2">
-              <span className="type-streak tabular-nums">{summary.streak.current}</span>
+              <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
               <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "perfect day" : "perfect days"}</span>
             </p>
             <dl className="type-label grid grid-cols-2 gap-2 text-muted-foreground">
@@ -78,16 +110,16 @@ export function ProgressTracker() {
             <p className="type-label text-muted-foreground">A perfect day meets every rule decided that day. Days with nothing to score are skipped.</p>
           </Card>
           <Card id="progress-period" title="Period score · Nov 2026">
-            <p className="type-kpi tabular-nums">{pct(summary.periodScore)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
             <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>
           </Card>
           <Card id="progress-today" title="Today's progress">
-            <p className="type-kpi tabular-nums">
-              {t.score.met}/{t.checks.length}
+            <p className="text-2xl font-semibold tabular-nums">
+              {t.score.met}/{t.score.decided}
             </p>
-            <ScoreBar value={Math.round((t.score.met / t.checks.length) * 100)} label="Today's progress" ticks={false} />
-            <p className="type-label text-muted-foreground">{t.score.open ? `${t.score.open} open until the day ends` : "All rules decided"}</p>
+            <ScoreBar value={t.score.score === null ? null : Math.round(t.score.score * 100)} label="Today's progress" ticks={false} />
+            <p className="type-label text-muted-foreground">{todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}</p>
           </Card>
         </div>
 
@@ -106,7 +138,7 @@ export function ProgressTracker() {
                           <li key={rule.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                             <span className="flex flex-col">
                               <span className="type-body">{rule.title}</span>
-                              {check.value ? <span className="type-label text-muted-foreground tabular-nums">{check.value}</span> : null}
+                              <CheckValue check={check} />
                             </span>
                             <Outcome outcome={check.outcome} />
                           </li>
@@ -122,13 +154,13 @@ export function ProgressTracker() {
           </div>
         </Card>
 
-        <Card id="progress-heatmap" title="Progress tracker" aside={<span className="type-label text-muted-foreground">Day score: rules met ÷ rules decided</span>}>
+        <Card id="progress-heatmap" title="Progress tracker" className="self-start" aside={<span className="type-label text-muted-foreground">Day score: rules met ÷ rules decided</span>}>
           <div className="overflow-x-auto">
-            <HeatMap cells={progressScoreHeatMap()} />
+            <HeatMap cells={progressScoreHeatMap()} weekdaysOnly size="lg" />
           </div>
           <p className="type-label flex items-center gap-1.5 text-muted-foreground">
-            <span aria-hidden className="size-3 rounded-[3px] border border-dashed border-border" />
-            Nothing to score (weekend, or no trade and no recorded plan)
+            <EmptyCell className="size-3" />
+            Nothing to score (before the account start, or no trade and no recorded plan)
           </p>
         </Card>
       </div>
@@ -151,6 +183,7 @@ export function ProgressTracker() {
               <TableHead>Group</TableHead>
               <TableHead>Condition</TableHead>
               <TableHead>Today</TableHead>
+              <TableHead>Average</TableHead>
               <TableHead className="text-right">Rule streak</TableHead>
               <TableHead className="text-right">Follow rate</TableHead>
             </TableRow>
@@ -172,6 +205,9 @@ export function ProgressTracker() {
                   </TableCell>
                   <TableCell>
                     <Outcome outcome={r.today.outcome} />
+                  </TableCell>
+                  <TableCell>
+                    <Average average={r.average} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{days(r.streak)}</TableCell>
                   <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>

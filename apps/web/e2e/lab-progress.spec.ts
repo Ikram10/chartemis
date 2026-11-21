@@ -27,7 +27,8 @@ for (const theme of THEMES) {
 test("today shows 3 of 5 with one open; Reflect has no rule", async ({ page }) => {
   await open(page, "/lab/progress");
   const todayCard = page.locator("section[aria-labelledby=progress-today]");
-  await expect(todayCard).toContainText("3/5");
+  await expect(todayCard).toContainText("3/4");
+  await expect(todayCard).toContainText("3 met of 4 decided");
   await expect(todayCard).toContainText("1 open");
   const checklist = page.locator("section[aria-labelledby=progress-checklist]");
   await expect(checklist).toContainText("No Reflect rules.");

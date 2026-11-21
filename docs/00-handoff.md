@@ -307,10 +307,17 @@
 - **Max loss per trade:** passes when the loss is no bigger than the trade's planned risk plus its own commission and swap. A full stop passes; a widened stop or slippage fails.
 - **Scoring:** day score = rules met ÷ rules decided. Trade rules are not applicable on a no-trade day. Perfect day = every decided rule met. Streak = consecutive Mon–Fri perfect days, skipping days with nothing decided. Follow rate = met ÷ decided.
 
+## Done on 21 Nov (1C-x, branch `phase-1c-x-progress`)
+- **Core:** `packages/core/src/progress/` — the five rule evaluators, `scoreDay`, `streaks`, `followRate`; boundary tests (risk + costs exactly, −2.00% / −2.01%, open day, negative costs rejected).
+- **Lab:** `/lab/progress` (perfect-day streak as the hero, best streak and perfect days, period score, today 3/4 with "1 open", today's rules by Prepare / Trade / Reflect, Mon–Fri day-score heat map with dashed "nothing to score" cells, current rules with Average, rule streak and follow rate) and `/lab/progress/edit` (look only). Sidebar item live; the Dashboard heat map now shows day scores, Mon–Fri.
+- **Data:** `apps/web/src/lab/progress-data.ts` (rows shaped like `progress_rules` / `progress_checks`). Fixture month: 11 perfect days of 12 scored, best streak 11, today breaks it (journal missed at 07:12); period 47 of 48 checks met. The day's worst dip is a % of balance, so it is masked in privacy.
+- **Reviews:** rules-auditor (today's score on the decided basis, open before not-applicable, negative costs rejected, weekend trade days still scored) and ui-reviewer (contrast of empty and 0% cells, one hero, Average column, privacy, weekday heat map, plain format labels) fixed. Questions Q59–Q66.
+- **Not done, to confirm:** heat-map cells are reachable by hover only (no keyboard tooltip); period score uses a bar, not TradeZella's semicircle gauge; no "Today" jump on the heat map.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker on `phase-1c-x-progress`; then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker built on `phase-1c-x-progress`, PR #13 (awaiting review); then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -349,6 +356,14 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
+| 59 | Max loss per trade checks loss ≤ planned risk + costs only. Should it also check that planned risk ≤ 1% of balance (0.5% for discretion or after a −5% drawdown, risk_management §1 and §3)? Today a 3%-risk full stop passes. | Phase 4 |
+| 60 | A trade with no stop misses both Stop-loss match and Max loss per trade, even when it wins. Count that fault twice, or once? | Phase 4 |
+| 61 | Today with no trade yet: Max loss per day now shows "open" until the day ends; the other trade rules show "no trades". Right? | Phase 4 |
+| 62 | Can an unfinished day (rules still open) extend the perfect-day streak before it closes? | Phase 4 |
+| 63 | A discretion trade (no model) always misses Playbook match. Intended? (ties to Q29) | Phase 4 |
+| 64 | Max loss per day at exactly −2.00% counts as met (the stop worked). Or is reaching −2% a breach? | Phase 4 |
+| 65 | Today's score: the Progress page shows 3/4 (3 met of 4 decided, 1 open), matching the heat map's 75%. The Dashboard widget and fixtures.md still say "3 of 5". Switch them to 3/4 too? | 1C |
+| 66 | Two streaks: the journaling streak (13, Dashboard) keeps the Cinzel numeral of design-direction §6 and the laurels; the Progress page's perfect-day streak is in Inter. Confirm. | 1C |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

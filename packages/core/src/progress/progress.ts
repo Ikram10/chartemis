@@ -63,6 +63,8 @@ const EPS = 1e-9;
 
 /** One trade: loss ≤ planned risk + its own costs. A trade with no stop has no planned risk, so it misses. */
 export function tradeWithinMaxLoss(t: TradeLossInput): boolean {
+  // Costs are positive charges (as in computeR); a signed cTrader value must be converted first.
+  if (t.commission < 0 || t.swap < 0) throw new RangeError("commission and swap must be positive costs");
   if (t.risk === null) return false;
   return t.net >= -(t.risk + t.commission + t.swap) - EPS;
 }
@@ -77,8 +79,8 @@ export function maxLossPerTrade(trades: readonly TradeLossInput[]): RuleOutcome 
  * against the daily stop. "open" while the day is still being traded.
  */
 export function maxLossPerDay(worstRealisedPct: number | null, dayClosed: boolean, limitPct: number = RULES.risk.dailyStopPct.value): RuleOutcome {
-  if (worstRealisedPct === null) return "not-applicable";
   if (!dayClosed) return "open";
+  if (worstRealisedPct === null) return "not-applicable";
   return worstRealisedPct >= limitPct - EPS ? "met" : "missed";
 }
 
