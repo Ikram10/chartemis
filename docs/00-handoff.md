@@ -340,6 +340,12 @@
 - **Data:** `apps/web/src/lab/settings-data.ts` (tests: FTMO account valid with its source, balance = Derived end balance, breakeven ±0.1R both signs, form checks, commission reproduces every fixture cost, Used counts, import samples).
 - **Reviews:** rules-auditor and ui-reviewer findings fixed. Not done: disabled primary buttons still show a faint gold; Back to app always opens the Dashboard; no import date column (the samples have no import time).
 
+## Decided on 21 Nov (Q67–Q70, Settings)
+- **Q67:** FTMO's daily loss resets at 00:00 Prague time (FTMO's terms).
+- **Q68:** daily loss records both what it is a % **of** and where it is **measured from** (balance, equity, or the higher of the two at day start). The FTMO account is set to the balance at day start (to confirm, Q71).
+- **Q69:** tag Used counts cover every trade, all accounts (tags are shared).
+- **Q70:** the breakeven threshold stays 0–1R.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -382,10 +388,7 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
-| 67 | FTMO's daily loss resets at 00:00 Europe/Prague in the lab (FTMO's terms, not in the 21 Nov decision). Confirm, or leave the reset unset. | Phase 2 |
-| 68 | Daily loss needs two parts: what it is a % **of** (initial balance) and where it is measured **from** (balance or equity at day start). The form has only the first. Add the second before the Phase 2 limit maths? | Phase 2 |
-| 69 | Tag Used counts include the 12 Oct trade, which is outside the FTMO account (starts 2 Nov). Count only the account's trades? | 1C |
-| 70 | The breakeven threshold accepts 0–1R (a full-stop loss can never be breakeven). Any other bound? | Phase 2 |
+| 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

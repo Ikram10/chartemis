@@ -214,7 +214,7 @@ export function AccountFormView({ initial }: { initial: Account }) {
     });
   const toggleLimit = (key: LimitKey, on: boolean) => {
     if (!on) return setRule(key, undefined);
-    if (key === "dailyLoss") return setRule(key, { mode: "pct", value: NaN, base: "initial-balance", resetTime: "00:00", resetZone: "Europe/London" });
+    if (key === "dailyLoss") return setRule(key, { mode: "pct", value: NaN, base: "initial-balance", measuredFrom: "day-start-balance", resetTime: "00:00", resetZone: "Europe/London" });
     if (key === "maxLoss") return setRule(key, { mode: "pct", value: NaN, kind: "static" });
     setRule(key, { mode: "pct", value: NaN });
   };
@@ -284,6 +284,18 @@ export function AccountFormView({ initial }: { initial: Account }) {
                   />
                 </Field>
               ) : null}
+              <Field id="daily-from" label="Measured from" hint="Where the day's loss is counted from.">
+                <Pick
+                  id="daily-from"
+                  value={r.dailyLoss.measuredFrom}
+                  options={[
+                    { value: "day-start-balance", label: "Balance at day start" },
+                    { value: "day-start-equity", label: "Equity at day start" },
+                    { value: "day-start-higher", label: "Higher of balance or equity at day start" },
+                  ]}
+                  onChange={(measuredFrom) => setRule("dailyLoss", { ...r.dailyLoss!, measuredFrom })}
+                />
+              </Field>
               <Field id="daily-reset" label="Resets at" hint={`Time zone: ${r.dailyLoss.resetZone}`}>
                 <Input id="daily-reset" type="time" defaultValue={r.dailyLoss.resetTime} onChange={(e) => setRule("dailyLoss", { ...r.dailyLoss!, resetTime: e.target.value })} className="h-9 tabular-nums" />
               </Field>

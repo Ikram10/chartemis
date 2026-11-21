@@ -37,7 +37,7 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
 
   it("firm rules: 0% and 120% fail; a trailing max loss needs its base; a $ limit above the balance warns", () => {
     const base = { ...FTMO_ACCOUNT };
-    expect(validateAccount({ ...base, rules: { dailyLoss: { mode: "pct", value: 0, base: "initial-balance", resetTime: "00:00", resetZone: "Europe/London" } } })[0]!.level).toBe("error");
+    expect(validateAccount({ ...base, rules: { dailyLoss: { mode: "pct", value: 0, base: "initial-balance", measuredFrom: "day-start-balance", resetTime: "00:00", resetZone: "Europe/London" } } })[0]!.level).toBe("error");
     expect(validateAccount({ ...base, rules: { profitTarget: { mode: "pct", value: 120 } } })[0]!.level).toBe("error");
     expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing" } } })[0]!.field).toBe("maxLossTrail");
     expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing", trailingBase: "highest-balance" } } })).toEqual([]);

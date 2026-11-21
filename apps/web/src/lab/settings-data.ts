@@ -20,10 +20,21 @@ export type LimitMode = "pct" | "usd";
 /** What a % limit is a % of. */
 export type LimitBase = "initial-balance" | "day-start-balance" | "day-start-equity";
 export type TrailingBase = "highest-balance" | "highest-equity";
+/** Where a daily loss is measured from (Q68): the day's starting balance, equity, or the higher of the two. */
+export type MeasuredFrom = "day-start-balance" | "day-start-equity" | "day-start-higher";
 
 /** An `account_rules` row: the firm's limits for one account, entered by the user. Every part is optional. */
 export interface FirmRules {
-  readonly dailyLoss?: { readonly mode: LimitMode; readonly value: number; readonly base: LimitBase; readonly resetTime: string; readonly resetZone: string };
+  readonly dailyLoss?: {
+    readonly mode: LimitMode;
+    readonly value: number;
+    /** What the % is a % of. */
+    readonly base: LimitBase;
+    /** Where the day's loss is counted from (Q68). */
+    readonly measuredFrom: MeasuredFrom;
+    readonly resetTime: string;
+    readonly resetZone: string;
+  };
   readonly maxLoss?: { readonly mode: LimitMode; readonly value: number; readonly kind: "static" | "trailing"; readonly trailingBase?: TrailingBase };
   readonly profitTarget?: { readonly mode: LimitMode; readonly value: number };
   readonly weeklyTarget?: { readonly mode: LimitMode; readonly value: number };
@@ -70,7 +81,8 @@ export const FTMO_ACCOUNT: AccountForm = {
   status: "active",
   breakevenR: DEFAULT_BREAKEVEN_R,
   rules: {
-    dailyLoss: { mode: "pct", value: 5, base: "initial-balance", resetTime: "00:00", resetZone: "Europe/Prague" },
+    // 5% of the initial balance, counted from the balance at the day's start, reset at midnight Prague time (Q67, Q68; FTMO's terms).
+    dailyLoss: { mode: "pct", value: 5, base: "initial-balance", measuredFrom: "day-start-balance", resetTime: "00:00", resetZone: "Europe/Prague" },
     maxLoss: { mode: "pct", value: 10, kind: "static" },
     profitTarget: { mode: "pct", value: 10 },
     minTradingDays: 4,
@@ -206,7 +218,7 @@ export interface TagRow {
   readonly categoryLabel: string;
   readonly value: string;
   readonly description: string | null;
-  /** Trades carrying the tag (the fixture month plus the 12 Oct trade). */
+  /** Trades carrying the tag, every account (Q69): the fixture month plus the 12 Oct trade. */
   readonly used: number;
   /** Execution Window and Session are derived from the open time, not tagged by hand. */
   readonly derived: boolean;
