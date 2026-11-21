@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { RUBRIC_CRITERIA, type StarNumber } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { disciplineScore } from "./trades-data";
+import { TRADE_PAGES } from "./trade-page-data";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
 import {
   autoFailRules,
@@ -62,6 +63,18 @@ describe("models (Ikram, 21 Nov 2026)", () => {
   it("SLQ: star II followed on 3 of 5 reviewed trades (3 and 16 Nov failed it)", () => {
     const ii = starRules("slq").find((r) => r.star === 2)!;
     expect([ii.followed, ii.reviewed]).toEqual([3, 5]);
+  });
+
+  it("no fixture review flags an automatic fail outside its model", () => {
+    for (const t of FIXTURE_TRADES) if (t.autoFail) expect(STRATEGIES.find((s) => s.name === t.model)!.modelId).toBeDefined();
+    expect(FIXTURE_TRADES.filter((t) => t.autoFail === "dual-sweep" && t.model === "Traditional SMC")).toEqual([]);
+  });
+
+  it("trade pages carry the review's version id; unreviewed has none", () => {
+    for (const p of TRADE_PAGES) {
+      if (p.grades) expect(STRATEGY_VERSIONS.map((v) => v.id)).toContain(p.versionId);
+      else expect(p.versionId).toBeNull();
+    }
   });
 
   it("dual sweep is not an automatic fail of Traditional SMC", () => {

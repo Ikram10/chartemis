@@ -69,6 +69,12 @@ export const AUTOMATIC_FAILS: readonly AutomaticFail[] = [
   { id: "wrong-trigger", label: "Trigger doesn't match the logged model", mistakeTag: "wrong trigger", appliesTo: ALL_MODELS },
 ];
 
+/** Throws when a review flags an automatic fail that does not apply to its model (e.g. dual sweep on Traditional SMC). */
+export function validateAutoFail(model: ModelId, id: AutomaticFailId): void {
+  const fail = AUTOMATIC_FAILS.find((f) => f.id === id);
+  if (!fail || !fail.appliesTo.includes(model)) throw new RangeError(`automatic fail "${id}" does not apply to model "${model}"`);
+}
+
 /** The automatic fails that apply to one model. */
 export const automaticFailsFor = (model: ModelId): AutomaticFail[] => AUTOMATIC_FAILS.filter((f) => f.appliesTo.includes(model));
 

@@ -14,7 +14,7 @@
  *   unrounded R and round only for display.
  */
 
-import { computeR, isBreakeven, pipValuePerLotUsd, type AutomaticFailId } from "@chartemis/core";
+import { computeR, isBreakeven, pipValuePerLotUsd, validateAutoFail, type AutomaticFailId, type ModelId } from "@chartemis/core";
 import { roundTo } from "@/lib/format";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
@@ -27,6 +27,8 @@ const RISK_PCT = 0.01;
 const MAX_RISK_USD = 1_000;
 const COMMISSION_PER_LOT = 5;
 export const STARTING_BALANCE = 100_000;
+
+const FIXTURE_MODEL_ID: Readonly<Record<FixtureModel, ModelId>> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc 2.0" };
 
 /** Each model's current version. Every fixture review was graded on it (Ikram, 21 Nov 2026: no earlier version in the lab). */
 export const MODEL_VERSION_ID: Readonly<Record<FixtureModel, string>> = { SLQ: "slq-v1", "Traditional SMC": "traditional-smc-v1", "SMC 2.0": "smc-2-0-v1" };
@@ -143,6 +145,7 @@ function build(inputs: readonly TradeInput[]): FixtureTrade[] {
       swap: 0,
     });
     if (result.kind !== "ok") throw new Error(`${t.day}: fixture trade has no usable stop`);
+    if (t.autoFail) validateAutoFail(FIXTURE_MODEL_ID[t.model], t.autoFail);
     balance = cents(balance + result.netPnl);
 
     return {

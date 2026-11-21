@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { slugOfModel } from "@/lab/models-data";
+import { slugOfModel, STRATEGY_VERSIONS } from "@/lab/models-data";
 import { MODEL_ID, type TradePageData } from "@/lab/trade-page-data";
 import { useLots } from "@/lib/view-mode";
 import { formatPrice, useMoney } from "./trade-format";
@@ -21,11 +21,16 @@ import { formatPrice, useMoney } from "./trade-format";
  * the version the review was graded on (reviews keep their version).
  */
 export function StrategyTab({ trade }: { trade: TradePageData }) {
+  const graded = STRATEGY_VERSIONS.find((v) => v.id === trade.versionId);
+  const current = STRATEGY_VERSIONS.find((v) => v.strategyId === slugOfModel(trade.model))!;
+  const versionLabel = graded
+    ? `${trade.model} · graded on version ${graded.version} · rubric ${graded.rubricVersion}`
+    : `${trade.model} · not reviewed · current version ${current.version} · rubric ${current.rubricVersion}`;
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="trade-rubric" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">{trade.model} · version 1 · rubric v3.4</p>
+          <p className="type-label text-muted-foreground">{versionLabel}</p>
           <h2 id="trade-rubric" className="type-card-title">
             Rubric
           </h2>
