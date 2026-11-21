@@ -301,10 +301,16 @@
 - **Q58:** the DXY direction check (audit_rubric §1) is shown under star II on the Rules tab (`DXY_DIRECTION_CHECK`, checked against the doc).
 - **Data:** current TradeZella data may be used for lab and test data. When Chartemis is complete it starts with fresh data, and **no old data is imported** (no TradeZella history import, in V1 or V2). master-plan §1 and §5 and feature-parity decision 8 updated.
 
+## Decided on 21 Nov (1C-x, Progress Tracker)
+- **Rules:** the five master-plan seeds. Prepare: Journal by 07:00. Trade: Playbook match (every trade has a model), Stop-loss match (every trade has a usable stop), Max loss per trade, Max loss per day (realised day loss within −2% of the day's starting balance, risk_management §3). Reflect has no seeded rule.
+- **Journal by 07:00 on past days** is "not recorded" (no plan times in the fixtures). It is left out of those days' scores and the follow rate; only 19 Nov (missed at 07:12) counts.
+- **Max loss per trade:** passes when the loss is no bigger than the trade's planned risk plus its own commission and swap. A full stop passes; a widened stop or slippage fails.
+- **Scoring:** day score = rules met ÷ rules decided. Trade rules are not applicable on a no-trade day. Perfect day = every decided rule met. Streak = consecutive Mon–Fri perfect days, skipping days with nothing decided. Follow rate = met ÷ decided.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; then Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker on `phase-1c-x-progress`; then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

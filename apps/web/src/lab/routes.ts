@@ -297,4 +297,14 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "SLQ, versions",
     description: "The current version and the reviews graded on it.",
   },
+  {
+    path: "/lab/progress",
+    title: "Progress Tracker",
+    description: "Streak, period score, today's rules by group, the day-score heat map and the current rules with follow rate.",
+  },
+  {
+    path: "/lab/progress/edit",
+    title: "Progress Tracker, edit rules",
+    description: "The rules editor, look only.",
+  },
 ];

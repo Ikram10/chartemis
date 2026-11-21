@@ -1,0 +1,187 @@
+/**
+ * Progress Tracker lab data (design-direction §2.10; Ikram, 21 Nov 2026). Rows are shaped like
+ * the `progress_rules` and `progress_checks` tables of master-plan §4. Every outcome is computed
+ * from the fixtures through the core rule functions; nothing is typed in by hand.
+ */
+
+import {
+  followRate,
+  journalBy,
+  maxLossPerDay,
+  maxLossPerTrade,
+  playbookMatch,
+  RULES,
+  scoreDay,
+  stopLossMatch,
+  streaks,
+  tradeWithinMaxLoss,
+  type DayScore,
+  type RuleOutcome,
+} from "@chartemis/core";
+import type { HeatMapCell } from "@/components/heat-map";
+import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
+import { DAILY_ENTRIES, LAB_USER_ID } from "./notebook-data";
+import { dailyDrawdowns } from "./reports-data";
+import { FIXTURE_TODAY } from "./system-data";
+
+export type ProgressStage = "prepare" | "trade" | "reflect";
+export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day";
+
+/** A `progress_rules` row: the master-plan §4 seeds. */
+export interface ProgressRuleRow {
+  readonly id: RuleId;
+  readonly userId: string;
+  readonly stage: ProgressStage;
+  readonly title: string;
+  readonly format: "time" | "percent" | "risk";
+  /** The condition, as shown. */
+  readonly condition: string;
+  readonly enabled: boolean;
+  /** Where the limit comes from. */
+  readonly src: string;
+}
+
+export const STAGES: readonly { id: ProgressStage; label: string }[] = [
+  { id: "prepare", label: "Prepare" },
+  { id: "trade", label: "Trade" },
+  { id: "reflect", label: "Reflect" },
+];
+
+export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
+  { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", condition: "Plan finished by 07:00", enabled: true, src: "master-plan §4 seed" },
+  { id: "playbook-match", userId: LAB_USER_ID, stage: "trade", title: "Playbook match", format: "percent", condition: "100% of trades have a model", enabled: true, src: "master-plan §4 seed" },
+  { id: "stop-loss-match", userId: LAB_USER_ID, stage: "trade", title: "Stop-loss match", format: "percent", condition: "100% of trades have a stop", enabled: true, src: "master-plan §4 seed; design-direction §3" },
+  { id: "max-loss-trade", userId: LAB_USER_ID, stage: "trade", title: "Max loss per trade", format: "risk", condition: "Loss ≤ planned risk + costs", enabled: true, src: "master-plan §4 seed; Ikram, 21 Nov 2026" },
+  {
+    id: "max-loss-day",
+    userId: LAB_USER_ID,
+    stage: "trade",
+    title: "Max loss per day",
+    format: "percent",
+    condition: `Realised loss within ${RULES.risk.dailyStopPct.value}% of the day's start`,
+    enabled: true,
+    src: RULES.risk.dailyStopPct.src,
+  },
+];
+
+/** A `progress_checks` row: one rule on one day. */
+export interface ProgressCheckRow {
+  readonly userId: string;
+  readonly date: string;
+  readonly rule: RuleId;
+  readonly outcome: RuleOutcome;
+  /** The measured value behind the outcome, as shown ("07:12", "1 of 1", "−1.1%"); null when nothing was measured. */
+  readonly value: string | null;
+}
+
+export interface ProgressDay {
+  readonly date: string;
+  readonly dayOfMonth: number;
+  readonly label: string;
+  readonly checks: readonly ProgressCheckRow[];
+  readonly score: DayScore;
+  readonly isToday: boolean;
+}
+
+const iso = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;
+const domOf = (t: FixtureTrade) => Number(t.day.split(" ")[0]);
+const minus = (n: number, digits = 1) => `${n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}`;
+
+/** Mon–Fri from the month's first trading day (2 Nov) to today. */
+const WEEKDAYS: readonly number[] = Array.from({ length: FIXTURE_TODAY - 1 }, (_, i) => i + 2).filter((dom) => {
+  const wd = new Date(Date.UTC(2026, 10, dom)).getUTCDay();
+  return wd >= 1 && wd <= 5;
+});
+
+function dayChecks(dom: number): ProgressCheckRow[] {
+  const date = iso(dom);
+  const trades = FIXTURE_TRADES.filter((t) => domOf(t) === dom);
+  const entry = DAILY_ENTRIES.find((e) => e.date === date);
+  const planTime = entry?.planDoneAt ? entry.planDoneAt.slice(11, 16) : null;
+  const drawdown = dailyDrawdowns().days.find((d) => d.day === trades[0]?.day);
+  const isToday = dom === FIXTURE_TODAY;
+  const check = (rule: RuleId, outcome: RuleOutcome, value: string | null): ProgressCheckRow => ({ userId: LAB_USER_ID, date, rule, outcome, value });
+  const lossInputs = trades.map((t) => ({ net: t.net, risk: t.risk, commission: t.commission, swap: 0 }));
+  return [
+    check("journal-by", journalBy(planTime), planTime),
+    check("playbook-match", playbookMatch(trades.map((t) => ({ model: t.model }))), trades.length ? `${trades.length} of ${trades.length}` : null),
+    check(
+      "stop-loss-match",
+      stopLossMatch(trades.map((t) => ({ direction: t.direction === "Long" ? "long" : "short", entry: t.entry, stop: t.stop }))),
+      trades.length ? `${trades.length} of ${trades.length}` : null,
+    ),
+    check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter(tradeWithinMaxLoss).length} of ${trades.length}` : null),
+    check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday), drawdown ? `${minus(drawdown.pct, 2)}%` : null),
+  ];
+}
+
+export const PROGRESS_DAYS: readonly ProgressDay[] = WEEKDAYS.map((dom) => {
+  const checks = dayChecks(dom);
+  return {
+    date: iso(dom),
+    dayOfMonth: dom,
+    label: new Date(Date.UTC(2026, 10, dom)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
+    checks,
+    score: scoreDay(checks.map((c) => c.outcome)),
+    isToday: dom === FIXTURE_TODAY,
+  };
+});
+
+export const today = () => PROGRESS_DAYS.find((d) => d.isToday)!;
+
+export interface RuleSummary {
+  readonly rule: ProgressRuleRow;
+  readonly today: ProgressCheckRow;
+  readonly met: number;
+  readonly decided: number;
+  readonly rate: number | null;
+  /** Current run of met days for this rule (days where it was not decided are skipped). */
+  readonly streak: number;
+}
+
+export function ruleSummaries(): RuleSummary[] {
+  return PROGRESS_RULES.map((rule) => {
+    const outcomes = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === rule.id)!.outcome);
+    const fr = followRate(outcomes);
+    const runs = streaks(outcomes.map((o) => (o === "met" ? true : o === "missed" ? false : null)));
+    return { rule, today: today().checks.find((c) => c.rule === rule.id)!, met: fr.met, decided: fr.decided, rate: fr.rate, streak: runs.current };
+  });
+}
+
+export interface ProgressSummary {
+  readonly streak: { readonly current: number; readonly best: number };
+  readonly perfectDays: number;
+  /** Days with at least one rule decided. */
+  readonly scoredDays: number;
+  /** Met ÷ decided over the period, 0–1. */
+  readonly periodScore: number | null;
+  readonly met: number;
+  readonly decided: number;
+}
+
+export function progressSummary(): ProgressSummary {
+  const all = PROGRESS_DAYS.flatMap((d) => d.checks.map((c) => c.outcome));
+  const period = scoreDay(all);
+  return {
+    streak: streaks(PROGRESS_DAYS.map((d) => d.score.perfect)),
+    perfectDays: PROGRESS_DAYS.filter((d) => d.score.perfect === true).length,
+    scoredDays: PROGRESS_DAYS.filter((d) => d.score.perfect !== null).length,
+    periodScore: period.score,
+    met: period.met,
+    decided: period.decided,
+  };
+}
+
+/** Heat map from 31 Aug to today, valued by day score; days with nothing decided are empty (null). */
+export function progressScoreHeatMap(): HeatMapCell[] {
+  const byDate = new Map(PROGRESS_DAYS.map((d) => [d.date, d]));
+  const cells: HeatMapCell[] = [];
+  for (let d = new Date(Date.UTC(2026, 7, 31)); d <= new Date(Date.UTC(2026, 10, FIXTURE_TODAY)); d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    const day = byDate.get(date);
+    if (!day || day.score.score === null) cells.push({ date, value: null, label: `${label}: no rules scored` });
+    else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} rules met${day.score.open ? `, ${day.score.open} open` : ""}` });
+  }
+  return cells;
+}

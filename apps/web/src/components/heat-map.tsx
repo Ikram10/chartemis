@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 export interface HeatMapCell {
   /** ISO date, e.g. "2026-11-19". */
   readonly date: string;
-  /** 0 = nothing, 1 = full. */
-  readonly value: number;
+  /** 0 = nothing, 1 = full; null = nothing to score that day (drawn as an empty outline, not as 0). */
+  readonly value: number | null;
   /** Spoken and hover text, e.g. "19 Nov: 4 of 5 rules followed". */
   readonly label: string;
 }
@@ -67,6 +67,13 @@ export function HeatMap({ cells, className }: { cells: readonly HeatMapCell[]; c
             <li key={`pad-${i}`} aria-hidden className="size-4" />
           ))}
           {cells.map((cell) => {
+            if (cell.value === null) {
+              return (
+                <li key={cell.date} title={cell.label} className="size-4 rounded-[3px] border border-dashed border-border">
+                  <span className="sr-only">{cell.label}</span>
+                </li>
+              );
+            }
             const mix = LEVELS[level(cell.value)]!;
             return (
               <li
