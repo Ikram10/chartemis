@@ -19,7 +19,7 @@
 | Firebase | Retired. Delete project `chartemis-75566`. Carry over pure TypeScript rule code into `packages/core` where it still matches the docs. |
 | Sign-in | Google only + allowlist. |
 | Accounts | Dynamic types (Evaluation, Funded, Personal, Demo, Backtest + custom). Breakeven threshold per account (default ±0.1R). Prop fees, resets and payouts entered by hand. |
-| Imports | cTrader CSV + manual entry in V1. TradeZella history import and cTrader API sync in V2. |
+| Imports | cTrader CSV + manual entry in V1. cTrader API sync in V2. **No TradeZella history import:** Chartemis starts with fresh data when it is complete (Ikram, 21 Nov 2026). Current TradeZella data may be used for lab and test data only. |
 | Price data | Research an M1 source for EUR/USD, USD/CAD and DXY before the Phase 4 spec. If reliable and cheap: MAE/MFE, efficiency, price-path insights and a trade chart in Phase 4–5. Otherwise V2. |
 | Scores | **Health score** = TradeZella's Zella Score formula (linear interpolation in bands). **Discipline score** = rubric star pass rates. Both on the Dashboard. |
 | Daily ritual | Start My Day merged with the Today ritual: Planning (memo) → Trading → Import → Review → Recap; scores Progress Tracker rules; journaling streak counts journaled trading days, no-trade days included, one grace day. |
@@ -106,7 +106,7 @@ Seeds: Core Playbook (3 models, rubric v3.4 criteria, automatic fails, full taxo
 | **5 — Analytics** | Dashboard (fixed layout), all Overview stats, Health + Discipline scores, reports (Day & Time, Symbols, Risk, Strategies, Tags, Wins vs Losses, Compare, Calendar, Insights), global filters, insights engine, weekly/monthly recaps, What-If, pivot grid, custom stats, export | Every figure matches hand calculation on the fixture set; each insight and auto-fail has a test |
 | **6 — Backtest ledger** | Backtest accounts and trades by strategy version, separate stats, live vs backtest comparison | Backtest never mixes with live; comparison matches hand calculation |
 
-**V2:** cTrader API sync, TradeZella import, replay, exit analysis, AI agents, mentor/group spaces, widget templates, mobile, sharing, payments.
+**V2:** cTrader API sync, replay, exit analysis, AI agents, mentor/group spaces, widget templates, mobile, sharing, payments.
 
 ## 6. Costs
 Claude Pro (Claude Code included) · GitHub + Actions free tier · Supabase Free × 2 · Vercel Hobby · free fonts and libraries = $0 extra. Price data source: TBD in decision 1.

@@ -183,7 +183,7 @@ export function taxonomyFor(slug: ModelSlug): { id: string; label: string; tags:
   return TAXONOMY.filter((c) => !c.models || c.models.includes(model)).map((c) => ({
     id: c.id,
     label: c.label,
-    tags: c.id === "model" ? c.tags.filter((t) => t.value === model) : c.tags.filter((t) => !t.model || t.model === model),
+    tags: c.id === "model" ? c.tags.filter((t) => t.value === model) : c.tags.filter((t) => (!t.model || t.model === model) && (!t.models || t.models.includes(model))),
   }));
 }
 

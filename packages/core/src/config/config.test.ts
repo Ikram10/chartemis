@@ -90,6 +90,15 @@ describe("taxonomy", () => {
     ).toEqual([]);
   });
 
+  it("checkTradeTags: dual sweep violation is a mistake for SLQ and SMC 2.0 only (Q55)", () => {
+    const mistake = { category: "mistakes", value: "dual sweep violation" };
+    expect(checkTradeTags("smc", [{ category: "setups", value: "london sweep asia" }, mistake])).toEqual([
+      "dual sweep violation is not tagged on smc trades",
+    ]);
+    expect(checkTradeTags("slq", [{ category: "setups", value: "slq ny sweep london" }, { category: "setups", value: "pro trend" }, mistake])).toEqual([]);
+    expect(checkTradeTags("smc 2.0", [{ category: "setups", value: "smc 2.0 m5 liquidation" }, mistake])).toEqual([]);
+  });
+
   it("checkTradeTags rejects SMC-only categories, a missing or double pro/counter, and cross-model setups", () => {
     const slqSetup = { category: "setups", value: "slq ny sweep london" };
     expect(checkTradeTags("slq", [slqSetup, { category: "setups", value: "pro trend" }, { category: "poi", value: "strong" }])).toEqual([

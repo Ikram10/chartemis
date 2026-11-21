@@ -1,6 +1,6 @@
 "use client";
 
-import { A_PLUS_MODIFIER } from "@chartemis/core";
+import { A_PLUS_MODIFIER, DXY_DIRECTION_CHECK } from "@chartemis/core";
 import { ChevronRight, Pencil } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -226,6 +226,18 @@ function Rules({ slug }: { slug: ModelSlug }) {
                       <span className="text-muted-foreground">{r.numeral}</span> {r.name}
                     </p>
                     <p className="type-body mt-1 text-muted-foreground">{r.criterion}</p>
+                    {r.star === 2 ? (
+                      <div className="mt-2 flex flex-col gap-1">
+                        <p className="type-label text-muted-foreground">DXY direction check</p>
+                        <ul className="type-body grid grid-cols-1 gap-x-6 gap-y-0.5 sm:grid-cols-2">
+                          {DXY_DIRECTION_CHECK.map((c) => (
+                            <li key={`${c.pair}-${c.direction}`}>
+                              {c.pair} {c.direction} → DXY sweeps a {c.dxySweeps}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="py-3 text-right">
                     <PlainText className={cn(isSmallSample(r.reviewed) && "text-muted-foreground")}>{`${pct(r.followRatePct)} (${r.followed} of ${r.reviewed})`}</PlainText>

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { RUBRIC_CRITERIA, type StarNumber } from "@chartemis/core";
+import { DXY_DIRECTION_CHECK, RUBRIC_CRITERIA, type StarNumber } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { disciplineScore } from "./trades-data";
 import { TRADE_PAGES } from "./trade-page-data";
@@ -91,6 +91,19 @@ describe("models (Ikram, 21 Nov 2026)", () => {
     const ids = taxonomyFor("slq").map((c) => c.id);
     for (const id of ["trend", "poi", "premiumDiscount"]) expect(ids).not.toContain(id);
     expect(taxonomyFor("traditional-smc").map((c) => c.id)).toContain("trend");
+  });
+
+  it("dual sweep violation is not a Traditional SMC mistake (Q55)", () => {
+    const mistakes = (slug: "slq" | "traditional-smc" | "smc-2-0") => taxonomyFor(slug).find((c) => c.id === "mistakes")!.tags.map((t) => t.value);
+    expect(mistakes("traditional-smc")).not.toContain("dual sweep violation");
+    expect(mistakes("slq")).toContain("dual sweep violation");
+    expect(mistakes("smc-2-0")).toContain("dual sweep violation");
+  });
+
+  it("DXY direction check matches audit_rubric §1 word for word", () => {
+    const doc = readFileSync(fileURLToPath(new URL("../../../../docs/trading/audit_rubric.md", import.meta.url)), "utf8");
+    const line = DXY_DIRECTION_CHECK.map((c) => `${c.pair} ${c.direction} → DXY sweeps a ${c.dxySweeps}`).join(" · ");
+    expect(doc).toContain(`**DXY direction check:** ${line}.`);
   });
 });
 

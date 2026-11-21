@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTOMATIC_FAILS, RATING_SCALE, RUBRIC_CRITERIA, RUBRIC_STARS, automaticFailsFor, validateAutoFail, verdictForStars } from "./rubric";
+import { AUTOMATIC_FAILS, DXY_DIRECTION_CHECK, RATING_SCALE, RUBRIC_CRITERIA, RUBRIC_STARS, automaticFailsFor, validateAutoFail, verdictForStars } from "./rubric";
 import { tagsFor } from "./taxonomy";
 
 describe("rubric (audit_rubric.md §1)", () => {
@@ -36,6 +36,15 @@ describe("per-model criteria (audit_rubric.md §1; checked cell by cell against 
   it("has five criteria for each model, SMC 2.0 star V the same as Traditional SMC's", () => {
     for (const model of ["slq", "smc", "smc 2.0"] as const) expect(Object.keys(RUBRIC_CRITERIA[model])).toHaveLength(5);
     expect(RUBRIC_CRITERIA["smc 2.0"][5]).toBe(RUBRIC_CRITERIA.smc[5]);
+  });
+
+  it("DXY direction: EUR/USD and USD/CAD sweep opposite DXY extremes", () => {
+    expect(DXY_DIRECTION_CHECK.map((c) => `${c.pair} ${c.direction} ${c.dxySweeps}`)).toEqual([
+      "EUR/USD long high",
+      "EUR/USD short low",
+      "USD/CAD long low",
+      "USD/CAD short high",
+    ]);
   });
 
   it("rejects a dual sweep flag on Traditional SMC", () => {

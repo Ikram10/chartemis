@@ -113,5 +113,13 @@ export const RUBRIC_CRITERIA: Readonly<Record<ModelId, Readonly<Record<StarNumbe
   },
 };
 
+/** audit_rubric.md §1 "DXY direction check": which DXY extreme must be swept for each pair and side (star II). */
+export const DXY_DIRECTION_CHECK: readonly { readonly pair: "EUR/USD" | "USD/CAD"; readonly direction: "long" | "short"; readonly dxySweeps: "high" | "low" }[] = [
+  { pair: "EUR/USD", direction: "long", dxySweeps: "high" },
+  { pair: "EUR/USD", direction: "short", dxySweeps: "low" },
+  { pair: "USD/CAD", direction: "long", dxySweeps: "low" },
+  { pair: "USD/CAD", direction: "short", dxySweeps: "high" },
+];
+
 /** audit_rubric.md §1 "A+ modifier": noted in the review; absence does not cost a star. */
 export const A_PLUS_MODIFIER = "Entry OB/FVG overlaps an LVN, VAH or VAL (FRVP)";

@@ -292,6 +292,13 @@
 - **Not done, to confirm (Ikram):** the list has no row checkboxes, column gear, pagination or My / Shared / Templates / Backtest tabs (three rows, single user); tabs sit under the header card rather than inside one card; no image slot on the model header.
 - **Not yet:** missed and sample trades (no trade type in the fixtures).
 
+## Decided on 21 Nov (Q55–Q58 and data)
+- **Q55:** `dual sweep violation` is a Mistakes tag for SLQ and SMC 2.0 only. It is hidden on Traditional SMC and rejected by `checkTradeTags` (`Tag.models`). The taxonomy version stays 2026-11-18.1: the scope matches the tag's own description, no fixture is affected, and bumping it would contradict Q57 (version 1 dated 18 Nov). The rules-auditor would have bumped it; revisit when Phase 3 stores tag checks.
+- **Q56:** a star's net, profit factor and win rate on the Rules tab are over the trades that passed it.
+- **Q57:** version 1 stays dated 18 Nov; its publish date and the review dates are unrelated.
+- **Q58:** the DXY direction check (audit_rubric §1) is shown under star II on the Rules tab (`DXY_DIRECTION_CHECK`, checked against the doc).
+- **Data:** current TradeZella data may be used for lab and test data. When Chartemis is complete it starts with fresh data, and **no old data is imported** (no TradeZella history import, in V1 or V2). master-plan §1 and §5 and feature-parity decision 8 updated.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -334,10 +341,6 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
-| 55 | The `dual sweep violation` Mistakes tag appears in Traditional SMC's taxonomy (playbook says Mistakes apply to every model), but its own description limits it to SLQ and SMC 2.0. Hide it for Traditional SMC? | Phase 3 |
-| 56 | Models Rules tab: net, profit factor and win rate per star are over the trades that **passed** the star (TradeZella's convention, not stated in feature-parity). Confirm. | Phase 5 |
-| 57 | Each model's version 1 is dated 18 Nov (taxonomy 2026-11-18.1), yet the 2–17 Nov reviews were graded on it. Backdate version 1, or accept that publish date and review date are unrelated? | Phase 3 |
-| 58 | Should the DXY direction check (audit_rubric §1: EUR/USD long → DXY sweeps a high, etc.) be shown under star II on the Models Rules tab? | Any time |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use
