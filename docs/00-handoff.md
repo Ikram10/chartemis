@@ -325,10 +325,15 @@
 - **Q65:** today's score is 3 met of 4 decided, 1 open, on the Progress page, the Dashboard and fixtures.md.
 - **Q66:** the journaling streak keeps the Cinzel numeral and the laurels; the perfect-day streak uses Inter.
 
+## Decided on 21 Nov (1C-xi, Settings)
+- **Any prop firm:** you add accounts yourself, each with its own firm and firm rules (daily loss, max loss static or trailing, profit target, minimum trading days, weekly / monthly targets, payout dates). Chartemis has no built-in firm list. FTMO 100k · Challenge is the lab's example account.
+- **FTMO limits** in the lab: FTMO's published 100k Challenge figures (daily loss 5%, max loss 10%, profit target 10%, at least 4 trading days), each labelled "FTMO's terms" — account data, never playbook rules. Your own risk rules (risk_management) are shown apart, for all accounts.
+- **Settings navigation:** as TradeZella — a Settings menu replaces the main sidebar, with a back link; content in a centred column. Profile, Notifications, Notebook and Connections are listed but disabled.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; then Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings on `phase-1c-xi-settings`; then empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

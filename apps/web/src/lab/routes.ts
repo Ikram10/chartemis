@@ -307,4 +307,49 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Progress Tracker, edit rules",
     description: "The rules editor, look only.",
   },
+  {
+    path: "/lab/settings/accounts",
+    title: "Settings, accounts",
+    description: "Your accounts with each firm's rules, and your own rules for all accounts.",
+  },
+  {
+    path: "/lab/settings/accounts/add",
+    title: "Settings, add account",
+    description: "The account form for any prop firm, with optional firm rules.",
+  },
+  {
+    path: "/lab/settings/accounts/ftmo-100k",
+    title: "Settings, FTMO account",
+    description: "The FTMO account with its limits entered from FTMO's terms.",
+  },
+  {
+    path: "/lab/settings/trading",
+    title: "Settings, trading",
+    description: "Forex only; breakeven threshold ±0.1R.",
+  },
+  {
+    path: "/lab/settings/rules-fees",
+    title: "Settings, take profit / stop loss",
+    description: "No default rules yet: they apply only to newly imported trades.",
+  },
+  {
+    path: "/lab/settings/rules-fees/commissions",
+    title: "Settings, commissions",
+    description: "$5 per lot round turn on the FTMO account.",
+  },
+  {
+    path: "/lab/settings/rules-fees/commissions/add",
+    title: "Settings, add commission rule",
+    description: "The Add rule dialog with its checks.",
+  },
+  {
+    path: "/lab/settings/tags",
+    title: "Settings, tags",
+    description: "Every tag with its playbook description and Used count.",
+  },
+  {
+    path: "/lab/settings/import-history",
+    title: "Settings, import history",
+    description: "The lab's two sample imports with Undo.",
+  },
 ];
