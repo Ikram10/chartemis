@@ -272,10 +272,19 @@
   - "My notes" is kept as a custom folder; feature-parity calls it a system folder of kind `free` (to confirm);
   - "+" new-note buttons on the folder rows.
 
+- **Notebook approved by Ikram (21 Nov)** on the PR #11 preview.
+
+## Decided on 21 Nov (1C-ix, Models)
+- **No Core Playbook.** SLQ, Traditional SMC and SMC 2.0 are separate top-level items, one strategy each. The UI label is **"Models"** (sidebar, titles, breadcrumbs); the tables keep the names `strategies` / `strategy_versions`. To update: design-direction §2.1 and §2.9, and master-plan §4 seeds (Core Playbook becomes three model strategies) in the Phase 3 spec.
+- **Model and Strategy are one field** on trades and in the filters. The filters offer a "No model" option for discretion trades.
+- **Rules tab = the rubric.** One group per star I–V with the model's audit_rubric §1 criterion, then the automatic fails that apply to the model. Dual sweep applies to SLQ and SMC 2.0 only. No rule checklist is invented.
+- **Versions:** each model shows its current version and "reviews keep the version they were graded on". No sample earlier version.
+- Routes: `/lab/strategies`, `/lab/strategies/slq`, `/traditional-smc`, `/smc-2-0`, tabs as path segments. Headline cards compare the three models.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook built on `phase-1c-viii-notebook` (awaiting review); then Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) on `phase-1c-ix-models`; then Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
