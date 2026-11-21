@@ -2,11 +2,14 @@
  * Five-star audit rubric: the parts that are the same for every model.
  * Star names, rating scale, automatic fails and the A+ modifier are copied from
  * docs/trading/audit_rubric.md §1 (v3.4). The Roman numerals are a display convention from
- * docs/design/design-direction.md §2.2 and §6. Per-model criteria are seeded in Phase 3.
+ * docs/design/design-direction.md §2.2 and §6. The per-model criteria are the §1 table cells,
+ * stored as plain text (the doc's bold and code marks removed); a test checks them against the doc.
  *
  * Not decided, so not coded: what an automatic fail does to the verdict. The rubric lists the
  * automatic fails without a stated consequence (docs/00-handoff.md, open question 18).
  */
+
+import type { ModelId } from "./rules";
 
 export type StarNumber = 1 | 2 | 3 | 4 | 5;
 
@@ -50,11 +53,59 @@ export type AutomaticFailId = "no-dxy-confirmation" | "dual-sweep" | "wrong-trig
  * (CLAUDE.md non-negotiable 2). `mistakeTag` is the Mistakes tag in §4 with the same wording;
  * the docs do not say that an automatic fail sets the tag, so treat it as a suggestion.
  */
-export const AUTOMATIC_FAILS: readonly { id: AutomaticFailId; label: string; mistakeTag: string }[] = [
-  { id: "no-dxy-confirmation", label: "No DXY confirmation before entry", mistakeTag: "no dxy confirmation" },
-  { id: "dual-sweep", label: "SLQ or SMC 2.0 taken after a dual sweep", mistakeTag: "dual sweep violation" },
-  { id: "wrong-trigger", label: "Trigger doesn't match the logged model", mistakeTag: "wrong trigger" },
+export interface AutomaticFail {
+  readonly id: AutomaticFailId;
+  readonly label: string;
+  readonly mistakeTag: string;
+  /** Models the fail applies to. "SLQ or SMC 2.0 taken after a dual sweep" names its two models. */
+  readonly appliesTo: readonly ModelId[];
+}
+
+const ALL_MODELS: readonly ModelId[] = ["slq", "smc", "smc 2.0"];
+
+export const AUTOMATIC_FAILS: readonly AutomaticFail[] = [
+  { id: "no-dxy-confirmation", label: "No DXY confirmation before entry", mistakeTag: "no dxy confirmation", appliesTo: ALL_MODELS },
+  { id: "dual-sweep", label: "SLQ or SMC 2.0 taken after a dual sweep", mistakeTag: "dual sweep violation", appliesTo: ["slq", "smc 2.0"] },
+  { id: "wrong-trigger", label: "Trigger doesn't match the logged model", mistakeTag: "wrong trigger", appliesTo: ALL_MODELS },
 ];
+
+/** The automatic fails that apply to one model. */
+export const automaticFailsFor = (model: ModelId): AutomaticFail[] => AUTOMATIC_FAILS.filter((f) => f.appliesTo.includes(model));
+
+/* Text the §1 table repeats across models, kept once. */
+const IN_WINDOW = "Inside an execution window. News rules respected.";
+const RISK_LIMIT = "≤ 1% risk. Limit order.";
+const DXY_CONFIRMED = "DXY confirmed (M15 close) before entry.";
+const SMC_TARGET = "≥ 5R to the external swing, no opposing Daily POI or session level before 5R.";
+const DISCOUNT_PREMIUM = "Longs in discount, shorts in premium (M15 swing range).";
+const MSS_SWING = "body close through the 2-candle M1 swing of the leg that made the current 1m high/low";
+const SMC_MANAGEMENT =
+  "BE only after an M5 BOS in the trade direction post-entry. 50% at 5R → 25% at the next M15 structural level → 25% at the external swing. Stop trailed behind each new M15 higher low / lower high.";
+
+/** audit_rubric.md §1, one criterion per model and star. SMC 2.0 star V reads "Same as Traditional SMC" in the doc. */
+export const RUBRIC_CRITERIA: Readonly<Record<ModelId, Readonly<Record<StarNumber, string>>>> = {
+  slq: {
+    1: `${IN_WINDOW} M15 alignment not required (mean reversion). Model logged before entry per playbook §4 Step 3.`,
+    2: "Exactly one side of the reference range swept (Asia for London, London for NY). Dual sweep = fail. V2: M5 manipulation after the session opens. DXY swept and closed back inside on M15, before entry.",
+    3: `M1 MSS (body close through the confirmed 2-candle M1 swing of the leg that made the current 1m high/low — a shift against the 1m leg). Entry at an FVG/OB on M1–M5 created by the MSS displacement leg.`,
+    4: `${RISK_LIMIT} SL beyond the swing that launched the MSS. ≥ 2R unobstructed — no opposing session level or Daily POI before 2R.`,
+    5: "No breakeven before target. London: profit plan chosen before entry, logged and followed (Option 1 fixed 2R = default, or Option 2: <2R → 2R; 2–4R → full close at opposing Asia; ≥4R → 50% at 4R, runner to BE). NY: fixed 2R. No early exit.",
+  },
+  smc: {
+    1: `${IN_WINDOW} Pro-trend M15 (any phase; confirmed reversal / trending preferred — note a change of character entry, don't fail it). Model logged before entry.`,
+    2: `AOI = strong POI or a session sweep on the pullback side (low swept → long, high swept → short). ${DXY_CONFIRMED}`,
+    3: `M1 CHoCH from the AOI (body close beyond the protected swing — the lowest/highest wick of the last valid 3-candle stepping pullback behind the last BOS). M1 BOS only after a CHoCH from the AOI. Entry at an FVG/OB on M1–M5 from the CHoCH/BOS leg. ${DISCOUNT_PREMIUM}`,
+    4: `${RISK_LIMIT} SL beyond the swing that launched the CHoCH (BOS entry: beyond the higher low / lower high after the CHoCH). ${SMC_TARGET}`,
+    5: SMC_MANAGEMENT,
+  },
+  "smc 2.0": {
+    1: `${IN_WINDOW} Pro-trend M15, phase = trending. Model logged before entry.`,
+    2: `Not a dual sweep of the reference range (one side swept is allowed). Strong M15 POI. M5 liquidation at the POI against the trade. ${DXY_CONFIRMED}`,
+    3: `M1 MSS after the M5 liquidation (${MSS_SWING}). Entry at an FVG/OB on M1–M5 from the MSS leg. ${DISCOUNT_PREMIUM}`,
+    4: `${RISK_LIMIT} SL beyond the M5 liquidation extreme. ${SMC_TARGET}`,
+    5: SMC_MANAGEMENT,
+  },
+};
 
 /** audit_rubric.md §1 "A+ modifier": noted in the review; absence does not cost a star. */
 export const A_PLUS_MODIFIER = "Entry OB/FVG overlaps an LVN, VAH or VAL (FRVP)";
