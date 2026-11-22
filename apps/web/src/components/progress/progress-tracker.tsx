@@ -57,7 +57,7 @@ function Card({ id, title, children, className, aside }: { id: string; title: st
   );
 }
 
-/** "3 met of 4 decided · 1 open": the counts behind today's score, so a still-open rule is never read as missed. */
+/** "4 met of 4 decided · 1 open": the counts behind today's score, so a still-open rule is never read as missed. */
 function todayNote(met: number, decided: number, open: number, total: number) {
   const parts = [`${met} met of ${decided} decided`];
   if (open) parts.push(`${open} open until the day ends`);

@@ -365,6 +365,7 @@
 - **Miss** only if a trade is opened with no plan saved, or the plan is first saved after the first entry.
 - No trades and no plan at day close = skipped (not applicable).
 - Always the plan's **first-saved** time, never the last edit. The rule's tooltip shows on-time and late counts. Late counts as a pass for the follow rate and perfect days.
+- Built so the result cannot flip later: a late plan with no trade yet stays **open** until the first entry or the day's close (a trade imported afterwards could predate the plan); times compare to the second; `now` is required while the day is open. Phase 4 stores the plan's first-saved time separately and never overwrites it.
 - Effect on the fixtures: 19 Nov (plan 07:12, first entry 08:42) is now **met, late**, so today is 4 met of 4 decided, 1 open (Progress page, Dashboard, fixtures.md); the month is 48 of 48 checks met; past days stay "not recorded". Core `journalBy` takes the first-saved time, first entry and day state.
 
 ## Next actions, in order

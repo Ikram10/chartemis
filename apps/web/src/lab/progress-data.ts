@@ -23,6 +23,7 @@ import type { HeatMapCell } from "@/components/heat-map";
 import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 import { DAILY_ENTRIES, LAB_USER_ID } from "./notebook-data";
 import { dailyDrawdowns } from "./reports-data";
+import { LAB_NOW_UK } from "./start-my-day-data";
 import { FIXTURE_TODAY } from "./system-data";
 
 export type ProgressStage = "prepare" | "trade" | "reflect";
@@ -133,7 +134,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
   }));
   return [
     (() => {
-      const j = journalBy({ planFirstSavedAt: planTime, firstEntryAt: firstEntry, dayClosed: !isToday, recorded: isToday });
+      const j = journalBy({ planFirstSavedAt: planTime, firstEntryAt: firstEntry, dayClosed: !isToday, now: isToday ? LAB_NOW_UK : undefined, recorded: isToday });
       return { ...check("journal-by", j.outcome, planTime ? `${planTime}${j.late ? " · late" : ""}` : null), late: j.late, due: j.due };
     })(),
     check("playbook-match", playbookMatch(trades.map((t) => ({ model: t.model }))), trades.length ? `${trades.length} of ${trades.length}` : null),

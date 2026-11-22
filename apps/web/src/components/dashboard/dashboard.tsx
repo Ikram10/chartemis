@@ -28,8 +28,8 @@ import {
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
-import { today as todayProgress } from "@/lab/progress-data";
-import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
+import { PROGRESS_RULES, today as todayProgress } from "@/lab/progress-data";
+import { amountOf, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
 import { ritualMoonPhase } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
@@ -90,7 +90,10 @@ export function RitualBanner() {
 function TodayScore() {
   // The same score as the Progress Tracker page (core scoreDay), so the two screens cannot disagree.
   const { met, open, decided: total } = todayProgress().score;
-  const detail = FIXTURE_PROGRESS_TODAY.map((r) => `${r.rule}: ${r.state}`).join(", ");
+  const titles = new Map(PROGRESS_RULES.map((r) => [r.id, r.title]));
+  const detail = todayProgress()
+    .checks.map((c) => `${titles.get(c.rule)}: ${c.outcome}${c.late ? " (late)" : ""}`)
+    .join(", ");
   return (
     <div className="flex flex-col gap-2">
       <p className="type-label flex items-baseline justify-between text-muted-foreground">

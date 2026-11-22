@@ -22,20 +22,21 @@ import { validateStop, type Direction } from "../trade/stop";
 
 export type RuleOutcome = "met" | "missed" | "open" | "not-applicable" | "not-recorded";
 
-const minutesOf = (hhmm: string) => {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
-  if (!m) throw new RangeError(`not a time: ${hhmm}`);
-  return Number(m[1]) * 60 + Number(m[2]);
+/** Seconds since midnight from "HH:MM" or "HH:MM:SS", so the plan-versus-first-entry boundary is exact to the second. */
+const minutesOf = (time: string) => {
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time);
+  if (!m) throw new RangeError(`not a time: ${time}`);
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0);
 };
 
 export interface JournalInput {
-  /** The plan's FIRST-saved time, UK "HH:MM" (never the last edit); null = no plan saved. */
+  /** The plan's FIRST-saved time, UK "HH:MM:SS" (or "HH:MM"; never the last edit); null = no plan saved. */
   readonly planFirstSavedAt: string | null;
-  /** The day's first entry (earliest trade open), UK "HH:MM"; null = no trade. */
+  /** The day's first entry (earliest trade open), UK "HH:MM:SS" (or "HH:MM"); null = no trade. */
   readonly firstEntryAt: string | null;
   /** The day has ended (Finish my day, or a past day). */
   readonly dayClosed: boolean;
-  /** Now, UK "HH:MM", while the day is open. */
+  /** Now, UK "HH:MM", required while the day is open. */
   readonly now?: string;
   readonly limit?: string;
   /** False for a past day whose plan times were never recorded. */
@@ -62,15 +63,17 @@ export interface JournalCheck {
 export function journalBy(input: JournalInput): JournalCheck {
   const { planFirstSavedAt: plan, firstEntryAt: entry, dayClosed, now, limit = "07:00", recorded = true } = input;
   if (!recorded) return { outcome: "not-recorded", late: false, due: null };
+  if (!dayClosed && now === undefined) throw new RangeError("journalBy needs `now` while the day is open");
   if (plan !== null) {
     if (minutesOf(plan) <= minutesOf(limit)) return { outcome: "met", late: false, due: null };
-    if (entry !== null && minutesOf(plan) > minutesOf(entry)) return { outcome: "missed", late: false, due: null };
-    return { outcome: "met", late: true, due: null };
+    if (entry !== null) return minutesOf(plan) > minutesOf(entry) ? { outcome: "missed", late: false, due: null } : { outcome: "met", late: true, due: null };
+    // A late plan with no trade yet: a trade imported later could still predate it, so the result waits
+    // for the first entry or the day's close.
+    return dayClosed ? { outcome: "met", late: true, due: null } : { outcome: "open", late: false, due: "before-first-entry" };
   }
   if (entry !== null) return { outcome: "missed", late: false, due: null };
   if (dayClosed) return { outcome: "not-applicable", late: false, due: null };
-  const beforeLimit = now === undefined || minutesOf(now) <= minutesOf(limit);
-  return { outcome: "open", late: false, due: beforeLimit ? "before-limit" : "before-first-entry" };
+  return { outcome: "open", late: false, due: minutesOf(now!) <= minutesOf(limit) ? "before-limit" : "before-first-entry" };
 }
 
 /** Every trade carries a model. */
