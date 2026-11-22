@@ -359,6 +359,8 @@
 - **Sign-in:** one screen (`components/sign-in/sign-in-screen.tsx`) for `/lab/sign-in`, `/lab/sign-in/refused` and the real `/sign-in`: the night sky stays dark in both themes, a bow constellation (curved limbs, drawn string, arrow with head and fletching) drifting slowly and still under reduced motion, the Cinzel headline, one Google button first in the tab order; the refusal is ochre with "Use another Google account, or ask for access."
 - **Reviews:** rules-auditor (07:00 boundary, exhaustive rule mapping, one clock) and ui-reviewer (sky pinned to Midnight, bow redrawn, no zero hero, real tab links, Reports ▾, one next step, Start My Day Plan tab) fixed. Not done: the new-moon glyph has no lit rim on `raised`.
 
+- **Empty states and sign-in approved by Ikram (22 Nov)** on the PR #15 preview.
+
 ## Decided on 22 Nov (Q72, Journal by 07:00, lenient)
 - Open before 07:00 with no plan (neither pass nor miss).
 - **Pass** if the plan is first saved by 07:00 (on time), **or** after 07:00 but no later than the day's first entry (shown with a "late" chip). After 07:00 with no plan and no entry yet it stays **open, due before the first entry** — never missed for lateness alone.
@@ -371,7 +373,7 @@
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings approved, PR #14; empty states and sign-in built on `phase-1c-xii-empty-sign-in`, PR #15 (awaiting review). **Then Gate D:** Ikram approves every lab screen in both themes. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings approved, PR #14; empty states and sign-in approved, PR #15. **All 1C screens approved. Next: Gate D:** Ikram approves every lab screen in both themes. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
