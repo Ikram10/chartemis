@@ -1,7 +1,7 @@
 "use client";
 
 import type { RuleOutcome } from "@chartemis/core";
-import { CircleDashed, CircleMinus, Clock, FileUp, Plus } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, FileText, FileUp, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { EMPTY_NOW, EMPTY_TODAY, emptyStreak, NEW_ACCOUNT } from "@/lab/empty-data";
 import { MODEL_SLUGS, strategyBySlug } from "@/lab/models-data";
 import { STAGES } from "@/lab/progress-data";
+import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
+import { TemplateText } from "@/components/start-my-day/plan-tab";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
 
 export type EmptyScreenId = "dashboard" | "trades" | "reports" | "models" | "progress" | "start-my-day" | "loading";
@@ -84,15 +86,14 @@ function EmptyDashboard() {
             <p className="type-kpi">
               <NoData />
             </p>
-            <p className="type-label text-muted-foreground">No trades yet</p>
           </section>
         ))}
       </div>
       <div className="card-surface">
         <EmptyState
           title="No trades yet"
-          description="Import your cTrader history or add a trade by hand. The dashboard fills in from your first trade."
-          action={<ImportActions />}
+          description="Import your cTrader history, or use Add trade in the sidebar. The dashboard fills in from your first trade."
+          action={<ImportActions secondary={false} />}
         />
       </div>
     </Shell>
@@ -101,13 +102,20 @@ function EmptyDashboard() {
 
 /* ----------------------------------------------------------------- Trades ----------------------------------------------------------------- */
 
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 function TradesTabs() {
+  const views = [
+    ["Day", "/lab/empty/trades"],
+    ["Week", "/lab/trades/week"],
+    ["Trade", "/lab/trades/table"],
+  ] as const;
   return (
     <nav aria-label="Trades views" className="inline-flex h-9 w-fit items-center gap-0.5 rounded-md bg-raised p-0.5">
-      {["Day", "Week", "Trade"].map((v, i) => (
-        <span key={v} aria-current={i === 0 ? "page" : undefined} className={cn("inline-flex h-8 items-center rounded-sm px-4 text-sm", i === 0 ? "segment-active" : "text-muted-foreground")}>
+      {views.map(([v, href], i) => (
+        <Link key={v} href={href as Route} aria-current={i === 0 ? "page" : undefined} className={cn("inline-flex h-8 items-center rounded-sm px-4 text-sm", focusRing, i === 0 ? "segment-active" : "text-muted-foreground hover:text-foreground")}>
           {v}
-        </span>
+        </Link>
       ))}
     </nav>
   );
@@ -130,10 +138,25 @@ function EmptyReports() {
   return (
     <Shell active="reports" title="Reports">
       <nav aria-label="Reports" className="flex flex-wrap gap-x-6 border-b border-border">
-        {["Performance", "Overview", "Reports", "Compare", "Calendar", "Recaps & Insights"].map((t, i) => (
-          <span key={t} aria-current={i === 0 ? "page" : undefined} className={cn("inline-flex h-9 items-center border-b-2 px-1 text-sm", i === 0 ? "border-primary font-medium" : "border-transparent text-muted-foreground")}>
+        {(
+          [
+            ["Performance", "/lab/empty/reports"],
+            ["Overview", "/lab/reports/overview"],
+            ["Reports", "/lab/reports/tags/model"],
+            ["Compare", "/lab/reports/compare/empty"],
+            ["Calendar", "/lab/reports/calendar"],
+            ["Recaps & Insights", "/lab/reports/recaps"],
+          ] as const
+        ).map(([t, href], i) => (
+          <Link
+            key={t}
+            href={href as Route}
+            aria-current={i === 0 ? "page" : undefined}
+            className={cn("inline-flex h-9 items-center gap-1 border-b-2 px-1 text-sm", focusRing, i === 0 ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}
+          >
             {t}
-          </span>
+            {t === "Reports" ? <ChevronDown aria-hidden strokeWidth={1.5} className="size-4" /> : null}
+          </Link>
         ))}
       </nav>
       <div className="card-surface">
@@ -183,7 +206,9 @@ function EmptyModels() {
 
 /* ----------------------------------------------------------------- Progress ----------------------------------------------------------------- */
 
-const OUTCOME: Partial<Record<RuleOutcome, { label: string; icon: typeof Clock }>> = {
+const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof Clock }> = {
+  met: { label: "Met", icon: CircleCheck },
+  missed: { label: "Missed", icon: CircleX },
   open: { label: "Open", icon: Clock },
   "not-applicable": { label: "No trades", icon: CircleMinus },
   "not-recorded": { label: "Not recorded", icon: CircleDashed },
@@ -193,7 +218,8 @@ function emptyHeatMap(): HeatMapCell[] {
   const cells: HeatMapCell[] = [];
   for (let d = new Date(Date.UTC(2026, 7, 31)); d <= new Date(Date.UTC(2026, 10, EMPTY_NOW.day)); d.setUTCDate(d.getUTCDate() + 1)) {
     const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-    cells.push({ date: d.toISOString().slice(0, 10), value: null, label: `${label}: nothing to score yet` });
+    const date = d.toISOString().slice(0, 10);
+    cells.push({ date, value: null, label: date < NEW_ACCOUNT.startDate ? `${label}: before the account start` : `${label}: nothing to score yet` });
   }
   return cells;
 }
@@ -207,10 +233,19 @@ function EmptyProgress() {
           <h2 id="empty-streak" className="type-label text-muted-foreground">
             Perfect-day streak
           </h2>
-          <p className="flex items-baseline gap-2">
-            <span className="type-kpi-hero tabular-nums">{streak.current}</span>
-            <span className="type-body text-muted-foreground">perfect days</span>
-          </p>
+          {streak.best === 0 ? (
+            <p className="type-body flex items-baseline gap-2">
+              <span className="type-kpi">
+                <NoData />
+              </span>
+              No streak yet
+            </p>
+          ) : (
+            <p className="flex items-baseline gap-2">
+              <span className="type-kpi tabular-nums">{streak.current}</span>
+              <span className="type-body text-muted-foreground">perfect days</span>
+            </p>
+          )}
           <p className="type-label text-muted-foreground">Your first day is scored once it ends.</p>
         </section>
         <section aria-labelledby="empty-today" className="card-surface flex flex-col gap-4 p-5">
@@ -225,7 +260,7 @@ function EmptyProgress() {
                 {rules.length ? (
                   <ul className="flex flex-col">
                     {rules.map((r) => {
-                      const o = OUTCOME[r.outcome]!;
+                      const o = OUTCOME[r.outcome];
                       const Icon = o.icon;
                       return (
                         <li key={r.rule} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
@@ -271,6 +306,14 @@ function EmptyStartMyDay() {
           <h1 className="type-page-title">Start my day</h1>
           <span className="type-body text-muted-foreground">Mon, 23 Nov 2026</span>
         </div>
+        <nav aria-label="Start my day" className="inline-flex h-9 items-center gap-0.5 rounded-md bg-raised p-0.5">
+          <Link href={"/lab/empty/start-my-day" as Route} aria-current="page" className={cn("segment-active inline-flex h-8 items-center rounded-sm px-4 text-sm", focusRing)}>
+            Plan &amp; Trade
+          </Link>
+          <Link href={"/lab/start-my-day/review" as Route} className={cn("inline-flex h-8 items-center rounded-sm px-4 text-sm text-muted-foreground hover:text-foreground", focusRing)}>
+            Review your day
+          </Link>
+        </nav>
         <Link href={IMPORT_HREF} className={buttonVariants({ variant: "outline" })}>
           <FileUp aria-hidden strokeWidth={1.5} />
           Import trades
@@ -283,9 +326,19 @@ function EmptyStartMyDay() {
           0 of 5 stages <span className="text-muted-foreground">· Your plan is due by 07:00</span>
         </p>
       </div>
-      <div className="card-surface">
-        <EmptyState title="No trades today" description="Review your day here once your trades are in: today's result, mood, sleep and confidence, and your session review." action={<ImportActions secondary={false} />} />
-      </div>
+      <section aria-labelledby="empty-plan" className="card-surface flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="empty-plan" className="type-card-title">
+            Today&apos;s plan
+          </h2>
+          <button type="button" className={buttonVariants()}>
+            <FileText aria-hidden strokeWidth={1.5} />
+            Choose template
+          </button>
+        </div>
+        <p className="type-label text-muted-foreground">The Pre-Market Bias Memo, unfilled. Fill it in before 07:00.</p>
+        <TemplateText body={MEMO_TEMPLATE_BODY} className="rounded-md border border-border p-4" />
+      </section>
     </Shell>
   );
 }

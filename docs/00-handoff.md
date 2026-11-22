@@ -353,10 +353,16 @@
 - **Q20 closed: no slogan** on empty states. Column + plain message + one action; each slogan keeps its single home.
 - **Sign-in:** one screen for `/lab/sign-in` and the real `/sign-in` and refused page; auth logic unchanged.
 
+## Done on 22 Nov (1C-xii, branch `phase-1c-xii-empty-sign-in`)
+- **Empty states** (`/lab/empty` and `/dashboard`, `/trades`, `/reports`, `/models`, `/progress`, `/start-my-day`, `/loading`): a brand-new account on Mon 23 Nov at 06:45. Every empty figure is "—" (never 0R or 0%); one next step per screen (Import trades, Start my day, View the SLQ rules); Start My Day opens on Plan & Trade with the unfilled memo and Choose template; Progress shows "No streak yet" and today's rules open or "No trades"; the loader keeps its slogan; Dashboard-shaped skeletons.
+- **Core:** Journal by 07:00 on today with no plan is "open" up to and including 07:00, "missed" after (Q72 to confirm).
+- **Sign-in:** one screen (`components/sign-in/sign-in-screen.tsx`) for `/lab/sign-in`, `/lab/sign-in/refused` and the real `/sign-in`: the night sky stays dark in both themes, a bow constellation (curved limbs, drawn string, arrow with head and fletching) drifting slowly and still under reduced motion, the Cinzel headline, one Google button first in the tab order; the refusal is ochre with "Use another Google account, or ask for access."
+- **Reviews:** rules-auditor (07:00 boundary, exhaustive rule mapping, one clock) and ui-reviewer (sky pinned to Midnight, bow redrawn, no zero hero, real tab links, Reports ▾, one next step, Start My Day Plan tab) fixed. Not done: the new-moon glyph has no lit rim on `raised`.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings approved, PR #14; empty states and sign-in on `phase-1c-xii-empty-sign-in`. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings approved, PR #14; empty states and sign-in built on `phase-1c-xii-empty-sign-in`, PR #15 (awaiting review). **Then Gate D:** Ikram approves every lab screen in both themes. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -395,6 +401,7 @@
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
+| 72 | Journal by 07:00 on **today** with no plan yet: "open" up to and including 07:00, "missed" after (built that way for the empty states; past days stay "not recorded"). Confirm. | 1C |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

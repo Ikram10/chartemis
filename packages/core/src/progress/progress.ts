@@ -36,7 +36,7 @@ const minutesOf = (hhmm: string) => {
 export function journalBy(planDoneAt: string | null, limit = "07:00", now?: string): RuleOutcome {
   if (planDoneAt === null) {
     if (now === undefined) return "not-recorded";
-    return minutesOf(now) < minutesOf(limit) ? "open" : "missed";
+    return minutesOf(now) <= minutesOf(limit) ? "open" : "missed";
   }
   return minutesOf(planDoneAt) <= minutesOf(limit) ? "met" : "missed";
 }

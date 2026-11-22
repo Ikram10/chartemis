@@ -8,6 +8,7 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(journalBy(null)).toBe("not-recorded");
     // Today with no plan yet: open before 07:00, missed after.
     expect(journalBy(null, "07:00", "06:45")).toBe("open");
+    expect(journalBy(null, "07:00", "07:00")).toBe("open");
     expect(journalBy(null, "07:00", "07:01")).toBe("missed");
   });
 
