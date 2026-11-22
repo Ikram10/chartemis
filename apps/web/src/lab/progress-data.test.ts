@@ -5,12 +5,13 @@ import { PROGRESS_DAYS, progressScoreHeatMap, progressSummary, ruleSummaries, to
 import { maxDrawdown } from "./reports-data";
 
 describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
-  it("today matches fixtures.md: 3 met, journal missed at 07:12, max loss per day open", () => {
+  it("today matches fixtures.md: journal met late (plan 07:12, first entry 08:42, Q72), max loss per day open", () => {
     const t = today();
-    expect(t.checks.map((c) => c.outcome)).toEqual(["missed", "met", "met", "met", "open"]);
+    expect(t.checks.map((c) => c.outcome)).toEqual(["met", "met", "met", "met", "open"]);
+    expect(t.checks[0]!.late).toBe(true);
     expect(t.checks.map((c) => c.outcome === "met" ? "met" : c.outcome)).toEqual(FIXTURE_PROGRESS_TODAY.map((r) => r.state));
-    expect(t.checks[0]!.value).toBe("07:12");
-    expect([t.score.met, t.score.decided, t.score.open]).toEqual([3, 4, 1]);
+    expect(t.checks[0]!.value).toBe("07:12 · late");
+    expect([t.score.met, t.score.decided, t.score.open]).toEqual([4, 4, 1]);
   });
 
   it("scores Mon–Fri 2–19 Nov; no-trade days (4 and 10 Nov) have nothing decided", () => {
@@ -20,7 +21,8 @@ describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
 
   it("past journal times are not recorded, so the rule is decided once (today)", () => {
     const journal = ruleSummaries().find((r) => r.rule.id === "journal-by")!;
-    expect([journal.met, journal.decided]).toEqual([0, 1]);
+    expect([journal.met, journal.decided]).toEqual([1, 1]);
+    expect(journal.average).toEqual({ kind: "text", text: "07:12 (1 day)" });
   });
 
   it("every fixture trade risks at most 1% and loses no more than planned risk + costs", () => {
@@ -40,13 +42,13 @@ describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
     expect(s.perfectDays).toBe(11);
     expect(today().score.perfect).toBeNull();
     expect(s.streak).toEqual({ current: 11, best: 11 });
-    expect([s.met, s.decided]).toEqual([47, 48]);
+    expect([s.met, s.decided]).toEqual([48, 48]);
   });
 
   it("the heat map leaves weekends and no-trade days unscored", () => {
     const cells = progressScoreHeatMap();
     expect(cells.find((c) => c.date === "2026-11-04")!.value).toBeNull();
     expect(cells.find((c) => c.date === "2026-11-18")!.value).toBe(1);
-    expect(cells.find((c) => c.date === "2026-11-19")!.value).toBe(0.75);
+    expect(cells.find((c) => c.date === "2026-11-19")!.value).toBe(1);
   });
 });

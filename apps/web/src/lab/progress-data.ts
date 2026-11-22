@@ -49,7 +49,7 @@ export const STAGES: readonly { id: ProgressStage; label: string }[] = [
 ];
 
 export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
-  { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", condition: "Plan finished by 07:00", enabled: true, src: "master-plan §4 seed" },
+  { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", condition: "Plan saved by 07:00, or late but before the first entry", enabled: true, src: "master-plan §4 seed" },
   { id: "playbook-match", userId: LAB_USER_ID, stage: "trade", title: "Playbook match", format: "percent", condition: "100% of trades have a model", enabled: true, src: "master-plan §4 seed" },
   { id: "stop-loss-match", userId: LAB_USER_ID, stage: "trade", title: "Stop-loss match", format: "percent", condition: "100% of trades have a stop", enabled: true, src: "master-plan §4 seed; design-direction §3" },
   { id: "max-loss-trade", userId: LAB_USER_ID, stage: "trade", title: "Max loss per trade", format: "risk", condition: "Risk ≤ 1% and loss ≤ planned risk + costs", enabled: true, src: "master-plan §4 seed; Ikram, 21 Nov 2026" },
@@ -75,6 +75,10 @@ export interface ProgressCheckRow {
   readonly value: string | null;
   /** Max loss per day: the worst realised dip as % of the day's start. A % of balance, so it is masked in privacy (Q49). */
   readonly pctOfBalance?: number;
+  /** Journal by 07:00: a pass with the plan first saved after 07:00 but before the first entry (Q72). */
+  readonly late?: boolean;
+  /** Journal by 07:00 while open: what it is due by. */
+  readonly due?: "before-limit" | "before-first-entry" | null;
 }
 
 export interface ProgressDay {
@@ -104,7 +108,9 @@ function dayChecks(dom: number): ProgressCheckRow[] {
   const date = iso(dom);
   const trades = FIXTURE_TRADES.filter((t) => domOf(t) === dom);
   const entry = DAILY_ENTRIES.find((e) => e.date === date);
+  // The plan's first-saved time (Q72: never the last edit). The fixtures record it for today only.
   const planTime = entry?.planDoneAt ? entry.planDoneAt.slice(11, 16) : null;
+  const firstEntry = trades.length ? [...trades.map((t) => t.time)].sort()[0]! : null;
   const drawdown = dailyDrawdowns().days.find((d) => d.day === trades[0]?.day);
   const isToday = dom === FIXTURE_TODAY;
   const check = (rule: RuleId, outcome: RuleOutcome, value: string | null, pctOfBalance?: number): ProgressCheckRow => ({
@@ -126,7 +132,10 @@ function dayChecks(dom: number): ProgressCheckRow[] {
     capPct: riskCapPct({ discretion: !t.model, reducedRisk: false }),
   }));
   return [
-    check("journal-by", journalBy(planTime), planTime),
+    (() => {
+      const j = journalBy({ planFirstSavedAt: planTime, firstEntryAt: firstEntry, dayClosed: !isToday, recorded: isToday });
+      return { ...check("journal-by", j.outcome, planTime ? `${planTime}${j.late ? " · late" : ""}` : null), late: j.late, due: j.due };
+    })(),
     check("playbook-match", playbookMatch(trades.map((t) => ({ model: t.model }))), trades.length ? `${trades.length} of ${trades.length}` : null),
     check(
       "stop-loss-match",
@@ -171,7 +180,8 @@ function averageOf(id: RuleId): RuleSummary["average"] {
   const trades = FIXTURE_TRADES;
   switch (id) {
     case "journal-by": {
-      const times = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === id)!.value).filter((v): v is string => v !== null);
+      // The value may carry " · late"; the average uses the first-saved time only.
+      const times = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === id)!.value).filter((v): v is string => v !== null).map((v) => v.slice(0, 5));
       if (!times.length) return { kind: "text", text: "Not recorded" };
       const mins = times.map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))).reduce((a, b) => a + b, 0) / times.length;
       const m = Math.round(mins);

@@ -78,7 +78,7 @@ export interface DailyEntryRow {
   readonly mood: number | null;
   readonly sleep: number | null;
   readonly confidence: number | null;
-  /** Ritual stage timestamps as in master-plan §4; only the plan time is known in the fixtures (19 Nov, 07:12). */
+  /** The plan's FIRST-saved time (Q72: never the last edit). Only known in the fixtures for 19 Nov, 07:12. */
   readonly planDoneAt: string | null;
   /** Finish my day. The fixtures give no times, so a finished past day carries its date alone. Null = not finished. */
   readonly finishedAt: string | null;

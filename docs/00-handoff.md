@@ -355,9 +355,17 @@
 
 ## Done on 22 Nov (1C-xii, branch `phase-1c-xii-empty-sign-in`)
 - **Empty states** (`/lab/empty` and `/dashboard`, `/trades`, `/reports`, `/models`, `/progress`, `/start-my-day`, `/loading`): a brand-new account on Mon 23 Nov at 06:45. Every empty figure is "—" (never 0R or 0%); one next step per screen (Import trades, Start my day, View the SLQ rules); Start My Day opens on Plan & Trade with the unfilled memo and Choose template; Progress shows "No streak yet" and today's rules open or "No trades"; the loader keeps its slogan; Dashboard-shaped skeletons.
-- **Core:** Journal by 07:00 on today with no plan is "open" up to and including 07:00, "missed" after (Q72 to confirm).
+- **Core:** Journal by 07:00 follows the lenient Q72 rule (below).
 - **Sign-in:** one screen (`components/sign-in/sign-in-screen.tsx`) for `/lab/sign-in`, `/lab/sign-in/refused` and the real `/sign-in`: the night sky stays dark in both themes, a bow constellation (curved limbs, drawn string, arrow with head and fletching) drifting slowly and still under reduced motion, the Cinzel headline, one Google button first in the tab order; the refusal is ochre with "Use another Google account, or ask for access."
 - **Reviews:** rules-auditor (07:00 boundary, exhaustive rule mapping, one clock) and ui-reviewer (sky pinned to Midnight, bow redrawn, no zero hero, real tab links, Reports ▾, one next step, Start My Day Plan tab) fixed. Not done: the new-moon glyph has no lit rim on `raised`.
+
+## Decided on 22 Nov (Q72, Journal by 07:00, lenient)
+- Open before 07:00 with no plan (neither pass nor miss).
+- **Pass** if the plan is first saved by 07:00 (on time), **or** after 07:00 but no later than the day's first entry (shown with a "late" chip). After 07:00 with no plan and no entry yet it stays **open, due before the first entry** — never missed for lateness alone.
+- **Miss** only if a trade is opened with no plan saved, or the plan is first saved after the first entry.
+- No trades and no plan at day close = skipped (not applicable).
+- Always the plan's **first-saved** time, never the last edit. The rule's tooltip shows on-time and late counts. Late counts as a pass for the follow rate and perfect days.
+- Effect on the fixtures: 19 Nov (plan 07:12, first entry 08:42) is now **met, late**, so today is 4 met of 4 decided, 1 open (Progress page, Dashboard, fixtures.md); the month is 48 of 48 checks met; past days stay "not recorded". Core `journalBy` takes the first-saved time, first entry and day state.
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
@@ -401,7 +409,6 @@
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
-| 72 | Journal by 07:00 on **today** with no plan yet: "open" up to and including 07:00, "missed" after (built that way for the empty states; past days stay "not recorded"). Confirm. | 1C |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

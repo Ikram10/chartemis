@@ -20,7 +20,7 @@ export const NEW_TRADES: readonly never[] = [];
 function outcomeOf(id: RuleId): RuleOutcome {
   switch (id) {
     case "journal-by":
-      return journalBy(null, "07:00", NOW_HHMM);
+      return journalBy({ planFirstSavedAt: null, firstEntryAt: null, dayClosed: false, now: NOW_HHMM }).outcome;
     case "playbook-match":
       return playbookMatch([]);
     case "stop-loss-match":
