@@ -149,10 +149,14 @@ describe("isBreakeven — ±0.1R, boundary included (master-plan §1)", () => {
 });
 
 describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)", () => {
-  it("12 Oct 09:17 UK → 9 - 10am, london", () => {
-    const open = uk(2026, 10, 12, 9, 17);
-    expect(deriveWindow(open)).toBe("9 - 10am");
+  it("12 Oct 07:17 UK (TradeZella showed 09:17, two hours ahead; Ikram, 18 Nov 2026) → 7 - 8am, london", () => {
+    const open = uk(2026, 10, 12, 7, 17);
+    expect(deriveWindow(open)).toBe("7 - 8am");
     expect(deriveSession(open)).toBe("london");
+  });
+
+  it("09:17 UK on a normal-period day → 9 - 10am", () => {
+    expect(deriveWindow(uk(2026, 10, 12, 9, 17))).toBe("9 - 10am");
   });
 
   it("fixture 16 Nov 12:36 UK → 12 - 1pm, new york", () => {
@@ -206,7 +210,7 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
 
 describe("checkExcursion (design-direction §3)", () => {
   it("flags TradeZella's 12 Oct MFE of 1.1195 on a long that exited at 1.12086", () => {
-    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1199, mfe: 1.1195 })).toEqual({
+    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1189, mfe: 1.1195 })).toEqual({
       ok: false,
       flag: "data-quality",
       issues: ["mfe-worse-than-exit"],
@@ -214,7 +218,7 @@ describe("checkExcursion (design-direction §3)", () => {
   });
 
   it("passes a consistent long and a consistent short", () => {
-    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1199, mfe: 1.1209 })).toEqual({ ok: true });
+    expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1189, mfe: 1.1209 })).toEqual({ ok: true });
     expect(checkExcursion({ direction: "short", entry: 1.08425, exit: 1.08225, mae: 1.0847, mfe: 1.0822 })).toEqual({ ok: true });
   });
 

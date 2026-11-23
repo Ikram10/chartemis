@@ -22,4 +22,29 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Collapsed sidebar",
     description: "The shell with the sidebar collapsed to its icon rail.",
   },
+  {
+    path: "/lab/trade/19-nov",
+    title: "Trade page, unreviewed",
+    description: "19 Nov: Stats tab, chart placeholder with screenshots, notes.",
+  },
+  {
+    path: "/lab/trade/16-nov?tab=strategy" as Route,
+    title: "Trade page, reviewed with an automatic fail",
+    description: "16 Nov: rubric 4/5 with the star II reason, no DXY confirmation, rule break; the review in Notes.",
+  },
+  {
+    path: "/lab/trade/16-nov?tab=executions&pane=notes" as Route,
+    title: "Trade page, executions and review note",
+    description: "16 Nov: the fills, and the structured review in the shape of the review note.",
+  },
+  {
+    path: "/lab/trade/12-oct",
+    title: "Trade page, data-integrity flags",
+    description: "12 Oct: stop equals entry (No stop, no R), MFE below the exit, note levels that differ from the trade.",
+  },
+  {
+    path: "/lab/trade/19-nov?pane=running-pnl" as Route,
+    title: "Trade page, Running P&L",
+    description: "19 Nov: running P&L from the fills only, until price data.",
+  },
 ];

@@ -48,7 +48,7 @@ Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost a
 
 **Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.
 
-## 1C — App shell + lab screens (1C-i shell + Dashboard: branch `phase-1c-i-shell-dashboard`, built 18 Nov 2026)
+## 1C — App shell + lab screens (1C-i shell + Dashboard: branch `phase-1c-i-shell-dashboard`, built 18 Nov 2026; 1C-ii Trade page: branch `phase-1c-ii-trade-page`, built 18 Nov 2026)
 App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add trade, collapsible icon rail with tooltips, page header with Filters, Date range, Account selector and the view-mode switch. Lab pages use `docs/design/fixtures.md`.
 
 | Route | Screen |
@@ -57,7 +57,7 @@ App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add 
 | `/lab/dashboard` | Dashboard, plus the Filters panel open (`?filters=open`) |
 | `/lab/trades/day` · `/week` · `/table` | Trades in its three view modes |
 | `/lab/trade/19-nov` | Trade page, unreviewed: Stats tab, Chart placeholder, Notes tab |
-| `/lab/trade/16-nov` | Trade page, completed review with automatic fail; Strategy tab, Executions tab |
+| `/lab/trade/16-nov?tab=strategy` · `?tab=executions&pane=notes` | Trade page, completed review with automatic fail; Strategy tab, Executions tab, review in Notes |
 | `/lab/trade/12-oct` | Trade page showing the data-integrity flags (No stop, excursion error) from design-direction §3 |
 | `/lab/trade/19-nov?pane=running-pnl` | Running P&L pane |
 | `/lab/add-trade` · `/lab/import` | Add trade (executions table) and CSV import flow with preview |
