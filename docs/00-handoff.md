@@ -419,12 +419,26 @@
 - **Gate D approved by Ikram (23 Nov 2026)** on the PR #15 preview, commit `a291bff`: every lab screen in both themes (`docs/phases/gate-d-checklist.md`). This also closes the 1B exit (`/lab/system`).
 - Phase 1 is done except merging the PR stack and prod Supabase.
 
+## Merged on 23 Nov
+- **PRs #1–#15 merged into `main`** in order with merge commits, on Ikram's go-ahead. `main` is `cf06344`, its files match the PR #15 head (`629e7ee`), and CI and Vercel are green on it. The phase branches are kept for now.
+- **Prod check (23 Nov):** `chartemis-prod` is **paused**, so nobody can sign in there. Its Google sign-in setting could not be read while paused. The production URL needs a Vercel login.
+- **Prod setup order:** restore, confirm Google sign-in is off (or turn it off), apply migrations 0001–0003, add the allowlist row and enable the hook, set the URL configuration, turn Google sign-in on, then run the two-account test.
+
+## Staging re-test passed (23 Nov)
+- **Two-account test passed after migrations 0002–0003** (reported by Ikram): the allowed account signs in and the second is refused.
+- **Checked in staging:** 1 user, 0 users off the allowlist, and all 33 checks from `supabase/tests/allowlist_email.sql` pass. The allowlist has 2 rows, so confirm which address or addresses prod should get.
+
+## Prod Supabase live (23 Nov)
+- **Set up on Ikram's go-ahead:** `chartemis-prod` restored, migrations 0001–0003 applied, one allowlist row (Ikram's address), Before User Created hook enabled, URL configuration set, Vercel Production variables set and redeployed. The production URL is `chartemis-xi.vercel.app` and still needs a Vercel login.
+- **Sign-in methods:** Google only. Email and phone are off. Sign-ups are on, so the hook is what keeps other accounts out.
+- **Two-account test passed on production, confirmed in the prod auth logs:** the allowed account signed up at 21:07:11 UTC with the hook passing; a second account was refused by the hook at 21:16:37 UTC with a 403 and has no `auth.users` row.
+- **Checked after the test:** 1 user, 0 users off the allowlist. All 33 checks from `supabase/tests/allowlist_email.sql` passed after the allowlist row was added.
+- The security advisor's warning on `public.rls_auto_enable()` is Supabase's own event-trigger helper, also present in staging. Left alone.
+- **Phase 1 is complete.**
+
 ## Next actions, in order
-1. **Merge the PR stack #1 → #15 into main**, in order, CI green on each. Ask Ikram first.
-2. **Re-run the staging two-account test** (allowed account signs in, second account refused with no `auth.users` row). It was last run before migrations 0002–0003.
-3. **Prod Supabase** (migrations, hook, URL configuration, allowlist row), only on Ikram's explicit go-ahead.
-4. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
-5. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
+2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
