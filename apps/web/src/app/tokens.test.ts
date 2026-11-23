@@ -9,6 +9,7 @@ const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, 
 const css = read("./globals.css");
 const tokens = JSON.parse(read("../../../../docs/design/tokens.json")) as {
   color: { tokens: { name: string; value: string | Record<string, string> }[] };
+  effect: { tokens: { name: string; value: Record<string, string> }[] };
   radius: { tokens: { name: string; value: string }[] };
   shadow: { tokens: { name: string; value: Record<string, string> }[] };
 };
@@ -29,7 +30,7 @@ describe.each(["midnight", "marble"] as const)("%s theme", (theme) => {
 
   it("has every colour token with the tokens.json value", () => {
     const themed = tokens.color.tokens.filter((t) => typeof t.value === "object");
-    expect(themed.length).toBe(16);
+    expect(themed.length).toBe(17);
     for (const token of themed) {
       const expected = (token.value as Record<string, string>)[theme]!;
       expect(vars[`--ct-${token.name}`], token.name).toBeDefined();
@@ -44,10 +45,17 @@ describe.each(["midnight", "marble"] as const)("%s theme", (theme) => {
     }
   });
 
+  it("has every effect token with the tokens.json value", () => {
+    for (const token of tokens.effect.tokens) {
+      expect(vars[`--ct-${token.name}`], token.name).toBe(token.value[theme]);
+    }
+  });
+
   it("defines no colour that is missing from tokens.json", () => {
     const known = new Set([
       ...tokens.color.tokens.map((t) => `--ct-${t.name}`),
       ...tokens.shadow.tokens.map((t) => `--ct-${t.name}`),
+      ...tokens.effect.tokens.map((t) => `--ct-${t.name}`),
     ]);
     for (const name of Object.keys(vars)) expect(known.has(name), name).toBe(true);
   });
@@ -64,6 +72,7 @@ describe("radius", () => {
 
 describe("raw colours", () => {
   it("appear only inside the two theme blocks", () => {
+    // Only the first block of each theme holds token values; later blocks are derived.
     const outside = css
       .replace(/\[data-theme="midnight"\] \{[^}]*\}/, "")
       .replace(/\[data-theme="marble"\] \{[^}]*\}/, "");

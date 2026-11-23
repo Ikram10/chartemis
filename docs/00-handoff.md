@@ -34,9 +34,15 @@
 - Vercel previews sit behind Vercel Deployment Protection and need a Vercel login.
 - Prod Supabase is untouched (no migrations, no users).
 
+## Done on 16 Nov (branch `phase-1b-i-foundations`, PR #2 on top of PR #1)
+- Phase 1B planned, approved and split into 1B-i and 1B-ii (`docs/phases/phase-1.md`).
+- 1B-i built: `/lab/system` with foundations, primitives and components in both themes; contrast, fixture and access tests; axe and keyboard e2e.
+- Token additions approved by Ikram: Midnight gradient end `#0E1430`, Marble veining 3% in bronze.
+- `design/reference/tradezella/INDEX.md` maps all 58 reference screenshots.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
-2. Merge 1A. Start **1B** (design system at `/lab/system`, `pnpm screens`). First task of 1B: sort `design/reference/tradezella/raw/` into named screens so `ui-reviewer` can compare.
+2. Ikram reviews 1B-i (PR #2) on the preview. Then **1B-ii**: remaining charts, glyphs, full system page, `pnpm screens`, ui-reviewer loop.
 3. **1C:** app shell + lab screens. Dashboard and Trade page first.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
@@ -50,14 +56,26 @@
 | 5 | Breakeven: compare the raw R or the R rounded to 2 decimals (+0.104R shows as +0.10R but counts as a win today)? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor 2.86 in fixtures.md only holds if the +0.02R breakeven trade is left out of gross profit. Confirm BE trades are excluded from PF. | Phase 5 |
-| 8 | Journaling streak 13 with 14 journaled trading days: does today count only once the day is finished? | 1C |
+| 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
 | 9 | Fixtures lack Dashboard data: Health score, drawdown, balance curve, day win %, exit times, prices and costs for 10 of 12 trades. | Start of 1C |
 | 10 | Sidebar (design-direction §2.1) has no entry for Start My Day or Settings and keeps "Resources". | 1C |
-| 11 | `/lab` must be reachable by the screenshot script without Google sign-in. Proposal: `/lab` public, fixture data only. | 1B |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
-| 15 | Exact TradeZella layouts for screens without a screenshot (list in design-direction §9). | 1C |
+| 15 | Exact TradeZella layouts for screens without a screenshot (list in `design/reference/tradezella/INDEX.md`, "Not captured"). | 1C |
+| 16 | Control borders: the `border` token is a hairline (1.2–1.6:1), below the 3:1 a control's edge needs. Inputs, selects and checkboxes now use a derived `--control-border` (88% of `muted`, no new token). Confirm, or choose a filled input style. | 1B-ii |
+| 17 | "A+" has two meanings in the rubric (5/5 = A+ execution; the FRVP A+ modifier). Which earns the laurel in design-direction §6? | 1B-ii (laurel glyph) |
+| 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
+| 19 | A failed star and a Mistakes tag are shown in ochre, with crimson kept for rule breaks and automatic fails (one failed star is "acceptable", not a rule break). No doc assigns these colours. Confirm, and add "failed stars, mistake tags" to the ochre usage in tokens.json. | 1B-ii |
+| 20 | Empty states call for "column + one slogan" (design-direction §6) but no slogan is assigned to them in master-plan §3. Which one, or none? | 1C |
+| 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
+| 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
+| 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
+| 25 | Ochre and gold are almost the same colour (about 1.05:1 apart), so an ochre warning can read as gold. For now ochre only appears as a tinted chip with an icon. Move the ochre token toward amber-orange? | 1B-ii |
+| 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
+| 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
+| 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
+| 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use
-Claude Fable 5.2 is included in Pro until 07:59 UK, Monday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
+Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

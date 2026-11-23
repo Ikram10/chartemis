@@ -7,3 +7,4 @@ export * from "./trade/r";
 export * from "./trade/pip";
 export * from "./trade/excursion";
 export * from "./trade/derive";
+export * from "./config/rubric";

@@ -2,7 +2,7 @@
 
 Goal: a running, deployed app shell with Google sign-in, and a `/lab` that shows every V1 screen in the new design with fixture data. Gate D (design approval) happens here.
 
-Status: **1A refined and approved by Ikram on 15 Nov 2026** (plan-mode review); 1B and 1C are still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
+Status: **1A approved 15 Nov 2026** (PR #1). **1B approved 16 Nov 2026 and split in two**: 1B-i built (PR #2), 1B-ii not started. 1C is still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
 
 ## 1A — Scaffold, auth and core rules (branch `phase-1a-foundation`)
 
@@ -25,11 +25,26 @@ Status: **1A refined and approved by Ikram on 15 Nov 2026** (plan-mode review); 
 
 **Exit:** sign in with Ikram's Google account on the Vercel URL; another Google account is refused and gets no `auth.users` row; CI green; core tests green; `rules-auditor` has no open finding that is a code defect.
 
-## 1B — Design system in code (branch `phase-1b-design-system`)
-1. `/lab/system`: colour swatches with contrast ratios, type scale, spacing, buttons, inputs, selects, segmented control (including the $ · % · R · pips · privacy view-mode switch), chips/tags with description tooltips, stat widget, semicircle gauge, ring, two-bar, radar (6-axis Health and 5-axis Discipline), area chart, bar chart, scatter plot, heat map, calendar (month with weekly totals), data table, tabs, tooltip, filter panel with category list, rich-text editor toolbar, star rating (pass/fail), result badge, rule-break badge, **No stop** and **data-quality** flags, sample-size greying, moon phase, laurel, empty state, loader, skeletons.
-2. Shared chart theme (Recharts or visx) per design-direction §5.4.
-3. Signature assets as SVG components: logo mark, laurel, meander, moon phases, column, owl, bow.
-4. `pnpm screens`: Playwright script that visits every `/lab/*` route in both themes at 1440×900 full page and saves PNGs to `design/screens/`.
+## 1B — Design system in code
+
+Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost and Vercel previews only; it returns not-found on production.
+
+### 1B-i — foundations, primitives, components (branch `phase-1b-i-foundations`, PR base `phase-1a-foundation`)
+1. **Lab plumbing:** `/lab`, `/lab/system`, the access rule, the fixture month as typed data in USD (`apps/web/src/lab/fixtures.ts`) with a test that reproduces `fixtures.md`.
+2. **Foundations:** type utilities for the three voices, card elevation, Midnight background gradient (`#0E1430`) and Marble veining (3%, bronze), motion durations with one reduced-motion switch. Contrast test over every text and data colour on every ground in both themes. ESLint rule against raw colours outside `globals.css`.
+3. **Primitives:** shadcn/ui on Base UI — input, select, tabs, tooltip, popover, dialog, dropdown menu, checkbox, switch, toggle group, table, badge, skeleton, separator.
+4. **Components:** stat widget, result badge, R value, star rating (five pass/fail stars per `audit_rubric.md` §1, automatic fail as a separate flag), rule-break / automatic-fail / No stop / data-quality flags, tag chip with playbook tooltip, sample-size greying, segmented control, view-mode switch, filter panel, notes toolbar (look only), trade table, month calendar with weekly totals, heat map, empty state, loader, skeletons, cumulative net R chart with the shared chart theme, logo mark.
+5. **Checks:** axe scan clean in both themes; keyboard reach, focus rings and widget operation covered in e2e.
+6. **References:** `design/reference/tradezella/INDEX.md` maps all 58 screenshots; `ui-reviewer` brief points at it.
+
+**Exit:** Ikram approves foundations, primitives and components on the preview in both themes.
+
+### 1B-ii — charts, glyphs, full system page (base `phase-1b-i-foundations`)
+1. **Charts:** semicircle gauge, ring, two-bar, Health radar (six axes from feature-parity; values are placeholders until the Phase 5 formula is settled), Discipline radar (I–V), daily bars, scatter, drawdown area.
+2. **Glyphs:** laurel, meander, moon phases, column, owl, bow.
+3. **Full `/lab/system`** with every section on fixture data.
+4. **`pnpm screens`:** Playwright script that visits every `/lab/*` route in both themes at 1440×900 full page and saves PNGs to `design/screens/`.
+5. **Review loop:** `pnpm screens` → `ui-reviewer` → fix blockers and majors → Ikram approves.
 
 **Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.
 

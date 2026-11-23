@@ -1,0 +1,99 @@
+"use client";
+
+import { Info } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatPercent, formatR, formatRatio } from "@/lib/format";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { cn } from "@/lib/utils";
+
+export type StatFormat = "r" | "percent" | "ratio";
+
+const FORMATTERS: Record<StatFormat, (value: number) => string> = {
+  r: (value) => formatR(value),
+  percent: (value) => formatPercent(value),
+  ratio: (value) => formatRatio(value),
+};
+
+const COUNT_UP_MS = 600;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+export interface StatWidgetProps {
+  readonly label: string;
+  readonly value: number;
+  readonly format: StatFormat;
+  /** Plain-language definition shown from the (i) button. */
+  readonly definition: string;
+  /** Small line under the numeral, e.g. "12 trades". */
+  readonly detail?: ReactNode;
+  /** Small chart at the right of the card (gauge, ring, two-bar), about 96×56. */
+  readonly visual?: ReactNode;
+  /** Colours the numeral by sign. Only for values where the sign is the message (net R). */
+  readonly signed?: boolean;
+  readonly className?: string;
+}
+
+/**
+ * One KPI: quiet label, large tabular numeral, definition tooltip.
+ * The numeral counts up once on first load (600 ms), unless reduced motion is on.
+ */
+export function StatWidget({
+  label,
+  value,
+  format,
+  definition,
+  detail,
+  visual,
+  signed = false,
+  className,
+}: StatWidgetProps) {
+  const numeral = useRef<HTMLSpanElement>(null);
+  const reducedMotion = useReducedMotion();
+  const formatValue = FORMATTERS[format];
+
+  useEffect(() => {
+    const node = numeral.current;
+    if (!node || reducedMotion) return;
+
+    const start = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const progress = Math.min(1, (now - start) / COUNT_UP_MS);
+      node.textContent = formatValue(value * easeOut(progress));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      node.textContent = formatValue(value);
+    };
+  }, [value, formatValue, reducedMotion]);
+
+  const tone = !signed || value === 0 ? "text-foreground" : value > 0 ? "text-laurel" : "text-terracotta";
+
+  return (
+    <section className={cn("card-surface flex flex-col gap-2 p-5", className)}>
+      <header className="flex items-center gap-1.5">
+        <h3 className="type-label text-muted-foreground">{label}</h3>
+        <Tooltip>
+          <TooltipTrigger
+            aria-label={`What is ${label}?`}
+            className="rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+          </TooltipTrigger>
+          <TooltipContent>{definition}</TooltipContent>
+        </Tooltip>
+      </header>
+      <div className="flex items-end justify-between gap-4">
+        {/* The settled value is in the markup; the count-up only changes what is painted. */}
+        <p className={cn("type-kpi", tone)}>
+          <span ref={numeral} aria-hidden>
+            {formatValue(value)}
+          </span>
+          <span className="sr-only">{formatValue(value)}</span>
+        </p>
+        {visual ? <div className="shrink-0">{visual}</div> : null}
+      </div>
+      {detail ? <p className="type-label text-muted-foreground">{detail}</p> : null}
+    </section>
+  );
+}

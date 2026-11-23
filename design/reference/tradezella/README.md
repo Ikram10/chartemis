@@ -24,5 +24,5 @@ Take these from **your own** TradeZella account, in dark mode, at a 1440–1920p
 
 Tip (Windows): Win + Shift + S for a region; for full pages use the browser's "Capture full size screenshot" in DevTools (Ctrl + Shift + P → "screenshot").
 
-## Capture status (15 Nov 2026)
-About 60 screenshots were captured from Ikram's account and are in `raw/` (original upload names, not yet sorted into the numbered slots above). `docs/design/design-direction.md` v3 §2 records what each screen contains. Not yet captured: Dashboard Filters (Tags, Day & Time, Strategy, Insights), Start My Day template picker, Reports ▾ list and the News, Premium/Discount, Session tag tabs, the First Import report body.
+## Capture status (16 Nov 2026)
+58 screenshots are in `raw/` under their upload names. **`INDEX.md` maps every file to its screen** and lists the best reference per screen; the numbered slots above were not used. Two files are not TradeZella (see INDEX.md) and four are exact duplicates. The captures are the light theme. `docs/design/design-direction.md` v3 §2 records what each screen contains. Not yet captured: Dashboard Filters (Tags, Day & Time, Strategy, Insights), Start My Day template picker, Reports ▾ list and the News, Premium/Discount, Session tag tabs, the First Import report body.

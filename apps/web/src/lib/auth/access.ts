@@ -10,8 +10,23 @@ export const SIGN_IN_PATH = "/sign-in";
 export const NOT_ALLOWED_PATH = "/sign-in?error=not-allowed";
 export const HOME_PATH = "/";
 
+export const LAB_PATH = "/lab";
+
+/**
+ * The design lab (/lab, fixture data only) is open on localhost and Vercel previews and
+ * does not exist on the production site (Ikram, 16 Nov 2026).
+ */
+export function isLabEnabled(vercelEnv: string | undefined = process.env.VERCEL_ENV): boolean {
+  return vercelEnv !== "production";
+}
+
+export function isLabPath(pathname: string): boolean {
+  return pathname === LAB_PATH || pathname.startsWith(`${LAB_PATH}/`);
+}
+
 /** Paths reachable without a session. */
-export function isPublicPath(pathname: string): boolean {
+export function isPublicPath(pathname: string, labEnabled: boolean = isLabEnabled()): boolean {
+  if (isLabPath(pathname)) return labEnabled;
   return pathname === SIGN_IN_PATH || pathname.startsWith("/auth/");
 }
 
