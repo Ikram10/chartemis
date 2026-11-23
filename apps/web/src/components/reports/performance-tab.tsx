@@ -1,7 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { SampleSized } from "@/components/sample-size";
+import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { Button } from "@/components/ui/button";
 import { useLots, useViewMode } from "@/lib/view-mode";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -58,7 +58,7 @@ export function PerformanceTab() {
                 <PlainText>{ratio(s.profitFactor)}</PlainText>
               </Figure>
               <Figure label="Trade expectancy" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
-                <SignedRText value={s.expectancyR} />
+                <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
                 <span className="type-label ml-1 font-normal text-muted-foreground">of {s.expectancyTrades}</span>
               </Figure>
               <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">

@@ -119,7 +119,7 @@ function ModelsTable() {
               </TableCell>
               <TableCell className="text-right tabular-nums">{st.trades}</TableCell>
               <TableCell className="text-right">
-                <SignedRText value={st.expectancyR} muted={muted} />
+                <SignedRText value={st.expectancyR} bySign muted={isSmallSample(st.expectancyTrades)} />
                 <span className="type-label ml-1 font-normal text-muted-foreground">of {st.expectancyTrades}</span>
               </TableCell>
               <TableCell className={cn("text-right", muted && "text-muted-foreground")}>

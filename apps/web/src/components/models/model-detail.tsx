@@ -149,11 +149,11 @@ function Overview({ slug }: { slug: ModelSlug }) {
           <Figure label="Average winner">{st.wins ? <><AmountText amount={st.avgWin} muted={muted} /><Count>· {st.wins} {st.wins === 1 ? "win" : "wins"}</Count></> : <PlainText className="text-muted-foreground">— no wins</PlainText>}</Figure>
           <Figure label="Average loser">{st.losses ? <><AmountText amount={st.avgLoss} muted={muted} /><Count>· {st.losses} {st.losses === 1 ? "loss" : "losses"}</Count></> : <PlainText className="text-muted-foreground">— no losses</PlainText>}</Figure>
           <Figure label="Expectancy" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
-            <SignedRText value={st.expectancyR} muted={muted} />
+            <SignedRText value={st.expectancyR} bySign muted={isSmallSample(st.expectancyTrades)} />
             <Count>of {st.expectancyTrades}</Count>
           </Figure>
           <Figure label="Average realized R">
-            <SignedRText value={st.avgRealizedR} muted={muted} />
+            <SignedRText value={st.avgRealizedR} bySign muted={isSmallSample(st.expectancyTrades)} />
             <Count>of {st.expectancyTrades}</Count>
           </Figure>
           <Figure label="Longs / shorts">

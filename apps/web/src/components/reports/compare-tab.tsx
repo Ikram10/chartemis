@@ -228,8 +228,8 @@ export function CompareTab({ generated: initiallyGenerated = true }: { generated
                 />
                 <Line_
                   label={`Trade expectancy (R, of ${a.stats.expectancyTrades} / ${b.stats.expectancyTrades})`}
-                  a={<SignedRText value={a.stats.expectancyR} muted={smallA} />}
-                  b={<SignedRText value={b.stats.expectancyR} muted={smallB} />}
+                  a={<SignedRText value={a.stats.expectancyR} bySign muted={isSmallSample(a.stats.expectancyTrades)} />}
+                  b={<SignedRText value={b.stats.expectancyR} bySign muted={isSmallSample(b.stats.expectancyTrades)} />}
                   diff={a.stats.expectancyR === null || b.stats.expectancyR === null ? dash("") : <SignedRText value={a.stats.expectancyR - b.stats.expectancyR} muted />}
                   smallA={smallA}
                   smallB={smallB}

@@ -7,11 +7,12 @@ import { resultOf } from "@/components/result-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, type Amount } from "@/lib/view-mode";
-import { roundTo } from "@/lib/format";
+import { roundTo, shownSign } from "@/lib/format";
 import { inMode } from "@/lab/trades-data";
 
 const TONES = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const TONE = (r: number) => TONES[resultOf(r)];
+const SIGN_TONES = { "1": "text-laurel", "-1": "text-terracotta", "0": "text-muted-foreground" } as const;
 
 /**
  * An amount in the view mode, coloured by net R (sign always shown). `muted` greys it for a low
@@ -26,10 +27,11 @@ export function AmountText({ amount, className, signed = true, muted = false }: 
 }
 
 /** A signed R figure (expectancy, realized R): sign and colour, visible in privacy too; greyed when muted. */
-export function SignedRText({ value, className, muted = false }: { value: number | null; className?: string; muted?: boolean }) {
+export function SignedRText({ value, className, muted = false, bySign = false }: { value: number | null; className?: string; muted?: boolean; /** An average (expectancy): coloured by its sign as shown, since ±0.1R applies to trades and days only (Q76). */ bySign?: boolean }) {
   // No trade in the set has an R (No stop): never shown as 0R (Q74).
   if (value === null) return <span className={cn("type-label font-normal text-muted-foreground", className)}>— no trades with R</span>;
-  return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : TONE(value), className)}>{signedR(value)}</span>;
+  const tone = bySign ? SIGN_TONES[shownSign(value)] : TONE(value);
+  return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : tone, className)}>{signedR(value)}</span>;
 }
 
 /** "Net result" in R, $ and %; "Gross pips" in pips mode, where every figure is before costs. */

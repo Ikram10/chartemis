@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roundTo } from "@/lib/format";
+import { roundTo, shownSign } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
 import { TRADE_ROWS } from "./trades-data";
 import { byModel, calendarDayRs, dailyDrawdowns, dayResult, dayStats, longestDayStreak, longestStreak, realisedPath, recoveryFactor, maxDrawdown, monthHeadline, netRMean, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
@@ -38,6 +38,8 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
     expect(m.trades).toBe(3);
     expect(m.value).toBeCloseTo(0.84 / 3, 12);
     expect(netRMean([null])).toEqual({ value: null, trades: 0 });
+    // Q76: an average inside ±0.1R still takes its sign; a value shown as 0.00R has none.
+    expect([0.08, -0.08, 0.004, -0.004, 0].map((v) => shownSign(v))).toEqual([1, -1, 0, 0, 0]);
     const noStop = { ...TRADE_ROWS[0]!, page: { ...TRADE_ROWS[0]!.page, rResult: { kind: "no-stop" } } } as unknown as (typeof TRADE_ROWS)[number];
     const none = reportStats([noStop]);
     expect([none.expectancyR, none.avgRealizedR, none.expectancyTrades]).toEqual([null, null, 0]);

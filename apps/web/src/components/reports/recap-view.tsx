@@ -104,7 +104,7 @@ export function RecapView({ id }: { id: string }) {
             <PlainText className={cn(small && "text-muted-foreground")}>{ratio(r.stats.profitFactor)}</PlainText>
           </Figure>
           <Figure label="Expectancy (R)" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
-            <SignedRText value={r.stats.expectancyR} muted={small} />
+            <SignedRText value={r.stats.expectancyR} bySign muted={isSmallSample(r.stats.expectancyTrades)} />
             <span className="type-label ml-1 font-normal text-muted-foreground">of {r.stats.expectancyTrades}</span>
           </Figure>
           <Figure label="Discipline score" definition="Mean of the five rubric star pass rates over the reviewed trades.">

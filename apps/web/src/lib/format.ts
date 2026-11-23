@@ -13,6 +13,12 @@ export function roundTo(value: number, digits = 2): number {
   return rounded === 0 ? 0 : Math.sign(value) * rounded;
 }
 
+/** The sign of a value as displayed: a figure that rounds to zero has none. */
+export const shownSign = (value: number, digits = 2): 1 | -1 | 0 => {
+  const shown = roundTo(value, digits);
+  return shown > 0 ? 1 : shown < 0 ? -1 : 0;
+};
+
 /** "+1.95R", "−1.00R", "0.00R". */
 export function formatR(r: number, digits = 2): string {
   const rounded = roundTo(r, digits);

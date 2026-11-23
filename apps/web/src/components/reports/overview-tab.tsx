@@ -2,6 +2,7 @@
 
 import { Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { isSmallSample } from "@/components/sample-size";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
 import { DailyRBars } from "@/components/charts/series-charts";
@@ -209,10 +210,10 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
             <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
           </Row>
           <Row label="Average realized R" note={`(net, of ${s.expectancyTrades})`}>
-            <SignedRText value={s.avgRealizedR} />
+            <SignedRText value={s.avgRealizedR} bySign muted={isSmallSample(s.expectancyTrades)} />
           </Row>
           <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`}>
-            <SignedRText value={s.expectancyR} />
+            <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
           </Row>
           <Row
             label="Max drawdown, realised"
