@@ -281,7 +281,6 @@ Open questions past their "needed by" stage, from `docs/00-handoff.md`.
 | [ ] | 27 | Destructive button as outline with bin and confirm; invalid field in ochre? | Import undo, Add trade |
 | [ ] | 28 | Roman numerals I–V in the review star list: keep, or use 1–5? | Trade page, Models rules |
 | [ ] | 54 | Trade-note totals: is +8.62R, 4 W / 3 BE / 4 L (11 reviewed trades) right? | Notebook |
-| [ ] | 76 | Expectancy within ±0.1R is greyed like a breakeven: keep that, or colour it by its sign? | Reports, Models |
 | [ ] | 78 | A trade with no R (12 Oct) has a neutral net figure, with Gross P&L still coloured: confirm? | Notebook (12 Oct) |
 
 **Build choices still marked "to confirm" in the handoff:**

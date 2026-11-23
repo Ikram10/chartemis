@@ -370,10 +370,11 @@
 - Built so the result cannot flip later: a late plan with no trade yet stays **open** until the first entry or the day's close (a trade imported afterwards could predate the plan); times compare to the second; `now` is required while the day is open. Phase 4 stores the plan's first-saved time separately and never overwrites it.
 - Effect on the fixtures: 19 Nov (plan 07:12, first entry 08:42) is now **met, late**, so today is 4 met of 4 decided, 1 open (Progress page, Dashboard, fixtures.md); the month is 48 of 48 checks met; past days stay "not recorded". Core `journalBy` takes the first-saved time, first entry and day state.
 
-## Decided on 23 Nov (Q73–Q75, Gate D preparation)
+## Decided on 23 Nov (Q73–Q76, Gate D preparation)
 - **Q73:** "Return per pip" is now **"Pip value"** (lots × pip value), because the old label showed a positive amount on a losing trade.
 - **Q74:** **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included. It replaces (win rate × avg win) − (loss rate × avg loss). Written into CLAUDE.md and feature-parity. A No stop trade has no R, so it is left out and never counted as 0R; a set with no R shows "— no trades with R". Fixture month: **+0.88R** (was +0.89R). Expectancy and Average realized R now share one calculation.
 - **Q75:** SMC 2.0 keeps every trend phase and POI selectable, so a failure can be recorded. The rubric is unchanged.
+- **Q76:** expectancy (and Average realized R, the same figure) is **coloured by its sign as displayed**. The ±0.1R band applies to trades and days, not to an average. A figure shown as 0.00R has no colour, and under 10 trades it is still greyed.
 
 ## Done on 23 Nov (Gate D preparation, branch `phase-1c-xii-empty-sign-in`, PR #15)
 - **Checklist:** `docs/phases/gate-d-checklist.md` lists all 144 lab URLs: 81 in `routes.ts` and 63 built pages that are not. The 63 stay out of `routes.ts`, so `pnpm screens` still does not capture them; they were captured separately in both themes for this review.
@@ -427,7 +428,6 @@
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
-| 76 | Expectancy within ±0.1R is greyed like a breakeven, but that band is defined for trades and days, not for an average. Keep the band, or colour expectancy by its sign? | Gate D |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 | 78 | A trade with no R (12 Oct) now has a neutral net figure in the Notebook, as on the Trade page, because win/loss is decided on R. Its Gross P&L keeps its sign colour. Confirm. | Gate D |
 
