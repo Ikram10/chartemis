@@ -14,6 +14,169 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_rules: {
+        Row: {
+          account_id: string
+          daily_loss_amount: number | null
+          daily_loss_basis: string | null
+          daily_loss_pct: number | null
+          daily_reset_time: string | null
+          daily_reset_tz: string | null
+          max_loss_amount: number | null
+          max_loss_kind: string | null
+          max_loss_pct: number | null
+          max_loss_trailing_base: string | null
+          min_trading_days: number | null
+          monthly_target_amount: number | null
+          monthly_target_pct: number | null
+          payout_dates: string | null
+          profit_target_amount: number | null
+          profit_target_pct: number | null
+          source: string | null
+          user_id: string
+          weekly_target_amount: number | null
+          weekly_target_pct: number | null
+        }
+        Insert: {
+          account_id: string
+          daily_loss_amount?: number | null
+          daily_loss_basis?: string | null
+          daily_loss_pct?: number | null
+          daily_reset_time?: string | null
+          daily_reset_tz?: string | null
+          max_loss_amount?: number | null
+          max_loss_kind?: string | null
+          max_loss_pct?: number | null
+          max_loss_trailing_base?: string | null
+          min_trading_days?: number | null
+          monthly_target_amount?: number | null
+          monthly_target_pct?: number | null
+          payout_dates?: string | null
+          profit_target_amount?: number | null
+          profit_target_pct?: number | null
+          source?: string | null
+          user_id?: string
+          weekly_target_amount?: number | null
+          weekly_target_pct?: number | null
+        }
+        Update: {
+          account_id?: string
+          daily_loss_amount?: number | null
+          daily_loss_basis?: string | null
+          daily_loss_pct?: number | null
+          daily_reset_time?: string | null
+          daily_reset_tz?: string | null
+          max_loss_amount?: number | null
+          max_loss_kind?: string | null
+          max_loss_pct?: number | null
+          max_loss_trailing_base?: string | null
+          min_trading_days?: number | null
+          monthly_target_amount?: number | null
+          monthly_target_pct?: number | null
+          payout_dates?: string | null
+          profit_target_amount?: number | null
+          profit_target_pct?: number | null
+          source?: string | null
+          user_id?: string
+          weekly_target_amount?: number | null
+          weekly_target_pct?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_rules_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      account_types: {
+        Row: {
+          created_at: string
+          id: string
+          is_backtest: boolean
+          name: string
+          sort: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_backtest?: boolean
+          name: string
+          sort?: number
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_backtest?: boolean
+          name?: string
+          sort?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      accounts: {
+        Row: {
+          account_type_id: string
+          base_balance: number
+          breakeven_r: number
+          created_at: string
+          currency: string
+          enforce_news_lockout: boolean
+          firm: string
+          id: string
+          initial_balance: number
+          name: string
+          stage: string
+          start_date: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          account_type_id: string
+          base_balance: number
+          breakeven_r?: number
+          created_at?: string
+          currency: string
+          enforce_news_lockout?: boolean
+          firm?: string
+          id?: string
+          initial_balance: number
+          name: string
+          stage?: string
+          start_date: string
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          account_type_id?: string
+          base_balance?: number
+          breakeven_r?: number
+          created_at?: string
+          currency?: string
+          enforce_news_lockout?: boolean
+          firm?: string
+          id?: string
+          initial_balance?: number
+          name?: string
+          stage?: string
+          start_date?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_account_type_id_user_id_fkey"
+            columns: ["account_type_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "account_types"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       allowlist: {
         Row: {
           created_at: string
@@ -29,6 +192,47 @@ export type Database = {
         }
         Relationships: []
       }
+      prop_transactions: {
+        Row: {
+          account_id: string
+          amount: number
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          occurred_on: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string
+          occurred_on: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          occurred_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prop_transactions_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -36,6 +240,7 @@ export type Database = {
     Functions: {
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       normalise_email: { Args: { email: string }; Returns: string }
+      seed_account_types: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
