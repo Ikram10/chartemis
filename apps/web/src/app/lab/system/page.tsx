@@ -66,7 +66,7 @@ function Swatches() {
 const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[] = [
   { utility: "type-page-title", spec: "Cinzel 600 · 28/34 · +3%", sample: "Dashboard" },
   { utility: "type-section-title", spec: "Cinzel 600 · 20/28 · +3% · lab headings", sample: "Design system" },
-  { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: "+7.47R" },
+  { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-card-title", spec: "Inter 600 · 15/22", sample: "Trade win %" },
   { utility: "type-body", spec: "Inter 400 · 14/22", sample: "Grade execution, not outcome." },
   { utility: "type-label", spec: "Inter 500 · 12/18", sample: "Execution window" },

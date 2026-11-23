@@ -3,32 +3,83 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { boundKey } from "@/lib/filters";
 import { cn } from "@/lib/utils";
+
+export interface FilterGroup {
+  readonly label: string;
+  /** Checkbox options. */
+  readonly options?: readonly string[];
+  /** A from/to range instead of options; `unit` is shown after the inputs. */
+  readonly range?: { readonly unit?: string };
+  /** Shown when the group has nothing to pick yet, e.g. "Available in Phase 5". */
+  readonly note?: string;
+}
 
 export interface FilterCategory {
   readonly id: string;
   readonly label: string;
-  readonly groups: readonly { readonly label: string; readonly options: readonly string[] }[];
+  readonly groups: readonly FilterGroup[];
+}
+
+/** A shared selection (the filter store), or none for a self-contained panel. */
+export interface FilterSelection {
+  readonly selected: readonly string[];
+  toggle: (key: string, on: boolean) => void;
+  setBound: (group: string, bound: "min" | "max", value: string) => void;
+  clear: () => void;
 }
 
 export interface FilterPanelProps {
   readonly categories: readonly FilterCategory[];
+  /** Initial picks when the panel keeps its own selection. */
   readonly defaultSelected?: readonly string[];
+  /** Drives the panel from a shared selection instead (the page header's filter store). */
+  readonly selection?: FilterSelection;
+  readonly onClose?: () => void;
   readonly className?: string;
 }
+
+function useLocalSelection(initial: readonly string[]): FilterSelection {
+  const [selected, setSelected] = useState<readonly string[]>(initial);
+  return {
+    selected,
+    toggle: (key, on) => setSelected((s) => (on ? [...s.filter((k) => k !== key), key] : s.filter((k) => k !== key))),
+    setBound: (group, bound, value) =>
+      setSelected((s) => {
+        const prefix = boundKey(group, bound, "");
+        const rest = s.filter((k) => !k.startsWith(prefix));
+        return value.trim() === "" ? rest : [...rest, boundKey(group, bound, value.trim())];
+      }),
+    clear: () => setSelected([]),
+  };
+}
+
+const boundOf = (selected: readonly string[], group: string, bound: "min" | "max") => {
+  const prefix = boundKey(group, bound, "");
+  return selected.find((k) => k.startsWith(prefix))?.slice(prefix.length) ?? "";
+};
 
 /**
  * Global filters: category list on the left, options on the right (design-direction §2.2).
  * The category list is a vertical tab list; arrow keys move between categories.
  */
-export function FilterPanel({ categories, defaultSelected = [], className }: FilterPanelProps) {
+export function FilterPanel({ categories, defaultSelected = [], selection, onClose, className }: FilterPanelProps) {
   const [active, setActive] = useState(categories[0]?.id ?? "");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(defaultSelected));
+  const local = useLocalSelection(defaultSelected);
+  const { selected, toggle, setBound, clear } = selection ?? local;
   const current = categories.find((c) => c.id === active) ?? categories[0];
   if (!current) return null;
 
   const countIn = (category: FilterCategory) =>
-    category.groups.reduce((n, g) => n + g.options.filter((o) => selected.has(`${g.label}:${o}`)).length, 0);
+    category.groups.reduce(
+      (n, g) =>
+        n +
+        (g.options ?? []).filter((o) => selected.includes(`${g.label}:${o}`)).length +
+        (g.range ? [boundOf(selected, g.label, "min"), boundOf(selected, g.label, "max")].filter(Boolean).length : 0),
+      0,
+    );
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -71,26 +122,36 @@ export function FilterPanel({ categories, defaultSelected = [], className }: Fil
         id="filter-options"
         role="tabpanel"
         aria-labelledby={`filter-tab-${current.id}`}
-        className="grid max-h-72 grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5"
+        tabIndex={0}
+        className="grid max-h-[360px] grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring"
       >
         {current.groups.map((group) => (
           <fieldset key={group.label} className="flex flex-col gap-2">
             <legend className="type-micro mb-2 text-muted-foreground">{group.label}</legend>
-            {group.options.map((option) => {
+            {group.note && !group.options?.length && !group.range ? (
+              <p className="type-label text-muted-foreground">{group.note}</p>
+            ) : null}
+            {group.range ? (
+              <div className="flex items-center gap-2">
+                {(["min", "max"] as const).map((bound) => (
+                  <Input
+                    key={bound}
+                    inputMode="decimal"
+                    aria-label={`${group.label} ${bound === "min" ? "from" : "to"}`}
+                    placeholder={bound === "min" ? "From" : "To"}
+                    value={boundOf(selected, group.label, bound)}
+                    onChange={(event) => setBound(group.label, bound, event.target.value)}
+                    className="h-8 w-24"
+                  />
+                ))}
+                {group.range.unit ? <span className="type-label text-muted-foreground">{group.range.unit}</span> : null}
+              </div>
+            ) : null}
+            {(group.options ?? []).map((option) => {
               const key = `${group.label}:${option}`;
               return (
                 <label key={key} className="type-body flex items-center gap-2">
-                  <Checkbox
-                    checked={selected.has(key)}
-                    onCheckedChange={(checked) =>
-                      setSelected((previous) => {
-                        const next = new Set(previous);
-                        if (checked) next.add(key);
-                        else next.delete(key);
-                        return next;
-                      })
-                    }
-                  />
+                  <Checkbox checked={selected.includes(key)} onCheckedChange={(checked) => toggle(key, checked)} />
                   {option}
                 </label>
               );
@@ -99,12 +160,14 @@ export function FilterPanel({ categories, defaultSelected = [], className }: Fil
         ))}
       </div>
       <div className="col-span-2 flex h-14 items-center justify-between border-t border-border bg-surface px-3">
-        <Button variant="ghost" onClick={() => setSelected(new Set())}>
+        <Button variant="ghost" onClick={clear}>
           Reset all
         </Button>
         <div className="flex gap-2">
-          <Button variant="outline">Cancel</Button>
-          <Button>Apply filters</Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={onClose}>Apply filters</Button>
         </div>
       </div>
     </div>

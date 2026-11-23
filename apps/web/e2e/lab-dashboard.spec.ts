@@ -1,0 +1,100 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const THEMES = ["midnight", "marble"] as const;
+
+async function openDashboard(page: Page, theme: (typeof THEMES)[number] = "midnight", path = "/lab/dashboard") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
+}
+
+/** The Net KPI numeral: the innermost card around the "Net …" heading. */
+const netKpi = (page: Page) =>
+  page.getByRole("heading", { level: 3, name: /^(Net |Gross pips$)/ }).locator("xpath=ancestor::section[1]").locator("p.type-kpi-hero");
+
+test("the Dashboard opens in the shell with the active nav item and R by default", async ({ page }) => {
+  await openDashboard(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: "R multiple" })).toBeChecked();
+  await expect(netKpi(page)).toContainText("+10.57R");
+});
+
+for (const theme of THEMES) {
+  test(`axe: no accessibility violations on the Dashboard in ${theme}`, async ({ page }) => {
+    await openDashboard(page, theme);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const summary = results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`);
+    expect(summary).toEqual([]);
+  });
+}
+
+test("the view-mode switch changes every amount: R → $ → % → masked", async ({ page }) => {
+  await openDashboard(page);
+  const group = page.getByRole("radiogroup", { name: "View mode" });
+
+  await group.getByRole("radio", { name: "Account currency" }).click();
+  await expect(netKpi(page)).toContainText("+$10,554.45");
+  await expect(page.getByRole("heading", { name: "Cumulative net $" })).toBeVisible();
+
+  await group.getByRole("radio", { name: "Percent of starting balance" }).click();
+  await expect(netKpi(page)).toContainText("+10.55%");
+
+  await group.getByRole("radio", { name: "Gross pips" }).click();
+  await expect(netKpi(page)).toContainText("+124.5 pips");
+  await expect(page.getByRole("heading", { level: 3, name: "Gross pips" })).toBeVisible();
+
+  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await expect(netKpi(page)).toContainText("•••");
+  await expect(page.getByRole("main")).not.toContainText("$10,554.45");
+});
+
+test("?filters=open shows the Filters panel; a pick shows as a count and a removable chip", async ({ page }) => {
+  await openDashboard(page, "midnight", "/lab/dashboard?filters=open");
+  await expect(page.getByRole("tablist", { name: "Filter categories" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Long" }).click();
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("button", { name: /1 filter/ })).toBeVisible();
+  await page.getByRole("button", { name: "Remove filter Side: Long" }).click();
+  await expect(page.getByRole("list", { name: "Active filters" })).toHaveCount(0);
+});
+
+test("the collapsed rail keeps every item reachable, with a tooltip", async ({ page }) => {
+  await openDashboard(page, "midnight", "/lab/collapsed");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByText("Add trade")).toHaveCount(0);
+  await nav.getByRole("link", { name: "Dashboard" }).focus();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("Dashboard");
+
+  await page.getByRole("button", { name: "Expand the sidebar" }).click();
+  await expect(nav.getByRole("button", { name: "Add trade" })).toBeVisible();
+});
+
+test("every interactive element can be reached by Tab and shows a focus ring", async ({ page }) => {
+  await openDashboard(page);
+  const seen = new Set<string>();
+  const withoutRing: string[] = [];
+  for (let step = 0; step < 120; step++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      el.dataset.tabSeen ??= String(performance.now()) + Math.random();
+      const style = getComputedStyle(el);
+      const ring =
+        (style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0) ||
+        (style.boxShadow !== "none" && style.boxShadow !== "");
+      const name = el.getAttribute("aria-label") || el.textContent?.trim().slice(0, 40) || el.tagName;
+      return { id: el.dataset.tabSeen, ring, name: `${el.tagName.toLowerCase()} "${name}"` };
+    });
+    if (!info) continue;
+    if (seen.has(info.id)) break;
+    seen.add(info.id);
+    if (!info.ring) withoutRing.push(info.name);
+  }
+  expect(withoutRing).toEqual([]);
+  expect(seen.size).toBeGreaterThan(20);
+});

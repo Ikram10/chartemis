@@ -28,7 +28,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.1 App shell (seen)
 - **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
-- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1.
+- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Start my day sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026).
 - **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Start My Day, expanded elsewhere.
 - **Page header:** small breadcrumb ("Tracking") over the page title; on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
 - Filters apply to every page and show as removable chips.
@@ -56,7 +56,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 
 **Left column, four tabs: Stats · Strategy · Executions · Attachments.**
 - **Stats:** Net P&L large, then Side, Account, Lots traded, Pips, Return per pip, Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
-- **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella).
+- **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella). On SLQ trades, Trend, Point of Interest and Premium/Discount are hidden, and Setups also offers `pro trend` / `counter trend` (pick one) and `pd swept` (playbook §8, 18 Nov 2026).
 - **Strategy tab:** a library picker to attach or detach a strategy; a progress ring ("N of M rules followed"); rule groups (Bias, Area of Interest, Entry Criteria, Management, News) with checkboxes and "Check all". Chartemis replaces this with the model's five-star rubric and automatic-fail flags, plus the rule checklist.
 - **Executions:** Date/Time, Price, Quantity, Gross P&L, with a locate-on-chart button.
 - **Attachments:** screenshot gallery with upload (V1).
@@ -135,6 +135,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | AI market sentiment, auto-tagger, AI recaps | None in V1; recaps are computed | Predictable and auditable |
 | Five-face mood picker | 1–10 mood, sleep, confidence plus one emotion tag per trade | Finer signal for review |
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
+| Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
 
 ## 5. Visual system
@@ -150,7 +151,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Voice | Font | Use |
 | --- | --- | --- |
 | Ceremonial | Cinzel 600, tracking +3% | Page titles (24–28), the logo, streak count, milestone numbers, sign-in headline. Never in tables or for P&L |
-| Interface | Inter, tabular figures | Everything else. KPI numerals 30–34 semibold; labels 12 medium muted; tables 13 |
+| Interface | Inter, tabular figures | Everything else. KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, pips, lots |
 
 ### 5.3 Shape, spacing, density

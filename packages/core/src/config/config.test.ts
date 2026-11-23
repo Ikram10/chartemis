@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RULES } from "./rules";
-import { TAXONOMY, tagsFor } from "./taxonomy";
+import { checkTradeTags, TAXONOMY, tagsFor } from "./taxonomy";
 
 /** Walk the rules object and collect every { value, src } leaf. */
 function sourcedLeaves(obj: unknown, path = "RULES"): { path: string; src: unknown }[] {
@@ -49,10 +49,66 @@ describe("taxonomy", () => {
     ]);
   });
 
-  it("has 15 setup tags, each tied to a model", () => {
+  it("has 18 setup tags, each tied to a model", () => {
     const setups = tagsFor("setups");
-    expect(setups).toHaveLength(15);
+    expect(setups).toHaveLength(18);
     for (const t of setups) expect(t.model).toBeDefined();
+  });
+
+  it("SLQ tags follow playbook §8: four setups, one required pro/counter pick, optional pd swept", () => {
+    const slq = tagsFor("setups").filter((t) => t.model === "slq");
+    expect(slq.filter((t) => !t.pick).map((t) => t.value)).toEqual([
+      "slq london sweep asia",
+      "slq frankfurt sweep asia",
+      "slq ny sweep london",
+      "slq lull sweep london",
+    ]);
+    expect(slq.filter((t) => t.pick?.group === "slq trend" && t.pick.required).map((t) => t.value)).toEqual([
+      "pro trend",
+      "counter trend",
+    ]);
+    expect(slq.find((t) => t.value === "pd swept")?.pick).toEqual({ group: "slq pd", required: false });
+  });
+
+  it("checkTradeTags accepts a valid SLQ trade and a valid SMC trade", () => {
+    expect(
+      checkTradeTags("slq", [
+        { category: "setups", value: "slq lull sweep london" },
+        { category: "setups", value: "counter trend" },
+        { category: "setups", value: "pd swept" },
+        { category: "news", value: "no news" },
+        { category: "mistakes", value: "market chased" },
+      ]),
+    ).toEqual([]);
+    expect(
+      checkTradeTags("smc", [
+        { category: "setups", value: "london sweep asia" },
+        { category: "trend", value: "trending" },
+        { category: "poi", value: "strong" },
+        { category: "premiumDiscount", value: "discount" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("checkTradeTags rejects SMC-only categories, a missing or double pro/counter, and cross-model setups", () => {
+    const slqSetup = { category: "setups", value: "slq ny sweep london" };
+    expect(checkTradeTags("slq", [slqSetup, { category: "setups", value: "pro trend" }, { category: "poi", value: "strong" }])).toEqual([
+      "Point of Interest is not tagged on slq trades",
+    ]);
+    expect(checkTradeTags("slq", [slqSetup])).toEqual(["needs one slq trend tag"]);
+    expect(
+      checkTradeTags("slq", [slqSetup, { category: "setups", value: "pro trend" }, { category: "setups", value: "counter trend" }]),
+    ).toEqual(["only one slq trend tag allowed, has 2"]);
+    expect(checkTradeTags("smc", [{ category: "setups", value: "london sweep asia" }, { category: "setups", value: "pro trend" }])).toEqual([
+      "pro trend belongs to slq, not smc",
+    ]);
+    expect(checkTradeTags("slq", [{ category: "setups", value: "pro trend" }])).toEqual(["needs exactly one slq setup tag, has 0"]);
+  });
+
+  it("Trend, Premium/Discount and Point of Interest are SMC only; the rest apply to every model", () => {
+    const smcOnly = TAXONOMY.filter((c) => c.models).map((c) => c.id);
+    expect(smcOnly).toEqual(["trend", "premiumDiscount", "poi"]);
+    for (const id of smcOnly) expect(TAXONOMY.find((c) => c.id === id)?.models).toEqual(["smc", "smc 2.0"]);
   });
 
   it("has the eight audit_rubric §4 mistake tags, all active", () => {

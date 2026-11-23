@@ -72,7 +72,7 @@ Entry OB/FVG overlaps an LVN, VAH or VAL. Strengthens the grade; absence does no
 | **MSS** (Market Structure Shift) | **M1 entry trigger only** (SLQ, SMC 2.0) — aggressive 2-candle rule, separate from internal structure; it does not create OBs or feed anything else. M1 is always in a **1m leg** (bullish or bearish). **Bullish leg:** the MSS level = the confirmed M1 swing low of the leg that **made the current leg high**. It moves only when price makes a **new leg high — by wick or close** — **after a valid 2-candle bearish pullback** (a confirmed M1 swing high since the current level): the level becomes the **lowest low of that pullback, from its swing high up to and including the candle that made the new high** (its wick counts, so the breakout candle's own low can be the level). No valid pullback since the level → it doesn't move. **Bearish MSS** = body close below the level → the leg turns bearish, and the new level = the confirmed M1 swing high of the leg that made the new low (if none is confirmed, the leg high). Bearish leg = mirror. MSS is always a **shift against the current 1m leg** — never a continuation, so two MSS in the same direction can't print in a row. Example (12 Nov): leg from the 08:27 low (1.10847, confirmed by 08:28–08:29) closes above the 08:04 high → bearish MSS level = 1.10847; the later 08:41 low doesn't move it, because 08:41–08:44 made no new high. Example (pullback extreme): 05:45 high confirmed by 05:46–05:47 → 05:52 breaks above it → level = 05:52's wick low (1.10799), the lowest point since 05:45 → 06:05 closes below = bearish MSS. A wick beyond the leg extreme counts as a new extreme (e.g. the 03:19 wick below the 02:38 low). Less confluence, earlier entry. **Read (and plotted) on the 1-minute chart only.** | SLQ, SMC 2.0 |
 | **iCHoCH** (internal Change of Character) | **Context only — not a trigger in any model.** Creates an internal OB (internal POI). Inside the external dealing range, the counter-trend pullback leg is tracked with the **external rules** (3-candle stepping pullbacks). Its **internal protected swing** = the high/low of the last valid counter pullback whose starting low/high was closed beyond. A body close back through that swing **with** the external trend, before the external protected swing breaks, = **iCHoCH**: the pullback has ended and internal structure has turned back with the trend. Example: external uptrend → price pulls back making internal lower lows → bullish iCHoCH = body close above the internal lower high. An iCHoCH against the trend is not plotted — that break is the external CHoCH. | Context (all models) |
 | **Order Block (OB)** | Created **only by a structure break**: BOS / CHoCH → **OB** (external — `strong` POI); iBOS / iCHoCH → **iOB** (internal). Inside the leg that broke structure — from its swing candle **forward**, never before the swing — the OB is the **last opposite-coloured candle before the displacement** (last bearish candle before a bullish move; mirror for bearish). **Displacement is required:** the leg must leave an **FVG** in the break direction; the first FVG marks the displacement. No FVG, or no opposite candle before it, = **no OB**. **Zone:** the full candle, wick to wick, with a 50% line. **Sweep:** not required — an OB that swept liquidity is A+ confluence only. **Mitigated** (price trades back in) = still valid; **invalid** on a **body close** through the far side. Shown on every timeframe. Not created by MSS — the M1–M5 entry FVG/OB from the MSS leg is marked manually. | All |
-| **M15 bias** | Direction of M15 structure relative to its external swing points (same rules, N = 3). | SMC, SMC 2.0 |
+| **M15 bias** | Direction of M15 structure relative to its external swing points (same rules, N = 3). | SMC, SMC 2.0; SLQ `pro trend` / `counter trend` tag (§8) |
 
 ### Liquidity & Sessions
 
@@ -85,11 +85,15 @@ Entry OB/FVG overlaps an LVN, VAH or VAL. Strengthens the grade; absence does no
 
 ### M15 Trend Phases (TradeZella Trend tags)
 
+Tagged on Traditional SMC and SMC 2.0 trades only. SLQ trades use `pro trend` / `counter trend` instead (§8).
+
 - `change of character` — M15 swing range formed from a CHoCH (first phase of reversal)
 - `confirmed reversal` — first M15 BOS after the CHoCH
 - `trending` — after the second BOS
 
 ### POI Types (marked on M15)
+
+Tagged on Traditional SMC and SMC 2.0 trades only (§8).
 
 - `strong` — formed from an area that caused a structural break (impact)
 - `broad` — large auction range / previous cluster
@@ -97,6 +101,8 @@ Entry OB/FVG overlaps an LVN, VAH or VAL. Strengthens the grade; absence does no
 - `empty leg` — no POI
 
 ### Premium / Discount
+
+Tagged on Traditional SMC and SMC 2.0 trades only (§8).
 
 - **Traditional SMC / SMC 2.0:** measured on the M15 swing range (external low to external high). Longs below 50%, shorts above 50%.
 - **SLQ:** not graded — the sweep defines location.
@@ -220,7 +226,7 @@ Log the model **before entry**. Do not switch models or management plans mid-tra
 | **Stop loss** | Beyond the swing that launched the CHoCH (or, for a BOS entry, beyond the higher low / lower high formed after the CHoCH). |
 | **Minimum target** | 5R available to the external swing, with no opposing Daily POI or session level before 5R. |
 | **Breakeven** | Move to BE after an **M5 BOS** in the trade direction post-entry. |
-| **Exit** | 50% at 5R → 25% at the next M15 structural level → final 25% at the external swing. Trail the stop behind each new M15 higher low / lower high. |
+| **Exit** | 50% at 5R → 25% at the next M15 structural level → final 25% at the external swing. Trail the stop behind each new M15 higher low / lower high **only after the 5R partial**; before it, the stop moves only to breakeven (after the M5 BOS). |
 | **News** | See risk_management.md §4. |
 
 **Setups:** All Traditional SMC setup tags are listed in §8.
@@ -272,16 +278,24 @@ All Traditional SMC setups are pro-trend M15 with an M1 CHoCH (or BOS after a CH
 | --- | --- |
 | `london poi continuation` | No Asia sweep; London trade from a strong M15 POI with no M5 swing taken; M1 CHoCH |
 
-### SLQ — new tags (create in TradeZella)
+### SLQ — tags (create in TradeZella)
 
 All SLQ setups fade a single-side sweep with an M1 MSS; with or against M15.
+
+**Every SLQ trade carries, in the Setups category:** exactly one setup tag, exactly one of `pro trend` / `counter trend`, and `pd swept` when it applies. SLQ trades carry **no** Trend (M15 phase), Point of Interest or Premium/Discount tags; those are SMC only. News, Execution Window, Session and Mistakes apply to every model.
 
 | Tag | Variation |
 | --- | --- |
 | `slq london sweep asia` | London V1 — Asia taken during London |
 | `slq frankfurt sweep asia` | London V2 — Asia taken in Frankfurt (05:00–07:00), M5 manipulation after London opens |
 | `slq ny sweep london` | NY V1 — London taken during New York |
-| `slq lull sweep london` | NY V2 — London taken in the Lull (10:00–12:00), M5 manipulation after NY opens |
+| `slq lull sweep london` | NY V2 — London taken in the Lull (10:00–12:00, between London and New York), M5 manipulation after NY opens |
+
+| Context tag | Meaning |
+| --- | --- |
+| `pro trend` | The trade is in the direction of the M15 structure (SMC Engine table), whatever the phase. |
+| `counter trend` | The trade is against the M15 structure direction, whatever the phase. |
+| `pd swept` | The session sweep also took the previous day's high or low (PDH / PDL). A PWH / PWL alone does not count. Context only: it changes no rule and no star. |
 
 ### SMC 2.0 — new tag (create in TradeZella)
 

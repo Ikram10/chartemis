@@ -40,6 +40,12 @@ export const TEXT_TOKENS = [
   "moonlight",
 ] as const;
 
+/** Tokens shown as a tinted chip (token text on a token-tinted fill): mistake tags, flags, rule breaks. */
+export const TINTED_TOKENS = ["ochre", "crimson"] as const;
+
+/** Chip tint, as `--tint-strength` in apps/web/src/app/globals.css. */
+export const TINT_STRENGTH = 0.14;
+
 /** Ornament and secondary strokes. Must reach 3:1. */
 export const UI_TOKENS = ["bronze"] as const;
 

@@ -14,8 +14,27 @@ import { TagChip } from "@/components/tag-chip";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
-import { FIXTURE_TRADES } from "@/lab/fixtures";
+import { FIXTURE_TRADES, rByModel } from "@/lab/fixtures";
 import { calendarDays, FILTER_CATEGORIES, FIXTURE_TODAY, gradesFor, journalHeatMap } from "@/lab/system-data";
+
+/** Sample-size rows, computed from the fixture trades so they always add up to the month's net R. */
+const SAMPLE_ROWS = [
+  { label: "All trades", ...rByModel() },
+  ...(["Traditional SMC", "SLQ", "SMC 2.0"] as const).map((model) => ({ label: model, ...rByModel(model) })),
+];
+
+function SampleRow({ label, r, trades }: { label: string; r: number; trades: number }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>
+        <SampleSized trades={trades}>
+          <RValue value={r} />
+        </SampleSized>
+      </dd>
+    </>
+  );
+}
 
 function Card({ title, note, children, className }: { title: string; note?: string; children: ReactNode; className?: string }) {
   return (
@@ -195,30 +214,9 @@ export function TradeSemanticsDemo() {
       </Card>
       <Card title="Sample size" note="Every tag statistic shows its trade count. Under 10 trades it is greyed.">
         <dl className="type-body grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-3">
-          <dt>All trades</dt>
-          <dd>
-            <SampleSized trades={12}>
-              <RValue value={7.47} />
-            </SampleSized>
-          </dd>
-          <dt>Traditional SMC</dt>
-          <dd>
-            <SampleSized trades={4}>
-              <RValue value={7.5} />
-            </SampleSized>
-          </dd>
-          <dt>SLQ</dt>
-          <dd>
-            <SampleSized trades={6}>
-              <RValue value={-0.03} />
-            </SampleSized>
-          </dd>
-          <dt>SMC 2.0</dt>
-          <dd>
-            <SampleSized trades={2}>
-              <RValue value={0} />
-            </SampleSized>
-          </dd>
+          {SAMPLE_ROWS.map((row) => (
+            <SampleRow key={row.label} {...row} />
+          ))}
         </dl>
       </Card>
     </div>

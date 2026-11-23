@@ -1,4 +1,4 @@
-# Handoff — where Chartemis stands (16 Nov 2026)
+# Handoff — where Chartemis stands (18 Nov 2026)
 
 ## Done (in claude.ai, before Claude Code)
 - Name, brand and slogans; design tokens (both themes, WCAG AA checked).
@@ -19,7 +19,7 @@
 
 ## Decided on 15 Nov
 - `wrong trigger`, `dual sweep violation`, `no dxy confirmation` are active mistake tags (rubric wording still to be updated by Ikram).
-- Fixture-month R values stay as given.
+- Fixture-month R values stay as given (superseded on 17 Nov: recosted).
 - `reconcileRunningPnl` moves to the Phase 4 spec.
 - Breakeven is `|R| ≤ 0.1`, boundary included.
 - `allowlist` is the one table without `user_id`.
@@ -44,10 +44,37 @@
 - 1B-i reviewed by `rules-auditor` and `ui-reviewer`; findings fixed; approved by Ikram.
 - 1B-ii built: KPI visuals, Health and Discipline radars, daily bars, drawdown, trade-time scatter, the remaining glyphs, the full `/lab/system` page, and `pnpm screens`.
 
+## Decided on 17 Nov (Phase 1C, Checkpoint A)
+- Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. The month is now built in code (`apps/web/src/lab/fixtures.ts`) and `fixtures.md` is checked against it.
+- **Rounding:** statistics add up unrounded R and round only for display; win/loss/breakeven is decided on unrounded R (question 5 closed).
+- **Sizing:** lots = the lesser of $1,000 and 1% of the balance before the trade, rounded down, so risk never exceeds 1%.
+- **SMC management:** the stop is trailed only after the 5R partial; before it, breakeven after an M5 BOS. Added to playbook §6 Exit on 18 Nov; **Ikram to mirror it in the claude.ai Trading project.** The five SMC fixture trades follow it.
+- 2 Nov is 4/5 (star V, `pre-target exit`); 12 Nov is 5/5 (`entry can be refined` is not a star III failure).
+- New Derived line: net +10.57R = +$10,554.45 · 5 W / 3 BE / 4 L · PF 3.54 · Discipline 91.
+- 3 Nov setup is `slq lull sweep london` (NY Variation 2), so its star II reason fits.
+- Fixture prices, sizes, costs, tags, SMC exits and failed-star reasons for 2, 3 and 11 Nov approved (18 Nov).
+- Ochre: Midnight `#E3923A`, Marble `#8A4300` (question 25 closed). Tinted ochre and crimson chips pass AA on every ground; contrast tests cover them.
+- Shared R axes on the charts; one display rounding rule (half away from zero); `fixtures.test.ts` checks `fixtures.md` row by row.
+- **Checkpoint A closed (18 Nov).** Next in 1C: the app shell and the Dashboard and Trade page lab screens.
+
+## Decided on 18 Nov (SLQ tags)
+- SLQ trades carry, in Setups: one of the four `slq …` setup tags (prefix kept; the unprefixed names stay Traditional SMC), one of `pro trend` / `counter trend` (trade vs M15 structure direction, any phase), and `pd swept` when the sweep also took PDH / PDL (PWH / PWL alone does not count).
+- Trend (M15 phase), Point of Interest and Premium/Discount are SMC only. News, Execution Window, Session and Mistakes apply to every model.
+- Written into playbook §3 and §8, audit_rubric §4 and the core taxonomy (version 2026-11-18.1). **Ikram to mirror it in the claude.ai Trading project and create the three tags in TradeZella.**
+- Fixture SLQ trades retagged and approved (18 Nov): `pro trend` 3, 11, 19 Nov; `counter trend` 2, 9, 16 Nov; `pd swept` 9 Nov.
+
+## Done on 18 Nov (1C-i, branch `phase-1c-i-shell-dashboard`)
+- Decided: view-mode switch works fully (R · $ · % · gross pips · privacy); Start my day lives under the header (ritual banner), Settings in the avatar menu, no Resources in V1 (question 10 closed); Discipline and Health share one tabbed card, Discipline first; 19 Nov ritual = plan done 07:12, trading open.
+- Built: app shell (top bar with session moon phase, sidebar with icon rail and tooltips, page header with Filters, date range, account and view mode), `/lab/dashboard`, `/lab/dashboard?filters=open`, `/lab/collapsed`; view-mode store and units; balance and duration charts; Dashboard data per mode; e2e (axe both themes, keyboard, view mode, filters, rail).
+- Ratios (profit factor, avg win / avg loss) stay in R in every mode; pips are gross and labelled so; a balance shows dollars in R and pips modes.
+- Reviews: rules-auditor and ui-reviewer findings fixed. Decided: one hero numeral per screen, new `kpi-hero` token (40px) for the Dashboard's Net KPI; 19 Nov Progress Tracker score 3 of 5 (journal by 07:00 missed at 07:12; max loss per day open).
+- Not yet: a live/missed/sample trade type in the fixtures (Dashboard counts every fixture trade as live).
+- **Checkpoint B approved by Ikram (18 Nov):** shell, Dashboard, Filters open and collapsed rail, both themes (PR #4).
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C:** app shell + lab screens. Dashboard and Trade page first. Before it starts: extend `fixtures.md` (question 9) and settle the design questions marked 1B-ii or 1C below.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4):** next is the Trade page (all variants) on `phase-1c-ii-trade-page`, then Trades, Start My Day, Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -57,12 +84,10 @@
 | 2 | 12 Oct trade: setup `frankfurt sweep reversal` (Traditional SMC) is logged against the Session Liquidity Model. Which model was it? | 1C (`/lab/trade/12-oct`) |
 | 3 | Drawdown rule, follow-ups: when does "deepest drawdown" reset (at a new equity peak?), and does a fall back to −5% after restoring cut risk again? Also: does the reworded §3 make risk_management v4.1? | Phase 2 |
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
-| 5 | Breakeven: compare the raw R or the R rounded to 2 decimals (+0.104R shows as +0.10R but counts as a win today)? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
-| 7 | Profit factor 2.86 in fixtures.md only holds if the +0.02R breakeven trade is left out of gross profit. Confirm BE trades are excluded from PF. | Phase 5 |
+| 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
-| 9 | Fixtures lack Dashboard data: Health score, drawdown, balance curve, day win %, exit times, prices and costs for 10 of 12 trades. | Start of 1C |
-| 10 | Sidebar (design-direction §2.1) has no entry for Start My Day or Settings and keeps "Resources". | 1C |
+| 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
@@ -70,14 +95,14 @@
 | 16 | Control borders: the `border` token is a hairline (1.2–1.6:1), below the 3:1 a control's edge needs. Inputs, selects and checkboxes now use a derived `--control-border` (88% of `muted`, no new token). Confirm, or choose a filled input style. | 1B-ii |
 | 17 | "A+" has two meanings in the rubric (5/5 = A+ execution; the FRVP A+ modifier). Which earns the laurel in design-direction §6? | 1B-ii (laurel glyph) |
 | 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
-| 19 | A failed star and a Mistakes tag are shown in ochre, with crimson kept for rule breaks and automatic fails (one failed star is "acceptable", not a rule break). No doc assigns these colours. Confirm, and add "failed stars, mistake tags" to the ochre usage in tokens.json. | 1B-ii |
+| 19 | A Mistakes tag is shown in ochre; a failed star is neutral (muted outline, "Fail" label). Crimson is kept for rule breaks and automatic fails (one failed star is "acceptable", not a rule break). No doc assigns these colours. Confirm, and add "mistake tags, No stop, Data quality, placeholders" to the ochre usage in tokens.json. | 1C |
 | 20 | Empty states call for "column + one slogan" (design-direction §6) but no slogan is assigned to them in master-plan §3. Which one, or none? | 1C |
 | 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 25 | Ochre and gold are almost the same colour (about 1.05:1 apart), so an ochre warning can read as gold. For now ochre only appears as a tinted chip with an icon. Move the ochre token toward amber-orange? | 1B-ii |
 | 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
 | 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
+| 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 

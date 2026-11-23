@@ -1,28 +1,117 @@
 # Design fixture month (use for every /lab screen)
 
-Account: FTMO 100k · Challenge (Evaluation), start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
+Account: FTMO 100k · Challenge (Evaluation), USD, start 2 Nov 2026, initial $100,000, risk 1% = $1,000 per R. R is after costs.
 "Today" for fixtures = Thu 19 Nov 2026, 10:48 UK (London lull; New York opens in 1h 12m).
-The R column is the net R of each trade as given (Ikram, 15 Nov 2026): rows are not re-costed, and only the 19 Nov trade carries a cost breakdown. A real full stop with costs is slightly worse than −1R.
+Start My Day on 19 Nov (Ikram, 18 Nov 2026): plan finished 07:12; trading session open. Stages: Planning done · Trading current · Import, Review, Recap to do.
+Progress Tracker on 19 Nov at 10:48 (Ikram, 18 Nov 2026): today's score **3 of 5**. Journal by 07:00 missed (plan finished 07:12); playbook match met; stop-loss match met; max loss per trade met; max loss per day open until the day ends. (Ikram first approved "4 of 5"; the 07:12 plan misses the 07:00 rule, so 3 of 5 is what the fixtures imply.)
+3 Nov's setup is `slq lull sweep london` (NY Variation 2; Ikram, 17 Nov 2026), so its star II reason fits the row.
+The R column is net of commission and swap, computed from the prices, size and costs in the table further down (Ikram, 17 Nov 2026: costs fall where they really fall). This replaces the 15 Nov decision to keep the R values as given. A full stop is therefore about −1.05R and a 2R exit about +1.95R.
+**Rounding (Ikram, 17 Nov 2026):** every statistic adds up the unrounded R and rounds only the result for display. Win, loss and breakeven (±0.1R) are decided on the unrounded R. The R column shows each trade rounded to 2 decimals.
 
 | Day | Time | Pair | Dir | Model | Setup | Window | R | Stars | Failed stars | Rule break | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 2 Nov | 07:22 | USD/CAD | Short | SLQ | slq london sweep asia | 7 - 8am | +1.00 | 5 | – | no | Reviewed |
-| 3 Nov | 13:40 | EUR/USD | Short | SLQ | slq ny sweep london | 1 - 2pm | −1.00 | 3 | 2, 4 | yes | Reviewed |
-| 5 Nov | 08:31 | EUR/USD | Long | Traditional SMC | london sweep asia | 8 - 9am | +2.00 | 5 | – | no | Reviewed |
-| 6 Nov | 12:47 | USD/CAD | Long | Traditional SMC | ny sweep london | 12 - 1pm | +1.50 | 5 | – | no | Reviewed |
-| 9 Nov | 08:14 | EUR/USD | Short | SLQ | slq london sweep asia | 8 - 9am | −1.00 | 5 | – | no | Reviewed |
-| 11 Nov | 14:22 | EUR/USD | Long | SLQ | slq ny sweep london | 2 - 3pm | +0.02 (BE) | 4 | 5 | no | Reviewed |
-| 12 Nov | 07:51 | USD/CAD | Short | Traditional SMC | london sweep asia | 7 - 8am | +2.00 | 4 | 3 | no | Reviewed |
-| 13 Nov | 09:05 | EUR/USD | Short | SMC 2.0 | smc 2.0 m5 liquidation | 9 - 10am | +1.00 | 5 | – | no | Reviewed |
-| 16 Nov | 12:36 | EUR/USD | Long | SLQ | slq ny sweep london | 12 - 1pm | −1.00 | 4 | 2 (auto-fail: no DXY confirmation) | yes | Reviewed |
-| 17 Nov | 13:18 | USD/CAD | Long | Traditional SMC | ny sweep london | 1 - 2pm | +2.00 | 5 | – | no | Reviewed |
-| 18 Nov | 08:20 | EUR/USD | Long | SMC 2.0 | smc 2.0 m5 liquidation | 8 - 9am | −1.00 | 5 | – | no | Reviewed |
+| 2 Nov | 07:22 | USD/CAD | Short | SLQ | slq london sweep asia | 7 - 8am | +0.93 | 4 | 5 | no | Reviewed |
+| 3 Nov | 13:40 | EUR/USD | Short | SLQ | slq lull sweep london | 1 - 2pm | −1.06 | 3 | 2, 4 | yes | Reviewed |
+| 5 Nov | 08:31 | EUR/USD | Long | Traditional SMC | london sweep asia | 8 - 9am | +3.95 | 5 | – | no | Reviewed |
+| 6 Nov | 12:47 | USD/CAD | Long | Traditional SMC | ny sweep london | 12 - 1pm | −0.06 (BE) | 5 | – | no | Reviewed |
+| 9 Nov | 08:14 | EUR/USD | Short | SLQ | slq london sweep asia | 8 - 9am | −1.05 | 5 | – | no | Reviewed |
+| 11 Nov | 14:22 | EUR/USD | Long | SLQ | slq ny sweep london | 2 - 3pm | −0.04 (BE) | 4 | 5 | no | Reviewed |
+| 12 Nov | 07:51 | USD/CAD | Short | Traditional SMC | london sweep asia | 7 - 8am | +4.18 | 5 | – | no | Reviewed |
+| 13 Nov | 09:05 | EUR/USD | Short | SMC 2.0 | smc 2.0 m5 liquidation | 9 - 10am | −0.06 (BE) | 5 | – | no | Reviewed |
+| 16 Nov | 12:36 | EUR/USD | Long | SLQ | slq ny sweep london | 12 - 1pm | −1.05 | 4 | 2 (auto-fail: no DXY confirmation) | yes | Reviewed |
+| 17 Nov | 13:18 | USD/CAD | Long | Traditional SMC | ny sweep london | 1 - 2pm | +3.94 | 5 | – | no | Reviewed |
+| 18 Nov | 08:20 | EUR/USD | Long | SMC 2.0 | smc 2.0 m5 liquidation | 8 - 9am | −1.06 | 5 | – | no | Reviewed |
 | 19 Nov | 08:42 | EUR/USD | Short | SLQ | slq london sweep asia | 8 - 9am | +1.95 | – | – | no | Unreviewed |
 
-Derived (check your maths against these): 12 trades · net +7.47R = +$7,470 · 7 W / 1 BE / 4 L · win rate 58% · profit factor 2.86 · avg R +0.62 · avg win +1.64R · avg loss −1.00R · rule breaks 2 (cost −2.00R) · star pass rates I 100%, II 82%, III 91%, IV 91%, V 91% → Discipline score 91 · by model: Traditional SMC +7.50R (4), SLQ −0.03R (6), SMC 2.0 0.00R (2) · weekly: 2–6 Nov +3.50R, 9–13 Nov +2.02R, 16–20 Nov +1.95R · journaled no-trade days: 4 and 10 Nov · journaling streak 13 trading days.
+Derived (check your maths against these): 12 trades · net +10.57R = +$10,554.45 · balance $110,554.45 · 5 W / 3 BE / 4 L · win rate 42% · profit factor 3.54 (breakeven trades left out, question 7) · avg R +0.88 · avg win +2.99R · avg loss −1.06R · rule breaks 2 (cost −2.11R) · star pass rates I 100%, II 82%, III 100%, IV 91%, V 82% → Discipline score 91 · by model: Traditional SMC +12.01R (4), SLQ −0.32R (6), SMC 2.0 −1.13R (2) · weekly: 2–6 Nov +3.76R, 9–13 Nov +3.03R, 16–20 Nov +3.78R · deepest drawdown −1.15R (from +3.82R after 5 Nov to +2.67R after 11 Nov) · journaled no-trade days: 4 and 10 Nov · journaling streak 13 trading days.
 
 19 Nov trade detail: entry 1.08425, SL 1.08525 (10.0 pips), TP 1.08225, 10.00 lots, closed 09:57, costs −$50, net +$1,950. DXY: Asia low swept, M15 close back inside 08:30.
 16 Nov trade detail: entry 1.08310, SL 1.08210, TP 1.08510, 10.00 lots. DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit.
+
+## Prices, size, costs and tags (approved by Ikram, 17 Nov 2026)
+
+Sample data, not rules. The same numbers are built in `apps/web/src/lab/fixtures.ts`. `fixtures.test.ts` checks every row of the table below and the R column above against the code, and recomputes the Derived line.
+
+- **Size:** lots = the lesser of $1,000 and 1% of the balance before the trade, ÷ (stop pips × pip value), rounded **down** to 0.01 (Ikram, 17 Nov 2026; risk_management.md §1, where 1% is a maximum). Risk never exceeds 1%: 5 Nov opens on $99,867.61 and risks $998.00. Pip value per lot is $10 for EUR/USD and $10 ÷ the entry rate for USD/CAD. Trade risk = stop pips × lots × pip value, as `computeR` in `packages/core` does.
+- **Costs:** $5 per lot round turn, the rate on the two trades already detailed above (12 Oct: $80 on 16 lots; 19 Nov: $50 on 10 lots). Swap $0 (all intraday).
+- **Exits:** a whole number of pips from entry. A stop-out fills at the stop, a breakeven stop at entry. A 5R partial closes half the lots (rounded down), the trailed stop the rest. Gross = Σ pips × lots × pip value; net = gross − commission; R = net ÷ trade risk.
+- **Target** = the model's minimum reward from the stop (2R for SLQ, 5R for Traditional SMC and SMC 2.0; risk_management.md §2).
+- USD/CAD gross uses the entry-rate pip value; a real cTrader file converts at the exit rate, so these rows will not match an imported file to the cent.
+
+| Day | Open | Close | Pair | Dir | Entry | Stop | Stop pips | Target | Lots | Risk | Exits (price × lots) | Commission | Gross | Net | R | Balance after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2 Nov | 07:22 | 08:41 | USD/CAD | Short | 1.39240 | 1.39340 | 10.0 | 1.39040 | 13.92 | $999.71 | 1.39140 × 13.92 (Manual close, 08:41) | $69.60 | +$999.71 | +$930.11 | +0.93R | $100,930.11 |
+| 3 Nov | 13:40 | 13:52 | EUR/USD | Short | 1.08660 | 1.08740 | 8.0 | 1.08500 | 12.50 | $1,000.00 | 1.08740 × 12.50 (Stop, 13:52) | $62.50 | −$1,000.00 | −$1,062.50 | −1.06R | $99,867.61 |
+| 5 Nov | 08:31 | 11:06 | EUR/USD | Long | 1.08315 | 1.08215 | 10.0 | 1.08815 | 9.98 | $998.00 | 1.08815 × 4.99 (Partial at 5R, 10:12); 1.08615 × 4.99 (Trailed stop, 11:06) | $49.90 | +$3,992.00 | +$3,942.10 | +3.95R | $103,809.71 |
+| 6 Nov | 12:47 | 14:38 | USD/CAD | Long | 1.39010 | 1.38890 | 12.0 | 1.39610 | 11.58 | $999.64 | 1.39010 × 11.58 (Breakeven stop, 14:38) | $57.90 | $0.00 | −$57.90 | −0.06R | $103,751.81 |
+| 9 Nov | 08:14 | 08:33 | EUR/USD | Short | 1.08540 | 1.08640 | 10.0 | 1.08340 | 10.00 | $1,000.00 | 1.08640 × 10.00 (Stop, 08:33) | $50.00 | −$1,000.00 | −$1,050.00 | −1.05R | $102,701.81 |
+| 11 Nov | 14:22 | 14:58 | EUR/USD | Long | 1.08120 | 1.07995 | 12.5 | 1.08370 | 8.00 | $1,000.00 | 1.08120 × 8.00 (Breakeven stop, 14:58) | $40.00 | $0.00 | −$40.00 | −0.04R | $102,661.81 |
+| 12 Nov | 07:51 | 10:20 | USD/CAD | Short | 1.39385 | 1.39485 | 10.0 | 1.38885 | 13.93 | $999.39 | 1.38885 × 6.96 (Partial at 5R, 09:25); 1.39035 × 6.97 (Trailed stop, 10:20) | $69.65 | +$4,246.87 | +$4,177.22 | +4.18R | $106,839.03 |
+| 13 Nov | 09:05 | 09:51 | EUR/USD | Short | 1.08470 | 1.08550 | 8.0 | 1.08070 | 12.50 | $1,000.00 | 1.08470 × 12.50 (Breakeven stop, 09:51) | $62.50 | $0.00 | −$62.50 | −0.06R | $106,776.53 |
+| 16 Nov | 12:36 | 12:59 | EUR/USD | Long | 1.08310 | 1.08210 | 10.0 | 1.08510 | 10.00 | $1,000.00 | 1.08210 × 10.00 (Stop, 12:59) | $50.00 | −$1,000.00 | −$1,050.00 | −1.05R | $105,726.53 |
+| 17 Nov | 13:18 | 15:21 | USD/CAD | Long | 1.38870 | 1.38750 | 12.0 | 1.39470 | 11.57 | $999.78 | 1.39470 × 5.78 (Partial at 5R, 14:40); 1.39230 × 5.79 (Trailed stop, 15:21) | $57.85 | +$3,998.27 | +$3,940.42 | +3.94R | $109,666.95 |
+| 18 Nov | 08:20 | 08:36 | EUR/USD | Long | 1.08205 | 1.08125 | 8.0 | 1.08605 | 12.50 | $1,000.00 | 1.08125 × 12.50 (Stop, 08:36) | $62.50 | −$1,000.00 | −$1,062.50 | −1.06R | $108,604.45 |
+| 19 Nov | 08:42 | 09:57 | EUR/USD | Short | 1.08425 | 1.08525 | 10.0 | 1.08225 | 10.00 | $1,000.00 | 1.08225 × 10.00 (Target, 09:57) | $50.00 | +$2,000.00 | +$1,950.00 | +1.95R | $110,554.45 |
+
+Starting balance $100,000.00; balance after the month $110,554.45 (+$10,554.45, matching the Derived line).
+
+**Gross pips and duration** (for the pips view mode and the trade-duration chart). Gross pips are the price move from entry, lot-weighted across exits, before costs; they are labelled "gross pips" wherever shown.
+
+| Day | Gross pips | Duration (min) |
+|---|---|---|
+| 2 Nov | +10.0 | 79 |
+| 3 Nov | −8.0 | 12 |
+| 5 Nov | +40.0 | 155 |
+| 6 Nov | 0.0 | 111 |
+| 9 Nov | −10.0 | 19 |
+| 11 Nov | 0.0 | 36 |
+| 12 Nov | +42.5 | 149 |
+| 13 Nov | 0.0 | 46 |
+| 16 Nov | −10.0 | 23 |
+| 17 Nov | +48.0 | 123 |
+| 18 Nov | −8.0 | 16 |
+| 19 Nov | +20.0 | 75 |
+
+**SMC exits (approved by Ikram, 18 Nov 2026).** The stop is trailed only **after** the 5R partial; before it, the stop sits at breakeven once an M5 BOS has printed (playbook §6 Breakeven and Exit). The five Traditional SMC and SMC 2.0 trades are redrafted to fit:
+- **5, 12 and 17 Nov:** 50% closed at 5R; the other 50% closed on the stop trailed behind a new M15 higher low (longs) or lower high (shorts) formed after the partial (+3R, +3.5R, +3R). The next M15 structural level was not reached first, so the 25% legs never triggered and star V passes. Partial to trailed exit: 54, 55 and 41 minutes.
+- **6 and 13 Nov:** M5 BOS after entry, stop to breakeven, stopped at entry before 5R. Breakeven trades at −0.06R.
+- **12 Nov is 5/5** (Ikram, 17 Nov): `entry can be refined` is a refinement note, not a star III failure.
+
+### Tags
+
+Session and Execution Window are derived from the open time and are not listed. Per playbook §8 (Ikram, 18 Nov 2026), SLQ trades carry no Trend, Point of Interest or Premium/Discount tags; instead each carries one of `pro trend` / `counter trend` and, when the sweep also took PDH / PDL, `pd swept` (in Setups, next to the setup tag).
+
+| Day | Model | SLQ context | Trend (M15) | Point of Interest | Premium/Discount | News | Mistakes |
+|---|---|---|---|---|---|---|---|
+| 2 Nov | SLQ | `counter trend` | – | – | – | `no news` | `pre-target exit` |
+| 3 Nov | SLQ | `pro trend` | – | – | – | `no news` | `market chased` |
+| 5 Nov | Traditional SMC | – | `confirmed reversal` | `strong` | `discount` | `no news` | – |
+| 6 Nov | Traditional SMC | – | `trending` | `strong` | `discount` | `no news` | – |
+| 9 Nov | SLQ | `counter trend`, `pd swept` | – | – | – | `no news` | – |
+| 11 Nov | SLQ | `pro trend` | – | – | – | `no news` | `premature breakeven` |
+| 12 Nov | Traditional SMC | – | `trending` | `strong` | `premium` | `no news` | `entry can be refined` |
+| 13 Nov | SMC 2.0 | – | `trending` | `strong` | `premium` | `no news` | – |
+| 16 Nov | SLQ | `counter trend` | – | – | – | `no news` | `no dxy confirmation` |
+| 17 Nov | Traditional SMC | – | `trending` | `strong` | `discount` | `no news` | – |
+| 18 Nov | SMC 2.0 | – | `trending` | `strong` | `discount` | `no news` | – |
+| 19 Nov | SLQ | `pro trend` | – | – | – | `no news` | – |
+
+**SLQ context (approved by Ikram, 18 Nov 2026).** `pro trend` on 3, 11 and 19 Nov; `counter trend` on 2, 9 and 16 Nov; `pd swept` on 9 Nov only. Sample data: the fixtures do not record the M15 direction itself.
+
+### Failed-star reasons (approved by Ikram, 18 Nov 2026)
+
+Drafted by Claude Code from the audit_rubric.md §1 wording for each model and star, to fit the row and its Mistakes tag. They are sample review text, not rules. The 16 Nov reason above is Ikram's.
+
+| Day | Model | Star | Reason |
+|---|---|---|---|
+| 2 Nov | SLQ (London, Option 1) | V Management | Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit. |
+| 3 Nov | SLQ (NY V2) | II Liquidity & DXY | NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened. |
+| 3 Nov | SLQ (NY V2) | IV Execution & Risk | Entered with a market order instead of a resting limit order. |
+| 11 Nov | SLQ (NY) | V Management | Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven. |
+
+### Not drafted, on purpose
+
+Health score values (the formula's edge cases are open, question 12), and the model of the 12 Oct trade (question 2).
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.

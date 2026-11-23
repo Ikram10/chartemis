@@ -24,7 +24,7 @@
   --ct-laurel: #6FA07A;
   --ct-terracotta: #D9774F;
   --ct-crimson: #F7909A;
-  --ct-ochre: #D19A3F;
+  --ct-ochre: #E3923A;
   --ct-moonlight: #8FA3D9;
   --ct-phase-lit: #ECE6DA;
   --ct-phase-shadow: #0B1026;
@@ -48,7 +48,7 @@
   --ct-laurel: #33694A;
   --ct-terracotta: #A24A30;
   --ct-crimson: #7E1D2E;
-  --ct-ochre: #85590F;
+  --ct-ochre: #8A4300;
   --ct-moonlight: #3E5596;
   --ct-phase-lit: #FFFCF5;
   --ct-phase-shadow: #17204A;
@@ -200,6 +200,14 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+}
+@utility type-kpi-hero {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
 }
 @utility type-card-title {
   font-family: var(--font-sans);

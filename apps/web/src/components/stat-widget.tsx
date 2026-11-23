@@ -21,7 +21,8 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 export interface StatWidgetProps {
   readonly label: string;
   readonly value: number;
-  readonly format: StatFormat;
+  /** A named format, or a formatter (memoise it: a new function restarts the count-up). */
+  readonly format: StatFormat | ((value: number) => string);
   /** Plain-language definition shown from the (i) button. */
   readonly definition: string;
   /** Small line under the numeral, e.g. "12 trades". */
@@ -30,6 +31,10 @@ export interface StatWidgetProps {
   readonly visual?: ReactNode;
   /** Colours the numeral by sign. Only for values where the sign is the message (net R). */
   readonly signed?: boolean;
+  /** Colours the numeral by a result decided elsewhere (net R), overriding `signed`. */
+  readonly result?: "win" | "loss" | "breakeven";
+  /** The screen's one hero numeral (40px `kpi-hero`). */
+  readonly hero?: boolean;
   readonly className?: string;
 }
 
@@ -45,11 +50,13 @@ export function StatWidget({
   detail,
   visual,
   signed = false,
+  result,
+  hero = false,
   className,
 }: StatWidgetProps) {
   const numeral = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
-  const formatValue = FORMATTERS[format];
+  const formatValue = typeof format === "function" ? format : FORMATTERS[format];
 
   useEffect(() => {
     const node = numeral.current;
@@ -67,7 +74,13 @@ export function StatWidget({
     };
   }, [value, formatValue, reducedMotion]);
 
-  const tone = !signed || value === 0 ? "text-foreground" : value > 0 ? "text-laurel" : "text-terracotta";
+  const tone = result
+    ? { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" }[result]
+    : !signed || value === 0
+      ? "text-foreground"
+      : value > 0
+        ? "text-laurel"
+        : "text-terracotta";
 
   return (
     <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5", className)}>
@@ -86,7 +99,7 @@ export function StatWidget({
       {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. */}
       <div className="col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden">{visual}</div>
       {/* The settled value is in the markup; the count-up only changes what is painted. */}
-      <p className={cn("type-kpi col-start-1 row-start-2", tone)}>
+      <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "col-start-1 row-start-2", tone)}>
         <span ref={numeral} aria-hidden>
           {formatValue(value)}
         </span>

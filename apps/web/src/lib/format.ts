@@ -2,19 +2,30 @@
 
 const MINUS = "−";
 
+/**
+ * The one display rounding rule: half away from zero (−1.125 → −1.13, 1.125 → 1.13). A tiny
+ * nudge keeps values that land on a half in decimal from rounding the wrong way through binary
+ * noise. Statistics add up unrounded values and round only here (Ikram, 17 Nov 2026).
+ */
+export function roundTo(value: number, digits = 2): number {
+  const scale = 10 ** digits;
+  const rounded = Math.round(Math.abs(value) * scale + 1e-7) / scale;
+  return rounded === 0 ? 0 : Math.sign(value) * rounded;
+}
+
 /** "+1.95R", "−1.00R", "0.00R". */
 export function formatR(r: number, digits = 2): string {
-  const rounded = Number(r.toFixed(digits));
+  const rounded = roundTo(r, digits);
   const sign = rounded > 0 ? "+" : rounded < 0 ? MINUS : "";
   return `${sign}${Math.abs(rounded).toFixed(digits)}R`;
 }
 
 /** "58%". */
 export function formatPercent(value: number, digits = 0): string {
-  return `${value.toFixed(digits)}%`;
+  return `${roundTo(value, digits).toFixed(digits)}%`;
 }
 
 /** "2.86". */
 export function formatRatio(value: number, digits = 2): string {
-  return value.toFixed(digits);
+  return roundTo(value, digits).toFixed(digits);
 }

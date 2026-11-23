@@ -72,11 +72,11 @@ export function ScoreRadar({
         const [x, y] = point(i, 100);
         return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="var(--chart-grid)" strokeWidth={1} />;
       })}
-      {/* scale marks on the first axis */}
+      {/* scale marks between the first two axes, clear of any vertex dot or value label */}
       {[50, 100].map((mark) => {
-        const [x, y] = point(0, mark);
+        const [x, y] = point(0.5, mark);
         return (
-          <text key={mark} x={x - 5} y={y + 11} textAnchor="end" fill="var(--color-muted-foreground)" className="text-[10px] tabular-nums">
+          <text key={mark} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--color-muted-foreground)" className="text-[10px] tabular-nums">
             {mark}
           </text>
         );

@@ -10,7 +10,8 @@ import { LAB_ROUTES } from "../src/lab/routes";
  */
 const OUT = path.resolve(__dirname, "../../../design/screens");
 const THEMES = ["midnight", "marble"] as const;
-const slug = (route: string) => route.replace(/^\/lab\/?/, "").replace(/\//g, "-") || "index";
+/** "/lab/dashboard?filters=open" → "dashboard-filters-open". */
+const slug = (route: string) => route.replace(/^\/lab\/?/, "").replace(/[/?=&]+/g, "-") || "index";
 
 mkdirSync(OUT, { recursive: true });
 
@@ -53,7 +54,9 @@ for (const route of LAB_ROUTES) {
       const name = `${slug(route.path)}__${theme}`;
       await save(`${name}.png`, await page.screenshot({ fullPage: true }));
 
-      const sections = page.locator("main > section[aria-labelledby]");
+      // A query-string variant is captured whole only; its sections are the same as the base route's.
+      if (route.path.includes("?")) return;
+      const sections = page.locator("main section[aria-labelledby]");
       for (let i = 0; i < (await sections.count()); i++) {
         const section = sections.nth(i);
         const id = await section.getAttribute("aria-labelledby");

@@ -1,0 +1,56 @@
+"use client";
+
+import { Bell, LogOut, Menu, Settings, User } from "lucide-react";
+import { Logo } from "@/components/glyphs/logo-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SessionIndicator, type SessionNow } from "./session-indicator";
+
+/**
+ * design-direction §2.1: hamburger, logo, then session moon phase, notifications, theme toggle
+ * and avatar. No AI chip in V1. Settings sits in the avatar menu (Ikram, 18 Nov 2026).
+ */
+export function TopBar({ now, collapsed, onToggleSidebar }: { now: SessionNow; collapsed: boolean; onToggleSidebar: () => void }) {
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-2 bg-surface px-3">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+        aria-expanded={!collapsed}
+        onClick={onToggleSidebar}
+      >
+        <Menu aria-hidden strokeWidth={1.5} />
+      </Button>
+      <Logo size={24} />
+      <div className="ml-auto flex items-center gap-1">
+        <SessionIndicator now={now} />
+        <Button variant="ghost" size="icon" aria-label="Notifications, none unread">
+          <Bell aria-hidden strokeWidth={1.5} />
+        </Button>
+        <ThemeToggle />
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Account menu" />}>
+            <User aria-hidden strokeWidth={1.5} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuItem>
+              <Settings aria-hidden strokeWidth={1.5} /> Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>
+              <LogOut aria-hidden strokeWidth={1.5} /> Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,118 @@
+"use client";
+
+import {
+  CalendarDays,
+  ChartColumn,
+  ChartLine,
+  CircleHelp,
+  LayoutDashboard,
+  NotebookPen,
+  Plus,
+  Target,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+export type NavId = "dashboard" | "trades" | "notebook" | "reports" | "strategies" | "accounts" | "progress" | "help";
+
+interface NavItem {
+  readonly id: NavId;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  /** Lab route, once that screen exists. */
+  readonly href?: Route;
+}
+
+/**
+ * design-direction §2.1, with Ikram's 18 Nov ruling (handoff Q10): Start My Day is a button under
+ * the page header, Settings is in the avatar menu, and Resources is not in V1.
+ */
+const MAIN: readonly NavItem[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
+  { id: "trades", label: "Trades", icon: CalendarDays },
+  { id: "notebook", label: "Notebook", icon: NotebookPen },
+  { id: "reports", label: "Reports", icon: ChartColumn },
+  { id: "strategies", label: "Strategies", icon: Target },
+  { id: "accounts", label: "Trading accounts", icon: Wallet },
+];
+const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine }];
+
+function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
+  const Icon = item.icon;
+  const classes = cn(
+    "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+    collapsed && "w-9 justify-center px-0",
+    active ? "bg-raised font-medium text-primary" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+  );
+  const body = (
+    <>
+      <Icon aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
+      <span className={cn(collapsed && "sr-only")}>{item.label}</span>
+    </>
+  );
+  // Screens not yet built in the lab are shown, but cannot be followed.
+  const element = item.href ? (
+    <Link href={item.href} aria-current={active ? "page" : undefined} className={classes}>
+      {body}
+    </Link>
+  ) : (
+    <span role="link" aria-disabled="true" tabIndex={0} className={cn(classes, "cursor-default")}>
+      {body}
+    </span>
+  );
+  if (!collapsed) return element;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={element} />
+      <TooltipContent side="right">{item.href ? item.label : `${item.label} (not built yet)`}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function Sidebar({ active, collapsed }: { active: NavId; collapsed: boolean }) {
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        "flex shrink-0 flex-col gap-1 bg-surface px-3 py-4 transition-[width] duration-200 ease-out motion-reduce:transition-none",
+        collapsed ? "w-[60px] items-center px-2" : "w-60",
+      )}
+    >
+      {collapsed ? (
+        <Tooltip>
+          <TooltipTrigger render={<Button size="icon" aria-label="Add trade" className="mb-3" />}>
+            <Plus aria-hidden strokeWidth={2} />
+          </TooltipTrigger>
+          <TooltipContent side="right">Add trade</TooltipContent>
+        </Tooltip>
+      ) : (
+        <Button size="lg" className="mb-3 w-full justify-center">
+          <Plus aria-hidden strokeWidth={2} /> Add trade
+        </Button>
+      )}
+      <ul className="flex flex-col gap-1">
+        {MAIN.map((item) => (
+          <li key={item.id}>
+            <NavLink item={item} active={item.id === active} collapsed={collapsed} />
+          </li>
+        ))}
+      </ul>
+      <hr className="my-2 w-full self-stretch border-border" />
+      <ul className="flex flex-col gap-1">
+        {SECONDARY.map((item) => (
+          <li key={item.id}>
+            <NavLink item={item} active={item.id === active} collapsed={collapsed} />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto">
+        <NavLink item={{ id: "help", label: "Help", icon: CircleHelp }} active={false} collapsed={collapsed} />
+      </div>
+    </nav>
+  );
+}

@@ -26,7 +26,7 @@ export function calendarDays(): Record<number, CalendarDay> {
     const day = dayOfMonth(trade);
     const existing = days[day];
     days[day] = {
-      r: Math.round(((existing?.r ?? 0) + trade.r) * 100) / 100,
+      r: (existing?.r ?? 0) + trade.r,
       trades: (existing?.trades ?? 0) + 1,
       journaled: isJournaled(day),
     };
@@ -35,9 +35,16 @@ export function calendarDays(): Record<number, CalendarDay> {
   return days;
 }
 
-/** Reasons that fixtures.md actually states. Other failed stars have no reason in the doc. */
+/** Failed-star reasons as fixtures.md states them. */
 const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
   "16 Nov": { 2: "DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit." },
+  // Failed-star reasons from fixtures.md, approved by Ikram on 18 Nov 2026.
+  "2 Nov": { 5: "Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit." },
+  "3 Nov": {
+    2: "NY Variation 2: London's liquidity was taken before New York, but the entry came without M5 manipulation after New York opened.",
+    4: "Entered with a market order instead of a resting limit order.",
+  },
+  "11 Nov": { 5: "Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven." },
 };
 
 export function gradesFor(trade: FixtureTrade): StarGrade[] | null {
@@ -67,31 +74,51 @@ export function journalHeatMap(): HeatMapCell[] {
 }
 
 const tagsOf = (id: string) => TAXONOMY.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
+const setupTags = () => TAXONOMY.find((c) => c.id === "setups")?.tags ?? [];
+
+/** Model tag values shown by their model name. */
+const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
 
 /**
- * A subset of the filters in design-direction §2.2, enough to show the panel. Options come
- * from the taxonomy where one exists. Not shown: the Insights category, Mood, date, version.
+ * The filters of design-direction §2.2: TradeZella's General list (seen in 089af181 / 67fd8c80)
+ * plus Chartemis's Model, Rule break, Automatic fail and Mood. Options come from the taxonomy
+ * where one exists. Insights arrive with the insights engine (Phase 5).
  */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
     id: "general",
     label: "General",
     groups: [
+      { label: "Instrument", options: ["Forex"] },
       { label: "Symbol", options: ["EUR/USD", "USD/CAD"] },
       { label: "Side", options: ["Long", "Short"] },
+      { label: "Status", options: ["Win", "Loss", "Breakeven"] },
+      { label: "Intraday / Multiday", options: ["Intraday", "Multiday"] },
+      { label: "Open / Closed", options: ["Open", "Closed"] },
       { label: "Reviewed", options: ["Reviewed", "Unreviewed"] },
-      { label: "Model", options: tagsOf("model") },
+      { label: "Model", options: tagsOf("model").map((v) => MODEL_NAMES[v] ?? v) },
+      { label: "Trade rating", options: ["5 stars", "4 stars", "3 stars or fewer"] },
       { label: "Rule break", options: ["Rule break", "No rule break"] },
       { label: "Automatic fail", options: ["Automatic fail", "No automatic fail"] },
+      { label: "R-multiple", range: { unit: "R" } },
+      { label: "Entry price", range: {} },
+      { label: "Exit price", range: {} },
+      { label: "Position size", range: { unit: "lots" } },
+      { label: "Volume", range: { unit: "lots" } },
+      { label: "Mood", range: { unit: "1–10" } },
     ],
   },
   {
     id: "tags",
     label: "Tags",
-    groups: ["trend", "setups", "poi", "premiumDiscount", "news", "mistakes"].map((id) => ({
-      label: TAXONOMY.find((c) => c.id === id)?.label ?? id,
-      options: tagsOf(id),
-    })),
+    groups: [
+      { label: "Setups", options: setupTags().filter((t) => !t.pick).map((t) => t.value) },
+      { label: "SLQ context", options: setupTags().filter((t) => t.pick).map((t) => t.value) },
+      ...["trend", "poi", "premiumDiscount", "news", "mistakes"].map((id) => ({
+        label: TAXONOMY.find((c) => c.id === id)?.label ?? id,
+        options: tagsOf(id),
+      })),
+    ],
   },
   {
     id: "day-time",
@@ -103,6 +130,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     ],
   },
   { id: "strategy", label: "Strategy", groups: [{ label: "Strategy", options: ["Core Playbook"] }] },
+  { id: "insights", label: "Insights", groups: [{ label: "Insights", note: "Available with the insights engine (Phase 5)." }] },
 ];
 
 /* ------------------------------ chart data, from the fixture rows ------------------------------ */
@@ -114,7 +142,7 @@ export function dailyR() {
   const days = new Map<string, { day: string; r: number; trades: number }>();
   for (const trade of FIXTURE_TRADES) {
     const existing = days.get(trade.day) ?? { day: trade.day, r: 0, trades: 0 };
-    days.set(trade.day, { day: trade.day, r: round2(existing.r + trade.r), trades: existing.trades + 1 });
+    days.set(trade.day, { day: trade.day, r: existing.r + trade.r, trades: existing.trades + 1 });
   }
   return [...days.values()];
 }
@@ -129,10 +157,10 @@ export function dayResults() {
   };
 }
 
-/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md (PF 2.86). */
+/** Gross profit and gross loss in R. Breakeven trades are left out, as in fixtures.md. */
 export function grossR() {
   const of = (result: "win" | "loss") =>
-    round2(FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0));
+    FIXTURE_TRADES.filter((t) => resultOf(t.r) === result).reduce((sum, t) => sum + Math.abs(t.r), 0);
   return { profit: of("win"), loss: of("loss") };
 }
 
@@ -141,7 +169,7 @@ export function drawdownSeries() {
   let peak = 0;
   return cumulativeR().map((point) => {
     peak = Math.max(peak, point.cumulative);
-    return { day: point.day, drawdown: round2(point.cumulative - peak) };
+    return { day: point.day, drawdown: point.cumulative - peak };
   });
 }
 
@@ -159,10 +187,10 @@ export function timePoints() {
  * open edge cases (handoff questions 7, 12 and 21). Nothing here is computed.
  */
 export const HEALTH_PLACEHOLDER = [
-  { label: "Win %", name: "Win %", weight: "15%", value: 80 },
-  { label: "Profit factor", name: "Profit factor", weight: "25%", value: 90 },
-  { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 60 },
-  { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 70 },
-  { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 85 },
-  { label: "Consistency", name: "Consistency", weight: "10%", value: 65 },
+  { label: "Win %", name: "Win %", weight: "15%", value: 50 },
+  { label: "Profit factor", name: "Profit factor", weight: "25%", value: 50 },
+  { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 50 },
+  { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 50 },
+  { label: "Max drawdown", name: "Max drawdown", weight: "20%", value: 50 },
+  { label: "Consistency", name: "Consistency", weight: "10%", value: 50 },
 ] as const;
