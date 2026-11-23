@@ -1,4 +1,7 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export interface HeatMapCell {
@@ -39,6 +42,8 @@ export function EmptyCell({ className }: { className?: string }) {
  * Day-per-cell heat map for the Progress Tracker (design-direction §2.10). Weeks run left to
  * right, Monday at the top. Intensity is moonlight (information), never win or loss colour.
  * `weekdaysOnly` drops Saturday and Sunday rows; `size="lg"` uses larger cells to fill a wide card.
+ * The map is one Tab stop, on the newest day: arrows move by day and week, Home and End jump to
+ * the ends, and the focused day shows the same tooltip as hover.
  */
 export function HeatMap({
   cells: input,
@@ -51,6 +56,8 @@ export function HeatMap({
   size?: "sm" | "lg";
   className?: string;
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [focused, setFocused] = useState<number | null>(null);
   const cells = weekdaysOnly ? input.filter((c) => isWeekday(c.date)) : input;
   if (cells.length === 0) return null;
   const rows = weekdaysOnly ? 5 : 7;
@@ -59,6 +66,8 @@ export function HeatMap({
   const columns = Math.ceil((lead + cells.length) / rows);
   const cell = size === "lg" ? "1.5rem" : "1rem";
   const cellClass = size === "lg" ? "size-6" : "size-4";
+  const last = cells.length - 1;
+  const current = focused === null ? last : Math.min(focused, last);
   // A month label sits over the week column where that month's first shown day falls; the later month wins a shared column.
   const months = new Map<number, string>();
   let lastMonth = -1;
@@ -72,6 +81,26 @@ export function HeatMap({
     }
   });
   const days = weekdaysOnly ? WEEK_DAYS : ALL_DAYS;
+
+  const onKeyDown = (e: KeyboardEvent, i: number) => {
+    // Leave browser shortcuts such as Alt+Left alone.
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const row = (lead + i) % rows;
+    const target: Record<string, number | null> = {
+      ArrowUp: row > 0 ? i - 1 : null,
+      ArrowDown: row < rows - 1 ? i + 1 : null,
+      ArrowLeft: i - rows,
+      ArrowRight: i + rows,
+      Home: 0,
+      End: last,
+    };
+    if (!(e.key in target)) return;
+    e.preventDefault();
+    const next = target[e.key];
+    if (next === null || next === undefined || next < 0 || next > last) return;
+    setFocused(next);
+    listRef.current?.querySelector<HTMLElement>(`[data-heat-cell="${next}"]`)?.focus();
+  };
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -92,24 +121,34 @@ export function HeatMap({
             </span>
           ))}
         </div>
-        <ul className="grid grid-flow-col justify-start gap-1" style={{ gridTemplateRows: `repeat(${rows}, ${cell})` }} aria-label="Activity per day">
+        <ul ref={listRef} className="grid grid-flow-col justify-start gap-1 pr-1" style={{ gridTemplateRows: `repeat(${rows}, ${cell})` }} aria-label="Activity per day">
           {Array.from({ length: lead }, (_, i) => (
             <li key={`pad-${i}`} aria-hidden className={cellClass} />
           ))}
-          {cells.map((c) => {
-            if (c.value === null) {
-              return (
-                <li key={c.date} title={c.label} className={cn(cellClass, "rounded-[3px] border border-dashed border-(--control-border)")}>
-                  <span className="sr-only">{c.label}</span>
-                </li>
-              );
-            }
-            return (
-              <li key={c.date} title={c.label} className={cn(cellClass, "rounded-[3px]")} style={fill(LEVELS[level(c.value)]!)}>
-                <span className="sr-only">{c.label}</span>
-              </li>
-            );
-          })}
+          {cells.map((c, i) => (
+            <li key={c.date} className={cellClass}>
+              <Tooltip>
+                <TooltipTrigger
+                  data-heat-cell={i}
+                  aria-label={c.label}
+                  tabIndex={i === current ? 0 : -1}
+                  onFocus={(e) => {
+                    setFocused(i);
+                    // A narrow card scrolls the map: keep the focused day in view.
+                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                  }}
+                  onKeyDown={(e) => onKeyDown(e, i)}
+                  className={cn(
+                    // An outline, not a ring: a level-0 cell's inline box-shadow would hide a ring.
+                    "block size-full scroll-m-1 cursor-default rounded-[3px] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid",
+                    c.value === null && "border border-dashed border-(--control-border)",
+                  )}
+                  style={c.value === null ? undefined : fill(LEVELS[level(c.value)]!)}
+                />
+                <TooltipContent>{c.label}</TooltipContent>
+              </Tooltip>
+            </li>
+          ))}
         </ul>
       </div>
       <p className="type-label flex items-center gap-1.5 text-muted-foreground" aria-hidden>

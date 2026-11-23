@@ -13,6 +13,10 @@ describe("shared controls keep gold and crimson for their meaning", () => {
     }
   });
 
+  it("a disabled primary button is neutral: gold means an available action", () => {
+    expect(source("button.tsx")).toContain("disabled:border-border disabled:bg-raised disabled:text-muted-foreground disabled:opacity-100");
+  });
+
   it("a focused invalid control still shows the focus ring", () => {
     for (const name of readdirSync(dir).filter((n) => n.endsWith(".tsx") && source(n).includes("aria-invalid:border-ochre"))) {
       expect(source(name), name).toContain("aria-invalid:focus-visible:border-ring");

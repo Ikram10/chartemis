@@ -235,8 +235,9 @@ export function MoonPhaseGlyph({ phase, ...props }: MoonPhaseGlyphProps) {
         cy="12"
         r="8.500"
         fill="none"
-        stroke="color-mix(in srgb, var(--color-phase-lit) 45%, var(--color-phase-shadow))"
-        strokeWidth={1}
+        // The empty moon has only its rim, so it is drawn clearer than on the lit phases.
+        stroke={`color-mix(in srgb, var(--color-phase-lit) ${phase === "new" ? "80%" : "45%"}, var(--color-phase-shadow))`}
+        strokeWidth={phase === "new" ? 1.25 : 1}
       />
     </Glyph>
   );

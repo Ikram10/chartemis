@@ -23,8 +23,8 @@ const LAB_ACCOUNT_ID = "ftmo-100k";
 
 // ---------- Rows, one interface per table ----------
 
-/** `note_folders.kind` (master-plan §4): day / recap / trade / backtest / custom. */
-export type FolderKind = "trade" | "day" | "recap" | "backtest" | "custom";
+/** `note_folders.kind` (master-plan §4): day / recap / trade / backtest / free / custom. Every kind but custom is a system folder. */
+export type FolderKind = "trade" | "day" | "recap" | "backtest" | "free" | "custom";
 
 export interface NoteFolderRow {
   readonly id: string;
@@ -108,7 +108,7 @@ export const FOLDERS: readonly NoteFolderRow[] = [
   folder("trade-notes", "Trade Notes", "trade", 1),
   folder("daily-journal", "Daily Journal", "day", 2),
   folder("sessions-recap", "Sessions Recap", "recap", 3),
-  folder("my-notes", "My notes", "custom", 4),
+  folder("my-notes", "My notes", "free", 4),
 ];
 
 const iso = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;

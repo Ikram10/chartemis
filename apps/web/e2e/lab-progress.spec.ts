@@ -50,3 +50,23 @@ test("the sidebar links to the Progress Tracker", async ({ page }) => {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Progress Tracker" }).click();
   await expect(page).toHaveURL(/\/lab\/progress$/);
 });
+
+test("heat map: one Tab stop, arrows move by day and week, the focused day shows its tooltip", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/lab/progress");
+  const map = page.getByRole("list", { name: "Activity per day" });
+  await expect(map.locator('button[tabindex="0"]')).toHaveCount(1);
+  const start = map.locator('button[tabindex="0"]');
+  const startLabel = await start.getAttribute("aria-label");
+  await start.focus();
+  await page.keyboard.press("ArrowLeft");
+  const moved = map.locator("button:focus");
+  const label = await moved.getAttribute("aria-label");
+  expect(label).toBeTruthy();
+  expect(label).not.toBe(startLabel);
+  await expect(moved).toHaveCSS("outline-style", "solid");
+  await expect(map.locator('button[tabindex="0"]')).toHaveAttribute("aria-label", label!);
+  await expect(page.getByText(label!, { exact: true })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(map.locator("button:focus")).toHaveAttribute("aria-label", startLabel!);
+});
