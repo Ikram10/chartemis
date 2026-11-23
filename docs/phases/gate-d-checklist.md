@@ -270,17 +270,19 @@ Open questions past their "needed by" stage, from `docs/00-handoff.md`.
 
 | Done | Q | Decision | Where you'll see it |
 |---|---|---|---|
-| [ ] | 8 | Does a journaling day count only once it is finished? | Dashboard, Notebook (streak 13) |
-| [ ] | 15 | Layouts for screens with no TradeZella screenshot: accept as built? | See `design/reference/tradezella/INDEX.md`, "Not captured" |
-| [ ] | 16 | Control borders use the derived `--control-border`: keep, or use filled inputs? | Add trade, Settings forms |
-| [ ] | 17 | Which "A+" earns the laurel: 5/5 execution or the FRVP modifier? | Trade page, trade log |
-| [ ] | 19 | Mistake tags ochre, failed star neutral, crimson for rule breaks and automatic fails: confirm? | Trade page (16 Nov) |
-| [ ] | 21 | Health radar keeps labelled placeholder values until Phase 5: accept? | Dashboard |
-| [ ] | 24 | Cinzel tracking +3% and 12px labels: update `tokens.json` to match design-direction? | Page titles |
-| [ ] | 26 | Checked boxes and switches are gold: count "selected" as active, or use a neutral fill? | Trades table, Settings |
-| [ ] | 27 | Destructive button as outline with bin and confirm; invalid field in ochre? | Import undo, Add trade |
-| [ ] | 28 | Roman numerals I–V in the review star list: keep, or use 1–5? | Trade page, Models rules |
-| [ ] | 54 | Trade-note totals: is +8.62R, 4 W / 3 BE / 4 L (11 reviewed trades) right? | Notebook |
+| [x] | 8 | Does a journaling day count only once it is finished? | Dashboard, Notebook (streak 13) |
+| [x] | 15 | Layouts for screens with no TradeZella screenshot: accept as built? | See `design/reference/tradezella/INDEX.md`, "Not captured" |
+| [x] | 16 | Control borders use the derived `--control-border`: keep, or use filled inputs? | Add trade, Settings forms |
+| [x] | 17 | Which "A+" earns the laurel: 5/5 execution or the FRVP modifier? | Trade page, trade log |
+| [x] | 19 | Mistake tags ochre, failed star neutral, crimson for rule breaks and automatic fails: confirm? | Trade page (16 Nov) |
+| [x] | 21 | Health radar keeps labelled placeholder values until Phase 5: accept? | Dashboard |
+| [x] | 24 | Cinzel tracking +3% and 12px labels: update `tokens.json` to match design-direction? | Page titles |
+| [x] | 26 | Checked boxes and switches are gold: count "selected" as active, or use a neutral fill? | Trades table, Settings |
+| [x] | 27 | Destructive button as outline with bin and confirm; invalid field in ochre? | Import undo, Add trade |
+| [x] | 28 | Roman numerals I–V in the review star list: keep, or use 1–5? | Trade page, Models rules |
+| [x] | 54 | Trade-note totals: is +8.62R, 4 W / 3 BE / 4 L (11 reviewed trades) right? | Notebook |
+| [ ] | 79 | 12 Nov is 5/5 with the Mistakes tag `entry can be refined`: keep the laurel? | Trade page (12 Nov) |
+| [ ] | 80 | 12 Oct is 5/5 with No stop and Data quality flags: keep the laurel? | Trade page (12 Oct) |
 
 **Build choices still marked "to confirm" in the handoff:**
 

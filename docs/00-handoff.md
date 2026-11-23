@@ -386,6 +386,24 @@
   - Only expectancy and average realized R leave out No stop trades. Net R, W/BE/L, averages and mistake cost still read the fixture R, which every fixture trade has. **Make R nullable on the row and filter every R aggregate in Phase 4**, before real data.
   - SLQ clauses stay in verbatim rubric and tag text on SMC pages.
 
+## Decided on 23 Nov (Part 3 of the Gate D checklist)
+- **Q8:** a day counts toward the journaling streak only once finished. An open today neither adds nor breaks it (streak 13).
+- **Q15:** screens with no TradeZella capture are accepted as built and judged at Gate D.
+- **Q16:** controls stay outlined with the derived `--control-border`.
+- **Q17:** the A+ laurel marks a **5/5 review with no automatic fail**. The FRVP modifier is a plain "+ A+ FRVP" label and earns no laurel; it is not shown yet because the fixtures hold FRVP as "Not recorded".
+- **Q19:** Mistakes tags are ochre, a failed star is neutral, crimson is for rule breaks, automatic fails and limits hit. Written into `tokens.json`.
+- **Q21:** the Health radar keeps labelled placeholders until the Phase 5 spec.
+- **Q24:** design-direction wins: `tokens.json` now has page title 0.03em and label 12px.
+- **Q26:** checked boxes and switches are neutral. They already were, so no screen changed; a test now guards it.
+- **Q27:** destructive = neutral outline with a bin icon and a confirm step; invalid fields are ochre in every shared control.
+- **Q28:** Roman numerals I–V stay in review star lists.
+- **Q54:** the fixture totals are right (+8.62R reviewed, +10.57R with 19 Nov); "+7.47R" was an error in the old plan.
+
+## Done on 23 Nov (Part 3 build)
+- **Laurel:** core `isAPlusExecution`; `APlusLaurel` on star ratings (Trade page, trade log, review) and the Notebook list, with a small drawn glyph at 20px and below. Bronze at rest; one gold shimmer per trade per browser session on the Trade page, off under reduced motion. Seven of the 12 month trades earn it, plus 12 Oct.
+- **Focus:** a focused invalid field now shows the focus ring; the invalid style used to hide it (found by ui-reviewer, with an e2e test).
+- **Reviews:** rules-auditor and ui-reviewer findings fixed. The shimmer's single run per session is from the code, not seen in motion.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -400,23 +418,14 @@
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
-| 8 | Journaling streak 13: 2–18 Nov is exactly 13 trading days, so the lab treats today (19 Nov, unfinished) as not yet journaled. Confirm that a day counts only once it is finished. | 1C |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
 | 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
-| 15 | Exact TradeZella layouts for screens without a screenshot (list in `design/reference/tradezella/INDEX.md`, "Not captured"). | 1C |
-| 16 | Control borders: the `border` token is a hairline (1.2–1.6:1), below the 3:1 a control's edge needs. Inputs, selects and checkboxes now use a derived `--control-border` (88% of `muted`, no new token). Confirm, or choose a filled input style. | 1B-ii |
-| 17 | "A+" has two meanings in the rubric (5/5 = A+ execution; the FRVP A+ modifier). Which earns the laurel in design-direction §6? | 1B-ii (laurel glyph) |
 | 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
-| 19 | A Mistakes tag is shown in ochre; a failed star is neutral (muted outline, "Fail" label). Crimson is kept for rule breaks and automatic fails (one failed star is "acceptable", not a rule break). No doc assigns these colours. Confirm, and add "mistake tags, No stop, Data quality, placeholders" to the ochre usage in tokens.json. | 1C |
-| 21 | Health score axis values for the fixture month are not in fixtures.md; the lab radar will show labelled placeholders. | 1B-ii, Phase 5 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 26 | Checked checkboxes and switches are gold-filled (shadcn default). tokens.json limits gold to the primary action, active navigation and focus; a rule checklist would fill with gold ticks. Count "selected" as active, or switch to a neutral fill? | 1B-ii |
-| 27 | The destructive button and invalid-field border use crimson, which design-direction keeps for rule breaks. Proposal: destructive = outline button with a bin icon and a confirm step; invalid field = ochre. | 1C |
 | 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
-| 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
 | 37 | A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
 | 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
@@ -426,9 +435,9 @@
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
-| 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
-| 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
+| 79 | 12 Nov is 5/5 with the Mistakes tag `entry can be refined` (fixtures.md: a refinement note, not a star III failure). It earns the A+ laurel under Q17. Keep it? | Gate D |
+| 80 | 12 Oct is 5/5 but has No stop and Data quality flags, so no valid R. It earns the laurel under Q17 as written. Should a trade with an unresolved data flag keep it? | Gate D |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 
 ## Model use
