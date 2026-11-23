@@ -288,17 +288,17 @@ Open questions past their "needed by" stage, from `docs/00-handoff.md`.
 
 | Done | Screen | Choice |
 |---|---|---|
-| [ ] | Trades | Commissions stay in $ in every mode, labelled outside $ mode and masked in privacy |
-| [ ] | Trades | Day and week cards show "of N" beside win rate and profit factor instead of greying |
-| [ ] | Trades | In R mode the table shows "Net R" once and drops the separate R column |
-| [ ] | Start My Day | Session timer and Stop trading sit in the ritual bar, not next to the date |
-| [ ] | Start My Day | KPIs stack in a middle column |
-| [ ] | Notebook | "My notes" stays a custom folder (feature-parity calls it a system folder) |
-| [ ] | Models | List has no row checkboxes, column gear, pagination or My / Shared / Templates / Backtest tabs |
-| [ ] | Models | Tabs sit under the header card; no image slot on the model header |
-| [ ] | Progress | Heat-map cells are hover only; period score is a bar, not a gauge; no "Today" jump |
-| [ ] | Settings | Disabled primary buttons keep a faint gold; Back to app always opens the Dashboard; no import date column |
-| [ ] | Empty states | The new-moon glyph has no lit rim on `raised` |
+| [x] | Trades | Commissions stay in $ in every mode, labelled outside $ mode and masked in privacy |
+| [x] | Trades | Day and week cards show "of N" beside win rate and profit factor instead of greying |
+| [x] | Trades | In R mode the table shows "Net R" once and drops the separate R column |
+| [x] | Start My Day | Session timer and Stop trading sit in the ritual bar, not next to the date |
+| [x] | Start My Day | KPIs stack in a middle column |
+| [x] | Notebook | "My notes" stays a custom folder (feature-parity calls it a system folder) |
+| [x] | Models | List has no row checkboxes, column gear, pagination or My / Shared / Templates / Backtest tabs |
+| [x] | Models | Tabs sit under the header card; no image slot on the model header |
+| [x] | Progress | Heat-map cells are hover only; period score is a bar, not a gauge; no "Today" jump |
+| [x] | Settings | Disabled primary buttons keep a faint gold; Back to app always opens the Dashboard; no import date column |
+| [x] | Empty states | The new-moon glyph has no lit rim on `raised` |
 
 ## Approval record
 

@@ -406,6 +406,15 @@
 - **Focus:** a focused invalid field now shows the focus ring; the invalid style used to hide it (found by ui-reviewer, with an e2e test).
 - **Reviews:** rules-auditor and ui-reviewer findings fixed. The shimmer's single run per session is from the code, not seen in motion.
 
+## Decided on 23 Nov (Gate D build choices)
+- **Trades:** commissions stay in $ in every mode (labelled, masked in privacy). Day and week cards show "of N" and are not greyed. R mode shows "Net R" once.
+- **Start My Day:** the timer and Stop trading stay in the ritual bar (design-direction §4). The Review KPIs stay in a middle column.
+- **Notebook:** "My notes" is a built-in system folder of kind `free`.
+- **Models:** the list stays three simple rows (no checkboxes, column gear, pagination or extra tabs). Tabs stay under the header card, with no image slot.
+- **Progress:** the heat map is keyboard reachable. The period score stays a bar, with no Today jump.
+- **Settings:** disabled primary buttons are neutral, because gold means an available action. Back to app still opens the Dashboard; the import date column waits for real imports (Phase 4).
+- **Empty states:** the new moon has a clearer rim.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.

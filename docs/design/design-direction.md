@@ -137,6 +137,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
 | Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
+| Session timer and Stop trading next to the date | In the Start My Day ritual bar, with the bow and moon stages (Ikram, 23 Nov 2026) | The session's state and controls stay together |
 
 ## 5. Visual system
 

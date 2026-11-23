@@ -87,7 +87,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | trade_emotions | Per-trade emotion tag | trade_id, emotion |
 | daily_entries | Day journal + ritual | date, account, memo, recap, mood, sleep, confidence, ritual stage timestamps, finished_at |
 | progress_rules / progress_checks | Progress Tracker | stage, format, limit, enabled · date, rule, value, passed |
-| notes / note_folders / templates | Notebook | folder kind (day/recap/trade/backtest/custom), rich text, template default per folder |
+| notes / note_folders / templates | Notebook | folder kind (day/recap/trade/backtest/free/custom; all but custom are system folders), rich text, template default per folder |
 | attachments | Screenshots, files | owner (trade/day/note), path |
 | imports | Import batches | source, file, counts, undo |
 | insights | Computed insights | level (trade/day), key, payload, date |
