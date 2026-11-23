@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AUTOMATIC_FAILS, DXY_DIRECTION_CHECK, RATING_SCALE, RUBRIC_CRITERIA, RUBRIC_STARS, automaticFailsFor, validateAutoFail, verdictForStars } from "./rubric";
+import { AUTOMATIC_FAILS, DXY_DIRECTION_CHECK, RATING_SCALE, RUBRIC_CRITERIA, RUBRIC_STARS, automaticFailsFor, isAPlusExecution, validateAutoFail, verdictForStars } from "./rubric";
 import { tagsFor } from "./taxonomy";
 
 describe("rubric (audit_rubric.md §1)", () => {
+  it("the A+ laurel is 5/5 with no automatic fail (Q17)", () => {
+    expect(isAPlusExecution(5, false)).toBe(true);
+    expect(isAPlusExecution(5, true)).toBe(false);
+    expect(isAPlusExecution(4, false)).toBe(false);
+  });
+
   it("has the five stars in order with the rubric's names", () => {
     expect(RUBRIC_STARS.map((s) => `${s.star} ${s.numeral} ${s.name}`)).toEqual([
       "1 I Context & Window",

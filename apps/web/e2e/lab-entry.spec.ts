@@ -89,3 +89,15 @@ test("the sidebar's Add trade opens the form", async ({ page }) => {
   await page.getByRole("link", { name: "Add trade" }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/lab\/add-trade$/);
 });
+
+test("an invalid field is ochre at rest and shows the focus ring when focused", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/lab/add-trade/no-stop");
+  const field = page.locator("input[aria-invalid=true]").first();
+  await expect(field).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const border = () => field.evaluate((el) => getComputedStyle(el).borderTopColor);
+  const rest = await border();
+  await field.focus();
+  await expect.poll(border).not.toBe(rest);
+});

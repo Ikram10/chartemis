@@ -55,18 +55,25 @@ const onStem = (deg: number) => {
 const n = (value: number) => value.toFixed(2);
 
 /** One almond leaf growing from the stem at `deg`, leaning outside or inside the wreath. */
-function leaf(deg: number, side: 1 | -1): string {
+function leaf(deg: number, side: 1 | -1, length = 4.7, halfWidth = 1.25): string {
   const [bx, by] = onStem(deg);
   // direction of travel up the left stem (clockwise), turned 35° away from the stem
   const travel = ((deg + 90) * Math.PI) / 180 + side * ((35 * Math.PI) / 180);
-  const length = 4.7;
   const [tx, ty] = [bx + length * Math.cos(travel), by + length * Math.sin(travel)];
   const [mx, my] = [(bx + tx) / 2, (by + ty) / 2];
-  const [px, py] = [-Math.sin(travel) * 1.25, Math.cos(travel) * 1.25];
+  const [px, py] = [-Math.sin(travel) * halfWidth, Math.cos(travel) * halfWidth];
   return `M${n(bx)} ${n(by)}Q${n(mx + px)} ${n(my + py)} ${n(tx)} ${n(ty)}Q${n(mx - px)} ${n(my - py)} ${n(bx)} ${n(by)}Z`;
 }
 
 const LEAVES = [118, 140, 162, 184, 206, 228].map((deg, i) => leaf(deg, i % 2 === 0 ? 1 : -1));
+/** At 20px and below: four drawn leaves and a thin stem a side, so the wreath still reads as a laurel. */
+const TINY_LEAVES = [
+  "M10.6 20.7C7.9 21.1 5.3 19.9 3.9 17.6C6.8 17 9.4 18.2 10.6 20.7Z",
+  "M6.6 16.4C4.1 15.7 2.4 13.5 2.3 10.8C4.9 11.3 6.8 13.5 6.6 16.4Z",
+  "M5.7 10.7C3.8 9 3.3 6.4 4.4 4C6.5 5.5 7.1 8.2 5.7 10.7Z",
+  "M8.3 6.3C7.6 4.4 8.2 2.4 9.9 1.3C10.8 3.2 10.2 5.3 8.3 6.3Z",
+];
+const TINY_STEM = "M11.6 21.6C7.2 20.3 5.4 16 5.9 11.6C6.2 9.4 7.1 7.7 8.3 6.3";
 const [stemStartX, stemStartY] = onStem(104);
 const [stemEndX, stemEndY] = onStem(236);
 const STEM = `M${n(stemStartX)} ${n(stemStartY)}A${LAUREL.r} ${LAUREL.r} 0 0 1 ${n(stemEndX)} ${n(stemEndY)}`;
@@ -77,6 +84,22 @@ const STEM = `M${n(stemStartX)} ${n(stemStartY)}A${LAUREL.r} ${LAUREL.r} 0 0 1 $
  * Achievement only.
  */
 export function LaurelGlyph({ size = 24, ...props }: GlyphProps) {
+  if (size <= 20) {
+    const tiny = (
+      <>
+        {TINY_LEAVES.map((d) => (
+          <path key={d} d={d} fill="currentColor" stroke="none" />
+        ))}
+        <path d={TINY_STEM} strokeWidth={1.1} />
+      </>
+    );
+    return (
+      <Glyph size={size} {...props}>
+        {tiny}
+        <g transform="translate(24 0) scale(-1 1)">{tiny}</g>
+      </Glyph>
+    );
+  }
   const small = size <= 28;
   const branch = (
     <>

@@ -203,7 +203,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           </Row>
           <Row label="Rubric">
             <span className="flex flex-wrap items-center gap-2">
-              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} />
+              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} celebrateId={trade.slug} />
               {trade.ruleBreak ? <RuleBreakBadge /> : null}
             </span>
           </Row>

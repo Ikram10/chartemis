@@ -1,5 +1,6 @@
-import { RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
+import { isAPlusExecution, RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
+import { APlusLaurel } from "@/components/a-plus-laurel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export interface StarRatingProps {
   readonly automaticFail?: boolean;
   /** Hide the "Not reviewed" words (still read aloud) where a Reviewed column already says it. */
   readonly quietUnreviewed?: boolean;
+  /** The trade's id: its A+ laurel gives its one brief gold shimmer here (design-direction §6). Trade page only. */
+  readonly celebrateId?: string;
   readonly className?: string;
 }
 
@@ -69,7 +72,7 @@ function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail:
   );
 }
 
-export function StarRating({ grades, variant = "compact", automaticFail = false, quietUnreviewed = false, className }: StarRatingProps) {
+export function StarRating({ grades, variant = "compact", automaticFail = false, quietUnreviewed = false, celebrateId, className }: StarRatingProps) {
   if (!grades) {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
@@ -86,6 +89,9 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
   const byStar = new Map(grades.map((g) => [g.star, g]));
   const passed = grades.filter((g) => g.passed).length;
   const summary = `${passed}/5`;
+  const laurel = isAPlusExecution(passed, automaticFail) ? (
+    <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} />
+  ) : null;
 
   if (variant === "compact") {
     return (
@@ -115,6 +121,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
           })}
         </span>
         <span className="tabular-nums">{summary}</span>
+        {laurel}
         <CompactFlag passed={passed} automaticFail={automaticFail} />
       </span>
     );
@@ -123,7 +130,9 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-baseline justify-between gap-4">
-        <p className="type-card-title tabular-nums">{summary} stars</p>
+        <p className="type-card-title inline-flex items-center gap-1.5 tabular-nums">
+          {summary} stars {laurel}
+        </p>
         <Verdict passed={passed} automaticFail={automaticFail} />
       </div>
       <ol className="flex flex-col">

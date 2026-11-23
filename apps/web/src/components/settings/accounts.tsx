@@ -21,7 +21,7 @@ import {
   type FormIssue,
   type LimitMode,
 } from "@/lab/settings-data";
-import { Field, invalidClass, LAB_NOTE, Money, MoneyInput, Pick, Section, usePrivacy } from "./form-parts";
+import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section, usePrivacy } from "./form-parts";
 
 const dateLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -182,7 +182,7 @@ function LimitRow({
                 inputMode="decimal"
                 defaultValue={Number.isNaN(limit.value) ? "" : String(limit.value)}
                 onChange={(e) => onChange({ ...limit, value: num(e.target.value) })}
-                className={cn("h-9 tabular-nums", invalidClass)}
+                className="h-9 tabular-nums"
               />
             </Field>
           )}
@@ -236,7 +236,7 @@ export function AccountFormView({ initial }: { initial: Account }) {
       <Section id="account-details" title="Account" description="Any prop firm, broker or personal account.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field id="acc-name" label="Name" issue={issueFor("name")}>
-            <Input id="acc-name" defaultValue={form.name} onChange={(e) => set({ name: e.target.value })} className={cn("h-9", invalidClass)} />
+            <Input id="acc-name" defaultValue={form.name} onChange={(e) => set({ name: e.target.value })} className="h-9" />
           </Field>
           <Field id="acc-firm" label="Firm" hint="Leave empty for a personal account.">
             <Input id="acc-firm" defaultValue={form.firm} onChange={(e) => set({ firm: e.target.value })} className="h-9" />
@@ -254,7 +254,7 @@ export function AccountFormView({ initial }: { initial: Account }) {
             <MoneyInput id="acc-balance" value={form.initialBalance} onChange={(initialBalance) => set({ initialBalance })} />
           </Field>
           <Field id="acc-start" label="Start date" issue={issueFor("startDate")}>
-            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className={cn("h-9", invalidClass)} />
+            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className="h-9" />
           </Field>
           <div className="flex flex-col gap-1.5">
             <span className="type-label text-muted-foreground">Breakeven threshold</span>
@@ -342,7 +342,7 @@ export function AccountFormView({ initial }: { initial: Account }) {
               inputMode="numeric"
               defaultValue={r.minTradingDays === undefined ? "" : String(r.minTradingDays)}
               onChange={(e) => setRule("minTradingDays", e.target.value.trim() === "" ? undefined : num(e.target.value))}
-              className={cn("h-9 tabular-nums", invalidClass)}
+              className="h-9 tabular-nums"
             />
           </Field>
           <Field id="payouts" label="Payout dates" hint="For example: every 14 days from the first trade.">

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -50,7 +50,9 @@ export function PrimitivesDemo() {
         <Button variant="secondary">Filters</Button>
         <Button variant="outline">Date range</Button>
         <Button variant="ghost">Cancel</Button>
-        <Button variant="destructive">Delete trade</Button>
+        <Button variant="destructive">
+          <Trash2 aria-hidden strokeWidth={1.5} /> Delete trade
+        </Button>
         <Button variant="outline" disabled>
           Disabled
         </Button>

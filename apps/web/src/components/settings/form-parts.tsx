@@ -9,7 +9,6 @@ import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
 import type { FormIssue } from "@/lab/settings-data";
 
 /** Invalid fields are ochre (Q27 practice): crimson stays for rule breaks. */
-export const invalidClass = "aria-invalid:border-ochre aria-invalid:ring-ochre/20";
 
 /** The settings forms say this once instead of naming build phases. */
 export const LAB_NOTE = "Lab preview: nothing is saved.";
@@ -70,7 +69,7 @@ export function Pick<T extends string>({
 } & Describable) {
   return (
     <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} onValueChange={(v) => v && onChange(v as T)}>
-      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} className={cn("h-9 w-full", invalidClass)}>
+      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} className="h-9 w-full">
         <SelectValue placeholder="Choose" />
       </SelectTrigger>
       <SelectContent>
@@ -107,7 +106,7 @@ export function MoneyInput({ id, value, onChange, ...rest }: { id: string; value
         defaultValue={value === null || Number.isNaN(value) || value === 0 ? "" : value.toLocaleString("en-US")}
         onChange={(e) => onChange(e.target.value.trim() === "" ? NaN : Number(e.target.value.replace(/,/g, "")))}
         {...rest}
-        className={cn("h-9 pl-6 tabular-nums", invalidClass)}
+        className="h-9 pl-6 tabular-nums"
       />
     </div>
   );

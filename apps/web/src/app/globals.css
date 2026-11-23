@@ -298,6 +298,23 @@
   }
 }
 
+/* A+ review: one brief gold shimmer on the laurel (design-direction §6). */
+@keyframes laurel-shimmer {
+  0%,
+  100% {
+    color: var(--color-bronze);
+  }
+  50% {
+    color: var(--color-primary);
+  }
+}
+@utility laurel-shimmer {
+  animation: laurel-shimmer 700ms var(--ease-out) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* One switch for all motion (design-direction 5.5). */
 @media (prefers-reduced-motion: reduce) {
   *,

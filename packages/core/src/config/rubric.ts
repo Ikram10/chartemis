@@ -46,6 +46,11 @@ export function verdictForStars(passed: number): RatingVerdict {
   return "rule-break";
 }
 
+/** The laurel (Ikram, 23 Nov 2026, Q17): a 5/5 review with no automatic fail. The FRVP A+ modifier does not earn it. */
+export function isAPlusExecution(passed: number, automaticFail: boolean): boolean {
+  return !automaticFail && verdictForStars(passed) === "a-plus-execution";
+}
+
 export type AutomaticFailId = "no-dxy-confirmation" | "dual-sweep" | "wrong-trigger";
 
 /**

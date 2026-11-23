@@ -77,7 +77,7 @@ function Scale({ label, hint }: { label: string; hint: string }) {
         aria-invalid={invalid || undefined}
         aria-describedby={`${id}-hint`}
         // Invalid in ochre, not crimson: crimson is kept for rule breaks (open question 27).
-        className="h-9 w-24 tabular-nums aria-invalid:border-ochre aria-invalid:ring-ochre/30"
+        className="h-9 w-24 tabular-nums"
       />
       <p id={`${id}-hint`} className={cn("type-label", invalid ? "text-ochre" : "text-muted-foreground")}>
         {invalid ? "Enter a whole number from 1 to 10." : hint}
