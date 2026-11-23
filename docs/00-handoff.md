@@ -424,11 +424,14 @@
 - **Prod check (23 Nov):** `chartemis-prod` is **paused**, so nobody can sign in there. Its Google sign-in setting could not be read while paused. The production URL needs a Vercel login.
 - **Prod setup order:** restore, confirm Google sign-in is off (or turn it off), apply migrations 0001–0003, add the allowlist row and enable the hook, set the URL configuration, turn Google sign-in on, then run the two-account test.
 
+## Staging re-test passed (23 Nov)
+- **Two-account test passed after migrations 0002–0003** (reported by Ikram): the allowed account signs in and the second is refused.
+- **Checked in staging:** 1 user, 0 users off the allowlist, and all 33 checks from `supabase/tests/allowlist_email.sql` pass. The allowlist has 2 rows, so confirm which address or addresses prod should get.
+
 ## Next actions, in order
-1. **Re-run the staging two-account test** (allowed account signs in, second account refused with no `auth.users` row). It was last run before migrations 0002–0003.
-2. **Prod Supabase** (the setup order above), only on Ikram's explicit go-ahead.
-3. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Prod Supabase** (the setup order above), only on Ikram's explicit go-ahead.
+2. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
