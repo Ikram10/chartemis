@@ -43,7 +43,7 @@ const GROUPS: readonly (readonly { id: string; label: string; Icon: LucideIcon; 
  * library is a Phase 4 decision.
  */
 export function RichTextToolbar({ className }: { className?: string }) {
-  const [active, setActive] = useState<ReadonlySet<string>>(new Set(["bold"]));
+  const [active, setActive] = useState<ReadonlySet<string>>(new Set());
 
   return (
     <div

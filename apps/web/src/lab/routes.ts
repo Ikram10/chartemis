@@ -67,4 +67,29 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Trades, column chooser",
     description: "The Table view with its column chooser open.",
   },
+  {
+    path: "/lab/start-my-day/plan",
+    title: "Start My Day, Plan & Trade",
+    description: "19 Nov: ritual stages with bow and moon, the memo template, screenshots, the week's events with news rules applied.",
+  },
+  {
+    path: "/lab/start-my-day/plan?templates=open" as Route,
+    title: "Start My Day, template picker",
+    description: "The template list with a preview; the Pre-Market Bias Memo is the default.",
+  },
+  {
+    path: "/lab/start-my-day/plan?import=pending" as Route,
+    title: "Start My Day, import pending",
+    description: "The Import banner for a last trading day not yet imported (a sample state: 18 Nov is imported in the fixtures).",
+  },
+  {
+    path: "/lab/start-my-day/news-rules",
+    title: "Start My Day, every news-rule state",
+    description: "A sample week (lab only): CPI before London and in London, Retail Sales window, FOMC after the close, FOMC minutes, an ECB and a Canadian warning, no restriction.",
+  },
+  {
+    path: "/lab/start-my-day/review",
+    title: "Start My Day, Review your day",
+    description: "Today's result, win rate and session; the day's trade; 1–10 mood, sleep and confidence; Finish my day.",
+  },
 ];

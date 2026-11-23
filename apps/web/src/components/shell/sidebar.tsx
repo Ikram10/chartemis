@@ -34,7 +34,7 @@ interface NavItem {
  */
 const MAIN: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
-  { id: "trades", label: "Trades", icon: CalendarDays },
+  { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
   { id: "notebook", label: "Notebook", icon: NotebookPen },
   { id: "reports", label: "Reports", icon: ChartColumn },
   { id: "strategies", label: "Strategies", icon: Target },
@@ -74,7 +74,7 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
   );
 }
 
-export function Sidebar({ active, collapsed }: { active: NavId; collapsed: boolean }) {
+export function Sidebar({ active, collapsed }: { active: NavId | null; collapsed: boolean }) {
   return (
     <nav
       aria-label="Main"

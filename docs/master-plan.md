@@ -24,7 +24,7 @@
 | Scores | **Health score** = TradeZella's Zella Score formula (linear interpolation in bands). **Discipline score** = rubric star pass rates. Both on the Dashboard. |
 | Daily ritual | Start My Day merged with the Today ritual: Planning (memo) → Trading → Import → Review → Recap; scores Progress Tracker rules; journaling streak counts journaled trading days, no-trade days included, one grace day. |
 | Missed trades | A trade type; excluded from reports by default with a toggle. |
-| Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. |
+| Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. Emotions (Ikram, 18 Nov 2026): Calm, Focused, Confident, Patient · Anxious, Frustrated, Impatient, FOMO, Overconfident, Fearful, Tired, Bored. |
 | View modes | $, %, R, pips, privacy. R is the default. |
 | Dashboard | Fixed TradeZella layout in Phase 5; customisable widget templates in V2. |
 | Hosting limits | Supabase Free pauses after a week idle (accepted). Vercel Hobby = personal use only. |

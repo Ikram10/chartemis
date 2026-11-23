@@ -100,10 +100,54 @@
   - Missed and sample trades: the fixtures have no trade type, so nothing filters them out yet. Needed before real data.
 - **Trades approved by Ikram (18 Nov)** on the PR #6 preview.
 
+## Decided on 18 Nov (1C-iv, Start My Day)
+- The week's calendar shows **sample events on Fri 20 Nov**: Core PCE at 13:30 UK ("No new entries 13:15–13:45", "Cancel pending limits at 13:15") and Prelim UoM Consumer Sentiment at 15:00 (no restriction). They are labelled "Sample events" and fall outside every fixture trade.
+- The plan note shows the **Pre-Market Bias Memo template, unfilled** (audit_rubric §3, verbatim; a test checks it against the doc).
+- The trading session started at **07:12**, right after the plan (3h 36m at 10:48).
+
+## Done on 18 Nov (1C-iv, branch `phase-1c-iv-start-my-day`, PR #7 on top of PR #6)
+- **Core:** `newsRestriction` and `isInsideNoEntryWindow` (`packages/core/src/time/news.ts`) apply risk_management §4 to one calendar event. A CPI, NFP or FOMC block names the session the release falls in (`sessionAt`). Windows use real instants, so they work across midnight. The calendar's impact label is ignored.
+- **Lab routes:**
+  - `/lab/start-my-day/plan`: ritual bar with the bow and a 40px moon showing "1 of 5 stages" (full only at 5 of 5), memo note, screenshots, event calendar.
+  - `?templates=open`: template picker.
+  - `?import=pending`: Import banner, a sample state; 18 Nov is imported in the fixtures.
+  - `/lab/start-my-day/review`: your trades, today's result as the hero, win rate muted under 10 trades, session length, 1–10 mood, sleep and confidence, session review, and **Finish my day** in the header.
+- **Elsewhere:** the Dashboard's "Continue my day" and the Trades nav now link to their lab pages.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed or listed below.
+- **Choices to confirm (Ikram):**
+  - The session timer and Stop trading sit in the ritual bar, not next to the date as in TradeZella. If you keep this, add it to design-direction §4.
+  - The KPIs stack in a middle column, as in the reference.
+- **Not yet:** the final calendar names depend on the calendar source (Phase 4 research).
+
+## Decided on 18 Nov (news rules, Q31–Q36)
+- Ikram's answers are written into risk_management §4 and master-plan §1:
+  - one release per time;
+  - US releases only;
+  - what counts as each release;
+  - the Lull and after-close releases block New York;
+  - the ±15 min windows are time-based;
+  - FOMC minutes and speeches, ECB / BoC decisions, and euro-area / Canadian CPI and jobs are warnings, not rules;
+  - pending limits are cancelled at the earlier of release −15 and the blocked session's start;
+  - open positions are flagged "close before high impact";
+  - twelve emotions.
+- Pending Ikram's decision:
+  - promoting the non-US warnings to rules (Q33);
+  - confirming the Q35 cancel and close parts (Q38).
+- **Core:** `groupReleases`, `newsRestriction(release)` and `RULES.news.releases / warnings` (RULES_VERSION 2026-11-18.1). The rules-auditor's fixes:
+  - ADP is not NFP;
+  - GDP's quarterly PCE lines are not PCE;
+  - the Cleveland CPI is excluded (Q42);
+  - the session is decided on the release's own date, so DST-mismatch weeks and late-night releases are right.
+- **Lab:**
+  - `/lab/start-my-day/news-rules` shows every rule state in a sample week, so each row type can be seen.
+  - The Review tab's emotion picker has the twelve emotions in two labelled groups.
+  - Select and menu options now show a visible keyboard highlight.
+- **Start My Day approved by Ikram (18 Nov)** on the PR #7 preview.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6):** next is Start My Day on `phase-1c-iv-start-my-day`, then Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7):** next is Reports on `phase-1c-v-reports`, then the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -133,6 +177,12 @@
 | 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 28 | Roman numerals I–V are shown in the star list of a review; design-direction §6 names them only for the Discipline radar. Keep, or use 1–5? | 1B-ii |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
+| 37 | A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
+| 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
+| 39 | Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
+| 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
+| 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with Q3)? | Any time |
+| 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
 
 ## Model use

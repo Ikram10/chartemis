@@ -1,6 +1,6 @@
 # Risk Management Rules (v4 — Nov 2026)
 
-General risk rules for all models and all accounts. All rules confirmed.
+General risk rules for all models and all accounts. All rules confirmed, except those marked *pending*.
 
 ---
 
@@ -37,10 +37,25 @@ General risk rules for all models and all accounts. All rules confirmed.
 
 ## 4. News Rules
 
-Applies to **all models**.
+Applies to **all models**. Rules apply to **US releases only** (USD); the calendar's impact label is never used. Rewritten by Claude Code from Ikram's answers of 18 Nov 2026 (handoff Q31–Q35); wording to be approved by Ikram.
 
-- **No trading the session** containing **CPI, NFP or FOMC**.
-- **Retail Sales / Core PCE:** no new entries from **15 minutes before** until **15 minutes after** the release (e.g. 13:15–13:45 UK for a 13:30 release).
-- **Pending orders:** cancel any unfilled limit orders **15 minutes before** the release.
+**One release, one event.** Calendar line items released at the same time are one event (e.g. CPI m/m, Core CPI m/m and CPI y/y at 13:30 = one CPI release).
+
+**What counts as each release (US):**
+- **CPI** — includes Core CPI.
+- **NFP** — the payrolls release (Non-Farm Employment Change / Non-Farm Payrolls).
+- **FOMC** — the rate decision, statement and press conference. FOMC minutes and Fed speeches do **not** count.
+- **Retail Sales** — includes the core variants.
+- **Core PCE** — includes headline PCE.
+
+**Rules:**
+- **No trading the session** containing **CPI, NFP or FOMC**. A release in the London session blocks London; in the New York session, New York. A release in the **London Lull or after the New York close blocks the New York session that day**.
+- **Retail Sales / Core PCE:** no new entries from **15 minutes before** until **15 minutes after** the release (e.g. 13:15–13:45 UK for a 13:30 release). The window is time-based, wherever the release falls.
+- **Pending orders:** cancel all unfilled limit orders **15 minutes before** the release, or at the **start of a blocked session**, whichever is earlier. *(Pending Ikram's confirmation.)*
+- **Open positions:** for CPI, NFP and FOMC, an open position is flagged **close before high impact**. *(Pending Ikram's confirmation.)*
+
+**Warnings, not rules** (shown in the Pre-Market Memo and Start My Day; they do not block anything):
+- FOMC minutes and Fed speeches.
+- ECB and BoC rate decisions; euro-area and Canadian CPI and jobs releases. *(Promotion to a rule: pending Ikram's decision.)*
 
 **TradeZella news tags:** `no news`, `entered after news`, `held through moderate news`, `closed before high impact`.
