@@ -12,7 +12,7 @@ Read on demand: `docs/research/feature-parity.md` (what to build, metric formula
 
 ## Non-negotiables
 1. **Never invent a trading rule.** Every rule, threshold, tag or rubric criterion comes from `docs/trading/playbook.md`, `audit_rubric.md` or `risk_management.md`. If something is missing or contradictory, stop and ask.
-2. **R is after commission and swap. Breakeven = ±0.1R.** Automatic fails are a separate flag, not a star.
+2. **R is after commission and swap. Breakeven = ±0.1R.** Automatic fails are a separate flag, not a star. **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included; a No stop trade has no R and is left out, never counted as 0R.
 3. **Strategy versioning:** editing a strategy creates a new version; reviews keep the version they were graded on.
 4. **Every table has `user_id` with row-level security (`user_id = auth.uid()`).** The one exception is `allowlist` (keyed by email, read before a user exists).
 5. **Design:** follow `design-direction.md`. TradeZella layout, Chartemis visuals. Never ship TradeZella logos, icons, illustrations or copy. Gold only for action, active, focus, achievement. Tokens only, no raw hex in components.

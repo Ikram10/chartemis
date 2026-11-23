@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DXY_DIRECTION_CHECK, RUBRIC_CRITERIA, type StarNumber } from "@chartemis/core";
+import { A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK, RUBRIC_CRITERIA, type StarNumber } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { disciplineScore } from "./trades-data";
 import { TRADE_PAGES } from "./trade-page-data";
@@ -104,6 +104,8 @@ describe("models (Ikram, 21 Nov 2026)", () => {
     const doc = readFileSync(fileURLToPath(new URL("../../../../docs/trading/audit_rubric.md", import.meta.url)), "utf8");
     const line = DXY_DIRECTION_CHECK.map((c) => `${c.pair} ${c.direction} → DXY sweeps a ${c.dxySweeps}`).join(" · ");
     expect(doc).toContain(`**DXY direction check:** ${line}.`);
+    expect(A_PLUS_PROFILE_ANCHOR.smc).toBe(A_PLUS_PROFILE_ANCHOR["smc 2.0"]);
+    expect(doc).toContain(`Profile anchor: SLQ = ${A_PLUS_PROFILE_ANCHOR.slq}; SMC / SMC 2.0 = ${A_PLUS_PROFILE_ANCHOR.smc}.`);
   });
 });
 

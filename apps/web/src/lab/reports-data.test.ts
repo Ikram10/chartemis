@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { roundTo } from "@/lib/format";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
 import { TRADE_ROWS } from "./trades-data";
-import { byModel, calendarDayRs, dailyDrawdowns, dayResult, dayStats, longestDayStreak, longestStreak, realisedPath, recoveryFactor, maxDrawdown, monthHeadline, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
+import { byModel, calendarDayRs, dailyDrawdowns, dayResult, dayStats, longestDayStreak, longestStreak, realisedPath, recoveryFactor, maxDrawdown, monthHeadline, netRMean, performanceSeries, reportStats, tagReport, TAG_CATEGORIES } from "./reports-data";
 
 const r = (day: string) => FIXTURE_TRADES.find((t) => t.day === day)!.r;
 const r2 = (x: number) => roundTo(x, 2);
@@ -20,17 +20,27 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
 
   it("average R, average win, average loss", () => {
     expect(r2(s.avgTrade.r)).toBe(FIXTURE_SUMMARY.avgR);
-    expect(r2(s.avgRealizedR)).toBe(FIXTURE_SUMMARY.avgR);
+    expect(r2(s.avgRealizedR!)).toBe(FIXTURE_SUMMARY.avgR);
     expect(r2(s.avgWin.r)).toBe(FIXTURE_SUMMARY.avgWinR);
     expect(r2(s.avgLoss.r)).toBe(FIXTURE_SUMMARY.avgLossR);
   });
 
-  it("expectancy = (win rate × avg win) − (loss rate × avg loss)", () => {
-    const wins = FIXTURE_TRADES.filter((t) => t.r > 0.1).map((t) => t.r);
-    const losses = FIXTURE_TRADES.filter((t) => t.r < -0.1).map((t) => t.r);
-    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const expected = (wins.length / 12) * avg(wins) - (losses.length / 12) * Math.abs(avg(losses));
-    expect(s.expectancyR).toBeCloseTo(expected, 12);
+  it("expectancy = sum(net R) ÷ closed trades, breakevens included (Q74)", () => {
+    const total = FIXTURE_TRADES.reduce((a, t) => a + t.r, 0);
+    expect(s.expectancyTrades).toBe(12);
+    expect(s.expectancyR).toBeCloseTo(total / 12, 12);
+    expect(s.expectancyR).toBe(s.avgRealizedR);
+    expect(r2(s.expectancyR!)).toBe(FIXTURE_SUMMARY.avgR);
+  });
+
+  it("the expectancy mean counts a breakeven's cost and leaves out a trade with no R (Q74)", () => {
+    const m = netRMean([1.95, -0.06, -1.05, null]);
+    expect(m.trades).toBe(3);
+    expect(m.value).toBeCloseTo(0.84 / 3, 12);
+    expect(netRMean([null])).toEqual({ value: null, trades: 0 });
+    const noStop = { ...TRADE_ROWS[0]!, page: { ...TRADE_ROWS[0]!.page, rResult: { kind: "no-stop" } } } as unknown as (typeof TRADE_ROWS)[number];
+    const none = reportStats([noStop]);
+    expect([none.expectancyR, none.avgRealizedR, none.expectancyTrades]).toEqual([null, null, 0]);
   });
 
   it("max drawdown on the realised balance: −1.15R from the 5 Nov peak to 11 Nov, as % of peak equity", () => {

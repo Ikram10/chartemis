@@ -208,10 +208,10 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
             <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
           </Row>
-          <Row label="Average realized R" note="(net)">
+          <Row label="Average realized R" note={`(net, of ${s.expectancyTrades})`}>
             <SignedRText value={s.avgRealizedR} />
           </Row>
-          <Row label="Trade expectancy" note="(R)">
+          <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`}>
             <SignedRText value={s.expectancyR} />
           </Row>
           <Row

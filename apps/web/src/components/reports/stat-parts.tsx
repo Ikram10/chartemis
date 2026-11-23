@@ -3,13 +3,15 @@
 import { Info } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { resultOf } from "@/components/result-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, type Amount } from "@/lib/view-mode";
 import { roundTo } from "@/lib/format";
 import { inMode } from "@/lab/trades-data";
 
-const TONE = (r: number) => (r > 0.1 ? "text-laurel" : r < -0.1 ? "text-terracotta" : "text-muted-foreground");
+const TONES = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+const TONE = (r: number) => TONES[resultOf(r)];
 
 /**
  * An amount in the view mode, coloured by net R (sign always shown). `muted` greys it for a low
@@ -24,7 +26,9 @@ export function AmountText({ amount, className, signed = true, muted = false }: 
 }
 
 /** A signed R figure (expectancy, realized R): sign and colour, visible in privacy too; greyed when muted. */
-export function SignedRText({ value, className, muted = false }: { value: number; className?: string; muted?: boolean }) {
+export function SignedRText({ value, className, muted = false }: { value: number | null; className?: string; muted?: boolean }) {
+  // No trade in the set has an R (No stop): never shown as 0R (Q74).
+  if (value === null) return <span className={cn("type-label font-normal text-muted-foreground", className)}>— no trades with R</span>;
   return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : TONE(value), className)}>{signedR(value)}</span>;
 }
 
@@ -41,9 +45,16 @@ export function PlainText({ children, className }: { children: string; className
 
 export const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
 /** A signed percentage with the typographic minus, one decimal. */
-export const signedPct = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(roundTo(v, 1)).toFixed(1)}%`);
+export const signedPct = (v: number | null) => {
+  if (v === null) return "—";
+  const shown = roundTo(v, 1);
+  return `${shown > 0 ? "+" : shown < 0 ? "−" : ""}${Math.abs(shown).toFixed(1)}%`;
+};
 export const ratio = (v: number | null) => (v === null ? "—" : roundTo(v, 2).toFixed(2));
-export const signedR = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(roundTo(v, 2)).toFixed(2)}R`;
+export const signedR = (v: number) => {
+  const shown = roundTo(v, 2);
+  return `${shown > 0 ? "+" : shown < 0 ? "−" : ""}${Math.abs(shown).toFixed(2)}R`;
+};
 export function duration(minutes: number | null): string {
   if (minutes === null) return "—";
   const m = Math.round(minutes);

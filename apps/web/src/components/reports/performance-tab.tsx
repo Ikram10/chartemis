@@ -57,8 +57,9 @@ export function PerformanceTab() {
               <Figure label="Profit factor" definition="Net R of the wins ÷ net R of the losses; breakevens left out.">
                 <PlainText>{ratio(s.profitFactor)}</PlainText>
               </Figure>
-              <Figure label="Trade expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R after costs. Breakevens count in the total, not in either average.">
+              <Figure label="Trade expectancy" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
                 <SignedRText value={s.expectancyR} />
+                <span className="type-label ml-1 font-normal text-muted-foreground">of {s.expectancyTrades}</span>
               </Figure>
               <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">
                 {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
