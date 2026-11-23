@@ -9,7 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { TradePageData } from "@/lab/trade-page-data";
-import { formatLots, formatPrice, useMoney } from "./trade-format";
+import { useLots } from "@/lib/view-mode";
+import { formatPrice, useMoney } from "./trade-format";
 
 /**
  * Strategy tab. Chartemis replaces TradeZella's rule checklist with the model's five-star rubric
@@ -70,6 +71,7 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
 /** Executions tab: one row per fill. Commission is a round-turn amount, so it is shown once. */
 export function ExecutionsTab({ trade }: { trade: TradePageData }) {
   const money = useMoney();
+  const lots = useLots();
   return (
     <section aria-labelledby="trade-executions" className="card-surface flex flex-col gap-3 p-5">
       <h2 id="trade-executions" className="type-card-title">
@@ -99,7 +101,7 @@ export function ExecutionsTab({ trade }: { trade: TradePageData }) {
               </TableCell>
               <TableCell>{e.side}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">{formatPrice(e.price)}</TableCell>
-              <TableCell className="text-right font-mono tabular-nums">{formatLots(e.lots)}</TableCell>
+              <TableCell className="text-right font-mono tabular-nums">{lots(e.lots)}</TableCell>
               <TableCell
                 className={cn(
                   "text-right tabular-nums",

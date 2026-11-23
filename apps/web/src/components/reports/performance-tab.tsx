@@ -1,0 +1,145 @@
+"use client";
+
+import { Download } from "lucide-react";
+import { SampleSized } from "@/components/sample-size";
+import { Button } from "@/components/ui/button";
+import { useLots, useViewMode } from "@/lib/view-mode";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { dayStats, maxDrawdown, reportStats } from "@/lab/reports-data";
+import { slugOf } from "@/lab/trade-page-data";
+import { MetricChart } from "./metric-chart";
+import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
+
+/** Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades. */
+export function PerformanceTab() {
+  const s = reportStats();
+  const d = dayStats();
+  const dd = maxDrawdown();
+  const netLabel = useNetLabel();
+  const lots = useLots();
+  const mode = useViewMode((s) => s.mode);
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <section aria-labelledby="perf-net" className="flex flex-col gap-1">
+          <h2 id="perf-net" className="type-label text-muted-foreground">
+            {netLabel("Net result")} · Nov 2026
+          </h2>
+          <AmountText amount={s.net} className="type-kpi-hero" />
+        </section>
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="secondary" disabled aria-disabled="true" />}>
+            <Download aria-hidden strokeWidth={1.5} /> Export PDF
+          </TooltipTrigger>
+          <TooltipContent>Export comes in Phase 5</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />
+        <MetricChart id="perf-chart-2" title="Second chart" initial="net" />
+      </div>
+      <section aria-labelledby="perf-kpis" className="card-surface flex flex-col gap-4 p-5">
+        <h2 id="perf-kpis" className="sr-only">
+          Key figures
+        </h2>
+        <Tabs defaultValue="summary">
+          <TabsList>
+            <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="days">Days</TabsTrigger>
+            <TabsTrigger value="trades">Trades</TabsTrigger>
+          </TabsList>
+          <TabsContent value="summary" className="pt-4">
+            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+              <Figure label="Average trade">
+                <AmountText amount={s.avgTrade} />
+              </Figure>
+              <Figure label="Profit factor" definition="Net R of the wins ÷ net R of the losses; breakevens left out.">
+                <PlainText>{ratio(s.profitFactor)}</PlainText>
+              </Figure>
+              <Figure label="Trade expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R after costs. Breakevens count in the total, not in either average.">
+                <SignedRText value={s.expectancyR} />
+              </Figure>
+              <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">
+                {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
+              </Figure>
+              <Figure label="Win %" definition="Wins ÷ all trades. Breakevens (±0.1R) count in the total.">
+                <PlainText>{pct(s.winRatePct)}</PlainText>
+              </Figure>
+              <Figure label="Avg win / avg loss" definition="Average winning trade ÷ average losing trade, in R.">
+                <PlainText>{ratio(s.avgWinLossRatio)}</PlainText>
+              </Figure>
+              <Figure label="Day win %">
+                <PlainText>{pct(d.dayWinRatePct)}</PlainText>
+              </Figure>
+              <Figure label="Trades">
+                <span className="tabular-nums">{s.trades}</span>
+              </Figure>
+            </dl>
+          </TabsContent>
+          <TabsContent value="days" className="pt-4">
+            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+              <Figure label="Trading days">
+                <span className="tabular-nums">{d.tradingDays}</span>
+              </Figure>
+              <Figure label="Winning / losing / breakeven days">
+                <span className="tabular-nums">
+                  {d.winningDays} / {d.losingDays} / {d.breakevenDays}
+                </span>
+              </Figure>
+              <Figure label="Average day">
+                <AmountText amount={d.avgDay} />
+              </Figure>
+              <Figure label="Average daily volume">
+                <span className="font-mono text-[15px] tabular-nums">{lots(d.avgDailyVolume)}</span>
+                <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
+              </Figure>
+              <Figure label="Best day" href={`/lab/trades/day#day-${d.bestDay.day.split(" ")[0]}`}>
+                <AmountText amount={d.bestDay.net} />
+              </Figure>
+              <Figure label="Worst day" href={`/lab/trades/day#day-${d.worstDay.day.split(" ")[0]}`}>
+                <AmountText amount={d.worstDay.net} />
+              </Figure>
+              <Figure label="Average winning day">{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Figure>
+              <Figure label="Average losing day">{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Figure>
+            </dl>
+          </TabsContent>
+          <TabsContent value="trades" className="pt-4">
+            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+              <Figure label="Trades">
+                <span className="tabular-nums">{s.trades}</span>
+              </Figure>
+              <Figure label="Largest win" href={s.largestWin ? `/lab/trade/${slugOf(s.largestWin.day)}` : undefined}>
+                {s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}
+              </Figure>
+              <Figure label="Largest loss" href={s.largestLoss ? `/lab/trade/${slugOf(s.largestLoss.day)}` : undefined}>
+                {s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}
+              </Figure>
+              <Figure label="Longest trade">
+                <span className="tabular-nums">{duration(s.longestHoldMin)}</span>
+              </Figure>
+              <Figure label="Longs win %">
+                <SampleSized trades={s.longs}>
+                  <PlainText>{pct(s.longWinRatePct)}</PlainText>
+                </SampleSized>
+              </Figure>
+              <Figure label="Shorts win %">
+                <SampleSized trades={s.shorts}>
+                  <PlainText>{pct(s.shortWinRatePct)}</PlainText>
+                </SampleSized>
+              </Figure>
+              <Figure label="Average hold">
+                <span className="tabular-nums">{duration(s.avgHold.all)}</span>
+              </Figure>
+              <Figure label="Max wins / losses in a row" definition="A breakeven trade neither extends nor breaks a run.">
+                <span className="tabular-nums">
+                  {s.maxConsecutiveWins} / {s.maxConsecutiveLosses}
+                </span>
+              </Figure>
+            </dl>
+          </TabsContent>
+        </Tabs>
+      </section>
+    </div>
+  );
+}

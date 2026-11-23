@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import type { TradePageData } from "@/lab/trade-page-data";
-import { unitFor, useViewMode, valueIn, type ViewMode } from "@/lib/view-mode";
+import { unitFor, useViewMode, valueIn, type ViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
 import { cn } from "@/lib/utils";
 import { UploadZone } from "./other-tabs";
 import { formatPrice } from "./trade-format";
@@ -199,8 +199,9 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
 function RunningPnl({ trade, mode }: { trade: TradePageData; mode: ViewMode }) {
   const risk = trade.rResult.kind === "ok" ? trade.rResult.risk : null;
   // R needs a stop; without one the curve is shown in dollars and says so.
-  const shown: ViewMode = mode === "r" && risk === null ? "currency" : mode === "percent" && trade.outsideMonth ? "currency" : mode;
-  const unit = unitFor(shown);
+  const shown: ViewMode = (mode === "r" || mode === "privacy") && risk === null ? "currency" : mode === "percent" && trade.outsideMonth ? "currency" : mode;
+  // Without a stop the curve falls back to $, which privacy hides.
+  const unit = mode === "privacy" && shown === "currency" ? MONEY_HIDDEN : unitFor(shown);
   const points = trade.running.map((p) => ({
     time: p.time,
     label: p.label,

@@ -34,6 +34,19 @@ export interface UnitContext {
 const MINUS = "−";
 export const MASK = "•••";
 
+/**
+ * Money in privacy mode: $ amounts, % of balance, commission, swap and balances are hidden
+ * (Ikram, 19 Nov 2026). The numbers are replaced before they reach the page.
+ */
+export const MONEY_HIDDEN: Unit = {
+  mode: "privacy",
+  name: "hidden",
+  netName: "net result",
+  masked: true,
+  full: () => MASK,
+  tick: () => "",
+};
+
 const signOf = (rounded: number, signed: boolean) => (!signed ? (rounded < 0 ? MINUS : "") : rounded > 0 ? "+" : rounded < 0 ? MINUS : "");
 
 /** "+$1,950.00", "−$1,062.50"; unsigned for balances: "$110,554.45". */
@@ -112,7 +125,15 @@ export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } 
         tick: (v, step) => plain(v, tickDecimals(step), "", false),
       };
     case "privacy":
-      return { mode, name: "hidden", netName: "net result", masked: true, full: () => MASK, tick: () => "" };
+      // Privacy hides money and size, not results (Ikram, 19 Nov 2026): amounts read in R.
+      return {
+        mode,
+        name: "R",
+        netName: "net R",
+        masked: false,
+        full: (v) => plain(v, 2, "R", signed),
+        tick: (v, step) => plain(v, tickDecimals(step), "R", false),
+      };
     case "r":
       return {
         mode,
@@ -128,4 +149,14 @@ export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } 
 /** Sum of amounts, unit by unit, unrounded. */
 export function sumAmounts(amounts: readonly Amount[]): Amount {
   return amounts.reduce((acc, a) => ({ r: acc.r + a.r, usd: acc.usd + a.usd, pips: acc.pips + a.pips }), { r: 0, usd: 0, pips: 0 });
+}
+
+/**
+ * Lots in privacy mode (Ikram, 19 Nov 2026): position size is private, so the number never
+ * reaches the page; pips and R stay visible. Commission, swap and balance are masked the same
+ * way through their money formatters.
+ */
+export function useLots() {
+  const mode = useViewMode((s) => s.mode);
+  return (lots: number) => (mode === "privacy" ? MASK : roundTo(lots, 2).toFixed(2));
 }

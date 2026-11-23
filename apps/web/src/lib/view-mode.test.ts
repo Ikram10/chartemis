@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd, MASK, sumAmounts, unitFor, valueIn, type Amount } from "./view-mode";
+import { formatUsd, MASK, MONEY_HIDDEN, sumAmounts, unitFor, valueIn, type Amount } from "./view-mode";
 
 const ctx = { startingBalance: 100_000 };
 const win: Amount = { r: 1.95, usd: 1950, pips: 20 };
@@ -30,10 +30,12 @@ describe("view modes", () => {
     expect(unitFor("pips").name).toBe("gross pips");
   });
 
-  it("privacy masks every label and every axis value", () => {
-    expect(show(win, "privacy")).toBe(MASK);
-    expect(unitFor("privacy").tick(2)).toBe("");
+  it("privacy shows results in R and hides money (Ikram, 19 Nov 2026)", () => {
+    expect(show(win, "privacy")).toBe("+1.95R");
+    expect(unitFor("privacy").tick(2)).toBe("2R");
     expect(valueIn(win, "privacy", ctx)).toBe(1.95);
+    expect(MONEY_HIDDEN.full(1_950)).toBe(MASK);
+    expect(MONEY_HIDDEN.tick(1_950)).toBe("");
   });
 
   it("a balance is unsigned", () => {

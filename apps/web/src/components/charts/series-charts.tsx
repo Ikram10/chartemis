@@ -118,6 +118,7 @@ export function DailyRBars({
             minTickGap={allTicks ? 0 : 24}
           />
           <YAxis
+            interval={0}
             width={52}
             tickLine={false}
             axisLine={false}
@@ -190,6 +191,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
             <CartesianGrid vertical={false} stroke={colors.grid} />
             <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
             <YAxis
+              interval={0}
               width={52}
               tickLine={false}
               axisLine={false}
@@ -262,6 +264,7 @@ export function BalanceChart({
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
           <YAxis
+            interval={0}
             width={56}
             tickLine={false}
             axisLine={false}
@@ -375,6 +378,7 @@ function ResultScatter({
               tick={tick}
             />
             <YAxis
+              interval={0}
               type="number"
               dataKey="value"
               width={52}

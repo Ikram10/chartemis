@@ -11,9 +11,9 @@ import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useViewMode } from "@/lib/view-mode";
+import { useLots, useViewMode } from "@/lib/view-mode";
 import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
-import { formatLots, formatPips, formatPrice, netIn, useMoney } from "./trade-format";
+import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
 /** design-direction §2.4 order; Execution Window and Session are derived, so not picked by hand. */
 const ORDER = ["trend", "setups", "executionWindow", "news", "poi", "premiumDiscount", "session", "mistakes"];
@@ -34,7 +34,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular-nums">{children}</span>;
 
 /** A read-only price + lots field, the shape of TradeZella's Profit target / Stop loss inputs. */
-function LevelField({ label, price, lots, flag }: { label: string; price: number | null; lots: number; flag?: ReactNode }) {
+function LevelField({ label, price, lots, flag }: { label: string; price: number | null; lots: string; flag?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <p className="type-label text-muted-foreground">{label}</p>
@@ -43,7 +43,7 @@ function LevelField({ label, price, lots, flag }: { label: string; price: number
           {price === null ? <span className="type-label text-muted-foreground">Not set</span> : <Mono>{formatPrice(price)}</Mono>}
         </div>
         <div className="flex h-9 items-center justify-end rounded-md border border-input bg-surface px-3">
-          <Mono>{formatLots(lots)}</Mono>
+          <Mono>{lots}</Mono>
         </div>
       </div>
       {flag}
@@ -109,6 +109,7 @@ function TagCategories({ trade }: { trade: TradePageData }) {
 export function StatsTab({ trade }: { trade: TradePageData }) {
   const mode = useViewMode((s) => s.mode);
   const money = useMoney();
+  const lots = useLots();
   const net = netIn(trade, mode);
   const ok = trade.rResult.kind === "ok" ? trade.rResult : null;
   const tone = ok ? TONE[resultOf(ok.r)] : "text-foreground";
@@ -158,7 +159,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           </Row>
           <Row label="Account">{trade.outsideMonth ? "FTMO" : "FTMO 100k · Challenge"}</Row>
           <Row label="Lots traded">
-            <Mono>{formatLots(trade.lots)}</Mono>
+            <Mono>{lots(trade.lots)}</Mono>
           </Row>
           <Row label="Gross pips">
             <span className={signTone(trade.pips)}>
@@ -197,13 +198,13 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
         <h2 id="trade-levels" className="type-card-title">
           Stop, target and R
         </h2>
-        <LevelField label="Profit target" price={trade.targetField} lots={trade.lots} />
-        <LevelField label="Stop loss" price={trade.stopField} lots={trade.lots} flag={stopFlag} />
+        <LevelField label="Profit target" price={trade.targetField} lots={lots(trade.lots)} />
+        <LevelField label="Stop loss" price={trade.stopField} lots={lots(trade.lots)} flag={stopFlag} />
         <dl className="flex flex-col">
           <Row label="Trade risk">{risk === null ? <span className="text-muted-foreground">No stop</span> : money(-risk)}</Row>
           <Row label="Planned R">{trade.plannedR === null ? <span className="text-muted-foreground">No stop</span> : formatR(trade.plannedR)}</Row>
           <Row label="Realized R (net)">
-            {mode === "privacy" && ok ? "•••" : <RValue value={trade.rResult} />}
+            <RValue value={trade.rResult} />
           </Row>
           <Row label="Average entry">
             <Mono>{formatPrice(trade.entry)}</Mono>
