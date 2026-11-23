@@ -62,7 +62,8 @@ export function offsetMinutes(instant: Date, timeZone: string): number {
 
 /**
  * The instant at which the wall clock in `timeZone` reads the given date and time.
- * For times skipped by a DST jump, returns the instant just after the jump.
+ * A time repeated by a DST change returns its later occurrence. A time skipped by a DST jump
+ * returns the instant of the jump.
  */
 export function zonedWallTimeToUtc(
   year: number,
@@ -72,11 +73,22 @@ export function zonedWallTimeToUtc(
   minute: number,
   timeZone: string,
 ): Date {
-  const guess = Date.UTC(year, month - 1, day, hour, minute);
-  // Two passes converge for every real-world zone transition.
-  let ts = guess - offsetMinutes(new Date(guess), timeZone) * 60_000;
-  ts = guess - offsetMinutes(new Date(ts), timeZone) * 60_000;
-  return new Date(ts);
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  const DAY = 86_400_000;
+  const before = offsetMinutes(new Date(wall - DAY), timeZone);
+  const after = offsetMinutes(new Date(wall + DAY), timeZone);
+  const matches = [wall - before * 60_000, wall - after * 60_000].filter((t) => t + offsetMinutes(new Date(t), timeZone) * 60_000 === wall);
+  if (matches.length) return new Date(Math.max(...matches));
+
+  // Skipped: find the minute the offset changed.
+  let lo = Math.floor((wall - DAY) / 60_000);
+  let hi = Math.ceil((wall + DAY) / 60_000);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (offsetMinutes(new Date(mid * 60_000), timeZone) === before) lo = mid;
+    else hi = mid;
+  }
+  return new Date(hi * 60_000);
 }
 
 export const pad2 = (n: number) => String(n).padStart(2, "0");

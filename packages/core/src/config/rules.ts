@@ -8,7 +8,7 @@
  * Docs (docs/trading/): playbook.md · audit_rubric.md v3.4 · risk_management.md v4
  */
 
-export const RULES_VERSION = "2026-11-18.1";
+export const RULES_VERSION = "2026-11-23.1";
 
 export type Sourced<T> = { readonly value: T; readonly src: string };
 
@@ -37,7 +37,9 @@ export const RULES = {
     maxCombinedOpenRiskPct: s(1, "risk_management.md §3"),
     /**
      * Drawdown rule: cut to 0.5% after −5% from the equity peak; back to 1% once half of the
-     * deepest drawdown reached is recovered (deepest −5% → restore at −2.5%; deepest −8% → −4%).
+     * deepest drawdown reached is recovered (deepest −5% → restore at −2.5%; deepest −8% → −4%) and
+     * equity is better than −5%. The deepest resets at a new peak; −5% again cuts again (Q3, Q82).
+     * Applied by `drawdownRiskState`.
      */
     drawdown: s(
       {
