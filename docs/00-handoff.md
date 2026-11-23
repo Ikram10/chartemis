@@ -370,6 +370,20 @@
 - Built so the result cannot flip later: a late plan with no trade yet stays **open** until the first entry or the day's close (a trade imported afterwards could predate the plan); times compare to the second; `now` is required while the day is open. Phase 4 stores the plan's first-saved time separately and never overwrites it.
 - Effect on the fixtures: 19 Nov (plan 07:12, first entry 08:42) is now **met, late**, so today is 4 met of 4 decided, 1 open (Progress page, Dashboard, fixtures.md); the month is 48 of 48 checks met; past days stay "not recorded". Core `journalBy` takes the first-saved time, first entry and day state.
 
+## Decided on 23 Nov (Q73–Q75, Gate D preparation)
+- **Q73:** "Return per pip" is now **"Pip value"** (lots × pip value), because the old label showed a positive amount on a losing trade.
+- **Q74:** **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included. It replaces (win rate × avg win) − (loss rate × avg loss). Written into CLAUDE.md and feature-parity. A No stop trade has no R, so it is left out and never counted as 0R; a set with no R shows "— no trades with R". Fixture month: **+0.88R** (was +0.89R). Expectancy and Average realized R now share one calculation.
+- **Q75:** SMC 2.0 keeps every trend phase and POI selectable, so a failure can be recorded. The rubric is unchanged.
+
+## Done on 23 Nov (Gate D preparation, branch `phase-1c-xii-empty-sign-in`, PR #15)
+- **Checklist:** `docs/phases/gate-d-checklist.md` lists all 144 lab URLs: 81 in `routes.ts` and 63 built pages that are not. The 63 stay out of `routes.ts`, so `pnpm screens` still does not capture them; they were captured separately in both themes for this review.
+- **Reviews:** ui-reviewer on the 63 pages (0 blockers, 17 major, 13 minor), rules-auditor (16 code defects, 1 doc gap, 2 questions), ui-reviewer again (3 issues). All fixed except the items below.
+- **Rules and stats:** A+ profile anchor per model; recap "Fix this first" says when no mistake cost R and lists mistakes that outperformed; no clean reviewed trades = cost can't be measured; a mistake level with the clean trades is not called outperformed; display signs and pips follow the rounded value.
+- **Screens:** breakeven shown as breakeven in the Notebook and on the Trade page; review note has News and Mistakes; flat Running P&L lines and solid entry/exit markers; model names in the Model tag report; Win % axis 0–100; "View in Trades" opens that day; Model header, counts and Missed action; Trade hero says "Gross pips" in pips mode.
+- **Not done:**
+  - Only expectancy and average realized R leave out No stop trades. Net R, W/BE/L, averages and mistake cost still read the fixture R, which every fixture trade has. **Make R nullable on the row and filter every R aggregate in Phase 4**, before real data.
+  - SLQ clauses stay in verbatim rubric and tag text on SMC pages.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
@@ -413,6 +427,9 @@
 | 54 | The Notebook plan asked for trade-note totals of "+7.47R, 7 W / 1 BE / 4 L". The fixtures give +8.62R, 4 W / 3 BE / 4 L for the 11 reviewed trades (+10.57R, 5 W / 3 BE / 4 L with 19 Nov). Which was meant? | 1C |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
 | 24 | Cinzel page-title tracking: design-direction says +3%, `tokens.json` says 0.04em. The app follows design-direction. Label size also differs (12px in design-direction, 12.5px in the JSON). Update the JSON? | 1B-ii |
+| 76 | Expectancy within ±0.1R is greyed like a breakeven, but that band is defined for trades and days, not for an average. Keep the band, or colour expectancy by its sign? | Gate D |
+| 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
+| 78 | A trade with no R (12 Oct) now has a neutral net figure in the Notebook, as on the Trade page, because win/loss is decided on R. Its Gross P&L keeps its sign colour. Confirm. | Gate D |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
