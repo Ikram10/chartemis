@@ -1,4 +1,5 @@
 import { RUBRIC_STARS } from "@chartemis/core";
+import { roundTo } from "@/lib/format";
 import { formatUsd, MASK, useViewMode, valueIn, unitFor, type ViewMode } from "@/lib/view-mode";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { amountsOf, type TradePageData } from "@/lab/trade-page-data";
@@ -8,7 +9,10 @@ export const formatPrice = (price: number) => price.toFixed(5);
 
 export const formatLots = (lots: number) => lots.toFixed(2);
 
-export const formatPips = (pips: number, signed = true) => `${signed && pips > 0 ? "+" : ""}${pips.toFixed(1)}`;
+export const formatPips = (pips: number, signed = true) => {
+  const shown = roundTo(pips, 1);
+  return `${shown < 0 ? "−" : signed && shown > 0 ? "+" : ""}${Math.abs(shown).toFixed(1)}`;
+};
 
 /**
  * The trade's net result in the view mode. R needs a usable stop and % needs the account's

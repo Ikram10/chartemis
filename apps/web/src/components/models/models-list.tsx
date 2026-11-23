@@ -107,7 +107,7 @@ function ModelsTable() {
                 </Link>
               </TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">
-                —<span className="sr-only">not tracked yet</span>
+                —<span className="sr-only">not in the sample data yet</span>
               </TableCell>
               <TableCell className="text-right">{st.losses ? <AmountText amount={st.avgLoss} muted={muted} /> : <span className="text-muted-foreground">— no losses</span>}</TableCell>
               <TableCell className="text-right">{st.wins ? <AmountText amount={st.avgWin} muted={muted} /> : <span className="text-muted-foreground">— no wins</span>}</TableCell>
@@ -120,6 +120,7 @@ function ModelsTable() {
               <TableCell className="text-right tabular-nums">{st.trades}</TableCell>
               <TableCell className="text-right">
                 <SignedRText value={st.expectancyR} muted={muted} />
+                <span className="type-label ml-1 font-normal text-muted-foreground">of {st.expectancyTrades}</span>
               </TableCell>
               <TableCell className={cn("text-right", muted && "text-muted-foreground")}>
                 <PlainText>{pct(st.winRatePct)}</PlainText>
@@ -216,7 +217,7 @@ export function ModelsList({ view }: { view: "table" | "grid" }) {
         ) : (
           <ModelsTable />
         )}
-        <p className="type-label text-muted-foreground">Figures under 10 trades are greyed. Missed trades: not tracked yet.</p>
+        <p className="type-label text-muted-foreground">Figures under 10 trades are greyed. Missed trades aren&rsquo;t in the sample data yet.</p>
       </section>
     </div>
   );

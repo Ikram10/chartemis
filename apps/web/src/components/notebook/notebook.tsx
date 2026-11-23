@@ -38,7 +38,7 @@ export type NotebookSelection =
   | { readonly kind: "note"; readonly id: string; readonly templates?: boolean }
   | { readonly kind: "folder"; readonly id: string };
 
-const TONE: Record<Figure["tone"], string> = { win: "text-laurel", loss: "text-terracotta", neutral: "" };
+const TONE: Record<Figure["tone"], string> = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground", neutral: "" };
 const DAY_RESULT = { win: "Winning day", loss: "Losing day", breakeven: "Breakeven day" } as const;
 
 const dayParam = (date: string) => `${Number(date.slice(8, 10))}-nov`;
@@ -47,8 +47,8 @@ export function noteHref(n: NoteRow): Route {
   return `/lab/notebook/${n.folderId === "sessions-recap" ? "recap" : "day"}/${dayParam(n.date)}` as Route;
 }
 
-function SampleChip() {
-  return <span className="type-micro rounded-sm bg-raised px-1.5 py-0.5 text-muted-foreground">Sample</span>;
+function SampleChip({ className }: { className?: string }) {
+  return <span className={cn("type-micro rounded-sm bg-raised px-1.5 py-0.5 text-muted-foreground", className)}>Sample</span>;
 }
 
 // ---------- Folders (tree) ----------
@@ -189,7 +189,9 @@ function NoteList({ folder, selectedId }: { folder: FolderView; selectedId: stri
   const listRef = useRef<HTMLUListElement>(null);
   // Keep the open note in view inside the scrolling list.
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    list?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
+    if (list) list.dataset.scrolled = String(list.scrollTop > 0);
   }, [folder, selectedId]);
   const name = TREE.find((f) => f.id === folder)?.label ?? "Notes";
   return (
@@ -213,7 +215,10 @@ function NoteList({ folder, selectedId }: { folder: FolderView; selectedId: stri
           ref={listRef}
           role="list"
           aria-label={`${name} notes`}
-          className="flex max-h-[calc(100dvh-14rem)] flex-col gap-0.5 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]"
+          onScroll={(e) => {
+            e.currentTarget.dataset.scrolled = String(e.currentTarget.scrollTop > 0);
+          }}
+          className="flex max-h-[calc(100dvh-14rem)] scroll-pt-8 scroll-pb-8 flex-col gap-0.5 overflow-y-auto pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] data-[scrolled=true]:[mask-image:linear-gradient(to_bottom,transparent,black_2rem,black_calc(100%-2rem),transparent)]"
         >
           {notes.map((n) => {
             const result = noteResult(n, mode);
@@ -236,7 +241,7 @@ function NoteList({ folder, selectedId }: { folder: FolderView; selectedId: stri
                   <span className="flex items-center gap-2">
                     {t ? <StarsSummary trade={t} /> : null}
                     {!t && !result ? <span className="type-label text-muted-foreground">No trades</span> : null}
-                    {n.sample ? <SampleChip /> : null}
+                    {n.sample ? <SampleChip className={current ? "bg-surface" : undefined} /> : null}
                   </span>
                 </Link>
               </li>
@@ -380,9 +385,12 @@ function DayStripView({ date }: { date: string }) {
       }
       figures={s.figures}
       action={
-        <Link href="/lab/trades/day" className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
-          View in Trades <ArrowUpRight aria-hidden strokeWidth={1.5} />
-        </Link>
+        // A no-trade day has no card in Trades, so there is nothing to open.
+        s.trades ? (
+          <Link href={`/lab/trades/day#day-${Number(date.slice(8, 10))}` as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
+            View in Trades <ArrowUpRight aria-hidden strokeWidth={1.5} />
+          </Link>
+        ) : undefined
       }
     >
       {s.trades ? (

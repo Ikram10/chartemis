@@ -42,7 +42,7 @@ const GROUPS: readonly (readonly { id: string; label: string; Icon: LucideIcon; 
  * Look of the notes toolbar only (design-direction §2.4). It edits nothing yet: the editor
  * library is a Phase 4 decision.
  */
-export function RichTextToolbar({ className }: { className?: string }) {
+export function RichTextToolbar({ className, disabled = false }: { className?: string; disabled?: boolean }) {
   const [active, setActive] = useState<ReadonlySet<string>>(new Set());
 
   return (
@@ -60,6 +60,7 @@ export function RichTextToolbar({ className }: { className?: string }) {
               <button
                 key={id}
                 type="button"
+                disabled={disabled}
                 aria-label={label}
                 aria-pressed={toggle ? pressed : undefined}
                 onClick={() => {
@@ -72,7 +73,7 @@ export function RichTextToolbar({ className }: { className?: string }) {
                   });
                 }}
                 className={cn(
-                  "inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                   pressed && "segment-active",
                 )}
               >

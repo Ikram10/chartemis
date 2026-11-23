@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { LegacyLevelsFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { resultOf } from "@/components/result-badge";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
@@ -90,6 +91,23 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
                 <TagChip category="executionWindow" value={trade.window} /> <span className="text-muted-foreground">from the {trade.openTime} open</span>
               </TableCell>
             </TableRow>
+            {/* audit_rubric §2: News and Mistakes lines. */}
+            <TableRow>
+              <TableHead>News</TableHead>
+              <TableCell>
+                <span className="flex flex-wrap gap-1">
+                  {tagsIn("news").length ? tagsIn("news").map((t) => <TagChip key={t.value} category="news" value={t.value} />) : <span className="text-muted-foreground">Not recorded</span>}
+                </span>
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableHead>Mistakes</TableHead>
+              <TableCell>
+                <span className="flex flex-wrap gap-1">
+                  {tagsIn("mistakes").length ? tagsIn("mistakes").map((t) => <TagChip key={t.value} category="mistakes" value={t.value} />) : <span className="text-muted-foreground">None</span>}
+                </span>
+              </TableCell>
+            </TableRow>
           </TableBody>
         </Table>
       </section>
@@ -151,7 +169,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
             <dt className="text-muted-foreground">Result</dt>
             <dd>
               {trade.rResult.kind === "ok" ? (
-                <span className={cn("font-medium tabular-nums", trade.rResult.r > 0.1 ? "text-laurel" : trade.rResult.r < -0.1 ? "text-terracotta" : "")}>
+                <span className={cn("font-medium tabular-nums", { win: "text-laurel", loss: "text-terracotta", breakeven: "" }[resultOf(trade.rResult.r)])}>
                   {formatR(trade.rResult.r)} net
                 </span>
               ) : (

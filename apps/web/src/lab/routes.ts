@@ -395,7 +395,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/empty/progress" as Route,
     title: "Empty, Progress Tracker",
-    description: "Today's rules open or not applicable; streak 0.",
+    description: "Today's rules open or not applicable; no streak yet.",
   },
   {
     path: "/lab/empty/start-my-day" as Route,
