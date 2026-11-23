@@ -44,6 +44,8 @@ export interface AppShellProps {
   readonly now: SessionNow;
   /** Forces the rail state on load (the lab's collapsed screen). Otherwise the last choice is used. */
   readonly collapsed?: boolean;
+  /** Replaces the main sidebar (the Settings menu, design-direction §2.11). */
+  readonly nav?: (collapsed: boolean) => ReactNode;
   readonly children: ReactNode;
 }
 
@@ -51,7 +53,7 @@ export interface AppShellProps {
  * TradeZella's shell (design-direction §2.1) in the Chartemis skin: top bar, sidebar that
  * collapses to an icon rail, and the page on the background gradient.
  */
-export function AppShell({ active, now, collapsed: forced, children }: AppShellProps) {
+export function AppShell({ active, now, collapsed: forced, nav, children }: AppShellProps) {
   const remembered = useSyncExternalStore(subscribe, readCollapsed, () => false);
   // The forced state holds until the first toggle; from then on the remembered state rules.
   const [override, setOverride] = useState(forced);
@@ -66,7 +68,7 @@ export function AppShell({ active, now, collapsed: forced, children }: AppShellP
     <div className="flex min-h-screen flex-col">
       <TopBar now={now} collapsed={collapsed} onToggleSidebar={toggle} />
       <div className="flex flex-1">
-        <Sidebar active={active} collapsed={collapsed} />
+        {nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} />}
         <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
       </div>
     </div>
