@@ -100,3 +100,22 @@ export function DataQualityFlag({ issues, className }: { issues: readonly Excurs
     />
   );
 }
+
+/** A review note typed its own levels and they disagree with the trade fields (design-direction §3). */
+export function LegacyLevelsFlag({ reasons, className }: { reasons: readonly string[]; className?: string }) {
+  return (
+    <Flag
+      tone="ochre"
+      Icon={CircleAlert}
+      label="Data quality"
+      detail={
+        <ul className="flex flex-col gap-1">
+          {reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      }
+      className={className}
+    />
+  );
+}
