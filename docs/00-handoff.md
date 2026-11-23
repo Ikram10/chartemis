@@ -82,10 +82,28 @@
 - Known issue: a lab route with a query (`?filters=open`, `?tab=…`) leaves a hidden copy of the prerendered page in the DOM after streaming (also on `/lab/dashboard?filters=open`). Visible page is correct; e2e locators use visible elements. Look at it before the real pages use search params.
 - **Trade page approved by Ikram (18 Nov)** on the PR #5 preview.
 
+## Decided on 18 Nov (1C-iii, Trades)
+- Week cards show the week's **Discipline score** (mean of the five star pass rates over the week's reviewed trades, with the reviewed count) in place of TradeZella's undocumented "Zella Scale".
+- Week tiles and bars show **Mon–Fri** only; weeks start Monday.
+
+## Done on 18 Nov (1C-iii, branch `phase-1c-iii-trades`, PR #6 on top of PR #5)
+- Built: `/lab/trades/day` (day cards newest first, running result from the fills, stats, the day's trades), `/lab/trades/week` (Mon–Fri tiles and bars, stats, Discipline score, the week's trades), `/lab/trades/table` and `?columns=open` (summary strip, dense table, column chooser, selection with bulk actions, pagination). Day and Week carry the month's net as the one hero above a mini calendar.
+- Data: `apps/web/src/lab/trades-data.ts` (period stats, day curves, Monday weeks, `disciplineScore`); tests reproduce the month, each week's net (+3.78R, +3.03R, +3.76R) and Discipline 91.
+- Reviews: rules-auditor and ui-reviewer findings fixed. Compact stars now flag automatic fails and rule-break verdicts in crimson, so trade tables no longer show 3 Nov and 16 Nov as acceptable. Gross P&L shows $ in R mode, since R is net only. Average win / average loss follows the view mode and is masked in privacy. Calendar days carry a non-colour cue. Breakeven tiles meet 3:1. Gross figures are coloured by sign.
+- Choices to confirm (Ikram):
+  - Commissions stay in $ in every mode, labelled "Commissions ($)" outside $ mode, and masked in privacy.
+  - Day and week cards show "of N" beside win rate and profit factor instead of greying, because the grey-out rule is written for tag statistics.
+  - In R mode the trade table shows "Net R" once and drops the separate R column.
+- Not yet:
+  - Mood and insights icons on day cards: the fixtures have none.
+  - A+ laurel in the trade log: waits on question 17.
+  - Missed and sample trades: the fixtures have no trade type, so nothing filters them out yet. Needed before real data.
+- **Trades approved by Ikram (18 Nov)** on the PR #6 preview.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5):** next is Trades (Day, Week, Table) on `phase-1c-iii-trades`, then Start My Day, Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6):** next is Start My Day on `phase-1c-iv-start-my-day`, then Reports and the rest. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

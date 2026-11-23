@@ -53,7 +53,7 @@ test("12 Oct: stop equals entry, so No stop and no R figure; MFE gets a data-qua
   await openTrade(page, "/lab/trade/12-oct");
   await expect(hero(page)).toContainText("No stop");
   await expect(hero(page)).not.toContainText(/\dR\b/);
-  await expect(page.getByText("Data quality")).toBeVisible();
+  await expect(page.getByText("Data quality").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Notes" }).click();
   await expect(page.getByText(/differs from the trade target/)).toBeVisible();
 });

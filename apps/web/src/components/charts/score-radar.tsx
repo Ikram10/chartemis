@@ -130,13 +130,15 @@ export interface ScoreBarProps {
   /** 0–100, or null when the score is not available. */
   readonly value: number | null;
   readonly label: string;
+  /** The 0–100 scale under the bar; off where a numeral beside it already gives the value. */
+  readonly ticks?: boolean;
   readonly className?: string;
 }
 
 const TICKS = [0, 20, 40, 60, 80, 100];
 
 /** The 0–100 bar under a score radar. */
-export function ScoreBar({ value, label, className }: ScoreBarProps) {
+export function ScoreBar({ value, label, ticks = true, className }: ScoreBarProps) {
   return (
     <div
       className={cn("flex w-full max-w-64 flex-col gap-1.5", className)}
@@ -148,11 +150,13 @@ export function ScoreBar({ value, label, className }: ScoreBarProps) {
           <span className="absolute inset-y-0 left-0 rounded-full bg-moonlight" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
         )}
       </div>
-      <div className="type-micro flex justify-between text-muted-foreground tabular-nums" aria-hidden>
-        {TICKS.map((tick) => (
-          <span key={tick}>{tick}</span>
-        ))}
-      </div>
+      {ticks ? (
+        <div className="type-micro flex justify-between text-muted-foreground tabular-nums" aria-hidden>
+          {TICKS.map((tick) => (
+            <span key={tick}>{tick}</span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
