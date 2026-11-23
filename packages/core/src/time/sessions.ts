@@ -36,9 +36,11 @@ export const SESSIONS: readonly SessionDef[] = [
   { id: "newYork", label: "New York", startUk: hm(12), endUk: hm(16), entriesAllowed: true, src: "playbook.md §1" },
 ];
 
+/** The seven Execution Window tags (audit_rubric.md §4 Execution Window). */
+export type ExecutionWindowTag = "7 - 8am" | "8 - 9am" | "9 - 10am" | "12 - 1pm" | "1 - 2pm" | "2 - 3pm" | "3 - 4pm";
+
 export interface ExecutionWindowDef {
-  /** Tag value, e.g. "7 - 8am" (audit_rubric.md §4 Execution Window). */
-  readonly tag: string;
+  readonly tag: ExecutionWindowTag;
   readonly session: "london" | "newYork";
   readonly startUk: number;
   readonly endUk: number;

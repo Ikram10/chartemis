@@ -1,0 +1,70 @@
+# Phase 1 — Foundation + Design Lab (draft v2 for plan-mode review)
+
+Goal: a running, deployed app shell with Google sign-in, and a `/lab` that shows every V1 screen in the new design with fixture data. Gate D (design approval) happens here.
+
+Status: **1A refined and approved by Ikram on 15 Nov 2026** (plan-mode review); 1B and 1C are still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
+
+## 1A — Scaffold, auth and core rules (branch `phase-1a-foundation`)
+
+1. **Workspace:** pnpm monorepo, converted in place from npm: `apps/web`, `packages/core`, `supabase/`. `legacy/` (old Firebase app) stays as reference until 1C ends and is outside the workspace.
+2. **`packages/core` aligned with the docs:** rules config and taxonomy re-checked against audit_rubric v3.4, playbook and risk_management v4. Prop-firm limits are not rules (per-account data, Phase 2). The three mistake tags `wrong trigger`, `dual sweep violation`, `no dxy confirmation` are active (Ikram, 15 Nov).
+3. **Core rules the lab depends on** (pure functions in `packages/core/src/trade`, unit-tested):
+   - `computeR`: net P&L ÷ trade risk, net = gross − commission − swap; returns `no-stop` or `invalid-stop` instead of a blank. Commission is passed as a positive cost; a negative value throws.
+   - `validateStop`: rejects a stop equal to entry or on the profit side.
+   - `isBreakeven`: `|R| ≤ threshold`, boundary included, default 0.1, threshold per account.
+   - `deriveWindow` and `deriveSession`: hourly labels from `audit_rubric.md` §4, shifted one hour earlier in DST-mismatch weeks; `london` / `new york`; `null` outside every window.
+   - `checkExcursion`: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts); returns a data-quality flag.
+   - `pipValuePerLotUsd`: $10 for EUR/USD, $10 ÷ rate for USD/CAD (risk_management §1).
+   - Test fixtures: the 12 Oct EUR/USD trade gives about 1.76R net; the 19 Nov trade gives +1.95R.
+   - `reconcileRunningPnl` is **deferred to the Phase 4 spec** (no price data, no tolerance defined).
+4. **`apps/web`:** Next.js 16 App Router (Cache Components on, request proxy in `src/proxy.ts`), TypeScript strict, Tailwind v4, shadcn/ui (Base UI) + Lucide. Components live in `apps/web/src/components`; there is no `packages/ui`.
+5. **Tokens, themes, fonts:** `globals.css` holds every `tokens.json` colour, radius and shadow as `--ct-*` variables under `[data-theme="midnight"]` (default) and `[data-theme="marble"]`; a Vitest test fails if they drift from `docs/design/tokens.json`. `next-themes` switches the attribute. `next/font`: Cinzel 600, Inter, JetBrains Mono.
+6. **Supabase + auth:** migration `0001_allowlist.sql` = `allowlist(email)` + RLS (read own row only, no API writes) + a before-user-created hook that refuses sign-ups not on the allowlist. `allowlist` is the one table without `user_id`, because it is read before a user exists. Routes: `/sign-in`, `/auth/callback`, `/auth/refused`, `/` (placeholder until the 1C shell). The proxy only refreshes the session and turns signed-out visitors away; the allowlist is re-checked on the server (`requireUser`).
+7. **CI (GitHub Actions):** typecheck, lint, Vitest, build, Playwright smoke (redirect to sign-in, refused message, theme switch, fonts). Google OAuth itself is tested by hand.
+8. **Vercel:** Root Directory `apps/web`; Preview → `chartemis-staging`, Production → `chartemis-prod`.
+
+**Exit:** sign in with Ikram's Google account on the Vercel URL; another Google account is refused and gets no `auth.users` row; CI green; core tests green; `rules-auditor` has no open finding that is a code defect.
+
+## 1B — Design system in code (branch `phase-1b-design-system`)
+1. `/lab/system`: colour swatches with contrast ratios, type scale, spacing, buttons, inputs, selects, segmented control (including the $ · % · R · pips · privacy view-mode switch), chips/tags with description tooltips, stat widget, semicircle gauge, ring, two-bar, radar (6-axis Health and 5-axis Discipline), area chart, bar chart, scatter plot, heat map, calendar (month with weekly totals), data table, tabs, tooltip, filter panel with category list, rich-text editor toolbar, star rating (pass/fail), result badge, rule-break badge, **No stop** and **data-quality** flags, sample-size greying, moon phase, laurel, empty state, loader, skeletons.
+2. Shared chart theme (Recharts or visx) per design-direction §5.4.
+3. Signature assets as SVG components: logo mark, laurel, meander, moon phases, column, owl, bow.
+4. `pnpm screens`: Playwright script that visits every `/lab/*` route in both themes at 1440×900 full page and saves PNGs to `design/screens/`.
+
+**Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.
+
+## 1C — App shell + lab screens (branch `phase-1c-lab`)
+App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add trade, collapsible icon rail with tooltips, page header with Filters, Date range, Account selector and the view-mode switch. Lab pages use `docs/design/fixtures.md`.
+
+| Route | Screen |
+|---|---|
+| `/lab/sign-in` | Sign-in (signature moment) |
+| `/lab/dashboard` | Dashboard, plus the Filters panel open (`?filters=open`) |
+| `/lab/trades/day` · `/week` · `/table` | Trades in its three view modes |
+| `/lab/trade/19-nov` | Trade page, unreviewed: Stats tab, Chart placeholder, Notes tab |
+| `/lab/trade/16-nov` | Trade page, completed review with automatic fail; Strategy tab, Executions tab |
+| `/lab/trade/12-oct` | Trade page showing the data-integrity flags (No stop, excursion error) from design-direction §3 |
+| `/lab/trade/19-nov?pane=running-pnl` | Running P&L pane |
+| `/lab/add-trade` · `/lab/import` | Add trade (executions table) and CSV import flow with preview |
+| `/lab/start-my-day/plan` · `/review` | Start My Day, two tabs, with news-rule flags on the Plan tab |
+| `/lab/notebook` | Notebook, including a trade note and the review template |
+| `/lab/reports/performance` · `/overview` · `/tags` · `/compare` · `/calendar` · `/recaps` | Reports; Tags shows every category tab, the cross-analysis grid and sample-size greying |
+| `/lab/strategies` · `/lab/strategies/core-playbook` | Strategies list and detail (rules, models, rubric, automatic fails, taxonomy, versions) |
+| `/lab/progress` | Progress Tracker |
+| `/lab/settings/accounts` · `/trading` · `/rules-fees` · `/tags` · `/import-history` | Settings pages (Trading shows ±0.1R breakeven; Rules & Fees shows per-lot commission; Tags shows description and Used count) |
+| `/lab/collapsed` | Shell in collapsed rail state |
+| `/lab/empty` | Empty states and loading |
+
+Process per screen: build → `pnpm screens` → ui-reviewer → fix blockers and majors → next screen. Order: Dashboard, Trade page (all variants), Trades (Day, Week, Table), Start My Day, Reports, then the rest.
+
+**Exit (Gate D):** Ikram approves every lab screen on the Vercel preview in both themes. Fixture numbers on screen match `fixtures.md`. No blank R anywhere without a visible reason.
+
+## Out of scope
+Real data, imports beyond the lab flow, database tables beyond `allowlist`, price data, the trade chart and `reconcileRunningPnl`.
+
+## Open decisions (carried to the Phase 4 spec)
+1. **M1 price-data source** for EUR/USD, USD/CAD and DXY. TradeZella's chart uses a Dukascopy feed, so Dukascopy is a candidate; licensing and fit with FTMO cTrader prices to be checked. It also feeds MAE/MFE and running P&L.
+2. **Economic-calendar source** for news-rule flags on the Plan tab.
+
+## Not yet captured (does not block Phase 1)
+Dashboard Filters categories beyond General, Start My Day template picker, Reports ▾ list and the News, Premium/Discount, Session tag tabs, the First Import report body.

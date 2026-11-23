@@ -1,0 +1,44 @@
+/**
+ * Who may see which path. Pure, so it is unit-tested; the proxy, the callback route and the
+ * server-side user check all go through it.
+ *
+ * Sign-in is Google only + allowlist (master-plan.md §1). The database also blocks sign-ups
+ * that are not on the allowlist (supabase/migrations/0001), so this is the second line.
+ */
+
+export const SIGN_IN_PATH = "/sign-in";
+export const NOT_ALLOWED_PATH = "/sign-in?error=not-allowed";
+export const HOME_PATH = "/";
+
+/** Paths reachable without a session. */
+export function isPublicPath(pathname: string): boolean {
+  return pathname === SIGN_IN_PATH || pathname.startsWith("/auth/");
+}
+
+export type AccessDecision =
+  | { readonly action: "allow" }
+  | { readonly action: "redirect"; readonly to: string }
+  /** Signed in with an account that is not on the allowlist: end the session, then redirect. */
+  | { readonly action: "sign-out"; readonly to: string };
+
+export interface AccessInput {
+  readonly pathname: string;
+  readonly signedIn: boolean;
+  /** `undefined` when the allowlist has not been checked at this point (the proxy). */
+  readonly allowlisted?: boolean;
+}
+
+export function decideAccess({ pathname, signedIn, allowlisted }: AccessInput): AccessDecision {
+  if (!signedIn) {
+    return isPublicPath(pathname) ? { action: "allow" } : { action: "redirect", to: SIGN_IN_PATH };
+  }
+  if (allowlisted === false) return { action: "sign-out", to: NOT_ALLOWED_PATH };
+  if (pathname === SIGN_IN_PATH) return { action: "redirect", to: HOME_PATH };
+  return { action: "allow" };
+}
+
+/** Only same-site paths are accepted as a post-sign-in destination. */
+export function safeNextPath(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return HOME_PATH;
+  return next;
+}

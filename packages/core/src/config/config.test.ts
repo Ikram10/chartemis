@@ -27,14 +27,18 @@ describe("rules config", () => {
     expect(RULES.risk.dailyStopPct.value).toBe(-2);
     expect(RULES.risk.maxTradesPerDay.value).toBe(3);
     expect(RULES.risk.maxCombinedOpenRiskPct.value).toBe(1);
-    expect(RULES.risk.drawdown.value).toEqual({ triggerPct: -5, reducedRiskPct: 0.5, restoreAtPct: -2.5 });
+    expect(RULES.risk.drawdown.value).toEqual({
+      triggerPct: -5,
+      reducedRiskPct: 0.5,
+      restoreWhenRecoveredFraction: 0.5,
+      recoveredFractionOf: "deepest-drawdown",
+    });
     expect(RULES.minR.value).toEqual({ slq: 2, smc: 5, "smc 2.0": 5 });
     expect(RULES.news.windowMinutes.value).toBe(15);
   });
 
-  it("FTMO limits are not invented (pending Q3)", () => {
-    expect(RULES.ftmo.value.dailyLossPct).toBeNull();
-    expect(RULES.ftmo.value.maxLossPct).toBeNull();
+  it("holds no prop-firm limits (per-account data, not rules)", () => {
+    expect("ftmo" in RULES).toBe(false);
   });
 });
 
@@ -51,9 +55,22 @@ describe("taxonomy", () => {
     for (const t of setups) expect(t.model).toBeDefined();
   });
 
-  it("recommended mistake tags are flagged, not silently active (pending Q9)", () => {
-    const rec = tagsFor("mistakes").filter((t) => t.status === "recommended").map((t) => t.value);
-    expect(rec).toEqual(["wrong trigger", "dual sweep violation", "no dxy confirmation"]);
+  it("has the eight audit_rubric §4 mistake tags, all active", () => {
+    expect(tagsFor("mistakes").map((t) => t.value)).toEqual([
+      "counter htf fade",
+      "market chased",
+      "entry can be refined",
+      "premature breakeven",
+      "pre-target exit",
+      "wrong trigger",
+      "dual sweep violation",
+      "no dxy confirmation",
+    ]);
+  });
+
+  it("smc 2.0 setup follows playbook §8: no dual sweep, one side swept allowed", () => {
+    const tag = tagsFor("setups").find((t) => t.value === "smc 2.0 m5 liquidation");
+    expect(tag?.description).toContain("No dual sweep (one side swept allowed)");
   });
 
   it("tag values are unique within each category", () => {

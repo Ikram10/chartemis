@@ -1,0 +1,43 @@
+# Chartemis — instructions for Claude Code
+
+Chartemis is Ikram's private trading journal and analytics app for intraday EUR/USD and USD/CAD trading (FTMO on cTrader, UK time). Personal V1 on product-ready, multi-user-capable foundations. Brand line: "Quantify the hunt."
+
+## Read first, every session
+- @docs/00-handoff.md — where the project stands and what to do next
+- @docs/master-plan.md — decisions, stack, data model, phases (wins over anything older)
+- @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
+- Current phase spec in `docs/phases/`
+
+Read on demand: `docs/research/feature-parity.md` (what to build, metric formulas), `docs/design/fixtures.md` (sample month), `docs/trading/*.md` (the trading rules).
+
+## Non-negotiables
+1. **Never invent a trading rule.** Every rule, threshold, tag or rubric criterion comes from `docs/trading/playbook.md`, `audit_rubric.md` or `risk_management.md`. If something is missing or contradictory, stop and ask.
+2. **R is after commission and swap. Breakeven = ±0.1R.** Automatic fails are a separate flag, not a star.
+3. **Strategy versioning:** editing a strategy creates a new version; reviews keep the version they were graded on.
+4. **Every table has `user_id` with row-level security (`user_id = auth.uid()`).** The one exception is `allowlist` (keyed by email, read before a user exists).
+5. **Design:** follow `design-direction.md`. TradeZella layout, Chartemis visuals. Never ship TradeZella logos, icons, illustrations or copy. Gold only for action, active, focus, achievement. Tokens only, no raw hex in components.
+6. **Plain labels** in the UI (no mythological feature names).
+
+## Stack
+Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-themes · TanStack Query + Zustand · Supabase (Postgres, Auth with Google + allowlist, Storage, RLS) · Vercel · Vitest + Playwright · fonts via `next/font`: Cinzel, Inter, JetBrains Mono.
+
+## Repo layout
+- `apps/web` — Next.js app (`/lab/*` = design lab with fixtures, no database)
+- `packages/core` — pure TypeScript rule logic (sessions/DST, R maths, rubric scoring, stats, insights). No UI, no DB. Vitest.
+- `supabase/migrations` — every schema change as SQL; generate types from the schema
+- `docs/` — specs and rules · `design/` — references and captured screens
+
+## Commands (create in Phase 1, keep this list current)
+- `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
+- `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
+- `pnpm screens` (capture /lab in both themes to `design/screens/`) — arrives in Phase 1B
+- `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.
+- Next.js 16 differs from older versions: read `apps/web/AGENTS.md` and the docs in `apps/web/node_modules/next/dist/docs/` before writing Next code.
+
+## Working style
+- Plan mode first for anything bigger than one file; show the plan before editing.
+- One phase per branch (`phase-1-foundation` …); small commits; open a PR with the phase checklist.
+- After UI work: run `pnpm screens`, then the `ui-reviewer` subagent, and fix what it finds before asking Ikram to look.
+- After rule or stats work: run tests, then the `rules-auditor` subagent.
+- Ikram prefers direct, structured answers: headings, tables, short lines; say what's wrong first.

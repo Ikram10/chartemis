@@ -2,25 +2,24 @@
   "name": "chartemis",
   "private": true,
   "version": "0.0.0",
-  "description": "Chartemis — private trading journal, replay and backtesting app",
+  "description": "Chartemis — private trading journal and analytics app",
   "type": "module",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "npm run dev -w @chartemis/web",
-    "build": "npm run build -w @chartemis/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "pnpm --filter @chartemis/web dev",
+    "build": "pnpm --filter @chartemis/web build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm test && npm run build",
-    "deploy": "npm run check && firebase deploy --only hosting,firestore"
+    "e2e": "pnpm --filter @chartemis/web e2e",
+    "db:types": "supabase gen types typescript --remote --schema public > apps/web/src/lib/supabase/database.types.ts"
   },
   "devDependencies": {
+    "supabase": "^3.1.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.0"
   }

@@ -1,0 +1,136 @@
+# Chartemis — Feature Parity Research
+
+14 Nov 2026 · Ikram · Live version: https://claude.ai/artifact/UFyFLc63n3QDL4etTAeJQG
+
+Chartemis aims for full TradeZella feature parity, then adds the playbook-specific layer (rubric stars, automatic fails, sessions, DXY) that no journal has.
+
+- **Relevance tag:** **Core** = needed for EUR/USD and USD/CAD on cTrader · **Later** = useful, not V1 · **N/A** = stocks, options or futures only.
+- **Phases:** 1 foundation · 2 accounts · 3 strategy, rubric and taxonomy builders · 4 journal core and imports · 5 analytics · 6 backtest ledger · V2 after launch.
+- **Layout:** TradeZella's page structure is copied closely (decision 14 Nov). Logos, icons, illustrations, wording and brand colours stay Chartemis's own.
+
+## What Ikram's TradeZella account shows (read-only, 14 Nov 2026)
+
+| Structure | What TradeZella stores | Ikram's current setup | Chartemis equivalent |
+| --- | --- | --- | --- |
+| Accounts | Name, type (primary or backtesting), broker, timezone | FTMO (Europe/London) · Backtesting | accounts + account_types (dynamic) |
+| Note folders | User folders plus 4 system folders | My notes · Daily Journal · Sessions Recap · Trade Notes · Backtesting Session Notes | notes with a kind: day, recap, trade, backtest, free |
+| Tag categories | Title, slug, colour, default flag | Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes (8 categories, 38 tags) | tag_categories + tags, versioned with the strategy |
+| Strategies | Title, description, rule groups, rules, counts of normal, missed and sample trades | M15 Intraday Bias Model · Session Liquidity Model | strategies + strategy_versions + models |
+| Strategy rules | Grouped; each rule has a category: always, winner, loser or break_even | e.g. "Close half the position at 5R" (winner) | rubric_criteria + rules with an outcome scope |
+| Progress Tracker | Daily rules in 3 stages (prepare, trade, reflect), format (time, percent, fraction, currency), limit, on/off | Journal by 07:00 · playbook match · stop-loss match · max loss per trade and per day | daily checklist rules per account |
+
+Behaviours to copy exactly: rule outcome scope; missed and sample trades kept out of performance; automatic insights at trade and day level; Progress Tracker points, follow rate, current and best streak, perfect days.
+
+## TradeZella feature catalogue
+
+### 1. Dashboard
+| Feature | What it does | Tag | Phase |
+| --- | --- | --- | --- |
+| Widget templates | Saved layouts; add, remove, resize widgets | Core | V2 (fixed layout in 5) |
+| Upper stat widgets | Net P&L, Account balance & P&L, Trade win %, Profit factor, Day win %, Avg win/loss trade, Trade expectancy, Current day streak, Current trade streak, Current streak, Max drawdown ($, %, date), Average drawdown | Core | 5 |
+| Health score (Zella Score equivalent) | 0–100 radar from 6 weighted metrics | Core | 5 |
+| Chart widgets | Daily net cumulative P&L, Net daily P&L, Daily & cumulative, Account balance, Drawdown, Win %/avg win/avg loss through the day, trade time and duration scatter | Core | 5 |
+| Calendars | Calendar, mini, advanced with weekly P&L, yearly; note icon on journaled days; month/year jump | Core | 4 |
+| Recent trades & open positions | Latest closed trades and live positions | Core | 4 |
+| Challenge widget | Progress toward a prop target | Core | 2 |
+| Progress Tracker widget | Today's score and heat map | Core | 4 |
+| Report widget | Any 3 metrics with trends | Later | 5 |
+| View modes | $, %, R, pips, privacy (R default) | Core | 5 |
+| Multi-account | One, several or all accounts | Core | 2 |
+
+### 2. Daily rhythm
+| Feature | What it does | Tag | Phase |
+| --- | --- | --- | --- |
+| Start My Day (merged with the Today ritual) | Planning (memo, rules, event calendar) → Trading → Import → Review; Finish My Day locks the day | Core | 4 |
+| Progress Tracker rules | Predefined + manual rules, grouped Prepare / Trade / Reflect | Core | 4 |
+| Scoring and streaks | Points per day, follow rate, current/best streak, perfect days, heat map | Core | 4 |
+| Lifestyle rules | Non-trading habits | Later | V2 |
+
+### 3. Day view (daily journal)
+Day list (expand to trades, stats, note; quick icons for mood, insights, replay, note) · daily stats (net, gross, commissions, trades, win rate, profit factor, volume) · intraday cumulative P&L line · mood check-in · future-day notes · log missed days. **Core, Phase 4.**
+
+### 4. Trade view (trade log)
+Table with search, sort, filter, configurable columns, bulk actions · reviewed flag · trade sharing (Later, V2). **Core, Phase 4.**
+
+### 5. Trade page
+| Feature | What it does | Tag | Phase |
+| --- | --- | --- | --- |
+| Day sidebar | Other trades that day + day's P&L, count, win rate, profit factor | Core | 4 |
+| Stats panel | Customisable: net/gross P&L, ROI, side, size, commissions, fees, swap, avg entry/exit, hold time | Core | 4 |
+| Risk section | PT and SL (multiple partials) → initial target, trade risk, planned R, realized R | Core | 4 |
+| Strategy checklist | Tick rules followed; rules filtered by outcome | Core | 3–4 |
+| Executions | Every fill, editable, costs per fill | Core | 4 |
+| Tags and rating | Tags by category; 1–5 rating (Chartemis: rubric stars) | Core | 4 |
+| MAE / MFE, efficiency scale | Worst/best price during the trade; captured vs available | Core | 4 if price data, else V2 |
+| Running P&L, chart | P&L path; chart with execution arrows | Core | V2 (needs price data) |
+| Notes, attachments | Trade note or day journal with templates; screenshots | Core | 4 |
+| Insights button | Trade-level insights | Core | 5 |
+
+### 6. Notebook
+System folders + custom folders · templates (default per folder, apply from trade page) · note tags (Later) · rich text with slash commands, images, export, recover deleted. **Core, Phase 4.**
+
+### 7. Strategies
+Builder with rule groups · outcome-scoped rules · per-rule stats (follow rate, P&L, PF, win rate) · missed trades (trade type, excluded from reports by default) · sample trades (Later) · strategy stats · sharing/templates (V2). **Phases 3–5.**
+
+### 8. Reports
+Overview (40+ stats, gross/net switch) · Day & Time (weekday, month, week, year, hour, 30/15/5-min buckets, duration) · Symbols · Risk (R buckets, position size, volume) · Strategies · Tags (auto per category; best, worst, most-used, highest win rate) · Wins vs Losses · Compare (any two filtered sets) · Calendar · Trade Insights · Recaps (weekly Mondays with 4+ trades, monthly) · Options (N/A). **Core, Phase 5.**
+
+### 9. Filters
+Global: date range, accounts, General (instrument, intraday/multiday, open/closed, reviewed, side, symbol, status, rating, entry/exit price, R, size, volume, exclusions), Tags, Day & Time, Strategy, Insights. **Basic in 4, full in 5.**
+
+### 10. Insights
+Trade-level (16): drawdown exceeds profit, drawdown vs profit positive, exceeded average hold time, peak above avg win but closed below, green to breakeven, green to red, held loser long, loss streak short gap, maximise your profit, most time in drawdown, no drawdown, not strong, red to green, scale in, scale out, unusual volume.
+Day-level (15): average loss exceeds average win, deep in drawdown, flip-flop red, flip-flop green, high conviction, left money on table, low efficiency, gave back peak profit, overconfidence, overtrading vs 60-day average, patience paid off, perfect day, revenge cycle, tilt session, unusual number of trades.
+**Phase 5** for fill-based ones; price-path ones need price data.
+
+### 11. Imports and accounts
+cTrader CSV (4) · broker auto-sync (V2) · manual entry (4) · commissions, fees, swap, multi-currency (4) · breakeven threshold (2) · prop fees, resets, payouts by hand (2).
+
+### 12. Replay and backtesting
+Trade/Day replay, manual backtesting, scenarios (V2) · automated backtesting (N/A) · backtest ledger (6).
+
+### 13. AI — V2. ### 14. Social (mentor spaces, groups) — V2.
+
+## Metric definitions
+R after commission and swap; breakeven = ±0.1R; closed trades on close day.
+
+- Planned R = initial target ÷ trade risk · Realized R = net P&L ÷ trade risk
+- Win % = wins ÷ total × 100 · Profit factor = gross profit ÷ |gross loss|
+- Expectancy = (win rate × avg win) − (loss rate × avg loss)
+- Max drawdown % = largest peak-to-trough drop ÷ peak cumulative P&L before the drop × 100 · Recovery factor = net profit ÷ max drawdown
+- Consistency = 0 if average profit < 0, else σ(profits) ÷ total profit
+
+Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe; Sortino; long and short win rate; avg and max daily drawdown.
+
+### Health score (Zella Score formula, linear interpolation inside bands)
+| Metric | Weight | Scoring |
+| --- | --- | --- |
+| Profit factor | 25% | 2.6+ = 100 · 2.4–2.59 = 90–99 · 2.2–2.39 = 80–89 · 2.0–2.19 = 70–79 · 1.9–1.99 = 60–69 · 1.8–1.89 = 50–59 · <1.8 = 20 |
+| Avg win / avg loss | 20% | Same bands |
+| Max drawdown | 20% | 100 − max drawdown % |
+| Win % | 15% | (win % ÷ 60) × 100, capped at 100 |
+| Recovery factor | 10% | 3.5+ = 100 · 3.0–3.49 = 70–89 · 2.5–2.99 = 60–69 · 2.0–2.49 = 50–59 · 1.5–1.99 = 30–49 · 1.0–1.49 = 1–29 · <1.0 = 0 |
+| Consistency | 10% | 100 − consistency value |
+
+## Added from other journals
+| Feature | From | Phase |
+| --- | --- | --- |
+| Pre-session mood, sleep, confidence (1–10) + per-trade emotion tag | Edgewonk | 4 field, 5 report |
+| Custom statistics builder ("trades after 2 consecutive losses") | Edgewonk | 5 |
+| Weekly edge scan (cost of not following rules) as a recap section | Edgewonk | 5 |
+| What-If simulator (change target, skip model, time cut-off) | TraderSync / Edgewonk | 5 |
+| Risk-rule adherence reporting | TraderSync | 2 rules, 5 report |
+| Pivot grid (simplified) | TradesViz | 5 |
+| Trade and day plans as queryable data | TradesViz | 4 |
+| Rolling exit / exit analysis | TraderSync / TradesViz / Tradervue | V2 |
+| Mentor read-only access, shared trades | Tradervue | V2 |
+
+## Accepted decisions (14 Nov 2026)
+1. Price data: research an M1 source for EUR/USD, USD/CAD, DXY before the Phase 4 spec; add in Phase 4 if reliable and cheap, else V2.
+2. Health score: copy the formula as "Health score" next to the Discipline score.
+3. Merge Start My Day with the Today ritual.
+4. Missed trades: a trade type, excluded from reports by default with a toggle.
+5. Dashboard: fixed layout in Phase 5; widget templates in V2.
+6. Psychology: pre-session 1–10 scores + one emotion tag per trade.
+7. View modes: $, %, R, pips, privacy; R default.
+8. Imports: cTrader CSV only in V1; TradeZella history import in V2.

@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* `dark:` follows the Midnight theme. */
+@custom-variant dark (&:where([data-theme="midnight"], [data-theme="midnight"] *));
+
+/*
+ * Chartemis tokens. Values are copied from docs/design/tokens.json and checked by
+ * src/app/tokens.test.ts. This is the only file where raw colour values may appear.
+ */
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --ct-background: #0B1026;
+  --ct-surface: #121A36;
+  --ct-raised: #1A2447;
+  --ct-border: #2A3560;
+  --ct-foreground: #ECE6DA;
+  --ct-muted: #9AA2C0;
+  --ct-primary: #C9A55C;
+  --ct-primary-foreground: #0B1026;
+  --ct-bronze: #B98B57;
+  --ct-laurel: #6FA07A;
+  --ct-terracotta: #D9774F;
+  --ct-crimson: #F7909A;
+  --ct-ochre: #D19A3F;
+  --ct-moonlight: #8FA3D9;
+  --ct-phase-lit: #ECE6DA;
+  --ct-phase-shadow: #0B1026;
+  --ct-shadow-card: 0 1px 2px rgba(0,0,0,0.35);
+  --ct-shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+}
+
+[data-theme="marble"] {
+  color-scheme: light;
+  --ct-background: #F5F1E8;
+  --ct-surface: #FFFCF5;
+  --ct-raised: #EDE6D8;
+  --ct-border: #D9CFBC;
+  --ct-foreground: #17204A;
+  --ct-muted: #5B6383;
+  --ct-primary: #7A5B22;
+  --ct-primary-foreground: #FFFCF5;
+  --ct-bronze: #86623A;
+  --ct-laurel: #33694A;
+  --ct-terracotta: #A24A30;
+  --ct-crimson: #7E1D2E;
+  --ct-ochre: #85590F;
+  --ct-moonlight: #3E5596;
+  --ct-phase-lit: #FFFCF5;
+  --ct-phase-shadow: #17204A;
+  --ct-shadow-card: 0 1px 2px rgba(23,32,74,0.08);
+  --ct-shadow-pop: 0 12px 32px rgba(23,32,74,0.14);
+}
+
+:root {
+  --ct-radius-sm: 6px;
+  --ct-radius-md: 8px;
+  --ct-radius-lg: 12px;
+  --ct-radius-full: 9999px;
+}
+
+@theme inline {
+  /* Chartemis palette */
+  --color-background: var(--ct-background);
+  --color-surface: var(--ct-surface);
+  --color-raised: var(--ct-raised);
+  --color-border: var(--ct-border);
+  --color-foreground: var(--ct-foreground);
+  --color-muted-foreground: var(--ct-muted);
+  --color-primary: var(--ct-primary);
+  --color-primary-foreground: var(--ct-primary-foreground);
+  --color-bronze: var(--ct-bronze);
+  --color-laurel: var(--ct-laurel);
+  --color-terracotta: var(--ct-terracotta);
+  --color-crimson: var(--ct-crimson);
+  --color-ochre: var(--ct-ochre);
+  --color-moonlight: var(--ct-moonlight);
+  --color-phase-lit: var(--ct-phase-lit);
+  --color-phase-shadow: var(--ct-phase-shadow);
+
+  /* Names shadcn/ui components expect, mapped onto the palette */
+  --color-card: var(--ct-surface);
+  --color-card-foreground: var(--ct-foreground);
+  --color-popover: var(--ct-raised);
+  --color-popover-foreground: var(--ct-foreground);
+  --color-secondary: var(--ct-raised);
+  --color-secondary-foreground: var(--ct-foreground);
+  --color-muted: var(--ct-raised);
+  --color-accent: var(--ct-raised);
+  --color-accent-foreground: var(--ct-foreground);
+  --color-destructive: var(--ct-crimson);
+  --color-input: var(--ct-border);
+  --color-ring: var(--ct-primary);
+
+  --radius-sm: var(--ct-radius-sm);
+  --radius-md: var(--ct-radius-md);
+  --radius-lg: var(--ct-radius-lg);
+
+  --shadow-card: var(--ct-shadow-card);
+  --shadow-pop: var(--ct-shadow-pop);
+
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+  --font-display: var(--font-cinzel);
+  --font-heading: var(--font-inter);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+  }
+}
