@@ -9,3 +9,4 @@ export * from "./trade/excursion";
 export * from "./trade/derive";
 export * from "./config/rubric";
 export * from "./time/news";
+export * from "./progress/progress";

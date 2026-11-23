@@ -40,7 +40,7 @@ const MAIN: readonly NavItem[] = [
   { id: "strategies", label: "Models", icon: Target, href: "/lab/strategies" },
   { id: "accounts", label: "Trading accounts", icon: Wallet },
 ];
-const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine }];
+const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
 
 function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
   const Icon = item.icon;

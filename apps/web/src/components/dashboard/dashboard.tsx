@@ -28,6 +28,7 @@ import {
   recentTrades,
   timeIn,
 } from "@/lab/dashboard-data";
+import { today as todayProgress } from "@/lab/progress-data";
 import { amountOf, FIXTURE_PROGRESS_TODAY, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
 import { ritualMoonPhase } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
@@ -85,10 +86,10 @@ export function RitualBanner() {
   );
 }
 
-/** Today's Progress Tracker score: rules met so far out of today's rules, with a bar. */
+/** Today's Progress Tracker score: rules met out of rules decided, with the open ones named (Q65). */
 function TodayScore() {
-  const met = FIXTURE_PROGRESS_TODAY.filter((r) => r.state === "met").length;
-  const total = FIXTURE_PROGRESS_TODAY.length;
+  // The same score as the Progress Tracker page (core scoreDay), so the two screens cannot disagree.
+  const { met, open, decided: total } = todayProgress().score;
   const detail = FIXTURE_PROGRESS_TODAY.map((r) => `${r.rule}: ${r.state}`).join(", ");
   return (
     <div className="flex flex-col gap-2">
@@ -96,17 +97,18 @@ function TodayScore() {
         Today&apos;s score
         <span className="type-card-title tabular-nums text-foreground">
           {met}/{total}
+          {open ? <span className="type-label ml-2 font-normal text-muted-foreground">{open} open</span> : null}
         </span>
       </p>
       <div
         role="meter"
-        aria-label={`Today's score: ${met} of ${total} rules met. ${detail}`}
+        aria-label={`Today's score: ${met} of ${total} decided rules met, ${open} open. ${detail}`}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={met}
         className="h-1.5 overflow-hidden rounded-full bg-raised"
       >
-        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${(met / total) * 100}%` }} />
+        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${total ? (met / total) * 100 : 0}%` }} />
       </div>
     </div>
   );
@@ -183,7 +185,7 @@ export function DashboardWidgets() {
             </Button>
           }
         >
-          <HeatMap cells={progressHeatMap()} />
+          <HeatMap cells={progressHeatMap()} weekdaysOnly />
           <TodayScore />
           <div className="mt-auto flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1">

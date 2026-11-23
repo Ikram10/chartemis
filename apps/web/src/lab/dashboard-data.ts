@@ -4,7 +4,8 @@ import type { CalendarDay } from "@/components/month-calendar";
 import { resultOf } from "@/components/result-badge";
 import { sumAmounts, valueIn, type ViewMode } from "@/lib/view-mode";
 import { amountOf, FIXTURE_TRADES, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
-import { calendarDays, FIXTURE_TODAY, journalHeatMap } from "./system-data";
+import { progressScoreHeatMap } from "./progress-data";
+import { calendarDays } from "./system-data";
 import type { HeatMapCell } from "@/components/heat-map";
 
 /**
@@ -115,18 +116,7 @@ export function monthStatsIn(mode: ViewMode) {
   return { net: netIn(mode), days: dailyIn(mode).length };
 }
 
-/**
- * Progress heat map from Monday 31 Aug to today (three months, as wide as the card allows), like
- * TradeZella's multi-month view. The account
- * starts on 2 Nov, so the earlier weeks are empty; November shows the journaled days.
- */
+/** The Progress Tracker heat map: day scores (rules met ÷ decided), the same as the Progress Tracker page. */
 export function progressHeatMap(): HeatMapCell[] {
-  const november = new Map(journalHeatMap().map((c) => [c.date, c]));
-  const cells: HeatMapCell[] = [];
-  for (let d = new Date(Date.UTC(2026, 7, 31)); d <= new Date(Date.UTC(2026, 10, FIXTURE_TODAY)); d.setUTCDate(d.getUTCDate() + 1)) {
-    const date = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-    cells.push(november.get(date) ?? { date, value: 0, label: `${label}: no entry` });
-  }
-  return cells;
+  return progressScoreHeatMap();
 }

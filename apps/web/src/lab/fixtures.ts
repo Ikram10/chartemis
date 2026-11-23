@@ -268,7 +268,7 @@ export const FIXTURE_RITUAL = {
 } as const;
 
 /**
- * Progress Tracker for "today" (19 Nov, 10:48) from fixtures.md: 3 of 5 rules met. The rules
+ * Progress Tracker for "today" (19 Nov, 10:48) from fixtures.md: 3 met of 4 decided, 1 open. The rules
  * are the master-plan §4 seeds; "open" means it cannot be decided before the day ends.
  */
 export const FIXTURE_PROGRESS_TODAY = [
