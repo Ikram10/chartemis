@@ -72,7 +72,7 @@ App shell like TradeZella's (design-direction §2.1): top bar, sidebar with Add 
 
 Process per screen: build → `pnpm screens` → ui-reviewer → fix blockers and majors → next screen. Order: Dashboard, Trade page (all variants), Trades (Day, Week, Table), Start My Day, Reports, then the rest.
 
-**Exit (Gate D):** Ikram approves every lab screen on the Vercel preview in both themes. Fixture numbers on screen match `fixtures.md`. No blank R anywhere without a visible reason.
+**Exit (Gate D), approved by Ikram on 23 Nov 2026:** Ikram approves every lab screen on the Vercel preview in both themes. Fixture numbers on screen match `fixtures.md`. No blank R anywhere without a visible reason.
 
 ## Out of scope
 Real data, imports beyond the lab flow, database tables beyond `allowlist`, price data, the trade chart and `reconcileRunningPnl`.

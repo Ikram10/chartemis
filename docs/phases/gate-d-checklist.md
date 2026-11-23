@@ -304,9 +304,9 @@ Open questions past their "needed by" stage, from `docs/00-handoff.md`.
 
 | Item | Result | Date |
 |---|---|---|
-| Part 1, Midnight | | |
-| Part 1, Marble | | |
-| Part 2 | | |
-| Part 3 decisions | | |
-| `/lab/system` (1B exit) | | |
-| **Gate D approved by Ikram** | | |
+| Part 1, Midnight | Approved | 23 Nov 2026 |
+| Part 1, Marble | Approved | 23 Nov 2026 |
+| Part 2 | Approved | 23 Nov 2026 |
+| Part 3 decisions | Approved | 23 Nov 2026 |
+| `/lab/system` (1B exit) | Approved | 23 Nov 2026 |
+| **Gate D approved by Ikram** | **Approved** (commit `a291bff`) | 23 Nov 2026 |

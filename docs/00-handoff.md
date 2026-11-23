@@ -415,11 +415,16 @@
 - **Settings:** disabled primary buttons are neutral, because gold means an available action. Back to app still opens the Dashboard; the import date column waits for real imports (Phase 4).
 - **Empty states:** the new moon has a clearer rim.
 
+## Gate D approved (23 Nov)
+- **Gate D approved by Ikram (23 Nov 2026)** on the PR #15 preview, commit `a291bff`: every lab screen in both themes (`docs/phases/gate-d-checklist.md`). This also closes the 1B exit (`/lab/system`).
+- Phase 1 is done except merging the PR stack and prod Supabase.
+
 ## Next actions, in order
-1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
-2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; Notebook approved, PR #11; Models (Strategies) approved, PR #12; Progress Tracker approved, PR #13; Settings approved, PR #14; empty states and sign-in approved, PR #15. **All 1C screens approved. Next: Gate D:** Ikram approves every lab screen in both themes. Settle the design questions marked 1C below as each screen needs them.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Merge the PR stack #1 → #15 into main**, in order, CI green on each. Ask Ikram first.
+2. **Re-run the staging two-account test** (allowed account signs in, second account refused with no `auth.users` row). It was last run before migrations 0002–0003.
+3. **Prod Supabase** (migrations, hook, URL configuration, allowlist row), only on Ikram's explicit go-ahead.
+4. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
+5. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
