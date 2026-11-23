@@ -398,9 +398,11 @@
 - **Q27:** destructive = neutral outline with a bin icon and a confirm step; invalid fields are ochre in every shared control.
 - **Q28:** Roman numerals I–V stay in review star lists.
 - **Q54:** the fixture totals are right (+8.62R reviewed, +10.57R with 19 Nov); "+7.47R" was an error in the old plan.
+- **Q79:** a Mistakes tag does not block the laurel, so 12 Nov (5/5, `entry can be refined`) keeps it.
+- **Q80:** an unresolved No stop or Data quality flag withholds the laurel until it is fixed. The stars stay, so 12 Oct shows 5/5 with no laurel.
 
 ## Done on 23 Nov (Part 3 build)
-- **Laurel:** core `isAPlusExecution`; `APlusLaurel` on star ratings (Trade page, trade log, review) and the Notebook list, with a small drawn glyph at 20px and below. Bronze at rest; one gold shimmer per trade per browser session on the Trade page, off under reduced motion. Seven of the 12 month trades earn it, plus 12 Oct.
+- **Laurel:** core `isAPlusExecution`; `APlusLaurel` on star ratings (Trade page, trade log, review) and the Notebook list, with a small drawn glyph at 20px and below. Bronze at rest; one gold shimmer per trade per browser session on the Trade page, off under reduced motion. Seven of the 12 month trades earn it (5, 6, 9, 12, 13, 17, 18 Nov); 12 Oct does not (Q80).
 - **Focus:** a focused invalid field now shows the focus ring; the invalid style used to hide it (found by ui-reviewer, with an e2e test).
 - **Reviews:** rules-auditor and ui-reviewer findings fixed. The shimmer's single run per session is from the code, not seen in motion.
 
@@ -436,8 +438,6 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
-| 79 | 12 Nov is 5/5 with the Mistakes tag `entry can be refined` (fixtures.md: a refinement note, not a star III failure). It earns the A+ laurel under Q17. Keep it? | Gate D |
-| 80 | 12 Oct is 5/5 but has No stop and Data quality flags, so no valid R. It earns the laurel under Q17 as written. Should a trade with an unresolved data flag keep it? | Gate D |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 
 ## Model use

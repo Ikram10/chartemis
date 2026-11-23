@@ -174,7 +174,7 @@ Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: c
 | Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
 | Start My Day | Bow glyph; each completed stage fills a moon phase (new → full) |
 | Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
-| A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail (Q17); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
+| A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail and no unresolved No stop or Data quality flag (Q17, Q80); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
 | Discipline score | Pentagon radar with Roman numerals I–V; review star lists use the same numerals, as the rubric does (Q28) |
 | Insights | Small owl glyph marks automatic insights |
 | Empty states | Bronze line-art column + a plain message + one action (no slogan: Ikram, 21 Nov 2026, Q20) |

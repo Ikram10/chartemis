@@ -281,8 +281,8 @@ Open questions past their "needed by" stage, from `docs/00-handoff.md`.
 | [x] | 27 | Destructive button as outline with bin and confirm; invalid field in ochre? | Import undo, Add trade |
 | [x] | 28 | Roman numerals I–V in the review star list: keep, or use 1–5? | Trade page, Models rules |
 | [x] | 54 | Trade-note totals: is +8.62R, 4 W / 3 BE / 4 L (11 reviewed trades) right? | Notebook |
-| [ ] | 79 | 12 Nov is 5/5 with the Mistakes tag `entry can be refined`: keep the laurel? | Trade page (12 Nov) |
-| [ ] | 80 | 12 Oct is 5/5 with No stop and Data quality flags: keep the laurel? | Trade page (12 Oct) |
+| [x] | 79 | 12 Nov is 5/5 with the Mistakes tag `entry can be refined`: keep the laurel? **Yes.** | Trade page (12 Nov) |
+| [x] | 80 | 12 Oct is 5/5 with No stop and Data quality flags: keep the laurel? **No, not until resolved.** | Trade page (12 Oct) |
 
 **Build choices still marked "to confirm" in the handoff:**
 
