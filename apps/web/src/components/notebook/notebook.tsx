@@ -1,5 +1,6 @@
 "use client";
 
+import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { isAPlusExecution } from "@chartemis/core";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
@@ -178,7 +179,7 @@ function StarsSummary({ trade }: { trade: TradePageData }) {
     <span className="type-label inline-flex items-center gap-1 text-muted-foreground">
       <Star aria-hidden strokeWidth={1.5} className="size-3" />
       <span className="tabular-nums">{passed}/5 stars</span>
-      {isAPlusExecution(passed, trade.autoFail !== null) ? <APlusLaurel size={16} /> : null}
+      {isAPlusExecution(passed, trade.autoFail !== null, hasUnresolvedDataFlag(trade)) ? <APlusLaurel size={16} /> : null}
       {trade.autoFail ? <span className="text-crimson">· Automatic fail</span> : trade.ruleBreak ? <span className="text-crimson">· Rule break</span> : null}
     </span>
   );

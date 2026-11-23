@@ -1,5 +1,6 @@
 "use client";
 
+import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { AUTOMATIC_FAILS } from "@chartemis/core";
 import Link from "next/link";
 import { Crosshair, ImageUp } from "lucide-react";
@@ -36,7 +37,7 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
           </h2>
         </div>
         {trade.grades ? (
-          <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} />
+          <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
         ) : (
           <div className="flex flex-col items-start gap-3">
             <StarRating grades={null} />

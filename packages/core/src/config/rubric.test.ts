@@ -3,10 +3,11 @@ import { AUTOMATIC_FAILS, DXY_DIRECTION_CHECK, RATING_SCALE, RUBRIC_CRITERIA, RU
 import { tagsFor } from "./taxonomy";
 
 describe("rubric (audit_rubric.md §1)", () => {
-  it("the A+ laurel is 5/5 with no automatic fail (Q17)", () => {
-    expect(isAPlusExecution(5, false)).toBe(true);
-    expect(isAPlusExecution(5, true)).toBe(false);
-    expect(isAPlusExecution(4, false)).toBe(false);
+  it("the A+ laurel is 5/5 with no automatic fail and no unresolved data flag (Q17, Q80)", () => {
+    expect(isAPlusExecution(5, false, false)).toBe(true);
+    expect(isAPlusExecution(5, false, true)).toBe(false);
+    expect(isAPlusExecution(5, true, false)).toBe(false);
+    expect(isAPlusExecution(4, false, false)).toBe(false);
   });
 
   it("has the five stars in order with the rubric's names", () => {

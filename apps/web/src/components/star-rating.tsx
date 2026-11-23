@@ -21,6 +21,8 @@ export interface StarRatingProps {
    * the rubric does not say what verdict such a review gets, so none is claimed.
    */
   readonly automaticFail?: boolean;
+  /** A No stop or Data quality flag is unresolved: the stars stand, the A+ laurel waits (Q80). */
+  readonly dataFlag?: boolean;
   /** Hide the "Not reviewed" words (still read aloud) where a Reviewed column already says it. */
   readonly quietUnreviewed?: boolean;
   /** The trade's id: its A+ laurel gives its one brief gold shimmer here (design-direction §6). Trade page only. */
@@ -72,7 +74,7 @@ function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail:
   );
 }
 
-export function StarRating({ grades, variant = "compact", automaticFail = false, quietUnreviewed = false, celebrateId, className }: StarRatingProps) {
+export function StarRating({ grades, variant = "compact", automaticFail = false, dataFlag = false, quietUnreviewed = false, celebrateId, className }: StarRatingProps) {
   if (!grades) {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
@@ -89,7 +91,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
   const byStar = new Map(grades.map((g) => [g.star, g]));
   const passed = grades.filter((g) => g.passed).length;
   const summary = `${passed}/5`;
-  const laurel = isAPlusExecution(passed, automaticFail) ? (
+  const laurel = isAPlusExecution(passed, automaticFail, dataFlag) ? (
     <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} />
   ) : null;
 

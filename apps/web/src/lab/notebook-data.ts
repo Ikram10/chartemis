@@ -373,6 +373,11 @@ export interface ReviewLevels {
   readonly legacy: { readonly stop: number; readonly target: number; readonly issues: readonly LegacyIssue[] } | null;
 }
 
+/** A No stop or Data quality flag is still open on the trade, so it cannot show the A+ laurel (Q80). */
+export function hasUnresolvedDataFlag(t: TradePageData): boolean {
+  return t.rResult.kind !== "ok" || (t.excursion?.issues.length ?? 0) > 0 || (reviewLevels(t).legacy?.issues.length ?? 0) > 0;
+}
+
 /** Stop and target come from the trade fields only; a review note's own levels are never used. */
 export function reviewLevels(t: TradePageData): ReviewLevels {
   const stop = t.rResult.kind === "ok" ? t.stopField : null;

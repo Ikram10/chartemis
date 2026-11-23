@@ -13,7 +13,7 @@ import { TagChip } from "@/components/tag-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STARTING_BALANCE } from "@/lab/fixtures";
-import { NOTES, reviewLevels, type LegacyIssue } from "@/lab/notebook-data";
+import { hasUnresolvedDataFlag, NOTES, reviewLevels, type LegacyIssue } from "@/lab/notebook-data";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { MASK, unitFor, useViewMode, valueIn, type ViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
 import { formatR } from "@/lib/format";
@@ -178,7 +178,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
             </dd>
           </div>
         </dl>
-        {levels.legacy ? (
+        {levels.legacy?.issues.length ? (
           <div className="flex flex-wrap items-center gap-2 rounded-md bg-raised px-3 py-2">
             <LegacyLevelsFlag reasons={levels.legacy.issues.map((i) => LEGACY_REASONS[i])} />
             <p className="type-label text-muted-foreground">
@@ -210,7 +210,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
         <h3 id="review-rating" className="type-card-title">
           Rating
         </h3>
-        <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} />
+        <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
         {trade.ruleBreak ? <RuleBreakBadge className="self-start" /> : null}
       </section>
 
@@ -259,7 +259,7 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
         <p className="type-body text-muted-foreground">
           {trade.grades ? null : "No trade note yet."}
         </p>
-        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} /> : null}
+        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} /> : null}
       </TabsContent>
       <TabsContent value="daily-journal">
         {journalFor(trade) ? (

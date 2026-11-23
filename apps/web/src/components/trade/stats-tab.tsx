@@ -1,5 +1,6 @@
 "use client";
 
+import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { TAXONOMY } from "@chartemis/core";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
@@ -203,7 +204,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           </Row>
           <Row label="Rubric">
             <span className="flex flex-wrap items-center gap-2">
-              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} celebrateId={trade.slug} />
+              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} celebrateId={trade.slug} />
               {trade.ruleBreak ? <RuleBreakBadge /> : null}
             </span>
           </Row>
