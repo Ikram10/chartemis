@@ -31,6 +31,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
 - `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/accounts_rls.sql` (account security checks; always rolls back and always ends in an error, and it passes only when the message is `ALL_CHECKS_PASSED`)
 - `pnpm screens` (builds, then captures every `/lab` route in both themes to `design/screens/`: full page plus one file per section; add new lab routes to `apps/web/src/lab/routes.ts`)
 - `/lab/*` is the design lab: fixture data, no database, open without sign-in on localhost and previews, not-found on production
 - `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.

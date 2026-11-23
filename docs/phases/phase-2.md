@@ -1,0 +1,50 @@
+# Phase 2 — Accounts
+
+Approved by Ikram on 23 Nov 2026. Goal: accounts are real, saved in Supabase and private to the user, with firm limits calculated in tested core code and one account selector across the app.
+
+**Exit (master-plan §5):** one account of each seeded type plus a custom type; switching accounts changes every number; limit maths unit-tested. Trades arrive in Phase 4, so in Phase 2 "every number" means the account's own figures: balance, limits, target, fees and payouts.
+
+## Decisions (Ikram, 23 Nov 2026)
+
+| # | Decision |
+|---|---|
+| Q71 | Daily loss is configurable per account: basis, % or fixed amount, base balance, reset time and zone. |
+| Basis | `start_of_day_balance` (form default), `start_of_day_equity` (kept from Q68), `higher_of_balance_or_equity`, `trailing_equity`. |
+| Trailing | Daily floor = highest equity today − limit, restarting at each daily reset. |
+| Base balance | Every % firm limit (daily loss, max loss, targets) uses `base_balance`, which a scaling plan can raise. Initial balance stays. |
+| Defaults | Turning on Daily loss prefills 5%, day-start balance, 00:00 Europe/Prague. All editable. No firm names or presets. |
+| News flag | `enforce_news_lockout` controls a **firm** warning only. Ikram's own risk_management §4 rules stay on for every account. Stored now; the warning and its window are defined in the news phase. |
+| Q3 | The deepest drawdown resets at a new equity peak. Falling back to −5% after restoring cuts risk to 0.5% again. Exactly −5.00% cuts; exactly half recovered restores. |
+| Q82 | Past −10%, risk stays at 0.5% until equity is also better than −5%. −5% or worse always means 0.5%. |
+| Q83 | Base balance may be below initial balance. The form warns and asks for a second look. |
+| Q84 | Names are unique among **active** accounts. Restoring an archived account whose name is in use asks for a new name. |
+| Q85 | Equity exactly on a firm's floor shows as hit. |
+| Q13 | The money view mode shows the account's currency. A mixed-currency selection never adds money together and says so. |
+| Q14 | Default account types are added per user by an idempotent step on first use, not by a trigger on `auth.users`. Phase 3 seeds follow the same pattern. |
+| Tables | The table stays `accounts`. Personal risk rules are not stored per account: they stay read-only in core `RULES`. Accounts are archived, never deleted. |
+| Q81 (open) | Fees, resets and payouts are recorded but do not change balances or limits yet. |
+
+## 2A — Data and limit maths (branch `phase-2a-accounts-data`)
+- **Migrations `0004_accounts.sql`, `0005_accounts_hardening.sql`, `0006_reset_zone_names.sql` and `0007_money_not_nan.sql`:** `account_types`, `accounts`, `account_rules`, `prop_transactions`; RLS and column-level grants; composite foreign keys so a row can't point at another user's account; data checks; `seed_account_types()`.
+- **Core `packages/core/src/accounts/`:** `limitAmount`, `dailyLossFloor`, `maxLossFloor`, `profitTargetBalance`, `floorStatus`, `isValidTimeZone`, `tradingDay`, `drawdownRiskState`. An equity-based floor returns `needs-equity` when equity is unknown, never a guess. A floor is never negative, and a fixed loss limit above the base returns `limit-above-base` instead of throwing.
+- **Checks:** Vitest boundaries, `rules-auditor`, `supabase/tests/accounts_rls.sql` on staging.
+
+## 2B — Real app shell and Accounts settings (branch `phase-2b-accounts-settings`)
+- The signed-in app moves onto `components/shell/`. `/` becomes the empty Dashboard. Screens not built yet show as disabled "Soon".
+- Real `/settings/accounts`, `/add`, `/[account]` and `/settings/trading`, reusing `components/settings/accounts.tsx` with data passed in, so `/lab` keeps working on fixtures.
+- Server actions validate, check the user, then save. A fixed **loss** limit above the base balance is a form error, re-checked whenever the base changes; a profit target may exceed it. Reset zones are picked from a fixed list of exact names (Intl ignores case, the database does not), and a refused zone shows as a field error. Writes use narrow `Pick` types for the granted columns, since the generated types also list `id`, `user_id` and `created_at`. Saving rules uses insert then update, because `account_id` has no update grant, so a PostgREST upsert would be refused. Custom account types. Archive and restore with a confirm step.
+- Form additions: basis, base balance (replaces "Percent of"), reset zone, firm news flag.
+
+## 2C — Selector, money, prop transactions, challenge widget (branch `phase-2c-accounts-selector`)
+- Account selector in the page header: single, several or all. Stored in a cookie and checked on the server against the user's own accounts. Archived accounts are hidden unless selected.
+- View-mode labels and money formatting follow the selection (Q13).
+- Fees, resets and payouts on the account page: add, edit, totals, masked in privacy.
+- Challenge widget: target, daily and max-loss floors, trading days against the minimum. These two screens have no lab version, so they go into `/lab` first for Ikram's approval.
+
+## Verification
+1. `pnpm typecheck`, `lint`, `test`, `build`, `e2e` on each PR, with axe in both themes.
+2. `pnpm screens`, then `ui-reviewer`; `rules-auditor` after rule or stats changes.
+3. On the staging preview: one account of each seeded type plus a custom type; switching changes the figures; the choice survives a reload; a second user sees nothing.
+4. Hand check: $102,000 at midnight on 100k gives a $97,000 floor; base 125k gives a $6,250 daily limit.
+
+Migrations 0004–0007 go to staging with 2A. Prod gets them only on Ikram's separate go-ahead.

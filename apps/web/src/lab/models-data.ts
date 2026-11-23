@@ -12,9 +12,7 @@ import {
   RUBRIC_CRITERIA,
   RUBRIC_STARS,
   RULES,
-  RULES_VERSION,
   TAXONOMY,
-  TAXONOMY_VERSION,
   type AutomaticFail,
   type ModelId,
   type StarNumber,
@@ -76,8 +74,9 @@ export const STRATEGY_VERSIONS: readonly StrategyVersionRow[] = STRATEGIES.map((
   version: 1,
   publishedAt: "2026-11-18",
   rubricVersion: "v3.4",
-  taxonomyVersion: TAXONOMY_VERSION,
-  rulesVersion: RULES_VERSION,
+  // Pinned: version 1 was published on these (non-negotiable 3, Q57). Never follow the live constants.
+  taxonomyVersion: "2026-11-18.1",
+  rulesVersion: "2026-11-18.1",
 }));
 
 export const strategyBySlug = (slug: string) => STRATEGIES.find((s) => s.id === slug);
