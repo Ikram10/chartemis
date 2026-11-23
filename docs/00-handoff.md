@@ -428,10 +428,17 @@
 - **Two-account test passed after migrations 0002–0003** (reported by Ikram): the allowed account signs in and the second is refused.
 - **Checked in staging:** 1 user, 0 users off the allowlist, and all 33 checks from `supabase/tests/allowlist_email.sql` pass. The allowlist has 2 rows, so confirm which address or addresses prod should get.
 
+## Prod Supabase live (23 Nov)
+- **Set up on Ikram's go-ahead:** `chartemis-prod` restored, migrations 0001–0003 applied, one allowlist row (Ikram's address), Before User Created hook enabled, URL configuration set, Vercel Production variables set and redeployed. The production URL is `chartemis-xi.vercel.app` and still needs a Vercel login.
+- **Sign-in methods:** Google only. Email and phone are off. Sign-ups are on, so the hook is what keeps other accounts out.
+- **Two-account test passed on production, confirmed in the prod auth logs:** the allowed account signed up at 21:07:11 UTC with the hook passing; a second account was refused by the hook at 21:16:37 UTC with a 403 and has no `auth.users` row.
+- **Checked after the test:** 1 user, 0 users off the allowlist. All 33 checks from `supabase/tests/allowlist_email.sql` passed after the allowlist row was added.
+- The security advisor's warning on `public.rls_auto_enable()` is Supabase's own event-trigger helper, also present in staging. Left alone.
+- **Phase 1 is complete.**
+
 ## Next actions, in order
-1. **Prod Supabase** (the setup order above), only on Ikram's explicit go-ahead.
-2. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
-3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
+2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
