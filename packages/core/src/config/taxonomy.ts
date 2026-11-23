@@ -19,6 +19,8 @@ export interface Tag {
    * exclusive; `required` means every trade of that model carries one of the group.
    */
   readonly pick?: { readonly group: string; readonly required: boolean };
+  /** Models whose trades may carry this tag; absent = every model the category applies to. */
+  readonly models?: readonly ModelId[];
 }
 
 export interface TagCategory {
@@ -140,7 +142,8 @@ export const TAXONOMY: readonly TagCategory[] = [
       a("premature breakeven", "Moved to BE before the model's BE condition (SLQ: any BE except the Option 2 runner after the 4R partial; SMC: before an M5 BOS)", { aliases: ["moved stop loss to early"] }),
       a("pre-target exit", "Exited manually before the model target (2R SLQ / 5R partial SMC)", { aliases: ["sub 2r exit"] }),
       a("wrong trigger", "Trigger doesn't match the logged model"),
-      a("dual sweep violation", "SLQ or SMC 2.0 taken after both sides swept"),
+      // Only SLQ and SMC 2.0 can break the dual-sweep rule (its own description; Ikram, 21 Nov 2026, Q55).
+      a("dual sweep violation", "SLQ or SMC 2.0 taken after both sides swept", { models: ["slq", "smc 2.0"] }),
       a("no dxy confirmation", "Entered before DXY's M15 close back inside"),
     ],
   },
@@ -178,6 +181,7 @@ export function checkTradeTags(model: ModelId, tags: readonly TradeTag[]): strin
     const known = category.tags.find((t) => t.value === tag.value);
     if (!known) problems.push(`unknown ${category.label} tag: ${tag.value}`);
     else if (tag.category === "setups" && known.model !== model) problems.push(`${tag.value} belongs to ${known.model}, not ${model}`);
+    else if (known.models && !known.models.includes(model)) problems.push(`${tag.value} is not tagged on ${model} trades`);
   }
 
   const setups = tags

@@ -2,6 +2,7 @@
 
 import { TAXONOMY } from "@chartemis/core";
 import { ChevronDown } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
 import { DataQualityFlag, NoStopFlag } from "@/components/flags";
@@ -12,6 +13,7 @@ import { TagChip } from "@/components/tag-chip";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLots, useViewMode } from "@/lib/view-mode";
+import { slugOfModel } from "@/lab/models-data";
 import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
 import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
@@ -173,7 +175,12 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           <Row label="Gross P&L">
             <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>
           </Row>
-          <Row label="Strategy">Core Playbook · {trade.model}</Row>
+          {/* Model and strategy are one field (Ikram, 21 Nov 2026). */}
+          <Row label="Model">
+            <Link href={`/lab/strategies/${slugOfModel(trade.model)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {trade.model}
+            </Link>
+          </Row>
           <Row label="MAE / MFE">
             {trade.excursion === null ? (
               <span className="type-label text-muted-foreground">Needs price data</span>

@@ -81,7 +81,7 @@ const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC"
 
 /**
  * The filters of design-direction §2.2: TradeZella's General list (seen in 089af181 / 67fd8c80)
- * plus Chartemis's Model, Rule break, Automatic fail and Mood. Options come from the taxonomy
+ * plus Chartemis's Rule break, Automatic fail and Mood. Options come from the taxonomy
  * where one exists. Insights arrive with the insights engine (Phase 5).
  */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
@@ -96,7 +96,6 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       { label: "Intraday / Multiday", options: ["Intraday", "Multiday"] },
       { label: "Open / Closed", options: ["Open", "Closed"] },
       { label: "Reviewed", options: ["Reviewed", "Unreviewed"] },
-      { label: "Model", options: tagsOf("model").map((v) => MODEL_NAMES[v] ?? v) },
       { label: "Trade rating", options: ["5 stars", "4 stars", "3 stars or fewer"] },
       { label: "Rule break", options: ["Rule break", "No rule break"] },
       { label: "Automatic fail", options: ["Automatic fail", "No automatic fail"] },
@@ -129,7 +128,8 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       { label: "Execution window", options: tagsOf("executionWindow") },
     ],
   },
-  { id: "strategy", label: "Strategy", groups: [{ label: "Strategy", options: ["Core Playbook"] }] },
+  // Model and strategy are one field (Ikram, 21 Nov 2026). "No model" finds discretion trades.
+  { id: "model", label: "Model", groups: [{ label: "Model", options: [...tagsOf("model").map((v) => MODEL_NAMES[v] ?? v), "No model"] }] },
   { id: "insights", label: "Insights", groups: [{ label: "Insights", note: "Available with the insights engine (Phase 5)." }] },
 ];
 

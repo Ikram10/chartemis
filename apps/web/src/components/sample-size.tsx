@@ -24,7 +24,7 @@ export interface SampleSizedProps {
 export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, className }: SampleSizedProps) {
   const small = isSmallSample(trades, threshold);
   const count = (
-    <span className="type-label text-muted-foreground tabular-nums">
+    <span className="type-label whitespace-nowrap text-muted-foreground tabular-nums">
       {trades} {trades === 1 ? "trade" : "trades"}
     </span>
   );
@@ -51,7 +51,7 @@ export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, classN
           {children}
         </span>
         {count}
-        <span className="type-micro rounded-sm bg-raised px-1.5 text-muted-foreground">Low sample</span>
+        <span className="type-micro rounded-sm bg-raised px-1.5 whitespace-nowrap text-muted-foreground">Low sample</span>
       </TooltipTrigger>
       <TooltipContent>
         Fewer than {threshold} trades. Too few to draw a conclusion.

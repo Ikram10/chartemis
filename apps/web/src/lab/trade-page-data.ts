@@ -21,7 +21,7 @@ import {
 } from "@chartemis/core";
 import type { StarGrade } from "@/components/star-rating";
 import type { Amount } from "@/lib/view-mode";
-import { FIXTURE_TRADES, type FixtureModel, type FixturePair, type FixtureTrade } from "./fixtures";
+import { FIXTURE_TRADES, MODEL_VERSION_ID, type FixtureModel, type FixturePair, type FixtureTrade } from "./fixtures";
 import { gradesFor } from "./system-data";
 
 const PIP = 0.0001;
@@ -111,6 +111,8 @@ export interface TradePageData {
   readonly excursion: { readonly mae: number; readonly mfe: number; readonly issues: readonly ExcursionIssue[] } | null;
   readonly grades: readonly StarGrade[] | null;
   readonly autoFail: AutomaticFailId | null;
+  /** The model version the review was graded on; null when unreviewed (reviews keep their version). */
+  readonly versionId: string | null;
   readonly ruleBreak: boolean;
   readonly tags: readonly TradeTag[];
   /** Levels the review note gives that differ from the trade fields. Shown, never copied. */
@@ -231,6 +233,7 @@ function fromFixture(t: FixtureTrade): TradePageData {
     excursion: null,
     grades: gradesFor(t),
     autoFail: t.autoFail,
+    versionId: t.versionId,
     ruleBreak: t.ruleBreak,
     tags: tagsFor(t.day, t.model, t.setup, t.window, session),
     outsideMonth: false,
@@ -290,6 +293,7 @@ function oct12(): TradePageData {
     excursion: { mae: 1.1189, mfe: 1.1195, issues: excursion.ok ? [] : excursion.issues },
     grades: [1, 2, 3, 4, 5].map((star) => ({ star: star as StarGrade["star"], passed: true })),
     autoFail: null,
+    versionId: MODEL_VERSION_ID.SLQ,
     ruleBreak: false,
     tags: tagsFor("12 Oct", "SLQ", "slq frankfurt sweep asia", window, session),
     noteLevels: { stop: 1.11979, target: 1.1209 },

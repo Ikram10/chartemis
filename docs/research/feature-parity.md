@@ -157,4 +157,4 @@ Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg wi
 5. Dashboard: fixed layout in Phase 5; widget templates in V2.
 6. Psychology: pre-session 1–10 scores + one emotion tag per trade.
 7. View modes: $, %, R, pips, privacy; R default.
-8. Imports: cTrader CSV only in V1; TradeZella history import in V2.
+8. Imports: cTrader CSV only in V1. No TradeZella history import at all: Chartemis starts with fresh data (Ikram, 21 Nov 2026; supersedes "TradeZella history import in V2").
