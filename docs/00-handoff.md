@@ -213,11 +213,32 @@
 - **Reviews:** rules-auditor and ui-reviewer findings fixed.
 - **Reports part two approved by Ikram (19 Nov)** on the PR #9 preview.
 
+## Decided on 19 Nov (1C-vii, Add trade and Import)
+- **Add trade:** a live R preview through core `computeR`. Required to save: pair, an entry and an exit fill, stop (or "No stop" ticked), and model.
+- **cTrader export format** (from Ikram's real export; only the headers are used, no real rows go into the repo):
+  - one row per closing deal; partials share a Position ID;
+  - de-dupe key = Position ID + Close time + Volume;
+  - `.raw` symbol suffix; commission $5 per lot, signed negative.
+- **Import times** are cTrader server time (Eastern European Time, UTC+2/+3), converted to Europe/London.
+- **Initial stop:** the file's "Stop loss" is the stop at each close. Rows with a stop at or past entry are flagged "Initial stop needed" on the preview; without one the trade imports with the No stop flag.
+- **Moved stop:** a trade also needs its initial stop when its closes show **different stops**, even if none reached entry (Ikram, 19 Nov). A typed initial stop is checked with core `validateStop`.
+- **USD/CAD profit** converts at **each exit's rate**, as cTrader does; risk uses the pip value at entry (Ikram, 19 Nov). The fixture month still prices USD/CAD at the entry rate, and the cTrader sample keeps that. The missed-trade sample is set at 08:20, in London.
+- **A part still open** is held until the position is fully closed (Ikram, 19 Nov). A history export lists closed deals only; cTrader's open-positions list is needed to hold them (Phase 4). De-dupe is close by close: a re-export with a new close of a trade already in adds that close to the trade, never a second trade.
+
+## Done on 19 Nov (1C-vii, branch `phase-1c-vii-add-import`, PR #10 on top of PR #9)
+- **Lab routes:**
+  - `/lab/add-trade` (empty), `/filled` (19 Nov: risk $1,000, planned 2R, net +1.95R), `/no-stop` (stop on the profit side: No stop flag with the reason), `/missed` (planned entry, stop, target and time).
+  - `/lab/import` (time zone, file currency, Choose file, two lab samples), `/import/preview` (1 new, 11 skipped), `/import/first` (12 new, 6 need their initial stop), `/import/done` and `/import/first/done` (Undo import asks first).
+- **Data:** `apps/web/src/lab/trade-entry.ts` (form model through core `computeR`, `validateStop`, window and session) and `import-data.ts` (the export's exact columns, server time to UK, RFC 4180 fields, grouping by Position ID, close-by-close de-dupe, additions, initial-stop status, row-total check). Swap is stored as a positive charge.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (fill order, exit lots must match entry lots, half-typed input never throws, a missed trade ignores leftover fills, target on the profit side for planned R; header controls, labels, ochre invalid state, Choose file, mapping collapsed under the table).
+- **Not yet:** saving, real file reading and XLSX (Phase 4). The upload card has no "how to export from cTrader" pane beside it (TradeZella has one); add it with our own steps when the real import is built. The shared Input still shows `aria-invalid` in crimson; the stop fields override it with ochre until Q27 is decided.
+- **Add trade and Import approved by Ikram (19 Nov)** on the PR #10 preview.
+
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** next is Add trade and Import on `phase-1c-vii-add-import`, then Notebook, Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** Add trade and Import approved, PR #10; next is Notebook on `phase-1c-viii-notebook`, then Notebook, Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
