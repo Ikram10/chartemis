@@ -3,9 +3,26 @@ import { followRate, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, r
 
 describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("journal by 07:00: 07:00 meets, 07:12 misses, no time is not recorded", () => {
-    expect(journalBy("07:00")).toBe("met");
-    expect(journalBy("07:12")).toBe("missed");
-    expect(journalBy(null)).toBe("not-recorded");
+    const j = (planFirstSavedAt: string | null, firstEntryAt: string | null, dayClosed: boolean, now?: string) => journalBy({ planFirstSavedAt, firstEntryAt, dayClosed, now });
+    // Q72 (Ikram, 22 Nov 2026), lenient.
+    expect(j("07:00", "08:00", true)).toEqual({ outcome: "met", late: false, due: null });
+    expect(j("07:12", "08:42", false, "10:48")).toEqual({ outcome: "met", late: true, due: null });
+    expect(j("08:42", "08:42", true)).toMatchObject({ outcome: "met", late: true });
+    expect(j("09:00", "08:42", true).outcome).toBe("missed");
+    expect(j(null, "08:42", false, "10:48").outcome).toBe("missed");
+    // A late plan with no trade yet waits; at the close with no trade it is a late pass.
+    expect(j("09:30", null, false, "10:00")).toEqual({ outcome: "open", late: false, due: "before-first-entry" });
+    // The boundary at the first entry is exact to the second.
+    expect(j("08:42:50", "08:42:10", true).outcome).toBe("missed");
+    expect(j("08:42:10", "08:42:10", true)).toMatchObject({ outcome: "met", late: true });
+    expect(() => j(null, null, false)).toThrow(RangeError);
+    expect(j("09:30", null, true)).toMatchObject({ outcome: "met", late: true });
+    expect(j(null, null, true).outcome).toBe("not-applicable");
+    expect(journalBy({ planFirstSavedAt: null, firstEntryAt: null, dayClosed: true, recorded: false }).outcome).toBe("not-recorded");
+    // Today with no plan and no entry yet: open, due by 07:00, then due before the first entry (never missed for lateness alone).
+    expect(j(null, null, false, "06:45")).toEqual({ outcome: "open", late: false, due: "before-limit" });
+    expect(j(null, null, false, "07:00").due).toBe("before-limit");
+    expect(j(null, null, false, "07:01")).toEqual({ outcome: "open", late: false, due: "before-first-entry" });
   });
 
   it("playbook and stop-loss match need every trade; no trade is not applicable", () => {

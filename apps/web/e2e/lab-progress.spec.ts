@@ -24,15 +24,15 @@ for (const theme of THEMES) {
   }
 }
 
-test("today shows 3 of 4 decided with one open; Reflect has no rule", async ({ page }) => {
+test("today shows 4 of 4 decided with one open (journal late, Q72); Reflect has no rule", async ({ page }) => {
   await open(page, "/lab/progress");
   const todayCard = page.locator("section[aria-labelledby=progress-today]");
-  await expect(todayCard).toContainText("3/4");
-  await expect(todayCard).toContainText("3 met of 4 decided");
+  await expect(todayCard).toContainText("4/4");
+  await expect(todayCard).toContainText("4 met of 4 decided");
   await expect(todayCard).toContainText("1 open");
   const checklist = page.locator("section[aria-labelledby=progress-checklist]");
   await expect(checklist).toContainText("No Reflect rules.");
-  await expect(checklist).toContainText("07:12");
+  await expect(checklist).toContainText("07:12 · late");
 });
 
 test("the rules table lists the five seeds; Edit rules opens the editor by keyboard", async ({ page }) => {
@@ -49,4 +49,24 @@ test("the sidebar links to the Progress Tracker", async ({ page }) => {
   await open(page, "/lab/dashboard");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Progress Tracker" }).click();
   await expect(page).toHaveURL(/\/lab\/progress$/);
+});
+
+test("heat map: one Tab stop, arrows move by day and week, the focused day shows its tooltip", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/lab/progress");
+  const map = page.getByRole("list", { name: "Activity per day" });
+  await expect(map.locator('button[tabindex="0"]')).toHaveCount(1);
+  const start = map.locator('button[tabindex="0"]');
+  const startLabel = await start.getAttribute("aria-label");
+  await start.focus();
+  await page.keyboard.press("ArrowLeft");
+  const moved = map.locator("button:focus");
+  const label = await moved.getAttribute("aria-label");
+  expect(label).toBeTruthy();
+  expect(label).not.toBe(startLabel);
+  await expect(moved).toHaveCSS("outline-style", "solid");
+  await expect(map.locator('button[tabindex="0"]')).toHaveAttribute("aria-label", label!);
+  await expect(page.getByText(label!, { exact: true })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(map.locator("button:focus")).toHaveAttribute("aria-label", startLabel!);
 });

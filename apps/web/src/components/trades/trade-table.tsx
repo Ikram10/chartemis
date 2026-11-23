@@ -1,5 +1,6 @@
 "use client";
 
+import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { RValue } from "@/components/r-value";
@@ -131,7 +132,7 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
               ) : null}
               {show.has("stars") ? (
                 <TableCell>
-                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} quietUnreviewed={show.has("reviewed")} />
+                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} dataFlag={hasUnresolvedDataFlag(page)} quietUnreviewed={show.has("reviewed")} />
                 </TableCell>
               ) : null}
               {show.has("tags") ? (

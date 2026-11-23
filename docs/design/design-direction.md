@@ -55,7 +55,7 @@ Three view modes on one page: **Day**, **Week** and **Trade** (table).
 Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
 
 **Left column, four tabs: Stats · Strategy · Executions · Attachments.**
-- **Stats:** Net P&L large, then Side, Account, Lots traded, Pips, Return per pip, Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
+- **Stats:** Net P&L large, then Side, Account, Lots traded, Pips, Pip value (TradeZella: "Return per pip"; renamed by Ikram, 23 Nov 2026, Q73), Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
 - **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella). On SLQ trades, Trend, Point of Interest and Premium/Discount are hidden, and Setups also offers `pro trend` / `counter trend` (pick one) and `pd swept` (playbook §8, 18 Nov 2026).
 - **Strategy tab:** a library picker to attach or detach a strategy; a progress ring ("N of M rules followed"); rule groups (Bias, Area of Interest, Entry Criteria, Management, News) with checkboxes and "Check all". Chartemis replaces this with the model's five-star rubric and automatic-fail flags, plus the rule checklist.
 - **Executions:** Date/Time, Price, Quantity, Gross P&L, with a locate-on-chart button.
@@ -137,6 +137,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
 | Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
+| Session timer and Stop trading next to the date | In the Start My Day ritual bar, with the bow and moon stages (Ikram, 23 Nov 2026) | The session's state and controls stay together |
 
 ## 5. Visual system
 
@@ -174,10 +175,10 @@ Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: c
 | Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
 | Start My Day | Bow glyph; each completed stage fills a moon phase (new → full) |
 | Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
-| A+ review | Laurel wreath on the trade and in the trade log; one brief gold shimmer |
-| Discipline score | Pentagon radar with Roman numerals I–V |
+| A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail and no unresolved No stop or Data quality flag (Q17, Q80); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
+| Discipline score | Pentagon radar with Roman numerals I–V; review star lists use the same numerals, as the rubric does (Q28) |
 | Insights | Small owl glyph marks automatic insights |
-| Empty states | Bronze line-art column + one slogan |
+| Empty states | Bronze line-art column + a plain message + one action (no slogan: Ikram, 21 Nov 2026, Q20) |
 | Loading | Arrow-in-flight loader + "Patience in the hunt. Precision in the strike." |
 | Session indicator | Moon phase in the top bar (Asia new → New York full) |
 

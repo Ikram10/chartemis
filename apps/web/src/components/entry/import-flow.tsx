@@ -178,7 +178,7 @@ function TradeRowView({ t, stopValue, onStop, note }: { t: ImportTrade; stopValu
               inputMode="decimal"
               aria-describedby={`${id}-file`}
               aria-invalid={invalid ? true : undefined}
-              className={cn("h-8 font-mono tabular-nums", invalid && "border-ochre aria-invalid:border-ochre aria-invalid:ring-ochre/20")}
+              className="h-8 font-mono tabular-nums"
               value={stopValue}
               onChange={(e) => onStop?.(e.target.value)}
             />

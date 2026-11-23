@@ -8,6 +8,7 @@ import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { roundTo } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, useViewMode, type Unit } from "@/lib/view-mode";
 import { inMode } from "@/lab/trades-data";
@@ -52,7 +53,7 @@ function formatterFor(id: PerformanceMetric, unit: Unit) {
   if (kind === "amount") return { full: unit.full, tick: unit.tick };
   if (kind === "percent") return { full: (v: number) => `${Math.round(v)}%`, tick: (v: number) => `${Math.round(v)}%` };
   if (kind === "count") return { full: (v: number) => `${v}`, tick: (v: number) => `${v}` };
-  return { full: (v: number) => v.toFixed(2), tick: (v: number, step = 1) => v.toFixed(step < 1 ? 1 : 0) };
+  return { full: (v: number) => roundTo(v, 2).toFixed(2), tick: (v: number, step = 1) => roundTo(v, step < 1 ? 1 : 0).toFixed(step < 1 ? 1 : 0) };
 }
 
 function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetric; onChange: (v: PerformanceMetric) => void; label: string; pips: boolean }) {
@@ -87,7 +88,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");
   const series = performanceSeries(grouping);
-  const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, a: valueOf(p, metric, mode), b: second ? valueOf(p, second, mode) : null }));
+  const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, expectancyTrades: p.expectancyTrades, a: valueOf(p, metric, mode), b: second ? valueOf(p, second, mode) : null }));
   const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
@@ -182,6 +183,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                   <div className="flex flex-col gap-1 rounded-md bg-popover px-3 py-2 text-popover-foreground shadow-pop">
                     <p className="type-micro text-muted-foreground">
                       {p.label} · {p.trades} {p.trades === 1 ? "trade" : "trades"}
+                      {metric === "expectancy" || second === "expectancy" ? ` · expectancy of ${p.expectancyTrades}` : ""}
                     </p>
                     <p className="type-card-title tabular-nums">
                       {metricOf(metric, pips).label}: {p.a === null ? "—" : fa.full(p.a)}

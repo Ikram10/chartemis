@@ -103,8 +103,9 @@ export function RecapView({ id }: { id: string }) {
           <Figure label="Profit factor (R)">
             <PlainText className={cn(small && "text-muted-foreground")}>{ratio(r.stats.profitFactor)}</PlainText>
           </Figure>
-          <Figure label="Expectancy (R)">
-            <SignedRText value={r.stats.expectancyR} muted={small} />
+          <Figure label="Expectancy (R)" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
+            <SignedRText value={r.stats.expectancyR} bySign muted={isSmallSample(r.stats.expectancyTrades)} />
+            <span className="type-label ml-1 font-normal text-muted-foreground">of {r.stats.expectancyTrades}</span>
           </Figure>
           <Figure label="Discipline score" definition="Mean of the five rubric star pass rates over the reviewed trades.">
             <span className="tabular-nums">
@@ -138,6 +139,22 @@ export function RecapView({ id }: { id: string }) {
           </div>
         ) : r.fixFirst.kind === "no-baseline" ? (
           <p className="type-label text-muted-foreground">No clean reviewed trades this period, so mistake cost can&rsquo;t be measured.</p>
+        ) : r.fixFirst.outperformed.length ? (
+          <div className="flex flex-col gap-2">
+            <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>
+            <ul className="flex flex-col gap-1.5">
+              {r.fixFirst.outperformed.map((m) => (
+                <li key={m.value} className="flex flex-wrap items-center gap-2">
+                  <TagChip category="mistakes" value={m.value} />
+                  <span className="type-label text-muted-foreground">Outperformed clean trades (n = {m.trades}). Execution is graded separately from outcome.</span>
+                </li>
+              ))}
+            </ul>
+            <p className="type-label text-muted-foreground">
+              Baseline n = {r.fixFirst.cleanTrades} clean {r.fixFirst.cleanTrades === 1 ? "trade" : "trades"}
+              {r.fixFirst.cleanAvgR === null ? "" : ` averaging ${signedR(r.fixFirst.cleanAvgR)}`}.
+            </p>
+          </div>
         ) : (
           <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>
         )}

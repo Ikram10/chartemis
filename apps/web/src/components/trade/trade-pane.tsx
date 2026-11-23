@@ -6,13 +6,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { LegacyLevelsFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { resultOf } from "@/components/result-badge";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STARTING_BALANCE } from "@/lab/fixtures";
-import { NOTES, reviewLevels, type LegacyIssue } from "@/lab/notebook-data";
+import { hasUnresolvedDataFlag, NOTES, reviewLevels, type LegacyIssue } from "@/lab/notebook-data";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { MASK, unitFor, useViewMode, valueIn, type ViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
 import { formatR } from "@/lib/format";
@@ -90,6 +91,23 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
                 <TagChip category="executionWindow" value={trade.window} /> <span className="text-muted-foreground">from the {trade.openTime} open</span>
               </TableCell>
             </TableRow>
+            {/* audit_rubric §2: News and Mistakes lines. */}
+            <TableRow>
+              <TableHead>News</TableHead>
+              <TableCell>
+                <span className="flex flex-wrap gap-1">
+                  {tagsIn("news").length ? tagsIn("news").map((t) => <TagChip key={t.value} category="news" value={t.value} />) : <span className="text-muted-foreground">Not recorded</span>}
+                </span>
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableHead>Mistakes</TableHead>
+              <TableCell>
+                <span className="flex flex-wrap gap-1">
+                  {tagsIn("mistakes").length ? tagsIn("mistakes").map((t) => <TagChip key={t.value} category="mistakes" value={t.value} />) : <span className="text-muted-foreground">None</span>}
+                </span>
+              </TableCell>
+            </TableRow>
           </TableBody>
         </Table>
       </section>
@@ -151,7 +169,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
             <dt className="text-muted-foreground">Result</dt>
             <dd>
               {trade.rResult.kind === "ok" ? (
-                <span className={cn("font-medium tabular-nums", trade.rResult.r > 0.1 ? "text-laurel" : trade.rResult.r < -0.1 ? "text-terracotta" : "")}>
+                <span className={cn("font-medium tabular-nums", { win: "text-laurel", loss: "text-terracotta", breakeven: "" }[resultOf(trade.rResult.r)])}>
                   {formatR(trade.rResult.r)} net
                 </span>
               ) : (
@@ -160,7 +178,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
             </dd>
           </div>
         </dl>
-        {levels.legacy ? (
+        {levels.legacy?.issues.length ? (
           <div className="flex flex-wrap items-center gap-2 rounded-md bg-raised px-3 py-2">
             <LegacyLevelsFlag reasons={levels.legacy.issues.map((i) => LEGACY_REASONS[i])} />
             <p className="type-label text-muted-foreground">
@@ -192,7 +210,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
         <h3 id="review-rating" className="type-card-title">
           Rating
         </h3>
-        <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} />
+        <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
         {trade.ruleBreak ? <RuleBreakBadge className="self-start" /> : null}
       </section>
 
@@ -241,7 +259,7 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
         <p className="type-body text-muted-foreground">
           {trade.grades ? null : "No trade note yet."}
         </p>
-        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} /> : null}
+        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} /> : null}
       </TabsContent>
       <TabsContent value="daily-journal">
         {journalFor(trade) ? (

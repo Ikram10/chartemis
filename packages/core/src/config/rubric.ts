@@ -46,6 +46,15 @@ export function verdictForStars(passed: number): RatingVerdict {
   return "rule-break";
 }
 
+/**
+ * The laurel (Ikram, 23 Nov 2026, Q17, Q79, Q80): a 5/5 review with no automatic fail and no
+ * unresolved No stop or Data quality flag. A Mistakes tag does not block it, and the FRVP A+
+ * modifier does not earn it.
+ */
+export function isAPlusExecution(passed: number, automaticFail: boolean, unresolvedDataFlag: boolean): boolean {
+  return !automaticFail && !unresolvedDataFlag && verdictForStars(passed) === "a-plus-execution";
+}
+
 export type AutomaticFailId = "no-dxy-confirmation" | "dual-sweep" | "wrong-trigger";
 
 /**
@@ -123,3 +132,6 @@ export const DXY_DIRECTION_CHECK: readonly { readonly pair: "EUR/USD" | "USD/CAD
 
 /** audit_rubric.md §1 "A+ modifier": noted in the review; absence does not cost a star. */
 export const A_PLUS_MODIFIER = "Entry OB/FVG overlaps an LVN, VAH or VAL (FRVP)";
+
+/** audit_rubric.md §1 "A+ modifier": the profile anchor per model. */
+export const A_PLUS_PROFILE_ANCHOR = { slq: "reference session", smc: "M15 swing range", "smc 2.0": "M15 swing range" } as const;

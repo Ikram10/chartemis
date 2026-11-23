@@ -1,18 +1,19 @@
 "use client";
 
+import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { TAXONOMY } from "@chartemis/core";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
-import { DataQualityFlag, NoStopFlag } from "@/components/flags";
-import { resultOf } from "@/components/result-badge";
+import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
-import { formatR } from "@/lib/format";
+import { formatR, roundTo } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useLots, useViewMode } from "@/lib/view-mode";
+import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
 import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
 import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
@@ -115,6 +116,8 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
   const net = netIn(trade, mode);
   const ok = trade.rResult.kind === "ok" ? trade.rResult : null;
   const tone = ok ? TONE[resultOf(ok.r)] : "text-foreground";
+  // In pips mode the hero is gross, so it follows the sign of the pips, not the net result.
+  const heroTone = mode === "pips" ? signTone(roundTo(trade.pips, 1)) : tone;
   const risk = riskOf(trade);
   const roi = netRoiPct(trade);
   const running = trade.running.map((p) => ({ time: p.time, label: p.label, value: p.usd }));
@@ -133,7 +136,8 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
     <div className="flex flex-col gap-5">
       <section aria-labelledby="trade-net" className="card-surface flex flex-col gap-1 p-5">
         <h2 id="trade-net" className="type-label text-muted-foreground">
-          Net result{mode === "percent" && !net.missing ? " · % of starting balance" : ""}
+          {mode === "pips" ? "Gross pips" : "Net result"}
+          {mode === "percent" && !net.missing ? " · % of starting balance" : ""}
         </h2>
         {net.missing === "r" ? (
           <div className="flex flex-col items-start gap-1.5">
@@ -147,7 +151,10 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
             <p className="type-label text-muted-foreground">Outside the fixture account, so there is no starting balance. Net {money(trade.net)}.</p>
           </div>
         ) : (
-          <p className={cn("type-kpi-hero tabular-nums", tone)}>{net.text}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className={cn("type-kpi-hero tabular-nums", heroTone)}>{net.text}</p>
+            {ok && resultOf(ok.r) === "breakeven" ? <ResultBadge r={ok.r} showR={false} fullLabel /> : null}
+          </div>
         )}
       </section>
 
@@ -164,14 +171,14 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
             <Mono>{lots(trade.lots)}</Mono>
           </Row>
           <Row label="Gross pips">
-            <span className={signTone(trade.pips)}>
+            <span className={signTone(roundTo(trade.pips, 1))}>
               <Mono>{formatPips(trade.pips)}</Mono>
             </span>
           </Row>
-          <Row label="Return per pip">{money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
+          <Row label="Pip value">{money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
           <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
           <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
-          <Row label="Net ROI (of balance before)">{roi === null ? <span className="text-muted-foreground">No account balance</span> : mode === "privacy" ? "•••" : `${roi.toFixed(2)}%`}</Row>
+          <Row label="Net ROI (of balance before)">{roi === null ? <span className="text-muted-foreground">No account balance</span> : mode === "privacy" ? "•••" : <span className={ok ? tone : signTone(roi)}>{unitFor("percent").full(roi)}</span>}</Row>
           <Row label="Gross P&L">
             <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>
           </Row>
@@ -196,7 +203,10 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
             <RunningPnlSparkline points={running} />
           </Row>
           <Row label="Rubric">
-            <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} />
+            <span className="flex flex-wrap items-center gap-2">
+              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} celebrateId={trade.slug} />
+              {trade.ruleBreak ? <RuleBreakBadge /> : null}
+            </span>
           </Row>
         </dl>
       </section>

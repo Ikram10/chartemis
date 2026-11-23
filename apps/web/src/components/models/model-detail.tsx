@@ -1,6 +1,6 @@
 "use client";
 
-import { A_PLUS_MODIFIER, DXY_DIRECTION_CHECK } from "@chartemis/core";
+import { A_PLUS_MODIFIER, A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK } from "@chartemis/core";
 import { ChevronRight, Pencil } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -9,7 +9,7 @@ import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { TagChip } from "@/components/tag-chip";
 import { TradeTable } from "@/components/trades/trade-table";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
@@ -45,6 +45,11 @@ const tabClass = (active: boolean) =>
     "inline-flex h-10 items-center border-b-2 px-1 text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
     active ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
   );
+
+/** The figure's own sample, e.g. "of 4" or "· 3 wins". */
+const Count = ({ children }: { children: ReactNode }) => <span className="type-label ml-1 font-normal whitespace-nowrap text-muted-foreground tabular-nums">{children}</span>;
+/** A rule's source in plain words: "risk_management.md §2" reads "risk management §2". */
+const plainSource = (src: string) => src.replace(".md", "").replace(/_/g, " ");
 
 const dateLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -84,9 +89,9 @@ function Header({ slug }: { slug: ModelSlug }) {
               <AmountText amount={st.net} className="type-kpi-hero" muted={muted} />
             </SampleSized>
           </div>
-          <dl className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+          <dl className="flex flex-1 flex-wrap gap-x-8 gap-y-3 [&_dd]:whitespace-nowrap">
             <Figure label="Win rate">
-              <PlainText className={cn(muted && "text-muted-foreground")}>{pct(st.winRatePct)}</PlainText>
+              <PlainText className={cn(muted && "text-muted-foreground")}>{`${pct(st.winRatePct)} of ${st.trades}`}</PlainText>
             </Figure>
             <Figure label="Profit factor" definition="Net R of the wins over net R of the losses; breakevens left out.">
               <PlainText className={cn(muted && "text-muted-foreground")}>{st.profitFactor === null ? "— no losses" : ratio(st.profitFactor)}</PlainText>
@@ -95,7 +100,7 @@ function Header({ slug }: { slug: ModelSlug }) {
               <PlainText className={cn(muted && "text-muted-foreground")}>{`${pct(st.dayWinRatePct)} of ${st.days} ${st.days === 1 ? "day" : "days"}`}</PlainText>
             </Figure>
             <Figure label="Average duration">
-              <PlainText>{duration(st.avgHold.all)}</PlainText>
+              <PlainText className={cn(muted && "text-muted-foreground")}>{duration(st.avgHold.all)}</PlainText>
             </Figure>
             <Figure label="Win / BE / loss">
               <PlainText>{`${st.wins} / ${st.breakevens} / ${st.losses}`}</PlainText>
@@ -141,28 +146,30 @@ function Overview({ slug }: { slug: ModelSlug }) {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Card id="model-stats" title="Statistics">
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4">
-          <Figure label="Average winner">{st.wins ? <AmountText amount={st.avgWin} muted={muted} /> : <PlainText className="text-muted-foreground">— no wins</PlainText>}</Figure>
-          <Figure label="Average loser">{st.losses ? <AmountText amount={st.avgLoss} muted={muted} /> : <PlainText className="text-muted-foreground">— no losses</PlainText>}</Figure>
-          <Figure label="Expectancy" definition="(Win rate × average win) − (loss rate × average loss), in R.">
-            <SignedRText value={st.expectancyR} muted={muted} />
+          <Figure label="Average winner">{st.wins ? <><AmountText amount={st.avgWin} muted={muted} /><Count>· {st.wins} {st.wins === 1 ? "win" : "wins"}</Count></> : <PlainText className="text-muted-foreground">— no wins</PlainText>}</Figure>
+          <Figure label="Average loser">{st.losses ? <><AmountText amount={st.avgLoss} muted={muted} /><Count>· {st.losses} {st.losses === 1 ? "loss" : "losses"}</Count></> : <PlainText className="text-muted-foreground">— no losses</PlainText>}</Figure>
+          <Figure label="Expectancy" definition="Sum of net R ÷ closed trades with an R. Breakevens and all costs are included; a trade with no stop has no R and is left out.">
+            <SignedRText value={st.expectancyR} bySign muted={isSmallSample(st.expectancyTrades)} />
+            <Count>of {st.expectancyTrades}</Count>
           </Figure>
           <Figure label="Average realized R">
-            <SignedRText value={st.avgRealizedR} muted={muted} />
+            <SignedRText value={st.avgRealizedR} bySign muted={isSmallSample(st.expectancyTrades)} />
+            <Count>of {st.expectancyTrades}</Count>
           </Figure>
           <Figure label="Longs / shorts">
             <PlainText>{`${st.longs} / ${st.shorts}`}</PlainText>
           </Figure>
-          <Figure label="Missed trades" definition="Not tracked yet.">
+          <Figure label="Missed trades" definition="Missed trades aren't in the sample data yet.">
             <PlainText className="text-muted-foreground">—</PlainText>
           </Figure>
         </dl>
       </Card>
       <Card id="model-plan" title="Risk and setups">
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4">
-          <Figure label="Minimum reward" definition={facts.minR.src}>
+          <Figure label="Minimum reward" definition={`Smallest planned reward for this model (${plainSource(facts.minR.src)}).`}>
             <PlainText>{`${facts.minR.value}R`}</PlainText>
           </Figure>
-          <Figure label="Risk per trade" definition={`At most, ${facts.maxRiskPct.src}`}>
+          <Figure label="Risk per trade" definition={`The most you may risk on one trade (${plainSource(facts.maxRiskPct.src)}).`}>
             <PlainText>{`≤ ${facts.maxRiskPct.value}%`}</PlainText>
           </Figure>
         </dl>
@@ -255,7 +262,7 @@ function Rules({ slug }: { slug: ModelSlug }) {
           </TableBody>
         </Table>
         <p className="type-label text-muted-foreground">
-          A+ modifier, noted in the review: {A_PLUS_MODIFIER}. Its absence does not cost a star.
+          A+ modifier, noted in the review: {A_PLUS_MODIFIER}. Profile anchor: {A_PLUS_PROFILE_ANCHOR[strategyBySlug(slug)!.modelId]}. Absence of the A+ modifier does not cost a star.
         </p>
       </Card>
       <Card id="model-autofails" title="Automatic fails">
@@ -289,7 +296,7 @@ function Taxonomy({ slug }: { slug: ModelSlug }) {
   return (
     <Card id="model-taxonomy" title="Tags">
       <p className="type-body text-muted-foreground">
-        The tag categories a {name} trade carries. Hover or focus a tag for its playbook description.
+        Tags for {name} trades. Tags with a playbook description show it on hover or focus.
       </p>
       <dl className="flex flex-col">
         {taxonomyFor(slug).map((c) => (
@@ -369,11 +376,20 @@ export function ModelDetail({ slug, tab }: { slug: ModelSlug; tab: ModelTab }) {
         </section>
       ) : tab === "missed" ? (
         <div className="card-surface">
-          <EmptyState title="No missed trades" description="Missed trades will appear here once you log them. They are left out of reports by default." />
+          <EmptyState
+            title="No missed trades to show"
+            description="Missed trades aren't in the sample data yet. Once you log them they appear here, left out of reports by default."
+            action={
+              <Link href="/lab/add-trade/missed" className={buttonVariants()}>
+                Log a missed trade
+              </Link>
+            }
+          />
         </div>
       ) : tab === "notes" ? (
         <Card id="model-notes" title="Notes">
-          <RichTextToolbar />
+          <RichTextToolbar disabled />
+          <p className="type-label text-muted-foreground">Editing comes in Phase 4.</p>
           <p className="type-body min-h-40 rounded-md border border-border p-4 text-muted-foreground">No notes for {name} yet.</p>
         </Card>
       ) : (

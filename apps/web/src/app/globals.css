@@ -279,6 +279,42 @@
   }
 }
 
+/* Sign-in: the constellation drifts very slowly (design-direction §6); still under reduced motion. */
+@keyframes constellation-drift {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-12px, 6px) rotate(-1.5deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+@utility constellation-drift {
+  animation: constellation-drift 48s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A+ review: one brief gold shimmer on the laurel (design-direction §6). */
+@keyframes laurel-shimmer {
+  0%,
+  100% {
+    color: var(--color-bronze);
+  }
+  50% {
+    color: var(--color-primary);
+  }
+}
+@utility laurel-shimmer {
+  animation: laurel-shimmer 700ms var(--ease-out) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* One switch for all motion (design-direction 5.5). */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -18,11 +18,15 @@ import { cn } from "@/lib/utils";
 import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { inMode } from "@/lab/trades-data";
 import { TAG_CATEGORIES, tagReport, type TagRowStats } from "@/lab/reports-data";
+import { MODEL_ID } from "@/lab/trade-page-data";
 import { AmountText, pct, PlainText, signedR, useNetLabel } from "./stat-parts";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const plural = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
+/** A tag as shown: the Model category stores `smc`, `slq`, `smc 2.0` and shows the model's name. */
+const tagName = (categoryId: string, value: string) =>
+  categoryId === "model" ? (Object.entries(MODEL_ID).find(([, id]) => id === value)?.[0] ?? value) : value;
 
 /** Category tabs, one per taxonomy category (playbook §8, audit_rubric §4). */
 function CategoryTabs({ current }: { current: string }) {
@@ -48,13 +52,13 @@ function CategoryTabs({ current }: { current: string }) {
 /** "3 tags tied" when a headline spot is shared, so a tie is never hidden behind one name. */
 const tieNote = (n: number) => (n > 1 ? `${n} tags tied` : null);
 
-function Headline({ label, row, ties, children, hero = false }: { label: string; row: TagRowStats; ties: number; children?: ReactNode; hero?: boolean }) {
+function Headline({ label, category, row, ties, children, hero = false }: { label: string; category: string; row: TagRowStats; ties: number; children?: ReactNode; hero?: boolean }) {
   const tie = tieNote(ties);
   return (
     <section className="card-surface flex flex-col gap-2 p-5" aria-label={label}>
       <p className="type-label text-muted-foreground">{label}</p>
       <p className={cn(hero ? "text-xl" : "text-base", "font-semibold")}>
-        {row.value}
+        {tagName(category, row.value)}
         {tie ? <span className="type-label ml-2 font-normal text-muted-foreground">· {tie}</span> : null}
       </p>
       {children ? (
@@ -75,7 +79,9 @@ function Headline({ label, row, ties, children, hero = false }: { label: string;
  */
 function CostText({ costR, trades, className }: { costR: number; trades: number; className?: string }) {
   const small = isSmallSample(trades);
-  if (costR >= 0) {
+  // Exactly level with the clean trades: neither a cost nor an outperformance (wording is Q77).
+  if (costR === 0) return <span className={cn("tabular-nums text-muted-foreground", className)}>{signedR(0)}</span>;
+  if (costR > 0) {
     // Shown as it is, never as a gain (Ikram, 19 Nov 2026): neutral, with the note, greyed like any low sample.
     return (
       <span className="inline-flex flex-col items-end gap-0.5">
@@ -95,7 +101,7 @@ type TagMetric = "net" | "cost" | "winRate" | "trades" | "avgWin" | "avgLoss";
  * A tag chart with a metric picker (`7ccc672c`): horizontal bars, tags on the Y axis so long
  * names read in full. Bars of tags under ~10 trades are drawn muted and say so in the tooltip.
  */
-function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; title: string; rows: readonly TagRowStats[]; initial: TagMetric; mistakes: boolean }) {
+function TagMetricChart({ id, title, category, rows, initial, mistakes }: { id: string; title: string; category: string; rows: readonly TagRowStats[]; initial: TagMetric; mistakes: boolean }) {
   const mode = useViewMode((s) => s.mode);
   const unit = unitFor(mode);
   const netLabel = useNetLabel();
@@ -124,10 +130,18 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
                 ? (r.avgWin ? inMode(r.avgWin, mode) : 0)
                 : (r.avgLoss ? inMode(r.avgLoss, mode) : 0);
     const sign = metric === "net" ? r.net.r : metric === "cost" ? (r.costR! < 0 ? -1 : 0) : 0;
-    return { value: r.value, v, sign, trades: r.trades, small: isSmallSample(r.trades) };
+    return { value: tagName(category, r.value), v, sign, trades: r.trades, small: isSmallSample(r.trades) };
   });
   const amount = metric === "net" || metric === "avgWin" || metric === "avgLoss";
-  const xAxis = amount ? axisFor(unit, data.map((d) => d.v)) : metric === "cost" ? rAxis(data.map((d) => d.v)) : niceAxis(data.map((d) => d.v));
+  // Win % always runs 0–100, so bar length means the same on every tab.
+  const xAxis =
+    metric === "winRate"
+      ? { domain: [0, 100] as [number, number], ticks: [0, 20, 40, 60, 80, 100] }
+      : amount
+        ? axisFor(unit, data.map((d) => d.v))
+        : metric === "cost"
+          ? rAxis(data.map((d) => d.v))
+          : niceAxis(data.map((d) => d.v));
   const fmt = (v: number) =>
     amount ? unit.full(v) : metric === "cost" ? signedR(v) : metric === "winRate" ? `${Math.round(v)}%` : `${v}`;
   const fill = (d: (typeof data)[number]) => {
@@ -205,7 +219,7 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
 function TagCell({ category, row }: { category: string; row: TagRowStats }) {
   return (
     <span className="flex items-center gap-2">
-      <TagChip category={category} value={row.value} />
+      <TagChip category={category} value={row.value} label={tagName(category, row.value)} />
       {isSmallSample(row.trades) ? (
         <UiTooltip>
           <TooltipTrigger className="type-micro cursor-help rounded-sm bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -258,17 +272,19 @@ export function TagReport({ categoryId }: { categoryId: string }) {
     <div className="flex flex-col gap-6">
       <CategoryTabs current={categoryId} />
       <p className="type-label text-muted-foreground">
-        One month of fixtures: every tag has fewer than 10 trades, so all its figures are greyed and marked &ldquo;Low sample&rdquo;.
+        {rep.rows.every((r) => isSmallSample(r.trades))
+          ? <>One month of fixtures: every tag has fewer than 10 trades, so all its figures are greyed and marked &ldquo;Low sample&rdquo;.</>
+          : <>Tags with fewer than 10 trades are greyed and marked &ldquo;Low sample&rdquo;.</>}
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {mistakes ? (
           <>
-            <Headline label="Costliest mistake" row={byCost[0]!} ties={costTies(byCost[0]!.costR!)} hero>
+            <Headline label="Costliest mistake" category={categoryId} row={byCost[0]!} ties={costTies(byCost[0]!.costR!)} hero>
               <CostText costR={byCost[0]!.costR!} trades={byCost[0]!.trades} className="text-2xl font-semibold" />
             </Headline>
             {costs.length ? (
-              <Headline label="Smallest cost" row={costs.at(-1)!} ties={costTies(costs.at(-1)!.costR!)}>
+              <Headline label="Smallest cost" category={categoryId} row={costs.at(-1)!} ties={costTies(costs.at(-1)!.costR!)}>
                 <CostText costR={costs.at(-1)!.costR!} trades={costs.at(-1)!.trades} className="font-semibold" />
               </Headline>
             ) : (
@@ -277,7 +293,7 @@ export function TagReport({ categoryId }: { categoryId: string }) {
                 <p className="type-label text-muted-foreground">No mistake cost R in this range.</p>
               </section>
             )}
-            <Headline label="Most frequent" row={h.mostActive} ties={h.ties.mostActive} />
+            <Headline label="Most frequent" category={categoryId} row={h.mostActive} ties={h.ties.mostActive} />
             <section className="card-surface flex flex-col gap-2 p-5" aria-label="Clean trades">
               <p className="type-label text-muted-foreground">Reviewed trades with no mistake</p>
               <p className="text-base font-semibold">
@@ -290,14 +306,21 @@ export function TagReport({ categoryId }: { categoryId: string }) {
           </>
         ) : (
           <>
-            <Headline label="Best performing" row={h.best} ties={h.ties.best} hero>
+            <Headline label="Best performing" category={categoryId} row={h.best} ties={h.ties.best} hero>
               <AmountText amount={h.best.net} className="text-2xl font-semibold" muted={isSmallSample(h.best.trades)} />
             </Headline>
-            <Headline label="Least performing" row={h.least} ties={h.ties.least}>
-              <AmountText amount={h.least.net} className="font-semibold" muted={isSmallSample(h.least.trades)} />
-            </Headline>
-            <Headline label="Most active" row={h.mostActive} ties={h.ties.mostActive} />
-            <Headline label="Best win rate" row={h.bestWinRate} ties={h.ties.bestWinRate}>
+            {rep.rows.length === 1 ? (
+              <section className="card-surface flex flex-col gap-2 p-5" aria-label="Least performing">
+                <p className="type-label text-muted-foreground">Least performing</p>
+                <p className="type-label text-muted-foreground">Only one tag in this period.</p>
+              </section>
+            ) : (
+              <Headline label="Least performing" category={categoryId} row={h.least} ties={h.ties.least}>
+                <AmountText amount={h.least.net} className="font-semibold" muted={isSmallSample(h.least.trades)} />
+              </Headline>
+            )}
+            <Headline label="Most active" category={categoryId} row={h.mostActive} ties={h.ties.mostActive} />
+            <Headline label="Best win rate" category={categoryId} row={h.bestWinRate} ties={h.ties.bestWinRate}>
               <PlainText className="font-semibold">{pct(h.bestWinRate.winRatePct)}</PlainText>
             </Headline>
           </>
@@ -305,8 +328,8 @@ export function TagReport({ categoryId }: { categoryId: string }) {
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        <TagMetricChart id="tag-chart-1" title="By tag" rows={rep.rows} initial={mistakes ? "cost" : "net"} mistakes={mistakes} />
-        <TagMetricChart id="tag-chart-2" title="Compared with" rows={rep.rows} initial="winRate" mistakes={mistakes} />
+        <TagMetricChart id="tag-chart-1" title="By tag" category={categoryId} rows={rep.rows} initial={mistakes ? "cost" : "net"} mistakes={mistakes} />
+        <TagMetricChart id="tag-chart-2" title="Compared with" category={categoryId} rows={rep.rows} initial="winRate" mistakes={mistakes} />
       </div>
 
       <section aria-labelledby="tag-summary" className="card-surface flex flex-col gap-3 p-5">
@@ -389,7 +412,7 @@ export function TagReport({ categoryId }: { categoryId: string }) {
             <TableBody>
               {rep.rows.map((row) => (
                 <TableRow key={row.value} className="h-10">
-                  <TableCell>{row.value}</TableCell>
+                  <TableCell>{tagName(categoryId, row.value)}</TableCell>
                   {rep.pairs.map((p) => {
                     const cell = rep.cross[row.value]![p]!;
                     const small = isSmallSample(cell.trades);

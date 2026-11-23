@@ -27,8 +27,10 @@ export interface ReportStats extends PeriodStats {
   /** Negative. */
   readonly avgLoss: Amount;
   readonly avgTrade: Amount;
-  /** feature-parity: (win rate × avg win) − (loss rate × avg loss), in R. */
-  readonly expectancyR: number;
+  /** Ikram, 23 Nov 2026 (Q74): sum(net R) ÷ closed trades with an R, breakevens and all costs included. */
+  readonly expectancyR: number | null;
+  /** Closed trades in the expectancy: a No stop trade has no R, so it is left out, never counted as 0R. */
+  readonly expectancyTrades: number;
   /** Average winning trade ÷ |average losing trade|, in R. */
   readonly avgWinLossRatio: number | null;
   readonly largestWin: FixtureTrade | null;
@@ -45,7 +47,7 @@ export interface ReportStats extends PeriodStats {
   /** Mean of the trades' planned R (gross reward ÷ stop distance), over trades with a stop; null when none has one. */
   readonly avgPlannedR: number | null;
   readonly plannedRTrades: number;
-  readonly avgRealizedR: number;
+  readonly avgRealizedR: number | null;
 }
 
 /**
@@ -65,6 +67,12 @@ export function longestStreak(results: readonly TradeResult[], want: "win" | "lo
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
+/** The sample mean of net R over closed trades (Q74). `null` is a trade with no R (No stop), which is left out. */
+export function netRMean(netRs: readonly (number | null)[]): { readonly value: number | null; readonly trades: number } {
+  const known = netRs.filter((r): r is number => r !== null);
+  return { value: mean(known), trades: known.length };
+}
+
 export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats {
   const trades = rows.map((r) => r.fixture);
   const base = periodStats(trades);
@@ -72,7 +80,7 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
   const losses = trades.filter(isLoss);
   const avgWin = avgAmount(wins.map(amountOf));
   const avgLoss = avgAmount(losses.map(amountOf));
-  const n = trades.length;
+  const realized = netRMean(rows.map((r) => (r.page.rResult.kind === "ok" ? r.fixture.r : null)));
   const longs = trades.filter((t) => t.direction === "Long");
   const shorts = trades.filter((t) => t.direction === "Short");
   const byR = [...trades].sort((a, b) => b.r - a.r);
@@ -81,7 +89,8 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
     avgWin,
     avgLoss,
     avgTrade: avgAmount(trades.map(amountOf)),
-    expectancyR: n ? (wins.length / n) * avgWin.r - (losses.length / n) * Math.abs(avgLoss.r) : 0,
+    expectancyR: realized.value,
+    expectancyTrades: realized.trades,
     avgWinLossRatio: losses.length && wins.length ? avgWin.r / Math.abs(avgLoss.r) : null,
     largestWin: wins.length ? byR[0]! : null,
     largestLoss: losses.length ? byR.at(-1)! : null,
@@ -101,7 +110,7 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
     // No stop, no planned R (design-direction §3): such trades are left out, never counted as 0.
     avgPlannedR: mean(rows.flatMap((r) => (r.page.plannedR === null ? [] : [r.page.plannedR]))),
     plannedRTrades: rows.filter((r) => r.page.plannedR !== null).length,
-    avgRealizedR: mean(trades.map((t) => t.r)) ?? 0,
+    avgRealizedR: realized.value,
   };
 }
 
@@ -316,7 +325,8 @@ export interface PerformancePoint {
   readonly cumulative: Amount;
   readonly winRate: number;
   readonly profitFactor: number | null;
-  readonly expectancy: number;
+  readonly expectancy: number | null;
+  readonly expectancyTrades: number;
   readonly avgWinLoss: number | null;
 }
 
@@ -340,6 +350,7 @@ export function performanceSeries(grouping: Grouping): PerformancePoint[] {
       winRate: s.winRatePct,
       profitFactor: s.profitFactor,
       expectancy: s.expectancyR,
+      expectancyTrades: s.expectancyTrades,
       avgWinLoss: s.avgWinLossRatio,
     };
   });
@@ -436,7 +447,13 @@ export function tagReport(categoryId: string, source: readonly TradeRow[] = TRAD
     cleanAvgR = clean.length ? clean.reduce((a, b) => a + b, 0) / clean.length : undefined;
     if (cleanAvgR !== undefined) {
       const base = cleanAvgR;
-      rows = rows.map((row) => ({ ...row, costR: (row.net.r / row.trades - base) * row.trades })).sort((a, b) => a.costR! - b.costR!);
+      rows = rows
+        .map((row) => {
+          const cost = (row.net.r / row.trades - base) * row.trades;
+          // Floating-point noise on equal averages is no cost.
+          return { ...row, costR: Math.abs(cost) < 1e-9 ? 0 : cost };
+        })
+        .sort((a, b) => a.costR - b.costR);
     }
   } else {
     rows = rows.sort((a, b) => b.net.r - a.net.r);
@@ -627,7 +644,13 @@ export interface Recap {
    */
   readonly fixFirst:
     | { readonly kind: "cost"; readonly value: string; readonly costR: number; readonly trades: number; readonly cleanTrades: number; readonly cleanAvgR: number }
-    | { readonly kind: "none" }
+    | {
+        readonly kind: "none";
+        /** Mistakes that beat the clean trades: shown as they are, never as a gain (Ikram, 19 Nov 2026). */
+        readonly outperformed: readonly { readonly value: string; readonly trades: number }[];
+        readonly cleanTrades: number;
+        readonly cleanAvgR: number | null;
+      }
     | { readonly kind: "no-baseline" };
 }
 
@@ -664,11 +687,16 @@ function buildRecap(kind: "weekly" | "monthly", id: string, label: string, creat
     // Recurring = seen on 2 or more trades in the period (Ikram, 19 Nov 2026).
     recurringMistakes: (mistakes?.rows ?? []).filter((r) => r.trades >= 2).map((r) => ({ value: r.value, trades: r.trades })),
     fixFirst:
-      mistakes?.rows.length && mistakes.cleanAvgR === undefined
+      rows.length && mistakes?.cleanTrades === 0
         ? { kind: "no-baseline" }
         : costly.length
           ? { kind: "cost", value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades, cleanTrades: mistakes!.cleanTrades!, cleanAvgR: mistakes!.cleanAvgR! }
-          : { kind: "none" },
+          : {
+              kind: "none",
+              outperformed: (mistakes?.rows ?? []).filter((r) => (r.costR ?? 0) > 0).map((r) => ({ value: r.value, trades: r.trades })),
+              cleanTrades: mistakes?.cleanTrades ?? 0,
+              cleanAvgR: mistakes?.cleanAvgR ?? null,
+            },
   };
 }
 

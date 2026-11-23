@@ -31,7 +31,7 @@ export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, classN
 
   if (!small) {
     return (
-      <span className={cn("inline-flex items-baseline gap-2", className)}>
+      <span className={cn("inline-flex flex-wrap items-baseline gap-2", className)}>
         {children}
         {count}
       </span>
@@ -42,7 +42,7 @@ export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, classN
     <Tooltip>
       <TooltipTrigger
         className={cn(
-          "inline-flex cursor-help items-baseline gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex cursor-help flex-wrap items-baseline gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
           className,
         )}
       >

@@ -35,6 +35,8 @@ export interface ResultBadgeProps {
   readonly breakevenR?: number;
   /** Show the R value beside the label. */
   readonly showR?: boolean;
+  /** "Breakeven" in full instead of "BE", where there is room. */
+  readonly fullLabel?: boolean;
   readonly className?: string;
 }
 
@@ -42,7 +44,7 @@ export interface ResultBadgeProps {
  * Result chip. Never colour alone: every state has an icon, a word and a signed R value.
  * A rule-following loss is terracotta; crimson is reserved for rule breaks.
  */
-export function ResultBadge({ r, breakevenR, showR = true, className }: ResultBadgeProps) {
+export function ResultBadge({ r, breakevenR, showR = true, fullLabel = false, className }: ResultBadgeProps) {
   const result = resultOf(r, breakevenR);
   const { label, className: tone, Icon } = STYLES[result];
 
@@ -52,7 +54,7 @@ export function ResultBadge({ r, breakevenR, showR = true, className }: ResultBa
       className={cn("type-label inline-flex h-6 items-center gap-1.5 rounded-sm px-2 whitespace-nowrap", tone, className)}
     >
       <Icon aria-hidden strokeWidth={2} className="size-3.5" />
-      <span>{label}</span>
+      <span>{fullLabel && result === "breakeven" ? "Breakeven" : label}</span>
       {showR ? <span className="tabular-nums">{formatR(r)}</span> : null}
     </span>
   );

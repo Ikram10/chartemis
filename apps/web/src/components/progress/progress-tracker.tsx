@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { MASK, useViewMode } from "@/lib/view-mode";
-import { PROGRESS_RULES, progressScoreHeatMap, progressSummary, ruleSummaries, STAGES, today, type ProgressCheckRow, type RuleSummary } from "@/lab/progress-data";
+import { PROGRESS_DAYS, PROGRESS_RULES, progressScoreHeatMap, progressSummary, ruleSummaries, STAGES, today, type ProgressCheckRow, type RuleSummary } from "@/lab/progress-data";
 
 /** Each outcome has an icon and a word; colour is never the only cue. A missed habit is a warning (ochre); crimson stays for rule breaks, laurel and terracotta for trade results. */
 const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
@@ -23,16 +23,25 @@ const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; to
   "not-recorded": { label: "Not recorded", icon: CircleDashed, tone: "text-muted-foreground" },
 };
 
-function Outcome({ outcome }: { outcome: RuleOutcome }) {
+/** A late pass (Q72) carries a "late" chip; an open journal says what it is due by. */
+function Outcome({ outcome, late = false, due = null }: { outcome: RuleOutcome; late?: boolean; due?: ProgressCheckRow["due"] }) {
   const o = OUTCOME[outcome];
   const Icon = o.icon;
   return (
     <span className={cn("type-label inline-flex items-center gap-1.5 whitespace-nowrap", o.tone)}>
       <Icon aria-hidden strokeWidth={1.5} className="size-4" />
       {o.label}
+      {late ? <span className="rounded-sm bg-raised px-1.5 text-muted-foreground">late</span> : null}
+      {outcome === "open" && due === "before-first-entry" ? <span className="text-muted-foreground">· due before the first entry</span> : null}
     </span>
   );
 }
+
+/** Journal by 07:00: how many decided days were on time and how many late (Q72: the tooltip shows both). */
+const journalCounts = () => {
+  const checks = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === "journal-by")!).filter((c) => c.outcome === "met");
+  return { onTime: checks.filter((c) => !c.late).length, late: checks.filter((c) => c.late).length };
+};
 
 function Card({ id, title, children, className, aside }: { id: string; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
@@ -48,7 +57,7 @@ function Card({ id, title, children, className, aside }: { id: string; title: st
   );
 }
 
-/** "3 met of 4 decided · 1 open": the counts behind today's score, so a still-open rule is never read as missed. */
+/** "4 met of 4 decided · 1 open": the counts behind today's score, so a still-open rule is never read as missed. */
 function todayNote(met: number, decided: number, open: number, total: number) {
   const parts = [`${met} met of ${decided} decided`];
   if (open) parts.push(`${open} open until the day ends`);
@@ -140,7 +149,7 @@ export function ProgressTracker() {
                               <span className="type-body">{rule.title}</span>
                               <CheckValue check={check} />
                             </span>
-                            <Outcome outcome={check.outcome} />
+                            <Outcome outcome={check.outcome} late={check.late} due={check.due} />
                           </li>
                         );
                       })}
@@ -200,11 +209,14 @@ export function ProgressTracker() {
                       <TooltipTrigger className="rounded-sm text-left underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {r.rule.condition}
                       </TooltipTrigger>
-                      <TooltipContent>Source: {r.rule.src}</TooltipContent>
+                      <TooltipContent>
+                        Source: {r.rule.src}
+                        {r.rule.id === "journal-by" ? ` · On time ${journalCounts().onTime} · late ${journalCounts().late}` : ""}
+                      </TooltipContent>
                     </Tooltip>
                   </TableCell>
                   <TableCell>
-                    <Outcome outcome={r.today.outcome} />
+                    <Outcome outcome={r.today.outcome} late={r.today.late} due={r.today.due} />
                   </TableCell>
                   <TableCell>
                     <Average average={r.average} />

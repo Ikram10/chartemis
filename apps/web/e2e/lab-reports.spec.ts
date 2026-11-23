@@ -34,7 +34,7 @@ test("Performance: the metric picker changes the chart; Summary shows PF 3.54 an
   await expect(page.getByRole("img", { name: /^Win % by day/ })).toBeVisible();
   const kpis = page.locator("section[aria-labelledby=perf-kpis]");
   await expect(kpis).toContainText("3.54");
-  await expect(kpis).toContainText("+0.89R");
+  await expect(kpis).toContainText("Trade expectancy+0.88Rof 12");
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 

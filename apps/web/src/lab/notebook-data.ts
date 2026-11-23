@@ -10,7 +10,7 @@
  */
 
 import { resultOf, type TradeResult } from "@/components/result-badge";
-import { formatR } from "@/lib/format";
+import { formatR, roundTo } from "@/lib/format";
 import { formatUsd, MASK, sumAmounts, unitFor, type Amount, type ViewMode } from "@/lib/view-mode";
 import { FIXTURE_TRADES, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { dayResult } from "./reports-data";
@@ -23,8 +23,8 @@ const LAB_ACCOUNT_ID = "ftmo-100k";
 
 // ---------- Rows, one interface per table ----------
 
-/** `note_folders.kind` (master-plan §4): day / recap / trade / backtest / custom. */
-export type FolderKind = "trade" | "day" | "recap" | "backtest" | "custom";
+/** `note_folders.kind` (master-plan §4): day / recap / trade / backtest / free / custom. Every kind but custom is a system folder. */
+export type FolderKind = "trade" | "day" | "recap" | "backtest" | "free" | "custom";
 
 export interface NoteFolderRow {
   readonly id: string;
@@ -78,7 +78,7 @@ export interface DailyEntryRow {
   readonly mood: number | null;
   readonly sleep: number | null;
   readonly confidence: number | null;
-  /** Ritual stage timestamps as in master-plan §4; only the plan time is known in the fixtures (19 Nov, 07:12). */
+  /** The plan's FIRST-saved time (Q72: never the last edit). Only known in the fixtures for 19 Nov, 07:12. */
   readonly planDoneAt: string | null;
   /** Finish my day. The fixtures give no times, so a finished past day carries its date alone. Null = not finished. */
   readonly finishedAt: string | null;
@@ -108,7 +108,7 @@ export const FOLDERS: readonly NoteFolderRow[] = [
   folder("trade-notes", "Trade Notes", "trade", 1),
   folder("daily-journal", "Daily Journal", "day", 2),
   folder("sessions-recap", "Sessions Recap", "recap", 3),
-  folder("my-notes", "My notes", "custom", 4),
+  folder("my-notes", "My notes", "free", 4),
 ];
 
 const iso = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;
@@ -250,7 +250,7 @@ export const tradesOn = (date: string) => FIXTURE_TRADES.filter((t) => iso(domOf
 export interface Figure {
   readonly label: string;
   readonly value: string;
-  readonly tone: "win" | "loss" | "neutral";
+  readonly tone: "win" | "loss" | "breakeven" | "neutral";
   /** Shown as a tooltip: what the figure is measured against. */
   readonly hint?: string;
   /** Prices, pips and lots are shown in mono. */
@@ -258,6 +258,10 @@ export interface Figure {
 }
 
 const toneOf = (v: number): Figure["tone"] => (v > 0 ? "win" : v < 0 ? "loss" : "neutral");
+/** Pips are gross, so they colour by sign, on the value as shown: 0.0 has no colour. */
+const pipTone = (pips: number) => toneOf(roundTo(pips, 1));
+/** A net figure follows the result (±0.1R is breakeven), so a small negative is never coloured as a loss. */
+const netTone = (r: number): Figure["tone"] => resultOf(r);
 const hidden = (mode: ViewMode) => mode === "privacy";
 const ctx = { startingBalance: STARTING_BALANCE };
 
@@ -267,17 +271,17 @@ const ctx = { startingBalance: STARTING_BALANCE };
  */
 function resultIn(amount: Amount, hasR: boolean, mode: ViewMode, hasBalance = true): { value: string; tone: Figure["tone"]; unit: string } {
   if (mode === "pips" || (hidden(mode) && !hasR)) {
-    return { value: unitFor("pips").full(amount.pips), tone: toneOf(amount.pips), unit: "gross pips" };
+    return { value: unitFor("pips").full(amount.pips), tone: pipTone(amount.pips), unit: "gross pips" };
   }
   // A trade outside the fixture account has no balance for % (as on the Trade page), so % falls back to $.
   if (mode === "currency" || (mode === "r" && !hasR) || (mode === "percent" && !hasBalance)) {
-    return { value: formatUsd(amount.usd), tone: toneOf(amount.usd), unit: "$" };
+    return { value: formatUsd(amount.usd), tone: hasR ? netTone(amount.r) : "neutral", unit: "$" };
   }
   if (mode === "percent") {
     const pct = (amount.usd / ctx.startingBalance) * 100;
-    return { value: unitFor("percent").full(pct), tone: toneOf(pct), unit: "% of starting balance" };
+    return { value: unitFor("percent").full(pct), tone: hasR ? netTone(amount.r) : "neutral", unit: "% of starting balance" };
   }
-  return { value: formatR(amount.r), tone: hasR ? toneOf(amount.r) : "neutral", unit: "R" };
+  return { value: formatR(amount.r), tone: hasR ? netTone(amount.r) : "neutral", unit: "R" };
 }
 
 /** A trade note's result for the list and the strip's hero. */
@@ -296,15 +300,15 @@ export function tradeStrip(t: TradePageData, mode: ViewMode): { hero: ReturnType
     hero,
     figures: [
       // Net R once: as the hero in R and privacy modes, else as a figure.
-      ...(hero.unit === "R" ? [] : [{ label: "Net R", value: a.hasR ? formatR(a.r) : "No R", tone: a.hasR ? toneOf(a.r) : ("neutral" as const) }]),
-      { label: "Gross pips", value: unitFor("pips").full(t.pips), tone: toneOf(t.pips), mono: true },
+      ...(hero.unit === "R" ? [] : [{ label: "Net R", value: a.hasR ? formatR(a.r) : "No R", tone: a.hasR ? netTone(a.r) : ("neutral" as const) }]),
+      { label: "Gross pips", value: unitFor("pips").full(t.pips), tone: pipTone(t.pips), mono: true },
       { label: "Lots", value: hidden(mode) ? MASK : t.lots.toFixed(2), tone: "neutral", mono: true },
       { label: "Commission", value: hidden(mode) ? MASK : `−${formatUsd(t.commission, { signed: false })}`, tone: "neutral" },
       { label: "Gross P&L", value: money(t.gross), tone: hidden(mode) ? "neutral" : toneOf(t.gross) },
       {
         label: "Net ROI",
         value: hidden(mode) || roi === null ? (roi === null ? "—" : MASK) : unitFor("percent").full(roi),
-        tone: hidden(mode) || roi === null ? "neutral" : toneOf(roi),
+        tone: hidden(mode) || roi === null ? "neutral" : a.hasR ? netTone(a.r) : "neutral",
         hint: roi === null ? "No account balance for this trade (outside the fixture account)." : "Net ÷ the account balance before the trade.",
       },
     ],
@@ -338,8 +342,8 @@ export function dayStrip(date: string, mode: ViewMode): DayStrip {
     result: trades.length ? dayResult(trades.map((t) => t.r)) : null,
     figures: trades.length
       ? [
-          ...(hero?.unit === "R" ? [] : [{ label: "Net R", value: formatR(amount.r), tone: toneOf(amount.r) }]),
-          { label: "Gross pips", value: unitFor("pips").full(amount.pips), tone: toneOf(amount.pips), mono: true },
+          ...(hero?.unit === "R" ? [] : [{ label: "Net R", value: formatR(amount.r), tone: netTone(amount.r) }]),
+          { label: "Gross pips", value: unitFor("pips").full(amount.pips), tone: pipTone(amount.pips), mono: true },
           { label: "Lots", value: hidden(mode) ? MASK : trades.reduce((s, t) => s + t.lots, 0).toFixed(2), tone: "neutral", mono: true },
           { label: "Gross P&L", value: hidden(mode) ? MASK : formatUsd(gross), tone: hidden(mode) ? "neutral" : toneOf(gross) },
         ]
@@ -367,6 +371,11 @@ export interface ReviewLevels {
   readonly target: number;
   /** Levels an older review note typed by hand, shown only as a labelled legacy line. */
   readonly legacy: { readonly stop: number; readonly target: number; readonly issues: readonly LegacyIssue[] } | null;
+}
+
+/** A No stop or Data quality flag is still open on the trade, so it cannot show the A+ laurel (Q80). */
+export function hasUnresolvedDataFlag(t: TradePageData): boolean {
+  return t.rResult.kind !== "ok" || (t.excursion?.issues.length ?? 0) > 0 || (reviewLevels(t).legacy?.issues.length ?? 0) > 0;
 }
 
 /** Stop and target come from the trade fields only; a review note's own levels are never used. */

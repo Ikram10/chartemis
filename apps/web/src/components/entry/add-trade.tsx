@@ -247,7 +247,7 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
                 aria-required={!form.noStop || undefined}
                 aria-invalid={stopInvalid || undefined}
                 aria-describedby={stopInvalid ? `${id}-stop-error` : undefined}
-                className={cn(priceInput, stopInvalid && "aria-invalid:border-ochre aria-invalid:ring-ochre/20")}
+                className={priceInput}
                 value={form.noStop ? "" : (form.stop ?? "")}
                 onChange={(e) => set({ stop: num(e.target.value) })}
                 disabled={form.noStop}

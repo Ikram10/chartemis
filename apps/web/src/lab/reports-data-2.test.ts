@@ -70,7 +70,8 @@ describe("Recaps (due at Thu 19 Nov 2026)", () => {
     expect(w.stats.trades).toBe(4);
     expect(Math.round(w.discipline.score!)).toBe(95);
     // Clean reviewed trades 9 and 13 Nov average −0.555R; both mistakes (11 and 12 Nov) did better, so no fix-first line.
-    expect(w.fixFirst).toEqual({ kind: "none" });
+    expect(w.fixFirst).toMatchObject({ kind: "none", cleanTrades: 2 });
+    expect(w.fixFirst.kind === "none" && w.fixFirst.outperformed.map((m) => m.value).sort()).toEqual(["entry can be refined", "premature breakeven"]);
   });
 
   it("week of 2 Nov: fix first = market chased, cost against that week's clean trades", () => {

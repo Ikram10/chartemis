@@ -357,4 +357,54 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Settings, import history",
     description: "The lab's two sample imports with Undo.",
   },
+  {
+    path: "/lab/sign-in" as Route,
+    title: "Sign-in",
+    description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",
+  },
+  {
+    path: "/lab/sign-in/refused" as Route,
+    title: "Sign-in, refused",
+    description: "An account not on the allowlist: the reason in ochre.",
+  },
+  {
+    path: "/lab/empty" as Route,
+    title: "Empty states",
+    description: "Index of the brand-new-account screens.",
+  },
+  {
+    path: "/lab/empty/dashboard" as Route,
+    title: "Empty, Dashboard",
+    description: "No trades yet: KPIs show no data; Import trades.",
+  },
+  {
+    path: "/lab/empty/trades" as Route,
+    title: "Empty, Trades",
+    description: "No trading days yet.",
+  },
+  {
+    path: "/lab/empty/reports" as Route,
+    title: "Empty, Reports",
+    description: "Reports fill in after your first trades.",
+  },
+  {
+    path: "/lab/empty/models" as Route,
+    title: "Empty, Models",
+    description: "The three models with no trades.",
+  },
+  {
+    path: "/lab/empty/progress" as Route,
+    title: "Empty, Progress Tracker",
+    description: "Today's rules open or not applicable; no streak yet.",
+  },
+  {
+    path: "/lab/empty/start-my-day" as Route,
+    title: "Empty, Start My Day",
+    description: "0 of 5 stages, no trades to review.",
+  },
+  {
+    path: "/lab/empty/loading" as Route,
+    title: "Loading",
+    description: "Loader and Dashboard skeletons.",
+  },
 ];

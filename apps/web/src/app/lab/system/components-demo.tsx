@@ -131,7 +131,7 @@ export function DataDisplayDemo() {
                   <RValue value={t.r} />
                 </TableCell>
                 <TableCell>
-                  <StarRating grades={gradesFor(t)} />
+                  <StarRating grades={gradesFor(t)} automaticFail={t.autoFail !== null} />
                 </TableCell>
                 <TableCell>
                   <span className="flex gap-1.5">

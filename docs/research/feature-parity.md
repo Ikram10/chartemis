@@ -96,7 +96,7 @@ R after commission and swap; breakeven = ±0.1R; closed trades on close day.
 
 - Planned R = initial target ÷ trade risk · Realized R = net P&L ÷ trade risk
 - Win % = wins ÷ total × 100 · Profit factor = gross profit ÷ |gross loss|
-- Expectancy = (win rate × avg win) − (loss rate × avg loss)
+- **Expectancy** = sum(net R) ÷ closed trades, breakevens and all commissions, fees and swap included (Ikram, 23 Nov 2026, Q74; replaces (win rate × avg win) − (loss rate × avg loss)). A No stop trade has no R and is left out, never counted as 0R; the figure shows how many trades it uses. It is coloured by its sign as displayed, because the ±0.1R breakeven band applies to trades and days, not to an average (Q76); under 10 trades it is greyed as usual.
 - ~~Max drawdown % = largest peak-to-trough drop ÷ peak cumulative P&L before the drop × 100~~ (superseded on 19 Nov 2026 by the realised drawdown below, which the Health score now uses too) · ~~Recovery factor = net profit ÷ max drawdown~~ (superseded: see below)
 - Consistency = 0 if average profit < 0, else σ(profits) ÷ total profit
 

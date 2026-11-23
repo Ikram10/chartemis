@@ -54,6 +54,7 @@ export function RunningPnlChart({ points, unit, className }: { points: readonly 
   const zeroIn = (lo: number, hi: number) => (hi === lo ? (hi > 0 ? 1 : 0) : Math.min(1, Math.max(0, hi / (hi - lo))));
   const zeroAt = zeroIn(Math.min(0, ...values), Math.max(0, ...values));
   const zeroOnLine = zeroIn(Math.min(...values), Math.max(...values));
+  const flat = Math.min(...values) === Math.max(...values);
   const first = data[0]!;
   const last = data.at(-1)!;
 
@@ -105,12 +106,19 @@ export function RunningPnlChart({ points, unit, className }: { points: readonly 
             type="linear"
             dataKey="value"
             baseValue={0}
-            stroke={`url(#${id}-stroke)`}
+            // A flat line has a zero-height box, so a gradient stroke would not paint.
+            stroke={flat ? colors.axis : `url(#${id}-stroke)`}
             strokeWidth={chartTheme.line.strokeWidth}
             strokeDasharray="6 5"
             fill={`url(#${id}-fill)`}
-            dot={{ r: 4, fill: colors.surface, strokeWidth: 2 }}
-            activeDot={{ r: 5, stroke: colors.surface, strokeWidth: 2 }}
+            // Markers are solid circles in their own result colour: they must not inherit the line's dashes or split gradient.
+            dot={({ cx, cy, index, payload }: { cx?: number; cy?: number; index?: number; payload?: { value: number } }) => {
+              if (cx === undefined || cy === undefined) return <g key={index} />;
+              const value = payload?.value ?? 0;
+              const stroke = flat || value === 0 ? colors.axis : value > 0 ? colors.win : colors.loss;
+              return <circle key={index} cx={cx} cy={cy} r={4} fill={colors.surface} stroke={stroke} strokeWidth={2} strokeDasharray="none" />;
+            }}
+            activeDot={{ r: 5, stroke: colors.surface, strokeWidth: 2, strokeDasharray: "none" }}
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}
           />
@@ -144,7 +152,7 @@ export function RunningPnlSparkline({ points, className }: { points: readonly Ru
           <XAxis type="number" dataKey="x" domain={["dataMin", "dataMax"]} hide />
           <YAxis domain={[lo, hi]} hide />
           <ReferenceLine y={0} stroke={colors.grid} />
-          <Area type="linear" dataKey="value" baseValue={0} stroke={`url(#${id}-s)`} strokeWidth={1.5} strokeDasharray="4 3" fill="none" dot={false} isAnimationActive={false} />
+          <Area type="linear" dataKey="value" baseValue={0} stroke={vHi === vLo ? colors.axis : `url(#${id}-s)`} strokeWidth={1.5} strokeDasharray="4 3" fill="none" dot={false} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
