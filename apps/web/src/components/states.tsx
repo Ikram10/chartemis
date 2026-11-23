@@ -27,7 +27,8 @@ export function ColumnGlyph({ size = 96, className }: { size?: number; className
       <path {...line} d="M32 24h32v4H32z" />
       {/* shaft with entasis and flutes */}
       <path {...line} d="M33 28c-1.5 16-1.5 32 0 48M63 28c1.5 16 1.5 32 0 48" />
-      <path {...line} d="M40.5 29c-.8 15-.8 31 0 46M48 29v46M55.5 29c.8 15 .8 31 0 46" />
+      <path {...line} d="M34 31.500h28" />
+      <path {...line} d="M39 32c-.8 14-.8 29 0 43M48 32v43M57 32c.8 14 .8 29 0 43" />
       {/* base and steps */}
       <path {...line} d="M30 76h36v4H30z" />
       <path {...line} d="M24 80h48v5H24z" />

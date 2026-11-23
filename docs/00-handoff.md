@@ -40,10 +40,14 @@
 - Token additions approved by Ikram: Midnight gradient end `#0E1430`, Marble veining 3% in bronze.
 - `design/reference/tradezella/INDEX.md` maps all 58 reference screenshots.
 
+## Done on 16 Nov, continued (branch `phase-1b-ii-charts-glyphs`, PR #3 on top of PR #2)
+- 1B-i reviewed by `rules-auditor` and `ui-reviewer`; findings fixed; approved by Ikram.
+- 1B-ii built: KPI visuals, Health and Discipline radars, daily bars, drawdown, trade-time scatter, the remaining glyphs, the full `/lab/system` page, and `pnpm screens`.
+
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
-2. Ikram reviews 1B-i (PR #2) on the preview. Then **1B-ii**: remaining charts, glyphs, full system page, `pnpm screens`, ui-reviewer loop.
-3. **1C:** app shell + lab screens. Dashboard and Trade page first.
+2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
+3. **1C:** app shell + lab screens. Dashboard and Trade page first. Before it starts: extend `fixtures.md` (question 9) and settle the design questions marked 1B-ii or 1C below.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

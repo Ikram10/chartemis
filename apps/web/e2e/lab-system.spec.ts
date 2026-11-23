@@ -8,7 +8,7 @@ async function openLab(page: Page, theme: (typeof THEMES)[number]) {
   await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
   await page.goto("/lab/system");
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-  await expect(page.locator(".recharts-area-curve")).toBeVisible();
+  await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
 }
 
 test("the lab opens without signing in", async ({ page }) => {

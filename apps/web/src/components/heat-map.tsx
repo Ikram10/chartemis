@@ -9,7 +9,7 @@ export interface HeatMapCell {
   readonly label: string;
 }
 
-/** Moonlight mixed into the cell, per level. Level 0 is an empty outline. */
+/** Moonlight mixed into the cell, per level. Level 0 is a quiet neutral fill. */
 const LEVELS = ["0%", "30%", "55%", "78%", "100%"] as const;
 const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""] as const;
 
@@ -18,10 +18,12 @@ function level(value: number): number {
   return Math.min(4, Math.max(1, Math.ceil(value * 4)));
 }
 
-const fill = (mix: string) =>
-  mix === "0%"
-    ? undefined
-    : { backgroundColor: `color-mix(in srgb, var(--color-moonlight) ${mix}, var(--color-surface))` };
+const fill = (mix: string) => ({
+  backgroundColor:
+    mix === "0%"
+      ? "color-mix(in srgb, var(--color-foreground) 9%, var(--color-surface))"
+      : `color-mix(in srgb, var(--color-moonlight) ${mix}, var(--color-surface))`,
+});
 
 /**
  * Day-per-cell heat map for the Progress Tracker (design-direction §2.10). Weeks run left to
@@ -52,7 +54,7 @@ export function HeatMap({ cells, className }: { cells: readonly HeatMapCell[]; c
               <li
                 key={cell.date}
                 title={cell.label}
-                className={cn("size-4 rounded-[3px]", mix === "0%" && "ring-1 ring-inset ring-border")}
+                className="size-4 rounded-[3px]"
                 style={fill(mix)}
               >
                 <span className="sr-only">{cell.label}</span>
@@ -66,7 +68,7 @@ export function HeatMap({ cells, className }: { cells: readonly HeatMapCell[]; c
         {LEVELS.map((mix) => (
           <span
             key={mix}
-            className={cn("size-3 rounded-[3px]", mix === "0%" && "ring-1 ring-inset ring-border")}
+            className="size-3 rounded-[3px]"
             style={fill(mix)}
           />
         ))}

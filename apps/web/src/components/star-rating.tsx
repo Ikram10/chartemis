@@ -57,7 +57,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
         <span className="flex gap-0.5" aria-hidden>
           {RUBRIC_STARS.map((s) => (
-            <Star key={s.star} strokeWidth={1.5} className="size-3" />
+            <Star key={s.star} strokeWidth={1.5} strokeDasharray="2 2.5" className="size-3" />
           ))}
         </span>
         Not reviewed

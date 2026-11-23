@@ -70,9 +70,9 @@ export function StatWidget({
   const tone = !signed || value === 0 ? "text-foreground" : value > 0 ? "text-laurel" : "text-terracotta";
 
   return (
-    <section className={cn("card-surface flex flex-col gap-2 p-5", className)}>
-      <header className="flex items-center gap-1.5">
-        <h3 className="type-label text-muted-foreground">{label}</h3>
+    <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5", className)}>
+      <header className="col-span-2 flex items-center gap-1.5">
+        <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
         <Tooltip>
           <TooltipTrigger
             aria-label={`What is ${label}?`}
@@ -83,17 +83,17 @@ export function StatWidget({
           <TooltipContent>{definition}</TooltipContent>
         </Tooltip>
       </header>
-      <div className="flex items-end justify-between gap-4">
-        {/* The settled value is in the markup; the count-up only changes what is painted. */}
-        <p className={cn("type-kpi", tone)}>
-          <span ref={numeral} aria-hidden>
-            {formatValue(value)}
-          </span>
-          <span className="sr-only">{formatValue(value)}</span>
-        </p>
-        {visual ? <div className="shrink-0">{visual}</div> : null}
-      </div>
-      {detail ? <p className="type-label text-muted-foreground">{detail}</p> : null}
+      {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. */}
+      <div className="col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden">{visual}</div>
+      {/* The settled value is in the markup; the count-up only changes what is painted. */}
+      <p className={cn("type-kpi col-start-1 row-start-2", tone)}>
+        <span ref={numeral} aria-hidden>
+          {formatValue(value)}
+        </span>
+        <span className="sr-only">{formatValue(value)}</span>
+      </p>
+      {/* One detail line is always reserved, so every card in a row is the same height. */}
+      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground">{detail}</p>
     </section>
   );
 }

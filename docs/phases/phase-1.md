@@ -2,7 +2,7 @@
 
 Goal: a running, deployed app shell with Google sign-in, and a `/lab` that shows every V1 screen in the new design with fixture data. Gate D (design approval) happens here.
 
-Status: **1A approved 15 Nov 2026** (PR #1). **1B approved 16 Nov 2026 and split in two**: 1B-i built (PR #2), 1B-ii not started. 1C is still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
+Status: **1A approved 15 Nov 2026** (PR #1). **1B approved 16 Nov 2026 and split in two**: 1B-i built (PR #2), 1B-ii built (PR #3), both awaiting Ikram's review. 1C is still draft v2. Layout authority: `docs/design/design-direction.md` v3 and the screenshots in `design/reference/tradezella/`.
 
 ## 1A — Scaffold, auth and core rules (branch `phase-1a-foundation`)
 
@@ -40,10 +40,10 @@ Split into two PRs on 16 Nov 2026. `/lab` is open without sign-in on localhost a
 **Exit:** Ikram approves foundations, primitives and components on the preview in both themes.
 
 ### 1B-ii — charts, glyphs, full system page (base `phase-1b-i-foundations`)
-1. **Charts:** semicircle gauge, ring, two-bar, Health radar (six axes from feature-parity; values are placeholders until the Phase 5 formula is settled), Discipline radar (I–V), daily bars, scatter, drawdown area.
+1. **Charts:** semicircle gauge, ring, two-bar, Health radar (six axes from feature-parity; values are placeholders until the Phase 5 formula is settled), Discipline radar (I–V), daily bars, trade-time scatter, drawdown area. The trade-duration scatter waits for exit times in the fixtures.
 2. **Glyphs:** laurel, meander, moon phases, column, owl, bow.
 3. **Full `/lab/system`** with every section on fixture data.
-4. **`pnpm screens`:** Playwright script that visits every `/lab/*` route in both themes at 1440×900 full page and saves PNGs to `design/screens/`.
+4. **`pnpm screens`:** Playwright run (`apps/web/screens/capture.spec.ts`) that visits every route in `apps/web/src/lab/routes.ts` in both themes at 1440×900, and saves the full page and each section to `design/screens/`.
 5. **Review loop:** `pnpm screens` → `ui-reviewer` → fix blockers and majors → Ikram approves.
 
 **Exit:** ui-reviewer passes `/lab/system` with no blockers; Ikram approves the system page.

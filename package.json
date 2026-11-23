@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "pnpm --filter @chartemis/web e2e",
+    "screens": "pnpm build && pnpm --filter @chartemis/web screens",
     "db:types": "supabase gen types typescript --remote --schema public > apps/web/src/lib/supabase/database.types.ts"
   },
   "devDependencies": {

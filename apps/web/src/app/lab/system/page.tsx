@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cumulativeR, FIXTURE_SUMMARY, FIXTURE_TRADES } from "@/lab/fixtures";
 import { COLOUR_TOKENS, TEXT_TOKENS, THEME_IDS, UI_TOKENS, worstContrast } from "@/lab/tokens";
 import { formatR } from "@/lib/format";
+import { ChartsDemo, GlyphsDemo, KpiRowDemo } from "./charts-demo";
 import { ControlsDemo, DataDisplayDemo, StatesDemo, TradeSemanticsDemo } from "./components-demo";
 import { PrimitivesDemo } from "./primitives-demo";
 
@@ -86,18 +87,18 @@ export default function LabSystemPage() {
       </header>
 
       <div className="flex flex-col gap-2">
-        <p className="type-micro text-muted-foreground">Design lab · 1B-i</p>
+        <p className="type-micro text-muted-foreground">Design lab · Phase 1B</p>
         <h1 className="type-page-title">Design system</h1>
         <p className="type-body max-w-3xl text-muted-foreground">
-          Foundations, primitives and components, on the fixture month (2–19 Nov 2026, FTMO 100k, USD). The remaining
-          charts and glyphs follow in 1B-ii.
+          Every token, primitive, component, chart and glyph the V1 screens use, on the fixture month (2–19 Nov 2026,
+          FTMO 100k, USD).
         </p>
       </div>
 
       <Section
         id="slice"
         title="First slice"
-        note="Stat widget, result badge, cumulative chart and logo mark, on fixture values. The stat widgets get their gauge, ring and two-bar visuals in 1B-ii."
+        note="Stat widget, result badge, cumulative chart and logo mark, on fixture values."
       >
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           <StatWidget
@@ -197,6 +198,18 @@ export default function LabSystemPage() {
       </Section>
 
       <Section
+        id="kpi-row"
+        title="KPI row"
+        note="The Dashboard's first row. Each widget pairs its numeral with a small visual; the counts and amounts are always written out."
+      >
+        <KpiRowDemo />
+      </Section>
+
+      <Section id="charts" title="Charts" note="One shared theme: 2px lines, rounded bars, a recessive grid, a tooltip on every chart.">
+        <ChartsDemo />
+      </Section>
+
+      <Section
         id="trade-semantics"
         title="Trade semantics"
         note="How results, grades and data problems are shown. Laurel and terracotta for win and loss, crimson only for rule breaks, ochre for warnings; always with an icon or a word."
@@ -214,6 +227,14 @@ export default function LabSystemPage() {
 
       <Section id="states" title="States">
         <StatesDemo />
+      </Section>
+
+      <Section
+        id="glyphs"
+        title="Glyphs"
+        note="Seven glyphs on one grid. They appear only at the signature moments named under each; everything else uses plain icons."
+      >
+        <GlyphsDemo />
       </Section>
 
       <Section
