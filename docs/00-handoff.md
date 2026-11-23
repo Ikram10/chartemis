@@ -419,12 +419,16 @@
 - **Gate D approved by Ikram (23 Nov 2026)** on the PR #15 preview, commit `a291bff`: every lab screen in both themes (`docs/phases/gate-d-checklist.md`). This also closes the 1B exit (`/lab/system`).
 - Phase 1 is done except merging the PR stack and prod Supabase.
 
+## Merged on 23 Nov
+- **PRs #1–#15 merged into `main`** in order with merge commits, on Ikram's go-ahead. `main` is `cf06344`, its files match the PR #15 head (`629e7ee`), and CI and Vercel are green on it. The phase branches are kept for now.
+- **Prod check (23 Nov):** `chartemis-prod` is **paused**, so nobody can sign in there. Its Google sign-in setting could not be read while paused. The production URL needs a Vercel login.
+- **Prod setup order:** restore, confirm Google sign-in is off (or turn it off), apply migrations 0001–0003, add the allowlist row and enable the hook, set the URL configuration, turn Google sign-in on, then run the two-account test.
+
 ## Next actions, in order
-1. **Merge the PR stack #1 → #15 into main**, in order, CI green on each. Ask Ikram first.
-2. **Re-run the staging two-account test** (allowed account signs in, second account refused with no `auth.users` row). It was last run before migrations 0002–0003.
-3. **Prod Supabase** (migrations, hook, URL configuration, allowlist row), only on Ikram's explicit go-ahead.
-4. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
-5. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Re-run the staging two-account test** (allowed account signs in, second account refused with no `auth.users` row). It was last run before migrations 0002–0003.
+2. **Prod Supabase** (the setup order above), only on Ikram's explicit go-ahead.
+3. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
+4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
