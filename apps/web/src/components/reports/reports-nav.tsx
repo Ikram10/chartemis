@@ -4,11 +4,11 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { cn } from "@/lib/utils";
 import { TAG_CATEGORIES } from "@/lab/reports-data";
 
-export type ReportsTab = "performance" | "overview" | "tags";
+export type ReportsTab = "performance" | "overview" | "tags" | "compare" | "calendar" | "recaps";
 
 const tabClass = (active: boolean) =>
   cn(
@@ -19,7 +19,6 @@ const tabClass = (active: boolean) =>
 /**
  * Reports tabs (design-direction §2.8): Performance · Overview · Reports ▾ · Compare · Calendar ·
  * Recaps & Insights. The Reports menu lists the tag reports (TradeZella's list is not captured);
- * Compare, Calendar and Recaps arrive in the next lab step.
  */
 export function ReportsNav({ tab, category }: { tab: ReportsTab; category?: string }) {
   const router = useRouter();
@@ -45,14 +44,16 @@ export function ReportsNav({ tab, category }: { tab: ReportsTab; category?: stri
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {["Compare", "Calendar", "Recaps & Insights"].map((label) => (
-        <Tooltip key={label}>
-          <TooltipTrigger render={<span aria-disabled="true" tabIndex={0} className={cn(tabClass(false), "cursor-not-allowed opacity-70 hover:text-muted-foreground")} />}>
-            {label}
-          </TooltipTrigger>
-          <TooltipContent>Comes in the next lab step</TooltipContent>
-        </Tooltip>
-      ))}
+      <Link href="/lab/reports/compare" aria-current={tab === "compare" ? "page" : undefined} className={tabClass(tab === "compare")}>
+        Compare
+      </Link>
+      <Link href="/lab/reports/calendar" aria-current={tab === "calendar" ? "page" : undefined} className={tabClass(tab === "calendar")}>
+        Calendar
+      </Link>
+      <Link href="/lab/reports/recaps" aria-current={tab === "recaps" ? "page" : undefined} className={tabClass(tab === "recaps")}>
+        {/* The owl marks automatic insights (design-direction §6). */}
+        <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
+      </Link>
     </nav>
   );
 }

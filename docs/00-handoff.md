@@ -195,11 +195,29 @@
   - Overview row "avg over 12 trading days · worst 3 Nov −1.1%".
 - **Reports part one approved by Ikram (19 Nov)** on the PR #8 preview.
 
+## Decided on 19 Nov (1C-vi, Reports part two; written into feature-parity)
+- **Fix this first** = the period's costliest mistake. It is shown greyed with "n = X mistake trades, baseline n = Y clean trades"; with no clean reviewed trades it says the cost can't be measured.
+- **Recurring mistake** = seen on 2 or more trades in the period.
+- **Recap list:** the weekly recaps that are due (2–6 Nov, 9–13 Nov) plus November's monthly recap as a labelled sample, covering 1–19 Nov. No First Import Analysis in V1.
+- **Compare:**
+  - the sample compares EUR/USD with USD/CAD;
+  - the group drawdown is the deepest fall of its own cumulative net R (no balance, no %);
+  - "Trade P&L" is a win / breakeven / loss picker.
+
+## Done on 19 Nov (1C-vi, branch `phase-1c-vi-reports-2`, PR #9 on top of PR #8)
+- **Lab routes:**
+  - `/lab/reports/compare` and `/compare/empty`: filter groups, a difference hero, a side-by-side table with "— no losses" where it applies, both cumulative curves, and the bronze column on the empty state.
+  - `/lab/reports/calendar`: Net/Gross switch (outside R), year grid with non-colour cues, November month grid (future weeks "—"), cumulative chart, win rate with labelled counts, and the shared stats table.
+  - `/lab/reports/recaps` and `/recaps/<id>`: the list with New and Viewed states, and computed recaps (headline figures, Fix this first, by model and setup, rule breaks with their reason, recurring mistakes).
+- **Data:** `filterRows`, `compareGroups`, `deepestFallR`, `yearCalendar`, `recaps`; `tagReport` now takes any set of trades. Tests cover the month, the weeks, the group falls and the no-baseline case.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed.
+- **Reports part two approved by Ikram (19 Nov)** on the PR #9 preview.
+
 
 ## Next actions, in order
 1. **Ikram + Claude Code:** staging is wired and tested. Remaining for 1A: review and merge the PR, then set up **prod** Supabase (migrations, hook, URL configuration, allowlist row) on Ikram's separate go-ahead.
 2. Ikram reviews the full `/lab/system` page (PR #3 preview) in both themes. That approval is the 1B exit.
-3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8):** next is 1C-vi (Compare, Calendar, Recaps & Insights) on `phase-1c-vi-reports-2`, then the rest. Settle the design questions marked 1C below as each screen needs them.
+3. **1C (Checkpoints A and B closed 18 Nov; 1C-i in PR #4; Trade page approved, PR #5; Trades approved, PR #6; Start My Day approved, PR #7; Reports part one approved, PR #8; Reports part two approved, PR #9):** next is Add trade and Import on `phase-1c-vii-add-import`, then Notebook, Strategies, Progress Tracker, Settings, empty states and sign-in. Settle the design questions marked 1C below as each screen needs them.
 4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

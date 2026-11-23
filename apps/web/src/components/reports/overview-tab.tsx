@@ -50,18 +50,8 @@ export function OverviewTab() {
   const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
   const s = reportStats();
-  const d = dayStats();
-  const dd = maxDrawdown();
-  const daily = dailyDrawdowns();
-  const lots = useLots();
   const m = monthHeadline();
-  const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
   const total: Amount = gross ? s.gross : s.net;
-  const avgTrade: Amount = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
-  const costs = FIXTURE_TRADES.reduce((a, t) => a + t.commission, 0);
-  const netLabel = useNetLabel();
-  /** While Gross is on, every row it does not change says it is still net. */
-  const net = gross ? "(net)" : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -112,118 +102,7 @@ export function OverviewTab() {
           </dl>
         </div>
 
-        <div className="grid gap-x-10 md:grid-cols-2">
-          <dl>
-            <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
-              <AmountText amount={total} />
-            </Row>
-            <Row label="Average daily volume">
-              <span className="font-mono">{lots(d.avgDailyVolume)}</span> lots
-            </Row>
-            <Row label="Average winning trade" note={net}>
-              <AmountText amount={s.avgWin} />
-            </Row>
-            <Row label="Average losing trade" note={net}>
-              <AmountText amount={s.avgLoss} />
-            </Row>
-            <Row label="Total trades">{s.trades}</Row>
-            <Row label="Winning trades">{s.wins}</Row>
-            <Row label="Losing trades">{s.losses}</Row>
-            <Row label="Breakeven trades" note="(±0.1R)">
-              {s.breakevens}
-            </Row>
-            <Row label="Max wins in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveWins}</Row>
-            <Row label="Max losses in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveLosses}</Row>
-            <Row label="Total commissions ($)">{money(costs)}</Row>
-            <Row label="Total fees ($)" note="none in the import">
-              {money(0)}
-            </Row>
-            <Row label="Total swap ($)">{money(0)}</Row>
-            <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}</Row>
-            <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}</Row>
-            <Row label="Average hold, all trades">{duration(s.avgHold.all)}</Row>
-            <Row label="Average hold, winners">{duration(s.avgHold.winners)}</Row>
-            <Row label="Average hold, losers">{duration(s.avgHold.losers)}</Row>
-            <Row label="Average hold, breakeven trades" note="(±0.1R)">
-              {duration(s.avgHold.breakevens)}
-            </Row>
-            <Row label={gross ? "Average trade, gross" : "Average trade"}>
-              <AmountText amount={avgTrade} />
-            </Row>
-            <Row label="Profit factor" note="(R, breakevens left out)">
-              <PlainText>{ratio(s.profitFactor)}</PlainText>
-            </Row>
-          </dl>
-          <dl>
-            <Row label="Open trades">0</Row>
-            <Row label="Trading days">{d.tradingDays}</Row>
-            <Row label="Winning days">{d.winningDays}</Row>
-            <Row label="Losing days">{d.losingDays}</Row>
-            <Row label="Breakeven days">{d.breakevenDays}</Row>
-            <Row label="Logged days" note="(journal entries)">
-              {d.loggedDays}
-            </Row>
-            <Row label="Max winning days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveWinningDays}</Row>
-            <Row label="Max losing days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveLosingDays}</Row>
-            <Row label="Average day" note={net}>
-              <AmountText amount={d.avgDay} />
-            </Row>
-            <Row label="Average winning day" note={net}>{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Row>
-            <Row label="Average losing day" note={net}>{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Row>
-            <Row label="Largest winning day" note={net}>
-              <AmountText amount={d.bestDay.net} />
-            </Row>
-            <Row label="Largest losing day" note={net}>
-              <AmountText amount={d.worstDay.net} />
-            </Row>
-            <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
-              <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
-            </Row>
-            <Row label="Average realized R" note="(net)">
-              <SignedRText value={s.avgRealizedR} />
-            </Row>
-            <Row label="Trade expectancy" note="(R)">
-              <SignedRText value={s.expectancyR} />
-            </Row>
-            <Row
-              label="Max drawdown, realised"
-              note={`(${dd.from} → ${dd.trough}${mode === "percent" ? "; of peak equity" : ""})`}
-              hint="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak."
-            >
-              {/* In % mode the one definition is ÷ peak equity, not ÷ starting balance. */}
-              {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
-            </Row>
-            <Row label="Max drawdown, realised, %" note="(of peak equity)">
-              <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText>
-            </Row>
-            <Row
-              label="Average drawdown, realised, %"
-              note={`(${dd.episodes.length} episodes)`}
-              hint="Mean of each episode's deepest fall; an episode runs from a new peak to the next new peak."
-            >
-              <PlainText>{dd.average ? signedPct(dd.average.pct) : "—"}</PlainText>
-            </Row>
-            <Row label="Max daily drawdown, realised" note={`(${daily.max.day}; daily stop ${signedPct(daily.dailyStopPct)})`} hint="Worst cumulative realised net during a day ÷ that day's starting balance.">
-              <PlainText>{signedPct(daily.max.pct)}</PlainText>
-            </Row>
-            <Row
-              label="Average daily drawdown, realised"
-              note={`(avg over ${daily.days.length} trading days)`}
-              hint="Days with at least one closed trade, winning days included."
-            >
-              <PlainText>{signedPct(daily.averagePct)}</PlainText>
-              <span className="type-label ml-2 font-normal text-muted-foreground tabular-nums">
-                worst {daily.max.day} {signedPct(daily.max.pct)}
-              </span>
-            </Row>
-            <Row label="Sharpe ratio">
-              <span className="font-normal text-muted-foreground">Not in V1</span>
-            </Row>
-            <Row label="Sortino ratio">
-              <span className="font-normal text-muted-foreground">Not in V1</span>
-            </Row>
-          </dl>
-        </div>
+        <OverviewStatsTable gross={gross} />
       </section>
 
       <div className={cn("grid gap-6 xl:grid-cols-2")}>
@@ -241,5 +120,138 @@ export function OverviewTab() {
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * The two-column stats table (feature-parity's Overview list), shared by Overview and the
+ * Calendar tab. `gross` switches the rows the Net/Gross switch changes; the others say "(net)".
+ */
+export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
+  const mode = useViewMode((s) => s.mode);
+  const s = reportStats();
+  const d = dayStats();
+  const dd = maxDrawdown();
+  const daily = dailyDrawdowns();
+  const lots = useLots();
+  const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
+  const total: Amount = gross ? s.gross : s.net;
+  const avgTrade: Amount = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
+  const costs = FIXTURE_TRADES.reduce((a, t) => a + t.commission, 0);
+  const netLabel = useNetLabel();
+  const net = gross ? "(net)" : undefined;
+  return (
+      <div className="grid gap-x-10 md:grid-cols-2">
+        <dl>
+          <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
+            <AmountText amount={total} />
+          </Row>
+          <Row label="Average daily volume">
+            <span className="font-mono">{lots(d.avgDailyVolume)}</span> lots
+          </Row>
+          <Row label="Average winning trade" note={net}>
+            <AmountText amount={s.avgWin} />
+          </Row>
+          <Row label="Average losing trade" note={net}>
+            <AmountText amount={s.avgLoss} />
+          </Row>
+          <Row label="Total trades">{s.trades}</Row>
+          <Row label="Winning trades">{s.wins}</Row>
+          <Row label="Losing trades">{s.losses}</Row>
+          <Row label="Breakeven trades" note="(±0.1R)">
+            {s.breakevens}
+          </Row>
+          <Row label="Max wins in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveWins}</Row>
+          <Row label="Max losses in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveLosses}</Row>
+          <Row label="Total commissions ($)">{money(costs)}</Row>
+          <Row label="Total fees ($)" note="none in the import">
+            {money(0)}
+          </Row>
+          <Row label="Total swap ($)">{money(0)}</Row>
+          <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}</Row>
+          <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}</Row>
+          <Row label="Average hold, all trades">{duration(s.avgHold.all)}</Row>
+          <Row label="Average hold, winners">{duration(s.avgHold.winners)}</Row>
+          <Row label="Average hold, losers">{duration(s.avgHold.losers)}</Row>
+          <Row label="Average hold, breakeven trades" note="(±0.1R)">
+            {duration(s.avgHold.breakevens)}
+          </Row>
+          <Row label={gross ? "Average trade, gross" : "Average trade"}>
+            <AmountText amount={avgTrade} />
+          </Row>
+          <Row label="Profit factor" note="(R, breakevens left out)">
+            <PlainText>{ratio(s.profitFactor)}</PlainText>
+          </Row>
+        </dl>
+        <dl>
+          <Row label="Open trades">0</Row>
+          <Row label="Trading days">{d.tradingDays}</Row>
+          <Row label="Winning days">{d.winningDays}</Row>
+          <Row label="Losing days">{d.losingDays}</Row>
+          <Row label="Breakeven days">{d.breakevenDays}</Row>
+          <Row label="Logged days" note="(journal entries)">
+            {d.loggedDays}
+          </Row>
+          <Row label="Max winning days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveWinningDays}</Row>
+          <Row label="Max losing days in a row" hint="A breakeven day (summed net within ±0.1R) neither extends nor breaks a run.">{d.maxConsecutiveLosingDays}</Row>
+          <Row label="Average day" note={net}>
+            <AmountText amount={d.avgDay} />
+          </Row>
+          <Row label="Average winning day" note={net}>{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Row>
+          <Row label="Average losing day" note={net}>{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Row>
+          <Row label="Largest winning day" note={net}>
+            <AmountText amount={d.bestDay.net} />
+          </Row>
+          <Row label="Largest losing day" note={net}>
+            <AmountText amount={d.worstDay.net} />
+          </Row>
+          <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
+            <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
+          </Row>
+          <Row label="Average realized R" note="(net)">
+            <SignedRText value={s.avgRealizedR} />
+          </Row>
+          <Row label="Trade expectancy" note="(R)">
+            <SignedRText value={s.expectancyR} />
+          </Row>
+          <Row
+            label="Max drawdown, realised"
+            note={`(${dd.from} → ${dd.trough}${mode === "percent" ? "; of peak equity" : ""})`}
+            hint="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak."
+          >
+            {/* In % mode the one definition is ÷ peak equity, not ÷ starting balance. */}
+            {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
+          </Row>
+          <Row label="Max drawdown, realised, %" note="(of peak equity)">
+            <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText>
+          </Row>
+          <Row
+            label="Average drawdown, realised, %"
+            note={`(${dd.episodes.length} episodes)`}
+            hint="Mean of each episode's deepest fall; an episode runs from a new peak to the next new peak."
+          >
+            <PlainText>{dd.average ? signedPct(dd.average.pct) : "—"}</PlainText>
+          </Row>
+          <Row label="Max daily drawdown, realised" note={`(${daily.max.day}; daily stop ${signedPct(daily.dailyStopPct)})`} hint="Worst cumulative realised net during a day ÷ that day's starting balance.">
+            <PlainText>{signedPct(daily.max.pct)}</PlainText>
+          </Row>
+          <Row
+            label="Average daily drawdown, realised"
+            note={`(avg over ${daily.days.length} trading days)`}
+            hint="Days with at least one closed trade, winning days included."
+          >
+            <PlainText>{signedPct(daily.averagePct)}</PlainText>
+            <span className="type-label ml-2 font-normal text-muted-foreground tabular-nums">
+              worst {daily.max.day} {signedPct(daily.max.pct)}
+            </span>
+          </Row>
+          <Row label="Sharpe ratio">
+            <span className="font-normal text-muted-foreground">Not in V1</span>
+          </Row>
+          <Row label="Sortino ratio">
+            <span className="font-normal text-muted-foreground">Not in V1</span>
+          </Row>
+        </dl>
+      </div>
   );
 }

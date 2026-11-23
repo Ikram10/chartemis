@@ -115,6 +115,14 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
 - **Mistake rows** are shown as they are, with no reordering and no good-colouring. A mistake whose trades beat the clean trades carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome." and is greyed under the sample threshold. The "Smallest cost" card picks only among real costs (below zero); outperformers stay in the table and charts with their note (19 Nov 2026).
 - **Privacy mode** hides money and size: $ amounts, % of balance, lots, commission, swap and balance, replaced before they reach the page. R and pips stay visible (confirmed 19 Nov 2026).
 - **Sharpe and Sortino** are not in V1.
+- **Recaps** (19 Nov 2026):
+  - They are computed from the trades.
+  - Weekly recaps come on the Monday after a Mon–Fri week with 4 or more trades, and monthly recaps once the month ends. There is no First Import Analysis in V1.
+  - A mistake is **recurring** when it is seen on 2 or more trades in the period.
+  - **Fix this first** is the period's costliest mistake, measured against that period's reviewed trades with no mistake. It is shown greyed with its sample sizes ("n = X mistake trades, baseline n = Y clean trades"). With no clean reviewed trades it says the cost can't be measured.
+- **Compare** (19 Nov 2026):
+  - A group is not an account, so its drawdown is the deepest fall of the group's own cumulative net R, peak to trough, with no balance or %.
+  - The "Trade P&L" filter is a result picker (win / breakeven / loss on net R, ±0.1R).
 
 Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.
 

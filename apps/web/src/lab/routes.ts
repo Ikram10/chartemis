@@ -117,4 +117,34 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Reports, Tags: Trend",
     description: "An SMC-only category: only the SMC trades carry it.",
   },
+  {
+    path: "/lab/reports/compare",
+    title: "Reports, Compare",
+    description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",
+  },
+  {
+    path: "/lab/reports/compare/empty",
+    title: "Reports, Compare before generating",
+    description: "The two filter groups and the empty state before Generate report.",
+  },
+  {
+    path: "/lab/reports/calendar",
+    title: "Reports, Calendar",
+    description: "Year view with traded days, the November month with weekly results, cumulative chart, overall evaluation, statistics.",
+  },
+  {
+    path: "/lab/reports/recaps",
+    title: "Reports, Recaps & Insights",
+    description: "The recap list: two weekly recaps due and the sample monthly recap.",
+  },
+  {
+    path: "/lab/reports/recaps/week-2026-11-02" as Route,
+    title: "Reports, a weekly recap",
+    description: "Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first.",
+  },
+  {
+    path: "/lab/reports/recaps/month-2026-11" as Route,
+    title: "Reports, the sample monthly recap",
+    description: "November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first.",
+  },
 ];
