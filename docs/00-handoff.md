@@ -488,8 +488,8 @@
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
 ## Phase 2 live (24 Nov)
-- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod,  passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
-- **PRs #17, #18 and #19 merged** into  in order with merge commits.  is ; after each merge its files matched the tested PR head. CI is green on it.
+- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod, `accounts_rls.sql` passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
+- **PRs #17, #18 and #19 merged** into `main` in order with merge commits. `main` is `760af9f`; after each merge its files matched the tested PR head. CI is green on it.
 - **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
 - **Phase 2 is complete.**
 
