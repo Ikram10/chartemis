@@ -165,6 +165,10 @@ test("the signed-in shell marks unbuilt screens as Soon and archiving asks first
   await expect(nav.getByRole("link", { name: /Trades.*Soon/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("button", { name: "Add trade (coming soon)" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Notifications (coming soon)" })).toBeDisabled();
+  // The approved Gate D empty Dashboard: Filters, date range and Start my day shown, disabled until trades exist.
+  await expect(page.getByRole("button", { name: /Filters.*coming soon/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Start my day.*coming soon/ })).toBeDisabled();
+  for (const kpi of ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
 
   await open(page, "/lab/app-shell/accounts");
   await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();

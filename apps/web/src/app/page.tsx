@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
-import { HomeHeader, HomeNextStep } from "@/components/home-next-step";
+import { AppDashboard, DashboardNextStep } from "@/components/dashboard/app-dashboard";
 import { AppShell } from "@/components/shell/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
@@ -10,14 +10,18 @@ import { challengeView } from "@/lib/accounts/challenge";
 import { loadSelection } from "@/lib/accounts/data";
 import { requireUser } from "@/lib/auth/user";
 
-/** The signed-in Dashboard: the account selector, a challenge card per selected account, and the next step. */
+/** The signed-in Dashboard: the Gate D empty Dashboard with a challenge card per selected account. */
 export default function HomePage() {
   return (
-    <AppShell active="dashboard" variant="app">
-      <Suspense fallback={<Skeleton className="h-64" />}>
-        <Dashboard />
-      </Suspense>
-    </AppShell>
+    <Suspense
+      fallback={
+        <AppShell active="dashboard" variant="app">
+          <Skeleton className="h-64" />
+        </AppShell>
+      }
+    >
+      <Dashboard />
+    </Suspense>
   );
 }
 
@@ -25,6 +29,7 @@ async function Dashboard() {
   await requireUser("/");
   const { accounts, value, selection } = await loadSelection();
   const now = new Date();
+  const currencies = [...new Set(selection.accounts.map((a) => a.currency))];
   const cards = selection.accounts
     .map((account) => ({
       account,
@@ -33,36 +38,26 @@ async function Dashboard() {
     }))
     .filter((c) => !c.view.empty);
   return (
-    <div className="flex flex-col gap-6">
-      <HomeHeader
-        mixed={selection.currency === "mixed"}
-        currencies={[...new Set(selection.accounts.map((a) => a.currency))]}
-        controls={
-          accounts.length ? (
-            <>
-              <AccountSelector accounts={accounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} />
-              <ViewModeSwitch currency={selection.currency} currencies={[...new Set(selection.accounts.map((a) => a.currency))]} />
-            </>
-          ) : null
-        }
-      />
-      {cards.length ? (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {cards.map(({ account, view }) => (
-            <ChallengeCard
-              key={account.id}
-              name={account.name}
-              subtitle={[account.firm || "Personal", account.stage, account.currency, account.status === "archived" ? "Archived" : ""].filter(Boolean).join(" · ")}
-              currency={account.currency}
-              view={view}
-              noTrades
-            />
-          ))}
-        </div>
-      ) : null}
-      <section aria-label="Getting started" className="card-surface">
-        <HomeNextStep activeAccounts={accounts.filter((a) => a.status === "active").length} totalAccounts={accounts.length} />
-      </section>
-    </div>
+    <AppDashboard
+      account={accounts.length ? <AccountSelector accounts={accounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} /> : null}
+      viewMode={<ViewModeSwitch currency={selection.currency} currencies={currencies} />}
+      mixed={selection.currency === "mixed"}
+      currencies={currencies}
+      cards={
+        cards.length
+          ? cards.map(({ account, view }) => (
+              <ChallengeCard
+                key={account.id}
+                name={account.name}
+                subtitle={[account.firm || "Personal", account.stage, account.currency, account.status === "archived" ? "Archived" : ""].filter(Boolean).join(" · ")}
+                currency={account.currency}
+                view={view}
+                noTrades
+              />
+            ))
+          : null
+      }
+      nextStep={<DashboardNextStep activeAccounts={accounts.filter((a) => a.status === "active").length} totalAccounts={accounts.length} accountsPath="/settings/accounts" />}
+    />
   );
 }

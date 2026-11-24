@@ -483,6 +483,7 @@
 ## Done on 24 Nov (2C, branch `phase-2c-accounts-selector`)
 - **Account selector** on the real Dashboard (all active accounts, one or several, archived behind "Show archived"), stored in an httpOnly cookie and re-checked against the user's own accounts.
 - **Challenge widget** (`/lab/challenge`, `/lab/challenge/states`) and **Fees and payouts** on the account page. The unit switch shows the account's currency.
+- **Real Dashboard = the Gate D empty Dashboard** (Ikram, 24 Nov): same header, Start my day banner, "—" KPI row and No trades card, with the challenge cards under the KPIs. Filters, date range, Start my day, Import and Add trade show in place but disabled ("Soon") until trades exist.
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
 ## Next actions, in order
