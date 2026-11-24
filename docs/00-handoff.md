@@ -598,7 +598,7 @@
   - `versionDiff` sees reorders and case-only renames, and uses plain labels (`OUTCOME_SCOPE_LABELS`, fail labels, never keys);
   - `diffForDocs` keeps a multi-line value inside its bullet;
   - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q106), another fail's tag (Q109) and a multi-line criterion (Q107).
-- **Migration 0013** (written, **not applied anywhere**):
+- **Migration 0013** (on **staging** since 24 Nov, Ikram's go-ahead; prod untouched; there, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated):
   - `save_draft` saves a whole draft in one transaction and is the only write path for a version's rows (direct writes revoked);
   - new drafts have a blank `source` (Q104);
   - publish refuses an out-of-scope Mistakes tag (Q55);
