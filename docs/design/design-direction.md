@@ -93,6 +93,7 @@ Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps 
 
 ### 2.9 Strategies (seen in part; Chartemis: Models)
 Chartemis has no Core Playbook: SLQ, Traditional SMC and SMC 2.0 are one model each, labelled **Models** in the UI (Ikram, 21 Nov 2026). Editing a model starts a draft; publishing creates a new version and shows the change as a diff to copy into the docs (Q98).
+Before any trade, the real Models list is the Gate D empty Models screen ("Your models", three rows, one next step), and a model's page keeps the approved layout with every figure "—" (Phase 3B).
 
 Grid of strategy cards (name, colour, win rate, net P&L, PF, trades). Detail page: Overview (stats) · Rules (groups, outcome scope; Chartemis adds Models, Rubric, Automatic fails, Taxonomy) · Executed trades · Missed trades · Notes · Versions.
 

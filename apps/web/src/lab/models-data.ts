@@ -9,26 +9,25 @@
 
 import {
   automaticFailsFor,
+  defaultTaxonomyContent,
   RUBRIC_CRITERIA,
   RUBRIC_STARS,
   RULES,
-  TAXONOMY,
+  tagsForModel,
   type AutomaticFail,
   type ModelId,
   type StarNumber,
   type Tag,
 } from "@chartemis/core";
+import type { ModelDetailView } from "@/components/models/model-view";
+import { MODEL_SLUGS, MODEL_TAB_SEGMENTS, type ModelSlug, type ModelTabSegment } from "@/lib/models/slugs";
 import { MODEL_VERSION_ID, type FixtureModel } from "./fixtures";
 import { LAB_USER_ID } from "./notebook-data";
 import { dayResult, reportStats, tagReport, type ReportStats, type TagRowStats } from "./reports-data";
 import { MODEL_ID } from "./trade-page-data";
 import { periodStats, TRADE_ROWS, type PeriodStats, type TradeRow } from "./trades-data";
 
-export type ModelSlug = "slq" | "traditional-smc" | "smc-2-0";
-
-/** Detail tabs that have their own path segment; Overview is the bare model path. */
-export const MODEL_TAB_SEGMENTS = ["rules", "taxonomy", "trades", "missed", "notes", "versions"] as const;
-export type ModelTabSegment = (typeof MODEL_TAB_SEGMENTS)[number];
+export { MODEL_SLUGS, MODEL_TAB_SEGMENTS, type ModelSlug, type ModelTabSegment };
 
 /** A `strategies` row. One per model. */
 export interface StrategyRow {
@@ -54,7 +53,6 @@ export interface StrategyVersionRow {
 }
 
 const NAMES: Readonly<Record<ModelSlug, FixtureModel>> = { slq: "SLQ", "traditional-smc": "Traditional SMC", "smc-2-0": "SMC 2.0" };
-export const MODEL_SLUGS: readonly ModelSlug[] = ["slq", "traditional-smc", "smc-2-0"];
 export const slugOfModel = (model: FixtureModel): ModelSlug => MODEL_SLUGS.find((s) => NAMES[s] === model)!;
 const slugOfModelId = (id: string): ModelSlug | undefined => MODEL_SLUGS.find((s) => MODEL_ID[NAMES[s]] === id);
 
@@ -179,13 +177,45 @@ export function modelFacts(slug: ModelSlug) {
 
 /** The categories and tags a model's trades carry (playbook §8): SLQ has no Trend, POI or Premium/Discount. */
 export function taxonomyFor(slug: ModelSlug): { id: string; label: string; tags: readonly Tag[] }[] {
-  const model = strategyBySlug(slug)!.modelId;
-  return TAXONOMY.filter((c) => !c.models || c.models.includes(model)).map((c) => ({
-    id: c.id,
-    label: c.label,
-    tags: c.id === "model" ? c.tags.filter((t) => t.value === model) : c.tags.filter((t) => (!t.model || t.model === model) && (!t.models || t.models.includes(model))),
-  }));
+  return tagsForModel(defaultTaxonomyContent(), strategyBySlug(slug)!.modelId).map((c) => ({ id: c.id, label: c.label, tags: c.tags }));
 }
 
 /** Reviews graded on a version (every fixture review carries its version id). */
 export const reviewsOn = (versionId: string) => TRADE_ROWS.filter((r) => r.fixture.versionId === versionId).length;
+
+/** The detail page's data for one model, from the fixtures (the approved lab screens). */
+export function labModelView(slug: ModelSlug): ModelDetailView {
+  const s = strategyBySlug(slug)!;
+  const version = STRATEGY_VERSIONS.find((v) => v.id === s.currentVersionId)!;
+  return {
+    slug,
+    model: s.modelId,
+    name: s.name,
+    versionLabel: `Version ${version.version} · rubric ${version.rubricVersion}`,
+    stats: modelStats(slug),
+    facts: modelFacts(slug),
+    stars: starRules(slug).map(({ star, numeral, name, criterion, reviewed, followed, followRatePct, ofFollowed }) => ({
+      star,
+      numeral,
+      name,
+      criterion,
+      follow: { reviewed, followed, followRatePct, ofFollowed },
+    })),
+    fails: autoFailRules(slug).map(({ fail, reviewed, flagged, ofFlagged }) => ({ key: fail.id, label: fail.label, follow: { reviewed, flagged, ofFlagged } })),
+    taxonomy: taxonomyFor(slug),
+    versions: {
+      headers: ["Rubric", "Taxonomy", "Rules"],
+      rows: STRATEGY_VERSIONS.filter((v) => v.strategyId === slug).map((v) => ({
+        id: v.id,
+        number: v.version,
+        current: v.id === s.currentVersionId,
+        published: v.publishedAt,
+        cells: [v.rubricVersion, v.taxonomyVersion, v.rulesVersion],
+        reviews: reviewsOn(v.id),
+      })),
+    },
+    trades: rowsOf(slug),
+    basePath: "/lab/strategies",
+    app: false,
+  };
+}

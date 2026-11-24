@@ -35,10 +35,11 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 - [x] 0012 on prod (24 Nov, Ikram's go-ahead): the strategies, accounts and allowlist checks pass there.
 
 ## 3B — Real Models pages (branch `phase-3b-models-pages`)
-- [ ] Real `/models` and `/models/[model]` with the approved tabs (Overview, Rules, Taxonomy, Trades, Missed, Notes, Versions). They reuse `components/models/*` with data passed in, as 2B did for Settings. Trade figures show "—" until Phase 4.
-- [ ] Seed on first visit: `seed_strategies(seedPayload())`.
-- [ ] The sidebar's Models item goes live.
-- [ ] Q18 display: a review with an automatic fail shows the "Rule break, review required" verdict with the fail flag.
+- [x] Real `/models` and `/models/[model]` with the approved tabs (Overview, Rules, Taxonomy, Trades, Missed, Notes, Versions). They reuse `components/models/*` with data passed in, as 2B did for Settings. Trade figures show "—" until Phase 4.
+- [x] Seed on first visit: `seed_strategies(seedPayload())`.
+- [x] The sidebar's Models item goes live.
+- [x] Q18 display: a review with an automatic fail shows the "Rule break, review required" verdict with the fail flag.
+- [ ] Ikram checks on the PR preview (staging) that the three models seed once and the SLQ rubric matches audit_rubric v3.5.
 
 ## 3C — Editing and versions (branch `phase-3c-models-editing`)
 - [ ] **Lab first** (Q15): `/lab/strategies/slq/rules?edit`, the publish dialog, and a version diff, for approval.

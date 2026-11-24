@@ -20,6 +20,7 @@ const GONE = "That account no longer exists.";
 
 const refresh = () => {
   revalidatePath("/settings", "layout");
+  revalidatePath("/models", "layout");
   revalidatePath("/");
 };
 
@@ -156,6 +157,7 @@ export async function selectAccounts(value: unknown): Promise<ActionResult> {
     maxAge: 60 * 60 * 24 * 365,
   });
   revalidatePath("/");
+  revalidatePath("/models", "layout");
   return { ok: true };
 }
 

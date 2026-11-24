@@ -42,7 +42,7 @@ const MAIN: readonly NavItem[] = [
   { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
 ];
 /** Real screens built so far. Everything else shows in the sidebar as "Soon". */
-const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", accounts: "/settings/accounts" };
+const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", strategies: "/models", accounts: "/settings/accounts" };
 
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
 

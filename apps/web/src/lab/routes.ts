@@ -403,6 +403,36 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The selector open with a USD and a GBP account: the money view is off (Q93).",
   },
   {
+    path: "/lab/app-shell/models" as Route,
+    title: "Signed-in Models",
+    description: "The real Models page right after the first visit: the three seeded models, no trades yet.",
+  },
+  {
+    path: "/lab/app-shell/models/slq" as Route,
+    title: "Signed-in model, overview",
+    description: "SLQ's real page before any trade: every figure “—”, risk and setups from the saved model.",
+  },
+  {
+    path: "/lab/app-shell/models/slq/rules" as Route,
+    title: "Signed-in model, rules",
+    description: "The saved rubric (audit_rubric v3.5) and automatic fails; follow rates wait for reviews.",
+  },
+  {
+    path: "/lab/app-shell/models/traditional-smc/taxonomy" as Route,
+    title: "Signed-in model, tags",
+    description: "Traditional SMC's tags from the saved taxonomy.",
+  },
+  {
+    path: "/lab/app-shell/models/slq/trades" as Route,
+    title: "Signed-in model, no trades",
+    description: "Executed trades before any trade: Import shown but not yet available.",
+  },
+  {
+    path: "/lab/app-shell/models/slq/versions" as Route,
+    title: "Signed-in model, versions",
+    description: "Version 1, its publish date and the note saying where it was seeded from.",
+  },
+  {
     path: "/lab/sign-in" as Route,
     title: "Sign-in",
     description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",

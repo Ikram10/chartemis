@@ -15,6 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { EMPTY_NOW, EMPTY_TODAY, emptyStreak, NEW_ACCOUNT } from "@/lab/empty-data";
+import { ModelsStarter } from "@/components/models/models-starter";
 import { MODEL_SLUGS, strategyBySlug } from "@/lab/models-data";
 import { STAGES } from "@/lab/progress-data";
 import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
@@ -171,35 +172,7 @@ function EmptyReports() {
 function EmptyModels() {
   return (
     <Shell active="strategies" title="Models">
-      <section aria-labelledby="empty-models" className="card-surface flex flex-col gap-4 p-5">
-        <h2 id="empty-models" className="type-card-title">
-          Your models
-        </h2>
-        <ul className="flex flex-col">
-          {MODEL_SLUGS.map((slug) => (
-            <li key={slug} className="flex min-h-12 items-center justify-between gap-3 border-t border-border py-2">
-              <Link href={`/lab/strategies/${slug}/rules`} className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                {strategyBySlug(slug)!.name}
-              </Link>
-              <span className="type-label flex gap-6 text-muted-foreground">
-                <span>
-                  Trades <span className="tabular-nums">0</span>
-                </span>
-                <span>
-                  Net <NoData />
-                </span>
-                <span>
-                  Win rate <NoData />
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="type-body text-muted-foreground">Your three models are ready with their rubric. Statistics start with the first trade you log against each one.</p>
-        <Link href="/lab/strategies/slq/rules" className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
-          View the SLQ rules
-        </Link>
-      </section>
+      <ModelsStarter models={MODEL_SLUGS.map((slug) => ({ slug, name: strategyBySlug(slug)!.name }))} basePath="/lab/strategies" />
     </Shell>
   );
 }
