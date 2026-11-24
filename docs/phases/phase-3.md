@@ -1,0 +1,61 @@
+# Phase 3 — Models (strategies), versioned
+
+Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional SMC and SMC 2.0 are saved per user and editable in the app. They are versioned: an edit creates a new version, and later reviews keep the version they were graded on (CLAUDE.md non-negotiable 3). The lab screens (`/lab/strategies/...`) were approved on 21 Nov.
+
+**Exit (master-plan §5):** an edit creates a new version; old versions never change; the three models are seeded per user from the docs. Reviews arrive in Phase 4, so "old reviews keep their criteria" is proven here by locked published versions and a test.
+
+## Decisions (Ikram, 24 Nov 2026)
+
+| # | Decision |
+|---|---|
+| Q98 | You edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project. |
+| Q18 | Any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag (`no dxy confirmation`, `dual sweep violation`, `wrong trigger`). Written into audit_rubric §1. |
+| Q29 | A discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. |
+| Q99 | Each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty, sits below the rubric, and has follow rates once trades exist. |
+| Taxonomy | Versioned on its own, shared by all three models and by discretion trades, because tags are shared (Q69). The rubric, automatic fails and checklist are versioned per model. |
+| Draft, then publish | An edit starts a draft copy. Publishing needs a change note, gets the next version number and locks the version in the database. A draft is private and never used for grading. |
+| Seeds | Version 1 comes from core `seedPayload()`, built from the constants the doc tests check, so the seed and the docs can't drift. Seeded per user on first use (Q14 pattern). |
+| Fixed models | The three models stay fixed in V1. You can rename a model's label and change its colour. Adding or deleting a model waits for a later phase. |
+
+## 3A — Data and core (branch `phase-3a-strategies-data`)
+- [x] **Core `packages/core/src/strategy/`:**
+  - `reviewVerdict` and `mistakeTagsFor` (Q18);
+  - `StrategyContent` / `TaxonomyContent`, `defaultStrategyContent`, `strategyProblems`, `taxonomyProblems` (the same publish checks as the SQL);
+  - `versionDiff`, `taxonomyDiff`, `diffForDocs` (Q98);
+  - `seedPayload()`.
+  `checkTradeTags` takes `"discretion"` (Q29). The Model category is scoped to the three models, and `TAXONOMY_VERSION` is now 2026-11-24.1.
+- [x] **Migration `0012_strategies.sql`:**
+  - tables: `strategies`, `strategy_versions`, `rubric_criteria`, `auto_fail_rules`, `rule_groups`, `rules`, `taxonomy_versions`, `tag_categories`, `tags`;
+  - RLS, column grants and composite foreign keys;
+  - lock triggers on published versions: share-locking the parent, so an edit in flight can't land after Publish, with the user-removal cascade still allowed;
+  - publish checks: five criteria and a change note; no dual sweep on Traditional SMC; each fail's Mistakes tag in the taxonomy; a taxonomy keeps its Setups and Mistakes categories and every Mistakes tag a fail uses;
+  - definer functions: `seed_strategies`, `start_draft`, `publish_draft`, `discard_draft`, `start_taxonomy_draft`, `publish_taxonomy_draft`, `discard_taxonomy_draft`.
+- [x] **Checks:** Vitest; `supabase/tests/strategies_rls.sql` on staging; `rules-auditor`.
+- [ ] 0012 on prod, on Ikram's separate go-ahead, before 3B reaches `main`.
+
+## 3B — Real Models pages (branch `phase-3b-models-pages`)
+- [ ] Real `/models` and `/models/[model]` with the approved tabs (Overview, Rules, Taxonomy, Trades, Missed, Notes, Versions). They reuse `components/models/*` with data passed in, as 2B did for Settings. Trade figures show "—" until Phase 4.
+- [ ] Seed on first visit: `seed_strategies(seedPayload())`.
+- [ ] The sidebar's Models item goes live.
+- [ ] Q18 display: a review with an automatic fail shows the "Rule break, review required" verdict with the fail flag.
+
+## 3C — Editing and versions (branch `phase-3c-models-editing`)
+- [ ] **Lab first** (Q15): `/lab/strategies/slq/rules?edit`, the publish dialog, and a version diff, for approval.
+- [ ] **Edit rubric:** a draft of the five criteria and the automatic fails, then a publish dialog with the diff, a change note and "Copy for the docs".
+- [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way.
+- [ ] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
+- [ ] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
+
+## Verification
+1. Unit tests:
+   - Q18 verdicts;
+   - the Mistakes tag mapping;
+   - discretion tags;
+   - the diff;
+   - the seed against the docs, cell by cell.
+2. On staging (`strategies_rls.sql`):
+   - a published version can't be edited or deleted;
+   - a draft is private;
+   - a second user sees nothing.
+3. On each PR: `pnpm typecheck`, `lint`, `test`, `build` and `e2e`, plus `pnpm screens`, `ui-reviewer` and `rules-auditor`.
+4. Ikram, on the preview: edit SLQ star II, publish, see version 2 with its diff, and confirm version 1 is unchanged.
