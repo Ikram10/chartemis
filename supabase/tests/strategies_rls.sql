@@ -96,6 +96,16 @@ begin
     perform public.seed_strategies(jsonb_set(payload, '{strategies,0,auto_fails,0,mistake_tag}', '"not a tag"'::jsonb));
     raise exception 'FAILED: a seed with an unknown Mistakes tag was accepted';
   exception when invalid_parameter_value then null; end;
+  -- ...and used on the model (Q55, 0013): `dual sweep violation` is not used on Traditional SMC.
+  begin
+    perform public.seed_strategies(jsonb_set(payload, '{strategies,1,auto_fails}',
+      '[{"key": "wrong-trigger", "label": "Wrong trigger", "mistake_tag": "dual sweep violation", "sort": 1}]'::jsonb));
+    raise exception 'FAILED: a seed with an out-of-scope Mistakes tag on Traditional SMC was accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%is not used on Traditional SMC%' then
+      raise exception 'FAILED: the out-of-scope seed was refused for another reason: %', sqlerrm;
+    end if;
+  end;
   -- A Setups tag must name its model.
   begin
     perform public.seed_strategies(jsonb_set(payload, '{taxonomy,categories,1,tags,0,setup_model}', 'null'::jsonb));
@@ -605,6 +615,19 @@ begin
     perform public.publish_draft(smc_draft, 'Unknown tag');
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a fail with an unknown Mistakes tag was published on Traditional SMC'; end if;
+
+  -- Q55 (0013): a fail's Mistakes tag must be used on the model. `dual sweep violation` is SLQ and
+  -- SMC 2.0 only, so Traditional SMC can't publish a fail that adds it, even under another key.
+  -- (SLQ version 3 above published dual sweep with this tag, so the tag itself is fine on SLQ.)
+  perform public.save_draft(smc_draft, $json${"model": "smc",
+    "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
+    "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "dual sweep violation"}],
+    "checklist": []}$json$::jsonb);
+  ok := false;
+  begin
+    perform public.publish_draft(smc_draft, 'Out-of-scope tag');
+  exception when check_violation then ok := sqlerrm like '%is not used on%'; end;
+  if not ok then raise exception 'FAILED: Traditional SMC published a fail adding a tag it does not use'; end if;
   perform public.discard_draft(smc_draft);
 
   -- A published taxonomy version can't be discarded.
@@ -659,6 +682,25 @@ begin
   if n <> 3 then raise exception 'FAILED: taxonomy version 1 changed'; end if;
   tax_draft := public.start_taxonomy_draft();
   perform public.discard_taxonomy_draft(tax_draft);
+
+  -- Q55 (0013) on the category: with the Mistakes category scoped to SLQ and SMC 2.0 (taxonomy
+  -- version 3), Traditional SMC can't publish a fail that adds even an unscoped tag ("wrong trigger").
+  tax_draft := public.start_taxonomy_draft();
+  update public.tag_categories set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and key = 'mistakes';
+  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes scoped to SLQ and SMC 2.0');
+  if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the taxonomy should be version 3, got %', published; end if;
+  smc_draft := public.start_draft(smc);
+  perform public.save_draft(smc_draft, $json${"model": "smc",
+    "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
+    "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "wrong trigger"}],
+    "checklist": []}$json$::jsonb);
+  ok := false;
+  begin
+    perform public.publish_draft(smc_draft, 'Category out of scope');
+  exception when check_violation then ok := sqlerrm like '%is not used on Traditional SMC%'; end;
+  if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes category it does not use'; end if;
+  perform public.discard_draft(smc_draft);
+
   -- Leave a taxonomy draft open too, for user B to try.
   tax_draft := public.start_taxonomy_draft();
 

@@ -9,6 +9,8 @@
 -- Only the seeded version 1 names a doc version ("audit_rubric.md v3.5 §1"); an edited version
 -- doesn't come from a doc.
 --
+-- And Q55 at publish: a fail's Mistakes tag must be used on the model (strategy_version_problem).
+--
 -- The taxonomy's save function comes in 3C-ii.
 
 -- Q104: start_draft and start_taxonomy_draft as in 0012, except that the draft's source is blank.
@@ -102,6 +104,73 @@ begin
   return draft;
 end;
 $$;
+
+-- What stops a model version from being published, as in 0012, plus Q55: a fail's Mistakes tag must
+-- be used on the model. A tag (or its category) with a `models` list that leaves the model out is
+-- refused, so Traditional SMC can't publish a fail that adds `dual sweep violation` (SLQ and SMC 2.0
+-- only), which core `checkTradeTags` would then refuse on its trades (ux-reviewer, 24 Nov 2026).
+-- Mirrored by core `strategyProblems`. `create or replace` keeps 0012's revoke; it is restated below.
+-- The rest of the function is 0012's, unchanged.
+create or replace function public.strategy_version_problem(p_version uuid, p_user uuid)
+returns text
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  version_model text;
+  taxonomy uuid;
+  missing text;
+begin
+  if (select count(*) from public.rubric_criteria c
+      where c.version_id = p_version and c.user_id = p_user and pg_catalog.btrim(c.criterion) <> '') <> 5 then
+    return 'A version needs five criteria';
+  end if;
+
+  select s.model into version_model
+  from public.strategy_versions v join public.strategies s on s.id = v.strategy_id and s.user_id = v.user_id
+  where v.id = p_version and v.user_id = p_user;
+  if version_model = 'smc' and exists (
+    select 1 from public.auto_fail_rules f where f.version_id = p_version and f.user_id = p_user and f.key = 'dual-sweep'
+  ) then
+    return 'Dual sweep is not an automatic fail on Traditional SMC';
+  end if;
+
+  select t.id into taxonomy from public.taxonomy_versions t
+  where t.user_id = p_user and t.status = 'published' order by t.number desc limit 1;
+  select f.mistake_tag into missing
+  from public.auto_fail_rules f
+  where f.version_id = p_version and f.user_id = p_user
+    and not exists (
+      select 1 from public.tags g join public.tag_categories c on c.id = g.category_id
+      where g.taxonomy_version_id = taxonomy and g.user_id = p_user and c.key = 'mistakes' and g.value = f.mistake_tag
+    )
+  limit 1;
+  if missing is not null then
+    return 'The Mistakes tag "' || missing || '" is not in the taxonomy';
+  end if;
+
+  -- Q55: the tag exists (checked above), so look at its scope and its category's.
+  select f.mistake_tag into missing
+  from public.auto_fail_rules f
+  join public.tags g on g.taxonomy_version_id = taxonomy and g.user_id = p_user and g.value = f.mistake_tag
+  join public.tag_categories c on c.id = g.category_id and c.user_id = p_user and c.key = 'mistakes'
+  where f.version_id = p_version and f.user_id = p_user
+    and ((g.models is not null and not (version_model = any (g.models)))
+         or (c.models is not null and not (version_model = any (c.models))))
+  order by f.sort
+  limit 1;
+  if missing is not null then
+    -- The fixed model label (core `MODEL_LABELS`), not the user's own name for the model.
+    return 'The Mistakes tag "' || missing || '" is not used on '
+      || case version_model when 'slq' then 'SLQ' when 'smc' then 'Traditional SMC' else 'SMC 2.0' end;
+  end if;
+  return null;
+end;
+$$;
+
+revoke execute on function public.strategy_version_problem(uuid, uuid) from public, anon, authenticated;
 
 -- True when p is a JSON object with no keys outside p_keys. plpgsql, so the type check runs before
 -- the key check (a SQL expression doesn't promise an order, and `-` fails on a scalar).
