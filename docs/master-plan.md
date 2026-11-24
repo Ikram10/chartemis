@@ -92,7 +92,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | insights | Computed insights | level (trade/day), key, payload, date |
 | price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
 
-Seeds (built from core `seedPayload()`, per user on first use): the three models (rubric v3.4 criteria, the automatic fails that apply to each, an empty checklist) and the full taxonomy incl. `wrong trigger`, `dual sweep violation`, `no dxy confirmation`, default account types, Progress Tracker defaults (journal by 07:00, playbook match, stop-loss match, max loss per trade and per day).
+Seeds (built from core `seedPayload()`, per user on first use): the three models (rubric v3.5 criteria, the automatic fails that apply to each, an empty checklist) and the full taxonomy incl. `wrong trigger`, `dual sweep violation`, `no dxy confirmation`, default account types, Progress Tracker defaults (journal by 07:00, playbook match, stop-loss match, max loss per trade and per day).
 
 ## 5. Phases (renumbered from 1)
 

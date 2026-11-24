@@ -11,6 +11,7 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 | Q98 | You edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project. |
 | Q18 | Any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag (`no dxy confirmation`, `dual sweep violation`, `wrong trigger`). Written into audit_rubric §1. |
 | Q29 | A discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. |
+| Q102 | audit_rubric is now **v3.5** (24 Nov), because §1 and §4 changed for Q18 and Q29. `RUBRIC_VERSION` and the seed source follow it; the lab's version 1 stays pinned to v3.4. |
 | Q99 | Each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty, sits below the rubric, and has follow rates once trades exist. |
 | Taxonomy | Versioned on its own, shared by all three models and by discretion trades, because tags are shared (Q69). The rubric, automatic fails and checklist are versioned per model. |
 | Draft, then publish | An edit starts a draft copy. Publishing needs a change note, gets the next version number and locks the version in the database. A draft is private and never used for grading. |

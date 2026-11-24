@@ -73,6 +73,7 @@ export const STRATEGY_VERSIONS: readonly StrategyVersionRow[] = STRATEGIES.map((
   strategyId: s.id,
   version: 1,
   publishedAt: "2026-11-18",
+  // Pinned like the taxonomy: version 1 was graded on rubric v3.4 (Q102 bumped the doc to v3.5 on 24 Nov).
   rubricVersion: "v3.4",
   // Pinned: version 1 was published on these (non-negotiable 3, Q57). Never follow the live constants.
   taxonomyVersion: "2026-11-18.1",

@@ -492,6 +492,7 @@
 - **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
 - **Q29 (closed):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
 - **Q99:** each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty.
+- **Q102 (closed):** audit_rubric is now v3.5, with a change line under its title. `RUBRIC_VERSION` is v3.5 and the seed source is "audit_rubric.md v3.5 §1". The Models lab keeps version 1 pinned to v3.4. **Ikram to mirror the version in the claude.ai Trading project.**
 - **Also:**
   - the taxonomy has its own versions, shared by all models;
   - edits are drafts until published, and published versions are locked in the database;
@@ -555,7 +556,6 @@
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 100 | Applied pending confirmation: dual sweep can't be added as an automatic fail on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the current taxonomy. Keep both rules, or allow either one through an edit? | Phase 3C |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
-| 102 | audit_rubric §1 and §4 changed on 24 Nov (Q18, Q29). Bump the header to v3.5? That also changes `RUBRIC_VERSION` and the seed's source label. | Before 3B |
 | 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
 
 ## Model use

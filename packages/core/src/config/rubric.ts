@@ -1,7 +1,7 @@
 /**
  * Five-star audit rubric: the parts that are the same for every model.
  * Star names, rating scale, automatic fails and the A+ modifier are copied from
- * docs/trading/audit_rubric.md §1 (v3.4). The Roman numerals are a display convention from
+ * docs/trading/audit_rubric.md §1 (v3.5). The Roman numerals are a display convention from
  * docs/design/design-direction.md §2.2 and §6. The per-model criteria are the §1 table cells,
  * stored as plain text (the doc's bold and code marks removed); a test checks them against the doc.
  *
@@ -12,7 +12,7 @@
 import type { ModelId } from "./rules";
 
 /** The audit rubric version the criteria below are copied from. */
-export const RUBRIC_VERSION = "v3.4";
+export const RUBRIC_VERSION = "v3.5";
 
 /** The three models' names, as audit_rubric.md §2 writes them ("Model: [SLQ | Traditional SMC | SMC 2.0]"). */
 export const MODEL_LABELS: Readonly<Record<ModelId, string>> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };

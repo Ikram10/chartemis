@@ -64,7 +64,7 @@ describe("default content and seed", () => {
       for (const c of s.criteria) expect(c.criterion).toBe(RUBRIC_CRITERIA[s.model][c.star as 1 | 2 | 3 | 4 | 5]);
       expect(s.auto_fails.map((f) => [f.key, f.label, f.mistake_tag])).toEqual(automaticFailsFor(s.model).map((f) => [f.id, f.label, f.mistakeTag]));
       expect(s.rule_groups).toEqual([]);
-      expect(s.source).toBe("audit_rubric.md v3.4 §1");
+      expect(s.source).toBe("audit_rubric.md v3.5 §1");
     }
 
     expect(seed.taxonomy.source).toContain(TAXONOMY_VERSION);
