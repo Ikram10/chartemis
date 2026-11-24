@@ -47,6 +47,18 @@ describe("models mapping (Phase 3B)", () => {
     expect(strategyContent("slq", "seed-slq-v1", withV2).criteria[2]).toBe(RUBRIC_CRITERIA.slq[2]);
   });
 
+  it("version 3 names version 2; a parent that isn't among the published rows names nothing", () => {
+    const rows = seedRows(SEEDED);
+    const v1 = rows.versions[0]!;
+    const copy = (id: string) => rows.criteria.filter((c) => c.version_id === v1.id).map((c) => ({ ...c, version_id: id }));
+    const v2 = { ...v1, id: "slq-v2", number: 2, source: "", based_on_id: v1.id };
+    const v3 = { ...v1, id: "slq-v3", number: 3, source: "", based_on_id: "slq-v2" };
+    const three: ModelRows = { ...rows, versions: [...rows.versions, v2, v3], criteria: [...rows.criteria, ...copy("slq-v2"), ...copy("slq-v3")] };
+    expect(appModelView(savedModels(three)!.models[0]!, savedModels(three)!.taxonomy).versionLabel).toBe("Version 3 · edited from version 2");
+    const orphan: ModelRows = { ...rows, versions: [...rows.versions, { ...v3, number: 2, based_on_id: "not-published" }], criteria: [...rows.criteria, ...copy("slq-v3")] };
+    expect(appModelView(savedModels(orphan)!.models[0]!, savedModels(orphan)!.taxonomy).versionLabel).toBe("Version 2");
+  });
+
   it("a missing star or an unknown value fails loudly instead of showing a wrong rubric", () => {
     const rows = seedRows(SEEDED);
     expect(() => strategyContent("slq", "seed-slq-v1", { ...rows, criteria: rows.criteria.filter((c) => !(c.version_id === "seed-slq-v1" && c.star === 3)) })).toThrow(/no star 3/);

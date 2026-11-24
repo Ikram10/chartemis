@@ -23,6 +23,7 @@ export const rubricVersionOf = (source: string): string | undefined => /\bv\d+(\
 
 /** "Version 1 · rubric v3.5", "Version 2 · edited from version 1 (rubric v3.5)", "Version 3 · edited from version 2". */
 export function versionLabel(v: VersionOrigin): string {
+  if (v.basedOn && v.basedOn.number >= v.number) throw new RangeError(`version ${v.number} can't be based on version ${v.basedOn.number}`);
   if (!v.basedOn) {
     const rubric = v.number === 1 ? rubricVersionOf(v.source) : undefined;
     return `Version ${v.number}${rubric ? ` · rubric ${rubric}` : ""}`;

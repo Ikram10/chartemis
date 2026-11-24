@@ -135,14 +135,24 @@ export function taxonomyDiff(older: TaxonomyContent, newer: TaxonomyContent): Di
 
 const KIND_LABEL = { added: "Added", removed: "Removed", changed: "Changed" } as const;
 
+/**
+ * A value inside its bullet. A multi-line value (a criterion typed over several lines) goes in an
+ * indented fenced block, so its lines can't turn into list items or headings of their own.
+ */
+function bulletValue(label: string, value: string): string[] {
+  if (!value.includes("\n")) return [`  - ${label}: ${value}`];
+  const fence = value.includes("```") ? "~~~~" : "```";
+  return [`  - ${label}:`, `    ${fence}text`, ...value.split("\n").map((line) => `    ${line}`), `    ${fence}`];
+}
+
 /** A Markdown block for the docs and the Trading project. An empty diff says so. */
 export function diffForDocs(title: string, lines: readonly DiffLine[]): string {
   const out = [`### ${title}`, ""];
   if (lines.length === 0) return [...out, "No changes."].join("\n");
   for (const l of lines) {
-    out.push(`- **${KIND_LABEL[l.kind]}** ${l.item}`);
-    if (l.before !== undefined) out.push(`  - Before: ${l.before}`);
-    if (l.after !== undefined) out.push(`  - After: ${l.after}`);
+    out.push(`- **${KIND_LABEL[l.kind]}** ${l.item.replace(/\s*\n\s*/g, " ")}`);
+    if (l.before !== undefined) out.push(...bulletValue("Before", l.before));
+    if (l.after !== undefined) out.push(...bulletValue("After", l.after));
   }
   return out.join("\n");
 }
