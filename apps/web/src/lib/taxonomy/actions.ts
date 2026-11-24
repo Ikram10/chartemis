@@ -36,6 +36,25 @@ function refresh() {
   revalidatePath("/models", "layout");
 }
 
+/** True when the draft was copied from the published version with this number, and it is still the latest. */
+async function draftIsBasedOn(draftId: string, number: number): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("taxonomy_versions").select("id, status, number, based_on_id");
+  if (error || !data) return false;
+  const draft = data.find((v) => v.id === draftId);
+  const latest = Math.max(0, ...data.filter((v) => v.status === "published").map((v) => v.number ?? 0));
+  return !!draft && latest === number && data.find((v) => v.id === draft.based_on_id)?.number === number;
+}
+
+/** A load that failed (a dropped connection, a database error) reads as a plain message, never a stuck editor. */
+async function guarded<T>(run: () => Promise<T>): Promise<T | { ok: false; message: string }> {
+  try {
+    return await run();
+  } catch {
+    return { ok: false, message: GENERIC };
+  }
+}
+
 const expected = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : null);
 
 /** Every action is its own entry point: check the session, then rebuild the input. */
@@ -63,6 +82,9 @@ async function writeDraft(content: TaxonomyContent, expectedBase: number): Promi
     const started = await supabase.rpc("start_taxonomy_draft");
     if (started.error) return refused(started.error);
     id = started.data;
+    // Another tab may have published between the read above and the start: the new draft is then
+    // a copy of that newer version, and this tab's content must not be saved over it.
+    if (!(await draftIsBasedOn(id, expectedBase))) return { ok: false, message: STALE };
   }
   const saved = await supabase.rpc("save_taxonomy_draft", { p_version: id, p_content: content as unknown as Json });
   if (saved.error) return refused(saved.error);
@@ -70,12 +92,15 @@ async function writeDraft(content: TaxonomyContent, expectedBase: number): Promi
 }
 
 export async function saveTaxonomyDraft(content: unknown, expectedBase: unknown): Promise<TaxonomyDraftResult> {
+  // The sign-in check stays outside `guarded`, so its redirect still happens.
   const input = await entry(content, expectedBase);
   if (!input) return { ok: false, message: UNREADABLE };
-  const written = await writeDraft(input.content, input.base);
-  if (!written.ok) return written;
-  refresh();
-  return { ok: true };
+  return guarded(async (): Promise<TaxonomyDraftResult> => {
+    const written = await writeDraft(input.content, input.base);
+    if (!written.ok) return written;
+    refresh();
+    return { ok: true };
+  });
 }
 
 /**
@@ -88,7 +113,10 @@ export async function publishTaxonomyDraft(content: unknown, note: unknown, expe
   if (!input) return { ok: false, message: UNREADABLE };
   const changeNote = parseNote(note);
   if (!changeNote) return { ok: false, message: "Add a change note of up to 1,000 characters." };
+  return guarded(() => publish(input, changeNote));
+}
 
+async function publish(input: { content: TaxonomyContent; base: number }, changeNote: string): Promise<TaxonomyPublishResult> {
   const data = await loadTaxonomyFor(PATH);
   if (isTaxonomyUnchanged(data.content, input.content)) return { ok: false, message: "Nothing has changed since the published version." };
   const problems = taxonomyProblems(input.content, data.inUse, data.content);
@@ -101,22 +129,28 @@ export async function publishTaxonomyDraft(content: unknown, note: unknown, expe
   if (published.error) {
     refresh();
     const r = refused(published.error);
-    return { ok: false, message: `${r.message} Your draft is saved.` };
+    // A second publish of the same draft (another tab got there first) has nothing left to keep.
+    return { ok: false, message: /already published/i.test(r.message) ? STALE : `${r.message} Your draft is saved.` };
   }
   const number = (published.data as { number?: unknown } | null)?.number;
   refresh();
   return typeof number === "number" ? { ok: true, number } : { ok: false, message: GENERIC };
 }
 
-/** Deletes the open draft. With none, there is nothing to do. */
-export async function discardTaxonomyDraft(): Promise<TaxonomyDraftResult> {
+/** Deletes the open draft, when it is the one this tab opened on. With none, there is nothing to do. */
+export async function discardTaxonomyDraft(expectedBase: unknown): Promise<TaxonomyDraftResult> {
   await requireUser(PATH);
-  const data = await loadTaxonomyFor(PATH);
-  if (data.draft) {
-    const supabase = await createClient();
-    const discarded = await supabase.rpc("discard_taxonomy_draft", { p_version: data.draft.id });
-    if (discarded.error) return refused(discarded.error);
-  }
-  refresh();
-  return { ok: true };
+  const base = expected(expectedBase);
+  if (!base) return { ok: false, message: UNREADABLE };
+  return guarded(async (): Promise<TaxonomyDraftResult> => {
+    const data = await loadTaxonomyFor(PATH);
+    if (data.current.number !== base || (data.draft && data.draft.basedOn !== base)) return { ok: false, message: STALE };
+    if (data.draft) {
+      const supabase = await createClient();
+      const discarded = await supabase.rpc("discard_taxonomy_draft", { p_version: data.draft.id });
+      if (discarded.error) return refused(discarded.error);
+    }
+    refresh();
+    return { ok: true };
+  });
 }

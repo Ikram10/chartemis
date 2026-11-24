@@ -31,7 +31,7 @@ function parseTag(t: unknown): Tag | null {
   let aliases: string[] | undefined;
   if (t.aliases !== undefined) {
     if (!Array.isArray(t.aliases) || t.aliases.length > COUNTS.aliases || !t.aliases.every((a) => text(a, TAXONOMY_LIMITS.value) !== null)) return null;
-    aliases = t.aliases as string[];
+    aliases = (t.aliases as string[]).map((a) => a.trim());
   }
   if (t.model !== undefined && (typeof t.model !== "string" || !(SCOPES as readonly string[]).includes(t.model))) return null;
   let pick: Tag["pick"];
