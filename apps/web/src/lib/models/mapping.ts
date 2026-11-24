@@ -203,7 +203,13 @@ const plainSource = (source: string) => source.replace(".md", "").replace(/_/g, 
 const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** A saved model's detail page before any trade: the real content, every figure "—" (Phase 3B). */
-export function appModelView(saved: SavedModel, taxonomy: TaxonomyContent, basePath = "/models", taxonomyVersion?: SavedModels["taxonomyVersion"]): ModelDetailView {
+export function appModelView(
+  saved: SavedModel,
+  taxonomy: TaxonomyContent,
+  basePath = "/models",
+  taxonomyVersion?: SavedModels["taxonomyVersion"],
+  draft: { readonly started: string } | null = null,
+): ModelDetailView {
   const tags = tagsForModel(taxonomy, saved.model);
   return {
     slug: saved.slug,
@@ -231,9 +237,11 @@ export function appModelView(saved: SavedModel, taxonomy: TaxonomyContent, baseP
         // Only the seeded version 1 is the doc's rubric as written; an edit names none.
         cells: [(!v.basedOn && v.number === 1 && rubricVersionOf(v.source)) || "—", v.changeNote || (!v.basedOn && v.number === 1 && v.source ? `Seeded from ${plainSource(v.source)}` : "—")],
         reviews: 0,
+        href: `${basePath}/${saved.slug}/version/${v.number}`,
       })),
     },
     trades: null,
+    draft,
     basePath,
     app: true,
   };

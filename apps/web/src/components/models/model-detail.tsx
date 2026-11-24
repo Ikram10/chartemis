@@ -281,11 +281,13 @@ function Rules({ view }: { view: ModelDetailView }) {
         title="Rubric"
         action={
           view.app ? (
-            <Button variant="outline" disabled>
-              <Pencil aria-hidden strokeWidth={1.5} />
-              Edit model
-              <Soon />
-            </Button>
+            <span className="flex items-center gap-3">
+              <span className="type-label text-muted-foreground">{view.draft ? `Draft started ${dateLabel(view.draft.started)} · not used for grading` : "Edits are a draft until you publish"}</span>
+              <Link href={`${view.basePath}/${view.slug}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
+                <Pencil aria-hidden strokeWidth={1.5} />
+                {view.draft ? "Continue draft" : "Edit model"}
+              </Link>
+            </span>
           ) : (
             <span className="flex items-center gap-3">
               <span className="type-label text-muted-foreground">Edits are a draft until you publish</span>
@@ -440,7 +442,15 @@ function Versions({ view }: { view: ModelDetailView }) {
   const { headers, rows } = view.versions;
   return (
     <Card id="model-versions" title="Versions">
-      <p className="type-body text-muted-foreground">Editing creates a new version; reviews keep the version they were graded on.</p>
+      <p className="type-body text-muted-foreground">Publishing a draft creates a new version; reviews keep the version they were graded on.</p>
+      {view.draft ? (
+        <p className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-raised px-3 py-2">
+          <span>Draft started {dateLabel(view.draft.started)}: not published, not used for grading.</span>
+          <Link href={`${view.basePath}/${view.slug}/edit` as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Continue draft
+          </Link>
+        </p>
+      ) : null}
       <Table>
         <caption className="sr-only">Model versions</caption>
         <TableHeader>

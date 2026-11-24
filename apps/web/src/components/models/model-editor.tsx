@@ -51,6 +51,8 @@ export interface ModelEditorProps {
   readonly taxonomy: TaxonomyContent;
   /** Opens the publish dialog on load (a lab route). */
   readonly publishOpen?: boolean;
+  /** UK date the saved draft was started; null when nothing is saved yet (the first Save starts it). */
+  readonly draftStarted?: string | null;
   /** Absent in the lab: nothing is saved. */
   readonly actions?: {
     readonly save: (content: StrategyContent) => Promise<EditorResult>;
@@ -156,6 +158,8 @@ function move<T>(list: readonly T[], from: number, to: number): T[] {
   return next;
 }
 
+const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 function Card({ id, title, description, children, action }: { id: string; title: string; description?: ReactNode; children: ReactNode; action?: ReactNode }) {
@@ -232,7 +236,7 @@ function useLeaveGuard(dirty: boolean) {
  * fails apply and the Mistakes tag each adds, and the model's own checklist (Q99). Publishing shows
  * the diff and needs a change note; the database locks the new version. The lab passes no actions.
  */
-export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy, publishOpen = false, actions }: ModelEditorProps) {
+export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy, publishOpen = false, draftStarted, actions }: ModelEditorProps) {
   const uid = useId();
   const ids = useMemo<Ids>(
     () => ({
@@ -401,6 +405,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="type-body text-muted-foreground">
             Based on {base.label}. Publishing makes this version {base.number + 1}; reviews keep the version they were graded on.
+            {draftStarted ? ` Draft started ${dateWords(draftStarted)}.` : actions ? " Nothing is saved yet: the first Save starts the draft." : ""}
             {noChanges ? <span id={`${uid}-no-changes`}> No changes to publish yet.</span> : null}
           </p>
           <div className="flex items-center gap-2">

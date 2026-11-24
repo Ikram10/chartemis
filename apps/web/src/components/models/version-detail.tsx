@@ -24,6 +24,8 @@ export interface VersionDetailProps {
   readonly reviews: number;
   /** A lab sample that was never published, labelled so. */
   readonly sample?: boolean;
+  /** Opened straight after publishing: says so, with the next step. */
+  readonly justPublished?: boolean;
   /** What the version holds. */
   readonly content: StrategyContent;
   /** What changed against the version it came from; null for the seeded version 1. */
@@ -51,9 +53,14 @@ function Card({ id, title, description, action, children }: { id: string; title:
 }
 
 /** One published version, read only (Phase 3C): its note, the reviews graded on it, what it holds, and its diff. */
-export function VersionDetail({ slug, name, basePath, number, label, published, changeNote, current, reviews, sample, content, compare }: VersionDetailProps) {
+export function VersionDetail({ slug, name, basePath, number, label, published, changeNote, current, reviews, sample, justPublished, content, compare }: VersionDetailProps) {
   return (
     <div className="flex flex-col gap-6">
+      {justPublished ? (
+        <p role="status" className="type-body rounded-md bg-raised px-4 py-3">
+          Version {number} published and locked. Copy the changes for the docs and the claude.ai Trading project below.
+        </p>
+      ) : null}
       <nav aria-label="Breadcrumb" className="type-body flex flex-wrap items-center gap-1.5 text-muted-foreground">
         <Link href={basePath as Route} className={linkClass}>
           Models

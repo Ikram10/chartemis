@@ -58,6 +58,8 @@ export interface ModelDetailView {
   readonly versions: VersionsView;
   /** null = no trades yet. */
   readonly trades: readonly TradeRow[] | null;
+  /** The model's open draft (UK date it was started); absent when there is none or in the lab. */
+  readonly draft?: { readonly started: string } | null;
   /** `/lab/strategies` in the lab, `/models` in the app. */
   readonly basePath: string;
   /** The signed-in app: actions that need trades show disabled with "Soon". */

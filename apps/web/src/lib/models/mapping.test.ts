@@ -90,7 +90,7 @@ describe("the real detail view before any trade", () => {
   it("version 1's note says where it was seeded from", () => {
     expect(view(0).versions).toEqual({
       headers: ["Rubric", "Change note"],
-      rows: [{ id: "seed-slq-v1", number: 1, current: true, published: "2026-11-24", cells: ["v3.5", "Seeded from audit rubric v3.5 §1"], reviews: 0 }],
+      rows: [{ id: "seed-slq-v1", number: 1, current: true, published: "2026-11-24", cells: ["v3.5", "Seeded from audit rubric v3.5 §1"], reviews: 0, href: "/models/slq/version/1" }],
     });
   });
 
