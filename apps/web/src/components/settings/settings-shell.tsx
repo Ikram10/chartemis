@@ -7,6 +7,6 @@ import { SettingsFrame, type SettingsId } from "./settings-frame";
 export type { SettingsId };
 
 /** The lab's Settings pages: the shared frame on the lab's links and fixed clock. */
-export function SettingsShell(props: { active: SettingsId; title: string; description: string; wide?: boolean; actions?: ReactNode; children: ReactNode }) {
+export function SettingsShell(props: { active: SettingsId; title: string; description: string; wide?: boolean; hideViewMode?: boolean; actions?: ReactNode; children: ReactNode }) {
   return <SettingsFrame {...props} variant="lab" now={LAB_NOW} />;
 }

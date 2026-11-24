@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Plus } from "lucide-react";
+import { ChevronRight, Info, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { ActionResult } from "@/lib/accounts/actions";
+import type { ActionResult, AddTypeResult } from "@/lib/accounts/actions";
+import { AddTypeDialog } from "./account-controls";
 import { callAction } from "@/lib/accounts/call-action";
 import {
   CURRENCIES,
@@ -124,8 +125,12 @@ export function AccountsList({
               {rows.map(({ account: a, typeName, balance }) => (
                 <TableRow key={a.id} className={cn("[&>td]:align-top", a.status === "archived" && "[&>td]:text-muted-foreground")}>
                   <TableCell className="py-3 whitespace-normal">
-                    <Link href={`${basePath}/accounts/${a.id}` as Route} className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link
+                      href={`${basePath}/accounts/${a.id}` as Route}
+                      className="group inline-flex items-center gap-1 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       {a.name}
+                      <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </Link>
                     <p className="type-label text-muted-foreground">
                       {a.firm || "Personal"} · {a.currency} · since {dateLabel(a.startDate)}
@@ -239,15 +244,17 @@ export function AccountFormView({
   types,
   basePath = "/lab/settings",
   onSave,
+  onAddType,
 }: {
   initial: Account;
   types: readonly AccountTypeOption[];
   basePath?: string;
   onSave?: (form: Account) => Promise<ActionResult>;
+  onAddType?: (name: string, isBacktest: boolean) => Promise<AddTypeResult>;
 }) {
   const router = useRouter();
   const isNew = initial.id === NEW_ACCOUNT_ID;
-  const hidden = usePrivacy();
+  const hidden = usePrivacy() && !isNew;
   const [form, setForm] = useState<Account>(initial);
   const [checked, setChecked] = useState(false);
   // On a new account, Base follows Initial until it is edited. A saved account's base never moves by itself.
@@ -331,18 +338,21 @@ export function AccountFormView({
         });
       }}
     >
-      <Section id="account-details" title="Account">
+      <Section id="account-details" title="Account" description="Fields marked * are required.">
         {hidden ? <p className="type-label text-muted-foreground">Privacy is on, so amounts are hidden and can&apos;t be edited. Turn it off to change them.</p> : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field id="acc-name" label="Name" issue={issueFor("name")}>
-            <Input id="acc-name" defaultValue={form.name} onChange={(e) => set({ name: e.target.value })} className="h-9" />
+          <Field id="acc-name" label="Name" required issue={issueFor("name")}>
+            <Input id="acc-name" defaultValue={form.name} placeholder="e.g. FTMO 100k Challenge" onChange={(e) => set({ name: e.target.value })} className="h-9" />
           </Field>
           <Field id="acc-firm" label="Firm" hint="Leave empty for a personal account." issue={issueFor("firm")}>
-            <Input id="acc-firm" defaultValue={form.firm} onChange={(e) => set({ firm: e.target.value })} className="h-9" />
+            <Input id="acc-firm" defaultValue={form.firm} placeholder="e.g. FTMO" onChange={(e) => set({ firm: e.target.value })} className="h-9" />
           </Field>
-          <Field id="acc-type" label="Type" issue={issueFor("type")}>
-            <Pick id="acc-type" value={form.typeId} options={types.map((t) => ({ value: t.id, label: t.name }))} onChange={(typeId) => set({ typeId })} />
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <Field id="acc-type" label="Type" issue={issueFor("type")}>
+              <Pick id="acc-type" value={form.typeId} options={types.map((t) => ({ value: t.id, label: t.name }))} onChange={(typeId) => set({ typeId })} />
+            </Field>
+            <AddTypeDialog onAdd={onAddType} onAdded={(typeId) => set({ typeId })} />
+          </div>
           <Field id="acc-stage" label="Stage" hint="For example Challenge, Verification, Funded." issue={issueFor("stage")}>
             <Input id="acc-stage" defaultValue={form.stage} onChange={(e) => set({ stage: e.target.value })} className="h-9" />
           </Field>
@@ -357,12 +367,13 @@ export function AccountFormView({
               <span className="type-label text-muted-foreground">Set when the account was added, so amounts keep their meaning.</span>
             </div>
           )}
-          <Field id="acc-start" label="Start date" issue={issueFor("startDate")}>
+          <Field id="acc-start" label="Start date" required issue={issueFor("startDate")}>
             <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className="h-9" />
           </Field>
-          <Field id="acc-balance" label="Initial balance" issue={issueFor("initialBalance")}>
+          <Field id="acc-balance" label="Initial balance" required issue={issueFor("initialBalance")}>
             <MoneyInput
               id="acc-balance"
+              revealed={isNew}
               value={form.initialBalance}
               symbol={symbol}
               onChange={(initialBalance) => {
@@ -373,10 +384,11 @@ export function AccountFormView({
               }}
             />
           </Field>
-          <Field id="acc-base" label="Base balance" issue={issueFor("baseBalance")} hint="Every % limit uses this. A scaling plan raises it.">
+          <Field id="acc-base" label="Base balance" required issue={issueFor("baseBalance")} hint={baseFollows ? "Follows the initial balance until you change it. Every % limit uses this." : "Every % limit uses this. A scaling plan raises it."}>
             <MoneyInput
               key={baseRevision}
               id="acc-base"
+              revealed={isNew}
               value={form.baseBalance}
               symbol={symbol}
               onChange={(baseBalance) => {
@@ -451,12 +463,17 @@ export function AccountFormView({
         <LimitRow id="weekly" label="Weekly target" limit={r.weeklyTarget} issue={issueFor("weeklyTarget")} currency={form.currency} onToggle={(on) => toggleLimit("weeklyTarget", on)} onChange={(l) => setRule("weeklyTarget", l)} />
         <LimitRow id="monthly" label="Monthly target" limit={r.monthlyTarget} issue={issueFor("monthlyTarget")} currency={form.currency} onToggle={(on) => toggleLimit("monthlyTarget", on)} onChange={(l) => setRule("monthlyTarget", l)} />
         <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2">
-          <Field id="min-days" label="Minimum trading days" issue={issueFor("minTradingDays")} hint="Leave empty if your firm has none.">
+          <Field id="min-days" label="Minimum trading days" issue={issueFor("minTradingDays")} hint="Whole days, 1 or more. Leave empty if your firm has none.">
             <Input
               id="min-days"
               inputMode="numeric"
-              defaultValue={r.minTradingDays === undefined ? "" : String(r.minTradingDays)}
-              onChange={(e) => setRule("minTradingDays", e.target.value.trim() === "" ? undefined : parseDecimal(e.target.value))}
+              placeholder="e.g. 4"
+              value={r.minTradingDays === undefined ? "" : String(r.minTradingDays)}
+              // Whole days only: anything but a digit is dropped as it is typed.
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                setRule("minTradingDays", digits === "" ? undefined : Number(digits));
+              }}
               className="h-9 tabular-nums"
             />
           </Field>
@@ -464,7 +481,7 @@ export function AccountFormView({
             <Input id="payouts" defaultValue={r.payoutDates ?? ""} onChange={(e) => setRule("payoutDates", e.target.value || undefined)} className="h-9" />
           </Field>
           <Field id="rules-source" label="Rules source" hint="Optional. Where these limits come from, such as your firm's terms." issue={issueFor("source")} className="sm:col-span-2">
-            <Input id="rules-source" defaultValue={r.source ?? ""} onChange={(e) => setRule("source", e.target.value || undefined)} className="h-9" />
+            <Input id="rules-source" defaultValue={r.source ?? ""} placeholder="e.g. FTMO's published terms" onChange={(e) => setRule("source", e.target.value || undefined)} className="h-9" />
           </Field>
         </div>
         <div className="flex flex-col gap-1 border-t border-border pt-4">

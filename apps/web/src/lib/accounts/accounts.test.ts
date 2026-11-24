@@ -115,6 +115,9 @@ describe("account form checks (Phase 2B)", () => {
   it("refuses what the database can't hold", () => {
     const field = (f: AccountForm) => validateAccount(f)[0]?.field;
     expect(field(form({ rules: { minTradingDays: 2_147_483_648 } }))).toBe("minTradingDays");
+    expect(field(form({ rules: { minTradingDays: 0 } }))).toBe("minTradingDays");
+    expect(field(form({ rules: { minTradingDays: 1.5 } }))).toBe("minTradingDays");
+    expect(validateAccount(form({ rules: { minTradingDays: 1 } }))).toEqual([]);
     expect(field(form({ startDate: "0000-01-01" }))).toBe("startDate");
     expect(field(form({ name: "a\u0000b" }))).toBe("name");
   });

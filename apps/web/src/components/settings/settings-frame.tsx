@@ -106,6 +106,7 @@ export function SettingsFrame({
   title,
   description,
   wide = false,
+  hideViewMode = false,
   actions,
   variant,
   now,
@@ -115,6 +116,8 @@ export function SettingsFrame({
   title: string;
   description: string;
   wide?: boolean;
+  /** Add account: no account is active yet, so there is nothing for the unit switch to change. */
+  hideViewMode?: boolean;
   actions?: ReactNode;
   variant: ShellVariant;
   /** The lab's fixed clock. Real pages use the live UK time. */
@@ -133,7 +136,7 @@ export function SettingsFrame({
           <div className="flex items-center gap-3">
             {actions}
             {/* Privacy hides balances and amounts here too (Q49). */}
-            <ViewModeSwitch />
+            {hideViewMode ? null : <ViewModeSwitch />}
           </div>
         </header>
         {children}

@@ -4,7 +4,7 @@ import { ArchiveControl } from "@/components/settings/account-controls";
 import { AccountFormView, ArchivedAccountView } from "@/components/settings/accounts";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { Skeleton } from "@/components/ui/skeleton";
-import { renameAccount, saveAccount, setAccountStatus } from "@/lib/accounts/actions";
+import { addAccountType, renameAccount, saveAccount, setAccountStatus } from "@/lib/accounts/actions";
 import { loadAccount, loadAccountTypes } from "@/lib/accounts/data";
 import { requireUser } from "@/lib/auth/user";
 
@@ -41,7 +41,7 @@ async function EditAccount({ params }: { params: PageProps<"/settings/accounts/[
           restore={<ArchiveControl id={account.id} name={account.name} status={account.status} onSetStatus={setAccountStatus} />}
         />
       ) : (
-        <AccountFormView key={account.id} initial={account} types={types} basePath="/settings" onSave={saveAccount} />
+        <AccountFormView key={account.id} initial={account} types={types} basePath="/settings" onSave={saveAccount} onAddType={addAccountType} />
       )}
     </SettingsFrame>
   );

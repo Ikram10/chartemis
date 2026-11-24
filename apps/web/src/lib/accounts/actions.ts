@@ -6,7 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { isUuid, parseAccountInput, toSavePayload } from "./mapping";
 import { isCleanText, NEW_ACCOUNT_ID, validateAccount } from "./model";
 
-export type ActionResult = { readonly ok: true } | { readonly ok: false; readonly field?: string; readonly message: string };
+export type ActionFailure = { readonly ok: false; readonly field?: string; readonly message: string };
+export type ActionResult = { readonly ok: true } | ActionFailure;
+/** Adding a type returns its id, so the form can select it straight away. */
+export type AddTypeResult = { readonly ok: true; readonly id: string } | ActionFailure;
 
 const GENERIC = "That didn't save. Check your connection and try again.";
 const NAME_TAKEN = "An active account already uses this name. Rename one of them first.";
@@ -83,7 +86,7 @@ const cleanTypeName = (name: unknown): { name: string } | { problem: string } =>
   return { name: clean };
 };
 
-export async function addAccountType(name: unknown, isBacktest: unknown): Promise<ActionResult> {
+export async function addAccountType(name: unknown, isBacktest: unknown): Promise<AddTypeResult> {
   const user = await requireUser("/settings/accounts");
   const parsed = cleanTypeName(name);
   if ("problem" in parsed) return { ok: false, field: "name", message: parsed.problem };
@@ -91,11 +94,11 @@ export async function addAccountType(name: unknown, isBacktest: unknown): Promis
   const supabase = await createClient();
   const { count, error: countError } = await supabase.from("account_types").select("id", { count: "exact", head: true });
   if (countError) return { ok: false, message: GENERIC };
-  const { error } = await supabase.from("account_types").insert({ user_id: user.id, name: parsed.name, is_backtest: isBacktest, sort: (count ?? 0) + 1 });
+  const { data, error } = await supabase.from("account_types").insert({ user_id: user.id, name: parsed.name, is_backtest: isBacktest, sort: (count ?? 0) + 1 }).select("id").single();
   if (error?.code === "23505") return { ok: false, field: "name", message: "You already have a type with this name." };
-  if (error) return { ok: false, message: GENERIC };
+  if (error || !data) return { ok: false, message: GENERIC };
   refresh();
-  return { ok: true };
+  return { ok: true, id: data.id };
 }
 
 export async function renameAccountType(id: unknown, name: unknown): Promise<ActionResult> {

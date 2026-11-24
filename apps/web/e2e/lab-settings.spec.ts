@@ -93,6 +93,34 @@ test("Base balance follows the initial balance until edited, and a lower base as
   await expect(page.getByRole("status")).toContainText("Everything checks out");
 });
 
+test("Add account: Base mirrors Initial as you type, the symbol follows the currency, no unit switch", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await expect(page.getByRole("radiogroup", { name: "View mode" })).toHaveCount(0);
+  await page.getByLabel("Initial balance").pressSequentially("125000");
+  await expect(page.getByLabel("Initial balance")).toBeFocused();
+  await expect(page.getByLabel("Base balance")).toHaveValue("125,000");
+  await page.locator("#acc-currency").click();
+  await page.getByRole("option", { name: "EUR" }).click();
+  for (const id of ["#acc-balance", "#acc-base"]) await expect(page.locator(id).locator("xpath=..")).toContainText("€");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-required", "true");
+  await expect(page.getByLabel("Base balance")).toHaveAttribute("aria-required", "true");
+});
+
+test("minimum trading days takes whole days only", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.getByLabel("Minimum trading days").pressSequentially("4a.5");
+  await expect(page.getByLabel("Minimum trading days")).toHaveValue("45");
+});
+
+test("Add custom type opens from the Type field", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.getByRole("button", { name: "Add custom type" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add custom type" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Add type" }).click();
+  await expect(dialog.getByRole("status")).toContainText("nothing is saved");
+});
+
 test("a GBP account shows pounds in its money fields", async ({ page }) => {
   await open(page, "/lab/settings/accounts/add");
   await page.locator("#acc-currency").click();

@@ -13,13 +13,13 @@ import { parseDecimal, type FormIssue } from "@/lib/accounts/model";
 /** The settings forms say this once instead of naming build phases. */
 export const LAB_NOTE = "Lab preview: nothing is saved.";
 
-type Describable = { "aria-describedby"?: string; "aria-invalid"?: boolean; "data-warning"?: boolean };
+type Describable = { "aria-describedby"?: string; "aria-invalid"?: boolean; "aria-required"?: boolean; "data-warning"?: boolean };
 
 /**
  * A labelled field. It links its single control to the issue (or else the hint) with
  * aria-describedby and marks it aria-invalid on an error, so every form gets the same wiring.
  */
-export function Field({ id, label, children, issue, hint, className }: { id: string; label: string; children: ReactElement<Describable>; issue?: FormIssue; hint?: ReactNode; className?: string }) {
+export function Field({ id, label, children, issue, hint, className, required }: { id: string; label: string; children: ReactElement<Describable>; issue?: FormIssue; hint?: ReactNode; className?: string; required?: boolean }) {
   const issueId = `${id}-issue`;
   const hintId = `${id}-hint`;
   const describedBy = issue ? issueId : hint ? hintId : undefined;
@@ -28,13 +28,22 @@ export function Field({ id, label, children, issue, hint, className }: { id: str
         "aria-describedby": describedBy,
         "aria-invalid": issue?.level === "error" ? true : children.props["aria-invalid"],
         "data-warning": issue?.level === "warning" ? true : undefined,
+        "aria-required": required || undefined,
       })
     : children;
   return (
     <div className={cn("flex flex-col gap-1.5 [&_[data-warning=true]]:border-ochre", className)}>
-      <label htmlFor={id} className="type-label text-muted-foreground">
-        {label}
-      </label>
+      <span className="flex items-baseline gap-0.5">
+        <label htmlFor={id} className="type-label text-muted-foreground">
+          {label}
+        </label>
+        {/* Outside the label, so the field's name stays plain; aria-required carries it. */}
+        {required ? (
+          <span aria-hidden className="type-label text-muted-foreground">
+            *
+          </span>
+        ) : null}
+      </span>
       {control}
       {issue ? (
         <span id={issueId} className="type-label inline-flex items-center gap-1 text-ochre">
@@ -61,6 +70,7 @@ export function Pick<T extends string>({
   "aria-describedby": describedBy,
   "aria-invalid": ariaInvalid,
   "data-warning": warning,
+  "aria-required": ariaRequired,
 }: {
   id: string;
   value: T | "";
@@ -71,7 +81,7 @@ export function Pick<T extends string>({
 } & Describable) {
   return (
     <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} onValueChange={(v) => v && onChange(v as T)}>
-      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} data-warning={warning} className="h-9 w-full data-[size=default]:h-9">
+      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} aria-required={ariaRequired} data-warning={warning} className="h-9 w-full data-[size=default]:h-9">
         <SelectValue placeholder="Choose" />
       </SelectTrigger>
       <SelectContent>
@@ -94,8 +104,12 @@ export function Money({ usd, symbol = "$", className }: { usd: number; symbol?: 
 }
 
 /** A money input: in privacy it shows the mask, read only, so a balance never appears on screen (Q49). */
-export function MoneyInput({ id, value, onChange, symbol = "$", ...rest }: { id: string; value: number | null; onChange: (v: number) => void; symbol?: string } & Describable) {
-  const hidden = usePrivacy();
+/**
+ * A money input: in privacy it shows the mask, read only, so a balance never appears on screen (Q49).
+ * `revealed` is for a new account, where the amounts are being typed and privacy has nothing to hide.
+ */
+export function MoneyInput({ id, value, onChange, symbol = "$", revealed = false, placeholder, ...rest }: { id: string; value: number | null; onChange: (v: number) => void; symbol?: string; revealed?: boolean; placeholder?: string } & Describable) {
+  const hidden = usePrivacy() && !revealed;
   if (hidden) return <Input id={id} readOnly value={MASK} {...rest} className="h-9 tabular-nums" />;
   return (
     <div className="relative">
@@ -107,6 +121,7 @@ export function MoneyInput({ id, value, onChange, symbol = "$", ...rest }: { id:
         inputMode="decimal"
         defaultValue={value === null || Number.isNaN(value) || value === 0 ? "" : value.toLocaleString("en-US")}
         onChange={(e) => onChange(parseDecimal(e.target.value, { thousands: true }))}
+        placeholder={placeholder}
         {...rest}
         className="h-9 pl-6 tabular-nums"
       />

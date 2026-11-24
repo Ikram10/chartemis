@@ -214,8 +214,8 @@ export function validateAccount(form: AccountForm): FormIssue[] {
   issues.push(...limitIssues("profitTarget", "Profit target", r.profitTarget, base, false));
   issues.push(...limitIssues("weeklyTarget", "Weekly target", r.weeklyTarget, base, false));
   issues.push(...limitIssues("monthlyTarget", "Monthly target", r.monthlyTarget, base, false));
-  if (r.minTradingDays !== undefined && !(Number.isInteger(r.minTradingDays) && r.minTradingDays >= 0 && r.minTradingDays <= MAX_DAYS)) {
-    issues.push({ field: "minTradingDays", level: "error", message: "Minimum trading days must be a whole number." });
+  if (r.minTradingDays !== undefined && !(Number.isInteger(r.minTradingDays) && r.minTradingDays >= 1 && r.minTradingDays <= MAX_DAYS)) {
+    issues.push({ field: "minTradingDays", level: "error", message: "Minimum trading days must be a whole number, 1 or more." });
   }
   issues.push(...tooLong("payoutDates", "Payout dates", r.payoutDates, 200));
   issues.push(...tooLong("source", "Source", r.source, 200));
@@ -231,12 +231,12 @@ export const PERSONAL_RULES = [
   { label: "Daily stop", value: `${signed(RULES.risk.dailyStopPct.value)}% realised`, src: RULES.risk.dailyStopPct.src },
   { label: "Trades per day", value: `${RULES.risk.maxTradesPerDay.value} at most`, src: RULES.risk.maxTradesPerDay.src },
   { label: "Combined open risk", value: `≤ ${RULES.risk.maxCombinedOpenRiskPct.value}%`, src: RULES.risk.maxCombinedOpenRiskPct.src },
+  { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },
+  { label: "Stop", value: "Set with the order, never widened", src: RULES.risk.stopNeverWidened.src },
+  { label: "Minimum reward", value: `SLQ ${RULES.minR.value.slq}R · Traditional SMC ${RULES.minR.value.smc}R · SMC 2.0 ${RULES.minR.value["smc 2.0"]}R`, src: RULES.minR.src },
   {
     label: "Drawdown rule",
     value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(RULES.risk.drawdown.value.triggerPct)}%`,
     src: RULES.risk.drawdown.src,
   },
-  { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },
-  { label: "Stop", value: "Set with the order, never widened", src: RULES.risk.stopNeverWidened.src },
-  { label: "Minimum reward", value: `SLQ ${RULES.minR.value.slq}R · Traditional SMC ${RULES.minR.value.smc}R · SMC 2.0 ${RULES.minR.value["smc 2.0"]}R`, src: RULES.minR.src },
 ] as const;

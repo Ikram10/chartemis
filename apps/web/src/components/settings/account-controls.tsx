@@ -1,12 +1,13 @@
 "use client";
 
-import { Archive, ArchiveRestore, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, Info, Pencil, Plus } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import type { ActionResult } from "@/lib/accounts/actions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { ActionResult, AddTypeResult } from "@/lib/accounts/actions";
 import { callAction } from "@/lib/accounts/call-action";
 import type { AccountTypeOption } from "@/lib/accounts/model";
 import { Field, LAB_NOTE, Section } from "./form-parts";
@@ -159,7 +160,7 @@ export function AccountTypes({
   onRename,
 }: {
   types: readonly AccountTypeOption[];
-  onAdd?: (name: string, isBacktest: boolean) => Promise<ActionResult>;
+  onAdd?: (name: string, isBacktest: boolean) => Promise<AddTypeResult>;
   onRename?: (id: string, name: string) => Promise<ActionResult>;
 }) {
   const inputId = useId();
@@ -215,10 +216,13 @@ export function AccountTypes({
             className="h-9"
           />
         </Field>
-        <label className="type-label mt-[22px] flex h-9 items-center gap-2 text-muted-foreground">
-          Backtest
-          <Switch checked={backtest} onCheckedChange={setBacktest} aria-label="This type is for backtesting" />
-        </label>
+        <span className="mt-[22px] flex h-9 items-center gap-2">
+          <label className="type-label flex items-center gap-2 text-muted-foreground">
+            Backtest
+            <Switch checked={backtest} onCheckedChange={setBacktest} aria-label="This type is for backtesting" />
+          </label>
+          <BacktestInfo />
+        </span>
         <Button type="submit" size="lg" variant="outline" disabled={pending} className="mt-[22px]">
           <Plus aria-hidden strokeWidth={1.5} />
           {pending ? "Adding…" : "Add type"}
@@ -228,5 +232,98 @@ export function AccountTypes({
         </span>
       </form>
     </Section>
+  );
+}
+
+/** What marking a type as backtest does. */
+function BacktestInfo() {
+  return (
+    <Tooltip>
+      <TooltipTrigger aria-label="About backtest types" className="rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">Accounts of a backtest type hold backtest trades. Their results are kept apart from your live statistics.</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** "+ Add custom type" beside the form's Type field. The new type is selected once it is added. */
+export function AddTypeDialog({ onAdd, onAdded }: { onAdd?: (name: string, isBacktest: boolean) => Promise<AddTypeResult>; onAdded: (id: string) => void }) {
+  const inputId = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [backtest, setBacktest] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setName("");
+          setBacktest(false);
+          setMessage(null);
+          setNote("");
+        }
+      }}
+    >
+      <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className="self-start px-1 text-muted-foreground hover:text-foreground" />}>
+        <Plus aria-hidden strokeWidth={1.5} />
+        Add custom type
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add custom type</DialogTitle>
+          <DialogDescription>It joins your account types and is selected for this account.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!onAdd) return setNote(LAB_NOTE);
+            start(async () => {
+              const result = await callAction(() => onAdd(name, backtest));
+              if (result.ok) {
+                onAdded(result.id);
+                setOpen(false);
+              } else setMessage(result.message);
+            });
+          }}
+        >
+          <Field id={inputId} label="Name" required issue={message ? { field: "name", level: "error", message } : undefined}>
+            <Input
+              id={inputId}
+              value={name}
+              placeholder="e.g. Funded · Phase 2"
+              onChange={(e) => {
+                setName(e.target.value);
+                setMessage(null);
+              }}
+              className="h-9"
+            />
+          </Field>
+          <span className="flex items-center gap-2">
+            <label className="type-label flex items-center gap-2 text-muted-foreground">
+              Backtest
+              <Switch checked={backtest} onCheckedChange={setBacktest} aria-label="This type is for backtesting" />
+            </label>
+            <BacktestInfo />
+          </span>
+          <p role="status" className="type-label text-muted-foreground">
+            {note}
+          </p>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Adding…" : "Add type"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

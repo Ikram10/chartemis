@@ -471,7 +471,8 @@
 - **Saving:** migrations **0008–0010** (`save_account`, `save_breakevens`, archived guards on accounts, rules and transactions, currency lock) are on **staging only**. Server actions check the user, rebuild the input and validate it.
 - **Lab:** `/lab/app-shell`, `/with-account`, `/accounts`, `/archived` show the signed-in variant on fixtures and hold no path to the database.
 - **Shared controls:** a solid focus outline on buttons, inputs, selects and switches, because the soft ring failed 3:1 on gold.
-- **Not verified yet:** the signed-in pages against a real session. E2E can't sign in, so this is the staging preview test.
+- **First staging test (Ikram, 24 Nov):** an account saved, archived and listed correctly. His form notes are fixed: Add custom type from the Type field, required fields marked, example placeholders, whole-day minimum trading days, no unit switch on Add account (a new account's amounts always show), account names look clickable, drawdown rule last and full width, and a tooltip on Backtest.
+- **Not verified yet:** the second staging test after those fixes.
 
 ## Next actions, in order
 1. **Ikram tests 2B on the staging preview:** one account of each seeded type plus a custom type, edit, archive, restore, Trading.
