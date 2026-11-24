@@ -9,7 +9,10 @@
 -- Only the seeded version 1 names a doc version ("audit_rubric.md v3.5 §1"); an edited version
 -- doesn't come from a doc.
 --
--- And Q55 at publish: a fail's Mistakes tag must be used on the model (strategy_version_problem).
+-- And at publish (strategy_version_problem), save_draft where it applies:
+--   * Q55: a fail's Mistakes tag must be used on the model;
+--   * Q107: a criterion is one line;
+--   * Q108/Q109: each automatic fail adds only its own Mistakes tag.
 --
 -- The taxonomy's save function comes in 3C-ii.
 
@@ -105,12 +108,35 @@ begin
 end;
 $$;
 
--- What stops a model version from being published, as in 0012, plus Q55: a fail's Mistakes tag must
--- be used on the model. A tag (or its category) with a `models` list that leaves the model out is
--- refused, so Traditional SMC can't publish a fail that adds `dual sweep violation` (SLQ and SMC 2.0
--- only), which core `checkTradeTags` would then refuse on its trades (ux-reviewer, 24 Nov 2026).
--- Mirrored by core `strategyProblems`. `create or replace` keeps 0012's revoke; it is restated below.
--- The rest of the function is 0012's, unchanged.
+-- Q108/Q109 (Ikram, 24 Nov 2026): each automatic fail adds only its own Mistakes tag, as
+-- audit_rubric §1 pairs them (core `AUTOMATIC_FAILS`). Null for an unknown key. Used by save_draft and
+-- strategy_version_problem, so the pairs live in one place here. A new fail needs its key added here,
+-- in the `auto_fail_rules.key` check (0012) and in core `AUTOMATIC_FAILS`.
+create function public.auto_fail_mistake_tag(p_key text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_key
+    when 'no-dxy-confirmation' then 'no dxy confirmation'
+    when 'dual-sweep' then 'dual sweep violation'
+    when 'wrong-trigger' then 'wrong trigger'
+  end;
+$$;
+
+revoke execute on function public.auto_fail_mistake_tag(text) from public, anon, authenticated;
+
+-- What stops a model version from being published: 0012's checks plus three from 24 Nov 2026,
+-- mirrored by core `strategyProblems`:
+--   * Q107: each criterion is one line (audit_rubric §1 is a table, so no line breaks);
+--   * Q108/Q109: each fail adds its own Mistakes tag (auto_fail_mistake_tag);
+--   * Q55: a fail's Mistakes tag is used on the model. A tag (or its category) with a `models` list
+--     that leaves the model out is refused, so Traditional SMC can't publish a fail adding a tag that
+--     core `checkTradeTags` would then refuse on its trades (ux-reviewer).
+-- The tag must still be in the latest published taxonomy (Q100, Q106 kept). The seed and publish_draft
+-- call this, so the seed is held to the same rules. `create or replace` keeps 0012's revoke; it is
+-- restated below.
 create or replace function public.strategy_version_problem(p_version uuid, p_user uuid)
 returns text
 language plpgsql
@@ -122,10 +148,25 @@ declare
   version_model text;
   taxonomy uuid;
   missing text;
+  fail_key text;
 begin
   if (select count(*) from public.rubric_criteria c
       where c.version_id = p_version and c.user_id = p_user and pg_catalog.btrim(c.criterion) <> '') <> 5 then
     return 'A version needs five criteria';
+  end if;
+  if exists (select 1 from public.rubric_criteria c
+             where c.version_id = p_version and c.user_id = p_user and c.criterion ~ '[\r\n]') then
+    return 'A criterion must be one line';
+  end if;
+
+  select f.key, public.auto_fail_mistake_tag(f.key) into fail_key, missing
+  from public.auto_fail_rules f
+  where f.version_id = p_version and f.user_id = p_user
+    and f.mistake_tag is distinct from public.auto_fail_mistake_tag(f.key)
+  order by f.sort
+  limit 1;
+  if fail_key is not null then
+    return 'The automatic fail "' || fail_key || '" adds only the Mistakes tag "' || missing || '"';
   end if;
 
   select s.model into version_model
@@ -195,8 +236,9 @@ revoke execute on function public.jsonb_object_within(jsonb, text[]) from public
 --    checklist: [{title, rules: [{title, scope}]}]}
 -- Sort is the position in the array, from 1, as in the seed. A draft may be incomplete (a blank
 -- criterion, or a fail publishing would refuse): publish_draft checks that, not this. What is
--- refused here is a payload of the wrong shape, and anything the table checks refuse (text too long
--- or not trimmed, a blank title or label). Any refusal leaves the draft as it was.
+-- refused here is a payload of the wrong shape, a criterion on more than one line (Q107), a fail
+-- adding any Mistakes tag but its own (Q108/Q109), and anything the table checks refuse (text too
+-- long or not trimmed, a blank title or label). Any refusal leaves the draft as it was.
 create function public.save_draft(p_version uuid, p_content jsonb)
 returns void
 language plpgsql
@@ -249,6 +291,10 @@ begin
   if (select pg_catalog.count(*) from pg_catalog.jsonb_each(criteria) e where pg_catalog.jsonb_typeof(e.value) = 'string') <> 5 then
     raise exception 'The content needs a criterion for each star, 1 to 5' using errcode = '23514';
   end if;
+  -- Q107: one line each, even in a draft (a draft can be blank, but not a shape §1 can't hold).
+  if exists (select 1 from pg_catalog.jsonb_each_text(criteria) e where e.value ~ '[\r\n]') then
+    raise exception 'A criterion must be one line' using errcode = '23514';
+  end if;
 
   if pg_catalog.jsonb_typeof(fails) is distinct from 'array' then
     raise exception 'The automatic fails must be a list' using errcode = '23514';
@@ -260,8 +306,12 @@ begin
        or pg_catalog.jsonb_typeof(item -> 'mistakeTag') is distinct from 'string' then
       raise exception 'Each automatic fail needs a key, a label and a Mistakes tag' using errcode = '23514';
     end if;
-    if item ->> 'key' not in ('no-dxy-confirmation', 'dual-sweep', 'wrong-trigger') then
+    if public.auto_fail_mistake_tag(item ->> 'key') is null then
       raise exception 'Unknown automatic fail' using errcode = '23514';
+    end if;
+    -- Q108/Q109: the fail adds its own Mistakes tag and no other.
+    if item ->> 'mistakeTag' is distinct from public.auto_fail_mistake_tag(item ->> 'key') then
+      raise exception 'Each automatic fail adds only its own Mistakes tag' using errcode = '23514';
     end if;
   end loop;
   if (select pg_catalog.count(distinct x ->> 'key') from pg_catalog.jsonb_array_elements(fails) x) <> pg_catalog.jsonb_array_length(fails) then

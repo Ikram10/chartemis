@@ -90,16 +90,45 @@ begin
     perform public.seed_strategies(jsonb_set(payload, '{strategies,1,auto_fails}',
       '[{"key": "dual-sweep", "label": "Dual sweep", "mistake_tag": "dual sweep violation", "sort": 1}]'::jsonb));
     raise exception 'FAILED: a seed with dual sweep on Traditional SMC was accepted';
-  exception when invalid_parameter_value then null; end;
-  -- A fail's Mistakes tag must be in the taxonomy (Q18).
+  exception when invalid_parameter_value then
+    -- Q55 would refuse it too (the tag is SLQ and SMC 2.0 only), so check that this rule did.
+    if sqlerrm <> 'Dual sweep is not an automatic fail on Traditional SMC' then
+      raise exception 'FAILED: dual sweep on Traditional SMC was refused for another reason: %', sqlerrm;
+    end if;
+  end;
+  -- Each fail adds only its own Mistakes tag (Q108/Q109, 0013).
   begin
     perform public.seed_strategies(jsonb_set(payload, '{strategies,0,auto_fails,0,mistake_tag}', '"not a tag"'::jsonb));
-    raise exception 'FAILED: a seed with an unknown Mistakes tag was accepted';
-  exception when invalid_parameter_value then null; end;
-  -- ...and used on the model (Q55, 0013): `dual sweep violation` is not used on Traditional SMC.
+    raise exception 'FAILED: a seed with a fail adding another Mistakes tag was accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%adds only the Mistakes tag "wrong trigger"%' then
+      raise exception 'FAILED: the mispaired seed was refused for another reason: %', sqlerrm;
+    end if;
+  end;
+  -- A fail's Mistakes tag must be in the taxonomy (Q18): this one has no "no dxy confirmation".
   begin
-    perform public.seed_strategies(jsonb_set(payload, '{strategies,1,auto_fails}',
-      '[{"key": "wrong-trigger", "label": "Wrong trigger", "mistake_tag": "dual sweep violation", "sort": 1}]'::jsonb));
+    perform public.seed_strategies(jsonb_set(payload, '{strategies,0,auto_fails}',
+      '[{"key": "no-dxy-confirmation", "label": "No DXY", "mistake_tag": "no dxy confirmation", "sort": 1}]'::jsonb));
+    raise exception 'FAILED: a seed with a Mistakes tag missing from the taxonomy was accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%is not in the taxonomy%' then
+      raise exception 'FAILED: the missing-tag seed was refused for another reason: %', sqlerrm;
+    end if;
+  end;
+  -- A criterion is one line (Q107, 0013).
+  begin
+    perform public.seed_strategies(jsonb_set(payload, '{strategies,0,criteria,2,criterion}', to_jsonb('three' || chr(10) || 'more')));
+    raise exception 'FAILED: a seed with a two-line criterion was accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%one line%' then
+      raise exception 'FAILED: the two-line seed was refused for another reason: %', sqlerrm;
+    end if;
+  end;
+  -- ...and the tag must be used on the model (Q55, 0013): here "wrong trigger" is scoped to SLQ.
+  begin
+    perform public.seed_strategies(jsonb_set(jsonb_set(payload,
+      '{taxonomy,categories,0,tags,0,models}', '["slq"]'::jsonb),
+      '{strategies,1,auto_fails}', '[{"key": "wrong-trigger", "label": "Wrong trigger", "mistake_tag": "wrong trigger", "sort": 1}]'::jsonb));
     raise exception 'FAILED: a seed with an out-of-scope Mistakes tag on Traditional SMC was accepted';
   exception when invalid_parameter_value then
     if sqlerrm not like '%is not used on Traditional SMC%' then
@@ -407,14 +436,26 @@ begin
   perform set_config('role', 'postgres', true);
   update public.rubric_criteria set criterion = 'five' where version_id = draft and star = 5;
 
-  -- A fail's Mistakes tag must be in the latest published taxonomy (Q18).
-  update public.auto_fail_rules set mistake_tag = 'not a tag' where version_id = draft and key = 'dual-sweep';
+  -- Publish holds the 0013 rules even for rows save_draft never saw (written here as the owner).
+  -- Q107: a criterion is one line.
+  update public.rubric_criteria set criterion = 'five' || chr(13) || chr(10) || 'more' where version_id = draft and star = 5;
   perform set_config('role', 'authenticated', true);
   ok := false;
   begin
     perform public.publish_draft(draft, 'Star II reworded');
-  exception when check_violation then ok := true; end;
-  if not ok then raise exception 'FAILED: a fail with an unknown Mistakes tag was published'; end if;
+  exception when check_violation then ok := sqlerrm like '%one line%'; end;
+  if not ok then raise exception 'FAILED: a two-line criterion was published'; end if;
+  perform set_config('role', 'postgres', true);
+  update public.rubric_criteria set criterion = 'five' where version_id = draft and star = 5;
+
+  -- Q108/Q109: a fail adds only its own Mistakes tag, even one in the taxonomy and used on SLQ.
+  update public.auto_fail_rules set mistake_tag = 'wrong trigger' where version_id = draft and key = 'dual-sweep';
+  perform set_config('role', 'authenticated', true);
+  ok := false;
+  begin
+    perform public.publish_draft(draft, 'Star II reworded');
+  exception when check_violation then ok := sqlerrm like '%adds only the Mistakes tag "dual sweep violation"%'; end;
+  if not ok then raise exception 'FAILED: a fail adding another fail''s Mistakes tag was published'; end if;
   perform set_config('role', 'postgres', true);
   update public.auto_fail_rules set mistake_tag = 'dual sweep violation' where version_id = draft and key = 'dual-sweep';
   perform set_config('role', 'authenticated', true);
@@ -432,7 +473,7 @@ begin
   ok := false;
   begin
     perform public.publish_draft(smc_draft, 'Dual sweep added');
-  exception when check_violation then ok := true; end;
+  exception when check_violation then ok := sqlerrm = 'Dual sweep is not an automatic fail on Traditional SMC'; end;
   if not ok then raise exception 'FAILED: dual sweep was published on Traditional SMC'; end if;
   perform public.discard_draft(smc_draft);
 
@@ -538,7 +579,7 @@ begin
     jsonb_set(good, '{automaticFails}', '[1]'),                           -- a fail that is not an object
     jsonb_set(good, '{automaticFails}', '[null]'),                        -- a fail that is null
     jsonb_set(good, '{automaticFails,0,key}', '"made-up"'),               -- an unknown fail
-    jsonb_set(good, '{automaticFails,1,key}', '"dual-sweep"'),            -- a fail listed twice
+    jsonb_set(good, '{automaticFails,1}', good #> '{automaticFails,0}'),  -- a fail listed twice (both well paired)
     jsonb_set(good, '{automaticFails,0,extra}', 'true'),                  -- an unknown field on a fail
     good #- '{automaticFails,0,mistakeTag}'::text[],                      -- a fail with no Mistakes tag
     good - 'checklist'::text,                                             -- no checklist
@@ -550,6 +591,10 @@ begin
     jsonb_set(good, '{checklist,0,rules,1,scope}', 'null'),               -- a rule with no scope
     jsonb_set(good, '{checklist,0,rules,1,title}', '"LIMIT ORDER PLACED"'), -- two rules with one title
     jsonb_set(good, '{checklist,1,title}', '"entry"'),                    -- two groups with one title
+    jsonb_set(good, '{criteria,2}', to_jsonb('two' || chr(10) || 'more')), -- a criterion on two lines (Q107)
+    jsonb_set(good, '{criteria,4}', to_jsonb('four' || chr(13))),         -- a stray carriage return (Q107)
+    jsonb_set(good, '{automaticFails,1,mistakeTag}', '"no dxy confirmation"'), -- another fail's tag (Q108)
+    jsonb_set(good, '{automaticFails,0,mistakeTag}', '"wrong trigger"'),  -- another fail's tag, in scope (Q108)
     jsonb_set(good, '{checklist}',
       (select jsonb_agg(jsonb_build_object('title', 'Group ' || i, 'rules', '[]'::jsonb)) from generate_series(1, 51) i)), -- 51 groups
     jsonb_set(good, '{checklist,1,rules}',
@@ -578,6 +623,18 @@ begin
   into t;
   if t is distinct from saved then raise exception 'FAILED: a refused save changed the draft to "%"', t; end if;
 
+  -- The two 24 Nov rules refuse for their own reason (the loop above accepts any 23514).
+  ok := false;
+  begin
+    perform public.save_draft(draft, jsonb_set(good, '{criteria,2}', to_jsonb('two' || chr(10) || 'more')));
+  exception when check_violation then ok := sqlerrm = 'A criterion must be one line'; end;
+  if not ok then raise exception 'FAILED: a two-line criterion was not refused as one'; end if;
+  ok := false;
+  begin
+    perform public.save_draft(draft, jsonb_set(good, '{automaticFails,1,mistakeTag}', '"no dxy confirmation"'));
+  exception when check_violation then ok := sqlerrm = 'Each automatic fail adds only its own Mistakes tag'; end;
+  if not ok then raise exception 'FAILED: wrong-trigger adding "no dxy confirmation" was not refused as such'; end if;
+
   -- A draft may be incomplete: a blank criterion saves, and publishing refuses it.
   perform public.save_draft(draft, jsonb_set(good, '{criteria,5}', '""'));
   select criterion into t from public.rubric_criteria where version_id = draft and star = 5;
@@ -604,30 +661,29 @@ begin
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: a discarded draft was saved'; end if;
 
-  -- The same unknown-tag refusal on another model (Traditional SMC).
+  -- A fail's own tag must still be in the latest published taxonomy (Q100, Q106), here on
+  -- Traditional SMC: "no dxy confirmation" is paired correctly but this taxonomy doesn't have it.
   smc_draft := public.start_draft(smc);
   perform public.save_draft(smc_draft, $json${"model": "smc",
     "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
-    "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "not a tag"}],
+    "automaticFails": [{"key": "no-dxy-confirmation", "label": "No DXY confirmation", "mistakeTag": "no dxy confirmation"}],
     "checklist": []}$json$::jsonb);
   ok := false;
   begin
     perform public.publish_draft(smc_draft, 'Unknown tag');
-  exception when check_violation then ok := true; end;
-  if not ok then raise exception 'FAILED: a fail with an unknown Mistakes tag was published on Traditional SMC'; end if;
+  exception when check_violation then ok := sqlerrm like '%is not in the taxonomy%'; end;
+  if not ok then raise exception 'FAILED: a fail with a Mistakes tag missing from the taxonomy was published on Traditional SMC'; end if;
 
-  -- Q55 (0013): a fail's Mistakes tag must be used on the model. `dual sweep violation` is SLQ and
-  -- SMC 2.0 only, so Traditional SMC can't publish a fail that adds it, even under another key.
-  -- (SLQ version 3 above published dual sweep with this tag, so the tag itself is fine on SLQ.)
-  perform public.save_draft(smc_draft, $json${"model": "smc",
-    "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
-    "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "dual sweep violation"}],
-    "checklist": []}$json$::jsonb);
+  -- Q108/Q109 (0013): wrong trigger can't add `dual sweep violation` (the ux-reviewer case); save
+  -- refuses it before Q55's scope check at publish would.
   ok := false;
   begin
-    perform public.publish_draft(smc_draft, 'Out-of-scope tag');
-  exception when check_violation then ok := sqlerrm like '%is not used on%'; end;
-  if not ok then raise exception 'FAILED: Traditional SMC published a fail adding a tag it does not use'; end if;
+    perform public.save_draft(smc_draft, $json${"model": "smc",
+      "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
+      "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "dual sweep violation"}],
+      "checklist": []}$json$::jsonb);
+  exception when check_violation then ok := sqlerrm = 'Each automatic fail adds only its own Mistakes tag'; end;
+  if not ok then raise exception 'FAILED: wrong trigger was saved adding "dual sweep violation"'; end if;
   perform public.discard_draft(smc_draft);
 
   -- A published taxonomy version can't be discarded.
@@ -683,21 +739,36 @@ begin
   tax_draft := public.start_taxonomy_draft();
   perform public.discard_taxonomy_draft(tax_draft);
 
-  -- Q55 (0013) on the category: with the Mistakes category scoped to SLQ and SMC 2.0 (taxonomy
-  -- version 3), Traditional SMC can't publish a fail that adds even an unscoped tag ("wrong trigger").
-  tax_draft := public.start_taxonomy_draft();
-  update public.tag_categories set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and key = 'mistakes';
-  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes scoped to SLQ and SMC 2.0');
-  if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the taxonomy should be version 3, got %', published; end if;
+  -- Q55 (0013): a fail's Mistakes tag must be used on the model. Each fail adds only its own tag
+  -- (Q108), so the scope can only be narrowed in the taxonomy. A Traditional SMC wrong-trigger fail
+  -- (correctly paired with "wrong trigger") is checked against two narrowed taxonomies.
   smc_draft := public.start_draft(smc);
   perform public.save_draft(smc_draft, $json${"model": "smc",
     "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
     "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "wrong trigger"}],
     "checklist": []}$json$::jsonb);
+
+  -- Taxonomy version 3: the tag itself is scoped to SLQ and SMC 2.0.
+  tax_draft := public.start_taxonomy_draft();
+  update public.tags set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and value = 'wrong trigger';
+  published := public.publish_taxonomy_draft(tax_draft, 'Wrong trigger scoped to SLQ and SMC 2.0');
+  if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the taxonomy should be version 3, got %', published; end if;
+  ok := false;
+  begin
+    perform public.publish_draft(smc_draft, 'Tag out of scope');
+  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is not used on Traditional SMC%'; end;
+  if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes tag it does not use'; end if;
+
+  -- Taxonomy version 4: the tag is open again, but the Mistakes category is scoped to SLQ and SMC 2.0.
+  tax_draft := public.start_taxonomy_draft();
+  update public.tags set models = null where taxonomy_version_id = tax_draft and value = 'wrong trigger';
+  update public.tag_categories set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and key = 'mistakes';
+  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes scoped to SLQ and SMC 2.0');
+  if (published ->> 'number')::int <> 4 then raise exception 'FAILED: the taxonomy should be version 4, got %', published; end if;
   ok := false;
   begin
     perform public.publish_draft(smc_draft, 'Category out of scope');
-  exception when check_violation then ok := sqlerrm like '%is not used on Traditional SMC%'; end;
+  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is not used on Traditional SMC%'; end;
   if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes category it does not use'; end if;
   perform public.discard_draft(smc_draft);
 
@@ -883,6 +954,10 @@ begin
   begin
     perform public.jsonb_object_within('{}'::jsonb, array['x']);
     raise exception 'FAILED: a user ran jsonb_object_within';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.auto_fail_mistake_tag('dual-sweep');
+    raise exception 'FAILED: a user ran auto_fail_mistake_tag';
   exception when insufficient_privilege then null; end;
 
   -- The whole user can still be removed, published versions and all.
