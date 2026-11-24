@@ -663,7 +663,13 @@
 - **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
 - **Migration 0014** on **staging** (24 Nov, Ikram's go-ahead; prod untouched): `tags.lineage_id`, `save_taxonomy_draft` (the only write path; direct writes revoked), Q55 in reverse and Q110 at taxonomy publish. On staging `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated. db-security-auditor: no blocker, findings fixed, re-check clean.
 - **Lab (Checkpoint A, for Ikram):** `/lab/settings/tags/edit` (sample draft), `/edit/publish`, `/edit/refused` (narrowing `wrong trigger` off Traditional SMC), `/versions`, `/versions/1`, `/versions/2` (sample), `/draft-open`; Settings → Tags has a Versions tab and Edit tags. ui-reviewer and rules-auditor findings fixed.
-- **Not yet:** the real `/settings/tags` pages and server actions (after Checkpoint A); 0014 on prod (before the merge, on Ikram's go-ahead).
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #25 preview.
+- **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>` and `/edit` on the real Settings shell; the Settings menu's Content item is live. Used counts read "—" until trades exist.
+  - `lib/taxonomy/data.ts` loads the published versions, the open draft and the tags the models' current fails add (via `loadModelsFor`, so a first visit seeds).
+  - Server actions `saveTaxonomyDraft`, `publishTaxonomyDraft`, `discardTaxonomyDraft` (`lib/taxonomy/actions.ts`): check the user, rebuild the input (`parseTaxonomyContent`), refuse a stale tab, run core `taxonomyProblems` before publish, and map our own refusals to plain words. Publish opens `/settings/tags/versions/<n>?published=1`.
+  - Saved tags carry their `lineage_id` through the mapping (`lib/models/mapping.ts`).
+  - e2e: editor, publish dialog, the reverse-Q55 refusal, blank name and Undo, a read-only version, axe on every new lab route in both themes.
+- **Not yet:** 0014 on prod (before the merge, on Ikram's go-ahead).
 
 ## Next actions, in order
 1. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check, the fuller `taxonomyDiff` and the Q103 `lineage_id` (migration 0014). Branch `phase-3c-ii-taxonomy`.

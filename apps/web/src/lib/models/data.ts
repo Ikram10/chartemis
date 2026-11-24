@@ -45,7 +45,7 @@ async function readRows(): Promise<ModelRows> {
     versionIds.length ? supabase.from("rules").select("group_id, version_id, title, outcome_scope, sort").in("version_id", versionIds) : none,
     taxonomyId ? supabase.from("tag_categories").select("id, taxonomy_version_id, key, label, description, src, models, sort").eq("taxonomy_version_id", taxonomyId) : none,
     taxonomyId
-      ? supabase.from("tags").select("category_id, taxonomy_version_id, value, description, aliases, setup_model, pick_group, pick_required, models, sort").eq("taxonomy_version_id", taxonomyId)
+      ? supabase.from("tags").select("category_id, taxonomy_version_id, value, description, aliases, setup_model, pick_group, pick_required, models, sort, lineage_id").eq("taxonomy_version_id", taxonomyId)
       : none,
   ]);
   if (criteria.error || fails.error || groups.error || rules.error || categories.error || tags.error) fail();

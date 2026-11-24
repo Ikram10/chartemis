@@ -18,6 +18,9 @@ import {
   importHistory,
   searchTags,
   TAG_CATEGORIES_ROWS,
+  TAG_ROWS,
+  type CategoryRow,
+  type TagRow,
   validateCommission,
   type CommissionDraft,
 } from "@/lab/settings-data";
@@ -223,7 +226,7 @@ function TagsTabs({ tab, basePath, draftOpen }: { tab: TagsTab; basePath: string
 
 const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
 
-function Categories() {
+function Categories({ rows }: { rows: readonly CategoryRow[] }) {
   return (
     <Table>
       <caption className="sr-only">Tag categories</caption>
@@ -236,7 +239,7 @@ function Categories() {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {TAG_CATEGORIES_ROWS.map((c) => (
+        {rows.map((c) => (
           <TableRow key={c.id} className="align-top">
             <TableCell className="py-3 font-medium whitespace-nowrap">{c.label}</TableCell>
             <TableCell className="py-3 whitespace-nowrap">{c.models ? c.models.map((m) => MODEL_NAMES[m] ?? m).join(", ") : ALL_SCOPES}</TableCell>
@@ -249,10 +252,10 @@ function Categories() {
   );
 }
 
-function TagsTable() {
+function TagsTable({ tags, categories, note }: { tags: readonly TagRow[]; categories: readonly CategoryRow[]; note: string }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
-  const rows = useMemo(() => searchTags(query, category === "all" ? null : category), [query, category]);
+  const rows = useMemo(() => searchTags(query, category === "all" ? null : category, tags), [query, category, tags]);
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
@@ -265,13 +268,13 @@ function TagsTable() {
             id="tag-category"
             label="Category"
             value={category}
-            options={[{ value: "all", label: "All categories" }, ...TAG_CATEGORIES_ROWS.map((c) => ({ value: c.id, label: c.label }))]}
+            options={[{ value: "all", label: "All categories" }, ...categories.map((c) => ({ value: c.id, label: c.label }))]}
             onChange={setCategory}
           />
         </div>
       </div>
       <p role="status" className="type-label text-muted-foreground">
-        {rows.length} {rows.length === 1 ? "tag" : "tags"} · {LAB_NOTE}
+        {rows.length} {rows.length === 1 ? "tag" : "tags"} · {note}
       </p>
       <Table>
         <caption className="sr-only">Tags with description and use count</caption>
@@ -292,7 +295,7 @@ function TagsTable() {
                 {r.derived ? <span className="type-label block text-muted-foreground">derived from the open time</span> : null}
               </TableCell>
               <TableCell className="type-body max-w-md py-3 whitespace-normal text-muted-foreground">{r.description ? plainStars(r.description) : "—"}</TableCell>
-              <TableCell className="py-3 text-right tabular-nums">{r.used}</TableCell>
+              <TableCell className="py-3 text-right tabular-nums">{r.used ?? "—"}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -305,13 +308,31 @@ function TagsTable() {
  * Settings → Tags: Categories, Tags and Versions tabs, and Edit tags (3C-ii), which opens the draft
  * editor. The lab passes its own base path and versions.
  */
-export function TagsSettings({ tab, basePath = "/lab/settings/tags", versions = [], draftOpen = false }: { tab: TagsTab; basePath?: string; versions?: readonly TaxonomyVersionRow[]; draftOpen?: boolean }) {
+export function TagsSettings({
+  tab,
+  basePath = "/lab/settings/tags",
+  versions = [],
+  draftOpen = false,
+  tags = TAG_ROWS,
+  categories = TAG_CATEGORIES_ROWS,
+  note = LAB_NOTE,
+}: {
+  tab: TagsTab;
+  basePath?: string;
+  versions?: readonly TaxonomyVersionRow[];
+  draftOpen?: boolean;
+  /** The app passes its saved taxonomy's rows; the lab uses the fixture rows with Used counts. */
+  tags?: readonly TagRow[];
+  categories?: readonly CategoryRow[];
+  /** The line after the tag count. */
+  note?: string;
+}) {
   const label = tab === "tags" ? "Tags" : tab === "categories" ? "Categories" : "Versions";
   return (
     <div className="flex flex-col gap-6">
       <TagsTabs tab={tab} basePath={basePath} draftOpen={draftOpen} />
       <section aria-label={label} className="card-surface flex flex-col gap-4 p-5">
-        {tab === "tags" ? <TagsTable /> : tab === "categories" ? <Categories /> : <TaxonomyVersions basePath={basePath} versions={versions} draftOpen={draftOpen} />}
+        {tab === "tags" ? <TagsTable tags={tags} categories={categories} note={note} /> : tab === "categories" ? <Categories rows={categories} /> : <TaxonomyVersions basePath={basePath} versions={versions} draftOpen={draftOpen} />}
       </section>
     </div>
   );

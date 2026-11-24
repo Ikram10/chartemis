@@ -33,7 +33,7 @@ const GROUPS: readonly (readonly Item[])[] = [
     { id: "trading", label: "Trading", icon: Landmark, labHref: "/lab/settings/trading", appHref: "/settings/trading" },
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },
     { id: "notebook", label: "Notebook", icon: NotebookPen },
-    { id: "tags", label: "Content", icon: Tags, labHref: "/lab/settings/tags" },
+    { id: "tags", label: "Content", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
     { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history" },
   ],
   [{ id: "connections", label: "Connections", icon: Plug }],

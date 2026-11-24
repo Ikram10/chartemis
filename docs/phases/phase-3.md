@@ -55,14 +55,18 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with `save_draft`) and **3C-ii** (taxonomy editor in Settings → Tags). Lab routes use path segments, not query strings, because of the hidden-copy issue with query routes.
 - [x] **Lab first** (Q15): `/lab/strategies/slq/edit`, `/edit/publish` (the publish dialog) and `/versions/2` (a version diff), for approval.
 - [x] **Edit rubric:** a draft of the five criteria and the automatic fails, then a publish dialog with the diff, a change note and "Copy for the docs".
-- [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way. Tags keep their `lineage_id` (Q103, migration 0014).
+- [x] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way. Tags keep their `lineage_id` (Q103, migration 0014). Q110 keeps the playbook's tag structure.
+- [x] **Migration 0014** on staging (24 Nov): `tags.lineage_id`, `save_taxonomy_draft`, Q55 in reverse and Q110 at publish; checks pass.
+- [x] **Lab (Checkpoint A):** `/lab/settings/tags/edit`, `/edit/publish`, `/edit/refused`, `/versions`, `/versions/2`, `/draft-open`. **Approved by Ikram (24 Nov)** on PR #25.
+- [x] **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>`, `/edit`; server actions; e2e.
+- [ ] Ikram's staging test on the PR #25 preview, then 0014 on prod before the merge.
 - [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
 - [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
 - [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging and prod (24 Nov), where the strategies, accounts and allowlist checks pass.
 - [x] **Real pages (3C-i):** `/models/<model>/edit`, server actions `saveDraft` / `publishDraft` / `discardDraft` (stale-tab refusal), `/models/<model>/version/<n>`, "Continue draft" on Rules and Versions. Lab also has `/lab/strategies/traditional-smc/edit` and `/slq/versions/1`.
 - [x] Ikram checks on the PR preview (staging): edit, publish, version 2 and its diff, version 1 unchanged, discard. **3C-i approved by Ikram (24 Nov)** on PR #24.
 - [ ] Rename from the Models row menu (still "Soon").
-- [ ] **3C-ii carry-overs:** a taxonomy publish refuses narrowing a tag's or category's scope under a model whose current fail adds it (reverse Q55, core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
+- [x] **3C-ii carry-overs:** reverse Q55 (core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
 
 ## Verification
 1. Unit tests:

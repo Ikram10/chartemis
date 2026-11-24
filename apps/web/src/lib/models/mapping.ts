@@ -40,7 +40,7 @@ export type GroupRow = Pick<Row<"rule_groups">, "id" | "version_id" | "title" | 
 export type RuleRow = Pick<Row<"rules">, "group_id" | "version_id" | "title" | "outcome_scope" | "sort">;
 export type TaxonomyVersionRow = Pick<Row<"taxonomy_versions">, "id" | "number" | "published_at">;
 export type CategoryRow = Pick<Row<"tag_categories">, "id" | "taxonomy_version_id" | "key" | "label" | "description" | "src" | "models" | "sort">;
-export type TagRow = Pick<Row<"tags">, "category_id" | "taxonomy_version_id" | "value" | "description" | "aliases" | "setup_model" | "pick_group" | "pick_required" | "models" | "sort">;
+export type TagRow = Pick<Row<"tags">, "category_id" | "taxonomy_version_id" | "value" | "description" | "aliases" | "setup_model" | "pick_group" | "pick_required" | "models" | "sort" | "lineage_id">;
 
 /** Every row the Models pages read, for one user (RLS scopes each table). */
 export interface ModelRows {
@@ -148,6 +148,7 @@ export function taxonomyContent(versionId: string, rows: Pick<ModelRows, "catego
             ...(t.setup_model ? { model: oneOf(t.setup_model, SCOPES, "setup model") } : {}),
             ...(t.pick_group !== null && t.pick_required !== null ? { pick: { group: t.pick_group, required: t.pick_required } } : {}),
             ...(tagModels ? { models: tagModels } : {}),
+            lineage: t.lineage_id,
           };
         });
       return {
@@ -277,6 +278,7 @@ export function seedRows(publishedAt: string): ModelRows {
       pick_required: t.pick_required,
       models: t.models ? [...t.models] : null,
       sort: t.sort,
+      lineage_id: `seed-lineage-${c.key}-${t.sort}`,
     })),
   );
   const strategies: StrategyRow[] = payload.strategies.map((s) => ({ id: `seed-${s.model}`, model: s.model, name: s.name, sort: s.sort }));
