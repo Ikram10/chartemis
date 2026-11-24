@@ -31,7 +31,7 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
   - publish checks: five criteria and a change note; no dual sweep on Traditional SMC; each fail's Mistakes tag in the taxonomy; a taxonomy keeps its Setups and Mistakes categories and every Mistakes tag a fail uses;
   - definer functions: `seed_strategies`, `start_draft`, `publish_draft`, `discard_draft`, `start_taxonomy_draft`, `publish_taxonomy_draft`, `discard_taxonomy_draft`.
 - [x] **Checks:** Vitest; `rules-auditor` and `db-security-auditor`; 0012 on staging (24 Nov), where `strategies_rls.sql` gives `ALL_CHECKS_PASSED` and the accounts and allowlist checks still pass; types regenerated.
-- [ ] 0012 on prod, on Ikram's separate go-ahead, before 3B reaches `main`.
+- [x] 0012 on prod (24 Nov, Ikram's go-ahead): the strategies, accounts and allowlist checks pass there.
 
 ## 3B — Real Models pages (branch `phase-3b-models-pages`)
 - [ ] Real `/models` and `/models/[model]` with the approved tabs (Overview, Rules, Taxonomy, Trades, Missed, Notes, Versions). They reuse `components/models/*` with data passed in, as 2B did for Settings. Trade figures show "—" until Phase 4.
