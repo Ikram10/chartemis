@@ -598,7 +598,7 @@
   - `versionDiff` sees reorders and case-only renames, and uses plain labels (`OUTCOME_SCOPE_LABELS`, fail labels, never keys);
   - `diffForDocs` keeps a multi-line value inside its bullet;
   - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q106), another fail's tag (Q109) and a multi-line criterion (Q107).
-- **Migration 0013** (on **staging** since 24 Nov, Ikram's go-ahead; prod untouched; there, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated):
+- **Migration 0013** (on **staging** since 24 Nov, Ikram's go-ahead; on **prod** since 24 Nov, see below; on staging, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated):
   - `save_draft` saves a whole draft in one transaction and is the only write path for a version's rows (direct writes revoked);
   - new drafts have a blank `source` (Q104);
   - publish refuses an out-of-scope Mistakes tag (Q55);
@@ -630,16 +630,16 @@
   - The tab routes moved into a `(tabs)` route group, so the edit and version pages sit outside the header-and-tabs layout.
   - server-code-reviewer: no high findings; medium and low fixed. A double publish from two tabs in the same instant can still share the one draft row (single user; accepted).
 - **Not done (3C-i):** Rename from the row menu stays "Soon".
+- **3C-i approved by Ikram (24 Nov)** after his staging test on the PR #24 preview.
+- **Migration 0013 on prod** (24 Nov, on Ikram's go-ahead): only 0013 was pending; on prod, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
 - **Left for 3C-ii:**
   - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
   - `taxonomyDiff` must compare `src`, category order and tag order.
 
 ## Next actions, in order
-1. **Ikram's staging test of 3C-i** on the PR #24 preview: edit SLQ star II, publish with a note, check version 2 and its diff, confirm version 1 is unchanged, discard a second draft.
-2. **Migration 0013 on prod**, only on Ikram's separate go-ahead, then `strategies_rls.sql`, `accounts_rls.sql` and the 33 allowlist checks there. **0013 must reach prod before PR #24 reaches `main`**, because the real edit page calls `save_draft`.
-3. **Merge PR #24** right after, on Ikram's go-ahead. PR #20 (docs) is still open.
-4. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
-5. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Merge PR #24** on Ikram's go-ahead (3C-i approved, 0013 on prod). PR #20 (docs) is still open.
+2. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 

@@ -55,8 +55,9 @@ Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with
 - [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way.
 - [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
 - [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
-- [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging (24 Nov), checks pass. Prod waits on Ikram's go-ahead and must come before the merge.
+- [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging and prod (24 Nov), where the strategies, accounts and allowlist checks pass.
 - [x] **Real pages (3C-i):** `/models/<model>/edit`, server actions `saveDraft` / `publishDraft` / `discardDraft` (stale-tab refusal), `/models/<model>/version/<n>`, "Continue draft" on Rules and Versions. Lab also has `/lab/strategies/traditional-smc/edit` and `/slq/versions/1`.
+- [x] Ikram checks on the PR preview (staging): edit, publish, version 2 and its diff, version 1 unchanged, discard. **3C-i approved by Ikram (24 Nov)** on PR #24.
 - [ ] Rename from the Models row menu (still "Soon").
 - [ ] **3C-ii carry-overs:** a taxonomy publish refuses narrowing a tag's or category's scope under a model whose current fail adds it (reverse Q55, core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
 
