@@ -11,8 +11,8 @@ import {
   diffForDocs,
   MODEL_IDS,
   taxonomyDiff,
+  taxonomyVersionLabel,
   taxonomyVersionTitle,
-  versionLabel,
   type TagCategory,
   type TagInUse,
   type TaxonomyContent,
@@ -28,7 +28,7 @@ export function labTaxonomyV1(): TaxonomyContent {
   return { categories: defaultTaxonomyContent().categories.map((c) => ({ ...c, tags: c.tags.map((t, i) => ({ ...t, lineage: `lab-${c.id}-${i + 1}` })) })) };
 }
 
-const v1Label = () => versionLabel({ number: 1, source: LAB_SOURCE });
+const v1Label = () => taxonomyVersionLabel({ number: 1, source: LAB_SOURCE });
 
 /** Every model's current automatic fails and the Mistakes tag each adds (version 1 of each model). */
 export const labTagsInUse = (): TagInUse[] => MODEL_IDS.flatMap((model) => automaticFailsFor(model).map((f) => ({ tag: f.mistakeTag, model })));
@@ -66,7 +66,7 @@ export function labTaxonomyEditorProps(draft: LabDraft, publishOpen = false): Ta
 /** The Versions tab: version 1 (current) and the sample version 2, labelled as never published. */
 export function labTaxonomyVersions(): TaxonomyVersionRow[] {
   return [
-    { number: 2, label: versionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }), published: "2026-11-24", changeNote: "Sample: one tag renamed, one description edited, one tag added.", current: false, sample: true },
+    { number: 2, label: taxonomyVersionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }), published: "2026-11-24", changeNote: "Sample: one tag renamed, one description edited, one tag added.", current: false, sample: true },
     { number: 1, label: v1Label(), published: "2026-11-18", changeNote: "Seeded from audit rubric v3.4 §4 and playbook §8", current: true },
   ];
 }
@@ -82,7 +82,7 @@ export function labTaxonomyVersion(number: number): TaxonomyVersionDetailProps |
   return {
     basePath: LAB_TAGS_PATH,
     number: 2,
-    label: versionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }),
+    label: taxonomyVersionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }),
     published: "2026-11-24",
     changeNote: "Sample: one tag renamed, one description edited, one tag added.",
     current: false,

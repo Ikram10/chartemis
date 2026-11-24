@@ -10,6 +10,8 @@ import { PublishedNotice } from "@/components/models/published-notice";
 import { CopyForDocs, VersionDiff } from "@/components/models/version-diff";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dateWords } from "@/components/editing/editing";
+import { ALL_SCOPES } from "./taxonomy-editor";
+import { plainText } from "./plain-text";
 
 export interface TaxonomyVersionRow {
   readonly number: number;
@@ -31,7 +33,8 @@ export interface TaxonomyVersionDetailProps extends TaxonomyVersionRow {
 }
 
 const linkClass = "rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring";
-const scopeText = (models?: readonly TagScope[]) => (models ? models.map((m) => (m === "discretion" ? "Discretion" : MODEL_LABELS[m])).join(", ") : "All");
+const scopeName = (m: TagScope) => (m === "discretion" ? "Discretion" : MODEL_LABELS[m]);
+const scopeText = (models?: readonly TagScope[]) => (models ? models.map(scopeName).join(", ") : ALL_SCOPES);
 
 /** Every published version of the taxonomy, newest first (Q98). Each links to its read-only page. */
 export function TaxonomyVersions({ basePath, versions, draftOpen }: { basePath: string; versions: readonly TaxonomyVersionRow[]; draftOpen?: boolean }) {
@@ -94,7 +97,7 @@ export function TaxonomyVersionDetail({ basePath, number, label, published, chan
       <section aria-labelledby="taxonomy-version-title" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="taxonomy-version-title" className="text-xl font-semibold">
-            Taxonomy
+            Tags version {number}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">
             {label}
@@ -144,19 +147,30 @@ export function TaxonomyVersionDetail({ basePath, number, label, published, chan
           <caption className="sr-only">Categories and tags in version {number}</caption>
           <TableHeader>
             <TableRow>
-              <TableHead>Category</TableHead>
+              <TableHead>Tag</TableHead>
+              <TableHead>Description</TableHead>
               <TableHead>Used on</TableHead>
-              <TableHead>Tags</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {content.categories.map((c) => (
-              <TableRow key={c.id} className="align-top">
-                <TableCell className="py-3 font-medium whitespace-nowrap">{c.label}</TableCell>
-                <TableCell className="py-3 whitespace-nowrap">{scopeText(c.models)}</TableCell>
-                <TableCell className="type-body py-3 whitespace-normal">{c.tags.map((t) => t.value).join(", ") || "—"}</TableCell>
-              </TableRow>
-            ))}
+            {content.categories.flatMap((c) => [
+              <TableRow key={c.id} className="bg-raised/40 align-top">
+                <TableCell className="py-2 font-medium whitespace-nowrap" colSpan={2}>
+                  {c.label}
+                  <span className="type-label ml-2 font-normal text-muted-foreground">
+                    {c.tags.length} {c.tags.length === 1 ? "tag" : "tags"}
+                  </span>
+                </TableCell>
+                <TableCell className="py-2 whitespace-nowrap">{scopeText(c.models)}</TableCell>
+              </TableRow>,
+              ...c.tags.map((t) => (
+                <TableRow key={`${c.id}-${t.lineage ?? t.value}`} className="align-top">
+                  <TableCell className="py-2 pl-6 whitespace-nowrap">{c.id === "model" ? scopeName(t.value as TagScope) : t.value}</TableCell>
+                  <TableCell className="type-body max-w-xl py-2 whitespace-normal text-muted-foreground">{t.description ? plainText(t.description) : "—"}</TableCell>
+                  <TableCell className="py-2 whitespace-nowrap">{t.model ? `Setup of ${scopeName(t.model)}` : t.models ? scopeText(t.models) : "As the category"}</TableCell>
+                </TableRow>
+              )),
+            ])}
           </TableBody>
         </Table>
       </section>

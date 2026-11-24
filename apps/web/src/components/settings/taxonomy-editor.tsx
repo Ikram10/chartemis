@@ -14,7 +14,7 @@ import {
   type TagScope,
   type TaxonomyContent,
 } from "@chartemis/core";
-import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Lock, Plus, Trash2, TriangleAlert } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -51,6 +51,8 @@ export interface TaxonomyEditorProps {
 
 const SCOPES: readonly TagScope[] = ["slq", "smc", "smc 2.0", "discretion"];
 const SCOPE_LABEL = (s: TagScope) => (s === "discretion" ? "Discretion" : MODEL_LABELS[s]);
+/** One wording for "no scope listed", here and on the Categories tab and version pages. */
+export const ALL_SCOPES = "All models and discretion";
 const SETUP_OPTIONS = SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL(s) }));
 
 interface TagState {
@@ -120,6 +122,8 @@ function toContent(s: readonly CategoryState[]): TaxonomyContent {
 type EditorIssue = FormIssue & {
   /** Blocks saving too (the database refuses it); otherwise only publishing. */
   readonly blocksSave: boolean;
+  /** The category the field sits in, so a collapsed category opens to show it. */
+  readonly catKey: string;
 };
 
 type Ids = {
@@ -136,10 +140,10 @@ type Ids = {
 /** Field-level problems, so each sits under its own field. Mirrors core `taxonomyProblems` and save_taxonomy_draft. */
 function editorIssues(s: readonly CategoryState[], ids: Ids): EditorIssue[] {
   const issues: EditorIssue[] = [];
-  const err = (field: string, message: string, blocksSave: boolean) => issues.push({ field, level: "error", message, blocksSave });
   const seenCats = new Set<string>();
   s.forEach((c, ci) => {
     if (c.id in LOCKED_CATEGORIES) return;
+    const err = (field: string, message: string, blocksSave: boolean) => issues.push({ field, level: "error", message, blocksSave, catKey: c.key });
     const name = c.label.trim();
     const where = name || `Category ${ci + 1}`;
     if (!name) err(ids.catName(c.key), `Category ${ci + 1} needs a name.`, true);
@@ -167,7 +171,22 @@ const newCategoryId = (taken: readonly string[]) => {
 };
 
 /** Which models carry it: every box ticked = every model (stored as none listed). */
-function ScopePicker({ id, legend, value, onChange, issue }: { id: string; legend: string; value: readonly TagScope[] | null; onChange: (v: readonly TagScope[] | null) => void; issue?: FormIssue }) {
+function ScopePicker({
+  id,
+  legend,
+  value,
+  onChange,
+  issue,
+  lockedOn = [],
+}: {
+  id: string;
+  legend: string;
+  value: readonly TagScope[] | null;
+  onChange: (v: readonly TagScope[] | null) => void;
+  issue?: FormIssue;
+  /** Models an automatic fail adds the tag on (Q55 in reverse): kept ticked. */
+  lockedOn?: readonly TagScope[];
+}) {
   const ticked = value ?? SCOPES;
   return (
     <fieldset id={id} tabIndex={-1} aria-describedby={issue ? `${id}-issue` : `${id}-hint`} className="flex flex-col gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -180,6 +199,7 @@ function ScopePicker({ id, legend, value, onChange, issue }: { id: string; legen
               <Checkbox
                 id={boxId}
                 checked={ticked.includes(s)}
+                disabled={lockedOn.includes(s) && ticked.includes(s)}
                 aria-invalid={issue ? true : undefined}
                 onCheckedChange={(on) => {
                   const next = SCOPES.filter((x) => (x === s ? on : ticked.includes(x)));
@@ -198,7 +218,8 @@ function ScopePicker({ id, legend, value, onChange, issue }: { id: string; legen
         </span>
       ) : (
         <span id={`${id}-hint`} className="type-label text-muted-foreground">
-          {value === null ? "Every model and discretion trades." : `Only ${value.map(SCOPE_LABEL).join(", ") || "none"}.`}
+          {value === null ? `${ALL_SCOPES}.` : `Only ${value.map(SCOPE_LABEL).join(", ") || "none"}.`}
+          {lockedOn.length ? ` Kept on ${lockedOn.map(SCOPE_LABEL).join(", ")}: an automatic fail there adds this tag.` : ""}
         </span>
       )}
     </fieldset>
@@ -240,6 +261,20 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
   const [undo, setUndo] = useState<{ catKey: string; index: number; tag: TagState } | null>(null);
   /** Tags whose "Used on" picker is open although they are used on every model. */
   const [limiting, setLimiting] = useState<ReadonlySet<string>>(new Set());
+  /** Categories shown open: at first, those the draft changes. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => {
+    const st = toState(draft);
+    return new Set(
+      st.filter((c) => {
+        const before = base.content.categories.find((b) => b.id === c.id);
+        const after = draft.categories.find((d) => d.id === c.id)!;
+        return !before || taxonomyDiff({ categories: [before] }, { categories: [after] }).length > 0;
+      }).map((c) => c.key),
+    );
+  });
+  /** Categories whose empty description field is shown. */
+  const [describing, setDescribing] = useState<ReadonlySet<string>>(new Set());
+  const openCategory = (key: string) => setOpen((x) => (x.has(key) ? x : new Set(x).add(key)));
   const [trigger, setTrigger] = useState<"save" | "publish">("publish");
   const alertRef = useRef<HTMLDivElement>(null);
   const keyCount = useRef(0);
@@ -253,6 +288,22 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
   const lines = taxonomyDiff(base.content, content);
   const noChanges = lines.length === 0;
   const failTags = new Set(inUse.map((u) => u.tag));
+  /** The models whose current automatic fail adds the tag (Q55 in reverse). */
+  const failModels = (tag: string): TagScope[] => [...new Set(inUse.filter((u) => u.tag === tag).map((u) => u.model))];
+  const allFailModels: TagScope[] = [...new Set(inUse.map((u) => u.model))];
+  /** A publish problem that names a fail's Mistakes tag points at that tag's (or the category's) "Used on". */
+  const problemField = (p: string): { field: string; catKey: string } | undefined => {
+    const tag = /the Mistakes tag "(.+?)" is added by an automatic fail/.exec(p)?.[1];
+    const cat = state.find((c) => c.id === "mistakes");
+    const t = cat?.tags.find((x) => x.value.trim() === tag);
+    if (!tag || !cat) return undefined;
+    return t && t.models !== null ? { field: ids.tagScope(t.key), catKey: cat.key } : { field: ids.catScope(cat.key), catKey: cat.key };
+  };
+  const diffFor = (c: CategoryState) => {
+    const before = base.content.categories.find((b) => b.id === c.id);
+    const after = content.categories.find((x) => x.id === c.id)!;
+    return before ? taxonomyDiff({ categories: [before] }, { categories: [after] }).length : null;
+  };
   const baseLineages = new Set(base.content.categories.flatMap((c) => c.tags.flatMap((t) => (t.lineage ? [t.lineage] : []))));
   useLeaveGuard(dirty);
 
@@ -270,11 +321,13 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
     setTrigger(action);
     const blocking = action === "save" ? issues.filter((i) => i.blocksSave) : issues;
     if (blocking.length) {
+      setOpen((x) => new Set([...x, ...blocking.map((i) => i.catKey)]));
       setStatus(`${blocking.length === 1 ? "One thing" : `${blocking.length} things`} to fix before ${action === "save" ? "saving" : "publishing"}.`);
       focusSoon(blocking[0]!.field);
       return false;
     }
     if (action === "publish" && problems.length) {
+      setOpen((x) => new Set([...x, ...problems.flatMap((p) => problemField(p)?.catKey ?? [])]));
       setStatus(`${problems.length === 1 ? "One thing" : `${problems.length} things`} to fix before publishing.`);
       requestAnimationFrame(() => alertRef.current?.focus());
       return false;
@@ -329,7 +382,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
   const messages: { key: string; text: string; field?: string }[] = shownIssues.length
     ? shownIssues.map((i) => ({ key: i.field, text: i.message, field: i.field }))
     : checked && trigger === "publish"
-      ? problems.map((p) => ({ key: p, text: `${p.charAt(0).toUpperCase()}${p.slice(1)}.` }))
+      ? problems.map((p) => ({ key: p, text: `${p.charAt(0).toUpperCase()}${p.slice(1)}.`, field: problemField(p)?.field }))
       : [];
   const categoryToRemove = state.find((c) => c.key === removingCategory);
   const editable = state.filter((c) => !(c.id in LOCKED_CATEGORIES));
@@ -346,7 +399,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
         </span>
       </nav>
 
-      <section aria-labelledby="taxonomy-editor-title" className="card-surface flex flex-col gap-3 p-5">
+      <section aria-labelledby="taxonomy-editor-title" className="card-surface sticky top-4 z-10 flex flex-col gap-3 p-5 shadow-md">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="taxonomy-editor-title" className="text-xl font-semibold">
             Edit tags and categories
@@ -373,7 +426,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="type-body text-muted-foreground">
-            Based on taxonomy {base.label.charAt(0).toLowerCase()}
+            Based on {base.label.charAt(0).toLowerCase()}
             {base.label.slice(1)}. Publishing makes it version {base.number + 1}; every model and discretion trade uses the same tags, and trades keep the tags they were given.
             {draftStarted ? ` Draft started ${dateWords(draftStarted)}.` : actions ? " Nothing is saved yet: the first Save starts the draft." : ""}
             {noChanges ? <span id={`${uid}-no-changes`}> No changes to publish yet.</span> : null}
@@ -418,7 +471,11 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
             {messages.map((m) => (
               <li key={m.key}>
                 {m.field ? (
-                  <button type="button" className="rounded-sm text-left underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => document.getElementById(m.field!)?.focus()}>
+                  <button type="button" className="rounded-sm text-left underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => {
+                      const cat = issues.find((i) => i.field === m.field)?.catKey ?? problemField(m.text.charAt(0).toLowerCase() + m.text.slice(1))?.catKey;
+                      if (cat) openCategory(cat);
+                      focusSoon(m.field!);
+                    }}>
                     {m.text}
                   </button>
                 ) : (
@@ -430,32 +487,52 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
         </div>
       ) : null}
 
-      <ol className="flex flex-col gap-6">
+      <ol className="flex flex-col gap-4">
         {state.map((c, ci) => {
           const locked = LOCKED_CATEGORIES[c.id];
           // Stable ids from the category key: the screen captures name their files by section.
           const titleId = `taxonomy-cat-${c.id}-title`;
           const shownName = c.label.trim() || `Category ${ci + 1}`;
+          const isOpen = open.has(c.key);
+          const changes = locked ? 0 : diffFor(c);
+          const bodyId = `${uid}-cat-${c.key}-body`;
+          const header = (
+            <h3 id={titleId} className="type-card-title">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={bodyId}
+                onClick={() => setOpen((x) => (x.has(c.key) ? new Set([...x].filter((k) => k !== c.key)) : new Set(x).add(c.key)))}
+                className="inline-flex items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronDown aria-hidden strokeWidth={1.5} className={`size-4 transition-transform motion-reduce:transition-none ${isOpen ? "" : "-rotate-90"}`} />
+                {shownName}
+                <span className="type-label font-normal text-muted-foreground">
+                  {c.tags.length} {c.tags.length === 1 ? "tag" : "tags"}
+                </span>
+              </button>
+            </h3>
+          );
           if (locked) {
             return (
               <li key={c.key}>
                 <section aria-labelledby={titleId} className="card-surface flex flex-col gap-3 p-5">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h3 id={titleId} className="type-card-title">
-                      {c.label}
-                    </h3>
+                    {header}
                     <span className="type-label inline-flex items-center gap-1 text-muted-foreground">
                       <Lock aria-hidden strokeWidth={1.5} className="size-3" />
                       Read only: this category {locked}.
                     </span>
                   </div>
-                  <ul aria-label={`${c.label} tags`} className="flex flex-wrap gap-2">
-                    {c.tags.map((t) => (
-                      <li key={t.key} className="type-label rounded-sm border border-(--control-border) px-2 py-0.5">
-                        {t.value}
-                      </li>
-                    ))}
-                  </ul>
+                  {isOpen ? (
+                    <ul id={bodyId} aria-label={`${c.label} tags`} className="flex flex-wrap gap-2">
+                      {c.tags.map((t) => (
+                        <li key={t.key} className="type-label rounded-sm border border-(--control-border) px-2 py-0.5" title={c.id === "model" ? t.value : undefined}>
+                          {c.id === "model" ? SCOPE_LABEL(t.value as TagScope) : t.value}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </section>
               </li>
             );
@@ -468,133 +545,186 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
             const to = state.findIndex((x) => x.key === target.key);
             update((s) => move(s, ci, to), moved(c.key, editIndex + (dir === "up" ? -1 : 1), last, "Category", dir));
           };
+          const showDescription = c.description !== "" || describing.has(c.key);
           return (
             <li key={c.key}>
               <section aria-labelledby={titleId} className="card-surface flex flex-col gap-4 p-5">
-                <h3 id={titleId} className="sr-only">
-                  {shownName}
-                </h3>
-                <div className="flex flex-wrap items-start gap-2 [&>button]:mt-[22px]">
-                  <Field id={ids.catName(c.key)} label="Category name" className="min-w-48 flex-1" issue={issue(ids.catName(c.key))} required>
-                    <Input id={ids.catName(c.key)} value={c.label} maxLength={TAXONOMY_LIMITS.label} onChange={(e) => setCategory(c.key, { label: e.target.value.replace(/[\r\n]+/g, " ") })} className="h-9" />
-                  </Field>
-                  <Button id={ids.move(c.key, "up")} variant="outline" size="icon" aria-label={`Move ${shownName} up`} disabled={editIndex === 0} onClick={() => moveTo("up")}>
-                    <ArrowUp aria-hidden strokeWidth={1.5} />
-                  </Button>
-                  <Button id={ids.move(c.key, "down")} variant="outline" size="icon" aria-label={`Move ${shownName} down`} disabled={editIndex === last} onClick={() => moveTo("down")}>
-                    <ArrowDown aria-hidden strokeWidth={1.5} />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={`Remove ${shownName}`}
-                    disabled={required}
-                    title={required ? `Every taxonomy keeps its ${c.label} category.` : undefined}
-                    onClick={() => (c.tags.length || c.label.trim() ? setRemovingCategory(c.key) : removeCategory(c.key))}
-                  >
-                    <Trash2 aria-hidden strokeWidth={1.5} />
-                  </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {header}
+                  {changes === null ? (
+                    <span className="type-label rounded-sm border border-(--control-border) px-1.5 py-0.5 text-muted-foreground">New</span>
+                  ) : changes > 0 ? (
+                    <span className="type-label rounded-sm border border-(--control-border) px-1.5 py-0.5 text-muted-foreground">
+                      {changes} {changes === 1 ? "change" : "changes"}
+                    </span>
+                  ) : null}
+                  <span className="ml-auto flex items-center gap-2">
+                    <Button id={ids.move(c.key, "up")} variant="outline" size="icon" aria-label={`Move ${shownName} up`} disabled={editIndex === 0} onClick={() => moveTo("up")}>
+                      <ArrowUp aria-hidden strokeWidth={1.5} />
+                    </Button>
+                    <Button id={ids.move(c.key, "down")} variant="outline" size="icon" aria-label={`Move ${shownName} down`} disabled={editIndex === last} onClick={() => moveTo("down")}>
+                      <ArrowDown aria-hidden strokeWidth={1.5} />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Remove ${shownName}`}
+                      disabled={required}
+                      title={required ? `Every taxonomy keeps its ${c.label} category.` : undefined}
+                      onClick={() => (c.tags.length || c.label.trim() ? setRemovingCategory(c.key) : removeCategory(c.key))}
+                    >
+                      <Trash2 aria-hidden strokeWidth={1.5} />
+                    </Button>
+                  </span>
                 </div>
-                {required ? <p className="type-label -mt-2 text-muted-foreground">Every taxonomy keeps its {c.label} category, so it can&rsquo;t be removed.</p> : null}
-                <Field id={`${ids.catName(c.key)}-description`} label="Description" hint={`Shown with the tags · ${c.description.length} of ${TAXONOMY_LIMITS.description}`}>
-                  <Textarea id={`${ids.catName(c.key)}-description`} value={c.description} maxLength={TAXONOMY_LIMITS.description} onChange={(e) => setCategory(c.key, { description: e.target.value })} rows={2} />
-                </Field>
-                <ScopePicker id={ids.catScope(c.key)} legend="Used on" value={c.models} onChange={(models) => setCategory(c.key, { models })} issue={issue(ids.catScope(c.key))} />
+                {isOpen ? (
+                  <div id={bodyId} className="flex flex-col gap-4">
+                    <Field id={ids.catName(c.key)} label="Category name" issue={issue(ids.catName(c.key))} required hint={required ? `Every taxonomy keeps its ${c.label} category, so it can’t be removed.` : undefined}>
+                      <Input id={ids.catName(c.key)} value={c.label} maxLength={TAXONOMY_LIMITS.label} onChange={(e) => setCategory(c.key, { label: e.target.value.replace(/[\r\n]+/g, " ") })} className="h-9" />
+                    </Field>
+                    {showDescription ? (
+                      <Field id={`${ids.catName(c.key)}-description`} label="Description" hint={`Shown with the tags · ${c.description.length} of ${TAXONOMY_LIMITS.description}`}>
+                        <Textarea id={`${ids.catName(c.key)}-description`} value={c.description} maxLength={TAXONOMY_LIMITS.description} onChange={(e) => setCategory(c.key, { description: e.target.value })} rows={2} />
+                      </Field>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        className="self-start"
+                        onClick={() => {
+                          setDescribing((x) => new Set(x).add(c.key));
+                          focusSoon(`${ids.catName(c.key)}-description`);
+                        }}
+                      >
+                        <Plus aria-hidden strokeWidth={1.5} />
+                        Add description
+                      </Button>
+                    )}
+                    <ScopePicker
+                      id={ids.catScope(c.key)}
+                      legend="Used on"
+                      value={c.models}
+                      onChange={(models) => setCategory(c.key, { models })}
+                      issue={issue(ids.catScope(c.key))}
+                      lockedOn={c.id === "mistakes" ? allFailModels : []}
+                    />
 
-                <div className="flex flex-col gap-2">
-                  <p className="type-label text-muted-foreground">
-                    Tags · {c.tags.length}
-                  </p>
-                  {c.tags.length ? (
-                    <ol className="flex flex-col">
-                      {c.tags.map((t, ti) => {
-                        const tLast = c.tags.length - 1;
-                        const v = t.value.trim();
-                        const tLabel = `tag ${ti + 1}${v ? `, ${v}` : ""}`;
-                        // Q108–Q109: a fail adds this exact name, so a kept fail tag can't be renamed or removed.
-                        const failTag = c.id === "mistakes" && t.lineage !== undefined && baseLineages.has(t.lineage) && failTags.has(base.content.categories.find((b) => b.id === "mistakes")?.tags.find((b) => b.lineage === t.lineage)?.value ?? "");
-                        const setTags = (fn: (tags: readonly TagState[]) => TagState[], say: string) => update((s) => s.map((x) => (x.key === c.key ? { ...x, tags: fn(x.tags) } : x)), say);
-                        const notes = [t.pick ? `Pick group: ${t.pick.group}${t.pick.required ? " (one required)" : ""}` : null, t.aliases?.length ? `Older names: ${t.aliases.join(", ")}` : null].filter(Boolean);
-                        return (
-                          <li key={t.key} className="flex flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-1">
-                            <div className="flex flex-wrap items-start gap-2 [&>button]:mt-[22px]">
-                              {failTag ? (
-                                <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-                                  <span className="type-label text-muted-foreground">Tag {ti + 1}</span>
-                                  <span id={ids.tagName(t.key)} tabIndex={-1} className="type-body inline-flex h-9 items-center gap-1.5 outline-none">
-                                    <Lock aria-hidden strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
-                                    {t.value}
-                                    <span className="type-label text-muted-foreground">· added by an automatic fail, so it keeps this name</span>
-                                  </span>
+                    <div className="flex flex-col gap-2">
+                      <p className="type-label text-muted-foreground">
+                        Tags · {c.tags.length}
+                        {c.id === "setups" ? " · a setup is used on the model it belongs to" : ""}
+                      </p>
+                      {c.tags.length ? (
+                        <ol className="flex flex-col">
+                          {c.tags.map((t, ti) => {
+                            const tLast = c.tags.length - 1;
+                            const v = t.value.trim();
+                            const tLabel = `tag ${ti + 1}${v ? `, ${v}` : ""}`;
+                            // Q108–Q109: a fail adds this exact name, so a kept fail tag can't be renamed or removed.
+                            const baseValue = c.id === "mistakes" && t.lineage !== undefined && baseLineages.has(t.lineage) ? base.content.categories.find((b) => b.id === "mistakes")?.tags.find((b) => b.lineage === t.lineage)?.value : undefined;
+                            const failTag = baseValue !== undefined && failTags.has(baseValue);
+                            const setTags = (fn: (tags: readonly TagState[]) => TagState[], say: string) => update((s) => s.map((x) => (x.key === c.key ? { ...x, tags: fn(x.tags) } : x)), say);
+                            const notes = [t.pick ? `Pick group: ${t.pick.group}${t.pick.required ? " (one required)" : ""}` : null, t.aliases?.length ? `Older names: ${t.aliases.join(", ")}` : null].filter(Boolean);
+                            return (
+                              <li key={t.key} className="flex flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-1">
+                                <div className="flex flex-wrap items-start gap-2 [&>button]:mt-[22px]">
+                                  {failTag ? (
+                                    <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+                                      <span className="type-label text-muted-foreground">Tag {ti + 1}</span>
+                                      <span id={ids.tagName(t.key)} tabIndex={-1} className="type-body inline-flex h-9 items-center gap-1.5 outline-none">
+                                        <Lock aria-hidden strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
+                                        {t.value}
+                                        <span className="type-label text-muted-foreground">· added by an automatic fail, so it keeps this name</span>
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <Field id={ids.tagName(t.key)} label={`Tag ${ti + 1}`} className="min-w-48 flex-1" issue={issue(ids.tagName(t.key))} required>
+                                      <Input id={ids.tagName(t.key)} value={t.value} maxLength={TAXONOMY_LIMITS.value} onChange={(e) => setTag(c.key, t.key, { value: e.target.value.replace(/[\r\n]+/g, " ") })} className="h-9" />
+                                    </Field>
+                                  )}
+                                  {c.id === "setups" ? (
+                                    <Field id={ids.tagSetup(t.key)} label="Setup of" className="w-44" issue={issue(ids.tagSetup(t.key))} required>
+                                      <Pick id={ids.tagSetup(t.key)} value={t.model ?? ""} options={SETUP_OPTIONS} onChange={(model) => setTag(c.key, t.key, { model })} />
+                                    </Field>
+                                  ) : null}
+                                  <Button id={ids.move(t.key, "up")} variant="outline" size="icon" aria-label={`Move ${tLabel} up`} disabled={ti === 0} onClick={() => setTags((tags) => move(tags, ti, ti - 1), moved(t.key, ti - 1, tLast, "Tag", "up"))}>
+                                    <ArrowUp aria-hidden strokeWidth={1.5} />
+                                  </Button>
+                                  <Button id={ids.move(t.key, "down")} variant="outline" size="icon" aria-label={`Move ${tLabel} down`} disabled={ti === tLast} onClick={() => setTags((tags) => move(tags, ti, ti + 1), moved(t.key, ti + 1, tLast, "Tag", "down"))}>
+                                    <ArrowDown aria-hidden strokeWidth={1.5} />
+                                  </Button>
+                                  <Button variant="outline" size="icon" aria-label={`Remove ${tLabel}`} disabled={failTag} title={failTag ? "Added by an automatic fail, so it stays." : undefined} onClick={() => removeTag(c, ti)}>
+                                    <Trash2 aria-hidden strokeWidth={1.5} />
+                                  </Button>
                                 </div>
-                              ) : (
-                                <Field id={ids.tagName(t.key)} label={`Tag ${ti + 1}`} className="min-w-48 flex-1" issue={issue(ids.tagName(t.key))} required>
-                                  <Input id={ids.tagName(t.key)} value={t.value} maxLength={TAXONOMY_LIMITS.value} onChange={(e) => setTag(c.key, t.key, { value: e.target.value.replace(/[\r\n]+/g, " ") })} className="h-9" />
-                                </Field>
-                              )}
-                              {c.id === "setups" ? (
-                                <Field id={ids.tagSetup(t.key)} label="Setup of" className="w-44" issue={issue(ids.tagSetup(t.key))} required>
-                                  <Pick id={ids.tagSetup(t.key)} value={t.model ?? ""} options={SETUP_OPTIONS} onChange={(model) => setTag(c.key, t.key, { model })} />
-                                </Field>
-                              ) : null}
-                              <Button id={ids.move(t.key, "up")} variant="outline" size="icon" aria-label={`Move ${tLabel} up`} disabled={ti === 0} onClick={() => setTags((tags) => move(tags, ti, ti - 1), moved(t.key, ti - 1, tLast, "Tag", "up"))}>
-                                <ArrowUp aria-hidden strokeWidth={1.5} />
-                              </Button>
-                              <Button id={ids.move(t.key, "down")} variant="outline" size="icon" aria-label={`Move ${tLabel} down`} disabled={ti === tLast} onClick={() => setTags((tags) => move(tags, ti, ti + 1), moved(t.key, ti + 1, tLast, "Tag", "down"))}>
-                                <ArrowDown aria-hidden strokeWidth={1.5} />
-                              </Button>
-                              <Button variant="outline" size="icon" aria-label={`Remove ${tLabel}`} disabled={failTag} title={failTag ? "Added by an automatic fail, so it stays." : undefined} onClick={() => removeTag(c, ti)}>
-                                <Trash2 aria-hidden strokeWidth={1.5} />
-                              </Button>
-                            </div>
-                            <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
-                              <Field id={`${ids.tagName(t.key)}-description`} label="Description" className="min-w-0">
-                                <Input id={`${ids.tagName(t.key)}-description`} value={t.description} maxLength={TAXONOMY_LIMITS.description} onChange={(e) => setTag(c.key, t.key, { description: e.target.value })} className="h-9" />
-                              </Field>
-                              {t.models !== null || limiting.has(t.key) ? (
-                                <ScopePicker id={ids.tagScope(t.key)} legend="Used on" value={t.models} onChange={(models) => setTag(c.key, t.key, { models })} issue={issue(ids.tagScope(t.key))} />
-                              ) : (
-                                <div className="flex flex-col gap-1.5">
-                                  <span className="type-label text-muted-foreground">Used on</span>
-                                  <span className="type-body flex h-9 items-center gap-2">
-                                    {c.models ? "Every model this category is used on" : "Every model and discretion trades"}
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      aria-label={`Limit ${tLabel} to some models`}
-                                      onClick={() => {
-                                        setLimiting((x) => new Set(x).add(t.key));
-                                        focusSoon(`${ids.tagScope(t.key)}-slq`);
-                                      }}
-                                    >
-                                      Limit
-                                    </Button>
-                                  </span>
+                                <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
+                                  <Field id={`${ids.tagName(t.key)}-description`} label="Description" className="min-w-0">
+                                    <Textarea
+                                      id={`${ids.tagName(t.key)}-description`}
+                                      value={t.description}
+                                      maxLength={TAXONOMY_LIMITS.description}
+                                      rows={1}
+                                      onChange={(e) => setTag(c.key, t.key, { description: e.target.value })}
+                                      className="field-sizing-content max-h-36 min-h-9 resize-none"
+                                    />
+                                  </Field>
+                                  {c.id === "setups" ? (
+                                    <div className="flex flex-col gap-1.5">
+                                      <span className="type-label text-muted-foreground">Used on</span>
+                                      <span className="type-body inline-flex h-9 items-center">{t.model ? `${SCOPE_LABEL(t.model)} trades` : "Choose the setup's model"}</span>
+                                    </div>
+                                  ) : t.models !== null || limiting.has(t.key) ? (
+                                    <ScopePicker
+                                      id={ids.tagScope(t.key)}
+                                      legend="Used on"
+                                      value={t.models}
+                                      onChange={(models) => setTag(c.key, t.key, { models })}
+                                      issue={issue(ids.tagScope(t.key))}
+                                      lockedOn={failTag && baseValue ? failModels(baseValue) : []}
+                                    />
+                                  ) : (
+                                    <div className="flex flex-col gap-1.5">
+                                      <span className="type-label text-muted-foreground">Used on</span>
+                                      <span className="type-body flex h-9 items-center gap-2">
+                                        {c.models ? "Every model this category is used on" : ALL_SCOPES}
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          aria-label={`Limit ${tLabel} to some models`}
+                                          onClick={() => {
+                                            setLimiting((x) => new Set(x).add(t.key));
+                                            focusSoon(`${ids.tagScope(t.key)}-slq`);
+                                          }}
+                                        >
+                                          Limit
+                                        </Button>
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
-                              )}
-                            </div>
-                            {notes.length ? <p className="type-label text-muted-foreground">{notes.join(" · ")} · not editable here</p> : null}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  ) : (
-                    <p className="type-label text-muted-foreground">No tags in this category yet.</p>
-                  )}
-                  <Button
-                    id={ids.addTag(c.key)}
-                    variant="ghost"
-                    className="self-start"
-                    onClick={() => {
-                      const key = newKey("t");
-                      update((s) => s.map((x) => (x.key === c.key ? { ...x, tags: [...x.tags, { key, value: "", description: "", models: null }] } : x)));
-                      focusSoon(ids.tagName(key));
-                    }}
-                  >
-                    <Plus aria-hidden strokeWidth={1.5} />
-                    Add tag{c.label.trim() ? ` to ${c.label.trim()}` : ""}
-                  </Button>
-                </div>
+                                {notes.length ? <p className="type-label text-muted-foreground">{notes.join(" · ")} · not editable here</p> : null}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      ) : (
+                        <p className="type-label text-muted-foreground">No tags in this category yet.</p>
+                      )}
+                      <Button
+                        id={ids.addTag(c.key)}
+                        variant="ghost"
+                        className="self-start"
+                        onClick={() => {
+                          const key = newKey("t");
+                          update((s) => s.map((x) => (x.key === c.key ? { ...x, tags: [...x.tags, { key, value: "", description: "", models: null }] } : x)));
+                          focusSoon(ids.tagName(key));
+                        }}
+                      >
+                        <Plus aria-hidden strokeWidth={1.5} />
+                        Add tag{c.label.trim() ? ` to ${c.label.trim()}` : ""}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </section>
             </li>
           );
@@ -608,6 +738,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
         onClick={() => {
           const key = newKey("c");
           update((s) => [...s, { key, id: newCategoryId(s.map((x) => x.id)), label: "", description: "", src: "", models: null, tags: [] }]);
+          openCategory(key);
           focusSoon(ids.catName(key));
         }}
       >

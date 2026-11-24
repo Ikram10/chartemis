@@ -373,6 +373,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Each tag category with the models that carry it.",
   },
   {
+    path: "/lab/settings/tags/draft-open",
+    title: "Settings, tags with a draft",
+    description: "The Tags tab while a taxonomy draft is open: Continue draft.",
+  },
+  {
     path: "/lab/settings/tags/versions",
     title: "Settings, tag versions",
     description: "Every taxonomy version with its change note; the sample version 2 is labelled.",

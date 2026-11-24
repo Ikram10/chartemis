@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, type StrategyContent, type TaxonomyContent } from "./content";
 import { diffForDocs, versionDiff, versionTitle } from "./diff";
-import { isTaxonomyUnchanged, isUnchanged, rubricVersionOf, versionLabel } from "./versions";
+import { isTaxonomyUnchanged, isUnchanged, rubricVersionOf, taxonomyVersionLabel, versionLabel } from "./versions";
 
 const SEED = "audit_rubric.md v3.5 §1";
 
@@ -120,5 +120,12 @@ describe("isTaxonomyUnchanged", () => {
     expect(isTaxonomyUnchanged(v1, defaultTaxonomyContent())).toBe(true);
     const reordered: TaxonomyContent = { categories: [...v1.categories].reverse() };
     expect(isTaxonomyUnchanged(v1, reordered)).toBe(false);
+  });
+});
+
+describe("taxonomyVersionLabel", () => {
+  it("names no rubric version", () => {
+    expect(taxonomyVersionLabel({ number: 1, source: "audit_rubric.md v3.5 §4; playbook.md §8" })).toBe("Version 1");
+    expect(taxonomyVersionLabel({ number: 2, source: "", basedOn: { number: 1, source: "audit_rubric.md v3.5 §4" } })).toBe("Version 2 · edited from version 1");
   });
 });

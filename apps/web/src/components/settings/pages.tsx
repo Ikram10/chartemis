@@ -22,11 +22,11 @@ import {
   type CommissionDraft,
 } from "@/lab/settings-data";
 import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section } from "./form-parts";
+import { ALL_SCOPES } from "./taxonomy-editor";
 import { TaxonomyVersions, type TaxonomyVersionRow } from "./taxonomy-versions";
 import { TradingSettingsView } from "./trading-settings";
 
-/** Category and tag descriptions carry the rubric's star marks; settings tables show them as words (no gold glyph in a table). */
-const plainStars = (text: string) => text.replace(/⭐\s*(\d)/g, "star $1").replace(/⭐/g, "star");
+import { plainText as plainStars } from "./plain-text";
 
 const tabClass = (active: boolean) =>
   cn(
@@ -239,7 +239,7 @@ function Categories() {
         {TAG_CATEGORIES_ROWS.map((c) => (
           <TableRow key={c.id} className="align-top">
             <TableCell className="py-3 font-medium whitespace-nowrap">{c.label}</TableCell>
-            <TableCell className="py-3 whitespace-nowrap">{c.models ? c.models.map((m) => MODEL_NAMES[m] ?? m).join(", ") : "All"}</TableCell>
+            <TableCell className="py-3 whitespace-nowrap">{c.models ? c.models.map((m) => MODEL_NAMES[m] ?? m).join(", ") : ALL_SCOPES}</TableCell>
             <TableCell className="py-3 text-right tabular-nums">{c.tags}</TableCell>
             <TableCell className="type-body max-w-lg py-3 whitespace-normal text-muted-foreground">{c.description ? plainStars(c.description) : "—"}</TableCell>
           </TableRow>

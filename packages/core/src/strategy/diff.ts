@@ -4,7 +4,7 @@
  * the docs stay the same rules.
  */
 
-import { RUBRIC_STARS } from "../config/rubric";
+import { MODEL_LABELS, RUBRIC_STARS } from "../config/rubric";
 import type { Tag, TagCategory } from "../config/taxonomy";
 import { modelLabel, OUTCOME_SCOPE_LABELS, type ChecklistRule, type StrategyContent, type TaxonomyContent } from "./content";
 
@@ -105,6 +105,12 @@ function tagChanges(lines: DiffLine[], where: string, a: Tag, b: Tag): void {
   changed(lines, `${where}: models`, a.models, b.models);
 }
 
+const scopeName = (m: string) => (m === "discretion" ? "Discretion" : (MODEL_LABELS as Record<string, string>)[m] ?? m);
+
+/** An added tag in full: what it means and, where they apply, which models carry it and whose setup it is. */
+const addedTagText = (t: Tag) =>
+  [t.description ?? t.value, t.models ? `used on ${t.models.map(scopeName).join(", ")}` : null, t.model ? `setup of ${scopeName(t.model)}` : null].filter(Boolean).join(" · ");
+
 /** How a tag is matched across versions: by its lineage when it has one (Q103), else by its name. */
 const tagKey = (t: Tag) => t.lineage ?? `value:${t.value}`;
 
@@ -136,7 +142,7 @@ function categoryChanges(lines: DiffLine[], a: TagCategory, b: TagCategory): voi
     tagChanges(lines, `${b.label} / ${next.value}`, t, next);
   }
   for (const t of b.tags) {
-    if (!a.tags.some((o) => tagKey(o) === tagKey(t))) lines.push({ kind: "added", item: `${b.label} / ${t.value}`, after: t.description ?? t.value });
+    if (!a.tags.some((o) => tagKey(o) === tagKey(t))) lines.push({ kind: "added", item: `${b.label} / ${t.value}`, after: addedTagText(t) });
   }
   const tags = (c: TagCategory) => c.tags.map((t) => ({ key: tagKey(t), name: t.value }));
   orderLine(lines, `${b.label}: tag order`, tags(a), tags(b));

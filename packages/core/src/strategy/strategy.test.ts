@@ -318,6 +318,11 @@ describe("taxonomyDiff", () => {
     expect(lines[2]!.after).toBe([...v1.categories].reverse().map((c) => c.label).join(", "));
   });
 
+  it("an added tag shows its scope and setup model", () => {
+    const v2 = edit("setups", (c) => ({ ...c, tags: [...c.tags, { value: "new setup", description: "Sample", model: "slq", models: ["slq"] }] }));
+    expect(taxonomyDiff(v1, v2)).toEqual([{ kind: "added", item: "Setups / new setup", after: "Sample · used on SLQ · setup of SLQ" }]);
+  });
+
   it("titles a taxonomy block", () => {
     expect(diffForDocs(taxonomyVersionTitle(1, 2), [])).toBe("### Taxonomy: version 1 → 2\n\nNo changes.");
   });

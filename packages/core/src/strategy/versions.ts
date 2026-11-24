@@ -37,3 +37,10 @@ export const isUnchanged = (older: StrategyContent, newer: StrategyContent): boo
 
 /** True when a taxonomy draft is the same as the version it came from (order, names and source included). */
 export const isTaxonomyUnchanged = (older: TaxonomyContent, newer: TaxonomyContent): boolean => taxonomyDiff(older, newer).length === 0;
+
+/**
+ * A taxonomy version's label: "Version 1", "Version 2 · edited from version 1". The taxonomy is
+ * versioned on its own, so its label names no rubric version.
+ */
+export const taxonomyVersionLabel = (v: VersionOrigin): string =>
+  versionLabel({ number: v.number, source: "", ...(v.basedOn ? { basedOn: { number: v.basedOn.number, source: "" } } : {}) });
