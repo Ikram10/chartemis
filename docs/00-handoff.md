@@ -659,6 +659,12 @@
   Names, descriptions, new tags (with their own scope) and other removals stay editable. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
 - **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
 
+## Done on 24 Nov (3C-ii so far, branch `phase-3c-ii-taxonomy`)
+- **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
+- **Migration 0014** on **staging** (24 Nov, Ikram's go-ahead; prod untouched): `tags.lineage_id`, `save_taxonomy_draft` (the only write path; direct writes revoked), Q55 in reverse and Q110 at taxonomy publish. On staging `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated. db-security-auditor: no blocker, findings fixed, re-check clean.
+- **Lab (Checkpoint A, for Ikram):** `/lab/settings/tags/edit` (sample draft), `/edit/publish`, `/edit/refused` (narrowing `wrong trigger` off Traditional SMC), `/versions`, `/versions/1`, `/versions/2` (sample), `/draft-open`; Settings → Tags has a Versions tab and Edit tags. ui-reviewer and rules-auditor findings fixed.
+- **Not yet:** the real `/settings/tags` pages and server actions (after Checkpoint A); 0014 on prod (before the merge, on Ikram's go-ahead).
+
 ## Next actions, in order
 1. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check, the fuller `taxonomyDiff` and the Q103 `lineage_id` (migration 0014). Branch `phase-3c-ii-taxonomy`.
 2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
