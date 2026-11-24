@@ -39,7 +39,7 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 - [x] Seed on first visit: `seed_strategies(seedPayload())`.
 - [x] The sidebar's Models item goes live.
 - [x] Q18 display: a review with an automatic fail shows the "Rule break, review required" verdict with the fail flag.
-- [ ] Ikram checks on the PR preview (staging) that the three models seed once and the SLQ rubric matches audit_rubric v3.5.
+- [x] Ikram checks on the PR preview (staging) that the three models seed once and the SLQ rubric matches audit_rubric v3.5. **3B approved by Ikram (24 Nov)** on PR #23.
 
 ## 3C — Editing and versions (branch `phase-3c-models-editing`)
 - [ ] **Lab first** (Q15): `/lab/strategies/slq/rules?edit`, the publish dialog, and a version diff, for approval.

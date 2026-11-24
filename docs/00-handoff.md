@@ -566,6 +566,8 @@
   - the Q99 checklist has no placeholder card (it comes with 3C editing);
   - the DXY check and A+ note come from core, not the saved version (3C should version them or mark them not editable).
 
+- **3B approved by Ikram (24 Nov)** on the PR #23 preview.
+
 ## Next actions, in order
 1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
 2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
