@@ -20,20 +20,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One published version, read only, with its diff against the version it came from (Phase 3C-i). The frame draws at once. */
-export default function ModelVersionPage({ params, searchParams }: Props) {
+export default function ModelVersionPage({ params }: Props) {
   return (
     <AppShell active="strategies" variant="app">
       <ModelsEditFrame>
         <Suspense fallback={<ModelTabSkeleton tab="versions" />}>
-          <Version params={params} searchParams={searchParams} />
+          <Version params={params} />
         </Suspense>
       </ModelsEditFrame>
     </AppShell>
   );
 }
 
-async function Version({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [{ model, number }, query] = await Promise.all([params, searchParams]);
+async function Version({ params }: Pick<Props, "params">) {
+  const { model, number } = await params;
   const n = numberOf(number);
   if (!isModelSlug(model) || n === null) notFound();
   const data = await loadVersionFor(model, n);
@@ -52,7 +52,6 @@ async function Version({ params, searchParams }: Pick<Props, "params" | "searchP
       current={version.id === saved.current.id}
       reviews={0}
       content={content}
-      justPublished={query.published === "1"}
       compare={parent ? { from: versionLabel(parent.version), lines, markdown: diffForDocs(versionTitle(content, parent.version.number, version.number), lines) } : null}
     />
   );

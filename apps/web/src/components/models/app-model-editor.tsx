@@ -17,9 +17,9 @@ export function AppModelEditor(props: Omit<ModelEditorProps, "actions" | "basePa
       {...props}
       basePath="/models"
       actions={{
-        save: (content) => saveDraft(props.slug, content),
+        save: (content) => saveDraft(props.slug, content, props.base.number),
         publish: async (content, note) => {
-          const result = await publishDraft(props.slug, content, note);
+          const result = await publishDraft(props.slug, content, note, props.base.number);
           if (result.ok) router.push(`${base}/version/${result.number}?published=1` as Route);
           return result;
         },

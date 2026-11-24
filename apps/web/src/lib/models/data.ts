@@ -159,7 +159,7 @@ export interface VersionData {
 
 /** One published version and the one it came from, read only when the page is opened. Null when there is no such version. */
 export const loadVersionFor = cache(async (slug: ModelSlug, number: number): Promise<VersionData | null> => {
-  const data = await loadModelsFor(`/models/${slug}/versions/${number}`);
+  const data = await loadModelsFor(`/models/${slug}/version/${number}`);
   const saved = data.models.find((m) => m.slug === slug);
   const version = saved?.versions.find((v) => v.number === number);
   if (!saved || !version) return null;
