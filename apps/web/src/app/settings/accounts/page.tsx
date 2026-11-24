@@ -1,25 +1,34 @@
 import { Suspense } from "react";
 import { AccountTypes, ArchiveControl } from "@/components/settings/account-controls";
-import { AccountsList } from "@/components/settings/accounts";
+import { ChipsCardSkeleton, TableCardSkeleton } from "@/components/accounts/skeletons";
+import { AccountsList, PersonalRules } from "@/components/settings/accounts";
 import { SettingsFrame } from "@/components/settings/settings-frame";
-import { Skeleton } from "@/components/ui/skeleton";
 import { addAccountType, renameAccountType, setAccountStatus } from "@/lib/accounts/actions";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
-import { requireUser } from "@/lib/auth/user";
+import { loadForUser } from "@/lib/auth/user";
 
 export default function AccountsPage() {
   return (
     <SettingsFrame active="accounts" title="Accounts" description="Your trading accounts and each firm's rules." wide variant="app">
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense
+        fallback={
+          <>
+            <TableCardSkeleton />
+            <ChipsCardSkeleton />
+          </>
+        }
+      >
         <Accounts />
       </Suspense>
+      <PersonalRules />
     </SettingsFrame>
   );
 }
 
 async function Accounts() {
-  await requireUser("/settings/accounts");
-  const [types, accounts] = await Promise.all([loadAccountTypes(), loadAccounts()]);
+  const {
+    data: [types, accounts],
+  } = await loadForUser("/settings/accounts", () => Promise.all([loadAccountTypes(), loadAccounts()]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const rows = accounts.map((account) => ({
     account,
@@ -29,7 +38,7 @@ async function Accounts() {
   }));
   const rowActions = Object.fromEntries(accounts.map((a) => [a.id, <ArchiveControl key={a.id} id={a.id} name={a.name} status={a.status} onSetStatus={setAccountStatus} />]));
   return (
-    <AccountsList rows={rows} basePath="/settings" rowActions={rowActions}>
+    <AccountsList rows={rows} basePath="/settings" rowActions={rowActions} withPersonalRules={false}>
       <AccountTypes types={types} onAdd={addAccountType} onRename={renameAccountType} />
     </AccountsList>
   );

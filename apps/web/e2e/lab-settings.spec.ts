@@ -20,6 +20,7 @@ const ROUTES = [
   "/lab/app-shell/all-archived",
   "/lab/app-shell/selector",
   "/lab/challenge",
+  "/lab/app-shell/loading",
   "/lab/challenge/states",
 ] as const;
 

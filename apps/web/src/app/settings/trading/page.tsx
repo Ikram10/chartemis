@@ -1,15 +1,15 @@
 import { Suspense } from "react";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { TradingSettingsView } from "@/components/settings/trading-settings";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TradingSkeleton } from "@/components/accounts/skeletons";
 import { saveBreakevens } from "@/lib/accounts/actions";
 import { loadAccounts } from "@/lib/accounts/data";
-import { requireUser } from "@/lib/auth/user";
+import { loadForUser } from "@/lib/auth/user";
 
 export default function TradingPage() {
   return (
     <SettingsFrame active="trading" title="Trading" description="What you trade and when a trade counts as breakeven." variant="app">
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense fallback={<TradingSkeleton />}>
         <Trading />
       </Suspense>
     </SettingsFrame>
@@ -17,8 +17,7 @@ export default function TradingPage() {
 }
 
 async function Trading() {
-  await requireUser("/settings/trading");
-  const accounts = await loadAccounts();
+  const { data: accounts } = await loadForUser("/settings/trading", loadAccounts);
   const active = accounts.filter((a) => a.status === "active").map(({ id, name, breakevenR }) => ({ id, name, breakevenR }));
   return <TradingSettingsView accounts={active} onSave={saveBreakevens} />;
 }

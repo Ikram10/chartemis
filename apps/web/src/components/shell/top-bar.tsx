@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, LogOut, Menu, Settings, User } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { startTransition } from "react";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -23,7 +23,6 @@ import { SessionIndicator, type SessionNow } from "./session-indicator";
  * and avatar. No AI chip in V1. Settings sits in the avatar menu (Ikram, 18 Nov 2026).
  */
 export function TopBar({ now, variant = "lab", collapsed, onToggleSidebar }: { now?: SessionNow; variant?: ShellVariant; collapsed: boolean; onToggleSidebar: () => void }) {
-  const router = useRouter();
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-surface px-3">
       <Button
@@ -47,7 +46,7 @@ export function TopBar({ now, variant = "lab", collapsed, onToggleSidebar }: { n
             <User aria-hidden strokeWidth={1.5} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem onClick={() => router.push(variant === "app" ? "/settings/accounts" : "/lab/settings/accounts")}>
+            <DropdownMenuItem render={<Link href={variant === "app" ? "/settings/accounts" : "/lab/settings/accounts"} />}>
               <Settings aria-hidden strokeWidth={1.5} /> Settings
             </DropdownMenuItem>
             <DropdownMenuSeparator />
