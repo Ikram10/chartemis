@@ -25,7 +25,7 @@ describe("models mapping (Phase 3B)", () => {
 
   it("the current version is the highest published number, and older versions are listed newest first", () => {
     const rows = seedRows(SEEDED);
-    const v2 = { ...rows.versions[0]!, id: "slq-v2", number: 2, published_at: "2026-11-30T09:00:00Z", change_note: "Star II reworded" };
+    const v2 = { ...rows.versions[0]!, id: "slq-v2", number: 2, published_at: "2026-11-30T09:00:00Z", change_note: "Star II reworded", based_on_id: "seed-slq-v1" };
     const withV2: ModelRows = {
       ...rows,
       versions: [...rows.versions, v2],
@@ -34,8 +34,13 @@ describe("models mapping (Phase 3B)", () => {
     };
     const slq = savedModels(withV2)!.models[0]!;
     expect(slq.current.number).toBe(2);
-    // An edited version names no rubric version, though its draft copied version 1's source.
-    expect(appModelView(slq, savedModels(withV2)!.taxonomy).versionLabel).toBe("Version 2");
+    // An edit says what it came from (Q104), even when its draft copied version 1's source (before 0013).
+    const view = appModelView(slq, savedModels(withV2)!.taxonomy);
+    expect(view.versionLabel).toBe("Version 2 · edited from version 1 (rubric v3.5)");
+    expect(view.versions.rows.map((r) => r.cells)).toEqual([
+      ["—", "Star II reworded"],
+      ["v3.5", "Seeded from audit rubric v3.5 §1"],
+    ]);
     expect(slq.versions.map((v) => v.number)).toEqual([2, 1]);
     expect(slq.content.criteria[2]).toBe("New star II");
     // Version 1 is untouched (non-negotiable 3).

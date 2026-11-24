@@ -23,7 +23,7 @@ async function readRows(): Promise<ModelRows> {
   const supabase = await createClient();
   const [strategies, versions, taxonomyVersions] = await Promise.all([
     supabase.from("strategies").select("id, model, name, sort"),
-    supabase.from("strategy_versions").select("id, strategy_id, number, published_at, change_note, source").eq("status", "published"),
+    supabase.from("strategy_versions").select("id, strategy_id, number, published_at, change_note, source, based_on_id").eq("status", "published"),
     supabase.from("taxonomy_versions").select("id, number, published_at").eq("status", "published").order("number", { ascending: false }).limit(1),
   ]);
   if (strategies.error || versions.error || taxonomyVersions.error) fail();
