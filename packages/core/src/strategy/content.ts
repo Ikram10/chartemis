@@ -71,7 +71,7 @@ export const modelLabel = (model: ModelId): string => MODEL_LABELS[model];
  * - five non-blank criteria;
  * - fails not listed twice, with a label and a Mistakes tag;
  * - dual sweep is not a fail on Traditional SMC (audit_rubric §1);
- * - with `taxonomy`, each fail's Mistakes tag is in its Mistakes category (Q18);
+ * - with `taxonomy`, each fail's Mistakes tag is in its Mistakes category (Q18) and in scope for the model (Q55);
  * - checklist groups and rules with titles, unique within their level.
  */
 export function strategyProblems(content: StrategyContent, taxonomy?: TaxonomyContent): string[] {
@@ -82,8 +82,12 @@ export function strategyProblems(content: StrategyContent, taxonomy?: TaxonomyCo
   }
   if (taxonomy) {
     const mistakes = taxonomy.categories.find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
+    // Q55: a tag scoped to other models (dual sweep violation on Traditional SMC) can't be added by this model's fails.
+    const inScope = tagsForModel(taxonomy, content.model).find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
     for (const f of content.automaticFails) {
-      if (f.mistakeTag.trim() && !mistakes.includes(f.mistakeTag)) problems.push(`the Mistakes tag "${f.mistakeTag}" is not in the taxonomy`);
+      if (!f.mistakeTag.trim()) continue;
+      if (!mistakes.includes(f.mistakeTag)) problems.push(`the Mistakes tag "${f.mistakeTag}" is not in the taxonomy`);
+      else if (!inScope.includes(f.mistakeTag)) problems.push(`the Mistakes tag "${f.mistakeTag}" is not used on ${modelLabel(content.model)}`);
     }
   }
   const keys = content.automaticFails.map((f) => f.key);

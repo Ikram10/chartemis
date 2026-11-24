@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultStrategyContent, strategyProblems, type StrategyContent } from "./content";
+import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, type StrategyContent } from "./content";
 import { isUnchanged, rubricVersionOf, versionLabel } from "./versions";
 
 const SEED = "audit_rubric.md v3.5 §1";
@@ -42,6 +42,13 @@ describe("isUnchanged", () => {
 });
 
 describe("strategyProblems on editor input", () => {
+  it("refuses a Mistakes tag scoped to other models (Q55)", () => {
+    const smc = defaultStrategyContent("smc");
+    const draft: StrategyContent = { ...smc, automaticFails: smc.automaticFails.map((f) => (f.key === "wrong-trigger" ? { ...f, mistakeTag: "dual sweep violation" } : f)) };
+    expect(strategyProblems(draft, defaultTaxonomyContent())).toEqual(['the Mistakes tag "dual sweep violation" is not used on Traditional SMC']);
+    expect(strategyProblems(defaultStrategyContent("slq"), defaultTaxonomyContent())).toEqual([]);
+  });
+
   const v1 = defaultStrategyContent("slq");
 
   it("a blank criterion, a blank group and a duplicated rule are each reported", () => {

@@ -12,6 +12,7 @@ import {
   RUBRIC_STARS,
   RUBRIC_VERSION,
   strategyProblems,
+  tagsForModel,
   type AutomaticFailId,
   type ModelId,
   type OutcomeScope,
@@ -85,9 +86,7 @@ interface EditorState {
   readonly groups: readonly GroupState[];
 }
 
-let nextKey = 0;
-const newKey = () => `k${++nextKey}`;
-
+/** Keys from position, so the server and the browser render the same ids (focus targets depend on them). */
 function toState(c: StrategyContent): EditorState {
   const fails = Object.fromEntries(
     AUTOMATIC_FAILS.map((f) => {
@@ -98,7 +97,7 @@ function toState(c: StrategyContent): EditorState {
   return {
     criteria: { ...c.criteria },
     fails,
-    groups: c.checklist.map((g) => ({ key: newKey(), title: g.title, rules: g.rules.map((r) => ({ key: newKey(), title: r.title, scope: r.scope })) })),
+    groups: c.checklist.map((g, gi) => ({ key: `g${gi}`, title: g.title, rules: g.rules.map((r, ri) => ({ key: `r${gi}-${ri}`, title: r.title, scope: r.scope })) })),
   };
 }
 
@@ -111,6 +110,11 @@ function toContent(model: ModelId, s: EditorState): StrategyContent {
   };
 }
 
+type EditorIssue = FormIssue & {
+  /** Blocks saving too (the table checks refuse it); otherwise only publishing. */
+  readonly blocksSave: boolean;
+};
+
 type Ids = {
   star: (n: StarNumber) => string;
   failLabel: (k: AutomaticFailId) => string;
@@ -122,25 +126,27 @@ type Ids = {
 };
 
 /** Field-level problems, so each can sit under its own field. Mirrors core `strategyProblems`. */
-function editorIssues(s: EditorState, ids: Ids): FormIssue[] {
-  const issues: FormIssue[] = [];
-  const err = (field: string, message: string) => issues.push({ field, level: "error", message });
-  for (const { star, numeral } of RUBRIC_STARS) if (!s.criteria[star].trim()) err(ids.star(star), `Star ${numeral} needs a criterion.`);
-  for (const f of AUTOMATIC_FAILS) if (s.fails[f.id].on && !s.fails[f.id].label.trim()) err(ids.failLabel(f.id), "Give the fail a label.");
+function editorIssues(s: EditorState, ids: Ids): EditorIssue[] {
+  const issues: EditorIssue[] = [];
+  const err = (field: string, message: string, blocksSave: boolean) => issues.push({ field, level: "error", message, blocksSave });
+  // A draft may keep a blank criterion (0013); publishing needs all five.
+  for (const { star, numeral } of RUBRIC_STARS) if (!s.criteria[star].trim()) err(ids.star(star), `Star ${numeral} needs a criterion.`, false);
+  for (const f of AUTOMATIC_FAILS) if (s.fails[f.id].on && !s.fails[f.id].label.trim()) err(ids.failLabel(f.id), `${f.label}: give the fail a label.`, true);
   const seenGroups = new Set<string>();
-  for (const g of s.groups) {
+  s.groups.forEach((g, gi) => {
+    const where = `Group ${gi + 1}`;
     const t = g.title.trim().toLowerCase();
-    if (!t) err(ids.group(g.key), "Give the group a title.");
-    else if (seenGroups.has(t)) err(ids.group(g.key), "Another group has this title.");
+    if (!t) err(ids.group(g.key), `${where} needs a title.`, true);
+    else if (seenGroups.has(t)) err(ids.group(g.key), `${where}: another group has this title.`, true);
     seenGroups.add(t);
     const seenRules = new Set<string>();
-    for (const r of g.rules) {
+    g.rules.forEach((r, ri) => {
       const rt = r.title.trim().toLowerCase();
-      if (!rt) err(ids.rule(r.key), "Give the rule a title.");
-      else if (seenRules.has(rt)) err(ids.rule(r.key), "Another rule in this group has this title.");
+      if (!rt) err(ids.rule(r.key), `${where}, rule ${ri + 1} needs a title.`, true);
+      else if (seenRules.has(rt)) err(ids.rule(r.key), `${where}, rule ${ri + 1}: another rule in the group has this title.`, true);
       seenRules.add(rt);
-    }
-  }
+    });
+  });
   return issues;
 }
 
@@ -186,10 +192,23 @@ function Fixed({ children }: { children: ReactNode }) {
   );
 }
 
-/** Warns before leaving with unsaved changes: closing the tab, and links on the page. */
+/**
+ * Warns before leaving with unsaved changes: closing or reloading the tab, links on the page, and the
+ * browser's Back button (a copy of the current history entry is pushed, and Back lands on it first).
+ */
 function useLeaveGuard(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
+    window.history.pushState(window.history.state, "", window.location.href);
+    const onPop = () => {
+      if (window.confirm(UNSAVED)) {
+        window.removeEventListener("popstate", onPop, true);
+        window.history.back();
+      } else {
+        window.history.pushState(window.history.state, "", window.location.href);
+      }
+    };
+    window.addEventListener("popstate", onPop, true);
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]");
@@ -202,6 +221,7 @@ function useLeaveGuard(dirty: boolean) {
     window.addEventListener("beforeunload", onUnload);
     document.addEventListener("click", onClick, true);
     return () => {
+      window.removeEventListener("popstate", onPop, true);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("click", onClick, true);
     };
@@ -237,7 +257,11 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   const [discarding, setDiscarding] = useState(false);
   const [removingGroup, setRemovingGroup] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ groupKey: string; index: number; rule: RuleState } | null>(null);
+  /** What ran the checks last: the list's heading names it. */
+  const [trigger, setTrigger] = useState<"save" | "publish">("publish");
   const alertRef = useRef<HTMLDivElement>(null);
+  const keyCount = useRef(0);
+  const newKey = () => `n${++keyCount.current}`;
 
   const content = toContent(model, state);
   const issues = editorIssues(state, ids);
@@ -245,7 +269,8 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   const problems = strategyProblems(content, taxonomy);
   const dirty = !isUnchanged(saved, content);
   const noChanges = isUnchanged(base.content, content);
-  const mistakeTags = taxonomy.categories.find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
+  // Q55: only the Mistakes tags this model's trades can carry (no dual sweep violation on Traditional SMC).
+  const mistakeTags = tagsForModel(taxonomy, model).find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
   useLeaveGuard(dirty);
 
   const update = (fn: (s: EditorState) => EditorState, say = "") => {
@@ -254,14 +279,18 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
     if (!say) setUndo(null);
   };
 
-  /** Shows every problem and moves focus to the first one. False when there are any. */
-  const ready = () => {
+  /** Shows the problems that block this action and moves focus to the first one. False when there are any. */
+  const ready = (action: "save" | "publish") => {
     setChecked(true);
-    if (issues.length) {
-      focusSoon(issues[0]!.field);
+    setTrigger(action);
+    const blocking = action === "save" ? issues.filter((i) => i.blocksSave) : issues;
+    if (blocking.length) {
+      setStatus(`${blocking.length === 1 ? "One thing" : `${blocking.length} things`} to fix before ${action === "save" ? "saving" : "publishing"}.`);
+      focusSoon(blocking[0]!.field);
       return false;
     }
-    if (problems.length) {
+    if (action === "publish" && problems.length) {
+      setStatus(`${problems.length === 1 ? "One thing" : `${problems.length} things`} to fix before publishing.`);
       requestAnimationFrame(() => alertRef.current?.focus());
       return false;
     }
@@ -269,7 +298,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   };
 
   const save = async () => {
-    if (!ready()) return;
+    if (!ready("save")) return;
     if (!actions) {
       setSaved(content);
       setStatus("Lab preview: nothing is saved.");
@@ -281,6 +310,21 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
     if (result.ok) setSaved(content);
     setStatus(result.ok ? "Draft saved." : result.message);
   };
+
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** Moves an item and keeps focus on it: on the other arrow when it reaches an end. */
   const moved = (itemKey: string, to: number, last: number, what: string, dir: "up" | "down") => {
@@ -294,6 +338,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
     const g = state.groups[gi]!;
     const next = state.groups[gi + 1] ?? state.groups[gi - 1];
     update((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== key) }), `Group ${g.title.trim() || gi + 1} removed.`);
+    setUndo(null);
     setRemovingGroup(null);
     focusSoon(next ? ids.group(next.key) : ids.addGroup);
   };
@@ -306,8 +351,13 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
     focusSoon(next ? ids.rule(next.key) : ids.addRule(g.key));
   };
 
-  // Field problems first: each sits under its field. The rest (none reachable from this form) are listed.
-  const messages = checked ? (issues.length ? issues.map((i) => i.message) : problems) : [];
+  // Field problems first: each sits under its field and links to it. The rest (none reachable from this form) are listed.
+  const shownIssues = checked ? (trigger === "save" ? issues.filter((i) => i.blocksSave) : issues) : [];
+  const messages: { key: string; text: string; field?: string }[] = shownIssues.length
+    ? shownIssues.map((i) => ({ key: i.field, text: i.message, field: i.field }))
+    : checked && trigger === "publish"
+      ? problems.map((p) => ({ key: p, text: p }))
+      : [];
   const groupToRemove = state.groups.find((g) => g.key === removingGroup);
 
   return (
@@ -332,8 +382,32 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
           <h2 id="editor-title" className="text-xl font-semibold">
             Edit {name}
           </h2>
-          <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">{noChanges ? "Draft · no changes yet" : "Draft · not used for grading"}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Draft · not used for grading</span>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="outline" onClick={() => setDiscarding(true)} disabled={busy}>
+              <Trash2 aria-hidden strokeWidth={1.5} />
+              Discard draft
+            </Button>
+            <Button variant="outline" onClick={save} disabled={busy} title="Save draft (Ctrl+S)">
+              Save draft
+            </Button>
+            <Button
+              onClick={() => {
+                if (ready("publish")) setPublishing(true);
+              }}
+              disabled={busy || noChanges}
+              aria-describedby={noChanges ? `${uid}-no-changes` : undefined}
+            >
+              Publish…
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="type-body text-muted-foreground">
+            Based on {base.label}. Publishing makes this version {base.number + 1}; reviews keep the version they were graded on.
+            {noChanges ? <span id={`${uid}-no-changes`}> No changes to publish yet.</span> : null}
+          </p>
+          <div className="flex items-center gap-2">
             <p role="status" className="type-label text-muted-foreground">
               {status}
               {undo ? (
@@ -356,39 +430,27 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
               ) : null}
             </p>
             {dirty ? <span className="type-label rounded-sm border border-border px-2 py-0.5 text-muted-foreground">Unsaved changes</span> : null}
-            <Button variant="outline" onClick={() => setDiscarding(true)} disabled={busy}>
-              <Trash2 aria-hidden strokeWidth={1.5} />
-              Discard draft
-            </Button>
-            <Button variant="outline" onClick={save} disabled={busy}>
-              Save draft
-            </Button>
-            <Button
-              onClick={() => {
-                if (ready()) setPublishing(true);
-              }}
-              disabled={busy || noChanges}
-              aria-describedby={noChanges ? `${uid}-no-changes` : undefined}
-            >
-              Publish…
-            </Button>
           </div>
         </div>
-        <p className="type-body text-muted-foreground">
-          Based on {base.label}. Publishing makes this version {base.number + 1}; reviews keep the version they were graded on.
-          {noChanges ? <span id={`${uid}-no-changes`}> No changes to publish yet.</span> : null}
-        </p>
       </section>
 
       {messages.length ? (
-        <div ref={alertRef} tabIndex={-1} role="alert" className="type-body flex flex-col gap-1 rounded-md bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-4 py-3 text-ochre outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <p className="inline-flex items-center gap-1.5 font-medium">
+        <div ref={alertRef} tabIndex={-1} aria-labelledby={`${uid}-problems`} role="group" className="type-body flex flex-col gap-1 rounded-md bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-4 py-3 text-ochre outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <p id={`${uid}-problems`} className="inline-flex items-center gap-1.5 font-medium">
             <TriangleAlert aria-hidden strokeWidth={2} className="size-4" />
-            {messages.length === 1 ? "One thing to fix before publishing." : `${messages.length} things to fix before publishing.`}
+            {messages.length === 1 ? "One thing" : `${messages.length} things`} to fix before {trigger === "save" ? "saving" : "publishing"}
           </p>
           <ul className="list-disc pl-5">
             {messages.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m.key}>
+                {m.field ? (
+                  <button type="button" className="rounded-sm text-left underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => document.getElementById(m.field!)?.focus()}>
+                    {m.text}
+                  </button>
+                ) : (
+                  m.text
+                )}
+              </li>
             ))}
           </ul>
         </div>
@@ -464,6 +526,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                     <Field id={ids.failLabel(f.id)} label="Label" issue={issue(ids.failLabel(f.id))} required>
                       <Input
                         id={ids.failLabel(f.id)}
+                        aria-label={`Label for ${f.label}`}
                         value={st.label}
                         maxLength={200}
                         onChange={(e) => update((s) => ({ ...s, fails: { ...s.fails, [f.id]: { ...s.fails[f.id], label: e.target.value } } }))}
@@ -473,6 +536,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                     <Field id={ids.failTag(f.id)} label="Adds the Mistakes tag" required>
                       <Pick
                         id={ids.failTag(f.id)}
+                        label={`Mistakes tag for ${f.label}`}
                         value={st.mistakeTag}
                         options={tagOptions}
                         onChange={(mistakeTag) => update((s) => ({ ...s, fails: { ...s.fails, [f.id]: { ...s.fails[f.id], mistakeTag } } }))}
@@ -530,7 +594,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
               const label = `group ${gi + 1}${g.title.trim() ? `, ${g.title.trim()}` : ""}`;
               return (
                 <li key={g.key} className="flex flex-col gap-3 rounded-md border border-border p-4">
-                  <div className="flex flex-wrap items-end gap-2">
+                  <div className="flex flex-wrap items-start gap-2 [&>button]:mt-[22px]">
                     <Field id={ids.group(g.key)} label={`Group ${gi + 1}`} className="min-w-48 flex-1" issue={issue(ids.group(g.key))} required>
                       <Input
                         id={ids.group(g.key)}
@@ -580,7 +644,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                           update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: fn(x.rules) } : x)) }), say);
                         const rLabel = `rule ${ri + 1}${r.title.trim() ? `, ${r.title.trim()}` : ""}`;
                         return (
-                          <li key={r.key} className="flex flex-wrap items-end gap-2">
+                          <li key={r.key} className="flex flex-wrap items-start gap-2 [&>button]:mt-[22px]">
                             <Field id={ids.rule(r.key)} label={`Rule ${ri + 1}`} className="min-w-48 flex-1" issue={issue(ids.rule(r.key))} required>
                               <Input id={ids.rule(r.key)} value={r.title} maxLength={200} onChange={(e) => setRule({ title: e.target.value })} className="h-9" />
                             </Field>
@@ -653,7 +717,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
             <DialogTitle>Remove {groupToRemove?.title.trim() ? `“${groupToRemove.title.trim()}”` : "this group"}?</DialogTitle>
             <DialogDescription>
               {groupToRemove?.rules.length
-                ? `Its ${groupToRemove.rules.length} ${groupToRemove.rules.length === 1 ? "rule goes" : "rules go"} with it. The published version keeps them until you publish this draft.`
+                ? `Its ${groupToRemove.rules.length === 1 ? "rule goes" : `${groupToRemove.rules.length} rules go`} with it. The published version keeps ${groupToRemove.rules.length === 1 ? "it" : "them"} until you publish this draft.`
                 : "The published version keeps it until you publish this draft."}
             </DialogDescription>
           </DialogHeader>
@@ -672,7 +736,9 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
           <DialogHeader>
             <DialogTitle>Discard this draft?</DialogTitle>
             <DialogDescription>
-              Your changes since {base.label.split(" · ")[0]} are deleted. Published versions stay as they are. This can&rsquo;t be undone.
+              {noChanges
+                ? `It has no changes from ${base.label.split(" · ")[0]}, so nothing is lost. Published versions stay as they are.`
+                : `Your changes since ${base.label.split(" · ")[0]} are deleted. Published versions stay as they are. This can’t be undone.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -692,10 +758,8 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                 setBusy(true);
                 const result = await actions.discard();
                 setBusy(false);
-                if (!result.ok) {
-                  setDiscarding(false);
-                  setStatus(result.message);
-                }
+                setDiscarding(false);
+                setStatus(result.ok ? "Draft discarded." : result.message);
               }}
             >
               <Trash2 aria-hidden strokeWidth={1.5} />

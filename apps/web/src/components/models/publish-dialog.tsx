@@ -124,7 +124,8 @@ export function PublishDialog({
               }
               setBusy(true);
               const result = await onPublish(note.trim());
-              setBusy(false);
+              // On success the dialog stays locked (no second publish) while the page moves to the new version.
+              if (!result.ok) setBusy(false);
               setStatus(result.ok ? `Published as version ${result.number}.` : result.message);
             }}
           >

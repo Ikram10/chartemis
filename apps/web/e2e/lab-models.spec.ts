@@ -110,7 +110,7 @@ test("the publish dialog shows the diff, and Publish needs a change note", async
 
 test("an unchanged draft can't be published", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
-  await expect(page.getByText("Draft · no changes yet")).toBeVisible();
+  await expect(page.getByText("No changes to publish yet.")).toBeVisible();
   const publish = page.getByRole("button", { name: "Publish…" });
   await expect(publish).toBeDisabled();
   await expect(publish).toHaveAccessibleDescription("No changes to publish yet.");
@@ -134,7 +134,7 @@ test("a blank criterion stops publishing and takes focus", async ({ page }) => {
   await star.fill("");
   await page.getByRole("textbox", { name: "Star II — Liquidity & DXY" }).fill("Edited.");
   await page.getByRole("button", { name: "Publish…" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "before publishing" })).toContainText("Star I needs a criterion.");
+  await expect(page.getByRole("group", { name: "One thing to fix before publishing" })).toContainText("Star I needs a criterion.");
   await expect(star).toBeFocused();
   await expect(star).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -196,4 +196,43 @@ test("a version page is read only, shows what it holds, and links back to Versio
   await expect(page.getByRole("region", { name: "Checklist" })).toContainText("Losers");
   await expect(page.getByRole("button", { name: "Copy for the docs" })).toBeEnabled();
   await expect(page.getByRole("textbox")).toHaveCount(0);
+});
+
+test("a direct load keeps checklist focus working: removing a saved rule focuses the next one", async ({ page }) => {
+  await open(page, "/lab/strategies/slq/edit");
+  const checklist = page.getByRole("region", { name: "Checklist" });
+  await checklist.getByRole("button", { name: /Remove rule 1,/ }).click();
+  await expect(checklist.getByRole("textbox", { name: "Rule 1" })).toBeFocused();
+  // Removing the group drops the pending Undo, so it can't claim a restore.
+  await checklist.getByRole("button", { name: "Remove group 1, Sample group" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove group" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("a draft with a blank criterion can be saved, not published", async ({ page }) => {
+  await open(page, "/lab/strategies/slq/edit");
+  await page.getByRole("textbox", { name: "Star I — Context & Window" }).fill("");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Lab preview: nothing is saved." })).toBeVisible();
+  await page.getByRole("button", { name: "Publish…" }).click();
+  await expect(page.getByRole("group", { name: "One thing to fix before publishing" })).toBeVisible();
+});
+
+test("a blank rule title blocks saving, and the problem links to its field", async ({ page }) => {
+  await open(page, "/lab/strategies/slq/edit");
+  const checklist = page.getByRole("region", { name: "Checklist" });
+  await checklist.getByRole("textbox", { name: "Rule 2" }).fill("");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const list = page.getByRole("group", { name: "One thing to fix before saving" });
+  await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toBeFocused();
+  await page.getByRole("textbox", { name: "Star I — Context & Window" }).focus();
+  await list.getByRole("button", { name: "Group 1, rule 2 needs a title." }).click();
+  await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toBeFocused();
+});
+
+test("Traditional SMC fails can't pick a Mistakes tag scoped to other models (Q55)", async ({ page }) => {
+  await open(page, "/lab/strategies/traditional-smc/edit");
+  await page.getByRole("combobox", { name: "Mistakes tag for Trigger doesn't match the logged model" }).click();
+  await expect(page.getByRole("option", { name: "wrong trigger" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "dual sweep violation" })).toHaveCount(0);
 });
