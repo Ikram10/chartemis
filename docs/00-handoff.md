@@ -530,7 +530,7 @@
 - **Next:** merge PR #22, then 3B (real Models pages). (Done: PR #22 and #23 merged.)
 
 ## Decided on 24 Nov (3B)
-- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) is ready to merge; its handoff conflict is resolved. It is still open.
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) was later closed and folded into this handoff (see "Phase 2 live").
 - **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
 
 ## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
@@ -638,7 +638,7 @@
 - **Not done (3C-i):** Rename from the row menu stays "Soon".
 - **3C-i approved by Ikram (24 Nov)** after his staging test on the PR #24 preview.
 - **Migration 0013 on prod** (24 Nov, on Ikram's go-ahead): only 0013 was pending; on prod, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
-- **Left for 3C-ii:**
+- **Left for 3C-ii** (both done in 3C-ii, see below):
   - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
   - `taxonomyDiff` must compare `src`, category order and tag order.
 
@@ -656,8 +656,9 @@
   - a kept tag keeps its models (`dual sweep violation` stays SLQ and SMC 2.0, Q55), its setup's model and its pick group;
   - no new tag joins a pick group, and a pick-group tag (`pro trend`, `counter trend`, `pd swept`) can't be removed;
   - a model or discretion that had a setup tag keeps one (playbook §8); a pick group exists only in Setups.
-  Names, descriptions, new tags (with their own scope) and other removals stay editable. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
+  Names, descriptions, new tags (with their own scope) and other removals stay editable. Model, Execution Window and Session stay fully read only (core `LOCKED_CATEGORIES`). Q110, Q103 and Q111 change nothing in the trading docs, so there is nothing to mirror. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
 - **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
+- **For the Phase 4 spec:** `checkTradeTags` on a stored taxonomy version (Q111); trade tags and reviews point at published versions only, by trigger (Q103).
 
 ## Done on 24 Nov (3C-ii so far, branch `phase-3c-ii-taxonomy`)
 - **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
@@ -672,7 +673,7 @@
 - **Not yet:** 0014 on prod (before the merge, on Ikram's go-ahead).
 
 ## Next actions, in order
-1. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check, the fuller `taxonomyDiff` and the Q103 `lineage_id` (migration 0014). Branch `phase-3c-ii-taxonomy`.
+1. **3C-ii finish:** Ikram's staging test on the PR #25 preview. Then **0014 on prod** on his separate go-ahead: run `strategies_rls.sql`, `accounts_rls.sql` and the allowlist checks there, and link the CLI back to staging. **0014 must reach prod before PR #25 reaches `main`**, because the real Tags pages call `save_taxonomy_draft`. Then merge PR #25.
 2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

@@ -104,7 +104,7 @@ Year heat map top; today's rules grouped Prepare / Trade / Reflect with check st
 Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
 - **Trading:** breakeven threshold. TradeZella uses $ or % from/to (Ikram's is $0 to $0, so a −$3 trade counts as a loss). Chartemis uses **±0.1R**, in R, so it scales with each trade's risk.
 - **Rules & Fees:** two tabs. *Take profit / stop loss* default rules apply **only to newly imported trades**; Chartemis adds "re-apply to selected trades". *Commissions & fees*: a rule per account and instrument (or all symbols) with Commission and Fee amounts; Chartemis adds a **per-lot mode** because TradeZella's only mode is per execution.
-- **Content → Tags:** table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears.
+- **Content → Tags:** table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears. Chartemis replaces Add tag / Reset tags with **Edit tags**: a draft, then Publish with a diff and Copy for the docs (Q98), plus a **Versions** tab. Model, Execution Window and Session are read only, and so is the playbook's tag structure (Q110); a renamed tag keeps its identity across versions (Q103). Used counts read "—" until trades exist.
 - **Logs (Chartemis: Import history)**, **Notebook (templates)**, **Connections (V2: cTrader API)**.
 
 ### 2.12 Sign-in

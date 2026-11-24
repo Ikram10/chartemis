@@ -60,6 +60,10 @@ Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with
 - [x] **Lab (Checkpoint A):** `/lab/settings/tags/edit`, `/edit/publish`, `/edit/refused`, `/versions`, `/versions/2`, `/draft-open`. **Approved by Ikram (24 Nov)** on PR #25.
 - [x] **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>`, `/edit`; server actions; e2e.
 - [ ] Ikram's staging test on the PR #25 preview, then 0014 on prod before the merge.
+
+## For the Phase 4 spec
+- `checkTradeTags` checks a trade's tags against the taxonomy version it was tagged on, not the constant `TAXONOMY` (Q111).
+- Trade tags and reviews point at published versions only, by trigger (Q103).
 - [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
 - [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
 - [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging and prod (24 Nov), where the strategies, accounts and allowlist checks pass.
