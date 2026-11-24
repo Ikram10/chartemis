@@ -57,10 +57,24 @@ describe("isUnchanged", () => {
 });
 
 describe("strategyProblems on editor input", () => {
+  it("a criterion must be one line (Q107)", () => {
+    const v1 = defaultStrategyContent("slq");
+    expect(strategyProblems({ ...v1, criteria: { ...v1.criteria, 4: "first\nsecond" } })).toEqual(["star 4 must be one line"]);
+  });
+
+  it("a fail adds only its own Mistakes tag (Q108, Q109)", () => {
+    const v1 = defaultStrategyContent("slq");
+    const draft: StrategyContent = { ...v1, automaticFails: v1.automaticFails.map((f) => (f.key === "wrong-trigger" ? { ...f, mistakeTag: "no dxy confirmation" } : f)) };
+    expect(strategyProblems(draft, defaultTaxonomyContent())).toEqual(['automatic fail wrong-trigger adds only its own Mistakes tag, "wrong trigger"']);
+  });
+
   it("refuses a Mistakes tag scoped to other models (Q55)", () => {
     const smc = defaultStrategyContent("smc");
     const draft: StrategyContent = { ...smc, automaticFails: smc.automaticFails.map((f) => (f.key === "wrong-trigger" ? { ...f, mistakeTag: "dual sweep violation" } : f)) };
-    expect(strategyProblems(draft, defaultTaxonomyContent())).toEqual(['the Mistakes tag "dual sweep violation" is not used on Traditional SMC']);
+    expect(strategyProblems(draft, defaultTaxonomyContent())).toEqual([
+      'the Mistakes tag "dual sweep violation" is not used on Traditional SMC',
+      'automatic fail wrong-trigger adds only its own Mistakes tag, "wrong trigger"',
+    ]);
     expect(strategyProblems(defaultStrategyContent("slq"), defaultTaxonomyContent())).toEqual([]);
     // SMC 2.0 may add it.
     expect(strategyProblems(defaultStrategyContent("smc 2.0"), defaultTaxonomyContent())).toEqual([]);

@@ -8,7 +8,7 @@
  *   trades, because tags are shared (Q69).
  */
 
-import { automaticFailsFor, MODEL_LABELS, RUBRIC_CRITERIA, RUBRIC_STARS, type AutomaticFailId, type StarNumber } from "../config/rubric";
+import { AUTOMATIC_FAILS, automaticFailsFor, MODEL_LABELS, RUBRIC_CRITERIA, RUBRIC_STARS, type AutomaticFailId, type StarNumber } from "../config/rubric";
 import type { ModelId } from "../config/rules";
 import { TAXONOMY, type TagCategory, type TagScope } from "../config/taxonomy";
 
@@ -68,8 +68,8 @@ export const modelLabel = (model: ModelId): string => MODEL_LABELS[model];
 /**
  * Problems that stop a model version from being published, mirroring the checks in
  * `publish_draft` (migration 0012, `strategy_version_problem`) and the table constraints:
- * - five non-blank criteria;
- * - fails not listed twice, with a label and a Mistakes tag;
+ * - five non-blank criteria, each on one line (Q107: audit_rubric §1 is a table);
+ * - fails not listed twice, with a label, each adding only its own Mistakes tag (Q108, Q109);
  * - dual sweep is not a fail on Traditional SMC (audit_rubric §1);
  * - with `taxonomy`, each fail's Mistakes tag is in its Mistakes category (Q18) and in scope for the model (Q55);
  * - checklist groups and rules with titles, unique within their level.
@@ -77,6 +77,7 @@ export const modelLabel = (model: ModelId): string => MODEL_LABELS[model];
 export function strategyProblems(content: StrategyContent, taxonomy?: TaxonomyContent): string[] {
   const problems: string[] = [];
   for (const star of STARS) if (!content.criteria[star]?.trim()) problems.push(`star ${star} has no criterion`);
+  for (const star of STARS) if (/[\r\n]/.test(content.criteria[star] ?? "")) problems.push(`star ${star} must be one line`);
   if (content.model === "smc" && content.automaticFails.some((f) => f.key === "dual-sweep")) {
     problems.push("dual sweep is not an automatic fail on Traditional SMC");
   }
@@ -95,6 +96,8 @@ export function strategyProblems(content: StrategyContent, taxonomy?: TaxonomyCo
   for (const f of content.automaticFails) {
     if (!f.label.trim()) problems.push(`automatic fail ${f.key} has no label`);
     if (!f.mistakeTag.trim()) problems.push(`automatic fail ${f.key} has no Mistakes tag`);
+    const own = AUTOMATIC_FAILS.find((a) => a.id === f.key)?.mistakeTag;
+    if (f.mistakeTag.trim() && own !== undefined && f.mistakeTag !== own) problems.push(`automatic fail ${f.key} adds only its own Mistakes tag, "${own}"`);
   }
   const groups = content.checklist.map((g) => g.title.trim().toLowerCase());
   if (new Set(groups).size !== groups.length) problems.push("two checklist groups share a title");

@@ -127,7 +127,10 @@ describe("strategyProblems", () => {
     const dual = defaultStrategyContent("slq").automaticFails.find((f) => f.key === "dual-sweep")!;
     expect(strategyProblems({ ...smc, automaticFails: [...smc.automaticFails, dual] })).toEqual(["dual sweep is not an automatic fail on Traditional SMC"]);
     const renamed = { ...slq, automaticFails: slq.automaticFails.map((f) => (f.key === "wrong-trigger" ? { ...f, mistakeTag: "bad trigger" } : f)) };
-    expect(strategyProblems(renamed, defaultTaxonomyContent())).toEqual(['the Mistakes tag "bad trigger" is not in the taxonomy']);
+    expect(strategyProblems(renamed, defaultTaxonomyContent())).toEqual([
+      'the Mistakes tag "bad trigger" is not in the taxonomy',
+      'automatic fail wrong-trigger adds only its own Mistakes tag, "wrong trigger"',
+    ]);
     for (const model of MODEL_IDS) expect(strategyProblems(defaultStrategyContent(model), defaultTaxonomyContent())).toEqual([]);
   });
 });

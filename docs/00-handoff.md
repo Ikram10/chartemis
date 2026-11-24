@@ -583,12 +583,21 @@
   - 3C-ii: the taxonomy editor in Settings → Tags.
   Each starts with lab screens for approval.
 
+## Decided on 24 Nov (Q106–Q109, model editing)
+- **Q106:** a third publish refusal, beside Q100's two: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC).
+- **Q107:** a rubric criterion is **one line**, because audit_rubric §1 is a table. The editor turns a line break into a space; core and 0013 refuse one.
+- **Q108–Q109:** each automatic fail adds **only its own** Mistakes tag, as audit_rubric §1 pairs them:
+  - No DXY confirmation → `no dxy confirmation`;
+  - Dual sweep → `dual sweep violation`;
+  - Wrong trigger → `wrong trigger`.
+  The editor shows the tag as fixed text. Core and 0013 refuse any other.
+
 ## Done on 24 Nov (3C-i so far, branch `phase-3c-models-editing`)
 - **Core:**
   - `versionLabel` / `rubricVersionOf` (Q104) and `isUnchanged`;
   - `versionDiff` sees reorders and case-only renames, and uses plain labels (`OUTCOME_SCOPE_LABELS`, fail labels, never keys);
   - `diffForDocs` keeps a multi-line value inside its bullet;
-  - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q55, to confirm as Q106).
+  - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q106), another fail's tag (Q109) and a multi-line criterion (Q107).
 - **Migration 0013** (written, **not applied anywhere**):
   - `save_draft` saves a whole draft in one transaction and is the only write path for a version's rows (direct writes revoked);
   - new drafts have a blank `source` (Q104);
@@ -648,10 +657,6 @@
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
 | 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
-| 106 | Applied pending confirmation: publishing refuses an automatic fail whose Mistakes tag isn't used on the model (Q55: e.g. `dual sweep violation` on Traditional SMC). Record it beside Q100's two refusals? | Phase 3C |
-| 107 | May a rubric criterion span several lines? audit_rubric §1 is a table, so a line break can't be pasted into it as written. Refuse line breaks, or allow them (the docs export now fences them)? | Phase 3C |
-| 108 | May two automatic fails add the same Mistakes tag? The docs pair each fail with its own tag; the editor allows it today. | Phase 3C |
-| 109 | May a fail add any Mistakes tag in the model's scope (e.g. `market chased` for No DXY confirmation), or only its own (`no dxy confirmation`, `dual sweep violation`, `wrong trigger`)? | Phase 3C |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

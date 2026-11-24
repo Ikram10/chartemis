@@ -12,7 +12,6 @@ import {
   RUBRIC_STARS,
   RUBRIC_VERSION,
   strategyProblems,
-  tagsForModel,
   type AutomaticFailId,
   type ModelId,
   type OutcomeScope,
@@ -105,7 +104,7 @@ function toContent(model: ModelId, s: EditorState): StrategyContent {
   return {
     model,
     criteria: Object.fromEntries(RUBRIC_STARS.map(({ star }) => [star, s.criteria[star].trim()])) as Record<StarNumber, string>,
-    automaticFails: AUTOMATIC_FAILS.filter((f) => s.fails[f.id].on).map((f) => ({ key: f.id, label: s.fails[f.id].label.trim(), mistakeTag: s.fails[f.id].mistakeTag })),
+    automaticFails: AUTOMATIC_FAILS.filter((f) => s.fails[f.id].on).map((f) => ({ key: f.id, label: s.fails[f.id].label.trim(), mistakeTag: f.mistakeTag })),
     checklist: s.groups.map((g) => ({ title: g.title.trim(), rules: g.rules.map((r) => ({ title: r.title.trim(), scope: r.scope })) })),
   };
 }
@@ -235,11 +234,10 @@ function useLeaveGuard(dirty: boolean) {
  */
 export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy, publishOpen = false, actions }: ModelEditorProps) {
   const uid = useId();
-  const ids = useMemo<Ids & { failTag: (k: AutomaticFailId) => string }>(
+  const ids = useMemo<Ids>(
     () => ({
       star: (n) => `${uid}-star-${n}`,
       failLabel: (k) => `${uid}-fail-${k}-label`,
-      failTag: (k) => `${uid}-fail-${k}-tag`,
       group: (k) => `${uid}-group-${k}`,
       rule: (k) => `${uid}-rule-${k}`,
       move: (k, dir) => `${uid}-move-${k}-${dir}`,
@@ -269,8 +267,6 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   const problems = strategyProblems(content, taxonomy);
   const dirty = !isUnchanged(saved, content);
   const noChanges = isUnchanged(base.content, content);
-  // Q55: only the Mistakes tags this model's trades can carry (no dual sweep violation on Traditional SMC).
-  const mistakeTags = tagsForModel(taxonomy, model).find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
   useLeaveGuard(dirty);
 
   const update = (fn: (s: EditorState) => EditorState, say = "") => {
@@ -464,7 +460,11 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                 id={ids.star(star)}
                 value={state.criteria[star]}
                 maxLength={CRITERION_MAX}
-                onChange={(e) => update((s) => ({ ...s, criteria: { ...s.criteria, [star]: e.target.value } }))}
+                // One line (Q107): a line break becomes a space, and Enter adds none.
+                onChange={(e) => update((s) => ({ ...s, criteria: { ...s.criteria, [star]: e.target.value.replace(/[\r\n]+/g, " ") } }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
                 className="min-h-24"
                 rows={3}
               />
@@ -493,14 +493,13 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
       <Card
         id="editor-fails"
         title="Automatic fails"
-        description={`A separate flag on the review, never a star. Any automatic fail makes the verdict “${RATING_SCALE["rule-break"]}”, whatever the stars, and adds its Mistakes tag; that consequence is fixed for every version. Mistakes tags come from your current tags.`}
+        description={`A separate flag on the review, never a star. Any automatic fail makes the verdict “${RATING_SCALE["rule-break"]}”, whatever the stars, and adds its own Mistakes tag; that consequence is fixed for every version.`}
       >
         <ul className="flex flex-col">
           {AUTOMATIC_FAILS.map((f) => {
             const st = state.fails[f.id];
             const applies = f.appliesTo.includes(model);
             const switchId = `${uid}-fail-${f.id}-on`;
-            const tagOptions = (mistakeTags.includes(st.mistakeTag) ? mistakeTags : [st.mistakeTag, ...mistakeTags]).map((t) => ({ value: t, label: t }));
             const shownName = st.label.trim() || f.label;
             return (
               <li key={f.id} className="flex flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-0">
@@ -533,15 +532,13 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                         className="h-9"
                       />
                     </Field>
-                    <Field id={ids.failTag(f.id)} label="Adds the Mistakes tag" required>
-                      <Pick
-                        id={ids.failTag(f.id)}
-                        label={`Mistakes tag for ${f.label}`}
-                        value={st.mistakeTag}
-                        options={tagOptions}
-                        onChange={(mistakeTag) => update((s) => ({ ...s, fails: { ...s.fails, [f.id]: { ...s.fails[f.id], mistakeTag } } }))}
-                      />
-                    </Field>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="type-label text-muted-foreground">Adds the Mistakes tag</span>
+                      <span className="type-body inline-flex h-9 items-center gap-1.5 text-muted-foreground">
+                        <Lock aria-hidden strokeWidth={1.5} className="size-3.5" />
+                        {f.mistakeTag}
+                      </span>
+                    </div>
                   </div>
                 ) : null}
               </li>

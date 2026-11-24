@@ -230,9 +230,21 @@ test("a blank rule title blocks saving, and the problem links to its field", asy
   await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toBeFocused();
 });
 
-test("Traditional SMC fails can't pick a Mistakes tag scoped to other models (Q55)", async ({ page }) => {
+test("each fail adds only its own Mistakes tag, shown as fixed text (Q108, Q109)", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
-  await page.getByRole("combobox", { name: "Mistakes tag for Trigger doesn't match the logged model" }).click();
-  await expect(page.getByRole("option", { name: "wrong trigger" })).toBeVisible();
-  await expect(page.getByRole("option", { name: "dual sweep violation" })).toHaveCount(0);
+  const fails = page.getByRole("region", { name: "Automatic fails" });
+  await expect(fails.getByRole("combobox")).toHaveCount(0);
+  await expect(fails).toContainText("wrong trigger");
+  await expect(fails).toContainText("no dxy confirmation");
+  await expect(fails).not.toContainText("dual sweep violation");
+});
+
+test("a criterion stays on one line (Q107)", async ({ page }) => {
+  await open(page, "/lab/strategies/traditional-smc/edit");
+  const star = page.getByRole("textbox", { name: "Star IV — Execution & Risk" });
+  await star.fill("first");
+  await star.press("End");
+  await star.press("Enter");
+  await star.pressSequentially(" second");
+  await expect(star).toHaveValue("first second");
 });
