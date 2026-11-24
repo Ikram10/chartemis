@@ -129,6 +129,8 @@ describe("fixture month totals (fixtures.md)", () => {
     for (const trade of FIXTURE_TRADES.filter((t) => t.reviewed)) {
       if (trade.stars! <= 3) expect(trade.ruleBreak, trade.day).toBe(true);
       if (trade.ruleBreak && trade.stars! > 3) expect(trade.autoFail, trade.day).not.toBeNull();
+      // Q18: an automatic fail is always a rule break, whatever the stars.
+      if (trade.autoFail) expect(trade.ruleBreak, trade.day).toBe(true);
     }
   });
 

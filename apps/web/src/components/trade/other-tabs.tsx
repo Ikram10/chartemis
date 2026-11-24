@@ -4,7 +4,7 @@ import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { AUTOMATIC_FAILS } from "@chartemis/core";
 import Link from "next/link";
 import { Crosshair, ImageUp } from "lucide-react";
-import { AutoFailFlag, RuleBreakBadge } from "@/components/flags";
+import { AutoFailFlag } from "@/components/flags";
 import { StarRating } from "@/components/star-rating";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -45,7 +45,6 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
             <Button variant="outline">Start review</Button>
           </div>
         )}
-        {trade.ruleBreak ? <RuleBreakBadge className="self-start" /> : null}
       </section>
 
       <section aria-labelledby="trade-autofails" className="card-surface flex flex-col gap-3 p-5">
