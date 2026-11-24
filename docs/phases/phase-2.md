@@ -22,18 +22,25 @@ Approved by Ikram on 23 Nov 2026. Goal: accounts are real, saved in Supabase and
 | Q13 | The money view mode shows the account's currency. A mixed-currency selection never adds money together and says so. |
 | Q14 | Default account types are added per user by an idempotent step on first use, not by a trigger on `auth.users`. Phase 3 seeds follow the same pattern. |
 | Tables | The table stays `accounts`. Personal risk rules are not stored per account: they stay read-only in core `RULES`. Accounts are archived, never deleted. |
+| Q89 | An archived account can only be renamed or restored. |
+| Q90 | An account's currency is set once, when it is added. |
+| Q91 | Real accounts have an optional Rules source field. |
+| Q92 | The Dashboard slogan stays hidden until the real Dashboard has data (Q20). |
+| Form | On a new account, Base balance follows Initial until edited; a saved account's base never moves by itself. Reset zones are a fixed list of 12 exact names. |
 | Q81 (open) | Fees, resets and payouts are recorded but do not change balances or limits yet. |
 
 ## 2A — Data and limit maths (branch `phase-2a-accounts-data`)
-- **Migrations `0004_accounts.sql`, `0005_accounts_hardening.sql`, `0006_reset_zone_names.sql` and `0007_money_not_nan.sql`:** `account_types`, `accounts`, `account_rules`, `prop_transactions`; RLS and column-level grants; composite foreign keys so a row can't point at another user's account; data checks; `seed_account_types()`.
+- **Migrations `0004_accounts.sql`, `0005_accounts_hardening.sql`, `0006_reset_zone_names.sql`, `0007_money_not_nan.sql`, plus `0008_save_account.sql` and `0009_account_guards.sql` from 2B:** `account_types`, `accounts`, `account_rules`, `prop_transactions`; RLS and column-level grants; composite foreign keys so a row can't point at another user's account; data checks; `seed_account_types()`.
 - **Core `packages/core/src/accounts/`:** `limitAmount`, `dailyLossFloor`, `maxLossFloor`, `profitTargetBalance`, `floorStatus`, `isValidTimeZone`, `tradingDay`, `drawdownRiskState`. An equity-based floor returns `needs-equity` when equity is unknown, never a guess. A floor is never negative, and a fixed loss limit above the base returns `limit-above-base` instead of throwing.
 - **Checks:** Vitest boundaries, `rules-auditor`, `supabase/tests/accounts_rls.sql` on staging.
 
 ## 2B — Real app shell and Accounts settings (branch `phase-2b-accounts-settings`)
 - The signed-in app moves onto `components/shell/`. `/` becomes the empty Dashboard. Screens not built yet show as disabled "Soon".
 - Real `/settings/accounts`, `/add`, `/[account]` and `/settings/trading`, reusing `components/settings/accounts.tsx` with data passed in, so `/lab` keeps working on fixtures.
-- Server actions validate, check the user, then save. A fixed **loss** limit above the base balance is a form error, re-checked whenever the base changes; a profit target may exceed it. Reset zones are picked from a fixed list of exact names (Intl ignores case, the database does not), and a refused zone shows as a field error. Writes use narrow `Pick` types for the granted columns, since the generated types also list `id`, `user_id` and `created_at`. Saving rules uses insert then update, because `account_id` has no update grant, so a PostgREST upsert would be refused. Custom account types. Archive and restore with a confirm step.
-- Form additions: basis, base balance (replaces "Percent of"), reset zone, firm news flag.
+- Server actions check the user first, then rebuild and validate the input. Accounts save through `save_account` and breakeven thresholds through `save_breakevens`, each one transaction running as the caller. A fixed **loss** limit above the base balance is a form error; a profit target may exceed it. Reset zones are picked from a fixed list of exact names (Intl ignores case, the database does not), and a refused zone shows as a field error.
+- Custom account types, with rename. Archive and restore with a confirm step. An archived account opens as rename-or-restore (Q89).
+- Form additions: basis, base balance (replaces "Percent of"), reset zone, Rules source, firm news flag. The flag is stored now; its warning arrives with the news screens.
+- Lab pages receive no server actions, so `/lab` can never write to the database.
 
 ## 2C — Selector, money, prop transactions, challenge widget (branch `phase-2c-accounts-selector`)
 - Account selector in the page header: single, several or all. Stored in a cookie and checked on the server against the user's own accounts. Archived accounts are hidden unless selected.
@@ -47,4 +54,4 @@ Approved by Ikram on 23 Nov 2026. Goal: accounts are real, saved in Supabase and
 3. On the staging preview: one account of each seeded type plus a custom type; switching changes the figures; the choice survives a reload; a second user sees nothing.
 4. Hand check: $102,000 at midnight on 100k gives a $97,000 floor; base 125k gives a $6,250 daily limit.
 
-Migrations 0004–0007 go to staging with 2A. Prod gets them only on Ikram's separate go-ahead.
+Migrations 0004–0010 are on staging. Prod gets them only on Ikram's separate go-ahead, and **they must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
