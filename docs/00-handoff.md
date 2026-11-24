@@ -521,10 +521,10 @@
   - The security advisor shows the same list as staging, nothing new.
   - Prod has 1 user and no models yet; they are seeded on first visit in 3B.
   - The CLI is linked back to staging.
-- **Next:** merge PR #22, then 3B (real Models pages).
+- **Next:** merge PR #22, then 3B (real Models pages). (Done: PR #22 and #23 merged.)
 
 ## Decided on 24 Nov (3B)
-- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 is ready to merge; its handoff conflict is resolved.
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) is ready to merge; its handoff conflict is resolved. It is still open.
 - **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
 
 ## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
@@ -564,15 +564,82 @@
   - the sidebar's Models item stays `aria-current="page"` on a model's tabs;
   - version 1's date reads "Published" though it was set up on first visit;
   - the Q99 checklist has no placeholder card (it comes with 3C editing);
-  - the DXY check and A+ note come from core, not the saved version (3C should version them or mark them not editable).
+  - the DXY check and A+ note come from core, not the saved version (resolved in the 3C plan: read only from core, labelled not editable, not versioned).
 
 - **3B approved by Ikram (24 Nov)** on the PR #23 preview.
+- **PR #23 merged** into `main` (24 Nov, merge commit `1d467ba`, CI green).
+
+## Decided on 24 Nov (3C plan, Q100, Q104, Q105)
+- **Q104:** an edited version names what it came from: "Version 2 · edited from version 1 (rubric v3.5)"; version 3 reads "edited from version 2". Migration 0013 makes `start_draft` and `start_taxonomy_draft` leave `source` blank, so only the seeded version 1 names a doc version.
+- **Q105:** Q18 (an automatic fail is a rule break) is a **fixed rule** in core `reviewVerdict`, not part of the versioned rubric. It applies to every version, version 1 included, and the editor can't switch it off.
+- **Q100:** both publish refusals stay: no dual sweep on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the latest published taxonomy.
+- **DXY and A+:** the DXY direction check and the A+ modifier note stay read only from core, labelled "From audit_rubric v3.5 · not editable". They are not versioned.
+- **Also:**
+  - publishing a draft with no changes is refused by the app;
+  - the three automatic fails are the only ones possible (0012's key check), so the editor switches them on or off and edits their label and Mistakes tag;
+  - a whole draft saves in one call (`save_draft`, 0013).
+- **3C ships as two stacked PRs:**
+  - 3C-i: model editing, publish, Versions with diffs, and 0013;
+  - 3C-ii: the taxonomy editor in Settings → Tags.
+  Each starts with lab screens for approval.
+
+## Decided on 24 Nov (Q106–Q109, model editing)
+- **Q106:** a third publish refusal, beside Q100's two: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC).
+- **Q107:** a rubric criterion is **one line**, because audit_rubric §1 is a table. The editor turns a line break into a space; core and 0013 refuse one.
+- **Q108–Q109:** each automatic fail adds **only its own** Mistakes tag, as audit_rubric §1 pairs them:
+  - No DXY confirmation → `no dxy confirmation`;
+  - Dual sweep → `dual sweep violation`;
+  - Wrong trigger → `wrong trigger`.
+  The editor shows the tag as fixed text. Core and 0013 refuse any other.
+
+## Done on 24 Nov (3C-i so far, branch `phase-3c-models-editing`)
+- **Core:**
+  - `versionLabel` / `rubricVersionOf` (Q104) and `isUnchanged`;
+  - `versionDiff` sees reorders and case-only renames, and uses plain labels (`OUTCOME_SCOPE_LABELS`, fail labels, never keys);
+  - `diffForDocs` keeps a multi-line value inside its bullet;
+  - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q106), another fail's tag (Q109) and a multi-line criterion (Q107).
+- **Migration 0013** (on **staging** since 24 Nov, Ikram's go-ahead; on **prod** since 24 Nov, see below; on staging, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated):
+  - `save_draft` saves a whole draft in one transaction and is the only write path for a version's rows (direct writes revoked);
+  - new drafts have a blank `source` (Q104);
+  - publish refuses an out-of-scope Mistakes tag (Q55);
+  - `strategies_rls.sql` covers all three.
+  db-security-auditor: no blocker, findings fixed, re-check clean.
+- **Lab (Checkpoint A, for Ikram):**
+  - `/lab/strategies/slq/edit`: a sample draft, labelled as such;
+  - `/edit/publish`: the dialog with the diff (changed words marked), Copy for the docs and a change note;
+  - `/lab/strategies/traditional-smc/edit`: unchanged, so Publish is off; dual sweep not available;
+  - `/lab/strategies/slq/versions/1` and `/2` (sample, not published): read only, with content and diff.
+  The lab's version 1 stays current, so the approved screens and the fixture reviews don't change.
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed:
+  - focus and keys after load;
+  - problems that name their place and link to it;
+  - Undo, confirm before removing a group, Back guarded;
+  - a draft can be saved with a blank criterion; Ctrl+S;
+  - scoped Mistakes tags.
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #24 preview.
+- **Real pages (3C-i):**
+  - `/models/<model>/edit`: the editor on the real shell. A visit writes nothing, and the first Save starts the draft.
+  - Server actions `saveDraft`, `publishDraft` and `discardDraft` (`lib/models/actions.ts`). Each:
+    - checks the user;
+    - rebuilds the input (`parseStrategyContent`, `parseNote`);
+    - refuses a stale tab: the version the editor opened on must still be the latest, and the open draft must come from it;
+    - maps our own 0012/0013 refusals to plain words.
+  - Publish refuses an empty diff and the core problems, then calls `publish_draft` and opens `/models/<model>/version/<n>` with a "published" notice. Discard returns to the Rules tab.
+  - Version pages: `/models/<model>/version/<n>`, read only, with the version's content, its diff and Copy for the docs. The Versions tab links each row there.
+  - The Rules and Versions tabs say "Continue draft" while a draft is open.
+  - The tab routes moved into a `(tabs)` route group, so the edit and version pages sit outside the header-and-tabs layout.
+  - server-code-reviewer: no high findings; medium and low fixed. A double publish from two tabs in the same instant can still share the one draft row (single user; accepted).
+- **Not done (3C-i):** Rename from the row menu stays "Soon".
+- **3C-i approved by Ikram (24 Nov)** after his staging test on the PR #24 preview.
+- **Migration 0013 on prod** (24 Nov, on Ikram's go-ahead): only 0013 was pending; on prod, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
+- **Left for 3C-ii:**
+  - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
+  - `taxonomyDiff` must compare `src`, category order and tag order.
 
 ## Next actions, in order
-1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
-3. **Loading (to decide):** frame first, shaped skeletons, per-route loading states, fewer round trips; optimistic saves and a delayed loader are optional.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Merge PR #24** on Ikram's go-ahead (3C-i approved, 0013 on prod). PR #20 (docs) is still open.
+2. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -599,11 +666,8 @@
 | 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
-| 100 | Applied pending confirmation: dual sweep can't be added as an automatic fail on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the current taxonomy. Keep both rules, or allow either one through an edit? | Phase 3C |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
 | 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
-| 104 | An edited model (3C) now shows just "Version N" in its header; only the seeded version 1 says "rubric v3.5". Should an edit say more, such as "edited from v3.5"? `start_draft` still copies version 1's source line into the draft (0012), and 3C may want it blank. | Phase 3C |
-| 105 | Is Q18 (an automatic fail is a rule break) part of the versioned rubric? The 16 Nov review was graded on version 1 (rubric v3.4, no stated consequence) and now shows the Q18 verdict. Its fixture already said "Rule break: yes", so nothing visible changed. | Phase 4 |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

@@ -212,6 +212,8 @@ export function labModelView(slug: ModelSlug): ModelDetailView {
         published: v.publishedAt,
         cells: [v.rubricVersion, v.taxonomyVersion, v.rulesVersion],
         reviews: reviewsOn(v.id),
+        // Only SLQ has version pages in the lab (Phase 3C sample).
+        ...(slug === "slq" ? { href: `/lab/strategies/slq/versions/${v.version}` } : {}),
       })),
     },
     trades: rowsOf(slug),

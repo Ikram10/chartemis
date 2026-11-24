@@ -600,6 +600,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      auto_fail_mistake_tag: { Args: { p_key: string }; Returns: string }
       copy_taxonomy_rows: {
         Args: { p_from: string; p_to: string; p_user: string }
         Returns: undefined
@@ -610,6 +611,10 @@ export type Database = {
         Returns: undefined
       }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      jsonb_object_within: {
+        Args: { p: Json; p_keys: string[] }
+        Returns: boolean
+      }
       jsonb_text_array: { Args: { p: Json }; Returns: string[] }
       normalise_email: { Args: { email: string }; Returns: string }
       publish_draft: {
@@ -625,6 +630,10 @@ export type Database = {
         Returns: string
       }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
+      save_draft: {
+        Args: { p_content: Json; p_version: string }
+        Returns: undefined
+      }
       seed_account_types: { Args: never; Returns: undefined }
       seed_strategies: { Args: { p_payload: Json }; Returns: undefined }
       start_draft: { Args: { p_strategy: string }; Returns: string }

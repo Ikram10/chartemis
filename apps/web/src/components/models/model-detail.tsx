@@ -1,6 +1,6 @@
 "use client";
 
-import { A_PLUS_MODIFIER, A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK } from "@chartemis/core";
+import { A_PLUS_MODIFIER, A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK, RATING_SCALE } from "@chartemis/core";
 import { ChevronRight, FileUp, Pencil } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -281,18 +281,20 @@ function Rules({ view }: { view: ModelDetailView }) {
         title="Rubric"
         action={
           view.app ? (
-            <Button variant="outline" disabled>
-              <Pencil aria-hidden strokeWidth={1.5} />
-              Edit rubric
-              <Soon />
-            </Button>
+            <span className="flex items-center gap-3">
+              <span className="type-label text-muted-foreground">{view.draft ? `Draft started ${dateLabel(view.draft.started)} · not used for grading` : "Edits are a draft until you publish"}</span>
+              <Link href={`${view.basePath}/${view.slug}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
+                <Pencil aria-hidden strokeWidth={1.5} />
+                {view.draft ? "Continue draft" : "Edit model"}
+              </Link>
+            </span>
           ) : (
             <span className="flex items-center gap-3">
-              <span className="type-label text-muted-foreground">Editing creates a new version · coming soon</span>
-              <Button variant="outline" disabled>
+              <span className="type-label text-muted-foreground">Edits are a draft until you publish</span>
+              <Link href={`${view.basePath}/${view.slug}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
                 <Pencil aria-hidden strokeWidth={1.5} />
-                Edit rubric
-              </Button>
+                Edit model
+              </Link>
             </span>
           )
         }
@@ -376,7 +378,7 @@ function Rules({ view }: { view: ModelDetailView }) {
           {view.app ? (
             <>
               {" "}
-              Any automatic fail makes the verdict &ldquo;rule break, review required&rdquo;, whatever the stars, and adds its Mistakes tag (audit rubric §1).
+              Any automatic fail makes the verdict &ldquo;{RATING_SCALE["rule-break"]}&rdquo;, whatever the stars, and adds its Mistakes tag (audit rubric §1).
             </>
           ) : null}
         </p>
@@ -440,7 +442,15 @@ function Versions({ view }: { view: ModelDetailView }) {
   const { headers, rows } = view.versions;
   return (
     <Card id="model-versions" title="Versions">
-      <p className="type-body text-muted-foreground">Editing creates a new version; reviews keep the version they were graded on.</p>
+      <p className="type-body text-muted-foreground">Publishing a draft creates a new version; reviews keep the version they were graded on.</p>
+      {view.draft ? (
+        <p className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-raised px-3 py-2">
+          <span>Draft started {dateLabel(view.draft.started)}: not published, not used for grading.</span>
+          <Link href={`${view.basePath}/${view.slug}/edit` as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Continue draft
+          </Link>
+        </p>
+      ) : null}
       <Table>
         <caption className="sr-only">Model versions</caption>
         <TableHeader>
@@ -457,7 +467,14 @@ function Versions({ view }: { view: ModelDetailView }) {
           {rows.map((v) => (
             <TableRow key={v.id}>
               <TableCell className="font-medium">
-                Version {v.number} {v.current ? <span className="type-label ml-1 text-muted-foreground">current</span> : null}
+                {v.href ? (
+                  <Link href={v.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
+                    Version {v.number}
+                  </Link>
+                ) : (
+                  <>Version {v.number}</>
+                )}{" "}
+                {v.current ? <span className="type-label ml-1 text-muted-foreground">current</span> : null}
               </TableCell>
               <TableCell>{dateLabel(v.published)}</TableCell>
               {v.cells.map((c, i) => (

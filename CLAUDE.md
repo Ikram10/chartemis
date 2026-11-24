@@ -42,6 +42,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - Plan mode first for anything bigger than one file; show the plan before editing.
 - One phase per branch (`phase-1-foundation` …); small commits; open a PR with the phase checklist.
 - After UI work: run `pnpm screens`, then the `ui-reviewer` subagent, and fix what it finds before asking Ikram to look.
+- After any screen or flow change, and before each phase PR: run the `ux-reviewer` subagent after `ui-reviewer`, and fix what it finds.
 - After rule or stats work: run tests, then the `rules-auditor` subagent.
 - After a migration or RLS change: run the `supabase/tests` checks on staging, then the `db-security-auditor` subagent, before asking Ikram to apply anything to prod.
 - After server actions, auth, cookies or data fetching: run the `server-code-reviewer` subagent.

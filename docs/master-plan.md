@@ -1,6 +1,6 @@
 # Chartemis — Master Plan v3
 
-**"Quantify the hunt."** · Updated 14 Nov 2026 · Owner: Ikram
+**"Quantify the hunt."** · Updated 24 Nov 2026 · Owner: Ikram
 **Supersedes** Master Plan v2 (13 Nov). Where anything conflicts, this file wins; for UI, `docs/design/design-direction.md` wins.
 **Rules source of truth:** `docs/trading/playbook.md`, `audit_rubric.md`, `risk_management.md`. They seed the three models (SLQ, Traditional SMC, SMC 2.0; there is no Core Playbook, Ikram 21 Nov 2026); nothing in code invents a trading rule.
 
@@ -74,7 +74,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | accounts | Account profiles | name, type, firm, stage, currency, initial_balance, base_balance, start_date, status, breakeven_r, enforce_news_lockout (a firm warning only) |
 | account_rules | A firm's limits and targets (the user's own risk rules stay read-only in core `RULES`) | daily_loss {pct or amount of base_balance, basis, reset time and zone}, max_loss {pct or amount, static/trailing, trailing base}, profit, weekly and monthly targets, min_trading_days, payout_dates, source |
 | prop_transactions | Fees, resets, payouts | account_id, kind, amount, date |
-| strategies / strategy_versions | One per model (UI label "Models"), versioned: draft, then published and locked | model, name, colour · number, status, published_at, change_note |
+| strategies / strategy_versions | One per model (UI label "Models"), versioned: draft, then published and locked | model, name, colour · number, status, published_at, change_note, source (blank on edited versions, Q104) |
 | rule_groups / rules | The model's own checklist (Q99), per model version | group title · rule title, outcome_scope (always/winner/loser/breakeven) |
 | rubric_criteria | Star criteria per model version | version_id, star 1–5, criterion |
 | auto_fail_rules | The automatic fails that apply, per model version | key, label, mistake_tag (Q18) |

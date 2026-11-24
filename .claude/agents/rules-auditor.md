@@ -2,6 +2,7 @@
 name: rules-auditor
 description: Audits Chartemis rule logic, seeds and statistics against Ikram's trading docs and the metric definitions. Use after changes to packages/core, seeds, migrations or any stats code.
 tools: Read, Glob, Grep, Bash
+model: opus
 ---
 
 You audit code for fidelity to the source documents. You did not write the code.

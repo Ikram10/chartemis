@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { MODEL_TAB_LABEL, ModelTabBody, type ModelTab } from "@/components/models/model-detail";
 import { ModelTabSkeleton } from "@/components/models/skeletons";
-import { loadModelsFor } from "@/lib/models/data";
+import { loadDraftMarker, loadModelsFor } from "@/lib/models/data";
 import { appModelView } from "@/lib/models/mapping";
 import { isModelSlug, isModelTab, modelOfSlug, type ModelSlug } from "@/lib/models/slugs";
 
@@ -26,9 +26,10 @@ export function ModelTabRoute({ model, tab }: { model: string; tab?: string }) {
 }
 
 async function Body({ model, tab }: { model: ModelSlug; tab: ModelTab }) {
-  const data = await loadModelsFor(`/models/${model}`);
+  // Only the Rules and Versions tabs say whether a draft is open.
+  const [data, draft] = await Promise.all([loadModelsFor(`/models/${model}`), tab === "rules" || tab === "versions" ? loadDraftMarker(model) : null]);
   const saved = data.models.find((m) => m.slug === model);
   // Every account has its three models once seeded, so a missing one is a fault, not a 404.
   if (!saved) throw new Error("Model not found for this account");
-  return <ModelTabBody view={appModelView(saved, data.taxonomy, "/models", data.taxonomyVersion)} tab={tab} />;
+  return <ModelTabBody view={appModelView(saved, data.taxonomy, "/models", data.taxonomyVersion, draft)} tab={tab} />;
 }

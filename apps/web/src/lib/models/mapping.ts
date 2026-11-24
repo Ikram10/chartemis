@@ -10,9 +10,11 @@ import {
   OUTCOME_SCOPES,
   RULES,
   RUBRIC_STARS,
+  rubricVersionOf,
   seedPayload,
   tagsForModel,
   TZ_UK,
+  versionLabel,
   wallTime,
   type AutomaticFailId,
   type ModelId,
@@ -31,7 +33,7 @@ import { slugOfModelId, type ModelSlug } from "./slugs";
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 export type StrategyRow = Pick<Row<"strategies">, "id" | "model" | "name" | "sort">;
-export type VersionRow = Pick<Row<"strategy_versions">, "id" | "strategy_id" | "number" | "published_at" | "change_note" | "source">;
+export type VersionRow = Pick<Row<"strategy_versions">, "id" | "strategy_id" | "number" | "published_at" | "change_note" | "source" | "based_on_id">;
 export type CriterionRow = Pick<Row<"rubric_criteria">, "version_id" | "star" | "criterion">;
 export type FailRow = Pick<Row<"auto_fail_rules">, "version_id" | "key" | "label" | "mistake_tag" | "sort">;
 export type GroupRow = Pick<Row<"rule_groups">, "id" | "version_id" | "title" | "sort">;
@@ -62,6 +64,8 @@ export interface SavedVersion {
   readonly published: string;
   readonly changeNote: string;
   readonly source: string;
+  /** The published version its draft was copied from; absent for the seeded version 1. */
+  readonly basedOn?: { readonly number: number; readonly source: string };
 }
 
 export interface SavedModel {
@@ -158,10 +162,19 @@ export function taxonomyContent(versionId: string, rows: Pick<ModelRows, "catego
   return { categories };
 }
 
-function savedVersion(v: VersionRow): SavedVersion {
+function savedVersion(v: VersionRow, published: readonly VersionRow[]): SavedVersion {
   // Only published versions are read, and publishing sets both.
   if (v.number === null || v.published_at === null) throw new Error(`Version ${v.id} is not published`);
-  return { id: v.id, number: v.number, published: ukDate(v.published_at), changeNote: v.change_note, source: v.source };
+  // A draft is only ever copied from a published version, so its parent is among the rows read.
+  const parent = v.based_on_id ? published.find((p) => p.id === v.based_on_id) : undefined;
+  return {
+    id: v.id,
+    number: v.number,
+    published: ukDate(v.published_at),
+    changeNote: v.change_note,
+    source: v.source,
+    ...(parent?.number ? { basedOn: { number: parent.number, source: parent.source } } : {}),
+  };
 }
 
 /** All of a user's models and the latest taxonomy, in display order. Null when nothing is seeded yet. */
@@ -173,7 +186,7 @@ export function savedModels(rows: ModelRows): SavedModels | null {
     const versions = rows.versions
       .filter((v) => v.strategy_id === s.id)
       .sort((a, b) => (b.number ?? 0) - (a.number ?? 0))
-      .map(savedVersion);
+      .map((v) => savedVersion(v, rows.versions));
     const current = versions[0];
     if (!current) throw new Error(`Model ${s.id} has no published version`);
     return { id: s.id, slug: slugOfModelId(model), model, name: s.name, current, content: strategyContent(model, current.id, rows), versions };
@@ -185,22 +198,25 @@ export function savedModels(rows: ModelRows): SavedModels | null {
   };
 }
 
-const rubricOf = (source: string) => /\bv\d+(\.\d+)*\b/.exec(source)?.[0];
 /** A doc reference in plain words: "audit_rubric.md v3.5 §1" reads "audit rubric v3.5 §1". */
 const plainSource = (source: string) => source.replace(".md", "").replace(/_/g, " ");
 const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** A saved model's detail page before any trade: the real content, every figure "—" (Phase 3B). */
-export function appModelView(saved: SavedModel, taxonomy: TaxonomyContent, basePath = "/models", taxonomyVersion?: SavedModels["taxonomyVersion"]): ModelDetailView {
+export function appModelView(
+  saved: SavedModel,
+  taxonomy: TaxonomyContent,
+  basePath = "/models",
+  taxonomyVersion?: SavedModels["taxonomyVersion"],
+  draft: { readonly started: string } | null = null,
+): ModelDetailView {
   const tags = tagsForModel(taxonomy, saved.model);
-  // Only the seeded version 1 is the doc's rubric as written. A later version is an edit, even though
-  // its draft copied version 1's source, so it names no rubric version (rules audit, 24 Nov 2026).
-  const rubric = saved.current.number === 1 ? rubricOf(saved.current.source) : undefined;
   return {
     slug: saved.slug,
     model: saved.model,
     name: saved.name,
-    versionLabel: `Version ${saved.current.number}${rubric ? ` · rubric ${rubric}` : ""}`,
+    // Only the seeded version 1 names a rubric version; an edit says what it came from (Q104).
+    versionLabel: versionLabel(saved.current),
     stats: null,
     facts: {
       minR: { value: RULES.minR.value[saved.model], src: RULES.minR.src },
@@ -219,11 +235,13 @@ export function appModelView(saved: SavedModel, taxonomy: TaxonomyContent, baseP
         current: v.id === saved.current.id,
         published: v.published,
         // Only the seeded version 1 is the doc's rubric as written; an edit names none.
-        cells: [(v.number === 1 && rubricOf(v.source)) || "—", v.changeNote || (v.number === 1 && v.source ? `Seeded from ${plainSource(v.source)}` : "—")],
+        cells: [(!v.basedOn && v.number === 1 && rubricVersionOf(v.source)) || "—", v.changeNote || (!v.basedOn && v.number === 1 && v.source ? `Seeded from ${plainSource(v.source)}` : "—")],
         reviews: 0,
+        href: `${basePath}/${saved.slug}/version/${v.number}`,
       })),
     },
     trades: null,
+    draft,
     basePath,
     app: true,
   };
@@ -269,6 +287,7 @@ export function seedRows(publishedAt: string): ModelRows {
     published_at: publishedAt,
     change_note: "",
     source: s.source,
+    based_on_id: null,
   }));
   const criteria: CriterionRow[] = payload.strategies.flatMap((s) => s.criteria.map((c) => ({ version_id: `seed-${s.model}-v1`, star: c.star, criterion: c.criterion })));
   const fails: FailRow[] = payload.strategies.flatMap((s) => s.auto_fails.map((f) => ({ version_id: `seed-${s.model}-v1`, key: f.key, label: f.label, mistake_tag: f.mistake_tag, sort: f.sort })));

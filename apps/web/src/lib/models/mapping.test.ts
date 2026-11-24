@@ -25,7 +25,7 @@ describe("models mapping (Phase 3B)", () => {
 
   it("the current version is the highest published number, and older versions are listed newest first", () => {
     const rows = seedRows(SEEDED);
-    const v2 = { ...rows.versions[0]!, id: "slq-v2", number: 2, published_at: "2026-11-30T09:00:00Z", change_note: "Star II reworded" };
+    const v2 = { ...rows.versions[0]!, id: "slq-v2", number: 2, published_at: "2026-11-30T09:00:00Z", change_note: "Star II reworded", based_on_id: "seed-slq-v1" };
     const withV2: ModelRows = {
       ...rows,
       versions: [...rows.versions, v2],
@@ -34,12 +34,29 @@ describe("models mapping (Phase 3B)", () => {
     };
     const slq = savedModels(withV2)!.models[0]!;
     expect(slq.current.number).toBe(2);
-    // An edited version names no rubric version, though its draft copied version 1's source.
-    expect(appModelView(slq, savedModels(withV2)!.taxonomy).versionLabel).toBe("Version 2");
+    // An edit says what it came from (Q104), even when its draft copied version 1's source (before 0013).
+    const view = appModelView(slq, savedModels(withV2)!.taxonomy);
+    expect(view.versionLabel).toBe("Version 2 · edited from version 1 (rubric v3.5)");
+    expect(view.versions.rows.map((r) => r.cells)).toEqual([
+      ["—", "Star II reworded"],
+      ["v3.5", "Seeded from audit rubric v3.5 §1"],
+    ]);
     expect(slq.versions.map((v) => v.number)).toEqual([2, 1]);
     expect(slq.content.criteria[2]).toBe("New star II");
     // Version 1 is untouched (non-negotiable 3).
     expect(strategyContent("slq", "seed-slq-v1", withV2).criteria[2]).toBe(RUBRIC_CRITERIA.slq[2]);
+  });
+
+  it("version 3 names version 2; a parent that isn't among the published rows names nothing", () => {
+    const rows = seedRows(SEEDED);
+    const v1 = rows.versions[0]!;
+    const copy = (id: string) => rows.criteria.filter((c) => c.version_id === v1.id).map((c) => ({ ...c, version_id: id }));
+    const v2 = { ...v1, id: "slq-v2", number: 2, source: "", based_on_id: v1.id };
+    const v3 = { ...v1, id: "slq-v3", number: 3, source: "", based_on_id: "slq-v2" };
+    const three: ModelRows = { ...rows, versions: [...rows.versions, v2, v3], criteria: [...rows.criteria, ...copy("slq-v2"), ...copy("slq-v3")] };
+    expect(appModelView(savedModels(three)!.models[0]!, savedModels(three)!.taxonomy).versionLabel).toBe("Version 3 · edited from version 2");
+    const orphan: ModelRows = { ...rows, versions: [...rows.versions, { ...v3, number: 2, based_on_id: "not-published" }], criteria: [...rows.criteria, ...copy("slq-v3")] };
+    expect(appModelView(savedModels(orphan)!.models[0]!, savedModels(orphan)!.taxonomy).versionLabel).toBe("Version 2");
   });
 
   it("a missing star or an unknown value fails loudly instead of showing a wrong rubric", () => {
@@ -73,7 +90,7 @@ describe("the real detail view before any trade", () => {
   it("version 1's note says where it was seeded from", () => {
     expect(view(0).versions).toEqual({
       headers: ["Rubric", "Change note"],
-      rows: [{ id: "seed-slq-v1", number: 1, current: true, published: "2026-11-24", cells: ["v3.5", "Seeded from audit rubric v3.5 §1"], reviews: 0 }],
+      rows: [{ id: "seed-slq-v1", number: 1, current: true, published: "2026-11-24", cells: ["v3.5", "Seeded from audit rubric v3.5 §1"], reviews: 0, href: "/models/slq/version/1" }],
     });
   });
 

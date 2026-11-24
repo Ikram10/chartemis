@@ -298,6 +298,26 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The current version and the reviews graded on it.",
   },
   {
+    path: "/lab/strategies/slq/edit",
+    title: "SLQ, edit",
+    description: "The draft editor with a sample draft: rubric, automatic fails, checklist.",
+  },
+  {
+    path: "/lab/strategies/slq/edit/publish",
+    title: "SLQ, publish",
+    description: "The publish dialog: the diff, Copy for the docs and a change note.",
+  },
+  {
+    path: "/lab/strategies/traditional-smc/edit",
+    title: "Traditional SMC, edit",
+    description: "An unchanged draft: dual sweep is not available, the checklist is empty.",
+  },
+  {
+    path: "/lab/strategies/slq/versions/2",
+    title: "SLQ, version 2",
+    description: "A published version, read only, with its diff against version 1 (sample).",
+  },
+  {
     path: "/lab/progress",
     title: "Progress Tracker",
     description: "Streak, period score, today's rules by group, the day-score heat map and the current rules with follow rate.",
