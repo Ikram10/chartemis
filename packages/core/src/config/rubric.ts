@@ -5,11 +5,20 @@
  * docs/design/design-direction.md §2.2 and §6. The per-model criteria are the §1 table cells,
  * stored as plain text (the doc's bold and code marks removed); a test checks them against the doc.
  *
- * Not decided, so not coded: what an automatic fail does to the verdict. The rubric lists the
- * automatic fails without a stated consequence (docs/00-handoff.md, open question 18).
+ * An automatic fail makes the verdict a rule break whatever the stars, and adds its Mistakes tag
+ * (Ikram, 24 Nov 2026, Q18; audit_rubric §1). Applied by `reviewVerdict` and `mistakeTagsFor`.
  */
 
 import type { ModelId } from "./rules";
+
+/** The audit rubric version the criteria below are copied from. */
+export const RUBRIC_VERSION = "v3.4";
+
+/** The three models' names, as audit_rubric.md §2 writes them ("Model: [SLQ | Traditional SMC | SMC 2.0]"). */
+export const MODEL_LABELS: Readonly<Record<ModelId, string>> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
+
+/** Display order of the models. */
+export const MODEL_IDS: readonly ModelId[] = ["slq", "smc", "smc 2.0"];
 
 export type StarNumber = 1 | 2 | 3 | 4 | 5;
 
@@ -59,8 +68,7 @@ export type AutomaticFailId = "no-dxy-confirmation" | "dual-sweep" | "wrong-trig
 
 /**
  * audit_rubric.md §1 "Automatic fail". A separate flag on the review, never a star
- * (CLAUDE.md non-negotiable 2). `mistakeTag` is the Mistakes tag in §4 with the same wording;
- * the docs do not say that an automatic fail sets the tag, so treat it as a suggestion.
+ * (CLAUDE.md non-negotiable 2). `mistakeTag` is the Mistakes tag in §4 the fail adds (Q18).
  */
 export interface AutomaticFail {
   readonly id: AutomaticFailId;
@@ -70,7 +78,7 @@ export interface AutomaticFail {
   readonly appliesTo: readonly ModelId[];
 }
 
-const ALL_MODELS: readonly ModelId[] = ["slq", "smc", "smc 2.0"];
+const ALL_MODELS: readonly ModelId[] = MODEL_IDS;
 
 export const AUTOMATIC_FAILS: readonly AutomaticFail[] = [
   { id: "no-dxy-confirmation", label: "No DXY confirmation before entry", mistakeTag: "no dxy confirmation", appliesTo: ALL_MODELS },

@@ -114,10 +114,48 @@ describe("taxonomy", () => {
     expect(checkTradeTags("slq", [{ category: "setups", value: "pro trend" }])).toEqual(["needs exactly one slq setup tag, has 0"]);
   });
 
-  it("Trend, Premium/Discount and Point of Interest are SMC only; the rest apply to every model", () => {
-    const smcOnly = TAXONOMY.filter((c) => c.models).map((c) => c.id);
-    expect(smcOnly).toEqual(["trend", "premiumDiscount", "poi"]);
-    for (const id of smcOnly) expect(TAXONOMY.find((c) => c.id === id)?.models).toEqual(["smc", "smc 2.0"]);
+  it("Trend, Premium/Discount and Point of Interest are SMC only; Model is the three models; the rest apply to every trade", () => {
+    const scoped = TAXONOMY.filter((c) => c.models).map((c) => c.id);
+    expect(scoped).toEqual(["model", "trend", "premiumDiscount", "poi"]);
+    for (const id of ["trend", "premiumDiscount", "poi"]) expect(TAXONOMY.find((c) => c.id === id)?.models).toEqual(["smc", "smc 2.0"]);
+    expect(TAXONOMY.find((c) => c.id === "model")?.models).toEqual(["slq", "smc", "smc 2.0"]);
+  });
+
+  it("checkTradeTags: a discretion trade carries the discretion setup plus News, Execution Window, Session and Mistakes (Q29)", () => {
+    const setup = { category: "setups", value: "discretion" };
+    expect(
+      checkTradeTags("discretion", [
+        setup,
+        { category: "news", value: "no news" },
+        { category: "executionWindow", value: "8 - 9am" },
+        { category: "session", value: "london" },
+        { category: "mistakes", value: "market chased" },
+        { category: "mistakes", value: "wrong trigger" },
+      ]),
+    ).toEqual([]);
+    expect(checkTradeTags("discretion", [])).toEqual(["needs exactly one discretion setup tag, has 0"]);
+    expect(
+      checkTradeTags("discretion", [
+        setup,
+        { category: "model", value: "slq" },
+        { category: "trend", value: "trending" },
+        { category: "poi", value: "strong" },
+        { category: "premiumDiscount", value: "discount" },
+        { category: "mistakes", value: "dual sweep violation" },
+        { category: "setups", value: "pro trend" },
+      ]),
+    ).toEqual([
+      "Model is not tagged on discretion trades",
+      "Trend is not tagged on discretion trades",
+      "Point of Interest is not tagged on discretion trades",
+      "Premium/Discount is not tagged on discretion trades",
+      "dual sweep violation is not tagged on discretion trades",
+      "pro trend belongs to slq, not discretion",
+    ]);
+    expect(checkTradeTags("slq", [setup, { category: "setups", value: "pro trend" }])).toEqual([
+      "discretion belongs to discretion, not slq",
+      "needs exactly one slq setup tag, has 0",
+    ]);
   });
 
   it("has the eight audit_rubric §4 mistake tags, all active", () => {
