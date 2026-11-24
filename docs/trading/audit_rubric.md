@@ -22,6 +22,7 @@ All definitions (break, pullback, swing levels, sweep, MSS, CHoCH, Frankfurt, M5
 
 **Rating scale:** 5/5 = A+ execution · 4/5 = acceptable · 3/5 or below = rule break, review required.
 **Automatic fail:** no DXY confirmation before entry · SLQ or SMC 2.0 taken after a dual sweep · trigger doesn't match the logged model.
+**Automatic fail verdict:** any automatic fail makes the verdict "rule break, review required", whatever the stars, and adds its Mistakes tag (`no dxy confirmation`, `dual sweep violation`, `wrong trigger`). The fail is a separate flag, not a star (Ikram, 24 Nov 2026).
 
 ---
 
@@ -121,7 +122,7 @@ PRE-MARKET BIAS MEMO — [Day, Date]
 - **Traditional SMC (new — create):** `london poi continuation`
 - **SLQ (new — create):** `slq london sweep asia`, `slq frankfurt sweep asia`, `slq ny sweep london`, `slq lull sweep london`; plus one of `pro trend` / `counter trend` (trade vs M15 structure direction, any phase) and `pd swept` when the sweep also took PDH / PDL (playbook §8)
 - **SMC 2.0 (new — create):** `smc 2.0 m5 liquidation`
-- `discretion` — outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail)
+- `discretion` — outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail). A discretion trade has no model. It carries `discretion` in Setups, plus News, Execution Window, Session and Mistakes (any mistake except `dual sweep violation`); no Model, Trend, Point of Interest or Premium/Discount tags (Ikram, 24 Nov 2026).
 
 ### Session
 - `london`, `new york`

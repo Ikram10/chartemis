@@ -493,9 +493,44 @@
 - **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
 - **Phase 2 is complete.**
 
+## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`)
+- **Q98:** you edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project.
+- **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
+- **Q29 (closed):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
+- **Q99:** each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty.
+- **Also:**
+  - the taxonomy has its own versions, shared by all models;
+  - edits are drafts until published, and published versions are locked in the database;
+  - seeds come from core `seedPayload()`;
+  - the three models are fixed in V1 (label and colour can change).
+
+## Done on 24 Nov (3A, branch `phase-3a-strategies-data`)
+- **Core:** `packages/core/src/strategy/` (`reviewVerdict`, `mistakeTagsFor`, `versionDiff`, `taxonomyDiff`, `diffForDocs`, `seedPayload`, `strategyProblems`); `checkTradeTags("discretion", …)`; `MODEL_LABELS`, `RUBRIC_VERSION`. The Model category is scoped to the three models, so `TAXONOMY_VERSION` is 2026-11-24.1 (the Models lab keeps version 1 pinned to 2026-11-18.1).
+- **Migration 0012** is on **staging only**, applied with Ikram's go-ahead on 24 Nov. It has nine tables with RLS and column grants, lock triggers on published versions, and the seed / draft / publish / discard functions.
+  - On staging, `strategies_rls.sql` gives `ALL_CHECKS_PASSED`, `accounts_rls.sql` still passes and all 33 allowlist checks pass.
+  - `database.types.ts` is regenerated.
+  - The security advisor lists only the seven functions meant for signed-in users (each checks the caller, none open to anon), plus Supabase's own `rls_auto_enable`.
+  - Prod is untouched.
+- **Rules audit fixed:**
+  - the lock guards take a share lock on the parent version, so an edit in flight can't land after Publish;
+  - a cascade passes the lock only when the user or parent is gone;
+  - publish and seed refuse dual sweep on Traditional SMC, and a fail whose Mistakes tag is not in the taxonomy;
+  - a taxonomy publish refuses dropping a Mistakes tag in use, a missing Setups or Mistakes category, a Setups tag with no model, a mixed pick group, and a model listed twice;
+  - `mistakeTagsFor` takes the graded version's fails;
+  - core `taxonomyProblems`, plus duplicate rule titles in `strategyProblems`.
+- **Screen knock-on:** Settings → Tags now shows the Model category's scope as "SLQ, Traditional SMC, SMC 2.0" in place of "All" (Q29).
+- **Not yet:** the Q18 verdict display on the Trade page and in the trade log (3B). The lab still shows "Automatic fail" in place of the verdict.
+- **3A approved by Ikram (24 Nov)** on PR #22.
+- **Migration 0012 on prod** (24 Nov, on Ikram's go-ahead):
+  - On prod, `strategies_rls.sql` and `accounts_rls.sql` pass and roll back, and all 33 allowlist checks pass.
+  - The security advisor shows the same list as staging, nothing new.
+  - Prod has 1 user and no models yet; they are seeded on first visit in 3B.
+  - The CLI is linked back to staging.
+- **PR #22 merged** into `main` with a merge commit (`b5dcfd9`); its files match the tested PR head. **Phase 3A is complete.**
+
 ## Next actions, in order
 1. **Loading (to decide):** frame first, skeletons shaped like the content, per-route loading states, fewer round trips. Optimistic saves and a delayed loader are optional.
-2. **Phase 3 (Strategies) spec** in plan mode: the strategy builder, versioning and seeds. Q18 and Q29 are needed there.
+2. **Phase 3B (real Models pages)**, then 3C (editing and versions); spec in `docs/phases/phase-3.md`. 3A is merged and 0012 is on prod.
 3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
@@ -507,10 +542,8 @@
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
-| 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 29 | Which tag categories does a `discretion` trade carry (it has no model)? `checkTradeTags` in core does not cover it yet. | Phase 3 |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
 | 37 | A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
 | 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
@@ -525,6 +558,10 @@
 | 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
+| 100 | Applied pending confirmation: dual sweep can't be added as an automatic fail on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the current taxonomy. Keep both rules, or allow either one through an edit? | Phase 3C |
+| 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
+| 102 | audit_rubric §1 and §4 changed on 24 Nov (Q18, Q29). Bump the header to v3.5? That also changes `RUBRIC_VERSION` and the seed's source label. | Before 3B |
+| 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

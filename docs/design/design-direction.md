@@ -28,7 +28,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.1 App shell (seen)
 - **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
-- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies, Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Start my day sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026).
+- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies (Chartemis: **Models**, Ikram 21 Nov 2026), Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Start my day sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026).
 - **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Start My Day, expanded elsewhere.
 - **Page header:** small breadcrumb ("Tracking") over the page title; on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
 - Filters apply to every page and show as removable chips.
@@ -91,7 +91,9 @@ Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps 
 - **Recaps & Insights:** pills All / First Import Analysis / Monthly Recap / Weekly Recap; a table of Type, Created, Account, Date range, Trades, Status, Viewed ✓. Chartemis generates Weekly and Monthly Recaps **deterministically** (win rate and average R by model and setup, rule breaks, recurring mistake tags, the one change with the biggest impact), no AI.
 - *Not yet seen:* the Reports ▾ dropdown list and the News, Premium/Discount and Session tabs. Same layout as the other tag tabs.
 
-### 2.9 Strategies (seen in part)
+### 2.9 Strategies (seen in part; Chartemis: Models)
+Chartemis has no Core Playbook: SLQ, Traditional SMC and SMC 2.0 are one model each, labelled **Models** in the UI (Ikram, 21 Nov 2026). Editing a model starts a draft; publishing creates a new version and shows the change as a diff to copy into the docs (Q98).
+
 Grid of strategy cards (name, colour, win rate, net P&L, PF, trades). Detail page: Overview (stats) · Rules (groups, outcome scope; Chartemis adds Models, Rubric, Automatic fails, Taxonomy) · Executed trades · Missed trades · Notes · Versions.
 
 ### 2.10 Progress Tracker (seen)

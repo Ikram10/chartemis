@@ -7,6 +7,9 @@
 
 import type { ModelId } from "./rules";
 
+/** What a trade is tagged as: one of the three models, or a discretion trade with no model (Q29). */
+export type TagScope = ModelId | "discretion";
+
 export interface Tag {
   readonly value: string;
   readonly description?: string;
@@ -20,7 +23,7 @@ export interface Tag {
    */
   readonly pick?: { readonly group: string; readonly required: boolean };
   /** Models whose trades may carry this tag; absent = every model the category applies to. */
-  readonly models?: readonly ModelId[];
+  readonly models?: readonly TagScope[];
 }
 
 export interface TagCategory {
@@ -29,8 +32,8 @@ export interface TagCategory {
   readonly src: string;
   /** Category-level note, shown with the tags. */
   readonly description?: string;
-  /** Models whose trades carry this category; absent = every model. */
-  readonly models?: readonly ModelId[];
+  /** Models whose trades carry this category; absent = every model and discretion trades. */
+  readonly models?: readonly TagScope[];
   readonly tags: readonly Tag[];
 }
 
@@ -45,6 +48,8 @@ export const TAXONOMY: readonly TagCategory[] = [
     id: "model",
     label: "Model",
     src: "audit_rubric.md §4 Model",
+    // A discretion trade has no model (Q29).
+    models: ["slq", "smc", "smc 2.0"],
     tags: [
       a("slq", "Session Liquidity model"),
       a("smc", "Traditional SMC model"),
@@ -149,7 +154,8 @@ export const TAXONOMY: readonly TagCategory[] = [
   },
 ] as const;
 
-export const TAXONOMY_VERSION = "2026-11-18.1";
+/** 2026-11-24.1: the Model category is scoped to the three models, so discretion trades carry none (Q29). */
+export const TAXONOMY_VERSION = "2026-11-24.1";
 
 export function tagsFor(categoryId: string): readonly Tag[] {
   return TAXONOMY.find((c) => c.id === categoryId)?.tags ?? [];
@@ -166,10 +172,11 @@ export interface TradeTag {
  * - exactly one setup tag of that model;
  * - per pick group of that model: at most one tag, and exactly one when required
  *   (SLQ: one of `pro trend` / `counter trend`; `pd swept` optional).
+ * A discretion trade (Q29, Ikram 24 Nov 2026) has no model: it carries the `discretion` Setups tag
+ * plus News, Execution Window, Session and Mistakes (every mistake but `dual sweep violation`).
  * Returns the problems found; an empty list means the tags are valid.
- * `discretion` trades are not covered yet (open question: which categories they carry).
  */
-export function checkTradeTags(model: ModelId, tags: readonly TradeTag[]): string[] {
+export function checkTradeTags(model: TagScope, tags: readonly TradeTag[]): string[] {
   const problems: string[] = [];
   for (const tag of tags) {
     const category = TAXONOMY.find((c) => c.id === tag.category);
