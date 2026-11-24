@@ -6,7 +6,9 @@ import {
   AUTOMATIC_FAILS,
   DXY_DIRECTION_CHECK,
   isUnchanged,
+  OUTCOME_SCOPE_LABELS,
   OUTCOME_SCOPES,
+  RATING_SCALE,
   RUBRIC_STARS,
   RUBRIC_VERSION,
   strategyProblems,
@@ -17,16 +19,16 @@ import {
   type StrategyContent,
   type TaxonomyContent,
 } from "@chartemis/core";
-import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, Trash2, TriangleAlert } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Field, Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 import type { FormIssue } from "@/lib/accounts/model";
 import type { ModelSlug } from "@/lib/models/slugs";
 import { ModelIcon } from "./model-icon";
@@ -57,8 +59,10 @@ export interface ModelEditorProps {
   };
 }
 
-const SCOPE_LABEL: Readonly<Record<OutcomeScope, string>> = { always: "Every trade", winner: "Winners", loser: "Losers", breakeven: "Breakevens" };
-const SCOPE_OPTIONS = OUTCOME_SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s] }));
+const SCOPE_OPTIONS = OUTCOME_SCOPES.map((s) => ({ value: s, label: OUTCOME_SCOPE_LABELS[s] }));
+/** The `rubric_criteria.criterion` column limit. */
+const CRITERION_MAX = 2000;
+const UNSAVED = "You have unsaved changes to this draft. Leave without saving?";
 
 interface FailState {
   readonly on: boolean;
@@ -107,23 +111,33 @@ function toContent(model: ModelId, s: EditorState): StrategyContent {
   };
 }
 
+type Ids = {
+  star: (n: StarNumber) => string;
+  failLabel: (k: AutomaticFailId) => string;
+  group: (k: string) => string;
+  rule: (k: string) => string;
+  move: (k: string, dir: "up" | "down") => string;
+  addRule: (k: string) => string;
+  addGroup: string;
+};
 
 /** Field-level problems, so each can sit under its own field. Mirrors core `strategyProblems`. */
-function editorIssues(s: EditorState, ids: { star: (n: StarNumber) => string; failLabel: (k: AutomaticFailId) => string; group: (k: string) => string; rule: (k: string) => string }): FormIssue[] {
+function editorIssues(s: EditorState, ids: Ids): FormIssue[] {
   const issues: FormIssue[] = [];
-  for (const { star, numeral } of RUBRIC_STARS) if (!s.criteria[star].trim()) issues.push({ field: ids.star(star), level: "error", message: `Star ${numeral} needs a criterion.` });
-  for (const f of AUTOMATIC_FAILS) if (s.fails[f.id].on && !s.fails[f.id].label.trim()) issues.push({ field: ids.failLabel(f.id), level: "error", message: "Give the fail a label." });
+  const err = (field: string, message: string) => issues.push({ field, level: "error", message });
+  for (const { star, numeral } of RUBRIC_STARS) if (!s.criteria[star].trim()) err(ids.star(star), `Star ${numeral} needs a criterion.`);
+  for (const f of AUTOMATIC_FAILS) if (s.fails[f.id].on && !s.fails[f.id].label.trim()) err(ids.failLabel(f.id), "Give the fail a label.");
   const seenGroups = new Set<string>();
   for (const g of s.groups) {
     const t = g.title.trim().toLowerCase();
-    if (!t) issues.push({ field: ids.group(g.key), level: "error", message: "Give the group a title." });
-    else if (seenGroups.has(t)) issues.push({ field: ids.group(g.key), level: "error", message: "Another group has this title." });
+    if (!t) err(ids.group(g.key), "Give the group a title.");
+    else if (seenGroups.has(t)) err(ids.group(g.key), "Another group has this title.");
     seenGroups.add(t);
     const seenRules = new Set<string>();
     for (const r of g.rules) {
       const rt = r.title.trim().toLowerCase();
-      if (!rt) issues.push({ field: ids.rule(r.key), level: "error", message: "Give the rule a title." });
-      else if (seenRules.has(rt)) issues.push({ field: ids.rule(r.key), level: "error", message: "Another rule in this group has this title." });
+      if (!rt) err(ids.rule(r.key), "Give the rule a title.");
+      else if (seenRules.has(rt)) err(ids.rule(r.key), "Another rule in this group has this title.");
       seenRules.add(rt);
     }
   }
@@ -136,6 +150,8 @@ function move<T>(list: readonly T[], from: number, to: number): T[] {
   next.splice(to, 0, item!);
   return next;
 }
+
+const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 function Card({ id, title, description, children, action }: { id: string; title: string; description?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
@@ -154,21 +170,43 @@ function Card({ id, title, description, children, action }: { id: string; title:
   );
 }
 
-/** Read-only content from the rubric doc, labelled so (DXY and A+, Ikram 24 Nov 2026). */
+/**
+ * Read-only content from the rubric doc (DXY and A+, Ikram 24 Nov 2026). It comes from the current
+ * doc, not from the version, so it says so.
+ */
 function Fixed({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 rounded-md bg-raised px-3 py-2">
       <p className="type-label inline-flex items-center gap-1 text-muted-foreground">
         <Lock aria-hidden strokeWidth={1.5} className="size-3" />
-        From audit rubric {RUBRIC_VERSION} · not editable
+        From audit rubric {RUBRIC_VERSION} (current) · not versioned or editable
       </p>
       {children}
     </div>
   );
 }
 
-const textareaClass =
-  "type-body min-h-24 w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-ochre aria-invalid:ring-3 aria-invalid:ring-ochre/20";
+/** Warns before leaving with unsaved changes: closing the tab, and links on the page. */
+function useLeaveGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (!window.confirm(UNSAVED)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+}
 
 /**
  * The draft editor for one model (Phase 3C): the five rubric criteria, which of the three automatic
@@ -177,13 +215,16 @@ const textareaClass =
  */
 export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy, publishOpen = false, actions }: ModelEditorProps) {
   const uid = useId();
-  const ids = useMemo(
+  const ids = useMemo<Ids & { failTag: (k: AutomaticFailId) => string }>(
     () => ({
-      star: (n: StarNumber) => `${uid}-star-${n}`,
-      failLabel: (k: AutomaticFailId) => `${uid}-fail-${k}-label`,
-      failTag: (k: AutomaticFailId) => `${uid}-fail-${k}-tag`,
-      group: (k: string) => `${uid}-group-${k}`,
-      rule: (k: string) => `${uid}-rule-${k}`,
+      star: (n) => `${uid}-star-${n}`,
+      failLabel: (k) => `${uid}-fail-${k}-label`,
+      failTag: (k) => `${uid}-fail-${k}-tag`,
+      group: (k) => `${uid}-group-${k}`,
+      rule: (k) => `${uid}-rule-${k}`,
+      move: (k, dir) => `${uid}-move-${k}-${dir}`,
+      addRule: (k) => `${uid}-add-rule-${k}`,
+      addGroup: `${uid}-add-group`,
     }),
     [uid],
   );
@@ -194,6 +235,8 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(publishOpen);
   const [discarding, setDiscarding] = useState(false);
+  const [removingGroup, setRemovingGroup] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ groupKey: string; index: number; rule: RuleState } | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
 
   const content = toContent(model, state);
@@ -201,18 +244,21 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   const issue = (field: string) => (checked ? issues.find((i) => i.field === field) : undefined);
   const problems = strategyProblems(content, taxonomy);
   const dirty = !isUnchanged(saved, content);
+  const noChanges = isUnchanged(base.content, content);
   const mistakeTags = taxonomy.categories.find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
+  useLeaveGuard(dirty);
 
-  const update = (fn: (s: EditorState) => EditorState) => {
+  const update = (fn: (s: EditorState) => EditorState, say = "") => {
     setState(fn);
-    setStatus("");
+    setStatus(say);
+    if (!say) setUndo(null);
   };
 
   /** Shows every problem and moves focus to the first one. False when there are any. */
   const ready = () => {
     setChecked(true);
     if (issues.length) {
-      requestAnimationFrame(() => document.getElementById(issues[0]!.field)?.focus());
+      focusSoon(issues[0]!.field);
       return false;
     }
     if (problems.length) {
@@ -236,8 +282,33 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
     setStatus(result.ok ? "Draft saved." : result.message);
   };
 
+  /** Moves an item and keeps focus on it: on the other arrow when it reaches an end. */
+  const moved = (itemKey: string, to: number, last: number, what: string, dir: "up" | "down") => {
+    const atEnd = (dir === "up" && to === 0) || (dir === "down" && to === last);
+    if (atEnd && last > 0) focusSoon(ids.move(itemKey, dir === "up" ? "down" : "up"));
+    return `${what} moved to position ${to + 1}.`;
+  };
+
+  const removeGroup = (key: string) => {
+    const gi = state.groups.findIndex((g) => g.key === key);
+    const g = state.groups[gi]!;
+    const next = state.groups[gi + 1] ?? state.groups[gi - 1];
+    update((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== key) }), `Group ${g.title.trim() || gi + 1} removed.`);
+    setRemovingGroup(null);
+    focusSoon(next ? ids.group(next.key) : ids.addGroup);
+  };
+
+  const removeRule = (g: GroupState, ri: number) => {
+    const r = g.rules[ri]!;
+    const next = g.rules[ri + 1] ?? g.rules[ri - 1];
+    update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: x.rules.filter((y) => y.key !== r.key) } : x)) }), `Rule ${r.title.trim() || ri + 1} removed.`);
+    setUndo({ groupKey: g.key, index: ri, rule: r });
+    focusSoon(next ? ids.rule(next.key) : ids.addRule(g.key));
+  };
+
   // Field problems first: each sits under its field. The rest (none reachable from this form) are listed.
   const messages = checked ? (issues.length ? issues.map((i) => i.message) : problems) : [];
+  const groupToRemove = state.groups.find((g) => g.key === removingGroup);
 
   return (
     <div className="flex flex-col gap-6">
@@ -261,8 +332,30 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
           <h2 id="editor-title" className="text-xl font-semibold">
             Edit {name}
           </h2>
-          <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Draft · not used for grading</span>
+          <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">{noChanges ? "Draft · no changes yet" : "Draft · not used for grading"}</span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            <p role="status" className="type-label text-muted-foreground">
+              {status}
+              {undo ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-1"
+                  onClick={() => {
+                    const u = undo;
+                    update(
+                      (s) => ({ ...s, groups: s.groups.map((x) => (x.key === u.groupKey ? { ...x, rules: [...x.rules.slice(0, u.index), u.rule, ...x.rules.slice(u.index)] } : x)) }),
+                      "Rule restored.",
+                    );
+                    setUndo(null);
+                    focusSoon(ids.rule(u.rule.key));
+                  }}
+                >
+                  Undo
+                </Button>
+              ) : null}
+            </p>
+            {dirty ? <span className="type-label rounded-sm border border-border px-2 py-0.5 text-muted-foreground">Unsaved changes</span> : null}
             <Button variant="outline" onClick={() => setDiscarding(true)} disabled={busy}>
               <Trash2 aria-hidden strokeWidth={1.5} />
               Discard draft
@@ -274,7 +367,8 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
               onClick={() => {
                 if (ready()) setPublishing(true);
               }}
-              disabled={busy}
+              disabled={busy || noChanges}
+              aria-describedby={noChanges ? `${uid}-no-changes` : undefined}
             >
               Publish…
             </Button>
@@ -282,9 +376,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
         </div>
         <p className="type-body text-muted-foreground">
           Based on {base.label}. Publishing makes this version {base.number + 1}; reviews keep the version they were graded on.
-        </p>
-        <p role="status" className="type-label min-h-4 text-muted-foreground">
-          {status || (dirty ? "Unsaved changes." : "")}
+          {noChanges ? <span id={`${uid}-no-changes`}> No changes to publish yet.</span> : null}
         </p>
       </section>
 
@@ -305,12 +397,13 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
       <Card id="editor-rubric" title="Rubric" description="One criterion per star. A star passes or fails on its criterion; the names I–V stay fixed.">
         {RUBRIC_STARS.map(({ star, numeral, name: starName }) => (
           <div key={star} className="flex flex-col gap-2">
-            <Field id={ids.star(star)} label={`Star ${numeral} — ${starName}`} issue={issue(ids.star(star))} required>
-              <textarea
+            <Field id={ids.star(star)} label={`Star ${numeral} — ${starName}`} issue={issue(ids.star(star))} hint={`${state.criteria[star].length} of ${CRITERION_MAX}`} required>
+              <Textarea
                 id={ids.star(star)}
                 value={state.criteria[star]}
+                maxLength={CRITERION_MAX}
                 onChange={(e) => update((s) => ({ ...s, criteria: { ...s.criteria, [star]: e.target.value } }))}
-                className={textareaClass}
+                className="min-h-24"
                 rows={3}
               />
             </Field>
@@ -338,7 +431,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
       <Card
         id="editor-fails"
         title="Automatic fails"
-        description="A separate flag on the review, never a star. Any automatic fail makes the verdict “Rule break, review required”, whatever the stars, and adds its Mistakes tag. That consequence is fixed for every version."
+        description={`A separate flag on the review, never a star. Any automatic fail makes the verdict “${RATING_SCALE["rule-break"]}”, whatever the stars, and adds its Mistakes tag; that consequence is fixed for every version. Mistakes tags come from your current tags.`}
       >
         <ul className="flex flex-col">
           {AUTOMATIC_FAILS.map((f) => {
@@ -346,27 +439,26 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
             const applies = f.appliesTo.includes(model);
             const switchId = `${uid}-fail-${f.id}-on`;
             const tagOptions = (mistakeTags.includes(st.mistakeTag) ? mistakeTags : [st.mistakeTag, ...mistakeTags]).map((t) => ({ value: t, label: t }));
+            const shownName = st.label.trim() || f.label;
             return (
               <li key={f.id} className="flex flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-0">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Switch
-                    id={switchId}
-                    checked={st.on}
-                    disabled={!applies && !st.on}
-                    onCheckedChange={(on) => update((s) => ({ ...s, fails: { ...s.fails, [f.id]: { ...s.fails[f.id], on } } }))}
-                    aria-describedby={applies ? undefined : `${switchId}-why`}
-                  />
-                  <label htmlFor={switchId} className={cn("type-body font-medium", !applies && "text-muted-foreground")}>
-                    {f.label}
-                  </label>
-                  {!applies ? (
-                    <span id={`${switchId}-why`} className="type-label text-muted-foreground">
-                      Not for {name}: audit rubric §1 applies it to SLQ and SMC 2.0 only.
+                {!applies && !st.on ? (
+                  <p className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                    <span className="inline-flex items-center gap-2 font-medium">
+                      <Lock aria-hidden strokeWidth={1.5} className="size-4" />
+                      {f.label}
                     </span>
-                  ) : !st.on ? (
-                    <span className="type-label text-muted-foreground">Off for this version</span>
-                  ) : null}
-                </div>
+                    <span className="type-label">Not available for {name}: audit rubric §1 applies it to SLQ and SMC 2.0 only.</span>
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Switch id={switchId} checked={st.on} onCheckedChange={(on) => update((s) => ({ ...s, fails: { ...s.fails, [f.id]: { ...s.fails[f.id], on } } }))} />
+                    <label htmlFor={switchId} className="type-body font-medium">
+                      {shownName}
+                    </label>
+                    {!st.on ? <span className="type-label text-muted-foreground">Off for this version</span> : null}
+                  </div>
+                )}
                 {st.on ? (
                   <div className="grid gap-3 md:grid-cols-[1fr_16rem]">
                     <Field id={ids.failLabel(f.id)} label="Label" issue={issue(ids.failLabel(f.id))} required>
@@ -378,7 +470,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                         className="h-9"
                       />
                     </Field>
-                    <Field id={ids.failTag(f.id)} label="Adds the Mistakes tag" hint="From your current tags." required>
+                    <Field id={ids.failTag(f.id)} label="Adds the Mistakes tag" required>
                       <Pick
                         id={ids.failTag(f.id)}
                         value={st.mistakeTag}
@@ -400,7 +492,15 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
         description="Your own rules for this model, checked on each trade below the rubric. Each rule applies to every trade, or only to winners, losers or breakevens."
         action={
           state.groups.length ? (
-            <Button variant="outline" onClick={() => update((s) => ({ ...s, groups: [...s.groups, { key: newKey(), title: "", rules: [] }] }))}>
+            <Button
+              id={ids.addGroup}
+              variant="outline"
+              onClick={() => {
+                const key = newKey();
+                update((s) => ({ ...s, groups: [...s.groups, { key, title: "", rules: [] }] }));
+                focusSoon(ids.group(key));
+              }}
+            >
               <Plus aria-hidden strokeWidth={1.5} />
               Add group
             </Button>
@@ -410,82 +510,129 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
         {state.groups.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-md border border-dashed border-border p-5">
             <p className="type-body text-muted-foreground">No checklist yet. Add a group, then the rules you want to check on each {name} trade.</p>
-            <Button variant="outline" onClick={() => update((s) => ({ ...s, groups: [{ key: newKey(), title: "", rules: [] }] }))}>
+            <Button
+              id={ids.addGroup}
+              variant="outline"
+              onClick={() => {
+                const key = newKey();
+                update((s) => ({ ...s, groups: [{ key, title: "", rules: [] }] }));
+                focusSoon(ids.group(key));
+              }}
+            >
               <Plus aria-hidden strokeWidth={1.5} />
               Add group
             </Button>
           </div>
         ) : (
           <ol className="flex flex-col gap-4">
-            {state.groups.map((g, gi) => (
-              <li key={g.key} className="flex flex-col gap-3 rounded-md border border-border p-4">
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field id={ids.group(g.key)} label={`Group ${gi + 1}`} className="min-w-48 flex-1" issue={issue(ids.group(g.key))} required>
-                    <Input
-                      id={ids.group(g.key)}
-                      value={g.title}
-                      maxLength={120}
-                      placeholder="e.g. Entry"
-                      onChange={(e) => update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, title: e.target.value } : x)) }))}
-                      className="h-9"
-                    />
-                  </Field>
-                  <Button variant="outline" size="icon" aria-label={`Move group ${gi + 1} up`} disabled={gi === 0} onClick={() => update((s) => ({ ...s, groups: move(s.groups, gi, gi - 1) }))}>
-                    <ArrowUp aria-hidden strokeWidth={1.5} />
-                  </Button>
+            {state.groups.map((g, gi) => {
+              const last = state.groups.length - 1;
+              const label = `group ${gi + 1}${g.title.trim() ? `, ${g.title.trim()}` : ""}`;
+              return (
+                <li key={g.key} className="flex flex-col gap-3 rounded-md border border-border p-4">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Field id={ids.group(g.key)} label={`Group ${gi + 1}`} className="min-w-48 flex-1" issue={issue(ids.group(g.key))} required>
+                      <Input
+                        id={ids.group(g.key)}
+                        value={g.title}
+                        maxLength={120}
+                        placeholder="e.g. Entry"
+                        onChange={(e) => update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, title: e.target.value } : x)) }))}
+                        className="h-9"
+                      />
+                    </Field>
+                    <Button
+                      id={ids.move(g.key, "up")}
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Move ${label} up`}
+                      disabled={gi === 0}
+                      onClick={() => update((s) => ({ ...s, groups: move(s.groups, gi, gi - 1) }), moved(g.key, gi - 1, last, "Group", "up"))}
+                    >
+                      <ArrowUp aria-hidden strokeWidth={1.5} />
+                    </Button>
+                    <Button
+                      id={ids.move(g.key, "down")}
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Move ${label} down`}
+                      disabled={gi === last}
+                      onClick={() => update((s) => ({ ...s, groups: move(s.groups, gi, gi + 1) }), moved(g.key, gi + 1, last, "Group", "down"))}
+                    >
+                      <ArrowDown aria-hidden strokeWidth={1.5} />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Remove ${label}`}
+                      onClick={() => (g.rules.length || g.title.trim() ? setRemovingGroup(g.key) : removeGroup(g.key))}
+                    >
+                      <Trash2 aria-hidden strokeWidth={1.5} />
+                    </Button>
+                  </div>
+                  {g.rules.length ? (
+                    <ol className="flex flex-col gap-2 pl-4">
+                      {g.rules.map((r, ri) => {
+                        const rLast = g.rules.length - 1;
+                        const setRule = (patch: Partial<RuleState>) =>
+                          update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: x.rules.map((y) => (y.key === r.key ? { ...y, ...patch } : y)) } : x)) }));
+                        const setRules = (fn: (rules: readonly RuleState[]) => RuleState[], say: string) =>
+                          update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: fn(x.rules) } : x)) }), say);
+                        const rLabel = `rule ${ri + 1}${r.title.trim() ? `, ${r.title.trim()}` : ""}`;
+                        return (
+                          <li key={r.key} className="flex flex-wrap items-end gap-2">
+                            <Field id={ids.rule(r.key)} label={`Rule ${ri + 1}`} className="min-w-48 flex-1" issue={issue(ids.rule(r.key))} required>
+                              <Input id={ids.rule(r.key)} value={r.title} maxLength={200} onChange={(e) => setRule({ title: e.target.value })} className="h-9" />
+                            </Field>
+                            <Field id={`${ids.rule(r.key)}-scope`} label="Applies to" className="w-40">
+                              <Pick id={`${ids.rule(r.key)}-scope`} value={r.scope} options={SCOPE_OPTIONS} onChange={(scope) => setRule({ scope })} />
+                            </Field>
+                            <Button
+                              id={ids.move(r.key, "up")}
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Move ${rLabel} up`}
+                              disabled={ri === 0}
+                              onClick={() => setRules((rules) => move(rules, ri, ri - 1), moved(r.key, ri - 1, rLast, "Rule", "up"))}
+                            >
+                              <ArrowUp aria-hidden strokeWidth={1.5} />
+                            </Button>
+                            <Button
+                              id={ids.move(r.key, "down")}
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Move ${rLabel} down`}
+                              disabled={ri === rLast}
+                              onClick={() => setRules((rules) => move(rules, ri, ri + 1), moved(r.key, ri + 1, rLast, "Rule", "down"))}
+                            >
+                              <ArrowDown aria-hidden strokeWidth={1.5} />
+                            </Button>
+                            <Button variant="outline" size="icon" aria-label={`Remove ${rLabel}`} onClick={() => removeRule(g, ri)}>
+                              <Trash2 aria-hidden strokeWidth={1.5} />
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <p className="type-label pl-4 text-muted-foreground">No rules in this group yet.</p>
+                  )}
                   <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={`Move group ${gi + 1} down`}
-                    disabled={gi === state.groups.length - 1}
-                    onClick={() => update((s) => ({ ...s, groups: move(s.groups, gi, gi + 1) }))}
+                    id={ids.addRule(g.key)}
+                    variant="ghost"
+                    className="self-start"
+                    onClick={() => {
+                      const key = newKey();
+                      update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: [...x.rules, { key, title: "", scope: "always" }] } : x)) }));
+                      focusSoon(ids.rule(key));
+                    }}
                   >
-                    <ArrowDown aria-hidden strokeWidth={1.5} />
+                    <Plus aria-hidden strokeWidth={1.5} />
+                    Add rule{g.title.trim() ? ` to ${g.title.trim()}` : ""}
                   </Button>
-                  <Button variant="outline" size="icon" aria-label={`Remove group ${gi + 1}${g.title ? `, ${g.title}` : ""}`} onClick={() => update((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== g.key) }))}>
-                    <Trash2 aria-hidden strokeWidth={1.5} />
-                  </Button>
-                </div>
-                {g.rules.length ? (
-                  <ol className="flex flex-col gap-2 pl-4">
-                    {g.rules.map((r, ri) => {
-                      const setRule = (patch: Partial<RuleState>) =>
-                        update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: x.rules.map((y) => (y.key === r.key ? { ...y, ...patch } : y)) } : x)) }));
-                      const setRules = (fn: (rules: readonly RuleState[]) => RuleState[]) => update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: fn(x.rules) } : x)) }));
-                      return (
-                        <li key={r.key} className="flex flex-wrap items-end gap-2">
-                          <Field id={ids.rule(r.key)} label={`Rule ${ri + 1}`} className="min-w-48 flex-1" issue={issue(ids.rule(r.key))} required>
-                            <Input id={ids.rule(r.key)} value={r.title} maxLength={200} onChange={(e) => setRule({ title: e.target.value })} className="h-9" />
-                          </Field>
-                          <Field id={`${ids.rule(r.key)}-scope`} label="Applies to" className="w-40">
-                            <Pick id={`${ids.rule(r.key)}-scope`} value={r.scope} options={SCOPE_OPTIONS} onChange={(scope) => setRule({ scope })} />
-                          </Field>
-                          <Button variant="outline" size="icon" aria-label={`Move rule ${ri + 1} up`} disabled={ri === 0} onClick={() => setRules((rules) => move(rules, ri, ri - 1))}>
-                            <ArrowUp aria-hidden strokeWidth={1.5} />
-                          </Button>
-                          <Button variant="outline" size="icon" aria-label={`Move rule ${ri + 1} down`} disabled={ri === g.rules.length - 1} onClick={() => setRules((rules) => move(rules, ri, ri + 1))}>
-                            <ArrowDown aria-hidden strokeWidth={1.5} />
-                          </Button>
-                          <Button variant="outline" size="icon" aria-label={`Remove rule ${ri + 1}${r.title ? `, ${r.title}` : ""}`} onClick={() => setRules((rules) => rules.filter((y) => y.key !== r.key))}>
-                            <X aria-hidden strokeWidth={1.5} />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                ) : (
-                  <p className="type-label pl-4 text-muted-foreground">No rules in this group yet.</p>
-                )}
-                <Button
-                  variant="ghost"
-                  className="self-start"
-                  onClick={() => update((s) => ({ ...s, groups: s.groups.map((x) => (x.key === g.key ? { ...x, rules: [...x.rules, { key: newKey(), title: "", scope: "always" }] } : x)) }))}
-                >
-                  <Plus aria-hidden strokeWidth={1.5} />
-                  Add rule{g.title.trim() ? ` to ${g.title.trim()}` : ""}
-                </Button>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         )}
       </Card>
@@ -499,6 +646,26 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
         blocked={issues.length > 0 || problems.length > 0}
         onPublish={actions ? (note) => actions.publish(content, note) : undefined}
       />
+
+      <Dialog open={groupToRemove !== undefined} onOpenChange={(o) => (o ? null : setRemovingGroup(null))}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Remove {groupToRemove?.title.trim() ? `“${groupToRemove.title.trim()}”` : "this group"}?</DialogTitle>
+            <DialogDescription>
+              {groupToRemove?.rules.length
+                ? `Its ${groupToRemove.rules.length} ${groupToRemove.rules.length === 1 ? "rule goes" : "rules go"} with it. The published version keeps them until you publish this draft.`
+                : "The published version keeps it until you publish this draft."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>Keep group</DialogClose>
+            <Button variant="outline" onClick={() => groupToRemove && removeGroup(groupToRemove.key)}>
+              <Trash2 aria-hidden strokeWidth={1.5} />
+              Remove group
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={discarding} onOpenChange={setDiscarding}>
         <DialogContent className="sm:max-w-md">
@@ -518,6 +685,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
                   setState(toState(base.content));
                   setSaved(base.content);
                   setDiscarding(false);
+                  setUndo(null);
                   setStatus("Lab preview: the draft is back to the published version. Nothing is saved.");
                   return;
                 }

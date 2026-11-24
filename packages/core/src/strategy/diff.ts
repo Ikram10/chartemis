@@ -6,7 +6,7 @@
 
 import { RUBRIC_STARS } from "../config/rubric";
 import type { Tag, TagCategory } from "../config/taxonomy";
-import { modelLabel, type StrategyContent, type TaxonomyContent } from "./content";
+import { modelLabel, OUTCOME_SCOPE_LABELS, type ChecklistRule, type StrategyContent, type TaxonomyContent } from "./content";
 
 export interface DiffLine {
   readonly kind: "added" | "removed" | "changed";
@@ -30,45 +30,67 @@ function changed(lines: DiffLine[], item: string, before: unknown, after: unknow
   if (b !== a) lines.push({ kind: "changed", item, before: b, after: a });
 }
 
-/** Lines that differ between two versions of the same model. */
+/** The relative order of the items both lists share, by key. */
+const commonOrder = (list: readonly string[], other: readonly string[]) => list.filter((k) => other.includes(k));
+
+/**
+ * Lines that differ between two versions of the same model. Groups and rules are matched by title
+ * ignoring case, so a case-only rename is a "changed" line, and a move is a "changed order" line:
+ * a draft is unchanged only when nothing at all differs. Values are the labels the app shows.
+ */
 export function versionDiff(older: StrategyContent, newer: StrategyContent): DiffLine[] {
   if (older.model !== newer.model) throw new RangeError("versions of different models");
   const lines: DiffLine[] = [];
 
   for (const s of RUBRIC_STARS) changed(lines, `Star ${s.numeral} — ${s.name}`, older.criteria[s.star], newer.criteria[s.star]);
 
+  const failText = (f: { label: string; mistakeTag: string }) => `${f.label} (adds ${f.mistakeTag})`;
   for (const f of older.automaticFails) {
     const next = newer.automaticFails.find((n) => n.key === f.key);
-    if (!next) lines.push({ kind: "removed", item: `Automatic fail: ${f.label}`, before: `${f.label} (adds ${f.mistakeTag})` });
+    if (!next) lines.push({ kind: "removed", item: `Automatic fail: ${f.label}`, before: failText(f) });
     else {
-      changed(lines, `Automatic fail ${f.key}: label`, f.label, next.label);
-      changed(lines, `Automatic fail ${f.key}: Mistakes tag`, f.mistakeTag, next.mistakeTag);
+      changed(lines, `Automatic fail "${f.label}": label`, f.label, next.label);
+      changed(lines, `Automatic fail "${f.label}": Mistakes tag`, f.mistakeTag, next.mistakeTag);
     }
   }
   for (const f of newer.automaticFails) {
-    if (!older.automaticFails.some((o) => o.key === f.key)) lines.push({ kind: "added", item: `Automatic fail: ${f.label}`, after: `${f.label} (adds ${f.mistakeTag})` });
+    if (!older.automaticFails.some((o) => o.key === f.key)) lines.push({ kind: "added", item: `Automatic fail: ${f.label}`, after: failText(f) });
   }
 
   const key = (title: string) => title.trim().toLowerCase();
+  const ruleText = (r: ChecklistRule) => `${r.title} (${OUTCOME_SCOPE_LABELS[r.scope]})`;
+  const titled = <T extends { title: string }>(keys: readonly string[], items: readonly T[]) => keys.map((k) => items.find((x) => key(x.title) === k)!.title).join(", ");
   for (const g of older.checklist) {
     const next = newer.checklist.find((n) => key(n.title) === key(g.title));
     if (!next) {
-      lines.push({ kind: "removed", item: `Checklist group: ${g.title}`, before: g.rules.map((r) => `${r.title} (${r.scope})`).join("; ") || NONE });
+      lines.push({ kind: "removed", item: `Checklist group: ${g.title}`, before: g.rules.map(ruleText).join("; ") || NONE });
       continue;
     }
+    changed(lines, `Checklist group ${g.title}: title`, g.title, next.title);
     for (const r of g.rules) {
       const nr = next.rules.find((x) => key(x.title) === key(r.title));
-      if (!nr) lines.push({ kind: "removed", item: `Checklist ${g.title}: ${r.title}`, before: `${r.title} (${r.scope})` });
-      else changed(lines, `Checklist ${g.title}: ${r.title} — applies to`, r.scope, nr.scope);
+      if (!nr) lines.push({ kind: "removed", item: `Checklist ${next.title}: ${r.title}`, before: ruleText(r) });
+      else {
+        changed(lines, `Checklist ${next.title}: ${r.title} — title`, r.title, nr.title);
+        changed(lines, `Checklist ${next.title}: ${nr.title} — applies to`, OUTCOME_SCOPE_LABELS[r.scope], OUTCOME_SCOPE_LABELS[nr.scope]);
+      }
     }
     for (const r of next.rules) {
-      if (!g.rules.some((x) => key(x.title) === key(r.title))) lines.push({ kind: "added", item: `Checklist ${next.title}: ${r.title}`, after: `${r.title} (${r.scope})` });
+      if (!g.rules.some((x) => key(x.title) === key(r.title))) lines.push({ kind: "added", item: `Checklist ${next.title}: ${r.title}`, after: ruleText(r) });
     }
+    const before = commonOrder(g.rules.map((r) => key(r.title)), next.rules.map((r) => key(r.title)));
+    const after = commonOrder(next.rules.map((r) => key(r.title)), g.rules.map((r) => key(r.title)));
+    if (before.join("\n") !== after.join("\n")) lines.push({ kind: "changed", item: `Checklist ${next.title}: rule order`, before: titled(before, g.rules), after: titled(after, next.rules) });
   }
   for (const g of newer.checklist) {
     if (!older.checklist.some((o) => key(o.title) === key(g.title))) {
-      lines.push({ kind: "added", item: `Checklist group: ${g.title}`, after: g.rules.map((r) => `${r.title} (${r.scope})`).join("; ") || NONE });
+      lines.push({ kind: "added", item: `Checklist group: ${g.title}`, after: g.rules.map(ruleText).join("; ") || NONE });
     }
+  }
+  const groupsBefore = commonOrder(older.checklist.map((g) => key(g.title)), newer.checklist.map((g) => key(g.title)));
+  const groupsAfter = commonOrder(newer.checklist.map((g) => key(g.title)), older.checklist.map((g) => key(g.title)));
+  if (groupsBefore.join("\n") !== groupsAfter.join("\n")) {
+    lines.push({ kind: "changed", item: "Checklist group order", before: titled(groupsBefore, older.checklist), after: titled(groupsAfter, newer.checklist) });
   }
   return lines;
 }

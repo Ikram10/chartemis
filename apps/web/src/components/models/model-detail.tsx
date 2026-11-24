@@ -1,6 +1,6 @@
 "use client";
 
-import { A_PLUS_MODIFIER, A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK } from "@chartemis/core";
+import { A_PLUS_MODIFIER, A_PLUS_PROFILE_ANCHOR, DXY_DIRECTION_CHECK, RATING_SCALE } from "@chartemis/core";
 import { ChevronRight, FileUp, Pencil } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -283,15 +283,15 @@ function Rules({ view }: { view: ModelDetailView }) {
           view.app ? (
             <Button variant="outline" disabled>
               <Pencil aria-hidden strokeWidth={1.5} />
-              Edit rubric
+              Edit model
               <Soon />
             </Button>
           ) : (
             <span className="flex items-center gap-3">
-              <span className="type-label text-muted-foreground">Editing creates a new version</span>
+              <span className="type-label text-muted-foreground">Edits are a draft until you publish</span>
               <Link href={`${view.basePath}/${view.slug}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
                 <Pencil aria-hidden strokeWidth={1.5} />
-                Edit rubric
+                Edit model
               </Link>
             </span>
           )
@@ -376,7 +376,7 @@ function Rules({ view }: { view: ModelDetailView }) {
           {view.app ? (
             <>
               {" "}
-              Any automatic fail makes the verdict &ldquo;rule break, review required&rdquo;, whatever the stars, and adds its Mistakes tag (audit rubric §1).
+              Any automatic fail makes the verdict &ldquo;{RATING_SCALE["rule-break"]}&rdquo;, whatever the stars, and adds its Mistakes tag (audit rubric §1).
             </>
           ) : null}
         </p>
@@ -458,7 +458,7 @@ function Versions({ view }: { view: ModelDetailView }) {
             <TableRow key={v.id}>
               <TableCell className="font-medium">
                 {v.href ? (
-                  <Link href={v.href as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link href={v.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
                     Version {v.number}
                   </Link>
                 ) : (

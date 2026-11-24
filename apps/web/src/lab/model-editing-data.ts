@@ -52,7 +52,7 @@ export function labEditorProps(slug: ModelSlug, publishOpen = false): ModelEdito
   };
 }
 
-/** SLQ version 2 as it would read once the sample draft is published (a lab sample). */
+/** SLQ version 1, and version 2 as it would read once the sample draft is published (a lab sample, not published). */
 export function labVersionDetail(slug: ModelSlug, number: number): VersionDetailProps | null {
   if (slug !== "slq" || (number !== 1 && number !== 2)) return null;
   const s = strategyBySlug(slug)!;
@@ -66,8 +66,9 @@ export function labVersionDetail(slug: ModelSlug, number: number): VersionDetail
       label: base.label,
       published: "2026-11-18",
       changeNote: "Seeded from audit rubric v3.4 §1",
-      current: false,
+      current: true,
       reviews: reviewsOn(s.currentVersionId),
+      content: base.content,
       compare: null,
     };
   }
@@ -81,9 +82,11 @@ export function labVersionDetail(slug: ModelSlug, number: number): VersionDetail
     label: versionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }),
     published: "2026-11-24",
     changeNote: "Sample: star II reworded and a sample checklist group added.",
-    current: true,
+    // Never published: version 1 stays current in the lab (the fixture reviews are graded on it).
+    current: false,
     reviews: 0,
     sample: true,
+    content: v2,
     compare: { from: base.label, lines, markdown: diffForDocs(versionTitle(v2, 1, 2), lines) },
   };
 }

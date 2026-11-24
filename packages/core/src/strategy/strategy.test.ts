@@ -187,12 +187,35 @@ describe("versionDiff (Q98)", () => {
     };
     expect(versionDiff(v1, v2)).toEqual([
       { kind: "removed", item: "Automatic fail: SLQ or SMC 2.0 taken after a dual sweep", before: "SLQ or SMC 2.0 taken after a dual sweep (adds dual sweep violation)" },
-      { kind: "added", item: "Checklist group: Bias", after: "Daily bias written (always)" },
+      { kind: "added", item: "Checklist group: Bias", after: "Daily bias written (Every trade)" },
     ]);
     const v3: StrategyContent = { ...v2, checklist: [{ title: "Bias", rules: [{ title: "Daily bias written", scope: "winner" }, { title: "DXY marked", scope: "always" }] }] };
     expect(versionDiff(v2, v3)).toEqual([
-      { kind: "changed", item: "Checklist Bias: Daily bias written — applies to", before: "always", after: "winner" },
-      { kind: "added", item: "Checklist Bias: DXY marked", after: "DXY marked (always)" },
+      { kind: "changed", item: "Checklist Bias: Daily bias written — applies to", before: "Every trade", after: "Winners" },
+      { kind: "added", item: "Checklist Bias: DXY marked", after: "DXY marked (Every trade)" },
+    ]);
+  });
+
+  it("a reorder or a case-only rename is a change, so the draft can be published and copied", () => {
+    const a = { title: "A", scope: "always" as const };
+    const b = { title: "B", scope: "always" as const };
+    const v2: StrategyContent = { ...v1, checklist: [{ title: "Entry", rules: [a, b] }, { title: "Exit", rules: [] }] };
+    expect(versionDiff(v2, { ...v2, checklist: [{ title: "Entry", rules: [b, a] }, { title: "Exit", rules: [] }] })).toEqual([
+      { kind: "changed", item: "Checklist Entry: rule order", before: "A, B", after: "B, A" },
+    ]);
+    expect(versionDiff(v2, { ...v2, checklist: [{ title: "Exit", rules: [] }, { title: "Entry", rules: [a, b] }] })).toEqual([
+      { kind: "changed", item: "Checklist group order", before: "Entry, Exit", after: "Exit, Entry" },
+    ]);
+    expect(versionDiff(v2, { ...v2, checklist: [{ title: "entry", rules: [{ title: "a", scope: "always" }, b] }, { title: "Exit", rules: [] }] })).toEqual([
+      { kind: "changed", item: "Checklist group Entry: title", before: "Entry", after: "entry" },
+      { kind: "changed", item: "Checklist entry: A — title", before: "A", after: "a" },
+    ]);
+  });
+
+  it("names an automatic fail by its label, never its key", () => {
+    const v2: StrategyContent = { ...v1, automaticFails: v1.automaticFails.map((f) => (f.key === "wrong-trigger" ? { ...f, label: "Wrong trigger" } : f)) };
+    expect(versionDiff(v1, v2)).toEqual([
+      { kind: "changed", item: 'Automatic fail "Trigger doesn\'t match the logged model": label', before: "Trigger doesn't match the logged model", after: "Wrong trigger" },
     ]);
   });
 

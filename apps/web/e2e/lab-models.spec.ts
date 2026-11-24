@@ -85,9 +85,9 @@ test("the filters offer one Model field with No model", async ({ page }) => {
   await expect(page.getByRole("tablist", { name: "Filter categories" }).getByRole("tab", { name: "Strategy" })).toHaveCount(0);
 });
 
-test("Edit rubric opens the draft editor", async ({ page }) => {
+test("Edit model opens the draft editor", async ({ page }) => {
   await open(page, "/lab/strategies/slq/rules");
-  await page.getByRole("link", { name: "Edit rubric" }).click();
+  await page.getByRole("link", { name: "Edit model" }).click();
   await expect(page).toHaveURL(/\/lab\/strategies\/slq\/edit$/);
   await expect(page.getByRole("heading", { name: "Edit SLQ" })).toBeVisible();
   await expect(page.getByText("Draft · not used for grading")).toBeVisible();
@@ -110,24 +110,29 @@ test("the publish dialog shows the diff, and Publish needs a change note", async
 
 test("an unchanged draft can't be published", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await expect(page.getByText("Draft · no changes yet")).toBeVisible();
+  const publish = page.getByRole("button", { name: "Publish…" });
+  await expect(publish).toBeDisabled();
+  await expect(publish).toHaveAccessibleDescription("No changes to publish yet.");
+  await open(page, "/lab/strategies/traditional-smc/edit/publish");
   const dialog = page.getByRole("dialog", { name: "Publish Traditional SMC version 2" });
   await expect(dialog.getByText("Nothing has changed since the published version, so there is nothing to publish.")).toBeVisible();
   await dialog.getByLabel("Change note").fill("No change");
   await expect(dialog.getByRole("button", { name: "Publish version 2" })).toBeDisabled();
 });
 
-test("dual sweep can't be switched on for Traditional SMC", async ({ page }) => {
+test("dual sweep is not available on Traditional SMC", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
-  const sweep = page.getByRole("switch", { name: "SLQ or SMC 2.0 taken after a dual sweep" });
-  await expect(sweep).toBeDisabled();
-  await expect(sweep).toHaveAccessibleDescription(/SLQ and SMC 2\.0 only/);
+  const fails = page.getByRole("region", { name: "Automatic fails" });
+  await expect(fails.getByRole("switch")).toHaveCount(2);
+  await expect(fails).toContainText("Not available for Traditional SMC: audit rubric §1 applies it to SLQ and SMC 2.0 only.");
 });
 
 test("a blank criterion stops publishing and takes focus", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
   const star = page.getByRole("textbox", { name: "Star I — Context & Window" });
   await star.fill("");
+  await page.getByRole("textbox", { name: "Star II — Liquidity & DXY" }).fill("Edited.");
   await page.getByRole("button", { name: "Publish…" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "before publishing" })).toContainText("Star I needs a criterion.");
   await expect(star).toBeFocused();
@@ -135,30 +140,60 @@ test("a blank criterion stops publishing and takes focus", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("a checklist group and rule can be added, moved and removed by keyboard", async ({ page }) => {
+test("checklist: add, move by keyboard with focus kept, remove with undo, group removal asks first", async ({ page }) => {
   await open(page, "/lab/strategies/traditional-smc/edit");
   const checklist = page.getByRole("region", { name: "Checklist" });
   await checklist.getByRole("button", { name: "Add group" }).click();
-  await checklist.getByRole("textbox", { name: "Group 1" }).fill("Entry");
+  await expect(checklist.getByRole("textbox", { name: "Group 1" })).toBeFocused();
+  await page.keyboard.type("Entry");
   await checklist.getByRole("button", { name: "Add rule to Entry" }).click();
-  await checklist.getByRole("textbox", { name: "Rule 1" }).fill("First");
+  await expect(checklist.getByRole("textbox", { name: "Rule 1" })).toBeFocused();
+  await page.keyboard.type("First");
   await checklist.getByRole("button", { name: "Add rule to Entry" }).click();
-  await checklist.getByRole("textbox", { name: "Rule 2" }).fill("Second");
-  await checklist.getByRole("button", { name: "Move rule 2 up" }).focus();
+  await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toBeFocused();
+  await page.keyboard.type("Second");
+  await checklist.getByRole("button", { name: "Move rule 2, Second up" }).focus();
   await page.keyboard.press("Enter");
   await expect(checklist.getByRole("textbox", { name: "Rule 1" })).toHaveValue("Second");
+  // At the top the up arrow is disabled, so focus moves to the down arrow of the same rule.
+  await expect(checklist.getByRole("button", { name: "Move rule 1, Second down" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Rule moved to position 1." })).toBeVisible();
   await checklist.getByRole("button", { name: "Remove rule 2, First" }).click();
   await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Unsaved changes." })).toBeVisible();
+  await expect(checklist.getByRole("textbox", { name: "Rule 1" })).toBeFocused();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(checklist.getByRole("textbox", { name: "Rule 2" })).toHaveValue("First");
+  await checklist.getByRole("button", { name: "Remove group 1, Entry" }).click();
+  const confirm = page.getByRole("dialog", { name: "Remove “Entry”?" });
+  await expect(confirm).toContainText("Its 2 rules go with it.");
+  await confirm.getByRole("button", { name: "Keep group" }).click();
+  await expect(checklist.getByRole("textbox", { name: "Group 1" })).toHaveValue("Entry");
 });
 
-test("a version page is read only and links back to Versions", async ({ page }) => {
+test("a reorder alone is an unsaved change; the publish dialog opens on the change note", async ({ page }) => {
+  await open(page, "/lab/strategies/slq/edit");
+  await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+  const checklist = page.getByRole("region", { name: "Checklist" });
+  await checklist.getByRole("button", { name: /Move rule 2, .* up/ }).click();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await checklist.getByRole("button", { name: /Move rule 2, .* up/ }).click();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await page.getByRole("button", { name: "Publish…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Publish SLQ version 2" });
+  await expect(dialog.getByRole("textbox", { name: "Change note" })).toBeFocused();
+});
+
+test("a version page is read only, shows what it holds, and links back to Versions", async ({ page }) => {
   await open(page, "/lab/strategies/slq/versions");
   await page.getByRole("link", { name: "Version 1" }).click();
   await expect(page.getByText("The first version, seeded from the rubric doc. Nothing to compare it with.")).toBeVisible();
+  await expect(page.getByText("Version 1 · rubric v3.4 · current")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Rubric" })).toContainText("Context & Window");
   await open(page, "/lab/strategies/slq/versions/2");
   await expect(page.getByText("Version 2 · edited from version 1 (rubric v3.4)")).toBeVisible();
-  await expect(page.getByText("Published versions are read only")).toBeVisible();
+  await expect(page.getByText("Sample · not published")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Changes" }).locator("ins")).toContainText("Sample edit for the lab, not a rule.");
+  await expect(page.getByRole("region", { name: "Checklist" })).toContainText("Losers");
   await expect(page.getByRole("button", { name: "Copy for the docs" })).toBeEnabled();
   await expect(page.getByRole("textbox")).toHaveCount(0);
 });

@@ -15,6 +15,8 @@ import { TAXONOMY, type TagCategory, type TagScope } from "../config/taxonomy";
 /** Which trades a checklist rule is checked on (Q99): every trade, or winners, losers or breakevens only. */
 export type OutcomeScope = "always" | "winner" | "loser" | "breakeven";
 export const OUTCOME_SCOPES: readonly OutcomeScope[] = ["always", "winner", "loser", "breakeven"];
+/** How the app and the diff name each scope. */
+export const OUTCOME_SCOPE_LABELS: Readonly<Record<OutcomeScope, string>> = { always: "Every trade", winner: "Winners", loser: "Losers", breakeven: "Breakevens" };
 
 export interface ChecklistRule {
   readonly title: string;
