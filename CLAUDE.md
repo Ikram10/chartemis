@@ -32,6 +32,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/accounts_rls.sql` (account security checks; always rolls back and always ends in an error, and it passes only when the message is `ALL_CHECKS_PASSED`)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/strategies_rls.sql` (models and taxonomy: RLS, the published-version lock, seed, draft and publish; same rules: passes only on `ALL_CHECKS_PASSED`)
 - `pnpm screens` (builds, then captures every `/lab` route in both themes to `design/screens/`: full page plus one file per section; add new lab routes to `apps/web/src/lab/routes.ts`)
 - `/lab/*` is the design lab: fixture data, no database, open without sign-in on localhost and previews, not-found on production
 - `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.
@@ -42,4 +43,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - One phase per branch (`phase-1-foundation` …); small commits; open a PR with the phase checklist.
 - After UI work: run `pnpm screens`, then the `ui-reviewer` subagent, and fix what it finds before asking Ikram to look.
 - After rule or stats work: run tests, then the `rules-auditor` subagent.
+- After a migration or RLS change: run the `supabase/tests` checks on staging, then the `db-security-auditor` subagent, before asking Ikram to apply anything to prod.
+- After server actions, auth, cookies or data fetching: run the `server-code-reviewer` subagent.
+- After docs changes, and at the end of each phase: run the `docs-sync-auditor` subagent.
 - Ikram prefers direct, structured answers: headings, tables, short lines; say what's wrong first.
