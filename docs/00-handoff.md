@@ -500,7 +500,11 @@
 
 ## Done on 24 Nov (3A, branch `phase-3a-strategies-data`)
 - **Core:** `packages/core/src/strategy/` (`reviewVerdict`, `mistakeTagsFor`, `versionDiff`, `taxonomyDiff`, `diffForDocs`, `seedPayload`, `strategyProblems`); `checkTradeTags("discretion", …)`; `MODEL_LABELS`, `RUBRIC_VERSION`. The Model category is scoped to the three models, so `TAXONOMY_VERSION` is 2026-11-24.1 (the Models lab keeps version 1 pinned to 2026-11-18.1).
-- **Migration 0012** (`strategies_rls.sql` checks it): nine tables with RLS and column grants, lock triggers on published versions, and the seed / draft / publish / discard functions.
+- **Migration 0012** is on **staging only**, applied with Ikram's go-ahead on 24 Nov. It has nine tables with RLS and column grants, lock triggers on published versions, and the seed / draft / publish / discard functions.
+  - On staging, `strategies_rls.sql` gives `ALL_CHECKS_PASSED`, `accounts_rls.sql` still passes and all 33 allowlist checks pass.
+  - `database.types.ts` is regenerated.
+  - The security advisor lists only the seven functions meant for signed-in users (each checks the caller, none open to anon), plus Supabase's own `rls_auto_enable`.
+  - Prod is untouched.
 - **Rules audit fixed:**
   - the lock guards take a share lock on the parent version, so an edit in flight can't land after Publish;
   - a cascade passes the lock only when the user or parent is gone;
