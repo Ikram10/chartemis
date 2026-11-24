@@ -1,0 +1,88 @@
+import { defaultStrategyContent, defaultTaxonomyContent, MODEL_IDS, RUBRIC_CRITERIA, tagsForModel } from "@chartemis/core";
+import { describe, expect, it } from "vitest";
+import { labModelView, taxonomyFor } from "@/lab/models-data";
+import { appModelView, savedModels, seedRows, strategyContent, ukDate, type ModelRows } from "./mapping";
+import { MODEL_SLUGS, modelOfSlug } from "./slugs";
+
+const SEEDED = "2026-11-24T13:05:00Z";
+
+describe("models mapping (Phase 3B)", () => {
+  it("the seeded rows map back to exactly the core constants", () => {
+    const saved = savedModels(seedRows(SEEDED))!;
+    expect(saved.models.map((m) => [m.slug, m.model, m.name])).toEqual([
+      ["slq", "slq", "SLQ"],
+      ["traditional-smc", "smc", "Traditional SMC"],
+      ["smc-2-0", "smc 2.0", "SMC 2.0"],
+    ]);
+    for (const m of saved.models) expect(m.content).toEqual(defaultStrategyContent(m.model));
+    expect(saved.taxonomy).toEqual(defaultTaxonomyContent());
+  });
+
+  it("nothing seeded yet gives null, so the loader seeds", () => {
+    const empty: ModelRows = { strategies: [], versions: [], criteria: [], fails: [], groups: [], rules: [], taxonomyVersions: [], categories: [], tags: [] };
+    expect(savedModels(empty)).toBeNull();
+  });
+
+  it("the current version is the highest published number, and older versions are listed newest first", () => {
+    const rows = seedRows(SEEDED);
+    const v2 = { ...rows.versions[0]!, id: "slq-v2", number: 2, published_at: "2026-11-30T09:00:00Z", change_note: "Star II reworded" };
+    const withV2: ModelRows = {
+      ...rows,
+      versions: [...rows.versions, v2],
+      criteria: [...rows.criteria, ...rows.criteria.filter((c) => c.version_id === "seed-slq-v1").map((c) => ({ ...c, version_id: "slq-v2", criterion: c.star === 2 ? "New star II" : c.criterion }))],
+      fails: [...rows.fails, ...rows.fails.filter((f) => f.version_id === "seed-slq-v1").map((f) => ({ ...f, version_id: "slq-v2" }))],
+    };
+    const slq = savedModels(withV2)!.models[0]!;
+    expect(slq.current.number).toBe(2);
+    // An edited version names no rubric version, though its draft copied version 1's source.
+    expect(appModelView(slq, savedModels(withV2)!.taxonomy).versionLabel).toBe("Version 2");
+    expect(slq.versions.map((v) => v.number)).toEqual([2, 1]);
+    expect(slq.content.criteria[2]).toBe("New star II");
+    // Version 1 is untouched (non-negotiable 3).
+    expect(strategyContent("slq", "seed-slq-v1", withV2).criteria[2]).toBe(RUBRIC_CRITERIA.slq[2]);
+  });
+
+  it("a missing star or an unknown value fails loudly instead of showing a wrong rubric", () => {
+    const rows = seedRows(SEEDED);
+    expect(() => strategyContent("slq", "seed-slq-v1", { ...rows, criteria: rows.criteria.filter((c) => !(c.version_id === "seed-slq-v1" && c.star === 3)) })).toThrow(/no star 3/);
+    expect(() => strategyContent("slq", "seed-slq-v1", { ...rows, fails: [{ version_id: "seed-slq-v1", key: "made-up", label: "x", mistake_tag: "x", sort: 9 }] })).toThrow(/automatic fail/);
+  });
+
+  it("publish dates are UK calendar dates", () => {
+    expect(ukDate("2026-11-24T23:30:00Z")).toBe("2026-11-24");
+    expect(ukDate("2026-07-01T23:30:00Z")).toBe("2026-07-02");
+  });
+});
+
+describe("the real detail view before any trade", () => {
+  const saved = savedModels(seedRows(SEEDED))!;
+  const view = (i: number) => appModelView(saved.models[i]!, saved.taxonomy);
+
+  it("shows the saved rubric and fails with no figures", () => {
+    const slq = view(0);
+    expect(slq.versionLabel).toBe("Version 1 · rubric v3.5");
+    expect(slq.stats).toBeNull();
+    expect(slq.trades).toBeNull();
+    expect(slq.stars.map((s) => s.criterion)).toEqual([1, 2, 3, 4, 5].map((n) => RUBRIC_CRITERIA.slq[n as 1]));
+    expect(slq.stars.every((s) => s.follow === null)).toBe(true);
+    expect(view(1).fails.map((f) => f.key)).toEqual(["no-dxy-confirmation", "wrong-trigger"]);
+    expect(slq.app).toBe(true);
+    expect(slq.basePath).toBe("/models");
+  });
+
+  it("version 1's note says where it was seeded from", () => {
+    expect(view(0).versions).toEqual({
+      headers: ["Rubric", "Change note"],
+      rows: [{ id: "seed-slq-v1", number: 1, current: true, published: "2026-11-24", cells: ["v3.5", "Seeded from audit rubric v3.5 §1"], reviews: 0 }],
+    });
+  });
+
+  it("the taxonomy and setups match the lab's for every model", () => {
+    MODEL_SLUGS.forEach((slug, i) => {
+      expect(view(i).taxonomy).toEqual(taxonomyFor(slug));
+      expect(view(i).facts).toEqual(labModelView(slug).facts);
+      expect(view(i).taxonomy).toEqual(tagsForModel(defaultTaxonomyContent(), modelOfSlug(slug)).map((c) => ({ id: c.id, label: c.label, tags: c.tags })));
+    });
+    expect(MODEL_IDS).toHaveLength(3);
+  });
+});

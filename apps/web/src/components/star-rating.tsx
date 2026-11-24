@@ -1,4 +1,4 @@
-import { isAPlusExecution, RATING_SCALE, RUBRIC_STARS, verdictForStars, type StarNumber } from "@chartemis/core";
+import { isAPlusExecution, RATING_SCALE, reviewVerdict, RUBRIC_STARS, type StarNumber } from "@chartemis/core";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -17,8 +17,8 @@ export interface StarRatingProps {
   /** "compact" for tables (stars + count); "detailed" for the trade page (one row per star). */
   readonly variant?: "compact" | "detailed";
   /**
-   * The review carries an automatic fail. The star verdict is then replaced by "Automatic fail":
-   * the rubric does not say what verdict such a review gets, so none is claimed.
+   * The review carries an automatic fail. The verdict is then "Rule break, review required" whatever
+   * the stars, and the fail shows as its own flag (Q18, audit_rubric §1).
    */
   readonly automaticFail?: boolean;
   /** A No stop or Data quality flag is unresolved: the stars stand, the A+ laurel waits (Q80). */
@@ -38,32 +38,31 @@ export interface StarRatingProps {
  * are a separate flag.
  */
 function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
-  if (automaticFail) {
-    return (
-      <p className="type-label inline-flex items-center gap-1.5 text-crimson">
-        <OctagonX aria-hidden strokeWidth={1.5} className="size-3.5" />
-        Automatic fail
-      </p>
-    );
-  }
-  const verdict = verdictForStars(passed);
+  const verdict = reviewVerdict(passed, automaticFail);
   if (verdict === "rule-break") {
     return (
-      <p className="type-label inline-flex items-center gap-1.5 text-crimson">
-        <ShieldAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
-        {RATING_SCALE[verdict]}
-      </p>
+      <div className="flex flex-col items-end gap-1">
+        <p className="type-label inline-flex items-center gap-1.5 text-crimson">
+          <ShieldAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+          {RATING_SCALE[verdict]}
+        </p>
+        {automaticFail ? (
+          <p className="type-label inline-flex items-center gap-1.5 text-crimson">
+            <OctagonX aria-hidden strokeWidth={1.5} className="size-3.5" />
+            Automatic fail
+          </p>
+        ) : null}
+      </div>
     );
   }
   return <p className="type-label text-muted-foreground">{RATING_SCALE[verdict]}</p>;
 }
 
-/** In tables: a crimson icon after n/5 when the review is an automatic fail or a rule-break verdict. */
+/** In tables: a crimson icon after n/5 when the verdict is a rule break; an automatic fail says so (Q18). */
 function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
-  const ruleBreak = verdictForStars(passed) === "rule-break";
-  if (!automaticFail && !ruleBreak) return null;
+  if (reviewVerdict(passed, automaticFail) !== "rule-break") return null;
   const Icon = automaticFail ? OctagonX : ShieldAlert;
-  const label = automaticFail ? "Automatic fail" : RATING_SCALE["rule-break"];
+  const label = automaticFail ? `${RATING_SCALE["rule-break"]}: automatic fail` : RATING_SCALE["rule-break"];
   return (
     <Tooltip>
       <TooltipTrigger aria-label={label} className="rounded-sm text-crimson outline-none focus-visible:ring-2 focus-visible:ring-ring">

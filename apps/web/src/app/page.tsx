@@ -1,10 +1,8 @@
 import { Suspense } from "react";
-import { AccountSelector } from "@/components/accounts/account-selector";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
-import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton, SelectorSkeleton } from "@/components/accounts/skeletons";
+import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
+import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
 import { AppDashboard, ChallengeGrid, DashboardNextStep, MixedNotice } from "@/components/dashboard/app-dashboard";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
-import { selectAccounts } from "@/lib/accounts/actions";
 import { challengeView } from "@/lib/accounts/challenge";
 import { loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -17,16 +15,8 @@ import { loadForUser } from "@/lib/auth/user";
 export default function HomePage() {
   return (
     <AppDashboard
-      account={
-        <Suspense fallback={<SelectorSkeleton />}>
-          <Selector />
-        </Suspense>
-      }
-      viewMode={
-        <Suspense fallback={<ViewModeSwitch />}>
-          <UnitSwitch />
-        </Suspense>
-      }
+      account={<AccountControl pathname="/" />}
+      viewMode={<UnitControl pathname="/" />}
       notice={
         <Suspense fallback={null}>
           <Notice />
@@ -47,19 +37,6 @@ export default function HomePage() {
 }
 
 const data = async () => (await loadForUser("/", loadSelection)).data;
-
-async function Selector() {
-  const { accounts, value } = await data();
-  if (!accounts.length) return null;
-  return <AccountSelector accounts={accounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} />;
-}
-
-const currenciesOf = (accounts: readonly { currency: string }[]) => [...new Set(accounts.map((a) => a.currency))] as ("USD" | "GBP" | "EUR")[];
-
-async function UnitSwitch() {
-  const { selection } = await data();
-  return <ViewModeSwitch currency={selection.currency} currencies={currenciesOf(selection.accounts)} />;
-}
 
 async function Notice() {
   const { selection } = await data();

@@ -15,6 +15,8 @@ export interface TagChipProps {
   readonly value: string;
   /** Text to show when it differs from the stored value (a model's name). */
   readonly label?: string;
+  /** The saved taxonomy's description (the real Models pages). Without it, the code taxonomy's is used. */
+  readonly description?: string;
   readonly className?: string;
 }
 
@@ -26,8 +28,8 @@ const base = "type-label inline-flex h-6 items-center rounded-sm bg-raised px-2 
  * on a 4/5 trade is not a rule break, and crimson is kept for rule breaks. Ochre sits close to
  * gold, so it is only ever shown as a tinted chip with an icon, a form gold never takes.
  */
-export function TagChip({ category, value, label, className }: TagChipProps) {
-  const description = tagDescription(category, value);
+export function TagChip({ category, value, label, description: saved, className }: TagChipProps) {
+  const description = saved ?? tagDescription(category, value);
   const mistake = category === "mistakes";
   const classes = cn(base, mistake && "gap-1.5 bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] text-ochre", className);
 

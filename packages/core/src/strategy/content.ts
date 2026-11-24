@@ -10,7 +10,7 @@
 
 import { automaticFailsFor, MODEL_LABELS, RUBRIC_CRITERIA, RUBRIC_STARS, type AutomaticFailId, type StarNumber } from "../config/rubric";
 import type { ModelId } from "../config/rules";
-import { TAXONOMY, type TagCategory } from "../config/taxonomy";
+import { TAXONOMY, type TagCategory, type TagScope } from "../config/taxonomy";
 
 /** Which trades a checklist rule is checked on (Q99): every trade, or winners, losers or breakevens only. */
 export type OutcomeScope = "always" | "winner" | "loser" | "breakeven";
@@ -133,4 +133,18 @@ export function taxonomyProblems(content: TaxonomyContent, inUse: readonly strin
   const mistakes = content.categories.find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
   for (const tag of inUse) if (!mistakes.includes(tag)) problems.push(`the Mistakes tag "${tag}" is used by an automatic fail`);
   return problems;
+}
+
+/**
+ * The categories and tags a model's trades carry (playbook §8): a category scoped to other models is
+ * left out (SLQ has no Trend, POI or Premium/Discount), the Model category keeps only the model's own
+ * tag, and Setups keeps only that model's setups. Works for discretion trades too (Q29).
+ */
+export function tagsForModel(taxonomy: TaxonomyContent, model: TagScope): TagCategory[] {
+  return taxonomy.categories
+    .filter((c) => !c.models || c.models.includes(model))
+    .map((c) => ({
+      ...c,
+      tags: c.id === "model" ? c.tags.filter((t) => t.value === model) : c.tags.filter((t) => (!t.model || t.model === model) && (!t.models || t.models.includes(model))),
+    }));
 }

@@ -1,4 +1,6 @@
-# TradeZella 5-Star Audit & Journal Templates (v3.4 — Nov 2026)
+# TradeZella 5-Star Audit & Journal Templates (v3.5 — Nov 2026)
+
+v3.5 (24 Nov 2026): the automatic fail verdict (§1) and the tags a discretion trade carries (§4). Nothing else changed from v3.4.
 
 Every trade is graded on execution against **its own model**, independent of P&L.
 Step 1 of every audit: identify the model (SLQ / Traditional SMC / SMC 2.0) using playbook §4. Each star then uses that model's criteria.

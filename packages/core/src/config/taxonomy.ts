@@ -1,5 +1,5 @@
 /**
- * Tag taxonomy — copied from docs/trading/audit_rubric.md §4 (v3.4) and playbook.md §8.
+ * Tag taxonomy — copied from docs/trading/audit_rubric.md §4 (v3.5) and playbook.md §8.
  * Tag pickers in the app are limited to these values.
  * `wrong trigger`, `dual sweep violation` and `no dxy confirmation` were confirmed active by
  * Ikram on 15 Nov 2026 (the rubric still words them as "recommended new").

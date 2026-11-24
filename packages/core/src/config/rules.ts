@@ -5,7 +5,7 @@
  * NEVER add a value here that is not in a doc. If a doc is silent or contradictory, stop and ask.
  * Prop-firm limits are not rules: they are per-account data (account_rules, Phase 2).
  *
- * Docs (docs/trading/): playbook.md · audit_rubric.md v3.4 · risk_management.md v4
+ * Docs (docs/trading/): playbook.md · audit_rubric.md v3.5 · risk_management.md v4
  */
 
 export const RULES_VERSION = "2026-11-23.1";

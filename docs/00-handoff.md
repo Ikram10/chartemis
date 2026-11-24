@@ -492,6 +492,7 @@
 - **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
 - **Q29 (closed):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
 - **Q99:** each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty.
+- **Q102 (closed):** audit_rubric is now v3.5, with a change line under its title. `RUBRIC_VERSION` is v3.5 and the seed source is "audit_rubric.md v3.5 §1". The Models lab keeps version 1 pinned to v3.4. **Ikram to mirror the version in the claude.ai Trading project.**
 - **Also:**
   - the taxonomy has its own versions, shared by all models;
   - edits are drafts until published, and published versions are locked in the database;
@@ -521,6 +522,51 @@
   - Prod has 1 user and no models yet; they are seeded on first visit in 3B.
   - The CLI is linked back to staging.
 - **Next:** merge PR #22, then 3B (real Models pages).
+
+## Decided on 24 Nov (3B)
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 is ready to merge; its handoff conflict is resolved.
+- **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
+
+## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
+- **Real pages:**
+  - `/models`: the Gate D empty Models screen, on the real shell;
+  - `/models/[model]` and `/[model]/[tab]`: the approved detail layout, prerendered frames with the content streamed in behind shaped placeholders;
+  - the sidebar's Models item is live.
+- **Seeding:** `loadModels()` reads the nine 0012 tables in one parallel round trip. On the first visit it calls `seed_strategies(seedPayload())` and reads again.
+- **Mapping:** `lib/models/mapping.ts` maps rows to core content (tested: the seeded rows give back exactly the core constants) and to the page view. Version 1's change note reads "Seeded from audit_rubric.md v3.5 §1".
+- **Components take data in:**
+  - `ModelDetail` takes one view, so the lab and the app share it;
+  - the empty list is `ModelsStarter`;
+  - the Dashboard and Models headers share `AccountControl` / `UnitControl`.
+- **Core:** `tagsForModel` (the Models taxonomy filter); `reviewVerdict` also takes a yes/no.
+- **Q18 display:** a review with an automatic fail shows "Rule break, review required" and the Automatic fail flag; the compact table flag says so too.
+- **Lab:** `/lab/app-shell/models` and its detail tabs show the real components on the seeded rows (no database).
+- **Reviews fixed:**
+  - server: the first-visit seed (a write) now runs only after the sign-in and allowlist check; reads fetch only the current versions, so PostgREST's 1000-row cap can't cut the taxonomy short; a seed still committing is read as "not yet"; account changes revalidate `/models`;
+  - rules: an edited version no longer claims "rubric v3.5"; the Notebook list shows Q18's "Rule break" with the automatic fail; the fixture test checks that every automatic fail is a rule break; fail counts show "—" before any review; the lab's seed is dated 24 Nov.
+  - UI:
+    - model names in the list look like links, with each model's icon;
+    - empty figures keep their (i) definitions;
+    - tag descriptions come from the saved taxonomy;
+    - Versions has a Rubric column, and the Taxonomy tab names its taxonomy version;
+    - the repeated "Rule break" badge under the Q18 verdict is gone;
+    - the row menu offers Rename and Colour (Soon), not Archive.
+  - UX:
+    - a model's header and tabs are drawn once by `models/[model]/layout.tsx`, so switching tabs streams only the tab body (no flicker, focus stays on the tab);
+    - each tab has its own page title;
+    - one line under the header says why the figures are "—";
+    - the Rules tab states the Q18 consequence;
+    - "Soon" reads the same everywhere in the app; Notes shows an empty state;
+    - a failed tab keeps the shell, with Try again and Back to Models;
+    - the skeletons say what is loading.
+- **Not done (minor, from the reviews):**
+  - no branded 404 page;
+  - the sidebar's Models item stays `aria-current="page"` on a model's tabs;
+  - version 1's date reads "Published" though it was set up on first visit;
+  - the Q99 checklist has no placeholder card (it comes with 3C editing);
+  - the DXY check and A+ note come from core, not the saved version (3C should version them or mark them not editable).
+
+- **3B approved by Ikram (24 Nov)** on the PR #23 preview.
 
 ## Next actions, in order
 1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
@@ -555,8 +601,9 @@
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 100 | Applied pending confirmation: dual sweep can't be added as an automatic fail on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the current taxonomy. Keep both rules, or allow either one through an edit? | Phase 3C |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
-| 102 | audit_rubric §1 and §4 changed on 24 Nov (Q18, Q29). Bump the header to v3.5? That also changes `RUBRIC_VERSION` and the seed's source label. | Before 3B |
 | 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
+| 104 | An edited model (3C) now shows just "Version N" in its header; only the seeded version 1 says "rubric v3.5". Should an edit say more, such as "edited from v3.5"? `start_draft` still copies version 1's source line into the draft (0012), and 3C may want it blank. | Phase 3C |
+| 105 | Is Q18 (an automatic fail is a rule break) part of the versioned rubric? The 16 Nov review was graded on version 1 (rubric v3.4, no stated consequence) and now shows the Q18 verdict. Its fixture already said "Rule break: yes", so nothing visible changed. | Phase 4 |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

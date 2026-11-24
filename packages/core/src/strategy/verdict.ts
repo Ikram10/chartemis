@@ -7,9 +7,11 @@
 import { verdictForStars, type AutomaticFailId, type RatingVerdict } from "../config/rubric";
 import type { AutoFailContent } from "./content";
 
-export function reviewVerdict(passed: number, automaticFails: readonly AutomaticFailId[]): RatingVerdict {
+/** `automaticFails`: the review's fails, or just whether it has any. */
+export function reviewVerdict(passed: number, automaticFails: readonly AutomaticFailId[] | boolean): RatingVerdict {
   const fromStars = verdictForStars(passed);
-  return automaticFails.length > 0 ? "rule-break" : fromStars;
+  const failed = typeof automaticFails === "boolean" ? automaticFails : automaticFails.length > 0;
+  return failed ? "rule-break" : fromStars;
 }
 
 /**

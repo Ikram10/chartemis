@@ -5,7 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
-import { LegacyLevelsFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { LegacyLevelsFlag, NoStopFlag } from "@/components/flags";
 import { resultOf } from "@/components/result-badge";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
@@ -211,7 +211,6 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
           Rating
         </h3>
         <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
-        {trade.ruleBreak ? <RuleBreakBadge className="self-start" /> : null}
       </section>
 
       <section aria-labelledby="review-takeaways" className="flex flex-col gap-2">

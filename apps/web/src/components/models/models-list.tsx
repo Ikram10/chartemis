@@ -1,17 +1,17 @@
 "use client";
 
-import { LayoutGrid, MoreVertical, Plus, Rows3 } from "lucide-react";
+import { LayoutGrid, Plus, Rows3 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { modelHeadline, modelHeadlineTies, modelStats, STRATEGIES, type ModelSlug } from "@/lab/models-data";
 import { AmountText, pct, PlainText, ratio, SignedRText, useNetLabel } from "@/components/reports/stat-parts";
 import { ModelIcon } from "./model-icon";
+import { RowMenu } from "./row-menu";
 
 const plural = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 const HEADLINES = [
@@ -56,20 +56,6 @@ function Headlines() {
         );
       })}
     </div>
-  );
-}
-
-export function RowMenu({ name }: { name: string }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`${name} actions`} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring">
-        <MoreVertical aria-hidden strokeWidth={1.5} className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem disabled>Edit (coming soon)</DropdownMenuItem>
-        <DropdownMenuItem disabled>Archive (coming soon)</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
