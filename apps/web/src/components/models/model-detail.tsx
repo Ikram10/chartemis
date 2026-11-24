@@ -288,11 +288,11 @@ function Rules({ view }: { view: ModelDetailView }) {
             </Button>
           ) : (
             <span className="flex items-center gap-3">
-              <span className="type-label text-muted-foreground">Editing creates a new version · coming soon</span>
-              <Button variant="outline" disabled>
+              <span className="type-label text-muted-foreground">Editing creates a new version</span>
+              <Link href={`${view.basePath}/${view.slug}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
                 <Pencil aria-hidden strokeWidth={1.5} />
                 Edit rubric
-              </Button>
+              </Link>
             </span>
           )
         }
@@ -457,7 +457,14 @@ function Versions({ view }: { view: ModelDetailView }) {
           {rows.map((v) => (
             <TableRow key={v.id}>
               <TableCell className="font-medium">
-                Version {v.number} {v.current ? <span className="type-label ml-1 text-muted-foreground">current</span> : null}
+                {v.href ? (
+                  <Link href={v.href as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    Version {v.number}
+                  </Link>
+                ) : (
+                  <>Version {v.number}</>
+                )}{" "}
+                {v.current ? <span className="type-label ml-1 text-muted-foreground">current</span> : null}
               </TableCell>
               <TableCell>{dateLabel(v.published)}</TableCell>
               {v.cells.map((c, i) => (

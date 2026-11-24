@@ -31,6 +31,8 @@ export interface VersionsView {
     readonly published: string;
     readonly cells: readonly string[];
     readonly reviews: number;
+    /** The version's own page (its diff), where there is one. */
+    readonly href?: string;
   }[];
 }
 
