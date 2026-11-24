@@ -19,7 +19,10 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 | Fixed models | The three models stay fixed in V1. You can rename a model's label and change its colour. Adding or deleting a model waits for a later phase. |
 | Q104 | An edited version says what it came from: "Version 2 · edited from version 1 (rubric v3.5)". A new draft's `source` is blank (0013). |
 | Q105 | Q18 is a fixed rule in core, not versioned: it applies to every version and can't be switched off. |
-| Q100 | Both publish refusals stay: no dual sweep on Traditional SMC; each fail's Mistakes tag is in the latest published taxonomy. |
+| Q100 | Both publish refusals stay: no dual sweep on Traditional SMC; each fail's Mistakes tag is in the latest published taxonomy. Q106 adds a third. |
+| Q106 | Third publish refusal: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC). |
+| Q107 | A rubric criterion is one line (audit_rubric §1 is a table). The editor turns a line break into a space; core and 0013 refuse one. |
+| Q108–Q109 | Each automatic fail adds only its own Mistakes tag: No DXY confirmation → `no dxy confirmation`, Dual sweep → `dual sweep violation`, Wrong trigger → `wrong trigger`. Shown as fixed text; core and 0013 refuse any other. |
 | DXY / A+ | The DXY direction check and the A+ note stay read only from core, labelled as such; not versioned. |
 
 ## 3A — Data and core (branch `phase-3a-strategies-data`)
@@ -52,6 +55,10 @@ Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with
 - [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way.
 - [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
 - [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
+- [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging (24 Nov), checks pass. Prod waits on Ikram's go-ahead and must come before the merge.
+- [x] **Real pages (3C-i):** `/models/<model>/edit`, server actions `saveDraft` / `publishDraft` / `discardDraft` (stale-tab refusal), `/models/<model>/version/<n>`, "Continue draft" on Rules and Versions. Lab also has `/lab/strategies/traditional-smc/edit` and `/slq/versions/1`.
+- [ ] Rename from the Models row menu (still "Soon").
+- [ ] **3C-ii carry-overs:** a taxonomy publish refuses narrowing a tag's or category's scope under a model whose current fail adds it (reverse Q55, core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
 
 ## Verification
 1. Unit tests:

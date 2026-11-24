@@ -521,10 +521,10 @@
   - The security advisor shows the same list as staging, nothing new.
   - Prod has 1 user and no models yet; they are seeded on first visit in 3B.
   - The CLI is linked back to staging.
-- **Next:** merge PR #22, then 3B (real Models pages).
+- **Next:** merge PR #22, then 3B (real Models pages). (Done: PR #22 and #23 merged.)
 
 ## Decided on 24 Nov (3B)
-- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 is ready to merge; its handoff conflict is resolved.
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) is ready to merge; its handoff conflict is resolved. It is still open.
 - **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
 
 ## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
@@ -564,7 +564,7 @@
   - the sidebar's Models item stays `aria-current="page"` on a model's tabs;
   - version 1's date reads "Published" though it was set up on first visit;
   - the Q99 checklist has no placeholder card (it comes with 3C editing);
-  - the DXY check and A+ note come from core, not the saved version (3C should version them or mark them not editable).
+  - the DXY check and A+ note come from core, not the saved version (resolved in the 3C plan: read only from core, labelled not editable, not versioned).
 
 - **3B approved by Ikram (24 Nov)** on the PR #23 preview.
 - **PR #23 merged** into `main` (24 Nov, merge commit `1d467ba`, CI green).
@@ -635,10 +635,11 @@
   - `taxonomyDiff` must compare `src`, category order and tag order.
 
 ## Next actions, in order
-1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
-3. **Loading (to decide):** frame first, shaped skeletons, per-route loading states, fewer round trips; optimistic saves and a delayed loader are optional.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Ikram's staging test of 3C-i** on the PR #24 preview: edit SLQ star II, publish with a note, check version 2 and its diff, confirm version 1 is unchanged, discard a second draft.
+2. **Migration 0013 on prod**, only on Ikram's separate go-ahead, then `strategies_rls.sql`, `accounts_rls.sql` and the 33 allowlist checks there. **0013 must reach prod before PR #24 reaches `main`**, because the real edit page calls `save_draft`.
+3. **Merge PR #24** right after, on Ikram's go-ahead. PR #20 (docs) is still open.
+4. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
+5. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
