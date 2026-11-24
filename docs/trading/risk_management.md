@@ -31,7 +31,7 @@ General risk rules for all models and all accounts. All rules confirmed, except 
 - **Daily stop:** stop trading for the day at **−2%** realised loss.
 - **Max trades per day:** **3**, across both pairs.
 - **Correlated exposure:** EUR/USD and USD/CAD are both USD pairs — max **1% combined** open risk across both at any time.
-- **Drawdown rule:** cut risk to **0.5%** per trade after a **−5%** drawdown from the equity peak. Return to **1%** once **half of the deepest drawdown reached** is recovered, measured from the equity peak (e.g. deepest point −5% → back to −2.5%; deepest point −8% → back to −4%).
+- **Drawdown rule:** cut risk to **0.5%** per trade after a **−5%** drawdown from the equity peak. Return to **1%** once **half of the deepest drawdown reached** is recovered, measured from the equity peak (e.g. deepest point −5% → back to −2.5%; deepest point −8% → back to −4%). The deepest drawdown resets at a **new equity peak**. If equity falls back to **−5%** after risk has returned to 1%, before a new peak, risk is **cut to 0.5% again**. Exactly −5.00% cuts risk, and exactly half recovered restores it (Ikram, 23 Nov 2026, Q3). Risk also stays at 0.5% until equity is **better than −5%**, so a deepest point past −10% restores just above −5%, not at half (e.g. deepest −12% → back above −5%) (Q82).
 
 ---
 

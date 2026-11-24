@@ -71,8 +71,8 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 |---|---|---|
 | allowlist | Who may sign in | email |
 | account_types | Dynamic types | name, is_backtest, sort |
-| accounts | Account profiles | name, type, firm, stage, currency, initial_balance, start_date, status, breakeven_r |
-| account_rules | Limits, targets, personal risk rules | daily_loss {mode, value, base, reset_tz}, max_loss {mode, value, base, static/trailing}, profit_target, weekly/monthly targets, min_trading_days, payout dates, risk_per_trade, daily_stop, max_trades, max_open_risk |
+| accounts | Account profiles | name, type, firm, stage, currency, initial_balance, base_balance, start_date, status, breakeven_r, enforce_news_lockout (a firm warning only) |
+| account_rules | A firm's limits and targets (the user's own risk rules stay read-only in core `RULES`) | daily_loss {pct or amount of base_balance, basis, reset time and zone}, max_loss {pct or amount, static/trailing, trailing base}, profit, weekly and monthly targets, min_trading_days, payout_dates, source |
 | prop_transactions | Fees, resets, payouts | account_id, kind, amount, date |
 | strategies / strategy_versions | Versioned strategies | name, colour, icon · version, published_at |
 | models | Models per version | name |
@@ -93,7 +93,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | insights | Computed insights | level (trade/day), key, payload, date |
 | price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
 
-Seeds: Core Playbook (3 models, rubric v3.4 criteria, automatic fails, full taxonomy incl. `wrong trigger`, `dual sweep violation`, `no dxy confirmation`), risk defaults from risk_management.md, Progress Tracker defaults (journal by 07:00, playbook match, stop-loss match, max loss per trade and per day).
+Seeds: Core Playbook (3 models, rubric v3.4 criteria, automatic fails, full taxonomy incl. `wrong trigger`, `dual sweep violation`, `no dxy confirmation`), default account types, Progress Tracker defaults (journal by 07:00, playbook match, stop-loss match, max loss per trade and per day).
 
 ## 5. Phases (renumbered from 1)
 

@@ -157,7 +157,7 @@ export const PERSONAL_RULES = [
   { label: "Combined open risk", value: `≤ ${RULES.risk.maxCombinedOpenRiskPct.value}%`, src: RULES.risk.maxCombinedOpenRiskPct.src },
   {
     label: "Drawdown rule",
-    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered`,
+    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(RULES.risk.drawdown.value.triggerPct)}%`,
     src: RULES.risk.drawdown.src,
   },
   { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },

@@ -436,22 +436,43 @@
 - The security advisor's warning on `public.rls_auto_enable()` is Supabase's own event-trigger helper, also present in staging. Left alone.
 - **Phase 1 is complete.**
 
+## Decided on 23 Nov (Phase 2, Accounts; spec in `docs/phases/phase-2.md`)
+- **Q71:** daily loss is configurable per account: basis, % or fixed amount, base balance, reset time and zone. Bases: start-of-day balance (form default), start-of-day equity (kept from Q68), higher of balance or equity, trailing equity. FTMO's current page uses the midnight balance minus 5% of initial, with floating P&L counted.
+- **Trailing:** the daily floor follows the **highest equity today**, restarting at each daily reset.
+- **Base balance:** every % firm limit uses it, and a scaling plan can raise it. Initial balance stays.
+- **Defaults:** turning on Daily loss prefills 5%, day-start balance, 00:00 Europe/Prague, all editable. No firm names or presets.
+- **News flag:** `enforce_news_lockout` controls a **firm** warning only. Ikram's own §4 rules stay on for every account.
+- **Q3:** the deepest drawdown resets at a new equity peak; falling back to −5% after restoring cuts risk to 0.5% again; exactly −5.00% cuts and exactly half recovered restores. Written into risk_management §3. **Ikram to mirror it in the claude.ai Trading project.**
+- **Q82:** past −10%, risk stays at 0.5% until equity is also better than −5%, so −5% or worse always means 0.5%. Written into risk_management §3. **Ikram to mirror it too.**
+- **Q83:** base balance may be below initial balance, with a warning on the form.
+- **Q84:** names are unique among active accounts, so an archived name can be reused.
+- **Q85:** equity exactly on a firm's floor shows as hit.
+- **Q13:** the money view mode shows the account's currency; a mixed-currency selection never adds money together.
+- **Q14:** default account types are added per user by an idempotent step on first use, with no trigger on `auth.users`. Phase 3 seeds follow the same pattern.
+- **Also:** the table stays `accounts`; personal risk rules stay read-only in core `RULES`; accounts are archived, never deleted; "Percent of" is replaced by Base balance.
+
+## Done on 23 Nov (2A, branch `phase-2a-accounts-data`)
+- **PR #16 merged** into `main`.
+- **Migrations 0004–0007** (`account_types`, `accounts`, `account_rules`, `prop_transactions`, `seed_account_types`, then the audit's hardening, reset-zone check and NaN checks) are applied to **staging only**. Prod has not been touched. `database.types.ts` is regenerated.
+- **Core:** `packages/core/src/accounts/` (`limitAmount`, `dailyLossFloor`, `maxLossFloor`, `profitTargetBalance`, `floorStatus`, `isValidTimeZone`, `tradingDay`, `drawdownRiskState`). RULES_VERSION 2026-11-23.1; the Models lab keeps version 1 pinned to 2026-11-18.1 for rules and taxonomy. `zonedWallTimeToUtc` now handles repeated and skipped hours in every zone.
+- **Security:** `supabase/tests/accounts_rls.sql` passes on staging and rolls back, so no test data is kept.
+
+- **Not yet (Phase 4):** a cTrader time inside a skipped DST hour should be flagged as bad data at import. Two such closes on one position would otherwise map to one instant and de-dupe to one.
+
 ## Next actions, in order
-1. **Phase 2 (Accounts) spec** in plan mode. Q71 (FTMO daily loss from balance or equity) is needed there, with Q3 and Q13.
-2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Phase 2B:** real app shell and Accounts settings, then **2C:** selector, currency, prop transactions and challenge widget.
+2. **Migrations 0004–0007 on prod**, only on Ikram's separate go-ahead, after the Phase 2 PRs are approved.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
 | # | Question | Needed by |
 |---|---|---|
-| 3 | Drawdown rule, follow-ups: when does "deepest drawdown" reset (at a new equity peak?), and does a fall back to −5% after restoring cut risk again? Also: does the reworded §3 make risk_management v4.1? | Phase 2 |
 | 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
-| 13 | View mode is labelled "$". Ikram's FTMO account is USD, but accounts carry a currency: label the mode by account currency? | Phase 2 |
-| 14 | Seeds (Core Playbook, account types, Progress rules) need a per-user seeding rule to fit `user_id` on every table. | Phase 2–3 specs |
 | 18 | What does an automatic fail do to the verdict? audit_rubric §1 lists the automatic fails without a consequence; the only evidence is the 16 Nov fixture row (4 stars, automatic fail, "Rule break: yes"). Nothing is coded: the UI shows "Automatic fail" in place of a star verdict. Also: does an automatic fail always carry its matching Mistakes tag? | Phase 3 |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
@@ -461,12 +482,15 @@
 | 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
 | 39 | Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
 | 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
-| 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with Q3)? | Any time |
+| 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with the Q3 wording in §3)? | Any time |
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
-| 71 | FTMO's daily loss is counted from the **balance** at the day's start in the lab. Confirm against your FTMO account (balance, equity, or the higher of the two). | Phase 2 |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
+| 81 | Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
+| 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
+| 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
+| 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
