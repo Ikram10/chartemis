@@ -308,6 +308,7 @@ as $$
     where g.taxonomy_version_id = p_version and g.user_id = p_user and c.key = 'setups'
       and (c.models is null or p_scope = any (c.models))
       and g.setup_model = p_scope and g.pick_group is null
+      and (g.models is null or p_scope = any (g.models))
   );
 $$;
 

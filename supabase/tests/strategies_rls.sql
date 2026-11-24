@@ -886,10 +886,11 @@ begin
     $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$,
     format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "pick": {"group": "g", "required": false}}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin)
   ];
+  bads := bads || format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": false}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin);
   msgs := array[
     'models a category is used on are set by the playbook', 'models, setup and pick group are set by the playbook',
     'models, setup and pick group are set by the playbook', 'new tag can''t join a pick group', 'pick-group tag can''t be removed',
-    'Only Setups tags have a pick group'
+    'Only Setups tags have a pick group', 'models, setup and pick group are set by the playbook'
   ];
   for n in 1 .. array_length(bads, 1) loop
     perform public.save_taxonomy_draft(tax_draft, bads[n]::jsonb);
@@ -914,6 +915,27 @@ begin
   if (published ->> 'number')::int <> 4 then raise exception 'FAILED: the taxonomy should be version 4, got %', published; end if;
   published := public.publish_draft(smc_draft, 'Wrong trigger is an automatic fail');
   if (published ->> 'number')::int <> 2 then raise exception 'FAILED: Traditional SMC should be version 2, got %', published; end if;
+
+  -- Q110: a model that has a setup tag keeps one. Version 5 adds a plain Traditional SMC setup; a draft
+  -- that drops it is refused.
+  tax_draft := public.start_taxonomy_draft();
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}, {"value": "a setup", "model": "smc"}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
+  published := public.publish_taxonomy_draft(tax_draft, 'A Traditional SMC setup added');
+  if (published ->> 'number')::int <> 5 then raise exception 'FAILED: the taxonomy should be version 5, got %', published; end if;
+  tax_draft := public.start_taxonomy_draft();
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
+  ok := false;
+  begin
+    perform public.publish_taxonomy_draft(tax_draft, 'Last Traditional SMC setup removed');
+  exception when check_violation then ok := sqlerrm like '%needs a setup tag%'; end;
+  if not ok then raise exception 'FAILED: a taxonomy removed a model''s last setup tag'; end if;
+  perform public.discard_taxonomy_draft(tax_draft);
 
   tax_draft := public.start_taxonomy_draft();
   perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [

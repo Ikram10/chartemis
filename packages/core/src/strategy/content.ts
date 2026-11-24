@@ -245,7 +245,7 @@ const pickKey = (t: { pick?: { group: string; required: boolean } }) => (t.pick 
 /** A setup tag of the scope that is not a context pick (pro trend / counter trend / pd swept), in a Setups category that applies to it. */
 const hasPlainSetup = (x: TaxonomyContent, scope: TagScope) => {
   const setups = x.categories.find((c) => c.id === "setups");
-  return !!setups && (!setups.models || setups.models.includes(scope)) && setups.tags.some((t) => t.model === scope && !t.pick);
+  return !!setups && (!setups.models || setups.models.includes(scope)) && setups.tags.some((t) => t.model === scope && !t.pick && (!t.models || t.models.includes(scope)));
 };
 
 /**
