@@ -192,6 +192,44 @@ export type Database = {
         }
         Relationships: []
       }
+      auto_fail_rules: {
+        Row: {
+          id: string
+          key: string
+          label: string
+          mistake_tag: string
+          sort: number
+          user_id: string
+          version_id: string
+        }
+        Insert: {
+          id?: string
+          key: string
+          label: string
+          mistake_tag: string
+          sort?: number
+          user_id?: string
+          version_id: string
+        }
+        Update: {
+          id?: string
+          key?: string
+          label?: string
+          mistake_tag?: string
+          sort?: number
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auto_fail_rules_version_id_user_id_fkey"
+            columns: ["version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "strategy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       prop_transactions: {
         Row: {
           account_id: string
@@ -233,19 +271,372 @@ export type Database = {
           },
         ]
       }
+      rubric_criteria: {
+        Row: {
+          criterion: string
+          star: number
+          user_id: string
+          version_id: string
+        }
+        Insert: {
+          criterion?: string
+          star: number
+          user_id?: string
+          version_id: string
+        }
+        Update: {
+          criterion?: string
+          star?: number
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rubric_criteria_version_id_user_id_fkey"
+            columns: ["version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "strategy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      rule_groups: {
+        Row: {
+          id: string
+          sort: number
+          title: string
+          user_id: string
+          version_id: string
+        }
+        Insert: {
+          id?: string
+          sort?: number
+          title: string
+          user_id?: string
+          version_id: string
+        }
+        Update: {
+          id?: string
+          sort?: number
+          title?: string
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rule_groups_version_id_user_id_fkey"
+            columns: ["version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "strategy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      rules: {
+        Row: {
+          group_id: string
+          id: string
+          outcome_scope: string
+          sort: number
+          title: string
+          user_id: string
+          version_id: string
+        }
+        Insert: {
+          group_id: string
+          id?: string
+          outcome_scope?: string
+          sort?: number
+          title: string
+          user_id?: string
+          version_id: string
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          outcome_scope?: string
+          sort?: number
+          title?: string
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rules_group_id_version_id_user_id_fkey"
+            columns: ["group_id", "version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "rule_groups"
+            referencedColumns: ["id", "version_id", "user_id"]
+          },
+        ]
+      }
+      strategies: {
+        Row: {
+          colour: string | null
+          created_at: string
+          id: string
+          model: string
+          name: string
+          sort: number
+          user_id: string
+        }
+        Insert: {
+          colour?: string | null
+          created_at?: string
+          id?: string
+          model: string
+          name: string
+          sort?: number
+          user_id?: string
+        }
+        Update: {
+          colour?: string | null
+          created_at?: string
+          id?: string
+          model?: string
+          name?: string
+          sort?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      strategy_versions: {
+        Row: {
+          based_on_id: string | null
+          change_note: string
+          created_at: string
+          id: string
+          number: number | null
+          published_at: string | null
+          source: string
+          status: string
+          strategy_id: string
+          user_id: string
+        }
+        Insert: {
+          based_on_id?: string | null
+          change_note?: string
+          created_at?: string
+          id?: string
+          number?: number | null
+          published_at?: string | null
+          source?: string
+          status?: string
+          strategy_id: string
+          user_id?: string
+        }
+        Update: {
+          based_on_id?: string | null
+          change_note?: string
+          created_at?: string
+          id?: string
+          number?: number | null
+          published_at?: string | null
+          source?: string
+          status?: string
+          strategy_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "strategy_versions_based_on_id_user_id_fkey"
+            columns: ["based_on_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "strategy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "strategy_versions_strategy_id_user_id_fkey"
+            columns: ["strategy_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      tag_categories: {
+        Row: {
+          description: string | null
+          id: string
+          key: string
+          label: string
+          models: string[] | null
+          sort: number
+          src: string
+          taxonomy_version_id: string
+          user_id: string
+        }
+        Insert: {
+          description?: string | null
+          id?: string
+          key: string
+          label: string
+          models?: string[] | null
+          sort?: number
+          src?: string
+          taxonomy_version_id: string
+          user_id?: string
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          key?: string
+          label?: string
+          models?: string[] | null
+          sort?: number
+          src?: string
+          taxonomy_version_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tag_categories_taxonomy_version_id_user_id_fkey"
+            columns: ["taxonomy_version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "taxonomy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      tags: {
+        Row: {
+          aliases: string[]
+          category_id: string
+          description: string | null
+          id: string
+          models: string[] | null
+          pick_group: string | null
+          pick_required: boolean | null
+          setup_model: string | null
+          sort: number
+          taxonomy_version_id: string
+          user_id: string
+          value: string
+        }
+        Insert: {
+          aliases?: string[]
+          category_id: string
+          description?: string | null
+          id?: string
+          models?: string[] | null
+          pick_group?: string | null
+          pick_required?: boolean | null
+          setup_model?: string | null
+          sort?: number
+          taxonomy_version_id: string
+          user_id?: string
+          value: string
+        }
+        Update: {
+          aliases?: string[]
+          category_id?: string
+          description?: string | null
+          id?: string
+          models?: string[] | null
+          pick_group?: string | null
+          pick_required?: boolean | null
+          setup_model?: string | null
+          sort?: number
+          taxonomy_version_id?: string
+          user_id?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tags_category_id_taxonomy_version_id_user_id_fkey"
+            columns: ["category_id", "taxonomy_version_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "tag_categories"
+            referencedColumns: ["id", "taxonomy_version_id", "user_id"]
+          },
+        ]
+      }
+      taxonomy_versions: {
+        Row: {
+          based_on_id: string | null
+          change_note: string
+          created_at: string
+          id: string
+          number: number | null
+          published_at: string | null
+          source: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          based_on_id?: string | null
+          change_note?: string
+          created_at?: string
+          id?: string
+          number?: number | null
+          published_at?: string | null
+          source?: string
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          based_on_id?: string | null
+          change_note?: string
+          created_at?: string
+          id?: string
+          number?: number | null
+          published_at?: string | null
+          source?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taxonomy_versions_based_on_id_user_id_fkey"
+            columns: ["based_on_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "taxonomy_versions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      copy_taxonomy_rows: {
+        Args: { p_from: string; p_to: string; p_user: string }
+        Returns: undefined
+      }
+      discard_draft: { Args: { p_version: string }; Returns: undefined }
+      discard_taxonomy_draft: {
+        Args: { p_version: string }
+        Returns: undefined
+      }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      jsonb_text_array: { Args: { p: Json }; Returns: string[] }
       normalise_email: { Args: { email: string }; Returns: string }
+      publish_draft: {
+        Args: { p_note: string; p_version: string }
+        Returns: Json
+      }
+      publish_taxonomy_draft: {
+        Args: { p_note: string; p_version: string }
+        Returns: Json
+      }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string
       }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
       seed_account_types: { Args: never; Returns: undefined }
+      seed_strategies: { Args: { p_payload: Json }; Returns: undefined }
+      start_draft: { Args: { p_strategy: string }; Returns: string }
+      start_taxonomy_draft: { Args: never; Returns: string }
+      strategy_version_problem: {
+        Args: { p_user: string; p_version: string }
+        Returns: string
+      }
+      taxonomy_version_problem: {
+        Args: { p_user: string; p_version: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

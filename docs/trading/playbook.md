@@ -306,3 +306,4 @@ All SLQ setups fade a single-side sweep with an M1 MSS; with or against M15.
 ### Outside the playbook
 
 - `discretion` — full reasoning required in notes. **Max risk 0.5%.**
+- A discretion trade has no model. It carries `discretion` in Setups, plus News, Execution Window, Session and Mistakes (any mistake except `dual sweep violation`). It carries no Model, Trend, Point of Interest or Premium/Discount tags (Ikram, 24 Nov 2026).
