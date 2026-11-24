@@ -59,7 +59,7 @@ Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with
 - [x] **Migration 0014** on staging (24 Nov): `tags.lineage_id`, `save_taxonomy_draft`, Q55 in reverse and Q110 at publish; checks pass.
 - [x] **Lab (Checkpoint A):** `/lab/settings/tags/edit`, `/edit/publish`, `/edit/refused`, `/versions`, `/versions/2`, `/draft-open`. **Approved by Ikram (24 Nov)** on PR #25.
 - [x] **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>`, `/edit`; server actions; e2e.
-- [ ] Ikram's staging test on the PR #25 preview, then 0014 on prod before the merge.
+- [x] Ikram's staging test on the PR #25 preview: **3C-ii approved (24 Nov)**. 0014 on prod (24 Nov); checks pass.
 
 ## For the Phase 4 spec
 - `checkTradeTags` checks a trade's tags against the taxonomy version it was tagged on, not the constant `TAXONOMY` (Q111).

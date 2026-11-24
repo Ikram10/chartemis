@@ -670,10 +670,11 @@
   - Server actions `saveTaxonomyDraft`, `publishTaxonomyDraft`, `discardTaxonomyDraft` (`lib/taxonomy/actions.ts`): check the user, rebuild the input (`parseTaxonomyContent`), refuse a stale tab, run core `taxonomyProblems` before publish, and map our own refusals to plain words. Publish opens `/settings/tags/versions/<n>?published=1`.
   - Saved tags carry their `lineage_id` through the mapping (`lib/models/mapping.ts`).
   - e2e: editor, publish dialog, the reverse-Q55 refusal, blank name and Undo, a read-only version, axe on every new lab route in both themes.
-- **Not yet:** 0014 on prod (before the merge, on Ikram's go-ahead).
+- **3C-ii approved by Ikram (24 Nov)** after his staging test on the PR #25 preview.
+- **Migration 0014 on prod** (24 Nov, on Ikram's go-ahead): no taxonomy drafts or later versions existed; only 0014 was pending. On prod `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
 
 ## Next actions, in order
-1. **3C-ii finish:** Ikram's staging test on the PR #25 preview. Then **0014 on prod** on his separate go-ahead: run `strategies_rls.sql`, `accounts_rls.sql` and the allowlist checks there, and link the CLI back to staging. **0014 must reach prod before PR #25 reaches `main`**, because the real Tags pages call `save_taxonomy_draft`. Then merge PR #25.
+1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). That completes Phase 3.
 2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
