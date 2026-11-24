@@ -1,5 +1,5 @@
--- Checks for migrations 0012 (models and taxonomy, versioned) and 0013 (save_draft, blank source on
--- new drafts). One DO block: it creates two throwaway
+-- Checks for migrations 0012 (models and taxonomy, versioned), 0013 (save_draft, blank source on
+-- new drafts) and 0014 (tag lineage, save_taxonomy_draft, Q55 in reverse at a taxonomy publish). One DO block: it creates two throwaway
 -- users, runs every check, then ALWAYS raises an exception, so Postgres rolls everything back and
 -- nothing is kept. The payload is small on purpose: the seed's content is checked by Vitest
 -- (packages/core/src/strategy/strategy.test.ts).
@@ -23,7 +23,8 @@ declare
                  "pick_group": null, "pick_required": null, "models": ["slq", "smc 2.0"], "sort": 2}]},
       {"key": "setups", "label": "Setups", "description": null, "src": "check", "models": null, "sort": 2,
        "tags": [{"value": "pro trend", "description": null, "aliases": ["old name"], "setup_model": "slq",
-                 "pick_group": "slq trend", "pick_required": true, "models": ["slq"], "sort": 1}]}
+                 "pick_group": "slq trend", "pick_required": true, "models": ["slq"], "sort": 1}]},
+      {"key": "session", "label": "Session", "description": null, "src": "check", "models": null, "sort": 3, "tags": []}
     ]},
     "strategies": [
       {"model": "slq", "name": "SLQ", "sort": 1, "source": "check",
@@ -64,6 +65,11 @@ declare
   tax1 uuid;
   tax_draft uuid;
   published jsonb;
+  content jsonb;
+  lin uuid;
+  lin2 uuid;
+  bads text[];
+  msgs text[];
   t text;
   n integer;
   ok boolean;
@@ -225,7 +231,7 @@ begin
     delete from public.rules where version_id = v1;
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a published rule was deleted'; end if;
-  perform set_config('role', 'authenticated', true);
+  -- Since 0014 users can't write taxonomy rows either, so those are checked as the owner too.
 
   ok := false;
   begin
@@ -248,9 +254,10 @@ begin
   ok := false;
   begin
     insert into public.tags (taxonomy_version_id, category_id, value)
-    select tax1, id, 'late entry' from public.tag_categories where key = 'mistakes';
+    select tax1, id, 'late entry' from public.tag_categories where taxonomy_version_id = tax1 and key = 'mistakes';
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a tag was added to a published taxonomy'; end if;
+  perform set_config('role', 'authenticated', true);
 
   -- Users can't create, publish, renumber or delete versions themselves.
   begin
@@ -406,7 +413,8 @@ begin
   if not ok then raise exception 'FAILED: a draft rule was put in a published group'; end if;
   perform set_config('role', 'authenticated', true);
 
-  -- Columns that are not granted can't be changed, even on A's own rows.
+  -- Since 0014 users can't write taxonomy rows at all (so these no longer test 0012's column grants),
+  -- even on A's own rows.
   begin
     update public.tag_categories set key = 'renamed' where taxonomy_version_id = tax1;
     raise exception 'FAILED: a user changed a category key';
@@ -693,55 +701,158 @@ begin
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: a published taxonomy version was discarded'; end if;
 
-  -- Taxonomy drafts.
-  tax_draft :=public.start_taxonomy_draft();
+  -- Taxonomy drafts (0014: written only through save_taxonomy_draft).
+  tax_draft := public.start_taxonomy_draft();
   if public.start_taxonomy_draft() <> tax_draft then raise exception 'FAILED: a second taxonomy draft was started'; end if;
   select source into t from public.taxonomy_versions where id = tax_draft;
   if t <> '' then raise exception 'FAILED: a new taxonomy draft copied the source "%"', t; end if;
   select count(*) into n from public.tags where taxonomy_version_id = tax_draft;
   if n <> 3 then raise exception 'FAILED: the taxonomy draft should copy 3 tags, got %', n; end if;
+  -- Q103: the draft keeps each tag's lineage.
+  select count(*) into n from public.tags d join public.tags o on o.lineage_id = d.lineage_id and o.value = d.value
+  where d.taxonomy_version_id = tax_draft and o.taxonomy_version_id = tax1;
+  if n <> 3 then raise exception 'FAILED: the taxonomy draft should keep 3 lineages, got %', n; end if;
 
-  -- A Mistakes tag an automatic fail adds can't be dropped (SLQ's latest version uses "wrong trigger").
-  delete from public.tags where taxonomy_version_id = tax_draft and value = 'wrong trigger';
+  -- Direct writes to taxonomy rows are refused since 0014, even on A's own draft.
+  begin
+    insert into public.tags (taxonomy_version_id, category_id, value)
+    select tax_draft, id, 'late entry' from public.tag_categories where taxonomy_version_id = tax_draft and key = 'mistakes';
+    raise exception 'FAILED: a user wrote a tag directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.tag_categories set label = 'Changed' where taxonomy_version_id = tax_draft;
+    raise exception 'FAILED: a user changed a category directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.tags where taxonomy_version_id = tax_draft;
+    raise exception 'FAILED: a user deleted tags directly';
+  exception when insufficient_privilege then null; end;
+
+  -- save_taxonomy_draft: a rename keeps the lineage, a tag sent with none is new, order follows the
+  -- lists, and the source stays the base's.
+  select lineage_id into lin from public.tags where taxonomy_version_id = tax1 and value = 'pro trend';
+  select lineage_id into lin2 from public.tags where taxonomy_version_id = tax1 and value = 'wrong trigger';
+  content := format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq",
+      "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "late entry"},
+      {"value": "wrong trigger", "description": "Trigger doesn't match", "lineage": "%s"},
+      {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}
+  ]}$json$, lin, lin2)::jsonb;
+  perform public.save_taxonomy_draft(tax_draft, content);
+  select count(*) into n from public.tags where taxonomy_version_id = tax_draft and value = 'pro-trend' and lineage_id = lin;
+  if n <> 1 then raise exception 'FAILED: a renamed tag lost its lineage'; end if;
+  select count(*) into n from public.tags d
+  where d.taxonomy_version_id = tax_draft and d.value = 'dual sweep violation'
+    and d.lineage_id in (select o.lineage_id from public.tags o where o.taxonomy_version_id = tax1);
+  if n <> 0 then raise exception 'FAILED: a tag sent with no lineage kept an old one'; end if;
+  select string_agg(g.value, ',' order by g.sort) into t
+  from public.tags g join public.tag_categories c on c.id = g.category_id where g.taxonomy_version_id = tax_draft and c.key = 'mistakes';
+  if t <> 'late entry,wrong trigger,dual sweep violation' then raise exception 'FAILED: tag order not saved: %', t; end if;
+  select string_agg(key, ',' order by sort) into t from public.tag_categories where taxonomy_version_id = tax_draft;
+  if t <> 'setups,mistakes,session' then raise exception 'FAILED: category order not saved: %', t; end if;
+  select src into t from public.tag_categories where taxonomy_version_id = tax_draft and key = 'mistakes';
+  if t <> 'check' then raise exception 'FAILED: a saved category lost its source, got "%"', t; end if;
+  select count(*) into n from public.tags where taxonomy_version_id = tax1 and value = 'pro trend';
+  if n <> 1 then raise exception 'FAILED: saving the draft changed version 1'; end if;
+
+  -- Refused payloads leave the draft as it was.
+  bads := array[
+    $j${"categories": [], "extra": 1}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "x", "colour": "red"}]}]}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "Late entry"}, {"value": "late entry "}]}]}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "two\nlines"}]}]}$j$,
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "lineage": "%s"}]}]}$j$, lin2),
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "x", "lineage": "00000000-0000-4000-8000-000000000000"}]}]}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "x", "lineage": "x"}]}]}$j$,
+    format($j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "a", "lineage": "%s"}, {"value": "b", "lineage": "%s"}]}]}$j$, lin2, lin2),
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "src": "other", "tags": []}]}$j$,
+    $j${"categories": [{"id": "extra", "label": "Extra", "src": "from a doc", "tags": []}]}$j$,
+    $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "setups", "label": "Setups 2", "tags": []}]}$j$,
+    $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "other", "label": "setups", "tags": []}]}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "x", "pick": {"group": "g"}}]}]}$j$,
+    $j${"categories": [{"id": "mistakes", "label": "Mistakes", "tags": [{"value": "x", "aliases": ["old", "Old"]}]}]}$j$,
+    $j${"categories": [{"id": "my-tags", "label": "Mine", "tags": []}]}$j$,
+    $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "mistakes", "label": "Mistakes", "tags": []},
+                       {"id": "session", "label": "Sessions", "tags": []}]}$j$,
+    $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "mistakes", "label": "Mistakes", "tags": []}]}$j$
+  ];
+  msgs := array[
+    'needs a list of categories', 'Each tag needs a name', 'share a name', 'must be one line',
+    'another category or version', 'another category or version', 'another category or version', 'are the same tag',
+    'source can''t change', 'source can''t change', 'share a key', 'share a name', 'pick group',
+    'older name', 'category key',
+    'can''t be edited', 'can''t be edited'
+  ];
+  for n in 1 .. array_length(bads, 1) loop
+    ok := false;
+    begin
+      perform public.save_taxonomy_draft(tax_draft, bads[n]::jsonb);
+    exception when check_violation then ok := sqlerrm like '%' || msgs[n] || '%';
+      if not ok then raise exception 'FAILED: bad taxonomy payload % refused with "%"', n, sqlerrm; end if;
+    end;
+    if not ok then raise exception 'FAILED: save_taxonomy_draft accepted bad payload % (%)', n, msgs[n]; end if;
+  end loop;
+  select count(*) into n from public.tags where taxonomy_version_id = tax_draft;
+  if n <> 4 then raise exception 'FAILED: a refused save changed the draft, % tags', n; end if;
+
+  ok := false;
+  begin
+    perform public.save_taxonomy_draft(tax1, content);
+  exception when check_violation then ok := sqlerrm like '%published version cannot change%'; end;
+  if not ok then raise exception 'FAILED: a published taxonomy was saved over'; end if;
+
+  -- A Mistakes tag an automatic fail adds can't be dropped (SLQ's latest version adds "wrong trigger"
+  -- and "dual sweep violation"; only the first is dropped here).
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "late entry"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
   ok := false;
   begin
     perform public.publish_taxonomy_draft(tax_draft, 'Dropped wrong trigger');
-  exception when check_violation then ok := true; end;
+  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is used by an automatic fail%'; end;
   if not ok then raise exception 'FAILED: a taxonomy dropped a Mistakes tag a fail uses'; end if;
-  insert into public.tags (taxonomy_version_id, category_id, value)
-  select tax_draft, id, 'wrong trigger' from public.tag_categories where taxonomy_version_id = tax_draft and key = 'mistakes';
 
   -- A pick group is either required or optional.
-  insert into public.tags (taxonomy_version_id, category_id, value, setup_model, pick_group, pick_required)
-  select tax_draft, id, 'counter trend', 'slq', 'slq trend', false from public.tag_categories where taxonomy_version_id = tax_draft and key = 'setups';
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]},
+                                               {"value": "counter trend", "model": "slq", "pick": {"group": "slq trend", "required": false}}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
   ok := false;
   begin
     perform public.publish_taxonomy_draft(tax_draft, 'Mixed pick group');
-  exception when check_violation then ok := true; end;
+  exception when check_violation then ok := sqlerrm like '%pick group is either required or optional%'; end;
   if not ok then raise exception 'FAILED: a pick group with mixed required flags was published'; end if;
-  delete from public.tags where taxonomy_version_id = tax_draft and value = 'counter trend';
 
   -- No model listed twice.
-  update public.tags set models = array['slq', 'slq'] where taxonomy_version_id = tax_draft and value = 'pro trend';
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq", "slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
   ok := false;
   begin
     perform public.publish_taxonomy_draft(tax_draft, 'Model twice');
-  exception when check_violation then ok := true; end;
+  exception when check_violation then ok := sqlerrm like '%model is listed twice%'; end;
   if not ok then raise exception 'FAILED: a tag listing a model twice was published'; end if;
-  update public.tags set models = array['slq'] where taxonomy_version_id = tax_draft and value = 'pro trend';
 
-  insert into public.tags (taxonomy_version_id, category_id, value)
-  select tax_draft, id, 'late entry' from public.tag_categories where taxonomy_version_id = tax_draft and key = 'mistakes';
-  published := public.publish_taxonomy_draft(tax_draft, 'Added late entry');
+  perform public.save_taxonomy_draft(tax_draft, content);
+  published := public.publish_taxonomy_draft(tax_draft, 'Renamed pro trend, added late entry');
   if (published ->> 'number')::int <> 2 then raise exception 'FAILED: the taxonomy should be version 2, got %', published; end if;
   select count(*) into n from public.tags where taxonomy_version_id = tax1;
   if n <> 3 then raise exception 'FAILED: taxonomy version 1 changed'; end if;
+  -- Version 2's copy keeps the renamed tag's lineage (Q103).
   tax_draft := public.start_taxonomy_draft();
+  select count(*) into n from public.tags where taxonomy_version_id = tax_draft and value = 'pro-trend' and lineage_id = lin;
+  if n <> 1 then raise exception 'FAILED: the next draft lost the renamed tag''s lineage'; end if;
   perform public.discard_taxonomy_draft(tax_draft);
 
   -- Q55 (0013): a fail's Mistakes tag must be used on the model. Each fail adds only its own tag
   -- (Q108), so the scope can only be narrowed in the taxonomy. A Traditional SMC wrong-trigger fail
-  -- (correctly paired with "wrong trigger") is checked against two narrowed taxonomies.
+  -- (correctly paired with "wrong trigger") is checked against two narrowed taxonomies. While SMC's
+  -- fail is only a draft, narrowing the taxonomy is allowed.
   smc_draft := public.start_draft(smc);
   perform public.save_draft(smc_draft, $json${"model": "smc",
     "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
@@ -750,7 +861,10 @@ begin
 
   -- Taxonomy version 3: the tag itself is scoped to SLQ and SMC 2.0.
   tax_draft := public.start_taxonomy_draft();
-  update public.tags set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and value = 'wrong trigger';
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "models": ["slq", "smc 2.0"]}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
   published := public.publish_taxonomy_draft(tax_draft, 'Wrong trigger scoped to SLQ and SMC 2.0');
   if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the taxonomy should be version 3, got %', published; end if;
   ok := false;
@@ -761,8 +875,10 @@ begin
 
   -- Taxonomy version 4: the tag is open again, but the Mistakes category is scoped to SLQ and SMC 2.0.
   tax_draft := public.start_taxonomy_draft();
-  update public.tags set models = null where taxonomy_version_id = tax_draft and value = 'wrong trigger';
-  update public.tag_categories set models = array['slq', 'smc 2.0'] where taxonomy_version_id = tax_draft and key = 'mistakes';
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "models": ["slq", "smc 2.0"], "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
   published := public.publish_taxonomy_draft(tax_draft, 'Mistakes scoped to SLQ and SMC 2.0');
   if (published ->> 'number')::int <> 4 then raise exception 'FAILED: the taxonomy should be version 4, got %', published; end if;
   ok := false;
@@ -770,7 +886,39 @@ begin
     perform public.publish_draft(smc_draft, 'Category out of scope');
   exception when check_violation then ok := sqlerrm like '%"wrong trigger" is not used on Traditional SMC%'; end;
   if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes category it does not use'; end if;
-  perform public.discard_draft(smc_draft);
+
+  -- Q55 in reverse (0014): once SMC's wrong-trigger fail is published, a taxonomy can't narrow the
+  -- tag, or its category, off Traditional SMC.
+  tax_draft := public.start_taxonomy_draft();
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes open to every model again');
+  if (published ->> 'number')::int <> 5 then raise exception 'FAILED: the taxonomy should be version 5, got %', published; end if;
+  published := public.publish_draft(smc_draft, 'Wrong trigger is an automatic fail');
+  if (published ->> 'number')::int <> 2 then raise exception 'FAILED: Traditional SMC should be version 2, got %', published; end if;
+
+  tax_draft := public.start_taxonomy_draft();
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "models": ["slq", "smc 2.0"]}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+  ok := false;
+  begin
+    perform public.publish_taxonomy_draft(tax_draft, 'Wrong trigger narrowed again');
+  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is added by an automatic fail on Traditional SMC%'; end;
+  if not ok then raise exception 'FAILED: a taxonomy narrowed a tag off a model whose published fail adds it'; end if;
+  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+    {"id": "mistakes", "label": "Mistakes", "models": ["slq", "smc 2.0"], "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
+    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+  ok := false;
+  begin
+    perform public.publish_taxonomy_draft(tax_draft, 'Mistakes narrowed again');
+  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is added by an automatic fail on Traditional SMC%'; end;
+  if not ok then raise exception 'FAILED: a taxonomy narrowed a category off a model whose published fail adds its tag'; end if;
+  perform public.discard_taxonomy_draft(tax_draft);
 
   -- Leave a taxonomy draft open too, for user B to try.
   tax_draft := public.start_taxonomy_draft();
@@ -844,6 +992,12 @@ begin
     insert into public.tag_categories (taxonomy_version_id, key, label) values (tax_draft, 'extra', 'Extra');
   exception when foreign_key_violation then ok := true; when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAILED: user B added a category to A''s taxonomy draft'; end if;
+
+  ok := false;
+  begin
+    perform public.save_taxonomy_draft(tax_draft, '{"categories": []}'::jsonb);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: user B saved over A''s taxonomy draft'; end if;
 
   -- B can't publish or discard A's taxonomy versions, and sees none of A's tables.
   ok := false;
@@ -924,6 +1078,10 @@ begin
     raise exception 'FAILED: anon ran discard_taxonomy_draft';
   exception when insufficient_privilege then null; end;
   begin
+    perform public.save_taxonomy_draft(tax1, '{"categories": []}'::jsonb);
+    raise exception 'FAILED: anon ran save_taxonomy_draft';
+  exception when insufficient_privilege then null; end;
+  begin
     perform 1 from public.taxonomy_versions;
     raise exception 'FAILED: anon read taxonomy versions';
   exception when insufficient_privilege then null; end;
@@ -958,6 +1116,14 @@ begin
   begin
     perform public.auto_fail_mistake_tag('dual-sweep');
     raise exception 'FAILED: a user ran auto_fail_mistake_tag';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.taxonomy_category_json(tax1, a, 'mistakes');
+    raise exception 'FAILED: a user ran taxonomy_category_json';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.jsonb_is_text_array('[]'::jsonb, true);
+    raise exception 'FAILED: a user ran jsonb_is_text_array';
   exception when insufficient_privilege then null; end;
 
   -- The whole user can still be removed, published versions and all.
