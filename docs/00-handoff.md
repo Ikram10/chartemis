@@ -484,12 +484,14 @@
 - **Account selector** on the real Dashboard (all active accounts, one or several, archived behind "Show archived"), stored in an httpOnly cookie and re-checked against the user's own accounts.
 - **Challenge widget** (`/lab/challenge`, `/lab/challenge/states`) and **Fees and payouts** on the account page. The unit switch shows the account's currency.
 - **Real Dashboard = the Gate D empty Dashboard** (Ikram, 24 Nov): same header, Start my day banner, "—" KPI row and No trades card, with the challenge cards under the KPIs. Filters, date range, Start my day, Import and Add trade show in place but disabled ("Soon") until trades exist.
+- **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
 ## Next actions, in order
 1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-2. **Ikram reviews 2C** on its PR preview, including the two new lab screens.
-3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
+3. **Loading (to decide):** frame first, shaped skeletons, per-route loading states, fewer round trips; optimistic saves and a delayed loader are optional.
+4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
