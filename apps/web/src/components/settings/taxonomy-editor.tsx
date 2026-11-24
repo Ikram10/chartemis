@@ -433,7 +433,8 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
       <ol className="flex flex-col gap-6">
         {state.map((c, ci) => {
           const locked = LOCKED_CATEGORIES[c.id];
-          const titleId = `${uid}-cat-${c.key}-title`;
+          // Stable ids from the category key: the screen captures name their files by section.
+          const titleId = `taxonomy-cat-${c.id}-title`;
           const shownName = c.label.trim() || `Category ${ci + 1}`;
           if (locked) {
             return (
