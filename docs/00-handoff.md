@@ -472,13 +472,12 @@
 - **Lab:** `/lab/app-shell`, `/with-account`, `/accounts`, `/archived` show the signed-in variant on fixtures and hold no path to the database.
 - **Shared controls:** a solid focus outline on buttons, inputs, selects and switches, because the soft ring failed 3:1 on gold.
 - **First staging test (Ikram, 24 Nov):** an account saved, archived and listed correctly. His form notes are fixed: Add custom type from the Type field, required fields marked, example placeholders, whole-day minimum trading days, no unit switch on Add account (a new account's amounts always show), account names look clickable, drawdown rule last and full width, and a tooltip on Backtest.
-- **Not verified yet:** the second staging test after those fixes.
+- **2B approved by Ikram (24 Nov)** after the second staging test on the PR #18 preview.
 
 ## Next actions, in order
-1. **Ikram tests 2B on the staging preview:** one account of each seeded type plus a custom type, edit, archive, restore, Trading.
-2. **Migrations 0004–0010 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-3. **Phase 2C:** selector, currency, prop transactions and challenge widget.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Migrations 0004–0010 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
+2. **Phase 2C:** selector, currency, prop transactions and challenge widget.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
