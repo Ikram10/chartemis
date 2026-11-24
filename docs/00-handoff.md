@@ -567,6 +567,21 @@
   - the DXY check and A+ note come from core, not the saved version (3C should version them or mark them not editable).
 
 - **3B approved by Ikram (24 Nov)** on the PR #23 preview.
+- **PR #23 merged** into `main` (24 Nov, merge commit `1d467ba`, CI green).
+
+## Decided on 24 Nov (3C plan, Q100, Q104, Q105)
+- **Q104:** an edited version names what it came from: "Version 2 · edited from version 1 (rubric v3.5)"; version 3 reads "edited from version 2". Migration 0013 makes `start_draft` and `start_taxonomy_draft` leave `source` blank, so only the seeded version 1 names a doc version.
+- **Q105:** Q18 (an automatic fail is a rule break) is a **fixed rule** in core `reviewVerdict`, not part of the versioned rubric. It applies to every version, version 1 included, and the editor can't switch it off.
+- **Q100:** both publish refusals stay: no dual sweep on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the latest published taxonomy.
+- **DXY and A+:** the DXY direction check and the A+ modifier note stay read only from core, labelled "From audit_rubric v3.5 · not editable". They are not versioned.
+- **Also:**
+  - publishing a draft with no changes is refused by the app;
+  - the three automatic fails are the only ones possible (0012's key check), so the editor switches them on or off and edits their label and Mistakes tag;
+  - a whole draft saves in one call (`save_draft`, 0013).
+- **3C ships as two stacked PRs:**
+  - 3C-i: model editing, publish, Versions with diffs, and 0013;
+  - 3C-ii: the taxonomy editor in Settings → Tags.
+  Each starts with lab screens for approval.
 
 ## Next actions, in order
 1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
@@ -599,11 +614,8 @@
 | 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
-| 100 | Applied pending confirmation: dual sweep can't be added as an automatic fail on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the current taxonomy. Keep both rules, or allow either one through an edit? | Phase 3C |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
 | 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
-| 104 | An edited model (3C) now shows just "Version N" in its header; only the seeded version 1 says "rubric v3.5". Should an edit say more, such as "edited from v3.5"? `start_draft` still copies version 1's source line into the draft (0012), and 3C may want it blank. | Phase 3C |
-| 105 | Is Q18 (an automatic fail is a rule break) part of the versioned rubric? The 16 Nov review was graded on version 1 (rubric v3.4, no stated consequence) and now shows the Q18 verdict. Its fixture already said "Rule break: yes", so nothing visible changed. | Phase 4 |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
