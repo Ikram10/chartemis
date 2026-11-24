@@ -1,4 +1,4 @@
--- Checks for migrations 0004 to 0007 (accounts). One DO block: it creates two throwaway users, runs every
+-- Checks for migrations 0004 to 0010 (accounts). One DO block: it creates two throwaway users, runs every
 -- check, then ALWAYS raises an exception, so Postgres rolls everything back and nothing is kept.
 --
 -- Run against staging:
@@ -18,6 +18,10 @@ declare
   a_tx uuid;
   b_account uuid;
   b_tx uuid;
+  saved uuid;
+  r_status text;
+  r_breakeven numeric;
+  r_pct numeric;
   n integer;
 begin
   insert into auth.users (id, email) values
@@ -77,8 +81,15 @@ begin
     raise exception 'FAILED: breakeven above 1R was saved';
   exception when check_violation then null; end;
 
+  -- Q90: currency is set once.
   begin
-    update public.accounts set currency = 'JPY' where id = a_account;
+    update public.accounts set currency = 'GBP' where id = a_account;
+    raise exception 'FAILED: a saved account changed currency';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    insert into public.accounts (account_type_id, name, currency, initial_balance, base_balance, start_date)
+    values (a_type, 'Bad currency', 'JPY', 1000, 1000, '2026-11-23');
     raise exception 'FAILED: an unknown currency was saved';
   exception when check_violation then null; end;
 
@@ -176,6 +187,98 @@ begin
     raise exception 'FAILED: restoring made two active accounts share a name';
   exception when unique_violation then null; end;
 
+  -- save_account: one transaction, and never an id or owner from the payload.
+  saved := public.save_account(
+    jsonb_build_object('id', gen_random_uuid(), 'user_id', b, 'account_type_id', a_type, 'name', 'Saved account', 'currency', 'EUR',
+      'initial_balance', 100000, 'base_balance', 125000, 'start_date', '2026-11-23', 'breakeven_r', 0.2, 'enforce_news_lockout', true),
+    jsonb_build_object('account_id', a_account, 'user_id', b, 'daily_loss_pct', 5, 'daily_loss_basis', 'trailing_equity', 'daily_reset_time', '17:00', 'daily_reset_tz', 'America/New_York')
+  );
+  select count(*) into n from public.accounts where id = saved and user_id = a and base_balance = 125000 and enforce_news_lockout;
+  if n <> 1 then raise exception 'FAILED: save_account did not create the account for its caller'; end if;
+  select count(*) into n from public.account_rules where account_id = saved and user_id = a and daily_loss_pct = 5;
+  if n <> 1 then raise exception 'FAILED: save_account did not create the rules row'; end if;
+
+  -- A form save changes neither status, breakeven nor currency, and replaces the rules.
+  update public.accounts set breakeven_r = 0.3 where id = saved;
+  perform public.save_account(
+    jsonb_build_object('account_type_id', a_type, 'name', 'Saved account', 'currency', 'GBP', 'status', 'archived', 'breakeven_r', 0.9,
+      'initial_balance', 100000, 'base_balance', 100000, 'start_date', '2026-11-23'),
+    jsonb_build_object('max_loss_pct', 10, 'max_loss_kind', 'static'),
+    saved
+  );
+  select status, breakeven_r into r_status, r_breakeven from public.accounts where id = saved;
+  if r_status <> 'active' or r_breakeven <> 0.3 then raise exception 'FAILED: a form save changed status or breakeven'; end if;
+  select count(*) into n from public.accounts where id = saved and currency = 'EUR';
+  if n <> 1 then raise exception 'FAILED: a form save changed the currency'; end if;
+  select daily_loss_pct into r_pct from public.account_rules where account_id = saved;
+  if r_pct is not null then raise exception 'FAILED: a turned-off limit stayed saved'; end if;
+
+  -- save_breakevens is all or nothing.
+  begin
+    perform public.save_breakevens(jsonb_build_array(
+      jsonb_build_object('id', saved, 'breakeven_r', 0.5),
+      jsonb_build_object('id', gen_random_uuid(), 'breakeven_r', 0.5)
+    ));
+    raise exception 'FAILED: a breakeven save with an unknown account succeeded';
+  exception when no_data_found then null; end;
+  select breakeven_r into r_breakeven from public.accounts where id = saved;
+  if r_breakeven <> 0.3 then raise exception 'FAILED: a failed breakeven save kept part of its changes'; end if;
+  perform public.save_breakevens(jsonb_build_array(jsonb_build_object('id', saved, 'breakeven_r', 0.25)));
+  select breakeven_r into r_breakeven from public.accounts where id = saved;
+  if r_breakeven <> 0.25 then raise exception 'FAILED: save_breakevens did not save'; end if;
+
+  -- Q89: an archived account can be renamed and restored, and nothing else.
+  update public.accounts set status = 'archived' where id = saved;
+  update public.accounts set name = 'Saved account renamed' where id = saved;
+  begin
+    update public.accounts set base_balance = 1 where id = saved;
+    raise exception 'FAILED: an archived account changed its base';
+  exception when check_violation then null; end;
+  begin
+    update public.accounts set breakeven_r = 0.5 where id = saved;
+    raise exception 'FAILED: an archived account changed its breakeven';
+  exception when check_violation then null; end;
+  begin
+    update public.account_rules set max_loss_pct = 20 where account_id = saved;
+    raise exception 'FAILED: an archived account changed its rules';
+  exception when check_violation then null; end;
+  begin
+    perform public.save_account(
+      jsonb_build_object('account_type_id', a_type, 'name', 'Saved account renamed', 'currency', 'EUR', 'initial_balance', 5, 'base_balance', 5, 'start_date', '2026-11-23'),
+      '{}'::jsonb,
+      saved
+    );
+    raise exception 'FAILED: save_account edited an archived account';
+  exception when check_violation then null; end;
+  begin
+    insert into public.prop_transactions (account_id, kind, amount, occurred_on) values (saved, 'fee', 1, '2026-11-23');
+    raise exception 'FAILED: an archived account took a new transaction';
+  exception when check_violation then null; end;
+  update public.accounts set status = 'active' where id = saved;
+  update public.accounts set base_balance = 100000 where id = saved;
+  insert into public.prop_transactions (account_id, kind, amount, occurred_on) values (saved, 'payout', 1, '2026-11-23');
+  update public.accounts set status = 'archived' where id = saved;
+  begin
+    delete from public.prop_transactions where account_id = saved;
+    raise exception 'FAILED: an archived account lost a transaction';
+  exception when check_violation then null; end;
+  begin
+    update public.prop_transactions set amount = 2 where account_id = saved;
+    raise exception 'FAILED: an archived account''s transaction changed';
+  exception when check_violation then null; end;
+  update public.accounts set status = 'active' where id = saved;
+
+  -- Bad rules leave no half-saved account.
+  begin
+    perform public.save_account(
+      jsonb_build_object('account_type_id', a_type, 'name', 'Half saved', 'currency', 'USD', 'initial_balance', 1000, 'base_balance', 1000, 'start_date', '2026-11-23'),
+      jsonb_build_object('daily_loss_pct', 5)
+    );
+    raise exception 'FAILED: save_account accepted incomplete rules';
+  exception when check_violation then null; end;
+  select count(*) into n from public.accounts where name = 'Half saved';
+  if n <> 0 then raise exception 'FAILED: a failed save left an account behind'; end if;
+
   -- Accounts are archived, never deleted.
   begin
     delete from public.accounts where id = a_account;
@@ -242,6 +345,22 @@ begin
     raise exception 'FAILED: B added a transaction to A''s account';
   exception when foreign_key_violation then null; end;
 
+  -- B can't overwrite A's account through save_account.
+  begin
+    perform public.save_account(
+      jsonb_build_object('account_type_id', b_type, 'name', 'Taken', 'currency', 'USD', 'initial_balance', 1, 'base_balance', 1, 'start_date', '2026-11-23'),
+      '{}'::jsonb,
+      a_account
+    );
+    raise exception 'FAILED: B saved over A''s account';
+  exception when no_data_found then null; end;
+
+  -- B can't change A's breakeven.
+  begin
+    perform public.save_breakevens(jsonb_build_array(jsonb_build_object('id', a_account, 'breakeven_r', 0.9)));
+    raise exception 'FAILED: B changed A''s breakeven';
+  exception when no_data_found then null; end;
+
   -- B can't move its own row onto A.
   insert into public.accounts (account_type_id, name, currency, initial_balance, base_balance, start_date)
   values (b_type, 'B account', 'GBP', 5000, 5000, '2026-11-23')
@@ -277,6 +396,16 @@ begin
   begin
     perform public.seed_account_types();
     raise exception 'FAILED: anon ran the seed';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform public.save_account('{}'::jsonb, '{}'::jsonb);
+    raise exception 'FAILED: anon ran save_account';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform public.save_breakevens('[]'::jsonb);
+    raise exception 'FAILED: anon ran save_breakevens';
   exception when insufficient_privilege then null; end;
 
   -- The whole user can still be removed, cascading through the no-action foreign keys.
