@@ -1,4 +1,5 @@
--- Checks for migration 0012 (models and taxonomy, versioned). One DO block: it creates two throwaway
+-- Checks for migrations 0012 (models and taxonomy, versioned) and 0013 (save_draft, blank source on
+-- new drafts). One DO block: it creates two throwaway
 -- users, runs every check, then ALWAYS raises an exception, so Postgres rolls everything back and
 -- nothing is kept. The payload is small on purpose: the seed's content is checked by Vitest
 -- (packages/core/src/strategy/strategy.test.ts).
@@ -40,6 +41,19 @@ declare
        "auto_fails": [], "rule_groups": []}
     ]
   }$json$;
+  -- A whole model draft, as the editor sends it to save_draft (core StrategyContent).
+  good jsonb := $json${
+    "model": "slq",
+    "criteria": {"1": "one, saved", "2": "two, saved", "3": "three", "4": "four", "5": "five"},
+    "automaticFails": [{"key": "dual-sweep", "label": "Dual sweep, saved", "mistakeTag": "dual sweep violation"},
+                       {"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "wrong trigger"}],
+    "checklist": [{"title": "Entry", "rules": [{"title": "Limit order placed", "scope": "always"},
+                                               {"title": "Held to target", "scope": "winner"}]},
+                  {"title": "Bias", "rules": []}]
+  }$json$;
+  bad jsonb;
+  saved text;
+  v2 uuid;
   slq uuid;
   smc uuid;
   smc_draft uuid;
@@ -116,7 +130,9 @@ begin
 
   -- The lock: nothing in a published version changes ----------------------------------------
   -- RLS lets A's own rows through, so the trigger must refuse each change. A change that hit no row
-  -- would pass silently, so every check below expects the error.
+  -- would pass silently, so every check below expects the error. Since 0013 users can't write a
+  -- model version's rows at all, so those are checked as the owner (the trigger still fires).
+  perform set_config('role', 'postgres', true);
   ok := false;
   begin
     update public.rubric_criteria set criterion = 'changed' where version_id = v1 and star = 2;
@@ -170,6 +186,7 @@ begin
     delete from public.rules where version_id = v1;
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a published rule was deleted'; end if;
+  perform set_config('role', 'authenticated', true);
 
   ok := false;
   begin
@@ -255,6 +272,11 @@ begin
   draft := public.start_draft(slq);
   again := public.start_draft(slq);
   if draft <> again then raise exception 'FAILED: a second draft was started'; end if;
+  -- Q104 (0013): a new draft has a blank source; version 1 keeps the seed's.
+  select source into t from public.strategy_versions where id = draft;
+  if t <> '' then raise exception 'FAILED: a new draft copied the source "%"', t; end if;
+  select source into t from public.strategy_versions where id = v1;
+  if t <> 'check' then raise exception 'FAILED: version 1 lost its source, got "%"', t; end if;
   select count(*) into n from public.rubric_criteria where version_id = draft;
   if n <> 5 then raise exception 'FAILED: the draft should copy 5 criteria, got %', n; end if;
   select count(*) into n from public.auto_fail_rules where version_id = draft;
@@ -262,6 +284,54 @@ begin
   select count(*) into n from public.rules where version_id = draft and group_id <> v1_group;
   if n <> 1 then raise exception 'FAILED: the draft should copy the checklist into its own group, got %', n; end if;
 
+  -- 0013: users can't write a model version's rows directly, even on their own draft; save_draft
+  -- is the only way.
+  begin
+    update public.rubric_criteria set criterion = 'direct' where version_id = draft and star = 1;
+    raise exception 'FAILED: a user changed a draft criterion directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.auto_fail_rules (version_id, key, label, mistake_tag) values (draft, 'dual-sweep', 'Dual sweep', 'dual sweep violation');
+    raise exception 'FAILED: a user added a draft automatic fail directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.auto_fail_rules set label = 'direct' where version_id = draft;
+    raise exception 'FAILED: a user changed a draft automatic fail directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.auto_fail_rules where version_id = draft;
+    raise exception 'FAILED: a user deleted a draft automatic fail directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.rule_groups (version_id, title) values (draft, 'Direct');
+    raise exception 'FAILED: a user added a draft rule group directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.rule_groups set title = 'Direct' where version_id = draft;
+    raise exception 'FAILED: a user changed a draft rule group directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.rule_groups where version_id = draft;
+    raise exception 'FAILED: a user deleted a draft rule group directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.rules (version_id, group_id, title)
+    select draft, id, 'Direct' from public.rule_groups where version_id = draft;
+    raise exception 'FAILED: a user added a draft rule directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.rules set title = 'Direct' where version_id = draft;
+    raise exception 'FAILED: a user changed a draft rule directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.rules where version_id = draft;
+    raise exception 'FAILED: a user deleted a draft rule directly';
+  exception when insufficient_privilege then null; end;
+  select count(*) into n from public.rules where version_id = draft;
+  if n <> 1 then raise exception 'FAILED: a refused direct write changed the draft''s rules, % left', n; end if;
+
+  -- The table checks and the lock, as the owner (auth.uid() is still A).
+  perform set_config('role', 'postgres', true);
   update public.rubric_criteria set criterion = 'two, reworded' where version_id = draft and star = 2;
   insert into public.auto_fail_rules (version_id, key, label, mistake_tag) values (draft, 'dual-sweep', 'Dual sweep', 'dual sweep violation');
   insert into public.rules (version_id, group_id, title, outcome_scope)
@@ -289,22 +359,23 @@ begin
   exception when unique_violation then ok := true; end;
   if not ok then raise exception 'FAILED: two rules with one title were accepted'; end if;
 
-  -- Columns that are not granted can't be changed, even on A's own rows.
-  begin
-    update public.tag_categories set key = 'renamed' where taxonomy_version_id = tax1;
-    raise exception 'FAILED: a user changed a category key';
-  exception when insufficient_privilege then null; end;
-  begin
-    update public.auto_fail_rules set user_id = b where version_id = draft;
-    raise exception 'FAILED: a user reassigned a row to another user';
-  exception when insufficient_privilege then null; end;
-
   -- A rule can't sit in a group of another version.
   ok := false;
   begin
     insert into public.rules (version_id, group_id, title) values (draft, v1_group, 'Cross version');
   exception when foreign_key_violation then ok := true; when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a draft rule was put in a published group'; end if;
+  perform set_config('role', 'authenticated', true);
+
+  -- Columns that are not granted can't be changed, even on A's own rows.
+  begin
+    update public.tag_categories set key = 'renamed' where taxonomy_version_id = tax1;
+    raise exception 'FAILED: a user changed a category key';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.tags set user_id = b where taxonomy_version_id = tax1;
+    raise exception 'FAILED: a user reassigned a row to another user';
+  exception when insufficient_privilege then null; end;
 
   -- Publishing needs a note and five filled criteria.
   ok := false;
@@ -313,27 +384,41 @@ begin
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a version was published with no change note'; end if;
 
+  -- The draft edits below are made as the owner (users go through save_draft since 0013); publish
+  -- runs as A.
+  perform set_config('role', 'postgres', true);
   update public.rubric_criteria set criterion = '' where version_id = draft and star = 5;
+  perform set_config('role', 'authenticated', true);
   ok := false;
   begin
     perform public.publish_draft(draft, 'Star II reworded');
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a version with four criteria was published'; end if;
+  perform set_config('role', 'postgres', true);
   update public.rubric_criteria set criterion = 'five' where version_id = draft and star = 5;
 
   -- A fail's Mistakes tag must be in the latest published taxonomy (Q18).
   update public.auto_fail_rules set mistake_tag = 'not a tag' where version_id = draft and key = 'dual-sweep';
+  perform set_config('role', 'authenticated', true);
   ok := false;
   begin
     perform public.publish_draft(draft, 'Star II reworded');
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: a fail with an unknown Mistakes tag was published'; end if;
+  perform set_config('role', 'postgres', true);
   update public.auto_fail_rules set mistake_tag = 'dual sweep violation' where version_id = draft and key = 'dual-sweep';
+  perform set_config('role', 'authenticated', true);
 
-  -- Dual sweep is not an automatic fail on Traditional SMC (audit_rubric §1).
+  -- Dual sweep is not an automatic fail on Traditional SMC (audit_rubric §1). A draft may hold it
+  -- (save_draft saves it, by design); publishing refuses it.
   select id into smc from public.strategies where model = 'smc';
   smc_draft := public.start_draft(smc);
-  insert into public.auto_fail_rules (version_id, key, label, mistake_tag) values (smc_draft, 'dual-sweep', 'Dual sweep', 'dual sweep violation');
+  perform public.save_draft(smc_draft, $json${"model": "smc",
+    "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
+    "automaticFails": [{"key": "dual-sweep", "label": "Dual sweep", "mistakeTag": "dual sweep violation"}],
+    "checklist": []}$json$::jsonb);
+  select count(*) into n from public.auto_fail_rules where version_id = smc_draft and key = 'dual-sweep';
+  if n <> 1 then raise exception 'FAILED: an SMC draft with dual sweep was not saved'; end if;
   ok := false;
   begin
     perform public.publish_draft(smc_draft, 'Dual sweep added');
@@ -358,9 +443,16 @@ begin
 
   ok := false;
   begin
+    perform public.save_draft(draft, good);
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: version 2 was saved over after it was published'; end if;
+  perform set_config('role', 'postgres', true);
+  ok := false;
+  begin
     update public.rubric_criteria set criterion = 'after publish' where version_id = draft and star = 1;
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAILED: version 2 changed after it was published'; end if;
+  perform set_config('role', 'authenticated', true);
 
   -- A new draft starts from version 2, and can be discarded.
   draft := public.start_draft(slq);
@@ -375,10 +467,139 @@ begin
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: a published version was discarded'; end if;
 
+  -- save_draft (0013): a whole draft in one call ----------------------------------------------
+  select id into v2 from public.strategy_versions where strategy_id = slq and number = 2;
+  draft := public.start_draft(slq);
+
+  -- A published version is refused and stays as it was.
+  ok := false;
+  begin
+    perform public.save_draft(v1, good);
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: save_draft changed a published version'; end if;
+  select criterion into t from public.rubric_criteria where version_id = v1 and star = 1;
+  if t <> 'one' then raise exception 'FAILED: a refused save changed version 1'; end if;
+
+  -- A valid save replaces the criteria, the fails and the checklist; sort is the position from 1.
+  -- The draft started as a copy of version 2 (Bias: "Bias written", "Window respected").
+  perform public.save_draft(draft, good);
+  select string_agg(criterion, '|' order by star) into t from public.rubric_criteria where version_id = draft;
+  if t is distinct from 'one, saved|two, saved|three|four|five' then
+    raise exception 'FAILED: the saved criteria are "%"', t;
+  end if;
+  select string_agg(key || ':' || label || ':' || mistake_tag || ':' || sort, '|' order by sort) into t
+  from public.auto_fail_rules where version_id = draft;
+  if t is distinct from 'dual-sweep:Dual sweep, saved:dual sweep violation:1|wrong-trigger:Wrong trigger:wrong trigger:2' then
+    raise exception 'FAILED: the saved automatic fails are "%"', t;
+  end if;
+  select string_agg(title || ':' || sort, '|' order by sort) into t from public.rule_groups where version_id = draft;
+  if t is distinct from 'Entry:1|Bias:2' then raise exception 'FAILED: the saved groups are "%"', t; end if;
+  select string_agg(g.title || '/' || r.title || ':' || r.outcome_scope || ':' || r.sort, '|' order by g.sort, r.sort) into t
+  from public.rules r join public.rule_groups g on g.id = r.group_id where r.version_id = draft;
+  if t is distinct from 'Entry/Limit order placed:always:1|Entry/Held to target:winner:2' then
+    raise exception 'FAILED: the saved rules are "%"', t;
+  end if;
+
+  -- All or nothing: every bad payload is refused and the draft stays exactly as saved. The shape
+  -- errors are caught before any write; the last six fail only inside the writes (the criteria
+  -- update, the fails insert, a group insert, and the very last rules insert, after everything else
+  -- was rewritten). The snapshot holds the row ids, which a delete-and-insert would change, so a
+  -- half-applied save is caught even when it rewrote the same text.
+  select concat_ws(' # ',
+    (select string_agg(star || criterion, '|' order by star) from public.rubric_criteria where version_id = draft),
+    (select string_agg(id || key || label || mistake_tag || sort, '|' order by sort) from public.auto_fail_rules where version_id = draft),
+    (select string_agg(id || title || sort, '|' order by sort) from public.rule_groups where version_id = draft),
+    (select string_agg(id || title || outcome_scope || sort, '|' order by title) from public.rules where version_id = draft))
+  into saved;
+  n := 0;
+  foreach bad in array array[
+    null::jsonb,                                                          -- no content
+    '[]'::jsonb,                                                          -- not an object
+    good || '{"extra": 1}'::jsonb,                                        -- an unknown field
+    good || '{"model": "smc"}'::jsonb,                                    -- another model's content
+    good || '{"model": null}'::jsonb,                                     -- a model that is not text
+    good - 'criteria'::text,                                              -- no criteria
+    jsonb_set(good, '{criteria}', '[]'),                                  -- criteria that are not an object
+    jsonb_set(good, '{criteria}', '"five stars"'),                        -- criteria that are a string
+    good #- '{criteria,5}'::text[],                                       -- a star missing
+    jsonb_set(good, '{criteria,6}', '"six"'),                             -- a star too many
+    jsonb_set(good, '{criteria,3}', '3'),                                 -- a criterion that is not text
+    good - 'automaticFails'::text,                                        -- no automatic fails
+    jsonb_set(good, '{automaticFails}', '[1]'),                           -- a fail that is not an object
+    jsonb_set(good, '{automaticFails}', '[null]'),                        -- a fail that is null
+    jsonb_set(good, '{automaticFails,0,key}', '"made-up"'),               -- an unknown fail
+    jsonb_set(good, '{automaticFails,1,key}', '"dual-sweep"'),            -- a fail listed twice
+    jsonb_set(good, '{automaticFails,0,extra}', 'true'),                  -- an unknown field on a fail
+    good #- '{automaticFails,0,mistakeTag}'::text[],                      -- a fail with no Mistakes tag
+    good - 'checklist'::text,                                             -- no checklist
+    jsonb_set(good, '{checklist}', '[null]'),                             -- a group that is null
+    jsonb_set(good, '{checklist}', '["Entry"]'),                          -- a group that is a string
+    good #- '{checklist,1,rules}'::text[],                                -- a group with no rules list
+    jsonb_set(good, '{checklist,0,rules}', '[1]'),                        -- a rule that is not an object
+    jsonb_set(good, '{checklist,0,rules,1,scope}', '"sometimes"'),        -- an unknown outcome scope
+    jsonb_set(good, '{checklist,0,rules,1,scope}', 'null'),               -- a rule with no scope
+    jsonb_set(good, '{checklist,0,rules,1,title}', '"LIMIT ORDER PLACED"'), -- two rules with one title
+    jsonb_set(good, '{checklist,1,title}', '"entry"'),                    -- two groups with one title
+    jsonb_set(good, '{checklist}',
+      (select jsonb_agg(jsonb_build_object('title', 'Group ' || i, 'rules', '[]'::jsonb)) from generate_series(1, 51) i)), -- 51 groups
+    jsonb_set(good, '{checklist,1,rules}',
+      (select jsonb_agg(jsonb_build_object('title', 'Rule ' || i, 'scope', 'always')) from generate_series(1, 101) i)), -- 101 rules
+    jsonb_set(good, '{criteria,1}', to_jsonb(repeat('x', 2001))),         -- a criterion too long (first write)
+    jsonb_set(good, '{automaticFails,1,label}', '" Wrong trigger"'),      -- a label not trimmed (fails insert)
+    jsonb_set(good, '{automaticFails,1,label}', '""'),                    -- a blank label (fails insert)
+    jsonb_set(good, '{checklist,1,title}', '""'),                         -- a blank group title (group insert)
+    jsonb_set(good, '{checklist,1,rules}',
+      jsonb_build_array(jsonb_build_object('title', repeat('x', 201), 'scope', 'always'))), -- a rule title too long (last insert)
+    jsonb_set(good, '{checklist,1,rules}',
+      jsonb_build_array(jsonb_build_object('title', '', 'scope', 'always')))              -- a blank rule title (last insert)
+  ] loop
+    n := n + 1;
+    ok := false;
+    begin
+      perform public.save_draft(draft, bad);
+    exception when check_violation then ok := true; end;
+    if not ok then raise exception 'FAILED: bad payload % was saved', n; end if;
+  end loop;
+  select concat_ws(' # ',
+    (select string_agg(star || criterion, '|' order by star) from public.rubric_criteria where version_id = draft),
+    (select string_agg(id || key || label || mistake_tag || sort, '|' order by sort) from public.auto_fail_rules where version_id = draft),
+    (select string_agg(id || title || sort, '|' order by sort) from public.rule_groups where version_id = draft),
+    (select string_agg(id || title || outcome_scope || sort, '|' order by title) from public.rules where version_id = draft))
+  into t;
+  if t is distinct from saved then raise exception 'FAILED: a refused save changed the draft to "%"', t; end if;
+
+  -- A draft may be incomplete: a blank criterion saves, and publishing refuses it.
+  perform public.save_draft(draft, jsonb_set(good, '{criteria,5}', '""'));
+  select criterion into t from public.rubric_criteria where version_id = draft and star = 5;
+  if t <> '' then raise exception 'FAILED: a blank criterion was not saved to the draft, got "%"', t; end if;
+  ok := false;
+  begin
+    perform public.publish_draft(draft, 'Saved in one call');
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: a saved draft with four criteria was published'; end if;
+
+  -- A saved draft publishes as version 3; version 2 keeps its checklist.
+  perform public.save_draft(draft, good);
+  published := public.publish_draft(draft, 'Saved in one call');
+  if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the saved draft should publish as version 3, got %', published; end if;
+  select count(*) into n from public.rules where version_id = v2;
+  if n <> 2 then raise exception 'FAILED: version 2 should keep its 2 rules, got %', n; end if;
+
+  -- A discarded draft can't be saved.
+  draft := public.start_draft(slq);
+  perform public.discard_draft(draft);
+  ok := false;
+  begin
+    perform public.save_draft(draft, good);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: a discarded draft was saved'; end if;
+
   -- The same unknown-tag refusal on another model (Traditional SMC).
   smc_draft := public.start_draft(smc);
-  insert into public.auto_fail_rules (version_id, key, label, mistake_tag)
-  values (smc_draft, 'wrong-trigger', 'Wrong trigger', 'not a tag');
+  perform public.save_draft(smc_draft, $json${"model": "smc",
+    "criteria": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five"},
+    "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "not a tag"}],
+    "checklist": []}$json$::jsonb);
   ok := false;
   begin
     perform public.publish_draft(smc_draft, 'Unknown tag');
@@ -396,10 +617,12 @@ begin
   -- Taxonomy drafts.
   tax_draft :=public.start_taxonomy_draft();
   if public.start_taxonomy_draft() <> tax_draft then raise exception 'FAILED: a second taxonomy draft was started'; end if;
+  select source into t from public.taxonomy_versions where id = tax_draft;
+  if t <> '' then raise exception 'FAILED: a new taxonomy draft copied the source "%"', t; end if;
   select count(*) into n from public.tags where taxonomy_version_id = tax_draft;
   if n <> 3 then raise exception 'FAILED: the taxonomy draft should copy 3 tags, got %', n; end if;
 
-  -- A Mistakes tag an automatic fail adds can't be dropped (SLQ version 2 uses "wrong trigger").
+  -- A Mistakes tag an automatic fail adds can't be dropped (SLQ's latest version uses "wrong trigger").
   delete from public.tags where taxonomy_version_id = tax_draft and value = 'wrong trigger';
   ok := false;
   begin
@@ -454,9 +677,16 @@ begin
   select count(*) into n from public.tags;
   if n <> 0 then raise exception 'FAILED: user B sees A''s tags'; end if;
 
-  update public.rubric_criteria set criterion = 'by B' where version_id = draft;
+  -- Direct writes to a version's rows are refused for every user since 0013; RLS hides A's model.
+  begin
+    update public.rubric_criteria set criterion = 'by B' where version_id = draft;
+    raise exception 'FAILED: user B wrote to the criteria table directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.auto_fail_rules where version_id = draft;
+    raise exception 'FAILED: user B deleted from the automatic fails table directly';
+  exception when insufficient_privilege then null; end;
   update public.strategies set name = 'by B' where id = slq;
-  delete from public.auto_fail_rules where version_id = draft;
 
   ok := false;
   begin
@@ -473,6 +703,12 @@ begin
     perform public.discard_draft(draft);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: user B discarded A''s draft'; end if;
+  -- save_draft (0013) finds no draft of B's, and so changes nothing (checked back as A below).
+  ok := false;
+  begin
+    perform public.save_draft(draft, jsonb_set(good, '{criteria,1}', '"by B"') || '{"checklist": []}'::jsonb);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: user B saved A''s draft'; end if;
 
   -- B can't attach a row to A's draft.
   ok := false;
@@ -531,6 +767,8 @@ begin
   if n <> 0 then raise exception 'FAILED: user B renamed A''s model'; end if;
   select count(*) into n from public.auto_fail_rules where version_id = draft;
   if n <> 2 then raise exception 'FAILED: user B deleted A''s automatic fails'; end if;
+  select count(*) into n from public.rules where version_id = draft;
+  if n <> 2 then raise exception 'FAILED: user B emptied A''s checklist, % rules left', n; end if;
 
   -- Anon can run nothing -----------------------------------------------------------------------
   perform set_config('role', 'anon', true);
@@ -555,6 +793,10 @@ begin
   begin
     perform public.discard_draft(draft);
     raise exception 'FAILED: anon ran discard_draft';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.save_draft(draft, good);
+    raise exception 'FAILED: anon ran save_draft';
   exception when insufficient_privilege then null; end;
   begin
     perform public.start_taxonomy_draft();
@@ -595,6 +837,10 @@ begin
   begin
     perform public.taxonomy_version_problem(tax_draft, a);
     raise exception 'FAILED: a user ran taxonomy_version_problem';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.jsonb_object_within('{}'::jsonb, array['x']);
+    raise exception 'FAILED: a user ran jsonb_object_within';
   exception when insufficient_privilege then null; end;
 
   -- The whole user can still be removed, published versions and all.
