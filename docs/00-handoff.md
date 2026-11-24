@@ -487,11 +487,16 @@
 - **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
+## Phase 2 live (24 Nov)
+- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod,  passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
+- **PRs #17, #18 and #19 merged** into  in order with merge commits.  is ; after each merge its files matched the tested PR head. CI is green on it.
+- **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
+- **Phase 2 is complete.**
+
 ## Next actions, in order
-1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
-3. **Loading (to decide):** frame first, shaped skeletons, per-route loading states, fewer round trips; optimistic saves and a delayed loader are optional.
-4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Loading (to decide):** frame first, skeletons shaped like the content, per-route loading states, fewer round trips. Optimistic saves and a delayed loader are optional.
+2. **Phase 3 (Strategies) spec** in plan mode: the strategy builder, versioning and seeds. Q18 and Q29 are needed there.
+3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
