@@ -616,10 +616,20 @@
   - Undo, confirm before removing a group, Back guarded;
   - a draft can be saved with a blank criterion; Ctrl+S;
   - scoped Mistakes tags.
-- **Left for the real pages (3C-i):**
-  - "Continue draft" on the Rules and Versions tabs;
-  - after publishing, go to the new version's page;
-  - page titles.
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #24 preview.
+- **Real pages (3C-i):**
+  - `/models/<model>/edit`: the editor on the real shell. A visit writes nothing, and the first Save starts the draft.
+  - Server actions `saveDraft`, `publishDraft` and `discardDraft` (`lib/models/actions.ts`). Each:
+    - checks the user;
+    - rebuilds the input (`parseStrategyContent`, `parseNote`);
+    - refuses a stale tab: the version the editor opened on must still be the latest, and the open draft must come from it;
+    - maps our own 0012/0013 refusals to plain words.
+  - Publish refuses an empty diff and the core problems, then calls `publish_draft` and opens `/models/<model>/version/<n>` with a "published" notice. Discard returns to the Rules tab.
+  - Version pages: `/models/<model>/version/<n>`, read only, with the version's content, its diff and Copy for the docs. The Versions tab links each row there.
+  - The Rules and Versions tabs say "Continue draft" while a draft is open.
+  - The tab routes moved into a `(tabs)` route group, so the edit and version pages sit outside the header-and-tabs layout.
+  - server-code-reviewer: no high findings; medium and low fixed. A double publish from two tabs in the same instant can still share the one draft row (single user; accepted).
+- **Not done (3C-i):** Rename from the row menu stays "Soon".
 - **Left for 3C-ii:**
   - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
   - `taxonomyDiff` must compare `src`, category order and tag order.

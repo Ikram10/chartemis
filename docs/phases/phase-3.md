@@ -47,11 +47,11 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 
 ## 3C — Editing and versions (branch `phase-3c-models-editing`)
 Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with `save_draft`) and **3C-ii** (taxonomy editor in Settings → Tags). Lab routes use path segments, not query strings, because of the hidden-copy issue with query routes.
-- [ ] **Lab first** (Q15): `/lab/strategies/slq/edit`, `/edit/publish` (the publish dialog) and `/versions/2` (a version diff), for approval.
-- [ ] **Edit rubric:** a draft of the five criteria and the automatic fails, then a publish dialog with the diff, a change note and "Copy for the docs".
+- [x] **Lab first** (Q15): `/lab/strategies/slq/edit`, `/edit/publish` (the publish dialog) and `/versions/2` (a version diff), for approval.
+- [x] **Edit rubric:** a draft of the five criteria and the automatic fails, then a publish dialog with the diff, a change note and "Copy for the docs".
 - [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way.
-- [ ] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
-- [ ] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
+- [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
+- [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
 
 ## Verification
 1. Unit tests:
