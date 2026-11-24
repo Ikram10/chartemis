@@ -15,6 +15,12 @@
 -- And at publish (taxonomy_version_problem), Q55 in reverse: a Mistakes tag that a model's current
 -- automatic fail adds must stay used on that model, so narrowing `wrong trigger` (or Mistakes) off
 -- Traditional SMC is refused while SMC's fail adds it.
+--
+-- Q110 (Ikram, 24 Nov 2026): what the playbook states as structure is enforced, not edited. Against
+-- the version the draft came from: a kept category keeps the models it is used on; a kept tag keeps
+-- its models, its setup's model and its pick group; no new tag joins a pick group; a pick-group tag
+-- can't be removed; and a model or discretion that had a setup tag keeps one (playbook §8). A pick
+-- group only exists in Setups. Names, descriptions, new tags and other removals stay editable.
 
 -- Q103: the lineage. Adding the column fills every existing row with its own id; rows are only ever
 -- version 1 or a copy of it, so the one fix needed is a draft copied before this migration, which
@@ -275,7 +281,40 @@ $$;
 revoke execute on function public.save_taxonomy_draft(uuid, jsonb) from public, anon;
 grant execute on function public.save_taxonomy_draft(uuid, jsonb) to authenticated;
 
--- As 0012, plus Q55 in reverse at the end. `create or replace` keeps the grants (none).
+-- Q110 helpers. Two model lists are the same set (null = every model).
+create function public.same_scope(a text[], b text[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select (a is null and b is null)
+    or (a is not null and b is not null
+        and (select coalesce(pg_catalog.array_agg(x order by x), '{}') from pg_catalog.unnest(a) x)
+          = (select coalesce(pg_catalog.array_agg(x order by x), '{}') from pg_catalog.unnest(b) x));
+$$;
+
+-- True when the version has a setup tag of the scope that is not a context pick (pro trend, counter
+-- trend, pd swept), in a Setups category that applies to the scope.
+create function public.has_plain_setup(p_version uuid, p_user uuid, p_scope text)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tags g join public.tag_categories c on c.id = g.category_id
+    where g.taxonomy_version_id = p_version and g.user_id = p_user and c.key = 'setups'
+      and (c.models is null or p_scope = any (c.models))
+      and g.setup_model = p_scope and g.pick_group is null
+  );
+$$;
+
+revoke execute on function public.same_scope(text[], text[]) from public, anon, authenticated;
+revoke execute on function public.has_plain_setup(uuid, uuid, text) from public, anon, authenticated;
+
+-- As 0012, plus Q55 in reverse and Q110 at the end. `create or replace` keeps the grants (none).
 create or replace function public.taxonomy_version_problem(p_version uuid, p_user uuid)
 returns text
 language plpgsql
@@ -286,6 +325,7 @@ as $$
 declare
   missing text;
   narrowed record;
+  base_id uuid;
 begin
   if not exists (select 1 from public.tag_categories c where c.taxonomy_version_id = p_version and c.user_id = p_user and c.key = 'setups')
      or not exists (select 1 from public.tag_categories c where c.taxonomy_version_id = p_version and c.user_id = p_user and c.key = 'mistakes') then
@@ -356,6 +396,66 @@ begin
     return 'The Mistakes tag "' || narrowed.mistake_tag || '" is added by an automatic fail on '
       || case narrowed.model when 'slq' then 'SLQ' when 'smc' then 'Traditional SMC' else 'SMC 2.0' end
       || ', so it must stay used there';
+  end if;
+
+  -- Q110.
+  if exists (
+    select 1 from public.tags g join public.tag_categories c on c.id = g.category_id
+    where g.taxonomy_version_id = p_version and g.user_id = p_user and g.pick_group is not null and c.key <> 'setups'
+  ) then
+    return 'Only Setups tags have a pick group (playbook §8)';
+  end if;
+
+  select v.based_on_id into base_id from public.taxonomy_versions v where v.id = p_version and v.user_id = p_user;
+  if base_id is not null then
+    if exists (
+      select 1 from public.tag_categories c
+      join public.tag_categories b on b.taxonomy_version_id = base_id and b.user_id = p_user and b.key = c.key
+      where c.taxonomy_version_id = p_version and c.user_id = p_user and not public.same_scope(c.models, b.models)
+    ) then
+      return 'The models a category is used on are set by the playbook, so they can''t change';
+    end if;
+
+    if exists (
+      select 1 from public.tags g
+      join public.tag_categories c on c.id = g.category_id
+      join public.tag_categories bc on bc.taxonomy_version_id = base_id and bc.user_id = p_user and bc.key = c.key
+      join public.tags bt on bt.category_id = bc.id and bt.user_id = p_user and bt.lineage_id = g.lineage_id
+      where g.taxonomy_version_id = p_version and g.user_id = p_user
+        and (not public.same_scope(g.models, bt.models) or g.setup_model is distinct from bt.setup_model
+             or g.pick_group is distinct from bt.pick_group or g.pick_required is distinct from bt.pick_required)
+    ) then
+      return 'A tag''s models, setup and pick group are set by the playbook, so they can''t change';
+    end if;
+
+    if exists (
+      select 1 from public.tags g join public.tag_categories c on c.id = g.category_id
+      where g.taxonomy_version_id = p_version and g.user_id = p_user and g.pick_group is not null
+        and not exists (
+          select 1 from public.tags bt join public.tag_categories bc on bc.id = bt.category_id
+          where bt.taxonomy_version_id = base_id and bt.user_id = p_user and bc.key = c.key and bt.lineage_id = g.lineage_id
+        )
+    ) then
+      return 'A new tag can''t join a pick group';
+    end if;
+
+    if exists (
+      select 1 from public.tags bt join public.tag_categories bc on bc.id = bt.category_id
+      where bt.taxonomy_version_id = base_id and bt.user_id = p_user and bt.pick_group is not null
+        and not exists (
+          select 1 from public.tags g join public.tag_categories c on c.id = g.category_id
+          where g.taxonomy_version_id = p_version and g.user_id = p_user and c.key = bc.key and g.lineage_id = bt.lineage_id
+        )
+    ) then
+      return 'A pick-group tag can''t be removed';
+    end if;
+
+    if exists (
+      select 1 from pg_catalog.unnest(array['slq', 'smc', 'smc 2.0', 'discretion']) s
+      where public.has_plain_setup(base_id, p_user, s) and not public.has_plain_setup(p_version, p_user, s)
+    ) then
+      return 'Every model and discretion trade needs a setup tag, so the last one can''t be removed';
+    end if;
   end if;
   return null;
 end;

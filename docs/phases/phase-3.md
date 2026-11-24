@@ -24,6 +24,8 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 | Q107 | A rubric criterion is one line (audit_rubric §1 is a table). The editor turns a line break into a space; core and 0013 refuse one. |
 | Q108–Q109 | Each automatic fail adds only its own Mistakes tag: No DXY confirmation → `no dxy confirmation`, Dual sweep → `dual sweep violation`, Wrong trigger → `wrong trigger`. Shown as fixed text; core and 0013 refuse any other. |
 | Q103 | Tags carry a stable `lineage_id`, copied into each draft; reports group by category key + lineage, named from the latest published version. Trade tags and reviews point at published versions only (trigger in Phase 4). |
+| Q110 | Doc-stated tag structure is enforced, not edited: kept categories and tags keep their models, setup model and pick group; no new pick tags; pick tags stay; each model and discretion keeps a setup tag. Core and 0014. |
+| Q111 | Phase 4 checks a trade's tags against the taxonomy version it was tagged on. |
 | DXY / A+ | The DXY direction check and the A+ note stay read only from core, labelled as such; not versioned. |
 
 ## 3A — Data and core (branch `phase-3a-strategies-data`)

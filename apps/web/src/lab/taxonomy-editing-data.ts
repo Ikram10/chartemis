@@ -1,5 +1,5 @@
 /**
- * Taxonomy editing lab data (Phase 3C-ii, Checkpoint A). Version 1 is the taxonomy constants with a
+ * Taxonomy editing lab data (Phase 3C-ii, Checkpoint A). Version 1 is today's taxonomy constants (v3.5) with a
  * lineage on every tag, as a saved version has (Q103). The sample draft carries labelled sample edits
  * only: no wording in it is a trading rule. The lab's version 1 stays current, so the approved screens
  * and the fixture trades don't change.
@@ -21,7 +21,7 @@ import type { TaxonomyEditorProps } from "@/components/settings/taxonomy-editor"
 import type { TaxonomyVersionDetailProps, TaxonomyVersionRow } from "@/components/settings/taxonomy-versions";
 
 export const LAB_TAGS_PATH = "/lab/settings/tags";
-const LAB_SOURCE = "audit_rubric.md v3.4 §4";
+const LAB_SOURCE = "audit_rubric.md v3.5 §4; playbook.md §8";
 
 /** Version 1 as saved: every tag carries its lineage. */
 export function labTaxonomyV1(): TaxonomyContent {
@@ -67,14 +67,14 @@ export function labTaxonomyEditorProps(draft: LabDraft, publishOpen = false): Ta
 export function labTaxonomyVersions(): TaxonomyVersionRow[] {
   return [
     { number: 2, label: taxonomyVersionLabel({ number: 2, source: "", basedOn: { number: 1, source: LAB_SOURCE } }), published: "2026-11-24", changeNote: "Sample: one tag renamed, one description edited, one tag added.", current: false, sample: true },
-    { number: 1, label: v1Label(), published: "2026-11-18", changeNote: "Seeded from audit rubric v3.4 §4 and playbook §8", current: true },
+    { number: 1, label: v1Label(), published: "2026-11-24", changeNote: "Seeded from audit rubric v3.5 §4 and playbook §8", current: true },
   ];
 }
 
 export function labTaxonomyVersion(number: number): TaxonomyVersionDetailProps | null {
   const v1 = labTaxonomyV1();
   if (number === 1) {
-    return { basePath: LAB_TAGS_PATH, number: 1, label: v1Label(), published: "2026-11-18", changeNote: "Seeded from audit rubric v3.4 §4 and playbook §8", current: true, content: v1, compare: null };
+    return { basePath: LAB_TAGS_PATH, number: 1, label: v1Label(), published: "2026-11-24", changeNote: "Seeded from audit rubric v3.5 §4 and playbook §8", current: true, content: v1, compare: null };
   }
   if (number !== 2) return null;
   const v2 = sampleTaxonomyDraft();

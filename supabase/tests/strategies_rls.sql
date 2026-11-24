@@ -859,12 +859,13 @@ begin
     "automaticFails": [{"key": "wrong-trigger", "label": "Wrong trigger", "mistakeTag": "wrong trigger"}],
     "checklist": []}$json$::jsonb);
 
-  -- Taxonomy version 3: the tag itself is scoped to SLQ and SMC 2.0.
+  -- Taxonomy version 3: "wrong trigger" scoped to SLQ and SMC 2.0. Q110 keeps a kept tag's models,
+  -- so the narrowed tag is sent as a new tag (no lineage); the pick tag keeps its lineage.
   tax_draft := public.start_taxonomy_draft();
-  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
-    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
     {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "models": ["slq", "smc 2.0"]}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
-    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
   published := public.publish_taxonomy_draft(tax_draft, 'Wrong trigger scoped to SLQ and SMC 2.0');
   if (published ->> 'number')::int <> 3 then raise exception 'FAILED: the taxonomy should be version 3, got %', published; end if;
   ok := false;
@@ -873,46 +874,61 @@ begin
   exception when check_violation then ok := sqlerrm like '%"wrong trigger" is not used on Traditional SMC%'; end;
   if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes tag it does not use'; end if;
 
-  -- Taxonomy version 4: the tag is open again, but the Mistakes category is scoped to SLQ and SMC 2.0.
+  -- Q110: against version 3, a kept category keeps its models, a kept tag its models, setup and pick
+  -- group; no new tag joins a pick group; a pick-group tag stays.
   tax_draft := public.start_taxonomy_draft();
-  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
-    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
-    {"id": "mistakes", "label": "Mistakes", "models": ["slq", "smc 2.0"], "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
-    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
-  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes scoped to SLQ and SMC 2.0');
-  if (published ->> 'number')::int <> 4 then raise exception 'FAILED: the taxonomy should be version 4, got %', published; end if;
-  ok := false;
-  begin
-    perform public.publish_draft(smc_draft, 'Category out of scope');
-  exception when check_violation then ok := sqlerrm like '%"wrong trigger" is not used on Traditional SMC%'; end;
-  if not ok then raise exception 'FAILED: Traditional SMC published a fail whose Mistakes category it does not use'; end if;
+  select lineage_id into lin2 from public.tags where taxonomy_version_id = tax_draft and value = 'wrong trigger';
+  bads := array[
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "models": ["slq", "smc 2.0"], "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin),
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "lineage": "%s"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin, lin2),
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "smc", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin),
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}, {"value": "flat trend", "model": "slq", "pick": {"group": "slq trend", "required": true}}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin),
+    $j${"categories": [{"id": "setups", "label": "Setups", "tags": []}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$,
+    format($j${"categories": [{"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]}, {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "pick": {"group": "g", "required": false}}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]}, {"id": "session", "label": "Session", "tags": []}]}$j$, lin)
+  ];
+  msgs := array[
+    'models a category is used on are set by the playbook', 'models, setup and pick group are set by the playbook',
+    'models, setup and pick group are set by the playbook', 'new tag can''t join a pick group', 'pick-group tag can''t be removed',
+    'Only Setups tags have a pick group'
+  ];
+  for n in 1 .. array_length(bads, 1) loop
+    perform public.save_taxonomy_draft(tax_draft, bads[n]::jsonb);
+    ok := false;
+    begin
+      perform public.publish_taxonomy_draft(tax_draft, 'Q110 check');
+    exception when check_violation then ok := sqlerrm like '%' || msgs[n] || '%';
+      if not ok then raise exception 'FAILED: Q110 payload % refused with "%"', n, sqlerrm; end if;
+    end;
+    if not ok then raise exception 'FAILED: a taxonomy broke Q110 and was published (payload %: %)', n, msgs[n]; end if;
+  end loop;
+  perform public.discard_taxonomy_draft(tax_draft);
 
   -- Q55 in reverse (0014): once SMC's wrong-trigger fail is published, a taxonomy can't narrow the
-  -- tag, or its category, off Traditional SMC.
+  -- tag, or its category, off Traditional SMC. Version 4 opens the tag to every model again.
   tax_draft := public.start_taxonomy_draft();
-  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
-    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
     {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
-    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
-  published := public.publish_taxonomy_draft(tax_draft, 'Mistakes open to every model again');
-  if (published ->> 'number')::int <> 5 then raise exception 'FAILED: the taxonomy should be version 5, got %', published; end if;
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
+  published := public.publish_taxonomy_draft(tax_draft, 'Wrong trigger on every model again');
+  if (published ->> 'number')::int <> 4 then raise exception 'FAILED: the taxonomy should be version 4, got %', published; end if;
   published := public.publish_draft(smc_draft, 'Wrong trigger is an automatic fail');
   if (published ->> 'number')::int <> 2 then raise exception 'FAILED: Traditional SMC should be version 2, got %', published; end if;
 
   tax_draft := public.start_taxonomy_draft();
-  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
-    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
     {"id": "mistakes", "label": "Mistakes", "tags": [{"value": "wrong trigger", "models": ["slq", "smc 2.0"]}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
-    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
   ok := false;
   begin
     perform public.publish_taxonomy_draft(tax_draft, 'Wrong trigger narrowed again');
   exception when check_violation then ok := sqlerrm like '%"wrong trigger" is added by an automatic fail on Traditional SMC%'; end;
   if not ok then raise exception 'FAILED: a taxonomy narrowed a tag off a model whose published fail adds it'; end if;
-  perform public.save_taxonomy_draft(tax_draft, $json${"categories": [
-    {"id": "setups", "label": "Setups", "tags": [{"value": "pro trend", "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"]}]},
+  perform public.save_taxonomy_draft(tax_draft, format($json${"categories": [
+    {"id": "setups", "label": "Setups", "tags": [{"value": "pro-trend", "aliases": ["old name"], "model": "slq", "pick": {"group": "slq trend", "required": true}, "models": ["slq"], "lineage": "%s"}]},
     {"id": "mistakes", "label": "Mistakes", "models": ["slq", "smc 2.0"], "tags": [{"value": "wrong trigger"}, {"value": "dual sweep violation", "models": ["slq", "smc 2.0"]}]},
-    {"id": "session", "label": "Session", "tags": []}]}$json$::jsonb);
+    {"id": "session", "label": "Session", "tags": []}]}$json$, lin)::jsonb);
   ok := false;
   begin
     perform public.publish_taxonomy_draft(tax_draft, 'Mistakes narrowed again');
@@ -1124,6 +1140,14 @@ begin
   begin
     perform public.jsonb_is_text_array('[]'::jsonb, true);
     raise exception 'FAILED: a user ran jsonb_is_text_array';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.same_scope(null, null);
+    raise exception 'FAILED: a user ran same_scope';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.has_plain_setup(tax1, a, 'slq');
+    raise exception 'FAILED: a user ran has_plain_setup';
   exception when insufficient_privilege then null; end;
 
   -- The whole user can still be removed, published versions and all.

@@ -169,6 +169,7 @@ export function taxonomyProblems(content: TaxonomyContent, inUse: readonly TagIn
     else if (c.label.trim().length > LABEL_MAX) problems.push(`${name}: the name is longer than ${LABEL_MAX} characters`);
     if ((c.description?.length ?? 0) > DESCRIPTION_MAX) problems.push(`${name}: the description is longer than ${DESCRIPTION_MAX} characters`);
     if (twice(c.models)) problems.push(`${name} lists a model twice`);
+    if (c.models && c.models.length === 0) problems.push(`${name} must be used on at least one model`);
     if (twice(c.tags.map((t) => lower(t.value)).filter(Boolean))) problems.push(`two tags in ${name} share a name`);
     if (twice(c.tags.flatMap((t) => (t.lineage ? [t.lineage] : [])))) problems.push(`two tags in ${name} are the same tag`);
     for (const t of c.tags) {
@@ -181,6 +182,8 @@ export function taxonomyProblems(content: TaxonomyContent, inUse: readonly TagIn
       if (aliases.some((a) => a !== a.trim() || !a || a.length > VALUE_MAX || multiLine(a)) || twice(aliases.map(lower))) problems.push(`${where}: an older name must be one trimmed line of 1 to ${VALUE_MAX} characters, listed once`);
       if ((c.id === "setups") !== (t.model !== undefined)) problems.push(`${where}: only Setups tags name a model, and each one does`);
       if (twice(t.models)) problems.push(`${where} lists a model twice`);
+      if (t.models && t.models.length === 0) problems.push(`${where} must be used on at least one model`);
+      if (t.pick && c.id !== "setups") problems.push(`${where}: only Setups tags have a pick group (playbook §8)`);
       if (t.pick) picks.set(t.pick.group, (picks.get(t.pick.group) ?? new Set()).add(t.pick.required));
     }
   }
@@ -207,12 +210,43 @@ export function taxonomyProblems(content: TaxonomyContent, inUse: readonly TagIn
       else if (taxonomyDiff({ categories: [before] }, { categories: [after] }).length > 0) problems.push(`${before.label} ${why}, so it can't be edited`);
     }
     for (const c of content.categories) {
-      const known = new Set(base.categories.find((b) => b.id === c.id)?.tags.flatMap((t) => (t.lineage ? [t.lineage] : [])) ?? []);
+      const before = base.categories.find((b) => b.id === c.id);
+      const known = new Set(before?.tags.flatMap((t) => (t.lineage ? [t.lineage] : [])) ?? []);
       for (const t of c.tags) if (t.lineage && !known.has(t.lineage)) problems.push(`${c.label} / ${t.value}: this tag came from another category or version`);
+      // The doc a category came from; a new category has none (0014).
+      if (before ? c.src !== before.src : c.src !== "") problems.push(`${c.label}: the source line can't change`);
+      if (c.id in LOCKED_CATEGORIES || !before) continue;
+      // Q110: the playbook sets which models a category and its tags apply to, each setup's model and
+      // the pick groups. Kept categories and tags keep them; only new tags choose their own.
+      if (!sameScope(before.models, c.models)) problems.push(`${c.label}: the models it is used on are set by the playbook, so they can't change`);
+      for (const t of c.tags) {
+        const bt = t.lineage ? before.tags.find((x) => x.lineage === t.lineage) : undefined;
+        if (bt && (!sameScope(bt.models, t.models) || bt.model !== t.model || pickKey(bt) !== pickKey(t))) {
+          problems.push(`${c.label} / ${t.value}: its models, setup and pick group are set by the playbook, so they can't change`);
+        } else if (!bt && t.pick) problems.push(`${c.label} / ${t.value}: a new tag can't join a pick group`);
+      }
+      for (const bt of before.tags) {
+        if (bt.pick && !c.tags.some((t) => t.lineage !== undefined && t.lineage === bt.lineage)) {
+          problems.push(`${c.label} / ${bt.value} is in the ${bt.pick.group} pick group, so it can't be removed`);
+        }
+      }
+    }
+    // Q110: every model and discretion trade needs a setup tag (playbook §8), so the last one can't go.
+    for (const scope of SETUP_SCOPES) {
+      if (hasPlainSetup(base, scope) && !hasPlainSetup(content, scope)) problems.push(`every ${scope === "discretion" ? "discretion" : modelLabel(scope)} trade needs a setup tag, so the last one can't be removed`);
     }
   }
   return problems;
 }
+
+const SETUP_SCOPES: readonly TagScope[] = ["slq", "smc", "smc 2.0", "discretion"];
+const sameScope = (a?: readonly TagScope[], b?: readonly TagScope[]) => (a ? [...a].sort().join("|") : "*") === (b ? [...b].sort().join("|") : "*");
+const pickKey = (t: { pick?: { group: string; required: boolean } }) => (t.pick ? `${t.pick.group}|${t.pick.required}` : "");
+/** A setup tag of the scope that is not a context pick (pro trend / counter trend / pd swept), in a Setups category that applies to it. */
+const hasPlainSetup = (x: TaxonomyContent, scope: TagScope) => {
+  const setups = x.categories.find((c) => c.id === "setups");
+  return !!setups && (!setups.models || setups.models.includes(scope)) && setups.tags.some((t) => t.model === scope && !t.pick);
+};
 
 /**
  * The categories and tags a model's trades carry (playbook §8): a category scoped to other models is

@@ -190,6 +190,51 @@ describe("taxonomyProblems", () => {
     ]);
   });
 
+  it("Q110: kept categories and tags keep their models, setup and pick group; new tags choose their own", () => {
+    const ed = (id: string, f: (c: TagCategory) => TagCategory): TaxonomyContent => ({ categories: saved.categories.map((c) => (c.id === id ? f(c) : c)) });
+    const setTag = (id: string, value: string, patch: object) => ed(id, (c) => ({ ...c, tags: c.tags.map((t) => (t.value === value ? { ...t, ...patch } : t)) }));
+    expect(taxonomyProblems(ed("trend", (c) => ({ ...c, models: undefined })), [], saved)).toEqual(["Trend: the models it is used on are set by the playbook, so they can't change"]);
+    expect(taxonomyProblems(setTag("mistakes", "dual sweep violation", { models: undefined }), [], saved)).toEqual([
+      "Mistakes / dual sweep violation: its models, setup and pick group are set by the playbook, so they can't change",
+    ]);
+    expect(taxonomyProblems(setTag("mistakes", "market chased", { models: ["slq", "smc", "smc 2.0"] }), [], saved)).toEqual([
+      "Mistakes / market chased: its models, setup and pick group are set by the playbook, so they can't change",
+    ]);
+    expect(taxonomyProblems(setTag("setups", "pro trend", { model: "smc" }), [], saved)).toContain(
+      "Setups / pro trend: its models, setup and pick group are set by the playbook, so they can't change",
+    );
+    // A rename and a new description are fine; so is a new tag with its own scope.
+    const renamed = setTag("news", "no news", { value: "quiet day", description: "Sample" });
+    const added = { categories: renamed.categories.map((c) => (c.id === "news" ? { ...c, tags: [...c.tags, { value: "sample", models: ["slq"] as const }] } : c)) };
+    expect(taxonomyProblems(added, [], saved)).toEqual([]);
+  });
+
+  it("Q110: pick tags stay, no new tag joins a group, and every model keeps a setup tag", () => {
+    const ed = (f: (c: TagCategory) => TagCategory): TaxonomyContent => ({ categories: saved.categories.map((c) => (c.id === "setups" ? f(c) : c)) });
+    expect(taxonomyProblems(ed((c) => ({ ...c, tags: c.tags.filter((t) => t.value !== "counter trend") })), [], saved)).toEqual([
+      "Setups / counter trend is in the slq trend pick group, so it can't be removed",
+    ]);
+    expect(taxonomyProblems(ed((c) => ({ ...c, tags: [...c.tags, { value: "flat trend", model: "slq", pick: { group: "slq trend", required: true } }] })), [], saved)).toEqual([
+      "Setups / flat trend: a new tag can't join a pick group",
+    ]);
+    expect(taxonomyProblems(ed((c) => ({ ...c, tags: c.tags.filter((t) => t.model !== "smc 2.0") })), [], saved)).toEqual([
+      "every SMC 2.0 trade needs a setup tag, so the last one can't be removed",
+    ]);
+    expect(taxonomyProblems(ed((c) => ({ ...c, tags: c.tags.filter((t) => t.value !== "discretion") })), [], saved)).toEqual([
+      "every discretion trade needs a setup tag, so the last one can't be removed",
+    ]);
+    expect(taxonomyProblems(ed((c) => ({ ...c, tags: c.tags.filter((t) => t.value !== "london sweep asia") })), [], saved)).toEqual([]);
+  });
+
+  it("refuses an empty model list, a pick group outside Setups and a changed source line", () => {
+    const ed = (id: string, f: (c: TagCategory) => TagCategory): TaxonomyContent => ({ categories: saved.categories.map((c) => (c.id === id ? f(c) : c)) });
+    expect(taxonomyProblems(ed("news", (c) => ({ ...c, models: [] })))).toEqual(["News must be used on at least one model"]);
+    expect(taxonomyProblems(ed("news", (c) => ({ ...c, tags: [...c.tags, { value: "x", pick: { group: "g", required: false } }] })))).toEqual([
+      "News / x: only Setups tags have a pick group (playbook §8)",
+    ]);
+    expect(taxonomyProblems(ed("news", (c) => ({ ...c, src: "other" })), [], saved)).toEqual(["News: the source line can't change"]);
+  });
+
   it("with the base, refuses editing or removing a locked category and a tag from elsewhere (Q103)", () => {
     const relabel = { categories: saved.categories.map((c) => (c.id === "session" ? { ...c, label: "Sessions" } : c)) };
     expect(taxonomyProblems(relabel, [], saved)).toEqual(["Session is derived from the open time, so it can't be edited"]);

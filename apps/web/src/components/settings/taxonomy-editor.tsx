@@ -226,6 +226,22 @@ function ScopePicker({
   );
 }
 
+/** Q110: which models a kept category or tag applies to is set by the playbook, so it shows read only. */
+function FixedScope({ id, text }: { id: string; text: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="type-label text-muted-foreground">Used on</span>
+      <span id={id} tabIndex={-1} className="type-body inline-flex min-h-9 items-center gap-1.5 outline-none">
+        <Lock aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
+        {text}
+        <span className="type-label text-muted-foreground">· set by the playbook</span>
+      </span>
+    </div>
+  );
+}
+
+const scopeList = (models: readonly TagScope[] | null) => (models ? models.map(SCOPE_LABEL).join(", ") : ALL_SCOPES);
+
 const linkClass = "rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
@@ -288,9 +304,6 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
   const lines = taxonomyDiff(base.content, content);
   const noChanges = lines.length === 0;
   const failTags = new Set(inUse.map((u) => u.tag));
-  /** The models whose current automatic fail adds the tag (Q55 in reverse). */
-  const failModels = (tag: string): TagScope[] => [...new Set(inUse.filter((u) => u.tag === tag).map((u) => u.model))];
-  const allFailModels: TagScope[] = [...new Set(inUse.map((u) => u.model))];
   /** A publish problem that names a fail's Mistakes tag points at that tag's (or the category's) "Used on". */
   const problemField = (p: string): { field: string; catKey: string } | undefined => {
     const tag = /the Mistakes tag "(.+?)" is added by an automatic fail/.exec(p)?.[1];
@@ -599,14 +612,11 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                         Add description
                       </Button>
                     )}
-                    <ScopePicker
-                      id={ids.catScope(c.key)}
-                      legend="Used on"
-                      value={c.models}
-                      onChange={(models) => setCategory(c.key, { models })}
-                      issue={issue(ids.catScope(c.key))}
-                      lockedOn={c.id === "mistakes" ? allFailModels : []}
-                    />
+                    {changes === null ? (
+                      <ScopePicker id={ids.catScope(c.key)} legend="Used on" value={c.models} onChange={(models) => setCategory(c.key, { models })} issue={issue(ids.catScope(c.key))} />
+                    ) : (
+                      <FixedScope id={ids.catScope(c.key)} text={scopeList(c.models)} />
+                    )}
 
                     <div className="flex flex-col gap-2">
                       <p className="type-label text-muted-foreground">
@@ -622,6 +632,9 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                             // Q108–Q109: a fail adds this exact name, so a kept fail tag can't be renamed or removed.
                             const baseValue = c.id === "mistakes" && t.lineage !== undefined && baseLineages.has(t.lineage) ? base.content.categories.find((b) => b.id === "mistakes")?.tags.find((b) => b.lineage === t.lineage)?.value : undefined;
                             const failTag = baseValue !== undefined && failTags.has(baseValue);
+                            // Q110: a kept tag keeps its models, its setup's model and its pick group.
+                            const kept = t.lineage !== undefined && (base.content.categories.find((b) => b.id === c.id)?.tags.some((b) => b.lineage === t.lineage) ?? false);
+                            const stays = failTag || t.pick !== undefined;
                             const setTags = (fn: (tags: readonly TagState[]) => TagState[], say: string) => update((s) => s.map((x) => (x.key === c.key ? { ...x, tags: fn(x.tags) } : x)), say);
                             const notes = [t.pick ? `Pick group: ${t.pick.group}${t.pick.required ? " (one required)" : ""}` : null, t.aliases?.length ? `Older names: ${t.aliases.join(", ")}` : null].filter(Boolean);
                             return (
@@ -641,7 +654,15 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                                       <Input id={ids.tagName(t.key)} value={t.value} maxLength={TAXONOMY_LIMITS.value} onChange={(e) => setTag(c.key, t.key, { value: e.target.value.replace(/[\r\n]+/g, " ") })} className="h-9" />
                                     </Field>
                                   )}
-                                  {c.id === "setups" ? (
+                                  {c.id === "setups" && kept ? (
+                                    <div className="flex w-44 flex-col gap-1.5">
+                                      <span className="type-label text-muted-foreground">Setup of</span>
+                                      <span className="type-body inline-flex h-9 items-center gap-1.5">
+                                        <Lock aria-hidden strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
+                                        {t.model ? SCOPE_LABEL(t.model) : "—"}
+                                      </span>
+                                    </div>
+                                  ) : c.id === "setups" ? (
                                     <Field id={ids.tagSetup(t.key)} label="Setup of" className="w-44" issue={issue(ids.tagSetup(t.key))} required>
                                       <Pick id={ids.tagSetup(t.key)} value={t.model ?? ""} options={SETUP_OPTIONS} onChange={(model) => setTag(c.key, t.key, { model })} />
                                     </Field>
@@ -652,7 +673,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                                   <Button id={ids.move(t.key, "down")} variant="outline" size="icon" aria-label={`Move ${tLabel} down`} disabled={ti === tLast} onClick={() => setTags((tags) => move(tags, ti, ti + 1), moved(t.key, ti + 1, tLast, "Tag", "down"))}>
                                     <ArrowDown aria-hidden strokeWidth={1.5} />
                                   </Button>
-                                  <Button variant="outline" size="icon" aria-label={`Remove ${tLabel}`} disabled={failTag} title={failTag ? "Added by an automatic fail, so it stays." : undefined} onClick={() => removeTag(c, ti)}>
+                                  <Button variant="outline" size="icon" aria-label={`Remove ${tLabel}`} disabled={stays} title={failTag ? "Added by an automatic fail, so it stays." : t.pick ? `In the ${t.pick.group} pick group, so it stays.` : undefined} onClick={() => removeTag(c, ti)}>
                                     <Trash2 aria-hidden strokeWidth={1.5} />
                                   </Button>
                                 </div>
@@ -672,15 +693,10 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                                       <span className="type-label text-muted-foreground">Used on</span>
                                       <span className="type-body inline-flex h-9 items-center">{t.model ? `${SCOPE_LABEL(t.model)} trades` : "Choose the setup's model"}</span>
                                     </div>
+                                  ) : kept ? (
+                                    <FixedScope id={ids.tagScope(t.key)} text={t.models ? scopeList(t.models) : c.models ? "Every model this category is used on" : ALL_SCOPES} />
                                   ) : t.models !== null || limiting.has(t.key) ? (
-                                    <ScopePicker
-                                      id={ids.tagScope(t.key)}
-                                      legend="Used on"
-                                      value={t.models}
-                                      onChange={(models) => setTag(c.key, t.key, { models })}
-                                      issue={issue(ids.tagScope(t.key))}
-                                      lockedOn={failTag && baseValue ? failModels(baseValue) : []}
-                                    />
+                                    <ScopePicker id={ids.tagScope(t.key)} legend="Used on" value={t.models} onChange={(models) => setTag(c.key, t.key, { models })} issue={issue(ids.tagScope(t.key))} />
                                   ) : (
                                     <div className="flex flex-col gap-1.5">
                                       <span className="type-label text-muted-foreground">Used on</span>
@@ -701,7 +717,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
                                     </div>
                                   )}
                                 </div>
-                                {notes.length ? <p className="type-label text-muted-foreground">{notes.join(" · ")} · not editable here</p> : null}
+                                {notes.length ? <p className="type-label text-muted-foreground">{notes.join(" · ")} · set by the playbook</p> : null}
                               </li>
                             );
                           })}

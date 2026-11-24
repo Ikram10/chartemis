@@ -4,7 +4,7 @@ import { labTaxonomyEditorProps } from "@/lab/taxonomy-editing-data";
 
 export default function LabSettingsTagsRefused() {
   return (
-    <SettingsShell active="tags" title="Tags" description="A draft publishing would refuse. Lab preview: nothing is saved." wide>
+    <SettingsShell active="tags" title="Tags" description="Sample draft that publishing refuses. Lab preview: nothing is saved." wide>
       <TaxonomyEditor {...labTaxonomyEditorProps("refused")} />
     </SettingsShell>
   );

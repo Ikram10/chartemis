@@ -19,7 +19,7 @@ export interface DiffLine {
 const NONE = "—";
 const text = (v: unknown): string => {
   if (v === undefined || v === null || v === "") return NONE;
-  if (Array.isArray(v)) return v.length ? v.join(", ") : NONE;
+  if (Array.isArray(v)) return v.length ? v.join(", ") : "none listed";
   if (typeof v === "boolean") return v ? "yes" : "no";
   return String(v);
 };

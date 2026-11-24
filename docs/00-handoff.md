@@ -650,6 +650,15 @@
 - Within one taxonomy version, a `lineage_id` is unique per category; a lineage stays in its own category (moving a tag to another category is a new tag).
 - **Published versions only:** trade tags and reviews must point at a published taxonomy / model version. The trigger lands with `trade_tags` and `trade_reviews` in Phase 4 (written into the Phase 4 spec when it is drafted).
 
+## Decided on 24 Nov (Q110–Q111, taxonomy editing)
+- **Q110 (enforce in code):** what the playbook states as tag structure can't be changed by a taxonomy edit. Against the version the draft came from:
+  - a kept category keeps the models it is used on (Trend, Point of Interest, Premium/Discount stay SMC-only; Mistakes stays on discretion, Q29);
+  - a kept tag keeps its models (`dual sweep violation` stays SLQ and SMC 2.0, Q55), its setup's model and its pick group;
+  - no new tag joins a pick group, and a pick-group tag (`pro trend`, `counter trend`, `pd swept`) can't be removed;
+  - a model or discretion that had a setup tag keeps one (playbook §8); a pick group exists only in Setups.
+  Names, descriptions, new tags (with their own scope) and other removals stay editable. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
+- **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
+
 ## Next actions, in order
 1. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check, the fuller `taxonomyDiff` and the Q103 `lineage_id` (migration 0014). Branch `phase-3c-ii-taxonomy`.
 2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
