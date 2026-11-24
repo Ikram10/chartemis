@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Info, Plus, Search, Undo2 } from "lucide-react";
+import { Info, Plus, Search, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/states";
@@ -21,6 +21,7 @@ import {
   type CommissionDraft,
 } from "@/lab/settings-data";
 import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section } from "./form-parts";
+import { TradingSettingsView } from "./trading-settings";
 
 /** Category and tag descriptions carry the rubric's star marks; settings tables show them as words (no gold glyph in a table). */
 const plainStars = (text: string) => text.replace(/⭐\s*(\d)/g, "star $1").replace(/⭐/g, "star");
@@ -33,56 +34,9 @@ const tabClass = (active: boolean) =>
 
 /* ------------------------------------------------------------------- Trading ------------------------------------------------------------------- */
 
-const MARKETS = ["Forex", "Stocks", "Futures", "Options", "Crypto"] as const;
-
-/** Trading (`30e0efbd`): one card. Forex only in V1; breakeven in R, not $ or % (design-direction §2.11). */
+/** The lab's Trading page, on the fixture account. */
 export function TradingSettings() {
-  return (
-    <form aria-label="Trading settings" className="card-surface flex flex-col gap-5 p-5" onSubmit={(e) => e.preventDefault()}>
-      <div className="flex flex-col gap-3">
-        <h2 className="type-card-title">Markets</h2>
-        <ul className="flex flex-wrap items-center gap-2">
-          {MARKETS.map((m) =>
-            m === "Forex" ? (
-              <li key={m}>
-                <span className="type-body inline-flex h-9 items-center gap-1.5 rounded-full border border-(--control-border) bg-raised px-4 font-medium">
-                  <Check aria-hidden strokeWidth={2} className="size-4" />
-                  {m}
-                  <span className="sr-only">, selected</span>
-                </span>
-              </li>
-            ) : (
-              <li key={m} className="type-body inline-flex h-9 items-center rounded-full px-3 text-muted-foreground">
-                {m}
-              </li>
-            ),
-          )}
-          <li className="type-label text-muted-foreground">Only forex in V1.</li>
-        </ul>
-      </div>
-      <hr className="border-border" />
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="type-card-title">Breakeven threshold</h2>
-          <p className="type-body text-muted-foreground">A trade whose net result is within this many R of zero counts as breakeven. In R, so it scales with each trade&apos;s risk.</p>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {ACCOUNTS.map((a) => (
-            <Field key={a.id} id={`be-${a.id}`} label={`${a.name} (±R)`} hint="Default ±0.1R, boundary included.">
-              <Input id={`be-${a.id}`} inputMode="decimal" defaultValue={String(a.breakevenR)} className="h-9 tabular-nums" />
-            </Field>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="type-label text-muted-foreground">{LAB_NOTE}</span>
-          <Button variant="outline" type="reset">
-            Reset to ±0.1R
-          </Button>
-          <Button type="submit">Save</Button>
-        </div>
-      </div>
-    </form>
-  );
+  return <TradingSettingsView accounts={ACCOUNTS} />;
 }
 
 /* ----------------------------------------------------------------- Rules & Fees ----------------------------------------------------------------- */

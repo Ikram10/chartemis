@@ -1,121 +1,12 @@
 "use client";
 
-import { ArrowLeft, Bell, FileClock, Landmark, NotebookPen, Plug, Scale, Tags, User, Wallet, type LucideIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
-import { AppShell } from "@/components/shell/app-shell";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
-import { cn } from "@/lib/utils";
+import { SettingsFrame, type SettingsId } from "./settings-frame";
 
-export type SettingsId = "profile" | "notifications" | "accounts" | "trading" | "rules-fees" | "notebook" | "tags" | "import-history" | "connections";
+export type { SettingsId };
 
-interface Item {
-  readonly id: SettingsId;
-  readonly label: string;
-  readonly icon: LucideIcon;
-  readonly href?: Route;
-}
-
-/** design-direction §2.11: Profile, Notifications · Accounts, Trading, Rules & Fees, Notebook, Content, Logs · Connections. */
-const GROUPS: readonly (readonly Item[])[] = [
-  [
-    { id: "profile", label: "Profile", icon: User },
-    { id: "notifications", label: "Notifications", icon: Bell },
-  ],
-  [
-    { id: "accounts", label: "Accounts", icon: Wallet, href: "/lab/settings/accounts" },
-    { id: "trading", label: "Trading", icon: Landmark, href: "/lab/settings/trading" },
-    { id: "rules-fees", label: "Rules & Fees", icon: Scale, href: "/lab/settings/rules-fees" },
-    { id: "notebook", label: "Notebook", icon: NotebookPen },
-    { id: "tags", label: "Content", icon: Tags, href: "/lab/settings/tags" },
-    { id: "import-history", label: "Import history", icon: FileClock, href: "/lab/settings/import-history" },
-  ],
-  [{ id: "connections", label: "Connections", icon: Plug }],
-];
-
-function MenuItem({ item, active, collapsed }: { item: Item; active: boolean; collapsed: boolean }) {
-  const Icon = item.icon;
-  const classes = cn(
-    "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-    collapsed && "w-9 justify-center px-0",
-    active ? "bg-raised font-medium text-primary" : item.href ? "text-muted-foreground hover:bg-raised hover:text-foreground" : "cursor-default text-muted-foreground",
-  );
-  const body = (
-    <>
-      <Icon aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
-      <span className={cn(collapsed && "sr-only")}>{item.label}</span>
-      {!item.href && !collapsed ? <span className="type-micro ml-auto text-muted-foreground">Soon</span> : null}
-    </>
-  );
-  const element = item.href ? (
-    <Link href={item.href} aria-current={active ? "page" : undefined} className={classes}>
-      {body}
-    </Link>
-  ) : (
-    <span aria-disabled="true" className={classes}>
-      {body}
-    </span>
-  );
-  if (!collapsed) return element;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={element} />
-      <TooltipContent side="right">{item.href ? item.label : `${item.label} (coming soon)`}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function SettingsMenu({ active, collapsed }: { active: SettingsId; collapsed: boolean }) {
-  return (
-    <nav aria-label="Settings" className={cn("flex shrink-0 flex-col gap-1 bg-surface px-3 py-4", collapsed ? "w-[60px] items-center px-2" : "w-60")}>
-      <Link
-        href="/lab/dashboard"
-        className={cn(
-          "type-body mb-2 flex h-9 items-center gap-2 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          collapsed && "w-9 justify-center px-0",
-        )}
-      >
-        <ArrowLeft aria-hidden strokeWidth={1.5} className="size-[18px]" />
-        <span className={cn(collapsed && "sr-only")}>Back to app</span>
-      </Link>
-      {GROUPS.map((group, i) => (
-        <div key={i} className="flex w-full flex-col gap-1">
-          {i > 0 ? <hr className="my-2 border-border" /> : null}
-          <ul className="flex flex-col gap-1">
-            {group.map((item) => (
-              <li key={item.id}>
-                <MenuItem item={item} active={item.id === active} collapsed={collapsed} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-/** Settings pages: the Settings menu in place of the main sidebar, content in a centred column (design-direction §2.11). */
-export function SettingsShell({ active, title, description, wide = false, actions, children }: { active: SettingsId; title: string; description: string; wide?: boolean; actions?: ReactNode; children: ReactNode }) {
-  return (
-    <AppShell active={null} now={LAB_NOW} nav={(collapsed) => <SettingsMenu active={active} collapsed={collapsed} />}>
-      <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <p className="type-label text-muted-foreground">Settings</p>
-            <h1 className="type-page-title">{title}</h1>
-            <p className="type-body text-muted-foreground">{description}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {actions}
-            {/* Privacy hides balances and amounts here too (Q49). */}
-            <ViewModeSwitch />
-          </div>
-        </header>
-        {children}
-      </div>
-    </AppShell>
-  );
+/** The lab's Settings pages: the shared frame on the lab's links and fixed clock. */
+export function SettingsShell(props: { active: SettingsId; title: string; description: string; wide?: boolean; hideViewMode?: boolean; actions?: ReactNode; children: ReactNode }) {
+  return <SettingsFrame {...props} variant="lab" now={LAB_NOW} />;
 }

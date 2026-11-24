@@ -5,6 +5,9 @@ import type { SessionNow } from "./session-indicator";
 import { Sidebar, type NavId } from "./sidebar";
 import { TopBar } from "./top-bar";
 
+/** Which links the shell uses: the design lab, or the real signed-in app. */
+export type ShellVariant = "lab" | "app";
+
 const STORAGE_KEY = "chartemis.sidebar.collapsed";
 
 /**
@@ -41,7 +44,9 @@ function subscribe(listener: () => void) {
 export interface AppShellProps {
   /** The current nav item; null on screens outside the nav (Start My Day). */
   readonly active: NavId | null;
-  readonly now: SessionNow;
+  /** The lab's fixed clock. Without it, the session moon follows the live UK time. */
+  readonly now?: SessionNow;
+  readonly variant?: ShellVariant;
   /** Forces the rail state on load (the lab's collapsed screen). Otherwise the last choice is used. */
   readonly collapsed?: boolean;
   /** Replaces the main sidebar (the Settings menu, design-direction §2.11). */
@@ -53,7 +58,7 @@ export interface AppShellProps {
  * TradeZella's shell (design-direction §2.1) in the Chartemis skin: top bar, sidebar that
  * collapses to an icon rail, and the page on the background gradient.
  */
-export function AppShell({ active, now, collapsed: forced, nav, children }: AppShellProps) {
+export function AppShell({ active, now, variant = "lab", collapsed: forced, nav, children }: AppShellProps) {
   const remembered = useSyncExternalStore(subscribe, readCollapsed, () => false);
   // The forced state holds until the first toggle; from then on the remembered state rules.
   const [override, setOverride] = useState(forced);
@@ -66,9 +71,9 @@ export function AppShell({ active, now, collapsed: forced, nav, children }: AppS
 
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar now={now} collapsed={collapsed} onToggleSidebar={toggle} />
+      <TopBar now={now} variant={variant} collapsed={collapsed} onToggleSidebar={toggle} />
       <div className="flex flex-1">
-        {nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} />}
+        {nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} variant={variant} />}
         <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
       </div>
     </div>

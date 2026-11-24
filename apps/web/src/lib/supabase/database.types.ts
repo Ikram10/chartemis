@@ -240,6 +240,11 @@ export type Database = {
     Functions: {
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       normalise_email: { Args: { email: string }; Returns: string }
+      save_account: {
+        Args: { p_account: Json; p_id?: string; p_rules: Json }
+        Returns: string
+      }
+      save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
       seed_account_types: { Args: never; Returns: undefined }
     }
     Enums: {

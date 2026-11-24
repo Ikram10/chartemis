@@ -6,61 +6,22 @@
  * through core RULES and apply to every account.
  */
 
-import { DEFAULT_BREAKEVEN_R, RULES, TAXONOMY } from "@chartemis/core";
+import { DEFAULT_BREAKEVEN_R, TAXONOMY } from "@chartemis/core";
+import { emptyAccount, type AccountForm, type AccountTypeOption, type FormIssue } from "@/lib/accounts/model";
 import { FIXTURE_TRADES, STARTING_BALANCE } from "./fixtures";
 import { importedThrough18Nov, previewImport, sampleExport } from "./import-data";
 import { LAB_USER_ID } from "./notebook-data";
 import { TRADE_PAGES } from "./trade-page-data";
 
+export { PERSONAL_RULES, validateAccount } from "@/lib/accounts/model";
+export type { AccountForm, FirmRules, FormIssue } from "@/lib/accounts/model";
+
 /* ------------------------------------------------------------------ accounts ------------------------------------------------------------------ */
 
 export const ACCOUNT_TYPES = ["Evaluation", "Funded", "Personal", "Demo", "Backtest"] as const;
 
-export type LimitMode = "pct" | "usd";
-/** What a % limit is a % of. */
-export type LimitBase = "initial-balance" | "day-start-balance" | "day-start-equity";
-export type TrailingBase = "highest-balance" | "highest-equity";
-/** Where a daily loss is measured from (Q68): the day's starting balance, equity, or the higher of the two. */
-export type MeasuredFrom = "day-start-balance" | "day-start-equity" | "day-start-higher";
-
-/** An `account_rules` row: the firm's limits for one account, entered by the user. Every part is optional. */
-export interface FirmRules {
-  readonly dailyLoss?: {
-    readonly mode: LimitMode;
-    readonly value: number;
-    /** What the % is a % of. */
-    readonly base: LimitBase;
-    /** Where the day's loss is counted from (Q68). */
-    readonly measuredFrom: MeasuredFrom;
-    readonly resetTime: string;
-    readonly resetZone: string;
-  };
-  readonly maxLoss?: { readonly mode: LimitMode; readonly value: number; readonly kind: "static" | "trailing"; readonly trailingBase?: TrailingBase };
-  readonly profitTarget?: { readonly mode: LimitMode; readonly value: number };
-  readonly weeklyTarget?: { readonly mode: LimitMode; readonly value: number };
-  readonly monthlyTarget?: { readonly mode: LimitMode; readonly value: number };
-  readonly minTradingDays?: number;
-  readonly payoutDates?: string;
-  /** Where the figures come from, shown beside them. */
-  readonly source?: string;
-}
-
-/** An `accounts` row with its firm rules. */
-export interface AccountForm {
-  readonly id: string;
-  readonly userId: string;
-  readonly name: string;
-  readonly type: string;
-  readonly firm: string;
-  readonly stage: string;
-  readonly currency: "USD" | "GBP" | "EUR";
-  readonly initialBalance: number;
-  readonly startDate: string;
-  readonly status: "active" | "archived";
-  /** Breakeven threshold, ±R (master-plan §1, default 0.1). */
-  readonly breakevenR: number;
-  readonly rules: FirmRules;
-}
+/** The lab's type picker: the five seeded types, each using its name as its id. */
+export const LAB_ACCOUNT_TYPES: readonly AccountTypeOption[] = ACCOUNT_TYPES.map((name) => ({ id: name, name, isBacktest: name === "Backtest" }));
 
 export const FTMO_SOURCE = "FTMO's terms (100k Challenge)";
 
@@ -72,17 +33,19 @@ export const FTMO_ACCOUNT: AccountForm = {
   id: "ftmo-100k",
   userId: LAB_USER_ID,
   name: "FTMO 100k · Challenge",
-  type: "Evaluation",
+  typeId: "Evaluation",
   firm: "FTMO",
   stage: "Challenge",
   currency: "USD",
   initialBalance: STARTING_BALANCE,
+  baseBalance: STARTING_BALANCE,
   startDate: "2026-11-02",
   status: "active",
   breakevenR: DEFAULT_BREAKEVEN_R,
+  enforceNewsLockout: false,
   rules: {
-    // 5% of the initial balance, counted from the balance at the day's start, reset at midnight Prague time (Q67, Q68; FTMO's terms).
-    dailyLoss: { mode: "pct", value: 5, base: "initial-balance", measuredFrom: "day-start-balance", resetTime: "00:00", resetZone: "Europe/Prague" },
+    // 5% of the base balance, counted from the balance at the day's start, reset at midnight Prague time (Q67, Q71; FTMO's terms).
+    dailyLoss: { mode: "pct", value: 5, basis: "start_of_day_balance", resetTime: "00:00", resetZone: "Europe/Prague" },
     maxLoss: { mode: "pct", value: 10, kind: "static" },
     profitTarget: { mode: "pct", value: 10 },
     minTradingDays: 4,
@@ -91,79 +54,12 @@ export const FTMO_ACCOUNT: AccountForm = {
 };
 
 /** An empty form for Add account. */
-export const EMPTY_ACCOUNT: AccountForm = {
-  id: "new",
-  userId: LAB_USER_ID,
-  name: "",
-  type: "Evaluation",
-  firm: "",
-  stage: "",
-  currency: "USD",
-  initialBalance: 0,
-  startDate: "",
-  status: "active",
-  breakevenR: DEFAULT_BREAKEVEN_R,
-  rules: {},
-};
+export const EMPTY_ACCOUNT: AccountForm = emptyAccount(LAB_USER_ID, "Evaluation");
 
 export const ACCOUNTS: readonly AccountForm[] = [FTMO_ACCOUNT];
 
 /** Balance now: the balance after the account's last fixture trade. */
 export const currentBalance = (a: AccountForm) => (a.id === FTMO_ACCOUNT.id ? FIXTURE_TRADES.at(-1)!.balanceAfter : a.initialBalance);
-
-export interface FormIssue {
-  readonly field: string;
-  readonly level: "error" | "warning";
-  readonly message: string;
-}
-
-const limitIssues = (field: string, label: string, limit: { mode: LimitMode; value: number } | undefined, balance: number): FormIssue[] => {
-  if (!limit) return [];
-  if (!(limit.value > 0)) return [{ field, level: "error", message: `${label} must be more than 0.` }];
-  if (limit.mode === "pct" && limit.value > 100) return [{ field, level: "error", message: `${label} can't be more than 100%.` }];
-  if (limit.mode === "usd" && balance > 0 && limit.value > balance) return [{ field, level: "warning", message: `${label} is more than the initial balance.` }];
-  return [];
-};
-
-/** Checks an account form. Errors block saving; warnings only ask for a second look. */
-export function validateAccount(form: AccountForm): FormIssue[] {
-  const issues: FormIssue[] = [];
-  if (!form.name.trim()) issues.push({ field: "name", level: "error", message: "Give the account a name." });
-  if (!(form.initialBalance > 0)) issues.push({ field: "initialBalance", level: "error", message: "Initial balance must be more than 0." });
-  if (!form.startDate) issues.push({ field: "startDate", level: "error", message: "Choose a start date." });
-  // Input sanity only, not a trading rule: a threshold above 1R would call a full-stop loss breakeven.
-  if (!(form.breakevenR >= 0) || form.breakevenR > 1) issues.push({ field: "breakevenR", level: "error", message: "Breakeven threshold must be between 0 and 1R." });
-  const r = form.rules;
-  issues.push(...limitIssues("dailyLoss", "Daily loss", r.dailyLoss, form.initialBalance));
-  issues.push(...limitIssues("maxLoss", "Max loss", r.maxLoss, form.initialBalance));
-  if (r.maxLoss?.kind === "trailing" && !r.maxLoss.trailingBase) issues.push({ field: "maxLossTrail", level: "error", message: "A trailing max loss needs what it trails: highest balance or highest equity." });
-  issues.push(...limitIssues("profitTarget", "Profit target", r.profitTarget, form.initialBalance));
-  issues.push(...limitIssues("weeklyTarget", "Weekly target", r.weeklyTarget, form.initialBalance));
-  issues.push(...limitIssues("monthlyTarget", "Monthly target", r.monthlyTarget, form.initialBalance));
-  if (r.minTradingDays !== undefined && !(Number.isInteger(r.minTradingDays) && r.minTradingDays >= 0)) {
-    issues.push({ field: "minTradingDays", level: "error", message: "Minimum trading days must be a whole number." });
-  }
-  return issues;
-}
-
-const signed = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}`;
-
-/** Your own rules (risk_management.md), for every account. Read only: they come from the trading docs. */
-export const PERSONAL_RULES = [
-  { label: "Risk per trade", value: `≤ ${RULES.risk.maxRiskPct.value}%`, src: RULES.risk.maxRiskPct.src },
-  { label: "Discretion trades", value: `≤ ${RULES.risk.discretionRiskPct.value}%`, src: RULES.risk.discretionRiskPct.src },
-  { label: "Daily stop", value: `${signed(RULES.risk.dailyStopPct.value)}% realised`, src: RULES.risk.dailyStopPct.src },
-  { label: "Trades per day", value: `${RULES.risk.maxTradesPerDay.value} at most`, src: RULES.risk.maxTradesPerDay.src },
-  { label: "Combined open risk", value: `≤ ${RULES.risk.maxCombinedOpenRiskPct.value}%`, src: RULES.risk.maxCombinedOpenRiskPct.src },
-  {
-    label: "Drawdown rule",
-    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(RULES.risk.drawdown.value.triggerPct)}%`,
-    src: RULES.risk.drawdown.src,
-  },
-  { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },
-  { label: "Stop", value: "Set with the order, never widened", src: RULES.risk.stopNeverWidened.src },
-  { label: "Minimum reward", value: `SLQ ${RULES.minR.value.slq}R · Traditional SMC ${RULES.minR.value.smc}R · SMC 2.0 ${RULES.minR.value["smc 2.0"]}R`, src: RULES.minR.src },
-] as const;
 
 /* -------------------------------------------------------------- rules and fees -------------------------------------------------------------- */
 

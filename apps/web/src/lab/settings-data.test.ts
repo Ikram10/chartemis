@@ -35,13 +35,14 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
     expect(validateAccount(EMPTY_ACCOUNT).map((i) => i.field)).toEqual(["name", "initialBalance", "startDate"]);
   });
 
-  it("firm rules: 0% and 120% fail; a trailing max loss needs its base; a $ limit above the balance warns", () => {
+  it("firm rules: 0% and 120% fail; a trailing max loss needs its base; a fixed loss above the base fails, a target above it warns", () => {
     const base = { ...FTMO_ACCOUNT };
-    expect(validateAccount({ ...base, rules: { dailyLoss: { mode: "pct", value: 0, base: "initial-balance", measuredFrom: "day-start-balance", resetTime: "00:00", resetZone: "Europe/London" } } })[0]!.level).toBe("error");
+    expect(validateAccount({ ...base, rules: { dailyLoss: { mode: "pct", value: 0, basis: "start_of_day_balance", resetTime: "00:00", resetZone: "Europe/London" } } })[0]!.level).toBe("error");
     expect(validateAccount({ ...base, rules: { profitTarget: { mode: "pct", value: 120 } } })[0]!.level).toBe("error");
     expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing" } } })[0]!.field).toBe("maxLossTrail");
-    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing", trailingBase: "highest-balance" } } })).toEqual([]);
-    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "usd", value: 200_000, kind: "static" } } })[0]!.level).toBe("warning");
+    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "pct", value: 6, kind: "trailing", trailingBase: "highest_balance" } } })).toEqual([]);
+    expect(validateAccount({ ...base, rules: { maxLoss: { mode: "amount", value: 200_000, kind: "static" } } })[0]!.level).toBe("error");
+    expect(validateAccount({ ...base, rules: { profitTarget: { mode: "amount", value: 200_000 } } })[0]!.level).toBe("warning");
   });
 
   it("the $5-per-lot rule reproduces every fixture trade's commission", () => {

@@ -459,9 +459,24 @@
 
 - **Not yet (Phase 4):** a cTrader time inside a skipped DST hour should be flagged as bad data at import. Two such closes on one position would otherwise map to one instant and de-dupe to one.
 
+## Decided on 23 Nov (2B)
+- **Phase 2A approved by Ikram (23 Nov)** on PR #17.
+- **Q89:** an archived account can only be renamed or restored.
+- **Q90:** an account's currency is set once, when it is added.
+- **Q91:** real accounts have an optional Rules source field.
+- **Q92:** the Dashboard slogan stays hidden until the real Dashboard has data (Q20).
+
+## Done on 23 Nov (2B, branch `phase-2b-accounts-settings`)
+- **Real pages:** `/` (empty Dashboard with one next step), `/settings/accounts`, `/add`, `/[account]`, `/settings/trading`, on the real shell. Screens not built yet show "Soon".
+- **Saving:** migrations **0008–0010** (`save_account`, `save_breakevens`, archived guards on accounts, rules and transactions, currency lock) are on **staging only**. Server actions check the user, rebuild the input and validate it.
+- **Lab:** `/lab/app-shell`, `/with-account`, `/accounts`, `/archived` show the signed-in variant on fixtures and hold no path to the database.
+- **Shared controls:** a solid focus outline on buttons, inputs, selects and switches, because the soft ring failed 3:1 on gold.
+- **First staging test (Ikram, 24 Nov):** an account saved, archived and listed correctly. His form notes are fixed: Add custom type from the Type field, required fields marked, example placeholders, whole-day minimum trading days, no unit switch on Add account (a new account's amounts always show), account names look clickable, drawdown rule last and full width, and a tooltip on Backtest.
+- **2B approved by Ikram (24 Nov)** after the second staging test on the PR #18 preview.
+
 ## Next actions, in order
-1. **Phase 2B:** real app shell and Accounts settings, then **2C:** selector, currency, prop transactions and challenge widget.
-2. **Migrations 0004–0007 on prod**, only on Ikram's separate go-ahead, after the Phase 2 PRs are approved.
+1. **Migrations 0004–0010 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
+2. **Phase 2C:** selector, currency, prop transactions and challenge widget.
 3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)

@@ -49,12 +49,15 @@ export const MONEY_HIDDEN: Unit = {
 
 const signOf = (rounded: number, signed: boolean) => (!signed ? (rounded < 0 ? MINUS : "") : rounded > 0 ? "+" : rounded < 0 ? MINUS : "");
 
-/** "+$1,950.00", "−$1,062.50"; unsigned for balances: "$110,554.45". */
-export function formatUsd(value: number, { signed = true, digits = 2 }: { signed?: boolean; digits?: number } = {}): string {
+/** "+£1,950.00", "−€1,062.50"; unsigned for balances: "$110,554.45". */
+export function formatMoney(value: number, symbol: string, { signed = true, digits = 2 }: { signed?: boolean; digits?: number } = {}): string {
   const rounded = roundTo(value, digits);
   const body = Math.abs(rounded).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return `${signOf(rounded, signed)}$${body}`;
+  return `${signOf(rounded, signed)}${symbol}${body}`;
 }
+
+/** "+$1,950.00", "−$1,062.50"; unsigned for balances: "$110,554.45". */
+export const formatUsd = (value: number, options?: { signed?: boolean; digits?: number }): string => formatMoney(value, "$", options);
 
 /** A value in the unit of `mode`. Privacy keeps the R value so charts keep their shape; labels are masked. */
 export function valueIn(amount: Amount, mode: ViewMode, { startingBalance }: UnitContext): number {
