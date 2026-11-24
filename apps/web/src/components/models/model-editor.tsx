@@ -23,6 +23,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, Trash2, TriangleAlert } f
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { dateWords, focusSoon, move, useLeaveGuard, useSaveShortcut, type EditorResult } from "@/components/editing/editing";
 import { Field, Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,8 +35,7 @@ import type { ModelSlug } from "@/lib/models/slugs";
 import { ModelIcon } from "./model-icon";
 import { PublishDialog, type PublishResult } from "./publish-dialog";
 
-/** What an action returns to the editor: done, or a message the user can act on. */
-export type EditorResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+export type { EditorResult };
 
 export interface ModelEditorProps {
   readonly slug: ModelSlug;
@@ -64,7 +64,6 @@ export interface ModelEditorProps {
 const SCOPE_OPTIONS = OUTCOME_SCOPES.map((s) => ({ value: s, label: OUTCOME_SCOPE_LABELS[s] }));
 /** The `rubric_criteria.criterion` column limit. */
 const CRITERION_MAX = 2000;
-const UNSAVED = "You have unsaved changes to this draft. Leave without saving?";
 
 interface FailState {
   readonly on: boolean;
@@ -151,17 +150,6 @@ function editorIssues(s: EditorState, ids: Ids): EditorIssue[] {
   return issues;
 }
 
-function move<T>(list: readonly T[], from: number, to: number): T[] {
-  const next = [...list];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item!);
-  return next;
-}
-
-const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-
 function Card({ id, title, description, children, action }: { id: string; title: string; description?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
     <section aria-labelledby={id} className="card-surface flex flex-col gap-4 p-5">
@@ -193,42 +181,6 @@ function Fixed({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
-}
-
-/**
- * Warns before leaving with unsaved changes: closing or reloading the tab, links on the page, and the
- * browser's Back button (a copy of the current history entry is pushed, and Back lands on it first).
- */
-function useLeaveGuard(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    window.history.pushState(window.history.state, "", window.location.href);
-    const onPop = () => {
-      if (window.confirm(UNSAVED)) {
-        window.removeEventListener("popstate", onPop, true);
-        window.history.back();
-      } else {
-        window.history.pushState(window.history.state, "", window.location.href);
-      }
-    };
-    window.addEventListener("popstate", onPop, true);
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as Element | null)?.closest?.("a[href]");
-      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      if (!window.confirm(UNSAVED)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", onUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("popstate", onPop, true);
-      window.removeEventListener("beforeunload", onUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [dirty]);
 }
 
 /**
@@ -315,16 +267,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
   useEffect(() => {
     saveRef.current = save;
   });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useSaveShortcut(saveRef);
 
   /** Moves an item and keeps focus on it: on the other arrow when it reaches an end. */
   const moved = (itemKey: string, to: number, last: number, what: string, dir: "up" | "down") => {

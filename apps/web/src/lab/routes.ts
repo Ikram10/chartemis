@@ -373,6 +373,31 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Each tag category with the models that carry it.",
   },
   {
+    path: "/lab/settings/tags/versions",
+    title: "Settings, tag versions",
+    description: "Every taxonomy version with its change note; the sample version 2 is labelled.",
+  },
+  {
+    path: "/lab/settings/tags/versions/2",
+    title: "Settings, tag version 2",
+    description: "A taxonomy version, read only, with its diff and Copy for the docs (sample).",
+  },
+  {
+    path: "/lab/settings/tags/edit",
+    title: "Settings, edit tags",
+    description: "The taxonomy draft editor with a sample draft: a rename, an edited description, an added tag.",
+  },
+  {
+    path: "/lab/settings/tags/edit/publish",
+    title: "Settings, publish tags",
+    description: "The publish dialog for the taxonomy: the diff, Copy for the docs and a change note.",
+  },
+  {
+    path: "/lab/settings/tags/edit/refused",
+    title: "Settings, tags refused",
+    description: "A draft that narrows wrong trigger off Traditional SMC, which publishing refuses.",
+  },
+  {
     path: "/lab/settings/import-history",
     title: "Settings, import history",
     description: "The lab's two sample imports with Undo.",

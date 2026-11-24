@@ -1,6 +1,6 @@
 "use client";
 
-import { diffForDocs, versionDiff, versionTitle, type StrategyContent } from "@chartemis/core";
+import { diffForDocs, versionDiff, versionTitle, type DiffLine, type StrategyContent } from "@chartemis/core";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,17 +24,13 @@ export function MarkdownPreview({ markdown }: { markdown: string }) {
 /**
  * Publish a model draft (Q98): the diff against the version it came from, "Copy for the docs" (the
  * Markdown block for docs/trading and the claude.ai Trading project), and a required change note.
- * Only the diff scrolls, so the note and Publish stay in view. Publish stays off while nothing has
- * changed or a problem is open. The lab passes no `onPublish`.
+ * The lab passes no `onPublish`.
  */
 export function PublishDialog({
-  open,
-  onOpenChange,
   name,
   base,
   content,
-  blocked,
-  onPublish,
+  ...rest
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,14 +40,55 @@ export function PublishDialog({
   blocked: boolean;
   onPublish?: (note: string) => Promise<PublishResult>;
 }) {
+  const lines = versionDiff(base.content, content);
+  const next = base.number + 1;
+  return (
+    <PublishDialogFrame
+      {...rest}
+      title={`Publish ${name} version ${next}`}
+      description={`Changes against ${base.label}. Once published, version ${next} is locked; version ${base.number} and the reviews graded on it stay as they are.`}
+      next={next}
+      lines={lines}
+      markdown={diffForDocs(versionTitle(content, base.number, next), lines)}
+      notePlaceholder="What changed and why, e.g. Star II reworded after the 24 Nov review."
+    />
+  );
+}
+
+/**
+ * The publish dialog for any versioned draft (Q98): the diff, "Copy for the docs", and a required
+ * change note. Only the diff scrolls, so the note and Publish stay in view. Publish stays off while
+ * nothing has changed or a problem is open.
+ */
+export function PublishDialogFrame({
+  open,
+  onOpenChange,
+  title,
+  description,
+  next,
+  lines,
+  markdown,
+  notePlaceholder,
+  blocked,
+  onPublish,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  /** The number the version gets. */
+  next: number;
+  lines: readonly DiffLine[];
+  markdown: string;
+  notePlaceholder: string;
+  blocked: boolean;
+  onPublish?: (note: string) => Promise<PublishResult>;
+}) {
   const uid = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const lines = versionDiff(base.content, content);
-  const next = base.number + 1;
-  const markdown = diffForDocs(versionTitle(content, base.number, next), lines);
   const noteMissing = !note.trim();
   const canPublish = lines.length > 0 && !blocked && !noteMissing && !busy;
   const reason = lines.length === 0 ? "Nothing has changed since the published version." : blocked ? "Fix the problems in the draft first." : noteMissing ? "Add a change note to publish." : "";
@@ -66,12 +103,8 @@ export function PublishDialog({
     >
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl" initialFocus={lines.length ? noteRef : undefined}>
         <DialogHeader>
-          <DialogTitle>
-            Publish {name} version {next}
-          </DialogTitle>
-          <DialogDescription>
-            Changes against {base.label}. Once published, version {next} is locked; version {base.number} and the reviews graded on it stay as they are.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <section aria-labelledby={`${uid}-changes`} className="flex min-h-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -102,7 +135,7 @@ export function PublishDialog({
             aria-required
             aria-describedby={`${uid}-note-hint`}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="What changed and why, e.g. Star II reworded after the 24 Nov review."
+            placeholder={notePlaceholder}
             rows={3}
           />
           <span id={`${uid}-note-hint`} className="type-label text-muted-foreground">

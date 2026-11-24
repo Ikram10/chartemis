@@ -177,6 +177,8 @@ export function taxonomyProblems(content: TaxonomyContent, inUse: readonly TagIn
       else if (multiLine(t.value)) problems.push(`${where}: the name must be one line`);
       else if (t.value.trim().length > VALUE_MAX) problems.push(`${where}: the name is longer than ${VALUE_MAX} characters`);
       if ((t.description?.length ?? 0) > DESCRIPTION_MAX) problems.push(`${where}: the description is longer than ${DESCRIPTION_MAX} characters`);
+      const aliases = t.aliases ?? [];
+      if (aliases.some((a) => a !== a.trim() || !a || a.length > VALUE_MAX || multiLine(a)) || twice(aliases.map(lower))) problems.push(`${where}: an older name must be one trimmed line of 1 to ${VALUE_MAX} characters, listed once`);
       if ((c.id === "setups") !== (t.model !== undefined)) problems.push(`${where}: only Setups tags name a model, and each one does`);
       if (twice(t.models)) problems.push(`${where} lists a model twice`);
       if (t.pick) picks.set(t.pick.group, (picks.get(t.pick.group) ?? new Set()).add(t.pick.required));

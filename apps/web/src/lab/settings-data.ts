@@ -157,7 +157,7 @@ export const TAG_CATEGORIES_ROWS = TAXONOMY.map((c) => ({ id: c.id, label: c.lab
 
 export function searchTags(query: string, category: string | null, rows: readonly TagRow[] = TAG_ROWS): TagRow[] {
   const q = query.trim().toLowerCase();
-  return rows.filter((r) => (!category || r.category === category) && (!q || r.value.includes(q) || (r.description ?? "").toLowerCase().includes(q)));
+  return rows.filter((r) => (!category || r.category === category) && (!q || r.value.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)));
 }
 
 /* ---------------------------------------------------------------- import history ---------------------------------------------------------------- */
