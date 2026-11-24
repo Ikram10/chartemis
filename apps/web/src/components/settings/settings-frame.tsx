@@ -113,7 +113,8 @@ export function SettingsFrame({
   children,
 }: {
   active: SettingsId;
-  title: string;
+  /** A string, or a streamed title such as an account's name. */
+  title: ReactNode;
   description: string;
   wide?: boolean;
   /** Add account: no account is active yet, so there is nothing for the unit switch to change. */

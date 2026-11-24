@@ -4,7 +4,7 @@ import { ChevronRight, Info, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { EmptyState } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +88,7 @@ export function AccountsList({
   basePath = "/lab/settings",
   rowActions,
   children,
+  withPersonalRules = true,
 }: {
   rows: readonly AccountRow[];
   basePath?: string;
@@ -95,6 +96,8 @@ export function AccountsList({
   rowActions?: Readonly<Record<string, ReactNode>>;
   /** Sections between the list and your rules. */
   children?: ReactNode;
+  /** Off when the page draws your rules itself, outside the part that loads. */
+  withPersonalRules?: boolean;
 }) {
   const addHref = `${basePath}/accounts/add` as Route;
   const addLink = (
@@ -165,7 +168,7 @@ export function AccountsList({
         )}
       </Section>
       {children}
-      <PersonalRules />
+      {withPersonalRules ? <PersonalRules /> : null}
     </>
   );
 }
@@ -253,6 +256,8 @@ export function AccountFormView({
   onAddType?: (name: string, isBacktest: boolean) => Promise<AddTypeResult>;
 }) {
   const router = useRouter();
+  // Saving sends you back to the list, so fetch its frame ahead of time.
+  useEffect(() => router.prefetch(`${basePath}/accounts` as Route), [router, basePath]);
   const isNew = initial.id === NEW_ACCOUNT_ID;
   const hidden = usePrivacy() && !isNew;
   const [form, setForm] = useState<Account>(initial);

@@ -5,10 +5,10 @@ import { ArchiveControl } from "@/components/settings/account-controls";
 import { AccountFormView, ArchivedAccountView } from "@/components/settings/accounts";
 import { PropTransactions } from "@/components/settings/prop-transactions";
 import { SettingsFrame } from "@/components/settings/settings-frame";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FormSkeleton } from "@/components/accounts/skeletons";
 import { addAccountType, addPropTransaction, deletePropTransaction, renameAccount, saveAccount, setAccountStatus, updatePropTransaction } from "@/lib/accounts/actions";
 import { loadAccount, loadAccountTypes, loadPropTransactions } from "@/lib/accounts/data";
-import { requireUser } from "@/lib/auth/user";
+import { loadForUser } from "@/lib/auth/user";
 
 const DESCRIPTION = "Account details and the firm's rules.";
 
@@ -18,28 +18,41 @@ const ukToday = () => {
   return `${w.year}-${String(w.month).padStart(2, "0")}-${String(w.day).padStart(2, "0")}`;
 };
 
+/** The frame stays put while the account loads: only the title and the body stream in. */
 export default function AccountPage({ params }: PageProps<"/settings/accounts/[account]">) {
   return (
-    <Suspense
-      fallback={
-        <SettingsFrame active="accounts" title="Account" description={DESCRIPTION} variant="app">
-          <Skeleton className="h-96" />
-        </SettingsFrame>
+    <SettingsFrame
+      active="accounts"
+      title={
+        <Suspense fallback="Account">
+          <AccountTitle params={params} />
+        </Suspense>
       }
+      description={DESCRIPTION}
+      variant="app"
     >
-      <EditAccount params={params} />
-    </Suspense>
+      <Suspense fallback={<FormSkeleton />}>
+        <EditAccount params={params} />
+      </Suspense>
+    </SettingsFrame>
   );
+}
+
+async function AccountTitle({ params }: { params: PageProps<"/settings/accounts/[account]">["params"] }) {
+  const { account: id } = await params;
+  const { data: account } = await loadForUser(`/settings/accounts/${id}`, () => loadAccount(id));
+  return account?.name ?? "Account";
 }
 
 async function EditAccount({ params }: { params: PageProps<"/settings/accounts/[account]">["params"] }) {
   const { account: id } = await params;
-  await requireUser(`/settings/accounts/${id}`);
-  const [account, types, entries] = await Promise.all([loadAccount(id), loadAccountTypes(), loadPropTransactions(id)]);
+  const {
+    data: [account, types, entries],
+  } = await loadForUser(`/settings/accounts/${id}`, () => Promise.all([loadAccount(id), loadAccountTypes(), loadPropTransactions(id)]));
   if (!account) notFound();
   const archived = account.status === "archived";
   return (
-    <SettingsFrame active="accounts" title={account.name} description={DESCRIPTION} variant="app">
+    <>
       {account.status === "archived" ? (
         <ArchivedAccountView
           key={account.id}
@@ -61,6 +74,6 @@ async function EditAccount({ params }: { params: PageProps<"/settings/accounts/[
         onUpdate={archived ? undefined : updatePropTransaction}
         onDelete={archived ? undefined : deletePropTransaction}
       />
-    </SettingsFrame>
+    </>
   );
 }

@@ -88,8 +88,7 @@ export function AppDashboard({
   now,
   account,
   viewMode,
-  currencies = [],
-  mixed = false,
+  notice,
   cards,
   nextStep,
 }: {
@@ -97,8 +96,9 @@ export function AppDashboard({
   now?: SessionNow;
   account: ReactNode;
   viewMode: ReactNode;
-  currencies?: readonly Currency[];
-  mixed?: boolean;
+  /** A line under the header, such as the mixed-currency note. */
+  notice?: ReactNode;
+  /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
   nextStep: ReactNode;
 }) {
@@ -112,7 +112,7 @@ export function AppDashboard({
           dateRange="This month"
           account={account}
           viewMode={viewMode}
-          actions={mixed ? <p className="type-label text-muted-foreground">Money view is off: {mixedReason(currencies)}. Money is shown per account and never added together; R and pips still work.</p> : undefined}
+          actions={notice}
         />
         <div className="card-surface flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <p className="type-body flex items-center gap-2">
@@ -134,11 +134,21 @@ export function AppDashboard({
             </section>
           ))}
         </div>
-        {cards ? <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">{cards}</div> : null}
+        {cards}
         <section aria-label="Getting started" className="card-surface">
           {nextStep}
         </section>
       </div>
     </AppShell>
   );
+}
+
+/** Q93: why the money view is off when the selected accounts use different currencies. */
+export function MixedNotice({ currencies }: { currencies: readonly Currency[] }) {
+  return <p className="type-label text-muted-foreground">Money view is off: {mixedReason(currencies)}. Money is shown per account and never added together; R and pips still work.</p>;
+}
+
+/** The challenge cards' grid. */
+export function ChallengeGrid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">{children}</div>;
 }

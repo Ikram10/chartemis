@@ -383,6 +383,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The real Accounts page's archive and account-type controls on fixture data.",
   },
   {
+    path: "/lab/app-shell/loading" as Route,
+    title: "Signed-in Dashboard, loading",
+    description: "The frame drawn at once, with placeholders the size of the selector, the challenge card and the next step.",
+  },
+  {
     path: "/lab/challenge" as Route,
     title: "Challenge widget",
     description: "The FTMO account's firm limits after the fixture month, on the signed-in Dashboard.",
