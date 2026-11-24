@@ -487,6 +487,12 @@
 - **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
+## Phase 2 live (24 Nov; from PR #20, closed as folded in here)
+- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod, `accounts_rls.sql` passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
+- **PRs #17, #18 and #19 merged** into `main` in order with merge commits. `main` was `760af9f`; after each merge its files matched the tested PR head. CI was green on it.
+- **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
+- **Phase 2 is complete.**
+
 ## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`)
 - **Q98:** you edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project.
 - **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
@@ -636,10 +642,17 @@
   - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
   - `taxonomyDiff` must compare `src`, category order and tag order.
 
+## Done on 24 Nov (3C-i merged)
+- **PR #24 merged** into `main` (merge commit `4c10fa8`); its files match the tested PR head and CI is green on `main`. **3C-i is complete.**
+
+## Decided on 24 Nov (Q103, Ikram: "do what you recommend")
+- **Tag identity across versions:** each tag gets a stable `lineage_id`. A new tag gets a new one; `start_taxonomy_draft` copies it, so a renamed or re-described tag keeps it. Reports group by category `key` + tag `lineage_id` and show the tag's name from the latest published version that has it; a tag dropped later keeps its history under its last name, marked "no longer in the taxonomy". Grouping by value was rejected because a rename would split a tag's history.
+- Within one taxonomy version, a `lineage_id` is unique per category; a lineage stays in its own category (moving a tag to another category is a new tag).
+- **Published versions only:** trade tags and reviews must point at a published taxonomy / model version. The trigger lands with `trade_tags` and `trade_reviews` in Phase 4 (written into the Phase 4 spec when it is drafted).
+
 ## Next actions, in order
-1. **Merge PR #24** on Ikram's go-ahead (3C-i approved, 0013 on prod). PR #20 (docs) is still open.
-2. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
-3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check, the fuller `taxonomyDiff` and the Q103 `lineage_id` (migration 0014). Branch `phase-3c-ii-taxonomy`.
+2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -667,7 +680,6 @@
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
-| 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
