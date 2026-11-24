@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTOMATIC_FAILS, automaticFailsFor, MODEL_IDS, RUBRIC_CRITERIA, RUBRIC_STARS } from "../config/rubric";
 import { TAXONOMY, TAXONOMY_VERSION, type TagCategory } from "../config/taxonomy";
-import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, taxonomyProblems, type StrategyContent } from "./content";
+import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, tagsForModel, taxonomyProblems, type StrategyContent } from "./content";
 import { diffForDocs, taxonomyDiff, versionDiff, versionTitle } from "./diff";
 import { seedPayload } from "./seed";
 import { mistakeTagsFor, reviewVerdict } from "./verdict";
@@ -17,6 +17,11 @@ describe("reviewVerdict (Q18)", () => {
     expect(reviewVerdict(5, [])).toBe("a-plus-execution");
     expect(reviewVerdict(4, [])).toBe("acceptable");
     expect(reviewVerdict(3, [])).toBe("rule-break");
+  });
+
+  it("takes the fails or just whether there are any", () => {
+    expect(reviewVerdict(5, true)).toBe("rule-break");
+    expect(reviewVerdict(4, false)).toBe("acceptable");
   });
 
   it("still rejects an impossible star count", () => {
@@ -229,5 +234,32 @@ describe("taxonomyDiff", () => {
   it("lists a scope change on a category", () => {
     const v2 = edit("trend", (c) => ({ ...c, models: ["smc"] }));
     expect(taxonomyDiff(v1, v2)).toEqual([{ kind: "changed", item: "Trend: models", before: "smc, smc 2.0", after: "smc" }]);
+  });
+});
+
+describe("tagsForModel (playbook §8, Q29)", () => {
+  const v1 = defaultTaxonomyContent();
+  const ids = (model: Parameters<typeof tagsForModel>[1]) => tagsForModel(v1, model).map((c) => c.id);
+  const values = (model: Parameters<typeof tagsForModel>[1], id: string) => tagsForModel(v1, model).find((c) => c.id === id)?.tags.map((t) => t.value);
+
+  it("SLQ carries no Trend, POI or Premium/Discount; SMC carries them", () => {
+    expect(ids("slq")).toEqual(["model", "setups", "session", "news", "executionWindow", "mistakes"]);
+    expect(ids("smc")).toEqual(["model", "trend", "setups", "session", "premiumDiscount", "poi", "news", "executionWindow", "mistakes"]);
+  });
+
+  it("keeps only the model's own Model tag and setups, and scoped mistakes", () => {
+    expect(values("smc 2.0", "model")).toEqual(["smc 2.0"]);
+    expect(values("smc 2.0", "setups")).toEqual(["smc 2.0 m5 liquidation"]);
+    expect(values("slq", "setups")).toEqual(["slq london sweep asia", "slq frankfurt sweep asia", "slq ny sweep london", "slq lull sweep london", "pro trend", "counter trend", "pd swept"]);
+    expect(values("smc", "mistakes")).not.toContain("dual sweep violation");
+    expect(values("slq", "mistakes")).toContain("dual sweep violation");
+  });
+
+  it("a discretion trade gets the discretion setup, News, Execution Window, Session and Mistakes", () => {
+    expect(ids("discretion")).toEqual(["setups", "session", "news", "executionWindow", "mistakes"]);
+    expect(values("discretion", "setups")).toEqual(["discretion"]);
+    expect(values("discretion", "mistakes")).not.toContain("dual sweep violation");
+    expect(values("discretion", "mistakes")).toContain("wrong trigger");
+    expect(values("smc 2.0", "mistakes")).toContain("dual sweep violation");
   });
 });
