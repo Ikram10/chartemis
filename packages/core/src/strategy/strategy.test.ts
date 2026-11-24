@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AUTOMATIC_FAILS, automaticFailsFor, MODEL_IDS, RUBRIC_CRITERIA, RUBRIC_STARS } from "../config/rubric";
 import { TAXONOMY, TAXONOMY_VERSION, type TagCategory } from "../config/taxonomy";
-import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, tagsForModel, taxonomyProblems, type StrategyContent } from "./content";
-import { diffForDocs, taxonomyDiff, versionDiff, versionTitle } from "./diff";
+import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, tagsForModel, taxonomyProblems, type StrategyContent, type TagInUse, type TaxonomyContent } from "./content";
+import { diffForDocs, taxonomyDiff, taxonomyVersionTitle, versionDiff, versionTitle } from "./diff";
 import { seedPayload } from "./seed";
 import { mistakeTagsFor, reviewVerdict } from "./verdict";
 
@@ -137,7 +137,72 @@ describe("strategyProblems", () => {
 
 describe("taxonomyProblems", () => {
   const v1 = defaultTaxonomyContent();
-  const inUse = AUTOMATIC_FAILS.map((f) => f.mistakeTag);
+  // Every model's version-1 fails, as the publish check reads them (Q55 in reverse).
+  const inUse: TagInUse[] = MODEL_IDS.flatMap((model) => automaticFailsFor(model).map((f) => ({ tag: f.mistakeTag, model })));
+  const edit = (id: string, f: (c: TagCategory) => TagCategory): TaxonomyContent => ({ categories: v1.categories.map((c) => (c.id === id ? f(c) : c)) });
+  // A saved version: every tag carries a lineage (Q103).
+  const saved: TaxonomyContent = { categories: v1.categories.map((c) => ({ ...c, tags: c.tags.map((t) => ({ ...t, lineage: `${c.id}:${t.value}` })) })) };
+
+  it("every version-1 fail tag is in use on its model", () => {
+    expect(inUse.filter((u) => u.tag === "wrong trigger").map((u) => u.model)).toEqual(MODEL_IDS.filter((m) => automaticFailsFor(m).some((f) => f.id === "wrong-trigger")));
+    expect(inUse.some((u) => u.tag === "dual sweep violation" && u.model === "smc")).toBe(false);
+  });
+
+  it("refuses narrowing a fail's Mistakes tag off a model whose fail adds it (Q55 in reverse)", () => {
+    const tagNarrowed = edit("mistakes", (c) => ({ ...c, tags: c.tags.map((t) => (t.value === "wrong trigger" ? { ...t, models: ["slq", "smc 2.0"] as const } : t)) }));
+    expect(taxonomyProblems(tagNarrowed, inUse)).toEqual(['the Mistakes tag "wrong trigger" is added by an automatic fail on Traditional SMC, so it must stay used there']);
+    const categoryNarrowed = edit("mistakes", (c) => ({ ...c, models: ["slq", "smc 2.0", "discretion"] as const }));
+    expect(taxonomyProblems(categoryNarrowed, inUse)).toEqual([
+      'the Mistakes tag "no dxy confirmation" is added by an automatic fail on Traditional SMC, so it must stay used there',
+      'the Mistakes tag "wrong trigger" is added by an automatic fail on Traditional SMC, so it must stay used there',
+    ]);
+    // With no fail on Traditional SMC adding it, the same narrowing is fine.
+    expect(taxonomyProblems(tagNarrowed, inUse.filter((u) => u.model !== "smc"))).toEqual([]);
+  });
+
+  it("reports a dropped fail tag once, however many models add it", () => {
+    const dropped = edit("mistakes", (c) => ({ ...c, tags: c.tags.filter((t) => t.value !== "wrong trigger") }));
+    expect(taxonomyProblems(dropped, inUse)).toEqual(['the Mistakes tag "wrong trigger" is used by an automatic fail']);
+  });
+
+  it("refuses duplicate, blank, multi-line and over-long names, and a bad category key", () => {
+    const edited: TaxonomyContent = {
+      categories: [
+        ...v1.categories.map((c) =>
+          c.id === "news"
+            ? { ...c, tags: [...c.tags, { value: "Red Folder" }, { value: "red folder " }, { value: " " }, { value: "two\nlines" }, { value: "x".repeat(81) }] }
+            : c,
+        ),
+        { id: "News", label: "news", src: "", tags: [] },
+        { id: "1bad", label: "", src: "", tags: [] },
+      ],
+    };
+    expect(taxonomyProblems(edited)).toEqual([
+      "two categories share a key",
+      "two categories share a name",
+      "two tags in News share a name",
+      "a tag in News has no name",
+      "News / two\nlines: the name must be one line",
+      `News / ${"x".repeat(81)}: the name is longer than 80 characters`,
+      "news has a key the database can't store",
+      "A category has a key the database can't store",
+      "a category has no name",
+    ]);
+  });
+
+  it("with the base, refuses editing or removing a locked category and a tag from elsewhere (Q103)", () => {
+    const relabel = { categories: saved.categories.map((c) => (c.id === "session" ? { ...c, label: "Sessions" } : c)) };
+    expect(taxonomyProblems(relabel, [], saved)).toEqual(["Session is derived from the open time, so it can't be edited"]);
+    const removed = { categories: saved.categories.filter((c) => c.id !== "model") };
+    expect(taxonomyProblems(removed, [], saved)).toEqual(["Model lists the three models, which are fixed, so it can't be removed"]);
+    const moved = {
+      categories: saved.categories.map((c) => (c.id === "news" ? { ...c, tags: [...c.tags, { value: "market chased", lineage: "mistakes:market chased" }] } : c)),
+    };
+    expect(taxonomyProblems(moved, [], saved)).toEqual(["News / market chased: this tag came from another category or version"]);
+    const twin = { categories: saved.categories.map((c) => (c.id === "news" ? { ...c, tags: [...c.tags, { ...c.tags[0]!, value: "copy" }] } : c)) };
+    expect(taxonomyProblems(twin, [], saved)).toEqual(["two tags in News are the same tag"]);
+    expect(taxonomyProblems(saved, inUse, saved)).toEqual([]);
+  });
 
   it("version 1 has no problems", () => {
     expect(taxonomyProblems(v1, inUse)).toEqual([]);
@@ -237,6 +302,25 @@ describe("versionDiff (Q98)", () => {
 describe("taxonomyDiff", () => {
   const v1 = defaultTaxonomyContent();
   const edit = (id: string, f: (c: TagCategory) => TagCategory) => ({ categories: v1.categories.map((c) => (c.id === id ? f(c) : c)) });
+  const saved: TaxonomyContent = { categories: v1.categories.map((c) => ({ ...c, tags: c.tags.map((t) => ({ ...t, lineage: `${c.id}:${t.value}` })) })) };
+  const editSaved = (id: string, f: (c: TagCategory) => TagCategory) => ({ categories: saved.categories.map((c) => (c.id === id ? f(c) : c)) });
+
+  it("a rename of a saved tag is one name line, not a remove and an add (Q103)", () => {
+    const v2 = editSaved("mistakes", (c) => ({ ...c, tags: c.tags.map((t) => (t.value === "market chased" ? { ...t, value: "chased the market" } : t)) }));
+    expect(taxonomyDiff(saved, v2)).toEqual([{ kind: "changed", item: "Mistakes / market chased: name", before: "market chased", after: "chased the market" }]);
+  });
+
+  it("lists a moved tag, a moved category and a changed source", () => {
+    const tags = saved.categories.find((c) => c.id === "news")!.tags;
+    const v2 = { categories: [...saved.categories].reverse().map((c) => (c.id === "news" ? { ...c, src: "playbook.md §4", tags: [...tags].reverse() } : c)) };
+    const lines = taxonomyDiff(saved, v2);
+    expect(lines.map((l) => l.item)).toEqual(["News: source", "News: tag order", "Category order"]);
+    expect(lines[2]!.after).toBe([...v1.categories].reverse().map((c) => c.label).join(", "));
+  });
+
+  it("titles a taxonomy block", () => {
+    expect(diffForDocs(taxonomyVersionTitle(1, 2), [])).toBe("### Taxonomy: version 1 → 2\n\nNo changes.");
+  });
 
   it("no change gives an empty diff", () => {
     expect(taxonomyDiff(v1, defaultTaxonomyContent())).toEqual([]);

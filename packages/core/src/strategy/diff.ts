@@ -105,21 +105,48 @@ function tagChanges(lines: DiffLine[], where: string, a: Tag, b: Tag): void {
   changed(lines, `${where}: models`, a.models, b.models);
 }
 
+/** How a tag is matched across versions: by its lineage when it has one (Q103), else by its name. */
+const tagKey = (t: Tag) => t.lineage ?? `value:${t.value}`;
+
+interface Named {
+  readonly key: string;
+  readonly name: string;
+}
+
+function orderLine(lines: DiffLine[], item: string, older: readonly Named[], newer: readonly Named[]): void {
+  const before = commonOrder(older.map((x) => x.key), newer.map((x) => x.key));
+  const after = commonOrder(newer.map((x) => x.key), older.map((x) => x.key));
+  if (before.join("\n") === after.join("\n")) return;
+  const named = (keys: readonly string[], list: readonly Named[]) => keys.map((k) => list.find((x) => x.key === k)!.name).join(", ");
+  lines.push({ kind: "changed", item, before: named(before, older), after: named(after, newer) });
+}
+
 function categoryChanges(lines: DiffLine[], a: TagCategory, b: TagCategory): void {
   changed(lines, `${a.label}: name`, a.label, b.label);
   changed(lines, `${b.label}: description`, a.description, b.description);
+  changed(lines, `${b.label}: source`, a.src, b.src);
   changed(lines, `${b.label}: models`, a.models, b.models);
   for (const t of a.tags) {
-    const next = b.tags.find((n) => n.value === t.value);
-    if (!next) lines.push({ kind: "removed", item: `${b.label} / ${t.value}`, before: t.description ?? t.value });
-    else tagChanges(lines, `${b.label} / ${t.value}`, t, next);
+    const next = b.tags.find((n) => tagKey(n) === tagKey(t));
+    if (!next) {
+      lines.push({ kind: "removed", item: `${b.label} / ${t.value}`, before: t.description ?? t.value });
+      continue;
+    }
+    changed(lines, `${b.label} / ${t.value}: name`, t.value, next.value);
+    tagChanges(lines, `${b.label} / ${next.value}`, t, next);
   }
   for (const t of b.tags) {
-    if (!a.tags.some((o) => o.value === t.value)) lines.push({ kind: "added", item: `${b.label} / ${t.value}`, after: t.description ?? t.value });
+    if (!a.tags.some((o) => tagKey(o) === tagKey(t))) lines.push({ kind: "added", item: `${b.label} / ${t.value}`, after: t.description ?? t.value });
   }
+  const tags = (c: TagCategory) => c.tags.map((t) => ({ key: tagKey(t), name: t.value }));
+  orderLine(lines, `${b.label}: tag order`, tags(a), tags(b));
 }
 
-/** Lines that differ between two taxonomy versions. Categories match by id, tags by value. */
+/**
+ * Lines that differ between two taxonomy versions. Categories match by key; tags by lineage (Q103),
+ * so a rename is one "name" line, or by name where a version has no lineage. A move is an order line,
+ * so a draft is unchanged only when nothing at all differs.
+ */
 export function taxonomyDiff(older: TaxonomyContent, newer: TaxonomyContent): DiffLine[] {
   const lines: DiffLine[] = [];
   for (const c of older.categories) {
@@ -130,6 +157,8 @@ export function taxonomyDiff(older: TaxonomyContent, newer: TaxonomyContent): Di
   for (const c of newer.categories) {
     if (!older.categories.some((o) => o.id === c.id)) lines.push({ kind: "added", item: `Category: ${c.label}`, after: c.tags.map((t) => t.value).join(", ") || NONE });
   }
+  const cats = (t: TaxonomyContent) => t.categories.map((c) => ({ key: c.id, name: c.label }));
+  orderLine(lines, "Category order", cats(older), cats(newer));
   return lines;
 }
 
@@ -159,3 +188,6 @@ export function diffForDocs(title: string, lines: readonly DiffLine[]): string {
 
 /** The title for a model version's block, e.g. "SLQ: version 1 → 2". */
 export const versionTitle = (content: StrategyContent, from: number, to: number) => `${modelLabel(content.model)}: version ${from} → ${to}`;
+
+/** The title for a taxonomy version's block, e.g. "Taxonomy: version 1 → 2". */
+export const taxonomyVersionTitle = (from: number, to: number) => `Taxonomy: version ${from} → ${to}`;

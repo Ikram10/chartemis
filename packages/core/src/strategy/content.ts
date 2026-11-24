@@ -11,6 +11,7 @@
 import { AUTOMATIC_FAILS, automaticFailsFor, MODEL_LABELS, RUBRIC_CRITERIA, RUBRIC_STARS, type AutomaticFailId, type StarNumber } from "../config/rubric";
 import type { ModelId } from "../config/rules";
 import { TAXONOMY, type TagCategory, type TagScope } from "../config/taxonomy";
+import { taxonomyDiff } from "./diff";
 
 /** Which trades a checklist rule is checked on (Q99): every trade, or winners, losers or breakevens only. */
 export type OutcomeScope = "always" | "winner" | "loser" | "breakeven";
@@ -113,34 +114,101 @@ export function strategyProblems(content: StrategyContent, taxonomy?: TaxonomyCo
   return problems;
 }
 
+/** A Mistakes tag that a model's current automatic fail adds (Q18), for the taxonomy publish checks. */
+export interface TagInUse {
+  readonly tag: string;
+  readonly model: ModelId;
+}
+
+/**
+ * Categories the editor can't change (3C-ii): Execution Window and Session are derived from the open
+ * time (design-direction §4), and the Model category lists the three models, fixed in V1.
+ */
+export const LOCKED_CATEGORIES: Readonly<Record<string, string>> = {
+  model: "lists the three models, which are fixed",
+  executionWindow: "is derived from the open time",
+  session: "is derived from the open time",
+};
+
+/** A category key the database accepts (migration 0012, `tag_categories.key`). */
+export const CATEGORY_KEY = /^[a-z][A-Za-z0-9]{0,39}$/;
+export const TAXONOMY_LIMITS = { label: 60, value: 80, description: 1000 } as const;
+
 /**
  * Problems that stop a taxonomy version from being published, mirroring `publish_taxonomy_draft`
- * (migration 0012, `taxonomy_version_problem`):
+ * (migration 0012, `taxonomy_version_problem`) and `save_taxonomy_draft` (0014):
  * - a Setups and a Mistakes category;
  * - every Setups tag names its model, and no other tag does;
  * - a pick group is all required or all optional;
  * - no model listed twice on a category or tag;
- * - with `inUse` (the Mistakes tags the models' latest automatic fails add), none of them dropped.
+ * - category keys and names, and tag names within a category, unique ignoring case; names on one
+ *   line and not blank; lengths the database accepts;
+ * - with `inUse` (the Mistakes tags the models' current automatic fails add), each one still a
+ *   Mistakes tag and still used on that model (Q55 in reverse);
+ * - with `base` (the version the draft came from), the locked categories unchanged and still there,
+ *   and each tag's lineage one the base had in the same category (Q103).
  */
-export function taxonomyProblems(content: TaxonomyContent, inUse: readonly string[] = []): string[] {
+export function taxonomyProblems(content: TaxonomyContent, inUse: readonly TagInUse[] = [], base?: TaxonomyContent): string[] {
   const problems: string[] = [];
   const ids = content.categories.map((c) => c.id);
   if (!ids.includes("setups") || !ids.includes("mistakes")) problems.push("a taxonomy needs its Setups and Mistakes categories");
 
-  const picks = new Map<string, Set<boolean>>();
+  const lower = (s: string) => s.trim().toLowerCase();
   const twice = (list?: readonly string[]) => list !== undefined && new Set(list).size !== list.length;
+  const multiLine = (s: string) => /[\r\n]/.test(s);
+  const { label: LABEL_MAX, value: VALUE_MAX, description: DESCRIPTION_MAX } = TAXONOMY_LIMITS;
+  if (twice(ids.map(lower))) problems.push("two categories share a key");
+  if (twice(content.categories.map((c) => lower(c.label)).filter(Boolean))) problems.push("two categories share a name");
+
+  const picks = new Map<string, Set<boolean>>();
   for (const c of content.categories) {
-    if (twice(c.models)) problems.push(`${c.label} lists a model twice`);
+    const name = c.label.trim() || "A category";
+    if (!CATEGORY_KEY.test(c.id)) problems.push(`${name} has a key the database can't store`);
+    if (!c.label.trim()) problems.push("a category has no name");
+    else if (multiLine(c.label)) problems.push(`${name}: the name must be one line`);
+    else if (c.label.trim().length > LABEL_MAX) problems.push(`${name}: the name is longer than ${LABEL_MAX} characters`);
+    if ((c.description?.length ?? 0) > DESCRIPTION_MAX) problems.push(`${name}: the description is longer than ${DESCRIPTION_MAX} characters`);
+    if (twice(c.models)) problems.push(`${name} lists a model twice`);
+    if (twice(c.tags.map((t) => lower(t.value)).filter(Boolean))) problems.push(`two tags in ${name} share a name`);
+    if (twice(c.tags.flatMap((t) => (t.lineage ? [t.lineage] : [])))) problems.push(`two tags in ${name} are the same tag`);
     for (const t of c.tags) {
-      if ((c.id === "setups") !== (t.model !== undefined)) problems.push(`${c.label} / ${t.value}: only Setups tags name a model, and each one does`);
-      if (twice(t.models)) problems.push(`${c.label} / ${t.value} lists a model twice`);
+      const where = `${name} / ${t.value.trim() || "a tag"}`;
+      if (!t.value.trim()) problems.push(`a tag in ${name} has no name`);
+      else if (multiLine(t.value)) problems.push(`${where}: the name must be one line`);
+      else if (t.value.trim().length > VALUE_MAX) problems.push(`${where}: the name is longer than ${VALUE_MAX} characters`);
+      if ((t.description?.length ?? 0) > DESCRIPTION_MAX) problems.push(`${where}: the description is longer than ${DESCRIPTION_MAX} characters`);
+      if ((c.id === "setups") !== (t.model !== undefined)) problems.push(`${where}: only Setups tags name a model, and each one does`);
+      if (twice(t.models)) problems.push(`${where} lists a model twice`);
       if (t.pick) picks.set(t.pick.group, (picks.get(t.pick.group) ?? new Set()).add(t.pick.required));
     }
   }
   for (const [group, flags] of picks) if (flags.size > 1) problems.push(`the ${group} pick group mixes required and optional tags`);
 
   const mistakes = content.categories.find((c) => c.id === "mistakes")?.tags.map((t) => t.value) ?? [];
-  for (const tag of inUse) if (!mistakes.includes(tag)) problems.push(`the Mistakes tag "${tag}" is used by an automatic fail`);
+  const dropped = new Set<string>();
+  for (const { tag, model } of inUse) {
+    if (!mistakes.includes(tag)) {
+      if (!dropped.has(tag)) problems.push(`the Mistakes tag "${tag}" is used by an automatic fail`);
+      dropped.add(tag);
+      continue;
+    }
+    const inScope = tagsForModel(content, model).find((c) => c.id === "mistakes")?.tags.some((t) => t.value === tag) ?? false;
+    if (!inScope) problems.push(`the Mistakes tag "${tag}" is added by an automatic fail on ${modelLabel(model)}, so it must stay used there`);
+  }
+
+  if (base) {
+    for (const [id, why] of Object.entries(LOCKED_CATEGORIES)) {
+      const before = base.categories.find((c) => c.id === id);
+      if (!before) continue;
+      const after = content.categories.find((c) => c.id === id);
+      if (!after) problems.push(`${before.label} ${why}, so it can't be removed`);
+      else if (taxonomyDiff({ categories: [before] }, { categories: [after] }).length > 0) problems.push(`${before.label} ${why}, so it can't be edited`);
+    }
+    for (const c of content.categories) {
+      const known = new Set(base.categories.find((b) => b.id === c.id)?.tags.flatMap((t) => (t.lineage ? [t.lineage] : [])) ?? []);
+      for (const t of c.tags) if (t.lineage && !known.has(t.lineage)) problems.push(`${c.label} / ${t.value}: this tag came from another category or version`);
+    }
+  }
   return problems;
 }
 

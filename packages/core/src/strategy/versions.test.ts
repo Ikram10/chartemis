@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultStrategyContent, defaultTaxonomyContent, strategyProblems, type StrategyContent, type TaxonomyContent } from "./content";
 import { diffForDocs, versionDiff, versionTitle } from "./diff";
-import { isUnchanged, rubricVersionOf, versionLabel } from "./versions";
+import { isTaxonomyUnchanged, isUnchanged, rubricVersionOf, versionLabel } from "./versions";
 
 const SEED = "audit_rubric.md v3.5 §1";
 
@@ -111,5 +111,14 @@ describe("diffForDocs keeps a multi-line value inside its bullet", () => {
     const md = diffForDocs(versionTitle(v1, 1, 2), versionDiff(v1, v2));
     expect(md.slice(md.indexOf("  - After:"))).toBe(["  - After:", "    ```text", "    line one", "    ", "    - injected bullet", "    ### heading", "    ```"].join("\n"));
     expect(md.split("\n").filter((l) => /^(- |#)/.test(l))).toEqual(["### SLQ: version 1 → 2", "- **Changed** Star III — Trigger & Location"]);
+  });
+});
+
+describe("isTaxonomyUnchanged", () => {
+  it("is true for the same content and false after a reorder alone", () => {
+    const v1 = defaultTaxonomyContent();
+    expect(isTaxonomyUnchanged(v1, defaultTaxonomyContent())).toBe(true);
+    const reordered: TaxonomyContent = { categories: [...v1.categories].reverse() };
+    expect(isTaxonomyUnchanged(v1, reordered)).toBe(false);
   });
 });

@@ -7,8 +7,8 @@
  * started before 0013 copied version 1's source, so an edit's own source is never read here.
  */
 
-import { versionDiff } from "./diff";
-import type { StrategyContent } from "./content";
+import { taxonomyDiff, versionDiff } from "./diff";
+import type { StrategyContent, TaxonomyContent } from "./content";
 
 export interface VersionOrigin {
   readonly number: number;
@@ -34,3 +34,6 @@ export function versionLabel(v: VersionOrigin): string {
 
 /** True when a draft is the same as the version it came from, so there is nothing to publish. */
 export const isUnchanged = (older: StrategyContent, newer: StrategyContent): boolean => versionDiff(older, newer).length === 0;
+
+/** True when a taxonomy draft is the same as the version it came from (order, names and source included). */
+export const isTaxonomyUnchanged = (older: TaxonomyContent, newer: TaxonomyContent): boolean => taxonomyDiff(older, newer).length === 0;
