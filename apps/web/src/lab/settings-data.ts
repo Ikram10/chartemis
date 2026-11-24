@@ -58,6 +58,25 @@ export const EMPTY_ACCOUNT: AccountForm = emptyAccount(LAB_USER_ID, "Evaluation"
 
 export const ACCOUNTS: readonly AccountForm[] = [FTMO_ACCOUNT];
 
+/** Selector samples (Phase 2C): a GBP account and an archived attempt, so the mixed state and "Show archived" can be seen. */
+export const LAB_GBP_ACCOUNT: AccountForm = {
+  ...FTMO_ACCOUNT,
+  id: "personal-gbp",
+  name: "Personal · Sample",
+  typeId: "Personal",
+  firm: "",
+  stage: "",
+  currency: "GBP",
+  initialBalance: 10_000,
+  baseBalance: 10_000,
+  rules: {},
+};
+export const LAB_ARCHIVED_ACCOUNT: AccountForm = { ...FTMO_ACCOUNT, id: "ftmo-100k-first", name: "FTMO 100k · First attempt", status: "archived" };
+export const LAB_SELECTOR_ACCOUNTS = [FTMO_ACCOUNT, LAB_GBP_ACCOUNT, LAB_ARCHIVED_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+
+/** A sample fee for the lab account's Fees and payouts. Labelled Sample on screen. */
+export const LAB_PROP_TRANSACTIONS = [{ id: "sample-fee", kind: "fee" as const, amount: 540, occurredOn: "2026-11-02", note: "Challenge fee (sample)" }];
+
 /** Balance now: the balance after the account's last fixture trade. */
 export const currentBalance = (a: AccountForm) => (a.id === FTMO_ACCOUNT.id ? FIXTURE_TRADES.at(-1)!.balanceAfter : a.initialBalance);
 

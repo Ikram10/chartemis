@@ -1,4 +1,7 @@
 import type { Route } from "next";
+import type { ReactNode } from "react";
+import { mixedReason } from "@/lib/accounts/selection";
+import type { Currency } from "@/lib/accounts/model";
 import Link from "next/link";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
@@ -45,11 +48,17 @@ export function HomeNextStep({ activeAccounts, totalAccounts, accountsPath = "/s
 }
 
 /** The Dashboard's heading on the signed-in app. */
-export function HomeHeader() {
+export function HomeHeader({ controls, mixed = false, currencies = [] }: { controls?: ReactNode; mixed?: boolean; currencies?: readonly Currency[] }) {
   return (
-    <header className="flex flex-col gap-1">
-      <p className="type-label text-muted-foreground">Tracking</p>
-      <h1 className="type-page-title">Dashboard</h1>
+    <header className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="type-label text-muted-foreground">Tracking</p>
+          <h1 className="type-page-title">Dashboard</h1>
+        </div>
+        {controls ? <div className="flex flex-wrap items-center gap-2">{controls}</div> : null}
+      </div>
+      {mixed ? <p className="type-label text-muted-foreground">Money view is off: {mixedReason(currencies)}. Money is shown per account and never added together; R and pips still work.</p> : null}
     </header>
   );
 }

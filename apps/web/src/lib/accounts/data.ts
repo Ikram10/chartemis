@@ -1,8 +1,11 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { rowToForm, isUuid } from "./mapping";
 import type { AccountForm, AccountTypeOption } from "./model";
+import type { PropKind, PropTransaction } from "./prop";
+import { parseSelection, resolveSelection, SELECTION_COOKIE, type Selection, type SelectionValue } from "./selection";
 
 type RulesRow = Database["public"]["Tables"]["account_rules"]["Row"];
 
@@ -42,4 +45,21 @@ export async function loadAccount(id: string): Promise<AccountForm | null> {
   if (!data) return null;
   const { account_rules, ...row } = data;
   return rowToForm(row, rulesOf(account_rules));
+}
+
+/** The user's accounts and the ones the pages show, from the selection cookie. */
+export async function loadSelection(): Promise<{ accounts: AccountForm[]; value: SelectionValue; selection: Selection }> {
+  const [accounts, store] = await Promise.all([loadAccounts(), cookies()]);
+  const value = parseSelection(store.get(SELECTION_COOKIE)?.value);
+  const selection = resolveSelection(accounts, value);
+  // A stale cookie (an id that no longer exists) shows as "all".
+  return { accounts, value: selection.all ? "all" : selection.accounts.map((a) => a.id), selection };
+}
+
+export async function loadPropTransactions(accountId: string): Promise<PropTransaction[]> {
+  if (!isUuid(accountId)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("prop_transactions").select("id, kind, amount, occurred_on, note").eq("account_id", accountId).order("occurred_on", { ascending: false });
+  if (error) throw new Error("Could not load fees and payouts");
+  return data.map((t) => ({ id: t.id, kind: t.kind as PropKind, amount: Number(t.amount), occurredOn: t.occurred_on, note: t.note }));
 }
