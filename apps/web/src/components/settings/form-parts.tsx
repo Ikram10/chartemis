@@ -5,15 +5,15 @@ import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
-import type { FormIssue } from "@/lab/settings-data";
+import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
+import { parseDecimal, type FormIssue } from "@/lib/accounts/model";
 
 /** Invalid fields are ochre (Q27 practice): crimson stays for rule breaks. */
 
 /** The settings forms say this once instead of naming build phases. */
 export const LAB_NOTE = "Lab preview: nothing is saved.";
 
-type Describable = { "aria-describedby"?: string; "aria-invalid"?: boolean };
+type Describable = { "aria-describedby"?: string; "aria-invalid"?: boolean; "data-warning"?: boolean };
 
 /**
  * A labelled field. It links its single control to the issue (or else the hint) with
@@ -27,10 +27,11 @@ export function Field({ id, label, children, issue, hint, className }: { id: str
     ? cloneElement(children, {
         "aria-describedby": describedBy,
         "aria-invalid": issue?.level === "error" ? true : children.props["aria-invalid"],
+        "data-warning": issue?.level === "warning" ? true : undefined,
       })
     : children;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex flex-col gap-1.5 [&_[data-warning=true]]:border-ochre", className)}>
       <label htmlFor={id} className="type-label text-muted-foreground">
         {label}
       </label>
@@ -59,6 +60,7 @@ export function Pick<T extends string>({
   invalid,
   "aria-describedby": describedBy,
   "aria-invalid": ariaInvalid,
+  "data-warning": warning,
 }: {
   id: string;
   value: T | "";
@@ -69,7 +71,7 @@ export function Pick<T extends string>({
 } & Describable) {
   return (
     <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} onValueChange={(v) => v && onChange(v as T)}>
-      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} className="h-9 w-full">
+      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} data-warning={warning} className="h-9 w-full data-[size=default]:h-9">
         <SelectValue placeholder="Choose" />
       </SelectTrigger>
       <SelectContent>
@@ -86,25 +88,25 @@ export function Pick<T extends string>({
 export const usePrivacy = () => useViewMode((s) => s.mode) === "privacy";
 
 /** A money amount in the account currency, masked in privacy (Q49). */
-export function Money({ usd, className }: { usd: number; className?: string }) {
+export function Money({ usd, symbol = "$", className }: { usd: number; symbol?: string; className?: string }) {
   const hidden = usePrivacy();
-  return <span className={cn("tabular-nums", className)}>{hidden ? MASK : formatUsd(usd, { signed: false })}</span>;
+  return <span className={cn("tabular-nums", className)}>{hidden ? MASK : formatMoney(usd, symbol, { signed: false })}</span>;
 }
 
 /** A money input: in privacy it shows the mask, read only, so a balance never appears on screen (Q49). */
-export function MoneyInput({ id, value, onChange, ...rest }: { id: string; value: number | null; onChange: (v: number) => void } & Describable) {
+export function MoneyInput({ id, value, onChange, symbol = "$", ...rest }: { id: string; value: number | null; onChange: (v: number) => void; symbol?: string } & Describable) {
   const hidden = usePrivacy();
   if (hidden) return <Input id={id} readOnly value={MASK} {...rest} className="h-9 tabular-nums" />;
   return (
     <div className="relative">
       <span aria-hidden className="type-body pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground">
-        $
+        {symbol}
       </span>
       <Input
         id={id}
         inputMode="decimal"
         defaultValue={value === null || Number.isNaN(value) || value === 0 ? "" : value.toLocaleString("en-US")}
-        onChange={(e) => onChange(e.target.value.trim() === "" ? NaN : Number(e.target.value.replace(/,/g, "")))}
+        onChange={(e) => onChange(parseDecimal(e.target.value, { thousands: true }))}
         {...rest}
         className="h-9 pl-6 tabular-nums"
       />

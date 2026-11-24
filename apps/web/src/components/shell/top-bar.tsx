@@ -2,6 +2,7 @@
 
 import { Bell, LogOut, Menu, Settings, User } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { startTransition } from "react";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -12,13 +13,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { signOut } from "@/lib/auth/actions";
+import type { ShellVariant } from "./app-shell";
+import { LiveSessionIndicator } from "./live-session-indicator";
 import { SessionIndicator, type SessionNow } from "./session-indicator";
 
 /**
  * design-direction §2.1: hamburger, logo, then session moon phase, notifications, theme toggle
  * and avatar. No AI chip in V1. Settings sits in the avatar menu (Ikram, 18 Nov 2026).
  */
-export function TopBar({ now, collapsed, onToggleSidebar }: { now: SessionNow; collapsed: boolean; onToggleSidebar: () => void }) {
+export function TopBar({ now, variant = "lab", collapsed, onToggleSidebar }: { now?: SessionNow; variant?: ShellVariant; collapsed: boolean; onToggleSidebar: () => void }) {
   const router = useRouter();
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-surface px-3">
@@ -33,8 +37,8 @@ export function TopBar({ now, collapsed, onToggleSidebar }: { now: SessionNow; c
       </Button>
       <Logo size={24} />
       <div className="ml-auto flex items-center gap-1">
-        <SessionIndicator now={now} />
-        <Button variant="ghost" size="icon" aria-label="Notifications, none unread">
+        {now ? <SessionIndicator now={now} /> : <LiveSessionIndicator />}
+        <Button variant="ghost" size="icon" disabled={variant === "app"} aria-label={variant === "app" ? "Notifications (coming soon)" : "Notifications, none unread"}>
           <Bell aria-hidden strokeWidth={1.5} />
         </Button>
         <ThemeToggle />
@@ -43,11 +47,11 @@ export function TopBar({ now, collapsed, onToggleSidebar }: { now: SessionNow; c
             <User aria-hidden strokeWidth={1.5} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem onClick={() => router.push("/lab/settings/accounts")}>
+            <DropdownMenuItem onClick={() => router.push(variant === "app" ? "/settings/accounts" : "/lab/settings/accounts")}>
               <Settings aria-hidden strokeWidth={1.5} /> Settings
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={variant === "app" ? () => startTransition(() => signOut()) : undefined}>
               <LogOut aria-hidden strokeWidth={1.5} /> Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>

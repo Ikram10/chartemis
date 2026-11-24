@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AccountFormView } from "@/components/settings/accounts";
 import { SettingsShell } from "@/components/settings/settings-shell";
-import { ACCOUNTS } from "@/lab/settings-data";
+import { ACCOUNTS, LAB_ACCOUNT_TYPES } from "@/lab/settings-data";
 
 export function generateStaticParams() {
   return ACCOUNTS.map((a) => ({ account: a.id }));
@@ -13,7 +13,7 @@ export default async function LabSettingsAccount({ params }: PageProps<"/lab/set
   if (!found) notFound();
   return (
     <SettingsShell active="accounts" title={found.name} description="Account details and the firm's rules.">
-      <AccountFormView initial={found} />
+      <AccountFormView initial={found} types={LAB_ACCOUNT_TYPES} />
     </SettingsShell>
   );
 }

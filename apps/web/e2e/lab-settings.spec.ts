@@ -13,6 +13,11 @@ const ROUTES = [
   "/lab/settings/tags",
   "/lab/settings/tags/categories",
   "/lab/settings/import-history",
+  "/lab/app-shell",
+  "/lab/app-shell/accounts",
+  "/lab/app-shell/with-account",
+  "/lab/app-shell/archived",
+  "/lab/app-shell/all-archived",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -56,6 +61,86 @@ test("Add account checks the form and shows what to fix in ochre", async ({ page
   await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-describedby", "acc-name-issue");
   await page.getByRole("switch", { name: "Max loss rule" }).click();
   await expect(page.getByLabel("Static or trailing")).toBeVisible();
+});
+
+test("turning on Daily loss prefills the form's defaults, all editable", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.getByRole("switch", { name: "Daily loss rule" }).click();
+  await expect(page.getByLabel("Percent", { exact: true })).toHaveValue("5");
+  await expect(page.getByLabel("Measured from")).toContainText("Balance at day start");
+  await expect(page.getByLabel("Resets at")).toHaveValue("00:00");
+  await expect(page.getByLabel("Time zone")).toContainText("Europe/Prague");
+  await expect(page.getByText("Percent of")).toHaveCount(0);
+});
+
+test("Base balance follows the initial balance until edited, and a lower base asks for a second look", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.getByLabel("Name", { exact: true }).fill("Test account");
+  await page.getByLabel("Start date").fill("2026-11-23");
+  await page.getByLabel("Initial balance").fill("100000");
+  await expect(page.getByLabel("Base balance")).toHaveValue("100,000");
+  await page.getByLabel("Base balance").fill("");
+  // Typed key by key: the field must keep focus and the whole number.
+  await page.getByLabel("Base balance").pressSequentially("50000");
+  await expect(page.getByLabel("Base balance")).toBeFocused();
+  await expect(page.getByLabel("Base balance")).toHaveValue("50000");
+  await page.getByLabel("Name", { exact: true }).focus();
+  await page.getByRole("button", { name: "Check and save" }).click();
+  await expect(page.getByLabel("Base balance")).toBeFocused();
+  await expect(page.getByLabel("Base balance")).toHaveAttribute("data-warning", "true");
+  await expect(page.getByRole("status")).toContainText("Base balance is below the initial balance");
+  await page.getByRole("button", { name: "Save anyway" }).click();
+  await expect(page.getByRole("status")).toContainText("Everything checks out");
+});
+
+test("a GBP account shows pounds in its money fields", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.locator("#acc-currency").click();
+  await page.getByRole("option", { name: "GBP" }).click();
+  await expect(page.locator("#account-details").locator("xpath=ancestor::section")).toContainText("£");
+});
+
+test("changing a limit's unit clears its number", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/add");
+  await page.getByRole("switch", { name: "Daily loss rule" }).click();
+  await page.locator("#daily-mode").click();
+  await page.getByRole("option", { name: "Amount ($)" }).click();
+  await expect(page.locator("#daily-value")).toHaveValue("");
+});
+
+test("a saved account's currency is locked, and its base doesn't follow the initial balance", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/ftmo-100k");
+  await expect(page.locator("#acc-currency")).toHaveCount(0);
+  await expect(page.getByText("Set when the account was added")).toBeVisible();
+  await page.getByLabel("Initial balance").fill("200000");
+  await expect(page.getByLabel("Base balance")).toHaveValue("100,000");
+});
+
+test("an archived account can only be renamed or restored", async ({ page }) => {
+  await open(page, "/lab/app-shell/archived");
+  await expect(page.getByLabel("Name", { exact: true })).toBeEditable();
+  await expect(page.locator("#acc-balance")).toHaveCount(0);
+  await page.getByRole("button", { name: "Restore FTMO 100k · Challenge" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("nothing is saved");
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
+});
+
+test("the signed-in shell marks unbuilt screens as Soon and archiving asks first", async ({ page }) => {
+  await open(page, "/lab/app-shell");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
+  await expect(nav.getByRole("link", { name: "Trading accounts" })).toHaveAttribute("href", "/settings/accounts");
+  await expect(nav.getByRole("link", { name: /Trades.*Soon/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Add trade (coming soon)" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Notifications (coming soon)" })).toBeDisabled();
+
+  await open(page, "/lab/app-shell/accounts");
+  await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();
+  const dialog = page.getByRole("dialog", { name: "Archive FTMO 100k · Challenge?" });
+  await expect(dialog).toContainText("Nothing is deleted");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("the FTMO account shows its limits with FTMO's terms as the source", async ({ page }) => {

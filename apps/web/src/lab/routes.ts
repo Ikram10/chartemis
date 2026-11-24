@@ -358,6 +358,31 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The lab's two sample imports with Undo.",
   },
   {
+    path: "/lab/app-shell" as Route,
+    title: "Signed-in app, day one",
+    description: "The real Dashboard with no account yet; screens not built yet are marked Soon.",
+  },
+  {
+    path: "/lab/app-shell/with-account" as Route,
+    title: "Signed-in app, first account",
+    description: "The real Dashboard once an account exists and before any trade.",
+  },
+  {
+    path: "/lab/app-shell/all-archived" as Route,
+    title: "Signed-in app, every account archived",
+    description: "The real Dashboard when no account is active.",
+  },
+  {
+    path: "/lab/app-shell/archived" as Route,
+    title: "Archived account",
+    description: "An archived account can be renamed or restored; everything else is read only.",
+  },
+  {
+    path: "/lab/app-shell/accounts" as Route,
+    title: "Signed-in Accounts",
+    description: "The real Accounts page's archive and account-type controls on fixture data.",
+  },
+  {
     path: "/lab/sign-in" as Route,
     title: "Sign-in",
     description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",
