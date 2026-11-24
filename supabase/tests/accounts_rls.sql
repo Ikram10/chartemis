@@ -1,4 +1,4 @@
--- Checks for migrations 0004 to 0010 (accounts). One DO block: it creates two throwaway users, runs every
+-- Checks for migrations 0004 to 0011 (accounts). One DO block: it creates two throwaway users, runs every
 -- check, then ALWAYS raises an exception, so Postgres rolls everything back and nothing is kept.
 --
 -- Run against staging:
@@ -279,6 +279,15 @@ begin
   select count(*) into n from public.accounts where name = 'Half saved';
   if n <> 0 then raise exception 'FAILED: a failed save left an account behind'; end if;
 
+  -- A owns its fees and payouts: edit and delete work.
+  update public.prop_transactions set amount = 600, note = 'Fee corrected' where id = a_tx;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAILED: A could not edit its own fee'; end if;
+  insert into public.prop_transactions (account_id, kind, amount, occurred_on) values (a_account, 'payout', 4000, '2026-11-20');
+  delete from public.prop_transactions where account_id = a_account and kind = 'payout';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAILED: A could not delete its own payout'; end if;
+
   -- Accounts are archived, never deleted.
   begin
     delete from public.accounts where id = a_account;
@@ -410,6 +419,10 @@ begin
 
   -- The whole user can still be removed, cascading through the no-action foreign keys.
   perform set_config('role', 'postgres', true);
+  -- With an archived account that still has fees or payouts (0011).
+  update public.accounts set status = 'archived' where id = saved;
+  select count(*) into n from public.prop_transactions where account_id = saved;
+  if n = 0 then raise exception 'FAILED: the cascade check has no archived transaction to remove'; end if;
   delete from auth.users where id in (a, b);
   select count(*) into n from public.accounts where user_id in (a, b);
   if n <> 0 then raise exception 'FAILED: accounts survived their user'; end if;

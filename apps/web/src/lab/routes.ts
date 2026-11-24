@@ -383,6 +383,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The real Accounts page's archive and account-type controls on fixture data.",
   },
   {
+    path: "/lab/challenge" as Route,
+    title: "Challenge widget",
+    description: "The FTMO account's firm limits after the fixture month, on the signed-in Dashboard.",
+  },
+  {
+    path: "/lab/challenge/states" as Route,
+    title: "Challenge widget states",
+    description: "Day one, a limit hit, needs live equity, and a fixed limit above the base, on sample accounts.",
+  },
+  {
+    path: "/lab/app-shell/selector" as Route,
+    title: "Account selector",
+    description: "The selector open with a USD and a GBP account: the money view is off (Q93).",
+  },
+  {
     path: "/lab/sign-in" as Route,
     title: "Sign-in",
     description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",

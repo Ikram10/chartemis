@@ -18,6 +18,9 @@ const ROUTES = [
   "/lab/app-shell/with-account",
   "/lab/app-shell/archived",
   "/lab/app-shell/all-archived",
+  "/lab/app-shell/selector",
+  "/lab/challenge",
+  "/lab/challenge/states",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -162,6 +165,10 @@ test("the signed-in shell marks unbuilt screens as Soon and archiving asks first
   await expect(nav.getByRole("link", { name: /Trades.*Soon/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("button", { name: "Add trade (coming soon)" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Notifications (coming soon)" })).toBeDisabled();
+  // The approved Gate D empty Dashboard: Filters, date range and Start my day shown, disabled until trades exist.
+  await expect(page.getByRole("button", { name: /Filters.*coming soon/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Start my day.*coming soon/ })).toBeDisabled();
+  for (const kpi of ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
 
   await open(page, "/lab/app-shell/accounts");
   await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();
@@ -203,4 +210,79 @@ test("the Add rule dialog opens with its checks", async ({ page }) => {
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog.getByRole("alert")).toContainText("4 fields need a value");
   await expect(dialog.getByLabel("Commission")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("the account selector: mixed currencies turn the money view off, and a choice changes the label", async ({ page }) => {
+  await open(page, "/lab/app-shell/selector");
+  const money = page.getByRole("radio", { name: /Account currency \(off: these accounts use USD and GBP/ });
+  await expect(money).toBeDisabled();
+  await expect(money).toHaveText("$/£");
+  await expect(page.getByText("Money view is off: these accounts use USD and GBP")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Show figures for" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: /Show archived/ })).toBeVisible();
+  await dialog.getByRole("button", { name: /Show archived/ }).click();
+  await expect(dialog.getByText("FTMO 100k · First attempt")).toBeVisible();
+  await dialog.getByRole("button", { name: "All active accounts" }).click();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("button", { name: "Accounts: All accounts" })).toBeVisible();
+});
+
+test("the unit switch shows the account's currency and skips a disabled option with the arrow keys", async ({ page }) => {
+  await open(page, "/lab/challenge");
+  await expect(page.getByRole("radio", { name: "Account currency (USD)" })).toHaveText("$");
+  await open(page, "/lab/app-shell/selector");
+  await page.keyboard.press("Escape");
+  const percent = page.getByRole("radio", { name: "Percent of starting balance" });
+  await page.getByRole("radio", { name: "R multiple" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(percent).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: /Privacy/ })).toBeFocused();
+});
+
+test("the challenge card: target reached, floors with room, days met, and money hidden in privacy", async ({ page }) => {
+  await open(page, "/lab/challenge");
+  const card = page.getByRole("region", { name: "FTMO 100k · Challenge" });
+  await expect(card).toContainText("$110,000.00");
+  await expect(card).toContainText("Reached");
+  await expect(card).toContainText("12 days · minimum 4");
+  await expect(card).toContainText("Firm's trading day began Thu 19 Nov, 00:00 Europe/Prague");
+  await expect(card).toContainText("Europe/Prague");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await expect(card).not.toContainText("$");
+});
+
+test("challenge states: a hit limit, needs live equity, a limit above the base", async ({ page }) => {
+  await open(page, "/lab/challenge/states");
+  await expect(page.getByRole("region", { name: "Daily loss hit" })).toContainText("Limit hit");
+  await expect(page.getByRole("region", { name: "Daily loss hit" })).toContainText("Over by $200.00");
+  await expect(page.getByRole("region", { name: "Needs live equity" })).toContainText("Needs live equity");
+  await expect(page.getByRole("region", { name: "Limit above the base" })).toContainText("Limit above the base balance");
+  await expect(page.getByRole("region", { name: "Day one" })).toContainText("0 days · minimum 4");
+});
+
+test("fees and payouts: totals, add, edit and delete ask first", async ({ page }) => {
+  await open(page, "/lab/settings/accounts/ftmo-100k");
+  const section = page.getByRole("region", { name: "Fees and payouts" });
+  await expect(section).toContainText("Net from the firm");
+  await expect(section).toContainText("−$540.00");
+  await section.getByRole("button", { name: "Add" }).click();
+  const add = page.getByRole("dialog", { name: "Add fee or payout" });
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(add.getByText("Enter an amount above 0.")).toBeVisible();
+  await add.getByRole("button", { name: "Cancel" }).click();
+  await section.getByRole("button", { name: "Add" }).click();
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(add.getByLabel("Amount")).toBeFocused();
+  await add.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await section.getByRole("button", { name: /Edit the fee/ }).click();
+  await expect(page.getByRole("dialog", { name: "Edit fee" }).getByLabel("Amount")).toHaveValue("•••");
+  await page.getByRole("dialog", { name: "Edit fee" }).getByRole("button", { name: "Cancel" }).click();
+  await section.getByRole("button", { name: /Delete the fee/ }).click();
+  const del = page.getByRole("dialog", { name: "Delete this fee?" });
+  await expect(del).toContainText("can't be undone");
+  await del.getByRole("button", { name: "Delete" }).click();
+  await expect(del.getByRole("status")).toContainText("nothing is saved");
 });

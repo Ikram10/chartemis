@@ -27,6 +27,10 @@ Approved by Ikram on 23 Nov 2026. Goal: accounts are real, saved in Supabase and
 | Q91 | Real accounts have an optional Rules source field. |
 | Q92 | The Dashboard slogan stays hidden until the real Dashboard has data (Q20). |
 | Form | On a new account, Base balance follows Initial until edited; a saved account's base never moves by itself. Reset zones are a fixed list of 12 exact names. |
+| Q93 | Mixed currencies: the money button is disabled with the reason. R and pips still work. |
+| Q94, Q96 | Before any trade, the challenge widget uses the **base balance** as today's balance: target, floors, and 0 of N trading days. Equity-based floors show "Needs live equity". |
+| Q95 | Fees, resets and payouts show a total for each and "Net from the firm" = payouts − fees − resets. They don't change balances or limits. |
+| Q97 | The card says when the firm's trading day began, with its reset time and zone. |
 | Q81 (open) | Fees, resets and payouts are recorded but do not change balances or limits yet. |
 
 ## 2A — Data and limit maths (branch `phase-2a-accounts-data`)
@@ -54,4 +58,4 @@ Approved by Ikram on 23 Nov 2026. Goal: accounts are real, saved in Supabase and
 3. On the staging preview: one account of each seeded type plus a custom type; switching changes the figures; the choice survives a reload; a second user sees nothing.
 4. Hand check: $102,000 at midnight on 100k gives a $97,000 floor; base 125k gives a $6,250 daily limit.
 
-Migrations 0004–0010 are on staging. Prod gets them only on Ikram's separate go-ahead, and **they must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
+Migrations 0004–0011 are on staging. Prod gets them only on Ikram's separate go-ahead, and **they must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export interface SegmentOption<T extends string> {
@@ -9,6 +10,10 @@ export interface SegmentOption<T extends string> {
   readonly label: ReactNode;
   /** Spoken name when the label is a symbol or an icon. */
   readonly ariaLabel?: string;
+  /** Shown but can't be chosen; arrow keys skip it. */
+  readonly disabled?: boolean;
+  /** Why it is disabled, shown on hover. */
+  readonly reason?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -36,20 +41,27 @@ export function SegmentedControl<T extends string>({
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = options.length - 1;
+    const step = (from: number, dir: 1 | -1) => {
+      let i = from;
+      for (let n = 0; n < options.length; n++) {
+        i = (i + dir + options.length) % options.length;
+        if (!options[i]!.disabled) return i;
+      }
+      return from;
+    };
+    const first = options.findIndex((o) => !o.disabled);
+    const final = options.length - 1 - [...options].reverse().findIndex((o) => !o.disabled);
     const next =
       event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? index === last
-          ? 0
-          : index + 1
+        ? step(index, 1)
         : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? index === 0
-            ? last
-            : index - 1
+          ? step(index, -1)
           : event.key === "Home"
-            ? 0
+            ? first
             : event.key === "End"
-              ? last
+              ? final
               : null;
+    void last;
     if (next === null) return;
     event.preventDefault();
     onValueChange(options[next]!.value);
@@ -65,24 +77,34 @@ export function SegmentedControl<T extends string>({
     >
       {options.map((option, index) => {
         const selected = option.value === value;
-        return (
+        const button = (
           <button
             key={option.value}
             type="button"
             role="radio"
             aria-checked={selected}
             aria-label={option.ariaLabel}
+            disabled={option.disabled}
+            aria-disabled={option.disabled || undefined}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onValueChange(option.value)}
+            onClick={() => !option.disabled && onValueChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={cn(
               "inline-flex h-7 min-w-8 items-center justify-center rounded-sm px-2.5 text-sm outline-none transition-colors duration-(--duration-ui)",
               "focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
-              selected ? "segment-active" : "text-muted-foreground hover:text-foreground",
+              selected ? "segment-active" : option.disabled ? "cursor-not-allowed text-muted-foreground opacity-50" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {option.label}
           </button>
+        );
+        if (!option.disabled || !option.reason) return button;
+        // A disabled button gets no pointer events, so the tooltip sits on a wrapper.
+        return (
+          <Tooltip key={option.value}>
+            <TooltipTrigger render={<span className="inline-flex" />}>{button}</TooltipTrigger>
+            <TooltipContent>{option.reason}</TooltipContent>
+          </Tooltip>
         );
       })}
     </div>

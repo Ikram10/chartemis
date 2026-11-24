@@ -13,11 +13,15 @@ export interface PageHeaderProps {
   readonly title: string;
   /** A slogan in its one home (master-plan §3), e.g. the Dashboard's. */
   readonly slogan?: string;
-  readonly filterCategories: readonly FilterCategory[];
+  readonly filterCategories?: readonly FilterCategory[];
+  /** Filters and Date range shown but disabled: nothing to filter before the first trade. */
+  readonly soon?: boolean;
   /** Opens the Filters panel on load (the lab's `?filters=open`). */
   readonly filtersOpen?: boolean;
   readonly dateRange: string;
-  readonly account: string;
+  readonly account: ReactNode;
+  /** Replaces the default unit switch, e.g. one that knows the selection's currency. */
+  readonly viewMode?: ReactNode;
   /** Under the controls on the right, e.g. the Start my day button. */
   readonly actions?: ReactNode;
 }
@@ -27,7 +31,7 @@ export interface PageHeaderProps {
  * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
  * as removable chips under the header.
  */
-export function PageHeader({ breadcrumb, title, slogan, filterCategories, filtersOpen, dateRange, account, actions }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], soon = false, filtersOpen, dateRange, account, viewMode, actions }: PageHeaderProps) {
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -41,6 +45,20 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories, filter
           {slogan ? <p className="type-label text-muted-foreground">{slogan}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {soon ? (
+            <>
+              <Button variant="secondary" disabled>
+                <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+                Filters
+                <SoonMark />
+              </Button>
+              <Button variant="secondary" disabled>
+                <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange}
+                <SoonMark />
+              </Button>
+            </>
+          ) : (
+            <>
           <span className="inline-flex h-8 items-center rounded-md bg-secondary">
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
@@ -61,10 +79,16 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories, filter
           <Button variant="secondary">
             <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange} <ChevronDown aria-hidden strokeWidth={1.5} />
           </Button>
-          <Button variant="secondary">
-            {account} <ChevronDown aria-hidden strokeWidth={1.5} />
-          </Button>
-          <ViewModeSwitch />
+            </>
+          )}
+          {typeof account === "string" ? (
+            <Button variant="secondary">
+              {account} <ChevronDown aria-hidden strokeWidth={1.5} />
+            </Button>
+          ) : (
+            account
+          )}
+          {viewMode ?? <ViewModeSwitch />}
         </div>
       </div>
       {count ? (
@@ -83,5 +107,17 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories, filter
       ) : null}
       {actions}
     </div>
+  );
+}
+
+/** "Soon" on a control that waits for trades; screen readers hear "(coming soon)". */
+function SoonMark() {
+  return (
+    <>
+      <span aria-hidden className="type-micro ml-1 font-normal">
+        Soon
+      </span>
+      <span className="sr-only">(coming soon)</span>
+    </>
   );
 }

@@ -474,10 +474,24 @@
 - **First staging test (Ikram, 24 Nov):** an account saved, archived and listed correctly. His form notes are fixed: Add custom type from the Type field, required fields marked, example placeholders, whole-day minimum trading days, no unit switch on Add account (a new account's amounts always show), account names look clickable, drawdown rule last and full width, and a tooltip on Backtest.
 - **2B approved by Ikram (24 Nov)** after the second staging test on the PR #18 preview.
 
+## Decided on 24 Nov (2C)
+- **Q93:** with accounts in different currencies selected, the money view is off and says why. R and pips still work, and money is never added across currencies.
+- **Q94 and Q96:** before any trade, the challenge widget measures from the **base balance**: target, floors and 0 of N trading days. Equity-based floors show "Needs live equity".
+- **Q95:** fees, resets and payouts: a total for each, plus "Net from the firm" = payouts − fees − resets. They don't change balances or limits (Q81 stays open).
+- **Q97:** the challenge card says when the firm's trading day began, with its reset time and zone.
+
+## Done on 24 Nov (2C, branch `phase-2c-accounts-selector`)
+- **Account selector** on the real Dashboard (all active accounts, one or several, archived behind "Show archived"), stored in an httpOnly cookie and re-checked against the user's own accounts.
+- **Challenge widget** (`/lab/challenge`, `/lab/challenge/states`) and **Fees and payouts** on the account page. The unit switch shows the account's currency.
+- **Real Dashboard = the Gate D empty Dashboard** (Ikram, 24 Nov): same header, Start my day banner, "—" KPI row and No trades card, with the challenge cards under the KPIs. Filters, date range, Start my day, Import and Add trade show in place but disabled ("Soon") until trades exist.
+- **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
+- **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
+
 ## Next actions, in order
-1. **Migrations 0004–0010 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
-2. **Phase 2C:** selector, currency, prop transactions and challenge widget.
-3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
+2. **Merge PRs #17, #18 and #19** into `main` in order, right after the prod migrations, on Ikram's go-ahead.
+3. **Loading (to decide):** frame first, shaped skeletons, per-route loading states, fewer round trips; optimistic saves and a delayed loader are optional.
+4. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
