@@ -514,6 +514,7 @@
   - core `taxonomyProblems`, plus duplicate rule titles in `strategyProblems`.
 - **Screen knock-on:** Settings → Tags now shows the Model category's scope as "SLQ, Traditional SMC, SMC 2.0" in place of "All" (Q29).
 - **Not yet:** the Q18 verdict display on the Trade page and in the trade log (3B). The lab still shows "Automatic fail" in place of the verdict.
+- **3A approved by Ikram (24 Nov)** on PR #22. Next: migration 0012 on prod (separate go-ahead, before 3B reaches `main`), then 3B (real Models pages).
 
 ## Next actions, in order
 1. **Migrations 0004–0011 on prod**, only on Ikram's separate go-ahead. **They must reach prod before 2B reaches `main`**, because the real home page reads the accounts tables.
