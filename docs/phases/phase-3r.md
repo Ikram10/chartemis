@@ -46,7 +46,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 |---|---|---|---|
 | 3R-0a | `phase-3r-decisions` (current) | Commit this spec and the docs already edited. Fix B1 (`MODEL_TAB_LABEL` moves out of the `"use client"` `components/models/model-detail.tsx` into a plain module) and B2 (`metadata` on the 3 `settings/accounts` pages). Update master-plan §4–§5 and the 6 subagent definitions (see Risks). | Ikram reviews the PR |
 | 3R-0b | `phase-3r-0-titles` | Lab variant with Inter page titles in both themes. *(The mobile layout fix moved to a later phase: desktop first, Ikram 25 Nov.)* | Inter titles yes or no |
-| 3R-i-a | `phase-3r-i-core` | Core only, additive: `models/` (types, `gradeScore`, `verdictOf`, `isAPlus`, `mistakeTagsFor`, `modelProblems`, `applyOps` / `invertOp`), `templates/` (the 3 models + Discretion + tags, every rule with `src`), the tag library and the `GradeSnapshot` type. Old `strategy/*` stays until i-c. | — |
+| 3R-i-a | `phase-3r-i-core` | Core only, additive: `models/` (types, `gradeScore`, `verdictOf`, `isAPlusGrade`, `missedRuleTags`, `resultProblems`, `modelProblems`, `applyOp` / `invertOp`, `checkTags`, `snapshotOf`), `templates/` (the 3 models and the tag library, every rule with `src`) and the `GradeSnapshot` type. Old `strategy/*` stays until i-c. | — |
 | 3R-i-b | `phase-3r-i-lab` | Lab on an in-memory store: `/lab/models` (list, New model ▾, drag reorder, archived), `/lab/models/slq/rules` (inline editor: editing, saving, conflict, Undo), `/lab/models/new`, `/lab/settings/tags`. | **Template wording**, editor, tag library |
 | 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` + `lib/tags` rewrite, real pages, Restore my setup, deletions, e2e. | Ikram's staging test, then prod |
 | 3R-ii-a | `phase-3r-ii-settings` | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens |
@@ -148,6 +148,33 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Save as blueprint and Promote on the account page;
   - the account page opens on its status;
   - core `buffers()` gives daily and max loss left in $ and in R.
+
+### Done in 3R-i-a (25 Nov)
+- Core `models/` and `templates/` as above, with tests:
+  - each template rule is checked against its own audit_rubric §1 cell;
+  - the fixture month grades identically (stars, rule breaks, A+, Discipline 91), using the real failed-star reasons;
+  - a guard keeps app code and core's rule modules away from the templates.
+- Decided in code:
+  - a Hard rule can't be marked "na" (an automatic fail applies whatever the stars);
+  - a model with nothing to grade is "open";
+  - a rule's Mistakes tag must apply to its model;
+  - `discretion` has its own tag category so it can sit beside a setup tag.
+- **Not yet:** the discretion risk cap (0.5%) is not checked in grading. It comes with per-user risk settings (3R-ii-a) and the grading panel (3R-iii).
+
+### For Ikram at the 3R-i-b checkpoint (choices the docs don't decide)
+1. **`discretion` tag placement:** its own "Discretion" category (built), or back in Setups (then Setups can't be pick-one beside a model's setup tag). And is a tag still wanted now that discretion is a trade flag?
+2. **"SLQ trend" and "SLQ context":** new category names for `pro trend` / `counter trend` (pick one, required) and `pd swept` (optional). playbook §8 keeps them in Setups as "context tags".
+3. **Pick-one on Trend, Premium/Discount, Point of Interest and News:** not set today, so `premium` and `discount` can both be tagged. Make them pick-one?
+4. **Conditional rules:** "V2: M5 manipulation…", "London: profit plan…", "NY: fixed 2R." and "M1 BOS only after a CHoCH…" apply only to some trades and are marked "na" by hand. Add a detail such as "Variation 2 only"?
+5. **Pass mark as a fraction (0.8):** with a section all "na", 3 of 4 is a rule break and 4 of 4 is A+. Keep, or keep a fixed "4 of 5"?
+6. **Mistakes tags on Check rules:** link `limit-order` → `market chased`, `no-early-exit` → `pre-target exit`, `no-be-before-target` → `premature breakeven`, `unobstructed-2r` / `five-r` → `counter htf fade`? Today only the three hard rules add a tag.
+7. **Reworded rules:**
+   - "Not a dual sweep of the reference range." (from "Dual sweep = fail.")
+   - "Trigger matches the logged model."
+   - the three A+ notes with their profile anchors.
+   Also: add the playbook exceptions as details (SLQ: the Option 2 runner may go to BE after the 4R partial, playbook §5; SMC: trail only after the 5R partial, playbook §6)?
+8. **Check rules in an ungraded group** (when the model has graded sections) don't count toward the score but keep the verdict "open" until ticked. Keep, or warn in the editor?
+9. **"≤ 1% risk."** is fixed template text, while risk % becomes a setting in 3R-ii-a. Keep it, or point the rule at the setting?
 
 ### Carried into 3R-i-b (from the 3R-0b ui-review)
 - The Models detail header repeats "Models" and the model name within about 100px (h1, crumb row, card title), now that both titles are Inter. Rebuild it with the new Models pages: put "Models ›" in the PageHeader breadcrumb, or make the h1 the model's name.
