@@ -161,6 +161,36 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - `discretion` has its own tag category so it can sit beside a setup tag.
 - **Not yet:** the discretion risk cap (0.5%) is not checked in grading. It comes with per-user risk settings (3R-ii-a) and the grading panel (3R-iii).
 
+### Done in 3R-i-b (25 Nov, branch `phase-3r-i-lab`, lab only)
+- **Routes** (`/lab/next/*`; the approved `/lab/strategies` and `/lab/settings/tags` stay until 3R-i-c):
+  - `/models` (headline cards, your models with drag reorder, New model ▾: blank, template, duplicate; archive with Undo);
+  - `/models/empty` (first visit: template gallery, one primary action);
+  - `/models/new`;
+  - `/models/[slug]` with Overview, Rules, Trades, Missed and Notes;
+  - `/models/slq/rules/failed` and `/conflict` (save states);
+  - `/settings/tags` (one tag library: search with count, pick one, required, scope "Same as category", archive warning naming linked rules);
+  - `/decisions` (the eleven choices below, each linked to where it shows).
+- **Rules editor:**
+  - compact rows that read as a list and edit in place;
+  - Escape cancels, Enter adds the next rule (empty; left empty, it disappears);
+  - kind chip (Hard rule neutral with a lock; crimson stays for real rule breaks);
+  - applies-to and Mistakes tag shown only when not the default, changed from the row menu;
+  - Kept and Cost of missing per rule (sample, fixture month);
+  - one sticky bar with the save status, pass mark and a named Undo;
+  - focus moves to the next rule after an archive;
+  - drag and Alt+arrow reorder with plain-language announcements.
+- **Data** (`apps/web/src/lab/next-models-data.ts`): each fixture trade is graded once against its template and keeps a `GradeSnapshot`; every figure reads the snapshots by rule id, so editing a model never changes a past grade and an archived rule keeps its figures (tested). Section pass rates are passed ÷ decided.
+- **Store** (`next-models-store.ts`): core `applyOp` / `invertOp`, named Undo, discard of an empty new rule, template copies widen their tag scopes.
+- **Reviews:** ui-reviewer (density, sticky bar, neutral hard rule, figure columns, menus), ux-reviewer (Escape, empty new rules, focus and named Undo, pass mark, switch names, drag announcements) and rules-auditor (snapshots, section denominator, rounding and wording of the rule cost) findings fixed.
+- **Not done (minor, from the reviews):**
+  - the tag library has no Undo or save status yet;
+  - a rule can't be dragged to another group (use the row menu);
+  - a new model doesn't focus its name;
+  - the lab sidebar's Models link still opens `/lab/strategies`;
+  - Discipline for a model with no graded section shows "—" (choice 10 below);
+  - an intermittent colour-contrast failure in the existing Dashboard axe test under full parallel e2e (not reproduced alone).
+- **Also:** the `ux-reviewer` subagent didn't load in this session (its file exists in `.claude/agents/`). The review ran by following its definition.
+
 ### For Ikram at the 3R-i-b checkpoint (choices the docs don't decide)
 1. **`discretion` tag placement:** its own "Discretion" category (built), or back in Setups (then Setups can't be pick-one beside a model's setup tag). And is a tag still wanted now that discretion is a trade flag?
 2. **"SLQ trend" and "SLQ context":** new category names for `pro trend` / `counter trend` (pick one, required) and `pd swept` (optional). playbook §8 keeps them in Setups as "context tags".
@@ -175,6 +205,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
    Also: add the playbook exceptions as details (SLQ: the Option 2 runner may go to BE after the 4R partial, playbook §5; SMC: trail only after the 5R partial, playbook §6)?
 8. **Check rules in an ungraded group** (when the model has graded sections) don't count toward the score but keep the verdict "open" until ticked. Keep, or warn in the editor?
 9. **"≤ 1% risk."** is fixed template text, while risk % becomes a setting in 3R-ii-a. Keep it, or point the rule at the setting?
+10. **Discipline for a model with no graded sections:** show "—" with a note (built), or rules met ÷ applicable?
+11. **Rule cost** (feature-parity "Rule cost"): approve the formula (missed average − kept average, × misses) and the wording "Outperformed when missed".
 
 ### Carried into 3R-i-b (from the 3R-0b ui-review)
 - The Models detail header repeats "Models" and the model name within about 100px (h1, crumb row, card title), now that both titles are Inter. Rebuild it with the new Models pages: put "Models ›" in the PageHeader breadcrumb, or make the h1 the model's name.

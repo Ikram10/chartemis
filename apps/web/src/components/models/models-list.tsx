@@ -22,7 +22,7 @@ const HEADLINES = [
 ] as const;
 
 /** Four headline cards over the three models (`e3695629`), each with its trade count; ties are named. */
-function Headlines() {
+export function Headlines() {
   const rows = modelHeadline();
   const ties = modelHeadlineTies();
   if (!rows || !ties) return null;

@@ -532,4 +532,59 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Loading",
     description: "Loader and Dashboard skeletons.",
   },
+  {
+    path: "/lab/next/models" as Route,
+    title: "3R · Models",
+    description: "Your models: drag to reorder, New model (blank, template, duplicate), archive and restore. Figures from the fixture month.",
+  },
+  {
+    path: "/lab/next/models/empty" as Route,
+    title: "3R · Models, first visit",
+    description: "A new user with no models: the template gallery and Start blank.",
+  },
+  {
+    path: "/lab/next/models/new" as Route,
+    title: "3R · New model",
+    description: "Start from a template (with a rule preview), blank, or a copy of one of your models.",
+  },
+  {
+    path: "/lab/next/models/slq" as Route,
+    title: "3R · SLQ overview",
+    description: "Model header (name as the title), figures, section pass rates.",
+  },
+  {
+    path: "/lab/next/models/slq/rules" as Route,
+    title: "3R · SLQ rules editor",
+    description: "Inline editing with autosave and Undo; graded sections, Check / Hard rule / Info, applies to, Mistakes tags, per-rule figures.",
+  },
+  {
+    path: "/lab/next/models/smc/rules" as Route,
+    title: "3R · Traditional SMC rules editor",
+    description: "No dual sweep rule, and its Mistakes tag isn't offered.",
+  },
+  {
+    path: "/lab/next/models/slq/rules/failed" as Route,
+    title: "3R · Rules, save failed",
+    description: "Autosave couldn't save: Retry.",
+  },
+  {
+    path: "/lab/next/models/slq/rules/conflict" as Route,
+    title: "3R · Rules, changed in another tab",
+    description: "Autosave conflict: reload the model.",
+  },
+  {
+    path: "/lab/next/models/slq/trades" as Route,
+    title: "3R · SLQ graded trades",
+    description: "The fixture month graded with the current rules: score and verdict per trade.",
+  },
+  {
+    path: "/lab/next/settings/tags" as Route,
+    title: "3R · Tag library",
+    description: "One library: pick one, required and model scope per category; archiving a linked Mistakes tag warns.",
+  },
+  {
+    path: "/lab/next/decisions" as Route,
+    title: "3R · Your eleven choices",
+    description: "The choices the docs don't decide, each with where to see it.",
+  },
 ];
