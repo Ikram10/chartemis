@@ -179,12 +179,47 @@
   font-weight: 600;
   letter-spacing: 0.08em;
 }
+/*
+ * Page titles read the --title-* variables. They are Cinzel 28/34 today. The Q-E trial
+ * (Phase 3R-0b, lab only) sets data-title-font on an element to show the titles under it in
+ * Inter 28/34 ("inter") or Inter 24/30 ("inter-24"), so the voices can be compared before
+ * Ikram decides. Slogans, the wordmark, streaks and milestones stay Cinzel either way.
+ */
+:root,
+[data-title-font="cinzel"] {
+  --font-title: var(--font-display);
+  --title-size: 28px;
+  --title-leading: 34px;
+  --title-tracking: 0.03em;
+  --trade-title-tracking: 0.03em;
+}
+[data-title-font="inter"],
+[data-title-font="inter-24"] {
+  --font-title: var(--font-sans);
+  --title-size: 28px;
+  --title-leading: 34px;
+  --title-tracking: -0.01em;
+  /* The trade title is capitals ("EURUSD"); negative tracking cramps them. */
+  --trade-title-tracking: 0.01em;
+}
+[data-title-font="inter-24"] {
+  --title-size: 24px;
+  --title-leading: 30px;
+}
 @utility type-page-title {
-  font-family: var(--font-display);
-  font-size: 28px;
-  line-height: 34px;
+  font-family: var(--font-title);
+  font-size: var(--title-size);
+  line-height: var(--title-leading);
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--title-tracking);
+}
+/* The trade page's title (the symbol): section-title size in the page-title voice. */
+@utility type-trade-title {
+  font-family: var(--font-title);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: var(--trade-title-tracking);
 }
 @utility type-section-title {
   font-family: var(--font-display);

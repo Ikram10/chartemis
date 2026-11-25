@@ -706,6 +706,14 @@
   - model tab titles read "SLQ · undefined · Models" (`MODEL_TAB_LABEL` is read on the server from a `"use client"` module);
   - the Settings → Accounts pages have no page title.
 
+## Done on 25 Nov (3R-0a and 3R-0b)
+- **3R-0a** (PR #26, on top of #25): the review, the approved 3R spec, the docs and six subagents updated; B1 (model tab titles) and B2 (Settings titles) fixed.
+- **3R-0b** (branch `phase-3r-0-titles`): the Q-E title-font trial, lab only.
+  - `/lab/titles` compares Cinzel 28, Inter 28 and Inter 24 on the top bar, the Dashboard header and KPI row, real titles and the trade title.
+  - A switch on `/lab` applies the choice to every lab screen in that browser; the real app keeps Cinzel.
+  - Inter-title captures of Dashboard, Models SLQ Rules, Settings → Accounts and the 19 Nov trade are in `design/screens/*__inter__*` and `*__inter-24__*`.
+  - ui-reviewer recommends **Inter 600 24/30**: at 28 the title competes with the KPI row. **Ikram to decide.** Adopting it means changing `type-page-title`, design-direction §5.2 and tokens.json, and removing the trial.
+
 ## Next actions, in order
 1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). It stays as built; 3R replaces it.
 2. **Phase 3R** (`docs/phases/phase-3r.md`, approved 25 Nov): finish 3R-0a on `phase-3r-decisions` (PR), then 0b → i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.

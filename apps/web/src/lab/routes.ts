@@ -8,6 +8,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Tokens, type, primitives and components in both themes.",
   },
   {
+    path: "/lab/titles",
+    title: "Title font trial",
+    description: "Q-E: page titles in Cinzel against Inter, on real titles and the Dashboard header. The switch applies Inter titles to every lab screen.",
+  },
+  {
     path: "/lab/dashboard",
     title: "Dashboard",
     description: "App shell and the Dashboard with the fixture month; the view-mode switch drives every amount.",

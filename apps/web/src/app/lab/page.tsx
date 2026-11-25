@@ -2,13 +2,17 @@ import Link from "next/link";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LAB_ROUTES } from "@/lab/routes";
+import { TitleFontSwitch } from "./title-font";
 
 export default function LabIndexPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
       <header className="flex items-center justify-between">
         <Logo />
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <TitleFontSwitch />
+          <ThemeToggle />
+        </div>
       </header>
       <div className="flex flex-col gap-2">
         <h1 className="type-page-title">Design lab</h1>
