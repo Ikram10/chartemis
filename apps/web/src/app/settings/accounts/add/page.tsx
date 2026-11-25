@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountFormView } from "@/components/settings/accounts";
 import { SettingsFrame } from "@/components/settings/settings-frame";
@@ -6,6 +7,8 @@ import { addAccountType, saveAccount } from "@/lib/accounts/actions";
 import { loadAccountTypes } from "@/lib/accounts/data";
 import { emptyAccount } from "@/lib/accounts/model";
 import { loadForUser } from "@/lib/auth/user";
+
+export const metadata: Metadata = { title: "Add account · Settings" };
 
 export default function AddAccountPage() {
   return (

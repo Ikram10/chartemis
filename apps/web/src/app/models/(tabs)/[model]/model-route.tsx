@@ -2,11 +2,12 @@ import { MODEL_LABELS } from "@chartemis/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { MODEL_TAB_LABEL, ModelTabBody, type ModelTab } from "@/components/models/model-detail";
+import { ModelTabBody } from "@/components/models/model-detail";
 import { ModelTabSkeleton } from "@/components/models/skeletons";
 import { loadDraftMarker, loadModelsFor } from "@/lib/models/data";
 import { appModelView } from "@/lib/models/mapping";
 import { isModelSlug, isModelTab, modelOfSlug, type ModelSlug } from "@/lib/models/slugs";
+import { MODEL_TAB_LABEL, type ModelTab } from "@/lib/models/tabs";
 
 /** "SLQ · Rules · Models", so each tab has its own title and the route change is announced. */
 export function modelTitle(model: string, tab?: string): Metadata {

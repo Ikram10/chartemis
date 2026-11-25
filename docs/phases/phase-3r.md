@@ -1,0 +1,192 @@
+# Phase 3R — Models and accounts rebuild
+
+Approved by Ikram on 25 Nov 2026, with two notes (Restore my setup; archiving a linked Mistakes tag warns). Discretion corrected the same day: it is a flag on a trade, not a model. Replaces the versioned Phase 3 layer (`phase-3.md`, kept as history) before Phase 4.
+
+## Context
+On 25 Nov 2026 Ikram changed Chartemis's direction. It is now a commercial product, and the app is the source of truth. The full analysis is in `docs/research/ux-review.md`, and the decisions are recorded in the handoff ("Decided on 25 Nov") and in CLAUDE.md.
+
+Phase 3 is not a fit for that direction:
+- It built three fixed, versioned models, with draft → publish → diff → copy to docs.
+- It added a separately versioned taxonomy with Q110 locks.
+- Accounts start with every rule off.
+- The personal risk, news and session rules are constants in core.
+
+Phase 4 (trades and grading) must not be built on top of this. 3R replaces the model and tag layer, makes the rule settings per-user, adds account blueprints, and designs fast grading as a lab screen before Phase 4 builds it.
+
+Prod has one user (Ikram), seeded models and **no trades**, so the swap costs one migration.
+
+**Exit:**
+- Unlimited models, edited inline with Undo; templates for SLQ, Traditional SMC and SMC 2.0.
+- One tag library.
+- Per-user risk, session, news and instrument settings.
+- Accounts added from blueprints in 3 steps, with buffers in $ and R.
+- An approved grading-panel lab.
+- Desktop first: mobile is out of scope for 3R (Ikram, 25 Nov 2026) and comes in a later phase.
+- The fixture month's figures are unchanged.
+
+## Decisions (Ikram, 25 Nov 2026)
+| # | Decision |
+|---|---|
+| Direction | Commercial; the app is the source of truth; the trading docs are the template source only (Q-F). Unlimited models (create, rename, reorder, archive; delete only if unused). |
+| Rules | A model has rule groups. Each rule is one line plus an optional detail, with a kind (**Check · Hard rule · Info**), an applies-to (always / winner / loser / breakeven), and an optional Mistakes tag added on a miss. |
+| Q-B | A group can be a **graded section**: it passes only if all its applicable rules are met. Score = sections passed ÷ graded sections (shown as stars when there are 5), otherwise rules met ÷ applicable rules. Info never counts. |
+| Rule break | **"Rule break" = any hard rule missed, or a score below the model's optional pass mark.** Ikram's templates use pass mark 4 of 5 (audit_rubric: 3/5 or below = rule break), so the 3 Nov fixture stays a rule break. |
+| Auto-fails | In the templates, the three automatic fails are **hard rules inside their sections**: No DXY confirmation and dual sweep in II, wrong trigger in III. |
+| Q101 | **Discretionary is a flag on a trade, not a model** (Ikram, 25 Nov; replaces the built-in Discretion model). A discretionary trade deliberately breaks part of a model's rules (for example entering early without confirmation), or is an idea outside the playbook. It names the model it partly follows when there is one, or none. With a model it is graded against that model's rules, and its verdict reads **"Discretionary"** in place of "Rule break". The discretion risk cap (settings; Ikram's is 0.5%) is checked on every discretionary trade. Model stats show the rule-following trades by default, with a toggle to include the discretionary ones and a comparison. playbook §8, audit_rubric §4 (v3.6) and risk_management §1 are updated. |
+| History | Edits are live, with autosave and Undo; no draft, publish, diff or versions. Phase 4 stores a per-trade snapshot. Rule ids are stable, so a reworded or archived rule keeps its history (Q-D). |
+| Tags | One library. No versions, no Q110 locks. Categories have `pick_one` and `required`; tags and categories can be scoped to models. Execution Window, Session and Model stop being tag categories (they are derived or are the model). |
+| Templates | Copied when you create a model; later doc changes never reach existing models. |
+| Q-C | Risk, news, sessions, execution windows, time zone and instruments are per-user settings. |
+| New users | They pick a market template (for example "London/NY FX"); risk rules start off until set. Ikram's account gets a one-click **Restore my setup** (3 models, tags, risk and session settings) after the migration. |
+| Q-A | Account blueprints prefill **typical** values per category, labelled "Typical values — check your firm's terms". Users can save any account as a blueprint. No named firm presets yet. |
+| Q-E | Inter page titles are tried on the lab first. |
+
+## Sub-phases (one PR each, stacked)
+| PR | Branch | Scope | Checkpoint |
+|---|---|---|---|
+| 3R-0a | `phase-3r-decisions` (current) | Commit this spec and the docs already edited. Fix B1 (`MODEL_TAB_LABEL` moves out of the `"use client"` `components/models/model-detail.tsx` into a plain module) and B2 (`metadata` on the 3 `settings/accounts` pages). Update master-plan §4–§5 and the 6 subagent definitions (see Risks). | Ikram reviews the PR |
+| 3R-0b | `phase-3r-0-titles` | Lab variant with Inter page titles in both themes. *(The mobile layout fix moved to a later phase: desktop first, Ikram 25 Nov.)* | Inter titles yes or no |
+| 3R-i-a | `phase-3r-i-core` | Core only, additive: `models/` (types, `gradeScore`, `verdictOf`, `isAPlus`, `mistakeTagsFor`, `modelProblems`, `applyOps` / `invertOp`), `templates/` (the 3 models + Discretion + tags, every rule with `src`), the tag library and the `GradeSnapshot` type. Old `strategy/*` stays until i-c. | — |
+| 3R-i-b | `phase-3r-i-lab` | Lab on an in-memory store: `/lab/models` (list, New model ▾, drag reorder, archived), `/lab/models/slq/rules` (inline editor: editing, saving, conflict, Undo), `/lab/models/new`, `/lab/settings/tags`. | **Template wording**, editor, tag library |
+| 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` + `lib/tags` rewrite, real pages, Restore my setup, deletions, e2e. | Ikram's staging test, then prod |
+| 3R-ii-a | `phase-3r-ii-settings` | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens |
+| 3R-ii-b | `phase-3r-ii-accounts` | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017). | Flow and preview |
+| 3R-iii | `phase-3r-iii-grading-lab` | Lab only: grading queue and panel on fixtures, keyboard flow (1–9, A, M, E, Enter), live score and verdict, a snapshot preview. | Grading panel |
+| 3R-iv | `phase-3r-iv-shell` | Hide "Soon" items, move explanations into tooltips, onboarding skeleton (market → account → risk → model → first trade), Getting started card, Today card. Ikram decides "Today" and Prepare → Grade → Close here. | Today and onboarding |
+
+Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start after i-a (better after ii-a's core). 3R-iv comes last.
+
+## Schema
+**0015 `models_rebuild.sql`**
+- **Pre-flight on prod (read-only):** count versions above 1, drafts, and non-seeded rules and tags. If there are any, export them as JSON for Ikram first.
+- **Retire 0012–0014:** drop their functions and triggers, then `drop table … cascade` on the 9 tables.
+- **Tables:**
+  - `models`: `name` 1–60, unique among active; a `slug` kept across renames; `description`, `icon`, `colour` (token list), `sort`, `min_r`, `pass_mark` (nullable), `template_key`, `archived_at`, `rev`.
+  - `rule_groups`: `model_id`, `title`, `graded`, `sort`, `archived_at`, `rev`.
+  - `rules`: `group_id`, `text` (1–200, no newline), `detail`, `kind` check/hard/info, `applies_to`, `mistake_tag_id` (none on info; must be in the user's Mistakes category; `on delete restrict`), `sort`, `archived_at`, `rev`.
+  - `tag_categories`: `label`, `description`, `kind` mistakes/setups/custom (one mistakes per user), `pick_one`, `required`, `template_key`, `sort`, `archived_at`.
+  - `tags`: `value` unique among active in a category; `description`, `aliases`, `template_key`, `sort`, `archived_at`.
+  - Scope join tables `tag_category_models` and `tag_models`. No rows = all models.
+  - Every table has `user_id`, RLS, composite `(id, user_id)` foreign keys, and no direct writes.
+- **Invoker RPCs:**
+  - `apply_model_ops(model, ops jsonb)` applies a batch in one transaction:
+    - ops: model/group/rule create, update, move, archive, restore;
+    - each update carries `expected_rev`, and a mismatch raises 40001;
+    - creates use client uuids and are idempotent;
+    - a move renumbers sibling `sort` values.
+  - `create_model_from_template(id, payload)` is idempotent and upserts the template's tags by `template_key`.
+  - `duplicate_model`, `delete_model` (refused if referenced), `apply_tag_ops`, `ensure_user_defaults()` (the Q14 pattern: empty Mistakes and Setups tag categories).
+  - Seeding is otherwise opt-in, apart from Restore my setup.
+
+**0016 `trading_settings.sql`**
+- `trading_settings`, one row per user:
+  - typed nullable risk columns (null = off): risk %, discretion %, daily stop %, max trades per day, max open risk %, drawdown trigger, reduced risk and restore fraction;
+  - `time_zone` and `session_anchor_zone`, checked against `pg_timezone_names`;
+  - `sessions`, `execution_windows` and `news` as jsonb lists with stable item ids and shape checks (a SQL `settings_problem()` mirroring core);
+  - `template_key`, `rev`.
+- `instruments` (symbol, label, asset_class, pip_size, pip_value rule, sort, archived_at) is a table because Phase 4 trades get a foreign key to it.
+- RPCs `save_trading_settings(jsonb, expected_rev)` and `apply_instrument_ops`.
+
+**0017 `account_blueprints.sql`**
+- `account_types.category` (prop_challenge / prop_funded / personal / demo / backtest / custom, backfilled by name).
+- `accounts.promoted_from_id`; `stage` stays in the database but leaves the form.
+- `account_blueprints` (name, category, firm, currency, size, rules jsonb shaped like `account_rules`, from_account_id).
+- The system blueprints are core constants, not rows.
+- `promote_account()` creates the next account and archives the old one, atomically. Money maths still runs only through `save_account` and `account_rules`.
+
+**Phase 4 snapshot (core type only):** `GradeSnapshot { schema: 1, gradedAt, outcome, discretionary, model {id, name, passMark}, groups [{id, title, graded, rules [{id, text, kind, appliesTo, mistakeTag, result met/missed/na, reason?}]}], score {basis, passed, total}, verdict (ok / rule-break / discretionary), riskCapPct }`. Phase 4 adds `trades.discretionary` (bool) and `trade_reviews.snapshot` and `trade_rule_results(rule_id, result)`.
+
+## Core (`packages/core`)
+- **Ids become strings:**
+  - remove the `ModelId` and `Pair` unions;
+  - move `RUBRIC_CRITERIA`, `AUTOMATIC_FAILS`, `DXY_DIRECTION_CHECK` and `A_PLUS_*` into `templates/` (DXY and A+ become Info rules);
+  - `RULES` becomes `TRADING_TEMPLATE_IKRAM`, keeping each `src`.
+- **Template wording:** splitting each star cell into one-line rules must not invent anything. Every rule carries `src`, a test checks that each rule's text is a clause of its audit_rubric cell, and Ikram approves the wording at the i-b checkpoint.
+- **Settings as parameters (ii-a):**
+  - `sessionAt`, `executionWindowAt`, `deriveWindow` and `deriveSession`, `newsRestriction`, `riskCapPct`, `drawdownRiskState` and `maxLossPerDay` all take the user's settings (no defaults);
+  - new `pipsBetween(a, b, instrument)` replaces the web's hard-coded `PIP = 0.0001`;
+  - the DST-mismatch logic comes from the display and anchor zones.
+- **Reuse:**
+  - keep the pure `accounts/limits.ts`, `drawdown.ts`, `progress/progress.ts`, `trade/r.ts`, `stop.ts` and `excursion.ts`;
+  - `reviewVerdict` and `mistakeTagsFor` are replaced by `verdictOf` and `mistakeTagsFor(rules, results)`.
+- **Delete in i-c:**
+  - `strategy/diff.ts`, `versions.ts` and `seed.ts`;
+  - `strategyProblems`, `taxonomyProblems`, `LOCKED_CATEGORIES` and `verdictForStars`;
+  - the `*_VERSION` constants.
+- **Guard test:** app code outside `lab/` and the template path may not import `templates/`.
+- **Fixtures:**
+  - a lab adapter `fixtureGrade(trade)` maps `failedStars` and `autoFail` onto the template rules, with deterministic ids;
+  - `disciplineScore` (in `lab/trades-data.ts`) becomes the mean of graded-section pass rates, which gives the same number with 5 sections;
+  - a test asserts that every fixtures.md figure, star and rule-break flag is unchanged.
+
+## Web (`apps/web`)
+- **Delete (i-c):**
+  - `components/models/{model-editor, publish-dialog, version-diff, version-detail, published-notice, app-model-editor, models-edit-page}`;
+  - `components/settings/{taxonomy-editor, taxonomy-versions, app-taxonomy-editor}`;
+  - the routes `models/(focus)/*`, `settings/tags/{edit, versions}` and their lab copies;
+  - `lib/taxonomy/*`, `lib/models/draft-input.ts`, the fixed `MODEL_SLUGS`;
+  - `lab/{model-editing-data, taxonomy-editing-data}.ts`;
+  - the Versions and Taxonomy tabs.
+- **Build (i-c):**
+  - `/models`: list, CRUD, drag reorder, archive and restore;
+  - `/models/new`: Blank / Duplicate / From template;
+  - `/models/[slug]/rules`: the inline editor;
+  - `/settings/tags`: the library;
+  - `lib/models/{data, actions, ops}.ts`; the Restore my setup action.
+- **Autosave:**
+  - the client applies core `applyOps` locally and queues the ops;
+  - text is debounced at 600 ms; toggles, moves and archives send at once; the queue flushes on Enter, blur and pagehide;
+  - one server action, `applyModelOps`, follows the `lib/models/actions.ts` pattern (unknown args → `requireUser` → parse → RPC → `refused()` → `revalidatePath`);
+  - the status reads "Saving… / Saved / Couldn't save · Retry"; on 40001 the row reloads with a note;
+  - Undo is a client stack of inverse ops (Ctrl+Z and a toast).
+- **ii-a:**
+  - `/settings/{risk, sessions, news, instruments}`, each with "Start from a template";
+  - the read-only "Your rules (all accounts)" card (`PERSONAL_RULES` in `lib/accounts/model.ts`) goes;
+  - the trade pane and import use `pipsBetween`.
+- **ii-b:**
+  - Add account in 3 steps (blueprint → size and basics → rules as sentences), with the live preview built from `components/accounts/challenge-card.tsx` and `lib/accounts/challenge.ts`;
+  - Save as blueprint and Promote on the account page;
+  - the account page opens on its status;
+  - core `buffers()` gives daily and max loss left in $ and in R.
+
+### Notes from Ikram (25 Nov, for 3R-i-c)
+- **Restore my setup** seeds SLQ, Traditional SMC and SMC 2.0, his tags (incl. `discretion`), and his risk and session settings, with the 0.5% discretion risk cap (risk_management §1). *(The first note said "his Discretion model rules"; corrected 25 Nov: discretion is a trade flag.)*
+- **Archiving a Mistakes tag** in `/settings/tags` warns when an active model rule links to it, names those rules, and asks before archiving.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| The prod swap drops seeded rows | Pre-flight export. Staging first, with `models_rls.sql`, `accounts_rls.sql`, allowlist checks and db-security-auditor. Prod only on Ikram's go-ahead, then merge straight away; only /models and /settings/tags break in between, for one user. |
+| Templates invent rules | `src` on every rule, the clause test, Ikram approves at i-b. |
+| Ikram's values reach new users | No default parameters; the guard test; opt-in seeding. |
+| e2e churn and changes to approved screens | Delete `lab-models.spec.ts`; rewrite `lab-app-models` and `lab-settings`; add autosave, Undo and conflict tests. Re-capture the changed screens and re-approve them. |
+| Subagents enforce the old rules | Update in 3R-0a: `rules-auditor` (docs = templates only; graded sections, hard rules, snapshots), `docs-sync-auditor` (new precedence, no `*_VERSION` checks), `db-security-auditor` (rev concurrency, invoker RPCs, scope foreign keys), `ux-reviewer` and `ui-reviewer` (autosave and Undo; desktop only until the mobile phase), `server-code-reviewer` (no template imports, op parsing). CLAUDE.md commands: `models_rls.sql` and `settings_rls.sql` replace `strategies_rls.sql`. |
+
+## Verification
+1. **Vitest:**
+   - `gradeScore` and `verdictOf` across every applies-to and the pass mark, and a discretionary trade gets "Discretionary", never "Rule break";
+   - Info excluded; a hard rule in a section;
+   - the `applyOps` / `invertOp` round-trip;
+   - the template clause test;
+   - fixture figures unchanged;
+   - sessions and news with Ikram's template give today's outputs, and a second zone works;
+   - buffers; the guard test.
+2. **SQL on staging** (each ends in `ALL_CHECKS_PASSED`):
+   - `models_rls.sql`: second-user isolation, stale rev refused, tag on an Info rule refused, template RPC idempotent;
+   - `settings_rls.sql`;
+   - `accounts_rls.sql` extended to cover blueprints and promote.
+3. **Each PR:** `pnpm typecheck`, `lint`, `test`, `build` and `e2e`, plus `pnpm screens`, then ui-reviewer → ux-reviewer, rules-auditor (core), db-security-auditor (migrations), server-code-reviewer (actions) and docs-sync-auditor (docs).
+4. **Ikram on the staging preview:**
+   - Restore my setup;
+   - create a model from a template;
+   - reword a rule, reload, Undo;
+   - archive and restore;
+   - add an account from a blueprint, promote it, check the buffers.
+
+## 3R-0a checklist (branch `phase-3r-decisions`)
+- [x] Write this spec to `docs/phases/phase-3r.md`.
+- [x] Update master-plan §4–§5 and the handoff Next actions.
+- [x] Fix B1 (`lib/models/tabs.ts`) and B2 (titles on the Accounts, Add account, account and Trading pages).
+- [x] Update the 6 agent files. The CLAUDE.md commands change in 3R-i-c, when `models_rls.sql` and `settings_rls.sql` exist.
+- [x] Run `pnpm typecheck`, `lint`, `test` (522 passed) and `build`, then docs-sync-auditor (findings fixed).
+- [ ] Ask Ikram before committing and opening the PR.

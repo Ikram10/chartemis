@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountTypes, ArchiveControl } from "@/components/settings/account-controls";
 import { ChipsCardSkeleton, TableCardSkeleton } from "@/components/accounts/skeletons";
@@ -6,6 +7,8 @@ import { SettingsFrame } from "@/components/settings/settings-frame";
 import { addAccountType, renameAccountType, setAccountStatus } from "@/lib/accounts/actions";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+
+export const metadata: Metadata = { title: "Accounts · Settings" };
 
 export default function AccountsPage() {
   return (

@@ -1,6 +1,6 @@
 # Chartemis — instructions for Claude Code
 
-Chartemis is Ikram's private trading journal and analytics app for intraday EUR/USD and USD/CAD trading (FTMO on cTrader, UK time). Personal V1 on product-ready, multi-user-capable foundations. Brand line: "Quantify the hunt."
+Chartemis is a trading journal and analytics app for rule-based intraday traders, starting with prop-firm FX, indices and commodities traders. It began as Ikram's journal (EUR/USD and USD/CAD, FTMO on cTrader, UK time), and his setup is now the first set of templates. On 25 Nov 2026 it became a commercial product, with the app as the source of truth (`docs/research/ux-review.md`). Brand line: "Quantify the hunt."
 
 ## Read first, every session
 - @docs/00-handoff.md — where the project stands and what to do next
@@ -8,14 +8,17 @@ Chartemis is Ikram's private trading journal and analytics app for intraday EUR/
 - @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
 - Current phase spec in `docs/phases/`
 
-Read on demand: `docs/research/feature-parity.md` (what to build, metric formulas), `docs/design/fixtures.md` (sample month), `docs/trading/*.md` (the trading rules).
+Read on demand: `docs/research/feature-parity.md` (what to build, metric formulas), `docs/design/fixtures.md` (sample month), `docs/trading/*.md` (Ikram's template source), `docs/research/ux-review.md` (the 25 Nov review behind Phase 3R).
 
 ## Non-negotiables
-1. **Never invent a trading rule.** Every rule, threshold, tag or rubric criterion comes from `docs/trading/playbook.md`, `audit_rubric.md` or `risk_management.md`. If something is missing or contradictory, stop and ask.
-2. **R is after commission and swap. Breakeven = ±0.1R.** Automatic fails are a separate flag, not a star. **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included; a No stop trade has no R and is left out, never counted as 0R.
-3. **Strategy versioning:** editing a strategy creates a new version; reviews keep the version they were graded on.
+1. **Never hard-code a user's trading rule.**
+   - Users own their models, rules, tags, risk rules, news rules, sessions and instruments in the app; the app is the source of truth.
+   - `docs/trading/playbook.md`, `audit_rubric.md` and `risk_management.md` are the source of Ikram's **templates** only (SLQ, Traditional SMC, SMC 2.0, his risk rules). App edits are never mirrored back into them (Q-F).
+   - When writing a template, never invent a rule that isn't in those docs. If something is missing or contradictory, stop and ask.
+2. **R is after commission and swap. Breakeven = ±0.1R.** A missed hard rule (automatic fail) makes the verdict "Rule break" whatever the score, as does a score below the model's pass mark; in Ikram's templates the three automatic fails are hard rules inside sections II and III. **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included; a No stop trade has no R and is left out, never counted as 0R.
+3. **Grades keep their rules:** editing a model is live. Every graded trade stores a snapshot of the rules it was graded on, so past grades never change. Rules keep a stable id, so a reworded or archived rule keeps its history (Q-D).
 4. **Every table has `user_id` with row-level security (`user_id = auth.uid()`).** The one exception is `allowlist` (keyed by email, read before a user exists).
-5. **Design:** follow `design-direction.md`. TradeZella layout, Chartemis visuals. Never ship TradeZella logos, icons, illustrations or copy. Gold only for action, active, focus, achievement. Tokens only, no raw hex in components.
+5. **Design:** follow `design-direction.md`. TradeZella is the layout benchmark, not a constraint; the standard is `/lab/dashboard`. Chartemis visuals. Never ship TradeZella logos, icons, illustrations or copy. Gold only for action, active, focus, achievement. Tokens only, no raw hex in components.
 6. **Plain labels** in the UI (no mythological feature names).
 
 ## Stack
@@ -32,7 +35,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/accounts_rls.sql` (account security checks; always rolls back and always ends in an error, and it passes only when the message is `ALL_CHECKS_PASSED`)
-- `pnpm exec supabase db query --remote --yes -f supabase/tests/strategies_rls.sql` (models and taxonomy: RLS, the published-version lock, seed, draft and publish; same rules: passes only on `ALL_CHECKS_PASSED`)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/strategies_rls.sql` (models and taxonomy: RLS, the published-version lock, seed, draft and publish; same rules: passes only on `ALL_CHECKS_PASSED`; replaced in 3R-i)
 - `pnpm screens` (builds, then captures every `/lab` route in both themes to `design/screens/`: full page plus one file per section; add new lab routes to `apps/web/src/lab/routes.ts`)
 - `/lab/*` is the design lab: fixture data, no database, open without sign-in on localhost and previews, not-found on production
 - `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.

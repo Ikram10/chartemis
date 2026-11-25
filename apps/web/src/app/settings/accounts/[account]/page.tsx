@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { TZ_UK, wallTime } from "@chartemis/core";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +10,8 @@ import { FormSkeleton } from "@/components/accounts/skeletons";
 import { addAccountType, addPropTransaction, deletePropTransaction, renameAccount, saveAccount, setAccountStatus, updatePropTransaction } from "@/lib/accounts/actions";
 import { loadAccount, loadAccountTypes, loadPropTransactions } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+
+export const metadata: Metadata = { title: "Account · Settings" };
 
 const DESCRIPTION = "Account details and the firm's rules.";
 

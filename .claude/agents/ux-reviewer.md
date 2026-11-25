@@ -11,14 +11,14 @@ Read first: `docs/design/design-direction.md` (§2 layout, §4 differences, §8 
 
 How to work:
 1. Drive the real app with Playwright through Bash (`pnpm build` first; `pnpm e2e` shows how the smoke tests start the app). Use `/lab/*` routes with the fixture month, and the real pages where they exist. Take screenshots into the scratchpad, not the repo.
-2. Walk each daily job as Ikram would, and count clicks, keystrokes and screens: Start my day, import trades, add a trade, review a trade against the star rubric, read the week's Discipline score, find a mistake pattern in Reports, change an account or view mode.
+2. Walk each daily job as Ikram would, and count clicks, keystrokes and screens: Start my day, import trades, add a trade, grade a trade against its model's rule groups (target under 30 seconds), create or edit a model and its rules inline (autosave, Undo), add an account from a blueprint, read the week's Discipline score, find a mistake pattern in Reports, change an account or view mode.
 3. Check every state: empty (a brand-new account), loading, error, partial data, under 10 trades (greyed), No stop and Data quality flags, privacy mode, each view mode (R, $, %, pips), dark and light.
 4. Check forms: where focus lands first and after a save or error, validation timing, error wording in plain words, what survives a mistake or a refresh, a confirm step before anything destructive or irreversible, and a clear primary action.
 5. Check keyboard use: tab order, visible focus, shortcuts for repeated actions, no traps or dead ends, Escape closes what it should. Check that a screen reader would hear the right name, state and result (focus is not lost after a save).
 6. Check clarity: does the hero number answer the screen's question, are labels plain (no mythological names), does a figure on a small sample say so, is the next step obvious, is every control's effect predictable.
 7. Check consistency: the same action looks, reads and behaves the same everywhere (wording, placement, confirm pattern, units, sign and colour).
-8. Check feel: layout shift, slow responses, double-submit, flicker on load, and narrow widths (a usable layout at about 1280 and 1024 wide, and no broken layout below).
+8. Check feel: layout shift, slow responses, double-submit, flicker on load, and widths: a usable layout at about 1280 and 1024, and good use of ultrawide space. Desktop first: phone widths are out of scope until the mobile phase. Check autosave: what shows while saving, after a failure, and what Undo restores.
 
-Do not judge taste or brand feel; that is Ikram's call at the approval gates. Do not invent a trading rule or a metric; if a screen shows a rule or figure you cannot trace, report it as a question, not a fix.
+Do not judge taste or brand feel; that is Ikram's call at the approval gates. Do not invent a trading rule or a metric (templates come from Ikram's docs; users write their own); if a screen shows a rule or figure you cannot trace, report it as a question, not a fix.
 
 Output: a table (Severity · Flow or screen · What happens · Why it hurts · Fix), worst first; then the three biggest friction points for the daily jobs; then the single most important fix. State what you could not drive or check. No praise.

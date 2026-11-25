@@ -19,18 +19,9 @@ import { ModelIcon } from "./model-icon";
 import type { ModelDetailView } from "./model-view";
 import { RowMenu } from "./row-menu";
 
-export type ModelTab = "overview" | "rules" | "taxonomy" | "trades" | "missed" | "notes" | "versions";
+import type { ModelTab } from "@/lib/models/tabs";
 
-/** A tab's name, for page titles. */
-export const MODEL_TAB_LABEL: Readonly<Record<ModelTab, string>> = {
-  overview: "Overview",
-  rules: "Rules",
-  taxonomy: "Taxonomy",
-  trades: "Executed trades",
-  missed: "Missed trades",
-  notes: "Notes",
-  versions: "Versions",
-};
+export type { ModelTab };
 
 const TABS: readonly { id: ModelTab; label: string; path: string }[] = [
   { id: "overview", label: "Overview", path: "" },

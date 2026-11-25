@@ -1,4 +1,4 @@
-# Handoff — where Chartemis stands (18 Nov 2026)
+# Handoff — where Chartemis stands (25 Nov 2026)
 
 ## Done (in claude.ai, before Claude Code)
 - Name, brand and slogans; design tokens (both themes, WCAG AA checked).
@@ -493,10 +493,10 @@
 - **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
 - **Phase 2 is complete.**
 
-## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`)
+## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
 - **Q98:** you edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project.
 - **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
-- **Q29 (closed):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
+- **Q29 (closed; superseded 25 Nov by Q101: discretionary is a trade flag and may name a model):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
 - **Q99:** each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty.
 - **Q102 (closed):** audit_rubric is now v3.5, with a change line under its title. `RUBRIC_VERSION` is v3.5 and the seed source is "audit_rubric.md v3.5 §1". The Models lab keeps version 1 pinned to v3.4. **Ikram to mirror the version in the claude.ai Trading project.**
 - **Also:**
@@ -575,7 +575,7 @@
 - **3B approved by Ikram (24 Nov)** on the PR #23 preview.
 - **PR #23 merged** into `main` (24 Nov, merge commit `1d467ba`, CI green).
 
-## Decided on 24 Nov (3C plan, Q100, Q104, Q105)
+## Decided on 24 Nov (3C plan, Q100, Q104, Q105) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
 - **Q104:** an edited version names what it came from: "Version 2 · edited from version 1 (rubric v3.5)"; version 3 reads "edited from version 2". Migration 0013 makes `start_draft` and `start_taxonomy_draft` leave `source` blank, so only the seeded version 1 names a doc version.
 - **Q105:** Q18 (an automatic fail is a rule break) is a **fixed rule** in core `reviewVerdict`, not part of the versioned rubric. It applies to every version, version 1 included, and the editor can't switch it off.
 - **Q100:** both publish refusals stay: no dual sweep on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the latest published taxonomy.
@@ -589,7 +589,7 @@
   - 3C-ii: the taxonomy editor in Settings → Tags.
   Each starts with lab screens for approval.
 
-## Decided on 24 Nov (Q106–Q109, model editing)
+## Decided on 24 Nov (Q106–Q109, model editing) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
 - **Q106:** a third publish refusal, beside Q100's two: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC).
 - **Q107:** a rubric criterion is **one line**, because audit_rubric §1 is a table. The editor turns a line break into a space; core and 0013 refuse one.
 - **Q108–Q109:** each automatic fail adds **only its own** Mistakes tag, as audit_rubric §1 pairs them:
@@ -645,12 +645,12 @@
 ## Done on 24 Nov (3C-i merged)
 - **PR #24 merged** into `main` (merge commit `4c10fa8`); its files match the tested PR head and CI is green on `main`. **3C-i is complete.**
 
-## Decided on 24 Nov (Q103, Ikram: "do what you recommend")
+## Decided on 24 Nov (Q103, Ikram: "do what you recommend") *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
 - **Tag identity across versions:** each tag gets a stable `lineage_id`. A new tag gets a new one; `start_taxonomy_draft` copies it, so a renamed or re-described tag keeps it. Reports group by category `key` + tag `lineage_id` and show the tag's name from the latest published version that has it; a tag dropped later keeps its history under its last name, marked "no longer in the taxonomy". Grouping by value was rejected because a rename would split a tag's history.
 - Within one taxonomy version, a `lineage_id` is unique per category; a lineage stays in its own category (moving a tag to another category is a new tag).
 - **Published versions only:** trade tags and reviews must point at a published taxonomy / model version. The trigger lands with `trade_tags` and `trade_reviews` in Phase 4 (written into the Phase 4 spec when it is drafted).
 
-## Decided on 24 Nov (Q110–Q111, taxonomy editing)
+## Decided on 24 Nov (Q110–Q111, taxonomy editing) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
 - **Q110 (enforce in code):** what the playbook states as tag structure can't be changed by a taxonomy edit. Against the version the draft came from:
   - a kept category keeps the models it is used on (Trend, Point of Interest, Premium/Discount stay SMC-only; Mistakes stays on discretion, Q29);
   - a kept tag keeps its models (`dual sweep violation` stays SLQ and SMC 2.0, Q55), its setup's model and its pick group;
@@ -658,7 +658,7 @@
   - a model or discretion that had a setup tag keeps one (playbook §8); a pick group exists only in Setups.
   Names, descriptions, new tags (with their own scope) and other removals stay editable. Model, Execution Window and Session stay fully read only (core `LOCKED_CATEGORIES`). Q110, Q103 and Q111 change nothing in the trading docs, so there is nothing to mirror. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
 - **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
-- **For the Phase 4 spec:** `checkTradeTags` on a stored taxonomy version (Q111); trade tags and reviews point at published versions only, by trigger (Q103).
+- **For the Phase 4 spec** *(superseded 25 Nov: no taxonomy versions; trade tags reference tag ids, reviews store rule snapshots)*: `checkTradeTags` on a stored taxonomy version (Q111); trade tags and reviews point at published versions only, by trigger (Q103).
 
 ## Done on 24 Nov (3C-ii so far, branch `phase-3c-ii-taxonomy`)
 - **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
@@ -673,15 +673,50 @@
 - **3C-ii approved by Ikram (24 Nov)** after his staging test on the PR #25 preview.
 - **Migration 0014 on prod** (24 Nov, on Ikram's go-ahead): no taxonomy drafts or later versions existed; only 0014 was pending. On prod `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
 
+## Decided on 25 Nov (UX review and product direction; `docs/research/ux-review.md`)
+- **Commercial product:** Chartemis is for other traders: prop-firm, intraday FX, indices and commodities first, then any rule-based discretionary trader. Onboarding, the empty first day, and fast account and model setup are central.
+- **The app is the source of truth.** The trading docs are the source of Ikram's templates only (Q-F); app edits are never mirrored back. CLAUDE.md non-negotiables 1–3 and 5 are rewritten.
+- **Models:**
+  - unlimited and user-owned (create, rename, reorder, archive);
+  - SLQ, Traditional SMC and SMC 2.0 become optional templates;
+  - one rule system: groups of one-line rules, each a Check, a Hard rule (a miss = "Rule break", Q18 kept) or Info, each with its own "applies to" scope (Q99 kept), and optionally a Mistakes tag added on a miss;
+  - edited inline with autosave; no draft / publish / diff / copy for the docs;
+  - per-trade snapshots replace versions.
+- **Q-B:** a rule group can be a **graded section** (it passes only when all its rules are met). Ikram's I–V stars become five graded sections. A model with no graded sections shows "% of rules followed".
+- **Q-D:** a reworded or archived rule keeps its history in reports under its last name, marked "no longer in the model".
+- **Tags:** one tag library, no taxonomy versions and no structural locks (retires Q110). "Pick one" becomes a property of a category.
+- **Retired:** Q98, Q100, Q102, Q104–Q111, and Q103's taxonomy versions. **Kept:** Q18, Q55's scoping idea (tags can be scoped to models), Q99.
+- **Q-A:** account blueprints prefill **typical** values per category, each labelled "Typical values — check your firm's terms" (reverses the 23 Nov "no firm names or presets"). Users can save any account as a blueprint; named firm presets wait for later.
+- **Q-C:** risk rules, news rules, sessions, execution windows, time zone and instruments become **per-user settings now**, before Phase 4, with Ikram's values as the template.
+- **Q-E:** Inter page titles in place of Cinzel are tried on the lab first, in both themes.
+- **Also from Ikram's 25 Nov answers:**
+  - TradeZella is the layout benchmark, not a constraint; `/lab/dashboard` is the standard;
+  - mythos dialled back slightly (plain wording, not ritual language);
+  - habit loops reward rule adherence and journaling (disciplined no-trade days count), never trading more or P&L chasing;
+  - desktop first (ultrawide). **Mobile is deferred to a later phase** (Ikram, 25 Nov: "perfect the desktop platform first").
+- **Recommended in the review, not yet decided** (Ikram decides in 3R-iv): Prepare → Grade → Close in place of the five ritual stages; the label "Today".
+- **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup; archiving a linked Mistakes tag warns.
+- **Phase 4 waits** for Phase 3R:
+  - 3R-i: rebuild Models (replace migrations 0012–0014);
+  - 3R-ii: Accounts blueprints and per-user risk settings;
+  - 3R-iii: a grading lab (queue and panel, under 30 s per trade);
+  - 3R-iv: shell polish, onboarding skeleton and a Today card.
+- **Found on the staging walk (25 Nov), to fix in 3R:**
+  - mobile has no small-screen layout (at 375px the sidebar covers the page and it scrolls sideways): **deferred with mobile**;
+  - model tab titles read "SLQ · undefined · Models" (`MODEL_TAB_LABEL` is read on the server from a `"use client"` module);
+  - the Settings → Accounts pages have no page title.
+
 ## Next actions, in order
-1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). That completes Phase 3.
-2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). It stays as built; 3R replaces it.
+2. **Phase 3R** (`docs/phases/phase-3r.md`, approved 25 Nov): finish 3R-0a on `phase-3r-decisions` (PR), then 0b → i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
+3. Phase 4 spec after 3R.
+4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
 | # | Question | Needed by |
 |---|---|---|
-| 4 | Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
+| 4 | *(template doc question since 25 Nov: the docs are template sources only)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
@@ -693,7 +728,7 @@
 | 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
 | 39 | Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
 | 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
-| 41 | risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with the Q3 wording in §3)? | Any time |
+| 41 | *(template doc question since 25 Nov: the docs are template sources only)* risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with the Q3 wording in §3)? | Any time |
 | 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
@@ -702,7 +737,9 @@
 | 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
-| 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
+| 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
+| 113 | Q63 says a discretion trade misses the Progress Tracker's Playbook match. Now that a discretionary trade can name a model, does it still miss Playbook match? | 3R-ii / Phase 4 |
+| 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.
