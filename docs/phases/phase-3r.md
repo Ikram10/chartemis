@@ -39,7 +39,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | Q-C | Risk, news, sessions, execution windows, time zone and instruments are per-user settings. |
 | New users | They pick a market template (for example "London/NY FX"); risk rules start off until set. Ikram's account gets a one-click **Restore my setup** (3 models, tags, risk and session settings) after the migration. |
 | Q-A | Account blueprints prefill **typical** values per category, labelled "Typical values — check your firm's terms". Users can save any account as a blueprint. No named firm presets yet. |
-| Q-E | Inter page titles are tried on the lab first. |
+| Q-E | Inter page titles were tried on the lab first. **Decided 25 Nov: Inter 600 24/30** (3R-0b, PR #27). |
 
 ## Sub-phases (one PR each, stacked)
 | PR | Branch | Scope | Checkpoint |
@@ -148,6 +148,9 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Save as blueprint and Promote on the account page;
   - the account page opens on its status;
   - core `buffers()` gives daily and max loss left in $ and in R.
+
+### Carried into 3R-i-b (from the 3R-0b ui-review)
+- The Models detail header repeats "Models" and the model name within about 100px (h1, crumb row, card title), now that both titles are Inter. Rebuild it with the new Models pages: put "Models ›" in the PageHeader breadcrumb, or make the h1 the model's name.
 
 ### Notes from Ikram (25 Nov, for 3R-i-c)
 - **Restore my setup** seeds SLQ, Traditional SMC and SMC 2.0, his tags (incl. `discretion`), and his risk and session settings, with the 0.5% discretion risk cap (risk_management §1). *(The first note said "his Discretion model rules"; corrected 25 Nov: discretion is a trade flag.)*

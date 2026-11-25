@@ -85,7 +85,7 @@ export function SignInScreen({ action }: { action: ReactNode }) {
         <Constellation />
         <div className="flex w-full max-w-sm flex-col items-center gap-8 text-center md:items-start md:text-left">
           <Logo size={32} />
-          <h1 className="font-display text-[34px] leading-[42px] font-semibold tracking-[0.03em]">The anatomy of a perfect trade.</h1>
+          <h1 className="type-signin-headline">The anatomy of a perfect trade.</h1>
           <div className="flex w-full flex-col gap-4">{action}</div>
         </div>
       </div>

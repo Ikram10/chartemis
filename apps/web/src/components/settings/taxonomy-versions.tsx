@@ -96,7 +96,7 @@ export function TaxonomyVersionDetail({ basePath, number, label, published, chan
 
       <section aria-labelledby="taxonomy-version-title" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="taxonomy-version-title" className="text-xl font-semibold">
+          <h2 id="taxonomy-version-title" className="type-section-title">
             Tags version {number}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">

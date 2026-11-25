@@ -179,17 +179,40 @@
   font-weight: 600;
   letter-spacing: 0.08em;
 }
+/*
+ * Page titles are Inter 600 24/30 (Q-E, Ikram 25 Nov 2026): a clear step under the 32px KPIs and
+ * the 40px hero. Cinzel stays for the signature moments only: the wordmark, the journaling streak
+ * numeral and milestone numbers (type-milestone, Q66) and the sign-in headline. Slogans elsewhere
+ * (page header, loader) are Inter.
+ */
 @utility type-page-title {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* Section headings and the trade page's title ("EURUSD"); 0 tracking keeps capitals open. */
+@utility type-section-title {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* The journaling streak numeral (Q66) and milestone numbers (design-direction §6): the Cinzel ceremonial voice. */
+@utility type-milestone {
   font-family: var(--font-display);
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
   letter-spacing: 0.03em;
 }
-@utility type-section-title {
+/* The sign-in headline, "The anatomy of a perfect trade." (design-direction §6). */
+@utility type-signin-headline {
   font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 34px;
+  line-height: 42px;
   font-weight: 600;
   letter-spacing: 0.03em;
 }

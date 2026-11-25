@@ -7,7 +7,7 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
 **25 Nov 2026 update** (Ikram, `docs/research/ux-review.md`):
 - TradeZella is now the layout **benchmark, not a constraint**. Keep its strengths (Strategies, trade breakdowns), and pick whatever is faster and clearer. `/lab/dashboard` is the standard every screen must match.
 - Mythos is dialled back slightly. Plain wording over ritual language ("Today", not "ritual"; "A+", not "laurel" in copy).
-- Inter page titles are to be tried on the lab before deciding (Q-E).
+- **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); slogans in the page header and the loader are Inter.
 - Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
 
 ## 0. The brief in four lines
@@ -168,8 +168,8 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 ### 5.2 Type
 | Voice | Font | Use |
 | --- | --- | --- |
-| Ceremonial | Cinzel 600, tracking +3% | Page titles (24–28), the logo, streak count, milestone numbers, sign-in headline. Never in tables or for P&L |
-| Interface | Inter, tabular figures | Everything else. KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
+| Ceremonial | Cinzel 600, tracking +3% | The logo wordmark, the journaling streak numeral (Q66), milestone numbers, the sign-in headline. Never for page titles (Q-E, 25 Nov 2026), slogans, tables or P&L |
+| Interface | Inter, tabular figures | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, pips, lots |
 
 ### 5.3 Shape, spacing, density

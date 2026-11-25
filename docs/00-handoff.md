@@ -706,9 +706,24 @@
   - model tab titles read "SLQ · undefined · Models" (`MODEL_TAB_LABEL` is read on the server from a `"use client"` module);
   - the Settings → Accounts pages have no page title.
 
+## Done on 25 Nov (3R-0a and 3R-0b)
+- **3R-0a** (PR #26, on top of #25): the review, the approved 3R spec, the docs and six subagents updated; B1 (model tab titles) and B2 (Settings titles) fixed.
+- **3R-0b** (branch `phase-3r-0-titles`): the Q-E title-font trial, lab only.
+  - `/lab/titles` compares Cinzel 28, Inter 28 and Inter 24 on the top bar, the Dashboard header and KPI row, real titles and the trade title.
+  - A switch on `/lab` applies the choice to every lab screen in that browser; the real app keeps Cinzel.
+  - Inter-title captures of Dashboard, Models SLQ Rules, Settings → Accounts and the 19 Nov trade are in `design/screens/*__inter__*` and `*__inter-24__*`.
+  - ui-reviewer recommended **Inter 600 24/30**: at 28 the title competes with the KPI row.
+- **Q-E decided (Ikram, 25 Nov): Inter 24.** Applied on the same branch (PR #27):
+  - `type-page-title` is Inter 600 24/30 −1%, and `type-section-title` is Inter 20/28 (section headings and the trade title);
+  - Cinzel stays only on the wordmark, `type-milestone` (the journaling streak numeral, Q66) and `type-signin-headline`; slogans and the loader are Inter; the Discipline score uses `type-kpi`; seven raw headings use `type-section-title`; the Settings header controls are top-aligned like `PageHeader`;
+  - design-direction §5.2 and tokens.json are updated;
+  - the trial (switch, `/lab/titles`, captures, e2e) is removed.
+
+- **3R-0a (PR #26) and 3R-0b (PR #27) approved by Ikram (25 Nov).** PR #25 (3C-ii) was already approved.
+
 ## Next actions, in order
-1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). It stays as built; 3R replaces it.
-2. **Phase 3R** (`docs/phases/phase-3r.md`, approved 25 Nov): finish 3R-0a on `phase-3r-decisions` (PR), then 0b → i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
+1. **Merge PRs #25, #26 and #27** in order, on Ikram's go-ahead. #25 stays as built; 3R replaces it.
+2. **Phase 3R** (`docs/phases/phase-3r.md`): 3R-0 is done; next i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 

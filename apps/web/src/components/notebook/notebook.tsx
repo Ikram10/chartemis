@@ -303,7 +303,7 @@ function NoteHeader({ title, meta, sample, favorite, onFavorite, onTrash }: { ti
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex flex-col gap-1">
-        <h2 id="note-title" className="flex items-center gap-2 text-xl font-semibold">
+        <h2 id="note-title" className="flex items-center gap-2 type-section-title">
           {title} {sample ? <SampleChip /> : null}
         </h2>
         <p className="type-label text-muted-foreground">{meta}</p>

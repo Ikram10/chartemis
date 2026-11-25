@@ -414,7 +414,7 @@ export function TaxonomyEditor({ basePath, base, draft, inUse, publishOpen = fal
 
       <section aria-labelledby="taxonomy-editor-title" className="card-surface sticky top-4 z-10 flex flex-col gap-3 p-5 shadow-md">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="taxonomy-editor-title" className="text-xl font-semibold">
+          <h2 id="taxonomy-editor-title" className="type-section-title">
             Edit tags and categories
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Draft · not used for tagging</span>

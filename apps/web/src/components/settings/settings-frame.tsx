@@ -128,7 +128,7 @@ export function SettingsFrame({
   return (
     <AppShell active={null} now={now} variant={variant} nav={(collapsed) => <SettingsMenu active={active} collapsed={collapsed} variant={variant} />}>
       <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
-        <header className="flex flex-wrap items-end justify-between gap-4">
+        <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <p className="type-label text-muted-foreground">Settings</p>
             <h1 className="type-page-title">{title}</h1>
