@@ -191,6 +191,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - an intermittent colour-contrast failure in the existing Dashboard axe test under full parallel e2e (not reproduced alone).
 - **Also:** the `ux-reviewer` subagent didn't load in this session (its file exists in `.claude/agents/`). The review ran by following its definition.
 
+- **Checkpoint A approved by Ikram (25 Nov)** on the PR #29 preview.
+
 ### For Ikram at the 3R-i-b checkpoint (choices the docs don't decide)
 1. **`discretion` tag placement:** its own "Discretion" category (built), or back in Setups (then Setups can't be pick-one beside a model's setup tag). And is a tag still wanted now that discretion is a trade flag?
 2. **"SLQ trend" and "SLQ context":** new category names for `pro trend` / `counter trend` (pick one, required) and `pd swept` (optional). playbook §8 keeps them in Setups as "context tags".

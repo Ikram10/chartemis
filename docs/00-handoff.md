@@ -743,6 +743,7 @@
 - The new Models experience under `/lab/next/*`: models list, first visit, New model, model page, the inline rules editor with autosave and named Undo, save states, the tag library and a choices page. Details in `phase-3r.md` "Done in 3R-i-b".
 - Past grades come from per-trade snapshots, so editing a model never changes them (tested). Rule cost is defined in feature-parity (proposed, for approval).
 - ui-reviewer, ux-reviewer and rules-auditor findings fixed; minor items listed in the spec.
+- **Checkpoint A (3R-i-b) approved by Ikram (25 Nov)** on the PR #29 preview. The eleven choices are still to answer.
 
 ## Next actions, in order
 1. **3R-i-a PR #28** and the **3R-i-b PR** (stacked) for Ikram's review.
