@@ -12,7 +12,8 @@ First read `apps/web/AGENTS.md` and the relevant pages in `apps/web/node_modules
 Check:
 1. **Auth first.** Every server action and route handler gets the user from the server Supabase client and refuses when there is none, before any read or write. Never trust a user id, account id or role sent by the client; re-check ownership against the user's own rows.
 2. **Input.** The server rebuilds the input and validates it (core functions where they exist). Client-side validation is a convenience only. Errors return a plain message and never leak SQL or stack details.
-3. **Rules live in `packages/core`.** No trading rule, threshold or formula re-implemented in `apps/web`. A new number in a component is a finding.
+3. **Rules live in `packages/core`.** No formula re-implemented in `apps/web`, and no user rule hard-coded: the user's models and settings are loaded and passed to core. Only `lab/` and the template path import core `templates/`. A new number in a component is a finding.
+   Live-edit actions: every op is parsed by core before the RPC, creates are idempotent (client ids), stale `rev` returns a plain conflict message.
 4. **Supabase use.** Server client only on the server; the publishable key only; no service-role key in client code or `NEXT_PUBLIC_` variables; writes go through the designed functions and RLS, not around them.
 5. **Cookies and session.** httpOnly, secure and sameSite set as designed (for example the account selector cookie), and re-checked against the user's own accounts.
 6. **Privacy.** In privacy mode money and size are replaced at the data layer, before the page. No personal data in URLs, logs or third-party requests.

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { TradingSettingsView } from "@/components/settings/trading-settings";
@@ -5,6 +6,8 @@ import { TradingSkeleton } from "@/components/accounts/skeletons";
 import { saveBreakevens } from "@/lib/accounts/actions";
 import { loadAccounts } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+
+export const metadata: Metadata = { title: "Trading · Settings" };
 
 export default function TradingPage() {
   return (

@@ -4,9 +4,15 @@
 
 What changed in v3: section 2 is rewritten from Ikram's own TradeZella screenshots (about 60 captures, 15 Nov). New section 3 (data-integrity rules found in those screenshots) and section 4 (where Chartemis deliberately differs). Visual system and mythos moments are unchanged from v2.
 
+**25 Nov 2026 update** (Ikram, `docs/research/ux-review.md`):
+- TradeZella is now the layout **benchmark, not a constraint**. Keep its strengths (Strategies, trade breakdowns), and pick whatever is faster and clearer. `/lab/dashboard` is the standard every screen must match.
+- Mythos is dialled back slightly. Plain wording over ritual language ("Today", not "ritual"; "A+", not "laurel" in copy).
+- Inter page titles are to be tried on the lab before deciding (Q-E).
+- Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
+
 ## 0. The brief in four lines
 
-1. **Layout = TradeZella, screen for screen.** Same information architecture, page structures, widget patterns and interaction model. Ikram's screenshots in `design/reference/tradezella/` are the authority for layout.
+1. **Layout = TradeZella as the benchmark.** Its information architecture, page structures and widget patterns are the starting point; change them where Chartemis can be faster or clearer (25 Nov 2026). Ikram's screenshots in `design/reference/tradezella/` are the reference.
 2. **Skin = Chartemis.** Our own palette, type, icons, illustrations, wording and logo. Never copy TradeZella's logo, icon artwork, illustrations, marketing copy or brand colours.
 3. **Mythos = signature moments only.** Working screens stay calm and professional; the Greek world appears only in the moments in section 6.
 4. **Fix v1's two failures:** it looked generic, and the Greek theme was either absent or decorative.
@@ -92,6 +98,14 @@ Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps 
 - *Not yet seen:* the Reports ▾ dropdown list and the News, Premium/Discount and Session tabs. Same layout as the other tag tabs.
 
 ### 2.9 Strategies (seen in part; Chartemis: Models)
+**Superseded by Phase 3R (25 Nov 2026):**
+- users have unlimited models, and SLQ, Traditional SMC and SMC 2.0 are templates;
+- rules are edited inline on the Rules tab as groups of one-line rules (Check, Hard rule, Info; groups may be graded sections), with autosave;
+- each graded trade keeps a snapshot of its rules, and there is no draft, publish or diff;
+- the wireframe is in `docs/research/ux-review.md` §6.1.
+
+The 3B–3C text below describes what was built.
+
 Chartemis has no Core Playbook: SLQ, Traditional SMC and SMC 2.0 are one model each, labelled **Models** in the UI (Ikram, 21 Nov 2026). Editing a model starts a draft; publishing creates a new version and shows the change as a diff to copy into the docs (Q98).
 Before any trade, the real Models list is the Gate D empty Models screen ("Your models", three rows, one next step), and a model's page keeps the approved layout with every figure "—" (Phase 3B).
 
@@ -104,7 +118,7 @@ Year heat map top; today's rules grouped Prepare / Trade / Reflect with check st
 Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
 - **Trading:** breakeven threshold. TradeZella uses $ or % from/to (Ikram's is $0 to $0, so a −$3 trade counts as a loss). Chartemis uses **±0.1R**, in R, so it scales with each trade's risk.
 - **Rules & Fees:** two tabs. *Take profit / stop loss* default rules apply **only to newly imported trades**; Chartemis adds "re-apply to selected trades". *Commissions & fees*: a rule per account and instrument (or all symbols) with Commission and Fee amounts; Chartemis adds a **per-lot mode** because TradeZella's only mode is per execution.
-- **Content → Tags:** table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears. Chartemis replaces Add tag / Reset tags with **Edit tags**: a draft, then Publish with a diff and Copy for the docs (Q98), plus a **Versions** tab. Model, Execution Window and Session are read only, and so is the playbook's tag structure (Q110); a renamed tag keeps its identity across versions (Q103). Used counts read "—" until trades exist.
+- **Content → Tags:** *(Superseded by Phase 3R, 25 Nov 2026: one tag library edited directly, with no taxonomy versions and no Q110 locks; "pick one" is set per category. The text below describes what 3C-ii built.)* table of Name, Category, Description, Used count, with search, category filter, Add tag, Reset tags. Ikram's tags carry playbook descriptions; show them as tooltips everywhere a tag appears. Chartemis replaces Add tag / Reset tags with **Edit tags**: a draft, then Publish with a diff and Copy for the docs (Q98), plus a **Versions** tab. Model, Execution Window and Session are read only, and so is the playbook's tag structure (Q110); a renamed tag keeps its identity across versions (Q103). Used counts read "—" until trades exist.
 - **Logs (Chartemis: Import history)**, **Notebook (templates)**, **Connections (V2: cTrader API)**.
 
 ### 2.12 Sign-in

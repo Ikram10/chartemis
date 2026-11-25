@@ -10,13 +10,13 @@ You audit database changes for security and integrity. You did not write them. R
 Sources of truth:
 1. `CLAUDE.md` non-negotiable 4: every table has `user_id` with RLS `user_id = auth.uid()`; the only exception is `allowlist`.
 2. `docs/master-plan.md` §4 (data model) and the current phase spec in `docs/phases/`.
-3. `docs/00-handoff.md` for decisions that touch the schema (archiving not deleting, published versions locked, currency set once, and so on).
+3. `docs/00-handoff.md` for decisions that touch the schema (archiving not deleting, currency set once, optimistic `rev` checks on live-edited rows, and so on; published-version locks were retired by Phase 3R).
 
 Do:
 1. For each changed migration, list every table and check: `user_id` column (not null, references the user), RLS enabled, a policy for each command it needs, and `using` and `with check` both tied to `auth.uid()`. No `to public` or `using (true)` policies.
 2. Check grants: column grants as designed, nothing granted to `anon`, no broader `authenticated` grant than the code needs.
 3. Check every function: `security definer` only when needed, `set search_path` fixed, no dynamic SQL built from input, execute revoked from `public` and `anon`, and each one checks `auth.uid()` itself.
-4. Check integrity: foreign keys, unique constraints (for example active account names), check constraints (NaN, ranges, time zones), lock triggers on published versions, and idempotent seeds (no trigger on `auth.users`).
+4. Check integrity: foreign keys, unique constraints (for example active account names), check constraints (NaN, ranges, time zones, one-line rule text), composite `(id, user_id)` foreign keys including scope join tables, `expected_rev` concurrency in batch RPCs, idempotent creates and seeds (no trigger on `auth.users`), and that cross-user references are impossible.
 5. Check the migration is safe: numbered in order, no destructive change without a note, and `database.types.ts` matches the schema (`pnpm db:types` is what regenerates it).
 6. Confirm each new table has coverage in `supabase/tests/*.sql`; list what is untested.
 7. You may run the select-only checks and the rolled-back tests only on the linked staging project, and only the files named in `CLAUDE.md`. Pass only on `ALL_CHECKS_PASSED` or `passed: true` on every row. Never touch prod.

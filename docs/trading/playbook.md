@@ -305,5 +305,7 @@ All SLQ setups fade a single-side sweep with an M1 MSS; with or against M15.
 
 ### Outside the playbook
 
-- `discretion` — full reasoning required in notes. **Max risk 0.5%.**
-- A discretion trade has no model. It carries `discretion` in Setups, plus News, Execution Window, Session and Mistakes (any mistake except `dual sweep violation`). It carries no Model, Trend, Point of Interest or Premium/Discount tags (Ikram, 24 Nov 2026).
+- `discretion` — a trade that deliberately breaks part of a model's rules (for example entering early without confirmation), or an idea outside the playbook. Full reasoning required in notes. **Max risk 0.5%.**
+- It names the model it partly follows when there is one, or none (Ikram, 25 Nov 2026; replaces 24 Nov "has no model").
+  - With a model, it is graded against that model's rules, its verdict reads "Discretionary" rather than "Rule break", and it carries that model's tags plus `discretion`. It is shown apart from the model's rule-following trades by default.
+  - With no model, it carries `discretion` in Setups, plus News, Execution Window, Session and Mistakes (any mistake except `dual sweep violation`), and no Model, Trend, Point of Interest or Premium/Discount tags.

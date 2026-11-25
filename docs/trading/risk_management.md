@@ -7,7 +7,7 @@ General risk rules for all models and all accounts. All rules confirmed, except 
 ## 1. Risk Per Trade
 
 - **Max risk:** 1% of account balance per trade, all models.
-- **Discretion trades** (outside the playbook): max **0.5%**.
+- **Discretion trades** (breaking part of a model's rules, or outside the playbook): max **0.5%**.
 - **Lot size formula:** `lots = (balance × risk %) ÷ (SL pips × pip value per lot)`
   - **EUR/USD:** $10 per pip per standard lot.
   - **USD/CAD:** pip value = $10 ÷ USD/CAD rate (≈ $7.20 at 1.39). Recalculate each trade.

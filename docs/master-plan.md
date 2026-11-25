@@ -1,8 +1,8 @@
 # Chartemis — Master Plan v3
 
-**"Quantify the hunt."** · Updated 24 Nov 2026 · Owner: Ikram
-**Supersedes** Master Plan v2 (13 Nov). Where anything conflicts, this file wins; for UI, `docs/design/design-direction.md` wins.
-**Rules source of truth:** `docs/trading/playbook.md`, `audit_rubric.md`, `risk_management.md`. They seed the three models (SLQ, Traditional SMC, SMC 2.0; there is no Core Playbook, Ikram 21 Nov 2026); nothing in code invents a trading rule.
+**"Quantify the hunt."** · Updated 25 Nov 2026 · Owner: Ikram
+**Supersedes** Master Plan v2 (13 Nov). Where anything conflicts, this file wins; for UI, `docs/design/design-direction.md` wins. The 25 Nov product direction (`docs/research/ux-review.md` §9, handoff "Decided on 25 Nov") wins over any older line in this file. §4 and §5 were rewritten for 3R (`docs/phases/phase-3r.md`); §1 and §6 are partly pre-25 Nov.
+**Rules source of truth: the app.** Users own their models, rules, tags and risk settings. `docs/trading/playbook.md`, `audit_rubric.md` and `risk_management.md` are the source of Ikram's templates (SLQ, Traditional SMC, SMC 2.0, his risk rules) only. A template never invents a rule that isn't in them.
 
 ---
 
@@ -10,24 +10,25 @@
 
 | Area | Decision |
 |---|---|
-| Purpose | Personal V1 on product-ready foundations (`user_id` + RLS everywhere). Multi-user, groups and payments in V2. |
-| Feature scope | **Full TradeZella feature parity** (see `docs/research/feature-parity.md`), plus the playbook layer (the three models, rubric stars, automatic fails, sessions, DXY) and 7 features adopted from Edgewonk, TraderSync and TradesViz. |
-| Layout | **Near-identical to TradeZella**, screen for screen. Chartemis skin. Mythos only at signature moments. No mythological feature names. |
-| Workflow | **Claude Code is now the primary workspace** for planning, design, build, test and review (VS Code extension). The claude.ai "Trading" project stays the trading risk manager and holds a mirror of the rules docs. |
+| Purpose | **Commercial product** (Ikram, 25 Nov 2026) for prop-firm and intraday traders, then any rule-based trader, on `user_id` + RLS everywhere. Ikram's setup is the first set of templates. Groups and payments still V2. |
+| Feature scope | **Full TradeZella feature parity** (see `docs/research/feature-parity.md`), plus the rule layer: unlimited user models built from rule groups (Check, Hard rule, Info; optional graded sections), per-user risk, news, session and instrument settings, and 7 features adopted from Edgewonk, TraderSync and TradesViz. |
+| Layout | **TradeZella is the benchmark, not a constraint** (25 Nov 2026): keep its strengths (Strategies, trade breakdowns) and choose whatever is faster and clearer. The standard is `/lab/dashboard`. Chartemis skin. Mythos dialled back slightly, only at signature moments. No mythological feature names. |
+| Habit loops | Reward discipline and journaling, never trading more: grading queue, discipline streak (disciplined no-trade days count), rule cost in R, weekly review, process-only milestones (25 Nov 2026). |
+| Workflow | **Claude Code is now the primary workspace** for planning, design, build, test and review (VS Code extension). The claude.ai "Trading" project stays the trading risk manager and holds a mirror of the trading docs, which are now Ikram's template source only (Q-F). |
 | Design process | **Design in code**: `/lab/*` pages with fixture data, captured in both themes, reviewed by the `ui-reviewer` subagent and Ikram on Vercel previews. Gate D = Ikram approves the `/lab` screens. v1 Claude Design mockups kept as reference only. |
 | Stack | Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-themes · TanStack Query + Zustand · Supabase (Postgres, Auth, Storage, RLS) · Vercel Hobby · Vitest + Playwright |
 | Firebase | Retired. Delete project `chartemis-75566`. Carry over pure TypeScript rule code into `packages/core` where it still matches the docs. |
-| Sign-in | Google only + allowlist. |
+| Sign-in | Google only + allowlist for now. A commercial launch needs open sign-up (and probably email sign-in); to decide before the first outside user (Q112). |
 | Accounts | Dynamic types (Evaluation, Funded, Personal, Demo, Backtest + custom). Breakeven threshold per account (default ±0.1R). Prop fees, resets and payouts entered by hand. |
 | Imports | cTrader CSV + manual entry in V1. cTrader API sync in V2. **No TradeZella history import:** Chartemis starts with fresh data when it is complete (Ikram, 21 Nov 2026). Current TradeZella data may be used for lab and test data only. |
 | Price data | Research an M1 source for EUR/USD, USD/CAD and DXY before the Phase 4 spec. If reliable and cheap: MAE/MFE, efficiency, price-path insights and a trade chart in Phase 4–5. Otherwise V2. |
-| Scores | **Health score** = TradeZella's Zella Score formula (linear interpolation in bands). **Discipline score** = rubric star pass rates. Both on the Dashboard. |
-| Daily ritual | Start My Day merged with the Today ritual: Planning (memo) → Trading → Import → Review → Recap; scores Progress Tracker rules; journaling streak counts journaled trading days, no-trade days included, one grace day. |
+| Scores | **Health score** = TradeZella's Zella Score formula (linear interpolation in bands). **Discipline score** = pass rates of a model's graded sections (Ikram's I–V stars are five graded sections, so his score is unchanged; 25 Nov 2026). Both on the Dashboard. |
+| Daily ritual | *(3R-iv recommends Prepare → Grade → Close and the label "Today"; not yet decided.)* Start My Day merged with the Today ritual: Planning (memo) → Trading → Import → Review → Recap; scores Progress Tracker rules; journaling streak counts journaled trading days, no-trade days included, one grace day. |
 | Missed trades | A trade type; excluded from reports by default with a toggle. |
 | Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. Emotions (Ikram, 18 Nov 2026): Calm, Focused, Confident, Patient · Anxious, Frustrated, Impatient, FOMO, Overconfident, Fearful, Tired, Bored. |
 | View modes | $, %, R, pips, privacy. R is the default. |
 | Dashboard | Fixed TradeZella layout in Phase 5; customisable widget templates in V2. |
-| Hosting limits | Supabase Free pauses after a week idle (accepted). Vercel Hobby = personal use only. |
+| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). |
 
 ## 2. Workflow
 
@@ -74,15 +75,13 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | accounts | Account profiles | name, type, firm, stage, currency, initial_balance, base_balance, start_date, status, breakeven_r, enforce_news_lockout (a firm warning only) |
 | account_rules | A firm's limits and targets (the user's own risk rules stay read-only in core `RULES`) | daily_loss {pct or amount of base_balance, basis, reset time and zone}, max_loss {pct or amount, static/trailing, trailing base}, profit, weekly and monthly targets, min_trading_days, payout_dates, source |
 | prop_transactions | Fees, resets, payouts | account_id, kind, amount, date |
-| strategies / strategy_versions | One per model (UI label "Models"), versioned: draft, then published and locked | model, name, colour · number, status, published_at, change_note, source (blank on edited versions, Q104) |
-| rule_groups / rules | The model's own checklist (Q99), per model version | group title · rule title, outcome_scope (always/winner/loser/breakeven) |
-| rubric_criteria | Star criteria per model version | version_id, star 1–5, criterion |
-| auto_fail_rules | The automatic fails that apply, per model version | key, label, mistake_tag (Q18) |
-| taxonomy_versions / tag_categories / tags | The taxonomy, versioned on its own and shared by every model and discretion trades (Q69) | number, status · key, label, models · value, lineage_id (stable across versions, Q103), description, aliases, setup model, pick group, models; categories also keep their src |
-| trades | One trade | account, strategy_version, model, pair, direction, trade_type (live/missed/sample/backtest), planned SL/TP (+ partials), risk, net P&L, R, result, session, window, reviewed, source, dedupe_key |
+| models | User-owned models (UI label "Models"), live-edited (3R, 25 Nov 2026). Discretionary is a trade flag, not a model (Q101) | name, slug, description, icon, colour, sort, min_r, pass_mark, is_discretion, template_key, archived_at, rev |
+| rule_groups / rules | A model's rule groups and one-line rules, stable ids (Q-D) | group: title, graded (section), sort, archived_at · rule: text, detail, kind (check/hard/info), applies_to (always/winner/loser/breakeven), mistake_tag_id, sort, archived_at |
+| tag_categories / tags (+ tag_category_models, tag_models) | One tag library shared by every model, no versions (3R) | category: label, kind (mistakes/setups/custom), pick_one, required, sort, archived_at · tag: value, description, aliases, sort, archived_at · scope rows = models it applies to (none = all) |
+| trades | One trade | account, model_id (optional on a discretionary trade), discretionary (flag, Q101), rule snapshot on `trade_reviews`, model, pair, direction, trade_type (live/missed/sample/backtest), planned SL/TP (+ partials), risk, net P&L, R, result, session, window, reviewed, source, dedupe_key |
 | trade_legs | Fills | side, time, price, lots, commission, swap |
-| trade_tags · trade_rule_checks | Tags; rules followed | trade_id, tag_id · trade_id, rule_id, followed |
-| trade_reviews | Graded review | version, per-star pass/fail + reason, auto_fail flags, A+ flag, improvement |
+| trade_tags · trade_rule_results | Tags; each rule's result on the trade (Phase 4) | trade_id, tag_id · trade_id, rule_id, result (met/missed/na), reason |
+| trade_reviews | Graded review (Phase 4) | model_id, snapshot jsonb (the rules as graded, 3R `GradeSnapshot`), score, verdict, A+ flag, improvement |
 | trade_emotions | Per-trade emotion tag | trade_id, emotion |
 | daily_entries | Day journal + ritual | date, account, memo, recap, mood, sleep, confidence, ritual stage timestamps, finished_at |
 | progress_rules / progress_checks | Progress Tracker | stage, format, limit, enabled · date, rule, value, passed |
@@ -90,9 +89,11 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | attachments | Screenshots, files | owner (trade/day/note), path |
 | imports | Import batches | source, file, counts, undo |
 | insights | Computed insights | level (trade/day), key, payload, date |
+| trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii) | risk columns (null = off), time_zone, session_anchor_zone, sessions/execution_windows/news jsonb, rev · symbol, pip_size, pip_value, asset_class |
+| account_blueprints | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A) | name, category, firm, currency, size, rules jsonb |
 | price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
 
-Seeds (built from core `seedPayload()`, per user on first use): the three models (rubric v3.5 criteria, the automatic fails that apply to each, an empty checklist) and the full taxonomy incl. `wrong trigger`, `dual sweep violation`, `no dxy confirmation`, default account types, Progress Tracker defaults (journal by 07:00, playbook match, stop-loss match, max loss per trade and per day).
+Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. His account gets a one-click Restore my setup.
 
 ## 5. Phases (renumbered from 1)
 
@@ -100,14 +101,17 @@ Seeds (built from core `seedPayload()`, per user on first use): the three models
 |---|---|---|
 | **1 — Foundation + design lab** | Monorepo scaffold, `packages/core` carried over, Google sign-in + allowlist, app shell (TradeZella-style sidebar + top bar with filters, date range, account selector, view mode, theme), tokens + fonts, shared components and chart theme, `/lab` screens for all V1 pages with fixtures, screenshot script, CI, Vercel | Sign-in works; non-allowlisted account refused; every `/lab` screen approved by Ikram in both themes (= Gate D); CI green |
 | **2 — Accounts** | Dynamic types, profiles, limits/targets, prop transactions, breakeven threshold, global account selector, challenge widget | One account of each seeded type + a custom type; switching changes every number; limit maths unit-tested |
-| **3 — Strategies** | Strategy builder (groups, outcome-scoped rules, models, rubric, automatic fails, taxonomy), versioning, the three models seeded | Edit → new version; old reviews keep their criteria |
-| **4 — Journal core** | Manual entry + cTrader CSV import (mapping, preview, de-dupe, undo), trade log, trade page (stats, risk/R, rules checklist, rubric review, tags, emotions, notes, attachments), Day View, Start My Day ritual + Progress Tracker, Notebook + templates, calendar, missed trades; price data if decision 1 = yes | Re-import adds 0 trades; totals match hand calculation on 10 trades; fixture month reproduces `docs/design/fixtures.md` |
+| **3 — Strategies** | Strategy builder (groups, outcome-scoped rules, models, rubric, automatic fails, taxonomy), versioning, the three models seeded | Edit → new version; old reviews keep their criteria. **Built and approved, then superseded by 3R (25 Nov 2026).** |
+| **3R — Models and accounts rebuild** (`docs/phases/phase-3r.md`, approved 25 Nov 2026) | 3R-0: bug fixes, docs, Inter title trial (mobile deferred: desktop first). 3R-i: unlimited user models with inline rule groups, templates, one tag library, Restore my setup (replaces 0012–0014). 3R-ii: per-user risk / news / session / instrument settings; account blueprints, a three-step add flow, buffers, Promote. 3R-iii: grading queue and panel lab. 3R-iv: shell polish, onboarding, Today card | Unlimited models edited inline with Undo; one tag library; per-user settings; accounts from blueprints with buffers in $ and R; approved grading lab; fixture month figures unchanged |
+| **4 — Journal core** | Manual entry + cTrader CSV import (mapping, preview, de-dupe, undo), trade log, trade page (stats, risk/R, the grading panel from 3R-iii with per-trade snapshots, tags, emotions, notes, attachments), Day View, Start My Day ritual + Progress Tracker, Notebook + templates, calendar, missed trades; price data if decision 1 = yes | Re-import adds 0 trades; totals match hand calculation on 10 trades; fixture month reproduces `docs/design/fixtures.md` |
 | **5 — Analytics** | Dashboard (fixed layout), all Overview stats, Health + Discipline scores, reports (Day & Time, Symbols, Risk, Strategies, Tags, Wins vs Losses, Compare, Calendar, Insights), global filters, insights engine, weekly/monthly recaps, What-If, pivot grid, custom stats, export | Every figure matches hand calculation on the fixture set; each insight and auto-fail has a test |
-| **6 — Backtest ledger** | Backtest accounts and trades by strategy version, separate stats, live vs backtest comparison | Backtest never mixes with live; comparison matches hand calculation |
+| **6 — Backtest ledger** | Backtest accounts and trades by model (each graded trade keeps its rule snapshot, 25 Nov 2026), separate stats, live vs backtest comparison | Backtest never mixes with live; comparison matches hand calculation |
 
-**V2:** cTrader API sync, replay, exit analysis, AI agents, mentor/group spaces, widget templates, mobile, sharing, payments.
+**V2:** cTrader API sync, replay, exit analysis, AI agents, mentor/group spaces, widget templates, mobile (desktop first; Ikram, 25 Nov 2026), sharing, payments.
 
 ## 6. Costs
+*While personal.* A commercial launch adds Vercel Pro, a paid Supabase plan and billing (Q112).
+
 Claude Pro (Claude Code included) · GitHub + Actions free tier · Supabase Free × 2 · Vercel Hobby · free fonts and libraries = $0 extra. Price data source: TBD in decision 1.
 
 ## 7. Risks
