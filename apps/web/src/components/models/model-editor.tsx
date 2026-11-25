@@ -322,7 +322,7 @@ export function ModelEditor({ slug, model, name, basePath, base, draft, taxonomy
       <section aria-labelledby="editor-title" className="card-surface flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-3">
           <ModelIcon slug={slug} className="size-6" />
-          <h2 id="editor-title" className="text-xl font-semibold">
+          <h2 id="editor-title" className="type-section-title">
             Edit {name}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">Draft · not used for grading</span>

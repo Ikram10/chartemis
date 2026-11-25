@@ -64,9 +64,13 @@ function Swatches() {
 }
 
 const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[] = [
-  { utility: "type-page-title", spec: "Cinzel 600 · 28/34 · +3%", sample: "Dashboard" },
-  { utility: "type-section-title", spec: "Cinzel 600 · 20/28 · +3% · lab headings", sample: "Design system" },
+  { utility: "type-wordmark", spec: "Cinzel 600 · 22/28 · +8% · the logo wordmark", sample: "Chartemis" },
+  { utility: "type-milestone", spec: "Cinzel 600 · 28/34 · +3% · journaling streak and milestone numerals", sample: "13" },
+  { utility: "type-signin-headline", spec: "Cinzel 600 · 34/42 · +3% · sign-in headline", sample: "The anatomy of a perfect trade." },
+  { utility: "type-kpi-hero", spec: "Inter 600 · 40/46 · tabular · the one hero per screen", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: formatR(FIXTURE_SUMMARY.netR) },
+  { utility: "type-page-title", spec: "Inter 600 · 24/30 · −1%", sample: "Dashboard" },
+  { utility: "type-section-title", spec: "Inter 600 · 20/28 · 0 · section headings, trade title", sample: "Design system" },
   { utility: "type-card-title", spec: "Inter 600 · 15/22", sample: "Trade win %" },
   { utility: "type-body", spec: "Inter 400 · 14/22", sample: "Grade execution, not outcome." },
   { utility: "type-label", spec: "Inter 500 · 12/18", sample: "Execution window" },

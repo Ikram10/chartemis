@@ -79,7 +79,7 @@ export function VersionDetail({ slug, name, basePath, number, label, published, 
       <section aria-labelledby="version-title" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
           <ModelIcon slug={slug} className="size-6" />
-          <h2 id="version-title" className="text-xl font-semibold">
+          <h2 id="version-title" className="type-section-title">
             {name}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">

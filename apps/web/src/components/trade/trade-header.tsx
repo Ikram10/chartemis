@@ -56,7 +56,7 @@ export function TradeHeader({ trade }: { trade: TradePageData }) {
             </Button>
           )}
         </nav>
-        <h1 className="type-trade-title">{trade.pair.replace("/", "")}</h1>
+        <h1 className="type-section-title">{trade.pair.replace("/", "")}</h1>
         <p className="type-label text-muted-foreground">{trade.dateLabel}</p>
         {trade.outsideMonth ? <p className="type-label text-muted-foreground">· example trade, outside the fixture month</p> : null}
       </div>

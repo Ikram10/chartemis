@@ -712,7 +712,12 @@
   - `/lab/titles` compares Cinzel 28, Inter 28 and Inter 24 on the top bar, the Dashboard header and KPI row, real titles and the trade title.
   - A switch on `/lab` applies the choice to every lab screen in that browser; the real app keeps Cinzel.
   - Inter-title captures of Dashboard, Models SLQ Rules, Settings → Accounts and the 19 Nov trade are in `design/screens/*__inter__*` and `*__inter-24__*`.
-  - ui-reviewer recommends **Inter 600 24/30**: at 28 the title competes with the KPI row. **Ikram to decide.** Adopting it means changing `type-page-title`, design-direction §5.2 and tokens.json, and removing the trial.
+  - ui-reviewer recommended **Inter 600 24/30**: at 28 the title competes with the KPI row.
+- **Q-E decided (Ikram, 25 Nov): Inter 24.** Applied on the same branch (PR #27):
+  - `type-page-title` is Inter 600 24/30 −1%, and `type-section-title` is Inter 20/28 (section headings and the trade title);
+  - Cinzel stays only on the wordmark, `type-milestone` (the journaling streak numeral, Q66) and `type-signin-headline`; slogans and the loader are Inter; the Discipline score uses `type-kpi`; seven raw headings use `type-section-title`; the Settings header controls are top-aligned like `PageHeader`;
+  - design-direction §5.2 and tokens.json are updated;
+  - the trial (switch, `/lab/titles`, captures, e2e) is removed.
 
 ## Next actions, in order
 1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). It stays as built; 3R replaces it.

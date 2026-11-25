@@ -99,7 +99,7 @@ export function ModelHeader({ view }: { view: ModelDetailView }) {
       <section aria-labelledby="model-name" className="card-surface flex flex-col gap-5 p-5">
         <div className="flex flex-wrap items-center gap-3">
           <ModelIcon slug={view.slug} className="size-6" />
-          <h2 id="model-name" className="text-xl font-semibold">
+          <h2 id="model-name" className="type-section-title">
             {view.name}
           </h2>
           <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">{view.versionLabel}</span>

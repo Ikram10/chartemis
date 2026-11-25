@@ -67,32 +67,3 @@ for (const route of LAB_ROUTES) {
     });
   }
 }
-
-/**
- * Q-E title-font trial (Phase 3R-0b): four real screens with Inter page titles at 28 and 24, saved
- * as <route>__<font>__<theme>.png beside the Cinzel captures above. Remove with the trial.
- */
-const TITLE_TRIAL_ROUTES = ["/lab/dashboard", "/lab/app-shell/models/slq/rules", "/lab/settings/accounts", "/lab/trade/19-nov"];
-for (const route of TITLE_TRIAL_ROUTES) {
-  for (const font of ["inter", "inter-24"] as const) {
-    for (const theme of THEMES) {
-      test(`${route} with ${font} titles in ${theme}`, async ({ page }) => {
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        await page.addInitScript(
-          ([t, f]) => {
-            window.localStorage.setItem("theme", t);
-            window.localStorage.setItem("chartemis-lab-title-font", f);
-          },
-          [theme, font] as const,
-        );
-        await page.goto(route);
-        await expect(page.locator("html")).toHaveAttribute("data-title-font", font);
-        await page.evaluate(() => document.fonts.ready);
-        await expect
-          .poll(() => page.locator(".recharts-responsive-container:not(:has(svg))").count(), { timeout: 10_000 })
-          .toBe(0);
-        await save(`${slug(route)}__${font}__${theme}.png`, await page.screenshot({ fullPage: true }));
-      });
-    }
-  }
-}

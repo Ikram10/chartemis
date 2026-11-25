@@ -48,7 +48,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
   const riskPct = risk !== null && trade.balanceBefore !== null ? (risk / trade.balanceBefore) * 100 : null;
   return (
     <article aria-labelledby="review-title" className="flex flex-col gap-6">
-      <h2 id="review-title" className="text-xl font-semibold">
+      <h2 id="review-title" className="type-section-title">
         Trade review: {trade.pair}, {trade.session === "new york" ? "New York" : trade.session === "london" ? "London" : "no session"}, {trade.setup}
       </h2>
 

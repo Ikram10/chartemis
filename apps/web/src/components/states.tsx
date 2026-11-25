@@ -40,14 +40,12 @@ export function ColumnGlyph({ size = 96, className }: { size?: number; className
 export interface EmptyStateProps {
   readonly title: string;
   readonly description: string;
-  /** One slogan line, in Cinzel. Which slogan belongs here is still to be decided. */
-  readonly slogan?: string;
   /** The single action that fixes the emptiness. */
   readonly action?: ReactNode;
   readonly className?: string;
 }
 
-export function EmptyState({ title, description, slogan, action, className }: EmptyStateProps) {
+export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center gap-4 px-6 py-10 text-center", className)}>
       <ColumnGlyph />
@@ -55,7 +53,6 @@ export function EmptyState({ title, description, slogan, action, className }: Em
         <p className="type-card-title">{title}</p>
         <p className="type-body text-muted-foreground">{description}</p>
       </div>
-      {slogan ? <p className="type-section-title text-bronze">{slogan}</p> : null}
       {action}
     </div>
   );

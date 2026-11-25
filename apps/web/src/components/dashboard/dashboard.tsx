@@ -155,7 +155,7 @@ export function DashboardWidgets() {
               <div className="flex w-full items-end justify-between gap-6">
                 <div className="flex flex-col gap-1">
                   <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
-                  <p className="type-page-title font-sans tabular-nums">{FIXTURE_SUMMARY.disciplineScore}</p>
+                  <p className="type-kpi tabular-nums">{FIXTURE_SUMMARY.disciplineScore}</p>
                 </div>
                 <ScoreBar value={FIXTURE_SUMMARY.disciplineScore} label="Discipline score" />
               </div>
@@ -194,7 +194,7 @@ export function DashboardWidgets() {
             <div className="flex flex-col gap-1">
               <p className="type-label text-muted-foreground">Journaling streak</p>
               <p className="flex items-baseline gap-2">
-                <span className="type-page-title tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
+                <span className="type-milestone tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
                 <span className="type-label text-muted-foreground">trading days</span>
               </p>
             </div>
