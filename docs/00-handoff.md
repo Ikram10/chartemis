@@ -719,9 +719,11 @@
   - design-direction §5.2 and tokens.json are updated;
   - the trial (switch, `/lab/titles`, captures, e2e) is removed.
 
+- **3R-0a (PR #26) and 3R-0b (PR #27) approved by Ikram (25 Nov).** PR #25 (3C-ii) was already approved.
+
 ## Next actions, in order
-1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). It stays as built; 3R replaces it.
-2. **Phase 3R** (`docs/phases/phase-3r.md`, approved 25 Nov): finish 3R-0a on `phase-3r-decisions` (PR), then 0b → i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
+1. **Merge PRs #25, #26 and #27** in order, on Ikram's go-ahead. #25 stays as built; 3R replaces it.
+2. **Phase 3R** (`docs/phases/phase-3r.md`): 3R-0 is done; next i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
