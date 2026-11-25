@@ -721,9 +721,28 @@
 
 - **3R-0a (PR #26) and 3R-0b (PR #27) approved by Ikram (25 Nov).** PR #25 (3C-ii) was already approved.
 
+## Merged on 25 Nov
+- **PRs #25, #26 and #27 merged** into `main` in order with merge commits (`0294776`, `535f1fc`, `a080196`) on Ikram's go-ahead. `main`'s files match the tested #27 head, and CI is green on `main`.
+
+## Done on 25 Nov (3R-i-a, branch `phase-3r-i-core`)
+- **Core `models/`:**
+  - user-owned models, rule groups, Check / Hard rule / Info, applies-to;
+  - grading: score, verdict ("Rule break" = hard miss or below pass mark; "Discretionary"), A+, Mistakes tags from missed rules;
+  - live-edit ops with exact Undo;
+  - the tag library with pick-one, required and model scopes;
+  - model problems;
+  - the per-trade `GradeSnapshot`.
+- **Core `templates/`:** SLQ, Traditional SMC and SMC 2.0 from audit_rubric §1 v3.6 (each rule with `src`, seven marked reworded), and the tag library template. These are additive; the old `strategy/*` stays until 3R-i-c.
+- **Tests:**
+  - every rule against its own rubric cell;
+  - the fixture month grades identically (stars, rule breaks, A+, Discipline 91);
+  - a guard keeps templates out of app code.
+- **Reviews:** rules-auditor findings fixed. Nine choices for Ikram are listed in `phase-3r.md` "For Ikram at the 3R-i-b checkpoint".
+
 ## Next actions, in order
-1. **Merge PRs #25, #26 and #27** in order, on Ikram's go-ahead. #25 stays as built; 3R replaces it.
-2. **Phase 3R** (`docs/phases/phase-3r.md`): 3R-0 is done; next i-a → i-b → i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
+1. **3R-i-a PR** for Ikram's review.
+2. **3R-i-b:** lab screens for the Models list, the inline rule editor and the tag library, on the core templates. Checkpoint A: Ikram approves the screens and answers the nine i-b choices.
+3. Then i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 

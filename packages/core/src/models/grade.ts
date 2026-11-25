@@ -1,0 +1,133 @@
+/**
+ * Grading a trade against its model (Phase 3R decisions Q-B, Rule break, Q101):
+ * - a rule applies when it is a Check or Hard rule and its applies-to matches the outcome; a Check
+ *   can also be marked "na" for this trade (a Hard rule can't: an automatic fail applies whatever
+ *   the stars, audit_rubric §1, so "na" on it stays undecided); Info rules never count;
+ * - with at least one graded section, the score is sections passed ÷ sections that have an
+ *   applicable rule; a section passes only when every applicable rule in it is met;
+ * - otherwise the score is applicable rules met ÷ applicable rules;
+ * - the verdict is "discretionary" for a discretionary trade, else "rule-break" when any
+ *   applicable hard rule is missed or the score is below the pass mark, else "ok";
+ *   "open" while an applicable rule is still undecided, or when nothing applies at all.
+ */
+import { activeGroups, type ModelRule, type Outcome, type TradingModel } from "./types";
+
+export type RuleResult = "met" | "missed" | "na";
+/** Results by rule id. A rule with no entry is undecided. */
+export type RuleResults = Readonly<Record<string, RuleResult>>;
+
+export type SectionStatus = "passed" | "failed" | "open" | "none";
+export type Verdict = "ok" | "rule-break" | "discretionary" | "open";
+
+export interface GradeScore {
+  readonly basis: "sections" | "rules";
+  readonly passed: number;
+  readonly total: number;
+  /** Every applicable rule has a result. */
+  readonly complete: boolean;
+  /** Per graded section (basis "sections" only), in order. */
+  readonly sections: readonly { readonly groupId: string; readonly status: SectionStatus }[];
+  /** Applicable hard rules that were missed. */
+  readonly hardMisses: readonly string[];
+}
+
+export function ruleApplies(rule: ModelRule, outcome: Outcome, results: RuleResults): boolean {
+  if (rule.kind === "info") return false;
+  if (rule.kind === "check" && results[rule.id] === "na") return false;
+  return rule.appliesTo === "always" || rule.appliesTo === outcome;
+}
+
+function sectionStatus(rules: readonly ModelRule[], outcome: Outcome, results: RuleResults): SectionStatus {
+  const applicable = rules.filter((r) => ruleApplies(r, outcome, results));
+  if (applicable.length === 0) return "none";
+  if (applicable.some((r) => results[r.id] === "missed")) return "failed";
+  if (applicable.some((r) => results[r.id] !== "met")) return "open";
+  return "passed";
+}
+
+/** Results that can't be recorded: "na" on a Hard rule. */
+export function resultProblems(model: TradingModel, results: RuleResults): string[] {
+  return activeGroups(model)
+    .flatMap((g) => g.rules)
+    .filter((r) => r.kind === "hard" && results[r.id] === "na")
+    .map((r) => `"${r.text}" is a hard rule, so it can't be marked not applicable.`);
+}
+
+export function gradeScore(model: TradingModel, results: RuleResults, outcome: Outcome): GradeScore {
+  const groups = activeGroups(model);
+  const applicable = groups.flatMap((g) => g.rules).filter((r) => ruleApplies(r, outcome, results));
+  const hardMisses = applicable.filter((r) => r.kind === "hard" && results[r.id] === "missed").map((r) => r.id);
+  const complete = applicable.every((r) => results[r.id] === "met" || results[r.id] === "missed");
+
+  const graded = groups.filter((g) => g.graded);
+  if (graded.length > 0) {
+    const sections = graded.map((g) => ({ groupId: g.id, status: sectionStatus(g.rules, outcome, results) }));
+    const counted = sections.filter((s) => s.status !== "none");
+    return {
+      basis: "sections",
+      passed: counted.filter((s) => s.status === "passed").length,
+      total: counted.length,
+      complete,
+      sections,
+      hardMisses,
+    };
+  }
+  return {
+    basis: "rules",
+    passed: applicable.filter((r) => results[r.id] === "met").length,
+    total: applicable.length,
+    complete,
+    sections: [],
+    hardMisses,
+  };
+}
+
+/** Whether the score reaches the pass mark. A model with no pass mark, or nothing to score, passes. */
+export function meetsPassMark(score: Pick<GradeScore, "passed" | "total">, passMark: number | null): boolean {
+  if (passMark === null || score.total === 0) return true;
+  // Compare whole counts, so 4 of 5 against 0.8 is exact.
+  return score.passed >= Math.ceil(passMark * score.total - 1e-9);
+}
+
+export interface VerdictInput {
+  readonly model: TradingModel;
+  readonly results: RuleResults;
+  readonly outcome: Outcome;
+  /** A discretionary trade (Q101): graded so the skipped rules show, but its verdict is "discretionary". */
+  readonly discretionary: boolean;
+}
+
+export function verdictOf({ model, results, outcome, discretionary }: VerdictInput): Verdict {
+  if (discretionary) return "discretionary";
+  const score = gradeScore(model, results, outcome);
+  if (score.hardMisses.length > 0) return "rule-break";
+  if (!score.complete || score.total === 0) return "open";
+  return meetsPassMark(score, model.passMark) ? "ok" : "rule-break";
+}
+
+export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
+  ok: "Within the rules",
+  "rule-break": "Rule break, review required",
+  discretionary: "Discretionary",
+  open: "Not fully graded",
+};
+
+/**
+ * An A+ execution (Q17, Q79, Q80): every applicable section or rule met, no hard rule missed, not
+ * discretionary, and no unresolved No stop or Data quality flag. Mistakes tags do not block it.
+ */
+export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag: boolean }): boolean {
+  if (input.discretionary || input.unresolvedDataFlag) return false;
+  const score = gradeScore(input.model, input.results, input.outcome);
+  return score.complete && score.total > 0 && score.passed === score.total && score.hardMisses.length === 0;
+}
+
+/** The Mistakes tags the missed rules add, once each, in rule order. */
+export function missedRuleTags(model: TradingModel, results: RuleResults, outcome: Outcome): readonly string[] {
+  const tags: string[] = [];
+  for (const group of activeGroups(model))
+    for (const rule of group.rules)
+      if (rule.mistakeTagId && ruleApplies(rule, outcome, results) && results[rule.id] === "missed" && !tags.includes(rule.mistakeTagId))
+        tags.push(rule.mistakeTagId);
+  return tags;
+}

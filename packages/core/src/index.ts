@@ -13,3 +13,5 @@ export * from "./progress/progress";
 export * from "./accounts/limits";
 export * from "./accounts/drawdown";
 export * from "./strategy";
+export * from "./models";
+export * from "./templates";
