@@ -6,7 +6,6 @@ import {
   gradeScore,
   isAPlusExecution,
   isAPlusGrade,
-  isBreakeven,
   missedRuleTags,
   MODEL_TEMPLATES,
   modelTemplate,
@@ -14,12 +13,11 @@ import {
   TAXONOMY,
   verdictOf,
   type ModelTemplateKey,
-  type Outcome,
-  type RuleResults,
   type TemplateRule,
 } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
+import { fixtureGrade, MISSED_BY_DAY, outcomeOf, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { disciplineScore } from "./trades-data";
 
 /**
@@ -106,38 +104,9 @@ describe("model templates are built from audit_rubric §1, word for word", () =>
   });
 });
 
-/** The fixture month graded with the templates. */
-const KEY: Readonly<Record<FixtureTrade["model"], ModelTemplateKey>> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc-2-0" };
-const outcomeOf = (r: number): Outcome => (isBreakeven(r) ? "breakeven" : r > 0 ? "winner" : "loser");
-
-/** The rule each failed star missed, from the fixtures.md "Failed-star reasons" (rules-auditor, 25 Nov). */
-const MISSED_BY_DAY: Readonly<Record<string, readonly string[]>> = {
-  "2 Nov": ["slq.s5.no-early-exit"],
-  "3 Nov": ["slq.s2.v2-m5-manipulation", "slq.s4.limit-order"],
-  "11 Nov": ["slq.s5.no-be-before-target"],
-  "16 Nov": ["slq.s2.dxy-confirmed"],
-};
-const SLQ_V2 = ["slq frankfurt sweep asia", "slq lull sweep london"];
-const SLQ_LONDON = ["slq london sweep asia", "slq frankfurt sweep asia"];
-
-/**
- * The fixture's grade under its template: its failed-star reasons missed, the SLQ rules for the
- * other variation or session marked "na", everything else met.
- */
-function fixtureGrade(t: FixtureTrade): RuleResults {
-  const model = modelTemplate(KEY[t.model]);
-  const results: Record<string, "met" | "missed" | "na"> = {};
-  for (const { rule } of activeRules(model)) if (rule.kind !== "info") results[rule.id] = "met";
-  if (model.id === "slq") {
-    if (!SLQ_V2.includes(t.setup)) results["slq.s2.v2-m5-manipulation"] = "na";
-    results[SLQ_LONDON.includes(t.setup) ? "slq.s5.ny-fixed-2r" : "slq.s5.london-profit-plan"] = "na";
-  }
-  for (const id of MISSED_BY_DAY[t.day] ?? []) {
-    expect(id in results, id).toBe(true);
-    results[id] = "missed";
-  }
-  return results;
-}
+/** The fixture month graded with the templates (the same grading the lab screens show). */
+const KEY = TEMPLATE_OF_FIXTURE;
+const gradeOf = (t: FixtureTrade) => fixtureGrade(t, modelTemplate(KEY[t.model]));
 
 describe("the fixture month grades the same under the new model system", () => {
   const reviewed = FIXTURE_TRADES.filter((t) => t.stars !== null);
@@ -152,7 +121,7 @@ describe("the fixture month grades the same under the new model system", () => {
   it("every reviewed trade keeps its stars, rule-break verdict and A+", () => {
     for (const t of reviewed) {
       const model = modelTemplate(KEY[t.model]);
-      const results = fixtureGrade(t);
+      const results = gradeOf(t);
       const outcome = outcomeOf(t.r);
       const score = gradeScore(model, results, outcome);
       expect(score, t.day).toMatchObject({ basis: "sections", passed: t.stars, total: 5, complete: true });
@@ -166,12 +135,12 @@ describe("the fixture month grades the same under the new model system", () => {
   it("an automatic fail still adds its Mistakes tag (16 Nov: no dxy confirmation)", () => {
     const t = reviewed.find((x) => x.autoFail)!;
     expect(t.day).toBe("16 Nov");
-    expect(missedRuleTags(modelTemplate(KEY[t.model]), fixtureGrade(t), outcomeOf(t.r))).toContain("mistakes.no-dxy-confirmation");
+    expect(missedRuleTags(modelTemplate(KEY[t.model]), gradeOf(t), outcomeOf(t.r))).toContain("mistakes.no-dxy-confirmation");
   });
 
   it("the Discipline score (mean of graded-section pass rates) is unchanged: 91", () => {
     const rates = [1, 2, 3, 4, 5].map((star) => {
-      const passed = reviewed.filter((t) => gradeScore(modelTemplate(KEY[t.model]), fixtureGrade(t), outcomeOf(t.r)).sections[star - 1]!.status === "passed").length;
+      const passed = reviewed.filter((t) => gradeScore(modelTemplate(KEY[t.model]), gradeOf(t), outcomeOf(t.r)).sections[star - 1]!.status === "passed").length;
       return (passed / reviewed.length) * 100;
     });
     const score = rates.reduce((a, b) => a + b, 0) / rates.length;

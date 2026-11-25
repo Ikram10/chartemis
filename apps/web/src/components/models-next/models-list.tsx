@@ -1,0 +1,269 @@
+"use client";
+
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { activeRules, type ModelTemplateKey } from "@chartemis/core";
+import { ArrowDown, ArrowUp, ChevronDown, GripVertical, MoreVertical, Plus } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { isSmallSample } from "@/components/sample-size";
+import { SegmentedControl } from "@/components/segmented-control";
+import { EmptyState } from "@/components/states";
+import { AmountText, pct, ratio } from "@/components/reports/stat-parts";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { modelStats } from "@/lab/models-data";
+import { disciplineOf, SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
+import { useLabModels, type LabModel } from "@/lab/next-models-store";
+import { NEXT_MODELS_PATH, NextModelIcon, plural } from "./shared";
+
+/** "New model ▾": Blank · Duplicate… · From template ▸ (3R spec, ux-review §6.1). */
+export function NewModelMenu() {
+  const router = useRouter();
+  const addModel = useLabModels((s) => s.addModel);
+  const templates = useLabModels((s) => s.templates);
+  const all = useLabModels((s) => s.models);
+  const models = all.filter((m) => !m.model.archived);
+  const open = (id: string) => router.push(`${NEXT_MODELS_PATH}/${id}/rules` as Route);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button />}>
+        <Plus aria-hidden strokeWidth={1.5} /> New model <ChevronDown aria-hidden strokeWidth={1.5} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuItem onClick={() => open(addModel({ kind: "blank" }))}>Blank model</DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>From template</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-56">
+            {templates.map((t) => (
+              <DropdownMenuItem key={t.key} onClick={() => open(addModel({ kind: "template", key: t.key }))}>
+                <NextModelIcon templateKey={t.key} /> {t.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger disabled={!models.length}>Duplicate</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-56">
+            {models.map((m) => (
+              <DropdownMenuItem key={m.model.id} onClick={() => open(addModel({ kind: "duplicate", id: m.model.id }))}>
+                {m.model.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href={`${NEXT_MODELS_PATH}/new` as Route} />}>Compare templates…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function figures(m: LabModel) {
+  if (!m.templateKey || m.model.id !== m.templateKey) return null;
+  const stats = modelStats(SLUG_OF_TEMPLATE[m.templateKey as ModelTemplateKey]);
+  return { stats, discipline: disciplineOf(m.templateKey) };
+}
+
+function Row({
+  m,
+  index,
+  count,
+  onMove,
+  onArchived,
+}: {
+  m: LabModel;
+  index: number;
+  count: number;
+  onMove: (from: number, to: number) => void;
+  onArchived: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: m.model.id, disabled: m.model.archived });
+  const setArchived = useLabModels((s) => s.setArchived);
+  const addModel = useLabModels((s) => s.addModel);
+  const router = useRouter();
+  const f = figures(m);
+  const rules = activeRules(m.model).filter(({ rule }) => rule.kind !== "info").length;
+  const muted = f ? isSmallSample(f.stats.trades) : false;
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("grid grid-cols-[2rem_minmax(12rem,28rem)_repeat(5,6.5rem)_2.5rem] items-center gap-2 border-b border-border px-2 py-2 text-[13px] last:border-b-0", isDragging && "relative z-10 bg-raised")}
+    >
+      {m.model.archived ? (
+        <span />
+      ) : (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${m.model.name}. Space to pick up, arrows to move.`}
+          onKeyDown={(e) => {
+            if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+              e.preventDefault();
+              onMove(index, index + (e.key === "ArrowUp" ? -1 : 1));
+              return;
+            }
+            listeners?.onKeyDown?.(e);
+          }}
+          className="inline-flex size-8 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <GripVertical aria-hidden strokeWidth={1.5} className="size-4" />
+        </button>
+      )}
+      <Link href={`${NEXT_MODELS_PATH}/${m.model.id}` as Route} className="flex min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
+        <NextModelIcon templateKey={m.templateKey} />
+        <span className="truncate">{m.model.name}</span>
+      </Link>
+      <span className="text-right tabular-nums">{rules}</span>
+      <span className="text-right tabular-nums">{f ? f.stats.trades : "—"}</span>
+      <span className="text-right">{f ? <AmountText amount={f.stats.net} muted={muted} /> : "—"}</span>
+      <span className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>{f ? ratio(f.stats.profitFactor) : "—"}</span>
+      <span className={cn("text-right tabular-nums", f && isSmallSample(f.discipline.graded) && "text-muted-foreground")}>{f ? pct(f.discipline.score) : "—"}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label={`${m.model.name} actions`} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring">
+          <MoreVertical aria-hidden strokeWidth={1.5} className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          {m.model.archived ? (
+            <DropdownMenuItem onClick={() => setArchived(m.model.id, false)}>Restore</DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem render={<Link href={`${NEXT_MODELS_PATH}/${m.model.id}/rules` as Route} />}>Edit rules</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(`${NEXT_MODELS_PATH}/${addModel({ kind: "duplicate", id: m.model.id })}/rules` as Route)}>Duplicate</DropdownMenuItem>
+              <DropdownMenuItem disabled={index === 0} onClick={() => onMove(index, index - 1)}>
+                <ArrowUp aria-hidden strokeWidth={1.5} /> Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={index === count - 1} onClick={() => onMove(index, index + 1)}>
+                <ArrowDown aria-hidden strokeWidth={1.5} /> Move down
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  setArchived(m.model.id, true);
+                  onArchived(m.model.id);
+                }}
+              >
+                Archive
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
+/**
+ * Your models (3R): as many as you like, in your order. Figures come from the fixture month for
+ * models made from a template; a model you built has no graded trades yet, so it shows "—".
+ */
+export function NextModelsList() {
+  const [view, setView] = useState<"active" | "archived">("active");
+  const all = useLabModels((s) => s.models);
+  const reorder = useLabModels((s) => s.reorder);
+  const announcement = useLabModels((s) => s.announcement);
+  const [moved, setMoved] = useState("");
+  const [archived, setArchivedId] = useState<string | null>(null);
+  const setArchived = useLabModels((s) => s.setArchived);
+  const rows = all.filter((m) => m.model.archived === (view === "archived"));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= rows.length) return;
+    const ids = arrayMove(rows.map((r) => r.model.id), from, to);
+    reorder(ids);
+    setMoved(`${rows[from]!.model.name} moved to position ${to + 1} of ${rows.length}.`);
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const ids = rows.map((r) => r.model.id);
+    move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+  };
+
+  return (
+    <section aria-labelledby="next-models" className="card-surface flex flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="next-models" className="type-card-title">
+            Your models
+          </h2>
+          <p className="type-label text-muted-foreground">Drag to reorder. Figures are from the fixture month; a model you build fills in from its first graded trade.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <SegmentedControl
+            label="Show"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: "active", label: "Active" },
+              { value: "archived", label: `Archived${all.some((m) => m.model.archived) ? ` (${all.filter((m) => m.model.archived).length})` : ""}` },
+            ]}
+          />
+          <NewModelMenu />
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState
+          title={view === "active" ? "No models yet" : "No archived models"}
+          description={view === "active" ? "Start from a template or a blank model." : "Archived models keep their trades and history and can be restored."}
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <div role="presentation" className="grid min-w-[52rem] grid-cols-[2rem_minmax(12rem,28rem)_repeat(5,6.5rem)_2.5rem] gap-2 border-b border-border px-2 pb-2 type-label text-muted-foreground">
+            <span />
+            <span>Model</span>
+            <span className="text-right">Rules</span>
+            <span className="text-right">Trades</span>
+            <span className="text-right">Net result</span>
+            <span className="text-right">Profit factor</span>
+            <span className="text-right">Discipline</span>
+            <span />
+          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={rows.map((r) => r.model.id)} strategy={verticalListSortingStrategy}>
+              <ul aria-label={view === "active" ? "Active models" : "Archived models"} className="min-w-[52rem]">
+                {rows.map((m, i) => (
+                  <Row key={m.model.id} m={m} index={i} count={rows.length} onMove={move} onArchived={setArchivedId} />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <p role="status" className="type-label text-muted-foreground">
+          {moved || announcement}
+        </p>
+        {archived && all.find((x) => x.model.id === archived)?.model.archived ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setArchived(archived, false);
+              setArchivedId(null);
+            }}
+          >
+            Undo archive
+          </Button>
+        ) : null}
+      </div>
+      <p className="type-label text-muted-foreground">{plural(rows.length, "model")} · Figures under 10 trades are greyed · Lab preview: nothing is saved.</p>
+    </section>
+  );
+}

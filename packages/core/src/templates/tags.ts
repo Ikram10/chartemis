@@ -107,7 +107,7 @@ export const TAG_LIBRARY_TEMPLATE: readonly TemplateCategory[] = [
       .map((t) => ({
         ...libraryTag("discretion", t, [], true),
         description:
-          "A trade that deliberately breaks part of a model's rules (for example entering early without confirmation), or an idea outside the playbook; full reasoning required; max 0.5% risk (more = ⭐ 4 fail).",
+          "A trade that deliberately breaks part of a model's rules (for example entering early without confirmation), or an idea outside the playbook; full reasoning required; max 0.5% risk (more = star IV fail).",
       })),
   ),
   copied("trend", "custom", false, false),
