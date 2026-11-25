@@ -24,6 +24,11 @@ export interface Tag {
   readonly pick?: { readonly group: string; readonly required: boolean };
   /** Models whose trades may carry this tag; absent = every model the category applies to. */
   readonly models?: readonly TagScope[];
+  /**
+   * The tag's identity across taxonomy versions (Q103): kept when the tag is renamed or edited, new
+   * for a new tag. Set on saved versions only (`tags.lineage_id`); the constants here have none.
+   */
+  readonly lineage?: string;
 }
 
 export interface TagCategory {

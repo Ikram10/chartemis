@@ -504,6 +504,7 @@ export type Database = {
           category_id: string
           description: string | null
           id: string
+          lineage_id: string
           models: string[] | null
           pick_group: string | null
           pick_required: boolean | null
@@ -518,6 +519,7 @@ export type Database = {
           category_id: string
           description?: string | null
           id?: string
+          lineage_id?: string
           models?: string[] | null
           pick_group?: string | null
           pick_required?: boolean | null
@@ -532,6 +534,7 @@ export type Database = {
           category_id?: string
           description?: string | null
           id?: string
+          lineage_id?: string
           models?: string[] | null
           pick_group?: string | null
           pick_required?: boolean | null
@@ -610,7 +613,15 @@ export type Database = {
         Args: { p_version: string }
         Returns: undefined
       }
+      has_plain_setup: {
+        Args: { p_scope: string; p_user: string; p_version: string }
+        Returns: boolean
+      }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      jsonb_is_text_array: {
+        Args: { p: Json; p_allow_null: boolean }
+        Returns: boolean
+      }
       jsonb_object_within: {
         Args: { p: Json; p_keys: string[] }
         Returns: boolean
@@ -625,12 +636,17 @@ export type Database = {
         Args: { p_note: string; p_version: string }
         Returns: Json
       }
+      same_scope: { Args: { a: string[]; b: string[] }; Returns: boolean }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string
       }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
       save_draft: {
+        Args: { p_content: Json; p_version: string }
+        Returns: undefined
+      }
+      save_taxonomy_draft: {
         Args: { p_content: Json; p_version: string }
         Returns: undefined
       }
@@ -641,6 +657,10 @@ export type Database = {
       strategy_version_problem: {
         Args: { p_user: string; p_version: string }
         Returns: string
+      }
+      taxonomy_category_json: {
+        Args: { p_key: string; p_user: string; p_version: string }
+        Returns: Json
       }
       taxonomy_version_problem: {
         Args: { p_user: string; p_version: string }

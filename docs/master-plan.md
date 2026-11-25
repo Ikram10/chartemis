@@ -78,7 +78,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | rule_groups / rules | The model's own checklist (Q99), per model version | group title · rule title, outcome_scope (always/winner/loser/breakeven) |
 | rubric_criteria | Star criteria per model version | version_id, star 1–5, criterion |
 | auto_fail_rules | The automatic fails that apply, per model version | key, label, mistake_tag (Q18) |
-| taxonomy_versions / tag_categories / tags | The taxonomy, versioned on its own and shared by every model and discretion trades (Q69) | number, status · key, label, models · value, description, setup model, pick group, models |
+| taxonomy_versions / tag_categories / tags | The taxonomy, versioned on its own and shared by every model and discretion trades (Q69) | number, status · key, label, models · value, lineage_id (stable across versions, Q103), description, aliases, setup model, pick group, models; categories also keep their src |
 | trades | One trade | account, strategy_version, model, pair, direction, trade_type (live/missed/sample/backtest), planned SL/TP (+ partials), risk, net P&L, R, result, session, window, reviewed, source, dedupe_key |
 | trade_legs | Fills | side, time, price, lots, commission, swap |
 | trade_tags · trade_rule_checks | Tags; rules followed | trade_id, tag_id · trade_id, rule_id, followed |

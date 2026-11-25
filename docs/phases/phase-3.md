@@ -23,6 +23,9 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 | Q106 | Third publish refusal: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC). |
 | Q107 | A rubric criterion is one line (audit_rubric §1 is a table). The editor turns a line break into a space; core and 0013 refuse one. |
 | Q108–Q109 | Each automatic fail adds only its own Mistakes tag: No DXY confirmation → `no dxy confirmation`, Dual sweep → `dual sweep violation`, Wrong trigger → `wrong trigger`. Shown as fixed text; core and 0013 refuse any other. |
+| Q103 | Tags carry a stable `lineage_id`, copied into each draft; reports group by category key + lineage, named from the latest published version. Trade tags and reviews point at published versions only (trigger in Phase 4). |
+| Q110 | Doc-stated tag structure is enforced, not edited: kept categories and tags keep their models, setup model and pick group; no new pick tags; pick tags stay; each model and discretion keeps a setup tag. Core and 0014. |
+| Q111 | Phase 4 checks a trade's tags against the taxonomy version it was tagged on. |
 | DXY / A+ | The DXY direction check and the A+ note stay read only from core, labelled as such; not versioned. |
 
 ## 3A — Data and core (branch `phase-3a-strategies-data`)
@@ -52,14 +55,22 @@ Approved by Ikram on 24 Nov 2026. Goal: the Models become real. SLQ, Traditional
 Two stacked PRs: **3C-i** (model editing, publish, Versions, migration 0013 with `save_draft`) and **3C-ii** (taxonomy editor in Settings → Tags). Lab routes use path segments, not query strings, because of the hidden-copy issue with query routes.
 - [x] **Lab first** (Q15): `/lab/strategies/slq/edit`, `/edit/publish` (the publish dialog) and `/versions/2` (a version diff), for approval.
 - [x] **Edit rubric:** a draft of the five criteria and the automatic fails, then a publish dialog with the diff, a change note and "Copy for the docs".
-- [ ] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way.
+- [x] **Taxonomy editor:** categories and tags with descriptions and model scope, versioned the same way. Tags keep their `lineage_id` (Q103, migration 0014). Q110 keeps the playbook's tag structure.
+- [x] **Migration 0014** on staging (24 Nov): `tags.lineage_id`, `save_taxonomy_draft`, Q55 in reverse and Q110 at publish; checks pass.
+- [x] **Lab (Checkpoint A):** `/lab/settings/tags/edit`, `/edit/publish`, `/edit/refused`, `/versions`, `/versions/2`, `/draft-open`. **Approved by Ikram (24 Nov)** on PR #25.
+- [x] **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>`, `/edit`; server actions; e2e.
+- [x] Ikram's staging test on the PR #25 preview: **3C-ii approved (24 Nov)**. 0014 on prod (24 Nov); checks pass.
+
+## For the Phase 4 spec
+- `checkTradeTags` checks a trade's tags against the taxonomy version it was tagged on, not the constant `TAXONOMY` (Q111).
+- Trade tags and reviews point at published versions only, by trigger (Q103).
 - [x] **Checklist (Q99):** groups and rules with outcome scope, in the draft.
 - [x] **Versions tab:** each published version, its date, note and diff. Older versions are read only.
 - [x] **Migration 0013:** `save_draft` (the only write path for a version's rows), blank `source` on new drafts (Q104), the Q106–Q109 refusals; on staging and prod (24 Nov), where the strategies, accounts and allowlist checks pass.
 - [x] **Real pages (3C-i):** `/models/<model>/edit`, server actions `saveDraft` / `publishDraft` / `discardDraft` (stale-tab refusal), `/models/<model>/version/<n>`, "Continue draft" on Rules and Versions. Lab also has `/lab/strategies/traditional-smc/edit` and `/slq/versions/1`.
 - [x] Ikram checks on the PR preview (staging): edit, publish, version 2 and its diff, version 1 unchanged, discard. **3C-i approved by Ikram (24 Nov)** on PR #24.
 - [ ] Rename from the Models row menu (still "Soon").
-- [ ] **3C-ii carry-overs:** a taxonomy publish refuses narrowing a tag's or category's scope under a model whose current fail adds it (reverse Q55, core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
+- [x] **3C-ii carry-overs:** reverse Q55 (core and SQL); `taxonomyDiff` compares `src`, category order and tag order.
 
 ## Verification
 1. Unit tests:

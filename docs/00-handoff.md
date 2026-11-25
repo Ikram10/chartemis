@@ -487,6 +487,12 @@
 - **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
 - **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
 
+## Phase 2 live (24 Nov; from PR #20, closed as folded in here)
+- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod, `accounts_rls.sql` passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
+- **PRs #17, #18 and #19 merged** into `main` in order with merge commits. `main` was `760af9f`; after each merge its files matched the tested PR head. CI was green on it.
+- **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
+- **Phase 2 is complete.**
+
 ## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`)
 - **Q98:** you edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project.
 - **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
@@ -524,7 +530,7 @@
 - **Next:** merge PR #22, then 3B (real Models pages). (Done: PR #22 and #23 merged.)
 
 ## Decided on 24 Nov (3B)
-- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) is ready to merge; its handoff conflict is resolved. It is still open.
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) was later closed and folded into this handoff (see "Phase 2 live").
 - **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
 
 ## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
@@ -632,14 +638,44 @@
 - **Not done (3C-i):** Rename from the row menu stays "Soon".
 - **3C-i approved by Ikram (24 Nov)** after his staging test on the PR #24 preview.
 - **Migration 0013 on prod** (24 Nov, on Ikram's go-ahead): only 0013 was pending; on prod, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
-- **Left for 3C-ii:**
+- **Left for 3C-ii** (both done in 3C-ii, see below):
   - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
   - `taxonomyDiff` must compare `src`, category order and tag order.
 
+## Done on 24 Nov (3C-i merged)
+- **PR #24 merged** into `main` (merge commit `4c10fa8`); its files match the tested PR head and CI is green on `main`. **3C-i is complete.**
+
+## Decided on 24 Nov (Q103, Ikram: "do what you recommend")
+- **Tag identity across versions:** each tag gets a stable `lineage_id`. A new tag gets a new one; `start_taxonomy_draft` copies it, so a renamed or re-described tag keeps it. Reports group by category `key` + tag `lineage_id` and show the tag's name from the latest published version that has it; a tag dropped later keeps its history under its last name, marked "no longer in the taxonomy". Grouping by value was rejected because a rename would split a tag's history.
+- Within one taxonomy version, a `lineage_id` is unique per category; a lineage stays in its own category (moving a tag to another category is a new tag).
+- **Published versions only:** trade tags and reviews must point at a published taxonomy / model version. The trigger lands with `trade_tags` and `trade_reviews` in Phase 4 (written into the Phase 4 spec when it is drafted).
+
+## Decided on 24 Nov (Q110–Q111, taxonomy editing)
+- **Q110 (enforce in code):** what the playbook states as tag structure can't be changed by a taxonomy edit. Against the version the draft came from:
+  - a kept category keeps the models it is used on (Trend, Point of Interest, Premium/Discount stay SMC-only; Mistakes stays on discretion, Q29);
+  - a kept tag keeps its models (`dual sweep violation` stays SLQ and SMC 2.0, Q55), its setup's model and its pick group;
+  - no new tag joins a pick group, and a pick-group tag (`pro trend`, `counter trend`, `pd swept`) can't be removed;
+  - a model or discretion that had a setup tag keeps one (playbook §8); a pick group exists only in Setups.
+  Names, descriptions, new tags (with their own scope) and other removals stay editable. Model, Execution Window and Session stay fully read only (core `LOCKED_CATEGORIES`). Q110, Q103 and Q111 change nothing in the trading docs, so there is nothing to mirror. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
+- **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
+- **For the Phase 4 spec:** `checkTradeTags` on a stored taxonomy version (Q111); trade tags and reviews point at published versions only, by trigger (Q103).
+
+## Done on 24 Nov (3C-ii so far, branch `phase-3c-ii-taxonomy`)
+- **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
+- **Migration 0014** on **staging** (24 Nov, Ikram's go-ahead; prod untouched): `tags.lineage_id`, `save_taxonomy_draft` (the only write path; direct writes revoked), Q55 in reverse and Q110 at taxonomy publish. On staging `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated. db-security-auditor: no blocker, findings fixed, re-check clean.
+- **Lab (Checkpoint A, for Ikram):** `/lab/settings/tags/edit` (sample draft), `/edit/publish`, `/edit/refused` (narrowing `wrong trigger` off Traditional SMC), `/versions`, `/versions/1`, `/versions/2` (sample), `/draft-open`; Settings → Tags has a Versions tab and Edit tags. ui-reviewer and rules-auditor findings fixed.
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #25 preview.
+- **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>` and `/edit` on the real Settings shell; the Settings menu's Content item is live. Used counts read "—" until trades exist.
+  - `lib/taxonomy/data.ts` loads the published versions, the open draft and the tags the models' current fails add (via `loadModelsFor`, so a first visit seeds).
+  - Server actions `saveTaxonomyDraft`, `publishTaxonomyDraft`, `discardTaxonomyDraft` (`lib/taxonomy/actions.ts`): check the user, rebuild the input (`parseTaxonomyContent`), refuse a stale tab, run core `taxonomyProblems` before publish, and map our own refusals to plain words. Publish opens `/settings/tags/versions/<n>?published=1`.
+  - Saved tags carry their `lineage_id` through the mapping (`lib/models/mapping.ts`).
+  - e2e: editor, publish dialog, the reverse-Q55 refusal, blank name and Undo, a read-only version, axe on every new lab route in both themes.
+- **3C-ii approved by Ikram (24 Nov)** after his staging test on the PR #25 preview.
+- **Migration 0014 on prod** (24 Nov, on Ikram's go-ahead): no taxonomy drafts or later versions existed; only 0014 was pending. On prod `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
+
 ## Next actions, in order
-1. **Merge PR #24** on Ikram's go-ahead (3C-i approved, 0013 on prod). PR #20 (docs) is still open.
-2. **3C-ii:** the taxonomy editor in Settings → Tags, with the reverse Q55 check and the fuller `taxonomyDiff`. Decide Q103 first, since it touches taxonomy versions.
-3. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
+1. **Merge PR #25** on Ikram's go-ahead (3C-ii approved, 0014 on prod). That completes Phase 3.
+2. Research an M1 price-data source (EUR/USD, USD/CAD, DXY) and an economic-calendar source; record the decisions before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -667,7 +703,6 @@
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | How is a discretion trade graded? It has no model, so it has no rubric. audit_rubric §4 says "more = ⭐ 4 fail" for over 0.5% risk. Do the automatic fails apply to it? | Phase 4 |
-| 103 | Each taxonomy version has new tag ids. Should reports group tags across versions by category and value? Also, reviews must point at published versions only, which needs a trigger. | Phase 4 spec |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

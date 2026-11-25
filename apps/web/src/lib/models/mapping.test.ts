@@ -6,6 +6,13 @@ import { MODEL_SLUGS, modelOfSlug } from "./slugs";
 
 const SEEDED = "2026-11-24T13:05:00Z";
 
+/** A saved tag without its lineage (Q103), to compare with the constants. */
+const withoutLineage = <T extends { lineage?: string }>(t: T): Omit<T, "lineage"> => {
+  const { lineage, ...rest } = t;
+  void lineage;
+  return rest;
+};
+
 describe("models mapping (Phase 3B)", () => {
   it("the seeded rows map back to exactly the core constants", () => {
     const saved = savedModels(seedRows(SEEDED))!;
@@ -15,7 +22,9 @@ describe("models mapping (Phase 3B)", () => {
       ["smc-2-0", "smc 2.0", "SMC 2.0"],
     ]);
     for (const m of saved.models) expect(m.content).toEqual(defaultStrategyContent(m.model));
-    expect(saved.taxonomy).toEqual(defaultTaxonomyContent());
+    // Saved tags carry their lineage (Q103); otherwise the taxonomy is the constants.
+    expect(saved.taxonomy.categories.every((c) => c.tags.every((t) => typeof t.lineage === "string"))).toBe(true);
+    expect({ categories: saved.taxonomy.categories.map((c) => ({ ...c, tags: c.tags.map(withoutLineage) })) }).toEqual(defaultTaxonomyContent());
   });
 
   it("nothing seeded yet gives null, so the loader seeds", () => {
@@ -96,9 +105,11 @@ describe("the real detail view before any trade", () => {
 
   it("the taxonomy and setups match the lab's for every model", () => {
     MODEL_SLUGS.forEach((slug, i) => {
-      expect(view(i).taxonomy).toEqual(taxonomyFor(slug));
-      expect(view(i).facts).toEqual(labModelView(slug).facts);
-      expect(view(i).taxonomy).toEqual(tagsForModel(defaultTaxonomyContent(), modelOfSlug(slug)).map((c) => ({ id: c.id, label: c.label, tags: c.tags })));
+      const shown = view(i).taxonomy.map((c) => ({ ...c, tags: c.tags.map(withoutLineage) }));
+      expect(shown).toEqual(taxonomyFor(slug));
+      const facts = view(i).facts;
+      expect({ ...facts, setups: facts.setups.map(withoutLineage) }).toEqual(labModelView(slug).facts);
+      expect(shown).toEqual(tagsForModel(defaultTaxonomyContent(), modelOfSlug(slug)).map((c) => ({ id: c.id, label: c.label, tags: c.tags })));
     });
     expect(MODEL_IDS).toHaveLength(3);
   });

@@ -133,8 +133,8 @@ export interface TagRow {
   readonly categoryLabel: string;
   readonly value: string;
   readonly description: string | null;
-  /** Trades carrying the tag, every account (Q69): the fixture month plus the 12 Oct trade. */
-  readonly used: number;
+  /** Trades carrying the tag, every account (Q69): the fixture month plus the 12 Oct trade. Null before trades exist (the app, until Phase 4). */
+  readonly used: number | null;
   /** Execution Window and Session are derived from the open time, not tagged by hand. */
   readonly derived: boolean;
 }
@@ -153,11 +153,30 @@ export const TAG_ROWS: readonly TagRow[] = TAXONOMY.flatMap((c) =>
   })),
 );
 
-export const TAG_CATEGORIES_ROWS = TAXONOMY.map((c) => ({ id: c.id, label: c.label, tags: c.tags.length, description: c.description ?? null, models: c.models ?? null }));
+export interface CategoryRow {
+  readonly id: string;
+  readonly label: string;
+  readonly tags: number;
+  readonly description: string | null;
+  readonly models: readonly string[] | null;
+}
+
+/** Rows for the Tags and Categories tabs from any taxonomy (the app's saved one): no trades yet, so no Used counts. */
+export function tagRowsOf(content: { readonly categories: readonly { id: string; label: string; description?: string; models?: readonly string[]; tags: readonly { value: string; description?: string }[] }[] }): {
+  tags: TagRow[];
+  categories: CategoryRow[];
+} {
+  return {
+    tags: content.categories.flatMap((c) => c.tags.map((t) => ({ category: c.id, categoryLabel: c.label, value: t.value, description: t.description ?? null, used: null, derived: DERIVED.has(c.id) }))),
+    categories: content.categories.map((c) => ({ id: c.id, label: c.label, tags: c.tags.length, description: c.description ?? null, models: c.models ?? null })),
+  };
+}
+
+export const TAG_CATEGORIES_ROWS: readonly CategoryRow[] = TAXONOMY.map((c) => ({ id: c.id, label: c.label, tags: c.tags.length, description: c.description ?? null, models: c.models ?? null }));
 
 export function searchTags(query: string, category: string | null, rows: readonly TagRow[] = TAG_ROWS): TagRow[] {
   const q = query.trim().toLowerCase();
-  return rows.filter((r) => (!category || r.category === category) && (!q || r.value.includes(q) || (r.description ?? "").toLowerCase().includes(q)));
+  return rows.filter((r) => (!category || r.category === category) && (!q || r.value.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)));
 }
 
 /* ---------------------------------------------------------------- import history ---------------------------------------------------------------- */
