@@ -194,6 +194,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Checkpoint A approved by Ikram (25 Nov)** on the PR #29 preview.
 
 ### For Ikram at the 3R-i-b checkpoint (choices the docs don't decide)
+**Decided by Ikram (25 Nov): all eleven kept as built** (as described under each item below and on `/lab/next/decisions`). Any can be changed later in the app.
+
 1. **`discretion` tag placement:** its own "Discretion" category (built), or back in Setups (then Setups can't be pick-one beside a model's setup tag). And is a tag still wanted now that discretion is a trade flag?
 2. **"SLQ trend" and "SLQ context":** new category names for `pro trend` / `counter trend` (pick one, required) and `pd swept` (optional). playbook §8 keeps them in Setups as "context tags".
 3. **Pick-one on Trend, Premium/Discount, Point of Interest and News:** not set today, so `premium` and `discount` can both be tagged. Make them pick-one?

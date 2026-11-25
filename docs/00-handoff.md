@@ -743,11 +743,11 @@
 - The new Models experience under `/lab/next/*`: models list, first visit, New model, model page, the inline rules editor with autosave and named Undo, save states, the tag library and a choices page. Details in `phase-3r.md` "Done in 3R-i-b".
 - Past grades come from per-trade snapshots, so editing a model never changes them (tested). Rule cost is defined in feature-parity (proposed, for approval).
 - ui-reviewer, ux-reviewer and rules-auditor findings fixed; minor items listed in the spec.
-- **Checkpoint A (3R-i-b) approved by Ikram (25 Nov)** on the PR #29 preview. The eleven choices are still to answer.
+- **Checkpoint A (3R-i-b) approved by Ikram (25 Nov)** on the PR #29 preview. **All eleven choices kept as built** (Ikram, 25 Nov), including the Rule cost definition (feature-parity).
 
 ## Next actions, in order
 1. **3R-i-a PR #28** and the **3R-i-b PR** (stacked) for Ikram's review.
-2. **Checkpoint A (3R-i-b):** Ikram approves the `/lab/next` screens and answers the choices on `/lab/next/decisions` (eleven, in `phase-3r.md`).
+2. **3R-i-c:** migration 0015 (models, rule groups, rules, tag library; replaces 0012–0014), `models_rls.sql`, real `/models` and `/settings/tags` on the approved `/lab/next` screens, Restore my setup. Plan mode first; staging before prod, on Ikram's go-ahead.
 3. Then i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
 4. Phase 4 spec after 3R.
 5. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
