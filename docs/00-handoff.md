@@ -695,7 +695,7 @@
   - habit loops reward rule adherence and journaling (disciplined no-trade days count), never trading more or P&L chasing;
   - desktop first (ultrawide). **Mobile is deferred to a later phase** (Ikram, 25 Nov: "perfect the desktop platform first").
 - **Recommended in the review, not yet decided** (Ikram decides in 3R-iv): Prepare → Grade → Close in place of the five ritual stages; the label "Today".
-- **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup; archiving a linked Mistakes tag warns.
+- **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup (since 3R-i-c: the London/NY FX setup, offered to everyone); archiving a linked Mistakes tag warns.
 - **Phase 4 waits** for Phase 3R:
   - 3R-i: rebuild Models (replace migrations 0012–0014);
   - 3R-ii: Accounts blueprints and per-user risk settings;
@@ -745,12 +745,58 @@
 - ui-reviewer, ux-reviewer and rules-auditor findings fixed; minor items listed in the spec.
 - **Checkpoint A (3R-i-b) approved by Ikram (25 Nov)** on the PR #29 preview. **All eleven choices kept as built** (Ikram, 25 Nov), including the Rule cost definition (feature-parity).
 
+## Merged on 25 Nov (3R-i-a, 3R-i-b)
+- **PRs #28 and #29 merged** into `main` (`458d9a7`, `e476dda`) on Ikram's go-ahead. `main`'s files match the tested #29 head (`abd8d03`).
+
+## Decided on 25 Nov (3R-i-c plan)
+- **Restore my setup is offered to everyone** as **"London/NY FX setup (3 models + tags)"**, on the empty Models page and in New model (Ikram, 25 Nov). His name never appears. In 3R-i-c it adds SLQ, Traditional SMC, SMC 2.0 and the tag library; the risk and session settings, with the 0.5% discretion cap, join it in 3R-ii-a (`trading_settings`, 0016).
+- **0015's functions are `security definer`**, as 0012–0014 were, so the tables stay select-only (no direct writes). Each checks `auth.uid()` and touches only the caller's rows. (The spec said invoker; invoker would need table write grants.)
+
+## Done on 25 Nov (3R-i-c so far, branch `phase-3r-i-live`)
+- **Migration 0015** (`supabase/migrations/0015_models_rebuild.sql`, **on staging since 25 Nov** on Ikram's go-ahead; prod untouched): retires 0012–0014; `models`, `rule_groups`, `rules`, `tag_categories`, `tags`, `tag_category_models`, `tag_models` with RLS, composite foreign keys and `rev`; `apply_model_ops`, `apply_tag_ops`, `create_model`, `apply_setup`, `duplicate_model`, `set_model_archived`, `reorder_models`, `delete_model`, `ensure_user_defaults`. A slug is kept across renames and never "new".
+- **db-security-auditor on 0015:** no blockers; its three major findings are fixed, plus the worthwhile minor ones:
+  - a rule that becomes active again (rule, group or model restore, or a copy) is checked against its Mistakes tag's scope;
+  - a tag or category you already scoped gains each new model from a template;
+  - **the retire step refuses to run while any model or taxonomy version is above 1 or is a draft**, since the drop can't be undone. Setting `chartemis.allow_model_data_loss = 'on'` lets it run, after those rows are exported.
+  - Also fixed: line breaks of any kind (Unicode's included) are refused everywhere, and core `LINE_BREAK` / `oneLine` do the same in the app; older tag names are checked one by one; a setup finds your models by template key, not by a predictable id; the default and template categories take a free name ("Mistakes (2)") when one is taken; a payload is capped at 500 tags and 500 rules.
+- **Reviews (ui, rules, ux, docs-sync):** findings fixed or listed in phase-3r.md under 3R-i-c. The main fixes:
+  - a new rule is sent only once it has text (the app would otherwise have stopped saving on Add rule);
+  - edits that 0015 would refuse are not made, and the status line says why;
+  - archived models are read only;
+  - the leave guard lets a model's tabs through;
+  - the setup card hides once you have all its models.
+- **`supabase/tests/models_rls.sql`** replaces `strategies_rls.sql`. It passes (`ALL_CHECKS_PASSED`) on a local Postgres (PGlite) with Supabase stubs, and the real London/NY FX payload applies there (3 models, 18 groups, 62 rules, 9 categories).
+- **Core:** `models/tag-ops.ts` (`TagOp`, `applyTagOp`, `invertTagOp`, `tagLibraryProblems`), `templates/payload.ts` (`templatePayload`, `setupPayload`, `SETUP_TEMPLATES`). `strategy/*` is gone; `reviewVerdict` moved to `review/verdict.ts` for the fixture trade screens. `config/rubric.ts` and `config/taxonomy.ts` stay until Phase 4 rebuilds those screens.
+- **Web:**
+  - one store for the lab and the app (`components/models-next/store.tsx`): core ops applied at once, Undo, and a save queue per model and for tags (one batch at a time, revs, conflict, Retry);
+  - the app backend is server actions (`lib/models/actions.ts`, input rebuilt by `ops-input.ts`); the lab's pretends to save;
+  - real `/models` (list, or the first-visit gallery with the setup), `/models/new`, `/models/[slug]` with Overview · Rules · Trades · Missed · Notes (the tab comes from the URL, so the header and editor stay put), `/settings/tags` (the library, now with Undo and a save status);
+  - archived models can be deleted after a confirm;
+  - `lib/models/templates.ts` is the one app file that reads the templates (guard test);
+  - the lab moved to `/lab/models/*` and `/lab/settings/tags`; the old `/lab/strategies`, versioned tag screens, `/lab/app-shell/models` and `/lab/next/decisions` are gone, and the lab sidebar's Models link opens `/lab/models`.
+- **Staging (25 Nov):**
+  - staging had only the seed: 3 strategy versions and 1 taxonomy version, all version 1 and published, with no drafts. The retire guard passed with no override, so 0015 went on with a plain `db push`;
+  - `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from formatting, relationships and the internal helpers;
+  - the security advisor lists the 9 user functions (as intended: each checks the caller, none is open to anon) and Supabase's own `rls_auto_enable`;
+  - **db-security-auditor re-check on staging:** no blocker. Fixed:
+    - deleting the last model in a tag's or category's scope archives it, instead of leaving it applying to every model; the app mirrors this;
+    - a missing payload key is refused;
+    - an Undo can bring back a Mistakes tag archived since;
+    - nothing is added to an archived group or category.
+    The corrected functions were re-created on staging (all 23 match the file, grants unchanged), and the three checks pass again.
+  - Left as accepted:
+    - restoring a tag or category whose name was taken since is refused with "already taken" (the app refuses it first);
+    - unique group titles are checked in core only.
+
 ## Next actions, in order
-1. **3R-i-a PR #28** and the **3R-i-b PR** (stacked) for Ikram's review.
-2. **3R-i-c:** migration 0015 (models, rule groups, rules, tag library; replaces 0012–0014), `models_rls.sql`, real `/models` and `/settings/tags` on the approved `/lab/next` screens, Restore my setup. Plan mode first; staging before prod, on Ikram's go-ahead.
-3. Then i-c → ii-a → ii-b; 3R-iii after i-a; 3R-iv last.
-4. Phase 4 spec after 3R.
-5. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
+1. **3R-i-c:**
+   - ~~apply 0015 to staging, run the checks, `pnpm db:types`~~ (done 25 Nov); the db-security-auditor re-check;
+   - the PR, with the moved lab screens re-captured for re-approval, then Ikram's staging test;
+   - prod: the read-only pre-flight (export any version above 1, drafts and non-seeded rows). Then, on Ikram's go-ahead, merge, deploy and push 0015 **in one window**, because the code on `main` still reads the 0012–0014 tables that 0015 drops. Then the same checks.
+2. Then ii-a → ii-b; 3R-iii; 3R-iv last.
+3. Phase 4 spec after 3R.
+4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
 ## Open questions (ask Ikram when they matter)
 

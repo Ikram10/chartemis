@@ -1,18 +1,16 @@
 "use client";
 
-import type { ModelTemplateKey } from "@chartemis/core";
 import { Target } from "lucide-react";
-import { ModelIcon } from "@/components/models/model-icon";
+import { ModelIcon, type ModelSlug } from "@/components/models/model-icon";
 import { cn } from "@/lib/utils";
-import { SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
 
-/** 3R-i-b lab paths. 3R-i-c moves these screens to /models and /settings/tags. */
-export const NEXT_MODELS_PATH = "/lab/next/models";
-export const NEXT_TAGS_PATH = "/lab/next/settings/tags";
+/** Template key → the icon of the model it seeds. */
+const ICON_OF_TEMPLATE: Readonly<Record<string, ModelSlug>> = { slq: "slq", smc: "traditional-smc", "smc-2-0": "smc-2-0" };
 
-/** A model's icon: the template's own, or a plain target for models you built yourself. */
-export function NextModelIcon({ templateKey, className }: { templateKey: ModelTemplateKey | null; className?: string }) {
-  if (templateKey) return <ModelIcon slug={SLUG_OF_TEMPLATE[templateKey]} className={className} />;
+/** A model's icon: its template's own, or a plain target for models you built yourself. */
+export function NextModelIcon({ templateKey, className }: { templateKey: string | null; className?: string }) {
+  const slug = templateKey ? ICON_OF_TEMPLATE[templateKey] : undefined;
+  if (slug) return <ModelIcon slug={slug} className={className} />;
   return <Target aria-hidden strokeWidth={1.5} className={cn("size-4 shrink-0 text-bronze", className)} />;
 }
 

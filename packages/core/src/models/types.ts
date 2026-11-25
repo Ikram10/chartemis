@@ -60,6 +60,14 @@ export interface TradingModel {
   readonly groups: readonly ModelRuleGroup[];
 }
 
+/** Any line break, Unicode's included; names, titles, rules and tags are one line (0015 checks the same). */
+export const LINE_BREAK = /[\r\n\v\f\u0085\u2028\u2029]/;
+
+/** The text on one line: each run of line breaks becomes a space. */
+export function oneLine(text: string): string {
+  return text.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, " ");
+}
+
 /** Active groups, each with only its active rules. */
 export function activeGroups(model: TradingModel): readonly ModelRuleGroup[] {
   return model.groups.filter((g) => !g.archived).map((g) => ({ ...g, rules: g.rules.filter((r) => !r.archived) }));

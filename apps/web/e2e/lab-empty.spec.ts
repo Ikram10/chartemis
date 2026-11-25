@@ -40,7 +40,7 @@ for (const path of ["/lab/empty/dashboard", "/lab/empty/trades", "/lab/empty/rep
     await open(page, path);
     const main = page.getByRole("main");
     await expect(main).not.toContainText(/\b0(\.0+)?R\b|\b0%/);
-    const next = main.getByRole("link", { name: /Import trades|Start my day|View the SLQ rules/ }).first();
+    const next = main.getByRole("link", { name: /Import trades|Start my day/ }).or(main.getByRole("button", { name: "Add the London/NY FX setup" })).first();
     await next.focus();
     await expect(next).toBeFocused();
   });

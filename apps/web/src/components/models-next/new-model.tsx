@@ -1,15 +1,15 @@
 "use client";
 
 import { activeGroups, activeRules, RULE_KIND_LABELS } from "@chartemis/core";
-import { ChevronRight, Copy, FilePlus2 } from "lucide-react";
+import { ChevronRight, Copy, FilePlus2, PackagePlus } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Pick } from "@/components/settings/form-parts";
 import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { useLabModels } from "@/lab/next-models-store";
-import { NEXT_MODELS_PATH, NextModelIcon, passMarkLabel, plural } from "./shared";
+import { NextModelIcon, passMarkLabel, plural } from "./shared";
+import { useModels, useModelsBackend, type CreateFrom } from "./store";
 
 /**
  * Start a model (3R): from one of the templates, blank, or as a copy of one of yours. Shown as its
@@ -17,15 +17,31 @@ import { NEXT_MODELS_PATH, NextModelIcon, passMarkLabel, plural } from "./shared
  */
 export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
   const router = useRouter();
-  const templates = useLabModels((s) => s.templates);
-  const allModels = useLabModels((s) => s.models);
+  const { basePath } = useModelsBackend();
+  const templates = useModels((s) => s.templates);
+  const setups = useModels((s) => s.setups);
+  const allModels = useModels((s) => s.entries);
   const models = allModels.filter((m) => !m.model.archived);
-  const addModel = useLabModels((s) => s.addModel);
+  // A setup adds only the models you don't have yet; one you already have in full isn't offered.
+  const missingFrom = (keys: readonly string[]) => keys.filter((k) => !models.some((m) => m.templateKey === k));
+  const offered = setups.filter((s) => missingFrom(s.models).length > 0);
+  const addModel = useModels((s) => s.addModel);
   const [copyFrom, setCopyFrom] = useState(models[0]?.model.id ?? "");
-  const open = (id: string) => router.push(`${NEXT_MODELS_PATH}/${id}/rules` as Route);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const start = async (from: CreateFrom) => {
+    setBusy(true);
+    setProblem("");
+    const result = await addModel(from);
+    if (result.ok) router.push(`${basePath}/${result.slug}/rules` as Route);
+    else {
+      setProblem(result.message);
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-[72rem] flex-col gap-6">
       {mode === "empty" ? (
         <section aria-labelledby="models-first-visit" className="flex flex-col items-center gap-3 py-4 text-center">
           <ColumnGlyph size={72} />
@@ -36,6 +52,35 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
             A model is the set of rules you grade a trade against. Start from a template and make it yours, or start blank. You can add as many
             models as you trade.
           </p>
+        </section>
+      ) : null}
+
+      {offered.length ? (
+        <section aria-labelledby="model-setups" className="flex flex-col gap-4">
+          <h2 id="model-setups" className="type-card-title">
+            Ready-made setups
+          </h2>
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {offered.map((setup) => {
+              const missing = missingFrom(setup.models);
+              const names = missing.map((k) => templates.find((t) => t.key === k)?.name ?? k);
+              return (
+              <li key={setup.key} className="card-surface flex flex-col gap-3 p-5">
+                <p className="flex items-center gap-2 type-card-title">
+                  <PackagePlus aria-hidden strokeWidth={1.5} className="size-4 text-bronze" /> {setup.label} ({plural(setup.models.length, "model")} + tags)
+                </p>
+                <p className="type-label text-muted-foreground">
+                  {missing.length < setup.models.length
+                    ? `You have some of these already, so this adds ${names.join(" and ")} with their tags.`
+                    : setup.description}
+                </p>
+                <Button variant={mode === "empty" ? "default" : "secondary"} className="self-start" disabled={busy} onClick={() => start({ kind: "setup", key: setup.key })}>
+                  Add the {setup.label}
+                </Button>
+              </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 
@@ -85,7 +130,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
                     ))}
                   </ol>
                 </details>
-                <Button variant={ti === 0 ? "default" : "secondary"} className="mt-auto self-start" onClick={() => open(addModel({ kind: "template", key: t.key }))}>
+                <Button variant={ti === 0 && mode === "empty" && !offered.length ? "default" : "secondary"} className="mt-auto self-start" disabled={busy} onClick={() => start({ kind: "template", key: t.key })}>
                   Use {t.name}
                 </Button>
               </li>
@@ -103,7 +148,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
             <FilePlus2 aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Start blank
           </p>
           <p className="type-label text-muted-foreground">One empty group to add your rules to. Make groups graded sections when you want a star-style score.</p>
-          <Button variant="secondary" className="self-start" onClick={() => open(addModel({ kind: "blank" }))}>
+          <Button variant="secondary" className="self-start" disabled={busy} onClick={() => start({ kind: "blank" })}>
             Start blank
           </Button>
         </div>
@@ -116,13 +161,18 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
               <Field id="copy-from" label="Model to copy" className="min-w-56">
                 <Pick id="copy-from" value={copyFrom} onChange={setCopyFrom} options={models.map((m) => ({ value: m.model.id, label: m.model.name }))} />
               </Field>
-              <Button variant="secondary" disabled={!copyFrom} onClick={() => open(addModel({ kind: "duplicate", id: copyFrom }))}>
+              <Button variant="secondary" disabled={!copyFrom || busy} onClick={() => start({ kind: "duplicate", id: copyFrom })}>
                 Duplicate
               </Button>
             </div>
           </div>
         ) : null}
       </section>
+      {problem ? (
+        <p role="alert" className="type-label text-ochre">
+          {problem}
+        </p>
+      ) : null}
     </div>
   );
 }

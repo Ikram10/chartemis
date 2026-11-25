@@ -38,7 +38,7 @@ const MAIN: readonly NavItem[] = [
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
-  { id: "strategies", label: "Models", icon: Target, href: "/lab/strategies" },
+  { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
   { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
 ];
 /** Real screens built so far. Everything else shows in the sidebar as "Soon". */

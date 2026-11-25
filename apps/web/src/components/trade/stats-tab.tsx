@@ -184,7 +184,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           </Row>
           {/* Model and strategy are one field (Ikram, 21 Nov 2026). */}
           <Row label="Model">
-            <Link href={`/lab/strategies/${slugOfModel(trade.model)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={`/lab/models/${slugOfModel(trade.model)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
               {trade.model}
             </Link>
           </Row>

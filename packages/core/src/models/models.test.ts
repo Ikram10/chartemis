@@ -10,6 +10,8 @@ import {
   meetsPassMark,
   missedRuleTags,
   modelProblems,
+  oneLine,
+  LINE_BREAK,
   resultProblems,
   snapshotOf,
   tagsForTrade,
@@ -218,6 +220,22 @@ describe("modelProblems", () => {
       "Group 2: another group has this title.",
       "a, rule 2: its tag is not in your Mistakes category.",
     ]);
+  });
+
+  it("one line means no line break of any kind (0015 refuses the same)", () => {
+    for (const br of ["\r", "\n", "\v", "\f", "\u0085", "\u2028", "\u2029"]) {
+      expect(LINE_BREAK.test(`a${br}b`), JSON.stringify(br)).toBe(true);
+      expect(oneLine(`a${br}${br}b`)).toBe("a b");
+    }
+    expect(LINE_BREAK.test("a\tb")).toBe(false);
+  });
+
+  it("a Mistakes tag must apply by its category's scope too, as 0015 checks; archived rules are not checked", () => {
+    const slq = modelTemplate("slq");
+    const narrowed = TAG_LIBRARY_TEMPLATE.map((c) => (c.kind === "mistakes" ? { ...c, models: ["other"] } : c));
+    expect(modelProblems(slq, narrowed).some((p) => p.includes("doesn't apply to this model"))).toBe(true);
+    const archived = { ...slq, groups: slq.groups.map((g) => ({ ...g, archived: true })) };
+    expect(modelProblems(archived, narrowed).some((p) => p.includes("doesn't apply to this model"))).toBe(false);
   });
 
   it("a Mistakes tag must apply to the model (dual sweep is not on Traditional SMC)", () => {

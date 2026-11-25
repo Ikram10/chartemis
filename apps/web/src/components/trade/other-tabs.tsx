@@ -71,7 +71,7 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
       </section>
 
       <Link
-        href={`/lab/strategies/${slugOfModel(trade.model)}/rules`}
+        href={`/lab/models/${slugOfModel(trade.model)}/rules`}
         className="type-body self-start rounded-sm px-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         View model
