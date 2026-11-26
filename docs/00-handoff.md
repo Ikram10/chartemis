@@ -851,10 +851,11 @@
 - **Real pages:** Add account in three steps, the account page opening on its status (Edit, Save as blueprint, Promote), and buffers in R on the Dashboard.
 - **Reviews:** all six run; their findings fixed (details and the minor leftovers in phase-3r.md). 0017 now limits Promote to prop accounts, once each, never into backtest; blueprint refusals use core's words (drift test). Locally: the three SQL checks pass on PGlite, plus unit tests, lint, build and e2e.
 - **0017 on staging (26 Nov):** pre-flight showed no `min_trading_days = 0` rows. `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the internal helpers. The security advisor lists 16 user functions (0016's 11, the four blueprint and Promote functions, and `seed_account_types`, now definer), each checking the caller and none open to anon, plus Supabase's own `rls_auto_enable`; it also notes leaked-password protection, which doesn't apply (Google sign-in only).
+- **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Not yet: merging #36, #37 and #38, and 0017 on prod (each on his go-ahead).
 - **Questions for Ikram:** Q117 (a kind for added types, so they can be prop), Q118 (Promote's base balance), Q119 (Funded → Funded).
 
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), then the PR, his staging test and prod on his go-ahead. Merge order: #36, #37, then ii-b-3. Then 3R-iii; 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3. Then 3R-iii; 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 

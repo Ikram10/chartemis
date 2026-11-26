@@ -257,7 +257,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
   - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
 
-### Done in 3R-ii-b-3 so far (26 Nov, branch `phase-3r-ii-b-live`)
+### Done in 3R-ii-b-3 (26 Nov, branch `phase-3r-ii-b-live`, PR #38)
+- **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Merging #36–#38 and 0017 on prod wait for his go-ahead.
 - **0017 on staging (26 Nov, Ikram's go-ahead; prod untouched):** all four `supabase/tests` checks pass there; `database.types.ts` is regenerated from staging.
 - **Migration 0017** (`account_blueprints.sql`):
   - `account_types.category`, backfilled from the name and backtest flag (any backtest type stays backtest; a renamed seeded type is custom); a check keeps backtest types in the backtest category; users can't set the category (a trigger sets backtest or custom); `seed_account_types` sets it, now `security definer` with its caller check;
