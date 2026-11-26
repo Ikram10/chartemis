@@ -192,6 +192,51 @@ export type Database = {
         }
         Relationships: []
       }
+      instruments: {
+        Row: {
+          archived_at: string | null
+          asset_class: string
+          created_at: string
+          id: string
+          label: string
+          pip_size: number
+          pip_value_amount: number
+          pip_value_kind: string
+          rev: number
+          sort: number
+          symbol: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          asset_class: string
+          created_at?: string
+          id?: string
+          label: string
+          pip_size: number
+          pip_value_amount: number
+          pip_value_kind: string
+          rev?: number
+          sort?: number
+          symbol: string
+          user_id?: string
+        }
+        Update: {
+          archived_at?: string | null
+          asset_class?: string
+          created_at?: string
+          id?: string
+          label?: string
+          pip_size?: number
+          pip_value_amount?: number
+          pip_value_kind?: string
+          rev?: number
+          sort?: number
+          symbol?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       models: {
         Row: {
           archived_at: string | null
@@ -546,6 +591,75 @@ export type Database = {
           },
         ]
       }
+      trading_settings: {
+        Row: {
+          anchor_zone: string | null
+          daily_stop_pct: number | null
+          discretion_risk_pct: number | null
+          drawdown_reduced_pct: number | null
+          drawdown_restore_fraction: number | null
+          drawdown_trigger_pct: number | null
+          execution_windows: Json
+          instruments_rev: number
+          max_open_risk_pct: number | null
+          max_risk_pct: number | null
+          max_trades_per_day: number | null
+          news: Json
+          order_type: string
+          rev: number
+          sessions: Json
+          stop_never_widened: boolean
+          template_key: string | null
+          time_zone: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          anchor_zone?: string | null
+          daily_stop_pct?: number | null
+          discretion_risk_pct?: number | null
+          drawdown_reduced_pct?: number | null
+          drawdown_restore_fraction?: number | null
+          drawdown_trigger_pct?: number | null
+          execution_windows?: Json
+          instruments_rev?: number
+          max_open_risk_pct?: number | null
+          max_risk_pct?: number | null
+          max_trades_per_day?: number | null
+          news?: Json
+          order_type?: string
+          rev?: number
+          sessions?: Json
+          stop_never_widened?: boolean
+          template_key?: string | null
+          time_zone: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          anchor_zone?: string | null
+          daily_stop_pct?: number | null
+          discretion_risk_pct?: number | null
+          drawdown_reduced_pct?: number | null
+          drawdown_restore_fraction?: number | null
+          drawdown_trigger_pct?: number | null
+          execution_windows?: Json
+          instruments_rev?: number
+          max_open_risk_pct?: number | null
+          max_risk_pct?: number | null
+          max_trades_per_day?: number | null
+          news?: Json
+          order_type?: string
+          rev?: number
+          sessions?: Json
+          stop_never_widened?: boolean
+          template_key?: string | null
+          time_zone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -562,6 +676,11 @@ export type Database = {
       }
       ensure_user_defaults: { Args: never; Returns: undefined }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      instrument_problem: { Args: { p_rows: Json }; Returns: string }
+      instrument_shape_ok: {
+        Args: { p: Json; p_need_id: boolean }
+        Returns: boolean
+      }
       models_aliases_ok: { Args: { p_aliases: string[] }; Returns: boolean }
       models_check_fields: {
         Args: { p_allowed: string[]; p_fields: Json }
@@ -622,11 +741,47 @@ export type Database = {
         Returns: string
       }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
+      save_instruments: {
+        Args: { p_rev: number; p_rows: Json }
+        Returns: number
+      }
+      save_trading_settings: {
+        Args: { p_rev: number; p_settings: Json }
+        Returns: number
+      }
       seed_account_types: { Args: never; Returns: undefined }
       set_model_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
+      settings_inside: {
+        Args: { ei: number; eo: number; si: number; so: number }
+        Returns: boolean
+      }
+      settings_is_clock: { Args: { m: number }; Returns: boolean }
+      settings_is_id: { Args: { p: Json }; Returns: boolean }
+      settings_is_num: { Args: { p: Json }; Returns: boolean }
+      settings_january_summer: { Args: { z: string }; Returns: boolean }
+      settings_label_problem: {
+        Args: { p_value: string; p_where: string }
+        Returns: string
+      }
+      settings_minutes_of: { Args: { e: number; s: number }; Returns: number }
+      settings_news_label: { Args: { p_key: string }; Returns: string }
+      settings_num: { Args: { p: Json }; Returns: number }
+      settings_overlap: {
+        Args: { e1: number; e2: number; s1: number; s2: number }
+        Returns: boolean
+      }
+      settings_problem: { Args: { p: Json }; Returns: string }
+      settings_shape_ok: { Args: { p: Json }; Returns: boolean }
+      settings_spans: { Args: { e: number; s: number }; Returns: number[] }
+      settings_trim: { Args: { p: string }; Returns: string }
+      settings_write: {
+        Args: { p: Json; p_me: string; p_template: string }
+        Returns: number
+      }
+      settings_zone_ok: { Args: { z: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

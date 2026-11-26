@@ -7,6 +7,8 @@ import { SettingsFrame } from "@/components/settings/settings-frame";
 import { addAccountType, renameAccountType, setAccountStatus } from "@/lib/accounts/actions";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+import { personalRules } from "@/lib/accounts/model";
+import { loadTradingSettings } from "@/lib/settings/data";
 
 export const metadata: Metadata = { title: "Accounts · Settings" };
 
@@ -23,7 +25,9 @@ export default function AccountsPage() {
       >
         <Accounts />
       </Suspense>
-      <PersonalRules />
+      <Suspense fallback={<ChipsCardSkeleton />}>
+        <YourRules />
+      </Suspense>
     </SettingsFrame>
   );
 }
@@ -45,4 +49,10 @@ async function Accounts() {
       <AccountTypes types={types} onAdd={addAccountType} onRename={renameAccountType} />
     </AccountsList>
   );
+}
+
+/** Your own risk rules from Settings → Risk (3R-ii-a-3); empty until you save some. */
+async function YourRules() {
+  const saved = await loadTradingSettings("/settings/accounts");
+  return <PersonalRules rules={saved.settings ? personalRules(saved.settings.risk) : []} riskHref="/settings/risk" />;
 }

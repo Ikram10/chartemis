@@ -322,7 +322,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/accounts" as Route,
     title: "Signed-in Accounts",
-    description: "The real Accounts page's archive and account-type controls on fixture data.",
+    description: "The real Accounts page's archive and account-type controls on fixture data, with your risk rules.",
+  },
+  {
+    path: "/lab/app-shell/accounts/new-user" as Route,
+    title: "Signed-in Accounts, new user",
+    description: "No accounts and no risk rules saved yet: the Your rules card points to Risk, and there is no session moon.",
   },
   {
     path: "/lab/app-shell/loading" as Route,

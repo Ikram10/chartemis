@@ -7,14 +7,18 @@
  */
 
 import { DEFAULT_BREAKEVEN_R, TAXONOMY } from "@chartemis/core";
-import { emptyAccount, type AccountForm, type AccountTypeOption, type FormIssue } from "@/lib/accounts/model";
+import { emptyAccount, personalRules, type AccountForm, type AccountTypeOption, type FormIssue } from "@/lib/accounts/model";
+import { LAB_SETTINGS } from "./trading-settings";
 import { FIXTURE_TRADES, STARTING_BALANCE } from "./fixtures";
 import { importedThrough18Nov, previewImport, sampleExport } from "./import-data";
 import { LAB_USER_ID } from "./notebook-data";
 import { TRADE_PAGES } from "./trade-page-data";
 
-export { PERSONAL_RULES, validateAccount } from "@/lib/accounts/model";
+export { validateAccount } from "@/lib/accounts/model";
 export type { AccountForm, FirmRules, FormIssue } from "@/lib/accounts/model";
+
+/** Your own risk rules as the Accounts card lists them, on the lab's London/NY FX settings. */
+export const PERSONAL_RULES = personalRules(LAB_SETTINGS.risk);
 
 /* ------------------------------------------------------------------ accounts ------------------------------------------------------------------ */
 

@@ -1,11 +1,10 @@
 /**
  * The account form's model, shared by the real Settings pages and the lab (Phase 2, Ikram,
  * 23 Nov 2026). A firm's limits are the account's own data, never trading rules. Your own risk
- * rules come from risk_management.md through core RULES, apply to every account and are read only.
+ * rules are your trading settings (Settings → Risk, 3R-ii-a), shown beside them for every account.
  */
 
-import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, type DailyLossBasis, type MaxLossTrailingBase } from "@chartemis/core";
-import { INTERIM_MIN_R, INTERIM_SETTINGS, INTERIM_SOURCES } from "@/lib/settings/template";
+import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, type DailyLossBasis, type MaxLossTrailingBase, type RiskSettings } from "@chartemis/core";
 
 export const CURRENCIES = ["USD", "GBP", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -225,28 +224,31 @@ export function validateAccount(form: AccountForm): FormIssue[] {
 
 const signed = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}`;
 
+export interface PersonalRule {
+  readonly label: string;
+  readonly value: string;
+}
+
+const fractionText = (f: number) => (f === 0.5 ? "half" : `${Math.round(f * 1000) / 10}%`);
+
 /**
- * Your own rules, for every account: read only until Settings → Risk (3R-ii-a-3). Until then they
- * are the London/NY FX template's values (lib/settings/template.ts).
+ * Your own risk rules as plain lines, for every account (Settings → Risk). Only the rules that are
+ * on; none on gives an empty list.
  */
-const R = INTERIM_SETTINGS.risk;
-const SRC = INTERIM_SOURCES;
-const pct = (n: number | null) => (n === null ? "Off" : `${signed(n)}%`);
-const dd = R.drawdown;
-export const PERSONAL_RULES = [
-  { label: "Risk per trade", value: R.maxRiskPct === null ? "Off" : `≤ ${R.maxRiskPct}%`, src: SRC.maxRiskPct },
-  { label: "Discretionary trades", value: R.discretionRiskPct === null ? "Off" : `≤ ${R.discretionRiskPct}%`, src: SRC.discretionRiskPct },
-  { label: "Daily stop", value: R.dailyStopPct === null ? "Off" : `${pct(R.dailyStopPct)} realised`, src: SRC.dailyStopPct },
-  { label: "Trades per day", value: R.maxTradesPerDay === null ? "Off" : `${R.maxTradesPerDay} at most`, src: SRC.maxTradesPerDay },
-  { label: "Combined open risk", value: R.maxOpenRiskPct === null ? "Off" : `≤ ${R.maxOpenRiskPct}%`, src: SRC.maxOpenRiskPct },
-  { label: "Orders", value: R.orderType === "limit" ? "Limit orders only" : "Any order type", src: SRC.orderType },
-  { label: "Stop", value: R.stopNeverWidened ? "Set with the order, never widened" : "No rule", src: SRC.stopNeverWidened },
-  { label: "Minimum reward", value: `SLQ ${INTERIM_MIN_R.slq}R · Traditional SMC ${INTERIM_MIN_R.smc}R · SMC 2.0 ${INTERIM_MIN_R["smc-2-0"]}R`, src: INTERIM_MIN_R.src },
-  {
-    label: "Drawdown rule",
-    value: dd
-      ? `${dd.reducedRiskPct}% risk after ${signed(dd.triggerPct)}%; back to ${R.maxRiskPct === null ? "full risk" : `${R.maxRiskPct}%`} once ${dd.restoreFraction === 0.5 ? "half" : `${dd.restoreFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(dd.triggerPct)}%`
-      : "Off",
-    src: SRC.drawdown,
-  },
-] as const;
+export function personalRules(r: RiskSettings): PersonalRule[] {
+  const rules: PersonalRule[] = [];
+  if (r.maxRiskPct !== null) rules.push({ label: "Risk per trade", value: `≤ ${r.maxRiskPct}%` });
+  if (r.discretionRiskPct !== null) rules.push({ label: "Discretionary trades", value: `≤ ${r.discretionRiskPct}%` });
+  if (r.dailyStopPct !== null) rules.push({ label: "Daily stop", value: `${signed(r.dailyStopPct)}% realised` });
+  if (r.maxTradesPerDay !== null) rules.push({ label: "Trades per day", value: `${r.maxTradesPerDay} at most` });
+  if (r.maxOpenRiskPct !== null) rules.push({ label: "Open risk", value: `≤ ${r.maxOpenRiskPct}%` });
+  if (r.orderType === "limit") rules.push({ label: "Orders", value: "Limit orders only" });
+  if (r.stopNeverWidened) rules.push({ label: "Stop", value: "Set with the order, never widened" });
+  const dd = r.drawdown;
+  if (dd)
+    rules.push({
+      label: "Drawdown rule",
+      value: `${dd.reducedRiskPct}% risk after ${signed(dd.triggerPct)}%; back to ${r.maxRiskPct === null ? "full risk" : `${r.maxRiskPct}%`} once ${fractionText(dd.restoreFraction)} of the deepest drawdown is recovered and equity is better than ${signed(dd.triggerPct)}%`,
+    });
+  return rules;
+}

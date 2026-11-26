@@ -3,39 +3,17 @@
 /**
  * The Models and tag library writes (3R-i-c). Each action takes unknown input from the browser,
  * checks the user, rebuilds the input field by field, calls one 0015 function, and maps a refusal
- * to plain words. Nothing is revalidated: the pages read per request, and the editor keeps its own
- * state, so a refresh never resets an edit in progress.
+ * to plain words. Only a setup revalidates (it may add trading settings, which the layout reads); the
+ * pages read per request, and the editor keeps its own state, so a refresh never resets an edit.
  */
+import { revalidatePath } from "next/cache";
 import type { CreateFrom, CreateResult, SaveResult } from "@/components/models-next/store";
 import { requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
+import { GENERIC, refused, UNREADABLE, type Refusal } from "@/lib/supabase/refused";
 import { parseId, parseIds, parseModelOps, parseRev, parseTagOps } from "./ops-input";
 import { isSetupKey, isTemplateKey, modelPayloadFor, setupPayloadFor } from "./templates";
-
-const GENERIC = "That didn't save. Check your connection and try again.";
-const UNREADABLE = "That change couldn't be read. Reload the page and try again.";
-
-type Refusal = { readonly ok: false; readonly conflict: boolean; readonly message: string };
-
-/**
- * A database refusal in plain words. 0015 raises 23514 with messages we wrote, so those pass
- * through; a table check's own message (it names a constraint) and anything else become the
- * generic message. No other detail reaches the browser.
- */
-function refused(error: { code?: string; message?: string }): Refusal {
-  const m = (error.message ?? "").trim();
-  if (error.code === "40001") return { ok: false, conflict: true, message: "This was changed in another tab or window. Reload to see the latest." };
-  // A refusal won't save as it is, so like a conflict it stops the queue until the page is reloaded.
-  if (error.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m))
-    return { ok: false, conflict: true, message: `${m.endsWith(".") ? m : `${m}.`} Reload to see what's saved.` };
-  if (error.code === "23514" || error.code === "22023" || error.code === "22P02")
-    return { ok: false, conflict: true, message: "That change was refused. Reload to see what's saved." };
-  if (error.code === "23505") return { ok: false, conflict: true, message: "That name is already taken here. Reload to see what's saved." };
-  if (error.code === "28000") return { ok: false, conflict: false, message: "Your session has ended. Sign in again, then try once more." };
-  if (error.code === "P0002") return { ok: false, conflict: true, message: "This was removed in another tab or window. Reload the page." };
-  return { ok: false, conflict: false, message: GENERIC };
-}
 
 const unreadable = (): Refusal => ({ ok: false, conflict: true, message: UNREADABLE });
 
@@ -91,6 +69,8 @@ export async function createModel(newId: unknown, from: unknown): Promise<Create
   } else if (f.kind === "setup" && isSetupKey(f.key)) result = await supabase.rpc("apply_setup", { p_payload: setupPayloadFor(f.key) as unknown as Json });
   else return { ok: false, message: UNREADABLE };
   if (result.error || !result.data) return { ok: false, message: result.error ? refused(result.error).message : GENERIC };
+  // A setup may also add your trading settings: the settings pages and the top bar's session moon read them.
+  if (f.kind === "setup") revalidatePath("/", "layout");
   return { ok: true, slug: result.data };
 }
 

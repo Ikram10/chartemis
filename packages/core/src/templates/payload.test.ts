@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MODEL_TEMPLATES } from "./models";
 import { setupPayload, SETUP_TEMPLATES, templatePayload } from "./payload";
 import { TAG_LIBRARY_TEMPLATE } from "./tags";
+import { INSTRUMENTS_TEMPLATE_LONDON_NY, TRADING_TEMPLATE_LONDON_NY } from "./trading";
+import { settingsIssues } from "../settings/problems";
 
 describe("templatePayload", () => {
   it("keeps every active group and rule of the template, in order", () => {
@@ -45,5 +47,19 @@ describe("setupPayload", () => {
     const tags = new Set(setup.models.flatMap((m) => m.categories.flatMap((c) => c.tags.map((t) => t.key))));
     expect([...tags].sort()).toEqual(TAG_LIBRARY_TEMPLATE.flatMap((c) => c.tags.map((t) => t.id)).sort());
     expect(SETUP_TEMPLATES[0]!.label).not.toMatch(/ikram/i);
+  });
+
+  it("London/NY FX brings the trading template and its instruments, without sources", () => {
+    const { trading } = setupPayload("london-ny-fx");
+    expect(trading.templateKey).toBe("london-ny-fx");
+    expect(JSON.stringify(trading)).not.toMatch(/"src"/);
+    expect(settingsIssues(trading.settings)).toEqual([]);
+    expect(trading.settings.risk).toEqual(TRADING_TEMPLATE_LONDON_NY.risk);
+    expect(trading.settings.sessions.map((s) => [s.id, s.start, s.end, s.entriesAllowed])).toEqual(
+      TRADING_TEMPLATE_LONDON_NY.sessions.map((s) => [s.id, s.start, s.end, s.entriesAllowed]),
+    );
+    expect(trading.settings.news).toEqual(TRADING_TEMPLATE_LONDON_NY.news);
+    expect(trading.instruments.map((i) => i.symbol)).toEqual(INSTRUMENTS_TEMPLATE_LONDON_NY.map((i) => i.symbol));
+    expect(SETUP_TEMPLATES[0]!.description).not.toMatch(/later update/);
   });
 });

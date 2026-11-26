@@ -15,9 +15,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth/actions";
 import type { ShellVariant } from "./app-shell";
-import { LiveSessionIndicator } from "./live-session-indicator";
-import { SessionIndicator, type SessionNow } from "./session-indicator";
-import { INTERIM_SETTINGS } from "@/lib/settings/template";
+import type { SessionNow } from "./session-indicator";
+import { ShellSessionIndicator } from "./session-settings";
 
 /**
  * design-direction §2.1: hamburger, logo, then session moon phase, notifications, theme toggle
@@ -37,8 +36,8 @@ export function TopBar({ now, variant = "lab", collapsed, onToggleSidebar }: { n
       </Button>
       <Logo size={24} />
       <div className="ml-auto flex items-center gap-1">
-        {/* Ikram's sessions until each user's own settings load (3R-ii-a-3). */}
-        {now ? <SessionIndicator now={now} settings={INTERIM_SETTINGS} /> : <LiveSessionIndicator settings={INTERIM_SETTINGS} />}
+        {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
+        <ShellSessionIndicator now={now} />
         <Button variant="ghost" size="icon" disabled={variant === "app"} aria-label={variant === "app" ? "Notifications (coming soon)" : "Notifications, none unread"}>
           <Bell aria-hidden strokeWidth={1.5} />
         </Button>

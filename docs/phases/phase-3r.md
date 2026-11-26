@@ -49,7 +49,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | 3R-i-a | `phase-3r-i-core` | Core only, additive: `models/` (types, `gradeScore`, `verdictOf`, `isAPlusGrade`, `missedRuleTags`, `resultProblems`, `modelProblems`, `applyOp` / `invertOp`, `checkTags`, `snapshotOf`), `templates/` (the 3 models and the tag library, every rule with `src`) and the `GradeSnapshot` type. Old `strategy/*` stays until i-c. | — |
 | 3R-i-b | `phase-3r-i-lab` | Lab on an in-memory store: `/lab/models` (list, New model ▾, drag reorder, archived), `/lab/models/slq/rules` (inline editor: editing, saving, conflict, Undo), `/lab/models/new`, `/lab/settings/tags`. | **Template wording**, editor, tag library |
 | 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` rewrite (tags included), real pages, the London/NY FX setup, deletions, e2e. | Ikram's staging test, then prod |
-| 3R-ii-a | `phase-3r-ii-settings` | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens |
+| 3R-ii-a | `phase-3r-ii-core`, `phase-3r-ii-lab`, `phase-3r-ii-live` (three stacked PRs) | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens (Checkpoint A approved 26 Nov) |
 | 3R-ii-b | `phase-3r-ii-accounts` | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017). | Flow and preview |
 | 3R-iii | `phase-3r-iii-grading-lab` | Lab only: grading queue and panel on fixtures, keyboard flow (1–9, A, M, E, Enter), live score and verdict, a snapshot preview. | Grading panel |
 | 3R-iv | `phase-3r-iv-shell` | Hide "Soon" items, move explanations into tooltips, onboarding skeleton (market → account → risk → model → first trade), Getting started card, Today card. Ikram decides "Today" and Prepare → Grade → Close here. | Today and onboarding |
@@ -78,14 +78,14 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - `duplicate_model`, `delete_model` (refused if referenced), `apply_tag_ops`, `ensure_user_defaults()` (the Q14 pattern: empty Mistakes and Setups tag categories).
   - Seeding is otherwise opt-in, apart from Restore my setup.
 
-**0016 `trading_settings.sql`**
+**0016 `trading_settings.sql`** (as built; see "Done in 3R-ii-a-3")
 - `trading_settings`, one row per user:
   - typed nullable risk columns (null = off): risk %, discretion %, daily stop %, max trades per day, max open risk %, drawdown trigger, reduced risk and restore fraction;
-  - `time_zone` and `session_anchor_zone`, checked against `pg_timezone_names`;
+  - `time_zone` and `anchor_zone`, checked by `settings_zone_ok` (the 0006 name pattern and `pg_timezone_names`);
   - `sessions`, `execution_windows` and `news` as jsonb lists with stable item ids and shape checks (a SQL `settings_problem()` mirroring core);
-  - `template_key`, `rev`.
-- `instruments` (symbol, label, asset_class, pip_size, pip_value rule, sort, archived_at) is a table because Phase 4 trades get a foreign key to it.
-- RPCs `save_trading_settings(jsonb, expected_rev)` and `apply_instrument_ops`.
+  - `template_key`, `rev`, `instruments_rev`.
+- `instruments` (symbol, label, asset_class, pip_size, pip_value_kind and amount, sort, archived_at) is a table because Phase 4 trades get a foreign key to it (`unique (id, user_id)`).
+- RPCs `save_trading_settings(p_settings, p_rev)` and `save_instruments(p_rows, p_rev)` (the whole list), and `apply_setup` replaced to add the trading settings.
 
 **0017 `account_blueprints.sql`**
 - `account_types.category` (prop_challenge / prop_funded / personal / demo / backtest / custom, backfilled by name).
@@ -141,8 +141,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Undo is a client stack of inverse ops (Ctrl+Z and a toast).
 - **ii-a:**
   - `/settings/{risk, sessions, news, instruments}`, each with "Start from a template";
-  - the read-only "Your rules (all accounts)" card (`PERSONAL_RULES` in `lib/accounts/model.ts`) goes;
-  - the trade pane and import use `pipsBetween`.
+  - the read-only "Your rules (all accounts)" card (`PERSONAL_RULES` in `lib/accounts/model.ts`) goes *(superseded by C5 in ii-a-3: the card stays and lists your saved risk rules)*;
+  - the trade pane and import use `pipsBetween` *(done in ii-a-1 for the lab's fixture screens; the real trade pane and import come in Phase 4)*.
 - **ii-b:**
   - Add account in 3 steps (blueprint → size and basics → rules as sentences), with the live preview built from `components/accounts/challenge-card.tsx` and `lib/accounts/challenge.ts`;
   - Save as blueprint and Promote on the account page;
@@ -183,7 +183,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
     - the late-release rule can't block a session that starts before the one that triggers it.
 
 ### Done in 3R-ii-a-2 (26 Nov, branch `phase-3r-ii-lab`, lab only; Checkpoint A)
-- **Checkpoint A approved by Ikram (26 Nov)** on the PR #33 preview. Next: ii-a-3 (live, migration 0016).
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #33 preview. ii-a-3 (live, migration 0016) is below.
 - **Settings menu:** a new group with Risk, Sessions & windows, News and Instruments.
 - **Lab routes:**
   - `/lab/settings/risk` and `/risk/empty`: each rule is a sentence with its own switch; the drawdown rule is two sentences;
@@ -211,6 +211,35 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Not yet:**
   - Trades per day, Open risk, Limit orders only and Stop never widened are saved, but nothing checks them before Phase 4's trades;
   - the real pages and 0016 are ii-a-3.
+
+### Done in 3R-ii-a-3 (26 Nov, branch `phase-3r-ii-live`)
+- **Migration 0016** (`trading_settings`, `instruments`):
+  - one settings row per user (risk columns, null = off; sessions, windows and news as jsonb in core's shape; `rev` and `instruments_rev`); instruments are archived, never deleted;
+  - RLS, select only; writes through `save_trading_settings`, `save_instruments` and the new `apply_setup`, each `security definer` with `search_path = ''` and an `auth.uid()` check;
+  - `settings_problem` / `instrument_problem` mirror core `settingsIssues` / `instrumentIssues` and refuse with core's own words (see Tests);
+  - `apply_setup` now also adds the London/NY FX trading settings, only while yours are not set up (no row, or rev 0), and the template instruments whose symbol you don't have active.
+  - Saving instruments before any settings adds a baseline row (settings rev 0, time zone UTC), which still counts as not set up (Ikram, 26 Nov).
+- **Tests:** `supabase/tests/settings_rls.sql` (passes on PGlite with `models_rls.sql` and `accounts_rls.sql`); `lab/settings-sql.test.ts` keeps 0016's news catalogue and limits in step with core.
+- **Core:** `settings/payload.ts` (`settingsPayload`, `instrumentPayload`, without `src`); `setupPayload` gains `trading`, and its description no longer says "in a later update".
+- **Web:**
+  - real `/settings/{risk,sessions,news,instruments}` on the lab components; the four pages share one read and one store (a `(trading)` layout, `AppSettingsRoot`), as the lab does, so moving between them never raises a false conflict; a newer read (after the setup) replaces the store only while nothing is unsaved; menu items live;
+  - each page checks the user itself; before the first save the page waits for the browser and takes its time zone (C3), so nothing flashes from UTC;
+  - `lib/settings/{data,actions,mapping,input}.ts` with tests (`input.test.ts`, `actions.test.ts`); `refused()` moved to `lib/supabase/refused.ts`; a settings save and a setup on Models refresh the signed-in layout, so the session moon follows;
+  - "Start from London/NY FX" comes from `lib/models/templates.ts` (`STARTER_TRADING`), still the one app file that reads templates; `lib/settings/template.ts` is gone;
+  - the top bar's session moon reads your sessions (`SessionSettingsProvider`: a promise from the new `(app)` route-group layout, the fixture settings in the lab, none on the lab's new-user screens); no sessions, no moon;
+  - Accounts → "Your rules (all accounts)" lists your saved risk rules (labels as on Risk), with a link to Risk; the Minimum reward line moved to each model's `min_r`. Lab: `/lab/app-shell/accounts` shows the card, `/lab/app-shell/accounts/new-user` the empty one.
+- **Database review fixes:** `unique (id, user_id)` on instruments for Phase 4 trades; one active row per symbol as a deferred exclusion constraint; labels and symbols trimmed like JS `trim()`; the setup refuses passing 500 instruments; a row's own rev moves only when its values do.
+- **Tests:** `lab/settings-sql.test.ts` now runs every migration on PGlite (a dev dependency) and checks 82 cases of `settings_problem` / `instrument_problem` against core, message for message, plus the real setup payload through `apply_setup`.
+- **Accepted gaps:** SQL counts characters by code point and core by UTF-16 unit (core is stricter and runs first); time zones are checked against Postgres's tz names and core's Intl (same as 0006).
+- **Not done (minor, from the reviews):**
+  - no in-app leave guard on the settings pages (the browser's own leave prompt only), unlike the Models editor;
+  - a user who already has all three models has no one-step way to add the London/NY FX trading settings: "Start from London/NY FX" on each of the four pages;
+  - "All changes saved" shows before anything has been saved;
+  - a change made while a conflict is shown is ignored silently;
+  - an ended session offers Retry, not a sign-in link;
+  - a new instrument ("NEW") autosaves before its symbol is typed;
+  - News' "Add your sessions first" is not a link.
+- **Applied choices, to confirm (Ikram):** C1 instruments save as a whole list; C2 never deleted; C3 no row until the first save, the browser's time zone meanwhile; C4 the setup never overwrites saved settings; C5 the Accounts card shows your values with no doc sources; C6 the session moon is a slot; C7 the catalogue listed in 0016 with a drift test.
 
 ### Done in 3R-i-a (25 Nov)
 - Core `models/` and `templates/` as above, with tests:
