@@ -1,0 +1,321 @@
+-- Checks for migration 0018 (trades, fills, imports). One DO block: it creates two throwaway users,
+-- runs every check, then ALWAYS raises an exception, so Postgres rolls everything back.
+--
+-- Run against staging:
+--   pnpm exec supabase db query --remote --yes -f supabase/tests/trades_rls.sql
+--
+-- The command therefore always ends in an error. PASS = the message is ALL_CHECKS_PASSED.
+-- Any other message, including one starting FAILED:, is a failure.
+
+do $test$
+declare
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  ta uuid := gen_random_uuid();
+  acc uuid := gen_random_uuid();
+  acc_b uuid := gen_random_uuid();
+  inst uuid := gen_random_uuid();
+  inst_b uuid := gen_random_uuid();
+  mdl uuid := gen_random_uuid();
+  t1 uuid := gen_random_uuid();
+  t2 uuid := gen_random_uuid();
+  t3 uuid := gen_random_uuid();
+  imp1 uuid;
+  imp2 uuid;
+  good jsonb;
+  missed jsonb;
+  trade jsonb;
+  file jsonb;
+  v integer;
+  n integer;
+  ok boolean;
+  msg text;
+  tc record;
+begin
+  insert into auth.users (id, email) values
+    (a, 'rls-check-a-' || a || '@example.invalid'),
+    (b, 'rls-check-b-' || b || '@example.invalid');
+
+  -- Catalog: RLS on, select-only, helpers closed, the RPCs for signed-in users only.
+  if (select count(*) from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+      where ns.nspname = 'public' and c.relname in ('trades', 'trade_legs', 'imports') and c.relrowsecurity) <> 3 then
+    raise exception 'FAILED: a 0018 table is missing or has RLS off';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('trades', 'trade_legs', 'imports') and cmd <> 'SELECT') then
+    raise exception 'FAILED: a 0018 table has a write policy';
+  end if;
+  for tc in select unnest(array['public.trades', 'public.trade_legs', 'public.imports']) t loop
+    if has_table_privilege('authenticated', tc.t, 'insert') or has_table_privilege('authenticated', tc.t, 'update')
+      or has_table_privilege('authenticated', tc.t, 'delete') or has_table_privilege('anon', tc.t, 'select') then
+      raise exception 'FAILED: % can be written by users, or read by anon', tc.t;
+    end if;
+  end loop;
+  if exists (
+    select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+    where ns.nspname = 'public' and pr.proname like 'trade\_%'
+      and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
+  ) then
+    raise exception 'FAILED: a trade helper can be run by users';
+  end if;
+  if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+      where ns.nspname = 'public' and pr.proname in ('save_trade', 'set_trade_archived', 'import_trades', 'undo_import', 'delete_model')
+        and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')
+        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 5 then
+    raise exception 'FAILED: the 5 RPCs are not definer functions open to signed-in users only';
+  end if;
+
+  -- Each user's account, instrument and model (written as postgres; their own RPCs are tested elsewhere).
+  insert into public.account_types (id, user_id, name) values (ta, a, 'Evaluation');
+  insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
+    values (acc, a, ta, 'A account', 'USD', 100000, 100000, '2026-11-01');
+  insert into public.account_types (id, user_id, name) select gen_random_uuid(), b, 'Evaluation';
+  insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
+    select acc_b, b, id, 'B account', 'USD', 50000, 50000, '2026-11-01' from public.account_types where user_id = b;
+  insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
+    values (inst, a, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10), (inst_b, b, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);
+  insert into public.models (id, user_id, name, slug) values (mdl, a, 'SLQ', 'slq');
+
+  -- 19 Nov: short 10 lots at 1.08425, stop 1.08525, out at 1.08225; $50 commission; +1.95R.
+  good := jsonb_build_object(
+    'id', t1, 'accountId', acc, 'instrumentId', inst, 'modelId', mdl, 'discretionary', false, 'direction', 'short',
+    'tradeType', 'live', 'noStop', false, 'stop', 1.08525, 'target', 1.08225, 'entry', null, 'openedAt', null,
+    'gross', 2000, 'net', 1950, 'risk', 1000, 'r', 1.95, 'rStatus', 'ok', 'plannedR', 2, 'pips', 20,
+    'session', 'london', 'window', '8 - 9am',
+    'legs', jsonb_build_array(
+      jsonb_build_object('side', 'sell', 'at', '2026-11-19T08:42:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+      jsonb_build_object('side', 'buy', 'at', '2026-11-19T09:57:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0)));
+  missed := good || jsonb_build_object('id', t2, 'tradeType', 'missed', 'entry', 1.08425, 'openedAt', '2026-11-19T08:20:00Z',
+    'gross', null, 'net', null, 'risk', null, 'r', null, 'rStatus', 'missed', 'pips', null, 'legs', '[]'::jsonb);
+
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+
+  -- No direct writes.
+  ok := false;
+  begin
+    insert into public.trades (account_id, instrument_id, symbol, direction, opened_at, closed_at, entry, lots, gross, net, r_status)
+    values (acc, inst, 'EURUSD', 'long', now(), now(), 1, 1, 0, 0, 'no-stop');
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: a user could insert a trade directly'; end if;
+
+  -- A good trade saves; the fills decide the times, entry, exit, lots and costs; the result is on R.
+  v := public.save_trade(good, 0);
+  if v <> 1 then raise exception 'FAILED: a new trade saved at rev %', v; end if;
+  select count(*) into n from public.trades t where t.id = t1 and t.opened_at = '2026-11-19T08:42:00Z' and t.closed_at = '2026-11-19T09:57:00Z'
+    and t.entry = 1.08425 and t.exit = 1.08225 and t.lots = 10 and t.commission = 50 and t.result = 'win' and t.symbol = 'EURUSD' and t.source = 'manual';
+  if n <> 1 then raise exception 'FAILED: the saved trade''s figures are wrong'; end if;
+  if (select count(*) from public.trade_legs where trade_id = t1) <> 2 then raise exception 'FAILED: the fills were not saved'; end if;
+  -- Saved twice (a retry): the same rev, one row.
+  if public.save_trade(good, 0) <> 1 or (select count(*) from public.trades) <> 1 then
+    raise exception 'FAILED: a repeated save added a second trade';
+  end if;
+  -- An update at the right rev moves it; a stale rev is refused.
+  v := public.save_trade(good || jsonb_build_object('target', 1.08125, 'plannedR', 3), 1);
+  if v <> 2 then raise exception 'FAILED: an update gave rev %', v; end if;
+  ok := false;
+  begin
+    perform public.save_trade(good, 1);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale rev was accepted'; end if;
+  -- A breakeven trade at exactly +0.1R.
+  perform public.save_trade(good || jsonb_build_object('id', t3, 'gross', 150, 'net', 100, 'r', 0.1), 0);
+  if (select result from public.trades where id = t3) <> 'breakeven' then raise exception 'FAILED: +0.1R is not breakeven'; end if;
+
+  -- A missed trade: no fills, no money.
+  perform public.save_trade(missed, 0);
+  if (select trade_type || ':' || coalesce(result, '-') || ':' || (closed_at is null)::text from public.trades where id = t2) <> 'missed:-:true' then
+    raise exception 'FAILED: the missed trade was saved wrong';
+  end if;
+
+  -- Each problem, in core's words (packages/core/src/trade/save.ts).
+  for tc in
+    select * from (values
+      ('no model', good || jsonb_build_object('id', gen_random_uuid(), 'modelId', null), 'Pick a model, or mark the trade discretionary.'),
+      ('no exit', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(good -> 'legs' -> 0)), 'A trade needs an entry fill and an exit fill, the entry first.'),
+      ('exit first', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(
+        jsonb_set(good -> 'legs' -> 1, '{at}', '"2026-11-19T08:00:00Z"'), good -> 'legs' -> 0)), 'A trade needs an entry fill and an exit fill, the entry first.'),
+      ('lots', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(good -> 'legs' -> 0, jsonb_set(good -> 'legs' -> 1, '{lots}', '6'))), 'Exit lots must equal entry lots.'),
+      ('no stop', good || jsonb_build_object('id', gen_random_uuid(), 'stop', null), 'Enter a stop, or tick No stop.'),
+      ('stop side', good || jsonb_build_object('id', gen_random_uuid(), 'stop', 1.08325), 'The stop must be on the loss side of the entry.'),
+      ('target side', good || jsonb_build_object('id', gen_random_uuid(), 'target', 1.08525), 'The target must be on the profit side of the entry.'),
+      ('net', good || jsonb_build_object('id', gen_random_uuid(), 'net', 2000), 'Net must equal gross minus commission and swap.'),
+      ('r', good || jsonb_build_object('id', gen_random_uuid(), 'r', 2), 'R must equal net ÷ risk.'),
+      ('no-stop r', good || jsonb_build_object('id', gen_random_uuid(), 'noStop', true, 'rStatus', 'no-stop'), 'A trade with no usable stop has no R.'),
+      ('missed fills', missed || jsonb_build_object('id', gen_random_uuid(), 'legs', good -> 'legs'), 'A missed trade has no fills.'),
+      ('missed time', missed || jsonb_build_object('id', gen_random_uuid(), 'openedAt', null), 'A missed trade needs its planned entry and time.'),
+      ('missed money', missed || jsonb_build_object('id', gen_random_uuid(), 'net', 10), 'A missed trade has no result.')
+    ) c(name, doc, expected)
+  loop
+    msg := null;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.expected then
+      raise exception 'FAILED: % gave "%", expected "%"', tc.name, msg, tc.expected;
+    end if;
+  end loop;
+
+  -- Bad payloads: another user's account or instrument, a de-dupe key on a typed trade, too many fills.
+  for tc in
+    select * from (values
+      ('b account', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_b)),
+      ('b instrument', good || jsonb_build_object('id', gen_random_uuid(), 'instrumentId', inst_b)),
+      ('typed key', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(good -> 'legs' -> 0, (good -> 'legs' -> 1) || '{"dedupeKey": "x"}'))),
+      ('51 fills', good || jsonb_build_object('id', gen_random_uuid(), 'legs', (select jsonb_agg(good -> 'legs' -> 0) from generate_series(1, 51)))),
+      ('bad time', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(jsonb_set(good -> 'legs' -> 0, '{at}', '"19/11/2026"'), good -> 'legs' -> 1)))
+    ) c(name, doc)
+  loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: % was not a bad payload', tc.name; end if;
+  end loop;
+
+  -- Archive and restore.
+  v := public.set_trade_archived(t3, true, 1);
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', t3, 'gross', 150, 'net', 100, 'r', 0.1), v);
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: an archived trade could be changed'; end if;
+  v := public.set_trade_archived(t3, false, v);
+
+  -- An archived account takes no new trade.
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'archived' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid()), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This account is archived. Restore it to add or change its trades.' then
+    raise exception 'FAILED: an archived account took a trade (%)', msg;
+  end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'active' where id = acc;
+  perform set_config('role', 'authenticated', true);
+
+  -- Import: two positions, one with a partial close. Re-importing adds nothing; a new close joins its trade.
+  trade := good || jsonb_build_object('tradeType', 'live', 'positionId', '7000001', 'legs', jsonb_build_array(
+    jsonb_build_object('side', 'sell', 'at', '2026-11-18T08:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+    jsonb_build_object('side', 'buy', 'at', '2026-11-18T09:00:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0, 'dedupeKey', '7000001|2026-11-18T09:00:00.000Z|10')));
+  file := jsonb_build_object('accountId', acc, 'fileName', 'history.csv', 'blocked', 1, 'trades', jsonb_build_array(
+    trade || jsonb_build_object('id', gen_random_uuid()),
+    trade || jsonb_build_object('id', gen_random_uuid(), 'positionId', '7000002', 'stop', null, 'noStop', true, 'rStatus', 'no-stop', 'risk', null, 'r', null,
+      'legs', jsonb_build_array(
+        jsonb_build_object('side', 'sell', 'at', '2026-11-18T10:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 12.5, 'swap', 0),
+        jsonb_build_object('side', 'buy', 'at', '2026-11-18T10:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '7000002|2026-11-18T10:30:00.000Z|5')),
+      'gross', 1000, 'net', 975)));
+  -- Lots disagree on the partial position (5 closed of 10): the whole file is refused in core's words.
+  msg := null;
+  begin
+    perform public.import_trades(file);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 7000002: Exit lots must equal entry lots.' then
+    raise exception 'FAILED: a partly closed position imported (%)', msg;
+  end if;
+  file := jsonb_set(file, '{trades,1,legs,0,lots}', '5');
+  imp1 := public.import_trades(file);
+  if (select trades_added || '/' || closes_added || '/' || skipped || '/' || blocked from public.imports where id = imp1) <> '2/0/0/1'
+    or (select count(*) from public.trades where import_id = imp1 and source = 'ctrader') <> 2
+    or (select result from public.trades where position_id = '7000002') is not null then
+    raise exception 'FAILED: the import was recorded wrong';
+  end if;
+  -- The same file again: nothing added.
+  imp2 := public.import_trades(file);
+  if (select trades_added || '/' || closes_added || '/' || skipped from public.imports where id = imp2) <> '0/0/2'
+    or (select count(*) from public.trades where source = 'ctrader') <> 2 then
+    raise exception 'FAILED: a re-import added trades';
+  end if;
+  -- An imported trade keeps its closes.
+  msg := null;
+  begin
+    perform public.save_trade((select to_jsonb(x) from (select 1) x) || (file -> 'trades' -> 0) || jsonb_build_object('id', (select id from public.trades where position_id = '7000001'),
+      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, (file -> 'trades' -> 0 -> 'legs' -> 1) - 'dedupeKey')) - 'positionId' - '?column?',
+      (select rev from public.trades where position_id = '7000001'));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'An imported trade keeps the closes from its file.' then
+    raise exception 'FAILED: an imported trade lost its closes (%)', msg;
+  end if;
+  -- A later export with a second close of 7000002: it joins that trade.
+  file := jsonb_set(file, '{trades,1}', (file -> 'trades' -> 1) || jsonb_build_object('id', gen_random_uuid(), 'gross', 2000, 'net', 1950,
+    'legs', jsonb_build_array(
+      jsonb_build_object('side', 'sell', 'at', '2026-11-18T10:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+      jsonb_build_object('side', 'buy', 'at', '2026-11-18T10:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '7000002|2026-11-18T10:30:00.000Z|5'),
+      jsonb_build_object('side', 'buy', 'at', '2026-11-18T11:00:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '7000002|2026-11-18T11:00:00.000Z|5'))));
+  imp2 := public.import_trades(file);
+  if (select trades_added || '/' || closes_added || '/' || skipped from public.imports where id = imp2) <> '0/1/1'
+    or (select lots || '/' || net from public.trades where position_id = '7000002') <> '10/1950'
+    or (select count(*) from public.trade_legs l join public.trades t on t.id = l.trade_id where t.position_id = '7000002') <> 3 then
+    raise exception 'FAILED: a new close did not join its trade';
+  end if;
+  -- Only the newest import can be undone; undoing it puts 7000002 back as it was.
+  msg := null;
+  begin
+    perform public.undo_import(imp1);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Only the newest import can be undone.' then raise exception 'FAILED: an older import could be undone (%)', msg; end if;
+  perform public.undo_import(imp2);
+  if (select lots || '/' || net from public.trades where position_id = '7000002') <> '5/975'
+    or (select count(*) from public.trade_legs l join public.trades t on t.id = l.trade_id where t.position_id = '7000002') <> 2 then
+    raise exception 'FAILED: undo did not put the trade back';
+  end if;
+  -- The re-import with nothing added is now the newest open one; undoing it removes nothing.
+  select id into imp2 from public.imports where undone_at is null order by seq desc limit 1;
+  perform public.undo_import(imp2);
+  perform public.undo_import(imp1);
+  if exists (select 1 from public.trades where source = 'ctrader') then raise exception 'FAILED: undo left imported trades'; end if;
+
+  -- A model trades use can't be deleted.
+  perform set_config('role', 'postgres', true);
+  update public.models set archived_at = now() where id = mdl;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.delete_model(mdl);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Trades use this model, so it stays archived. Its trades keep it.' then
+    raise exception 'FAILED: a model with trades could be deleted (%)', msg;
+  end if;
+
+  -- User B sees none of A's rows and can't touch them.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  if exists (select 1 from public.trades) or exists (select 1 from public.trade_legs) or exists (select 1 from public.imports) then
+    raise exception 'FAILED: B can read A''s trades';
+  end if;
+  ok := false;
+  begin
+    perform public.save_trade(good, 2);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B could write A''s trade'; end if;
+  ok := false;
+  begin
+    perform public.set_trade_archived(t1, true, 2);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B could archive A''s trade'; end if;
+
+  -- Not signed in.
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  ok := false;
+  begin
+    perform public.save_trade(good, 0);
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call save_trade'; end if;
+  ok := false;
+  begin
+    select count(*) into n from public.trades;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could read trades'; end if;
+
+  -- Removing a user takes their rows with them.
+  perform set_config('role', 'postgres', true);
+  delete from auth.users where id in (a, b);
+  if exists (select 1 from public.trades where user_id in (a, b)) or exists (select 1 from public.imports where user_id in (a, b)) then
+    raise exception 'FAILED: rows survived their user';
+  end if;
+
+  raise exception 'ALL_CHECKS_PASSED';
+end;
+$test$;
