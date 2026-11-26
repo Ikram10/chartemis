@@ -1,13 +1,11 @@
 "use client";
 
-import { Info, Pencil, Plus, Search, Undo2 } from "lucide-react";
-import type { Route } from "next";
+import { Info, Plus, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "@/components/states";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -16,20 +14,11 @@ import {
   COMMISSION_RULES,
   FTMO_ACCOUNT,
   importHistory,
-  searchTags,
-  TAG_CATEGORIES_ROWS,
-  TAG_ROWS,
-  type CategoryRow,
-  type TagRow,
   validateCommission,
   type CommissionDraft,
 } from "@/lab/settings-data";
 import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section } from "./form-parts";
-import { ALL_SCOPES } from "./taxonomy-editor";
-import { TaxonomyVersions, type TaxonomyVersionRow } from "./taxonomy-versions";
 import { TradingSettingsView } from "./trading-settings";
-
-import { plainText as plainStars } from "./plain-text";
 
 const tabClass = (active: boolean) =>
   cn(
@@ -191,149 +180,6 @@ export function RulesFees({ tab, addOpen = false }: { tab: RulesFeesTab; addOpen
           </Table>
         </Section>
       )}
-    </div>
-  );
-}
-
-/* --------------------------------------------------------------------- Tags --------------------------------------------------------------------- */
-
-export type TagsTab = "tags" | "categories" | "versions";
-
-function TagsTabs({ tab, basePath, draftOpen }: { tab: TagsTab; basePath: string; draftOpen: boolean }) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
-      <nav aria-label="Content" className="flex gap-6">
-        <Link href={`${basePath}/categories` as Route} aria-current={tab === "categories" ? "page" : undefined} className={tabClass(tab === "categories")}>
-          Categories
-        </Link>
-        <Link href={basePath as Route} aria-current={tab === "tags" ? "page" : undefined} className={tabClass(tab === "tags")}>
-          Tags
-        </Link>
-        <Link href={`${basePath}/versions` as Route} aria-current={tab === "versions" ? "page" : undefined} className={tabClass(tab === "versions")}>
-          Versions
-        </Link>
-      </nav>
-      <span className="mb-2 flex items-center gap-3">
-        <span className="type-label text-muted-foreground">{draftOpen ? "A draft is open · not used for tagging" : "Edits are a draft until you publish"}</span>
-        <Link href={`${basePath}/edit` as Route} className={buttonVariants({ variant: "outline" })}>
-          <Pencil aria-hidden strokeWidth={1.5} />
-          {draftOpen ? "Continue draft" : "Edit tags"}
-        </Link>
-      </span>
-    </div>
-  );
-}
-
-const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
-
-function Categories({ rows }: { rows: readonly CategoryRow[] }) {
-  return (
-    <Table>
-      <caption className="sr-only">Tag categories</caption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Category</TableHead>
-          <TableHead>Models</TableHead>
-          <TableHead className="text-right">Tags</TableHead>
-          <TableHead>Note</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((c) => (
-          <TableRow key={c.id} className="align-top">
-            <TableCell className="py-3 font-medium whitespace-nowrap">{c.label}</TableCell>
-            <TableCell className="py-3 whitespace-nowrap">{c.models ? c.models.map((m) => MODEL_NAMES[m] ?? m).join(", ") : ALL_SCOPES}</TableCell>
-            <TableCell className="py-3 text-right tabular-nums">{c.tags}</TableCell>
-            <TableCell className="type-body max-w-lg py-3 whitespace-normal text-muted-foreground">{c.description ? plainStars(c.description) : "—"}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
-function TagsTable({ tags, categories, note }: { tags: readonly TagRow[]; categories: readonly CategoryRow[]; note: string }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string>("all");
-  const rows = useMemo(() => searchTags(query, category === "all" ? null : category, tags), [query, category, tags]);
-  return (
-    <>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="relative min-w-60 flex-1">
-          <Search aria-hidden strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search tags" placeholder="Search tags" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 pl-8" />
-        </div>
-        <div className="w-56">
-          <Pick
-            id="tag-category"
-            label="Category"
-            value={category}
-            options={[{ value: "all", label: "All categories" }, ...categories.map((c) => ({ value: c.id, label: c.label }))]}
-            onChange={setCategory}
-          />
-        </div>
-      </div>
-      <p role="status" className="type-label text-muted-foreground">
-        {rows.length} {rows.length === 1 ? "tag" : "tags"} · {note}
-      </p>
-      <Table>
-        <caption className="sr-only">Tags with description and use count</caption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead className="text-right">Used</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={`${r.category}-${r.value}`} className="align-top">
-              <TableCell className="py-3 font-medium whitespace-nowrap">{r.value}</TableCell>
-              <TableCell className="py-3 whitespace-nowrap">
-                {r.categoryLabel}
-                {r.derived ? <span className="type-label block text-muted-foreground">derived from the open time</span> : null}
-              </TableCell>
-              <TableCell className="type-body max-w-md py-3 whitespace-normal text-muted-foreground">{r.description ? plainStars(r.description) : "—"}</TableCell>
-              <TableCell className="py-3 text-right tabular-nums">{r.used ?? "—"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </>
-  );
-}
-
-/**
- * Settings → Tags: Categories, Tags and Versions tabs, and Edit tags (3C-ii), which opens the draft
- * editor. The lab passes its own base path and versions.
- */
-export function TagsSettings({
-  tab,
-  basePath = "/lab/settings/tags",
-  versions = [],
-  draftOpen = false,
-  tags = TAG_ROWS,
-  categories = TAG_CATEGORIES_ROWS,
-  note = LAB_NOTE,
-}: {
-  tab: TagsTab;
-  basePath?: string;
-  versions?: readonly TaxonomyVersionRow[];
-  draftOpen?: boolean;
-  /** The app passes its saved taxonomy's rows; the lab uses the fixture rows with Used counts. */
-  tags?: readonly TagRow[];
-  categories?: readonly CategoryRow[];
-  /** The line after the tag count. */
-  note?: string;
-}) {
-  const label = tab === "tags" ? "Tags" : tab === "categories" ? "Categories" : "Versions";
-  return (
-    <div className="flex flex-col gap-6">
-      <TagsTabs tab={tab} basePath={basePath} draftOpen={draftOpen} />
-      <section aria-label={label} className="card-surface flex flex-col gap-4 p-5">
-        {tab === "tags" ? <TagsTable tags={tags} categories={categories} note={note} /> : tab === "categories" ? <Categories rows={categories} /> : <TaxonomyVersions basePath={basePath} versions={versions} draftOpen={draftOpen} />}
-      </section>
     </div>
   );
 }

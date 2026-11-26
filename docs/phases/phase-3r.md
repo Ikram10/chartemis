@@ -37,18 +37,18 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | Tags | One library. No versions, no Q110 locks. Categories have `pick_one` and `required`; tags and categories can be scoped to models. Execution Window, Session and Model stop being tag categories (they are derived or are the model). |
 | Templates | Copied when you create a model; later doc changes never reach existing models. |
 | Q-C | Risk, news, sessions, execution windows, time zone and instruments are per-user settings. |
-| New users | They pick a market template (for example "London/NY FX"); risk rules start off until set. Ikram's account gets a one-click **Restore my setup** (3 models, tags, risk and session settings) after the migration. |
+| New users | They pick a market template (for example "London/NY FX"); risk rules start off until set. Restore my setup is the **London/NY FX setup** (3 models + tags), offered to everyone on the empty Models page and in New model (decided 25 Nov, 3R-i-c); its risk and session settings join it in 3R-ii-a. |
 | Q-A | Account blueprints prefill **typical** values per category, labelled "Typical values — check your firm's terms". Users can save any account as a blueprint. No named firm presets yet. |
 | Q-E | Inter page titles were tried on the lab first. **Decided 25 Nov: Inter 600 24/30** (3R-0b, PR #27). |
 
 ## Sub-phases (one PR each, stacked)
 | PR | Branch | Scope | Checkpoint |
 |---|---|---|---|
-| 3R-0a | `phase-3r-decisions` (current) | Commit this spec and the docs already edited. Fix B1 (`MODEL_TAB_LABEL` moves out of the `"use client"` `components/models/model-detail.tsx` into a plain module) and B2 (`metadata` on the 3 `settings/accounts` pages). Update master-plan §4–§5 and the 6 subagent definitions (see Risks). | Ikram reviews the PR |
+| 3R-0a | `phase-3r-decisions` | Commit this spec and the docs already edited. Fix B1 (`MODEL_TAB_LABEL` moves out of the `"use client"` `components/models/model-detail.tsx` into a plain module) and B2 (`metadata` on the 3 `settings/accounts` pages). Update master-plan §4–§5 and the 6 subagent definitions (see Risks). | Ikram reviews the PR |
 | 3R-0b | `phase-3r-0-titles` | Lab variant with Inter page titles in both themes. *(The mobile layout fix moved to a later phase: desktop first, Ikram 25 Nov.)* | Inter titles yes or no |
 | 3R-i-a | `phase-3r-i-core` | Core only, additive: `models/` (types, `gradeScore`, `verdictOf`, `isAPlusGrade`, `missedRuleTags`, `resultProblems`, `modelProblems`, `applyOp` / `invertOp`, `checkTags`, `snapshotOf`), `templates/` (the 3 models and the tag library, every rule with `src`) and the `GradeSnapshot` type. Old `strategy/*` stays until i-c. | — |
 | 3R-i-b | `phase-3r-i-lab` | Lab on an in-memory store: `/lab/models` (list, New model ▾, drag reorder, archived), `/lab/models/slq/rules` (inline editor: editing, saving, conflict, Undo), `/lab/models/new`, `/lab/settings/tags`. | **Template wording**, editor, tag library |
-| 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` + `lib/tags` rewrite, real pages, Restore my setup, deletions, e2e. | Ikram's staging test, then prod |
+| 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` rewrite (tags included), real pages, the London/NY FX setup, deletions, e2e. | Ikram's staging test, then prod |
 | 3R-ii-a | `phase-3r-ii-settings` | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens |
 | 3R-ii-b | `phase-3r-ii-accounts` | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017). | Flow and preview |
 | 3R-iii | `phase-3r-iii-grading-lab` | Lab only: grading queue and panel on fixtures, keyboard flow (1–9, A, M, E, Enter), live score and verdict, a snapshot preview. | Grading panel |
@@ -68,13 +68,13 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - `tags`: `value` unique among active in a category; `description`, `aliases`, `template_key`, `sort`, `archived_at`.
   - Scope join tables `tag_category_models` and `tag_models`. No rows = all models.
   - Every table has `user_id`, RLS, composite `(id, user_id)` foreign keys, and no direct writes.
-- **Invoker RPCs:**
+- **RPCs** (`security definer` with `search_path = ''` and their own `auth.uid()` check, so the tables stay select-only; decided 25 Nov, 3R-i-c):
   - `apply_model_ops(model, ops jsonb)` applies a batch in one transaction:
     - ops: model/group/rule create, update, move, archive, restore;
     - each update carries `expected_rev`, and a mismatch raises 40001;
     - creates use client uuids and are idempotent;
     - a move renumbers sibling `sort` values.
-  - `create_model_from_template(id, payload)` is idempotent and upserts the template's tags by `template_key`.
+  - `create_model(id, payload)` (blank or from a template) is idempotent and upserts the template's tags by `template_key`; `apply_setup(payload)` adds a setup's models you don't already have.
   - `duplicate_model`, `delete_model` (refused if referenced), `apply_tag_ops`, `ensure_user_defaults()` (the Q14 pattern: empty Mistakes and Setups tag categories).
   - Seeding is otherwise opt-in, apart from Restore my setup.
 
@@ -112,7 +112,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Delete in i-c:**
   - `strategy/diff.ts`, `versions.ts` and `seed.ts`;
   - `strategyProblems`, `taxonomyProblems`, `LOCKED_CATEGORIES` and `verdictForStars`;
-  - the `*_VERSION` constants.
+  - the `*_VERSION` constants (not done: `RUBRIC_VERSION` and `TAXONOMY_VERSION` stay in `config/` with the fixture trade screens until Phase 4).
 - **Guard test:** app code outside `lab/` and the template path may not import `templates/`.
 - **Fixtures:**
   - a lab adapter `fixtureGrade(trade)` maps `failedStars` and `autoFail` onto the template rules, with deterministic ids;
@@ -130,9 +130,9 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Build (i-c):**
   - `/models`: list, CRUD, drag reorder, archive and restore;
   - `/models/new`: Blank / Duplicate / From template;
-  - `/models/[slug]/rules`: the inline editor;
+  - `/models/[slug]` and `/models/[slug]/[tab]` (Rules is the inline editor);
   - `/settings/tags`: the library;
-  - `lib/models/{data, actions, ops}.ts`; the Restore my setup action.
+  - `lib/models/{data, actions, mapping, ops-input, templates}.ts`; the setup action.
 - **Autosave:**
   - the client applies core `applyOps` locally and queues the ops;
   - text is debounced at 600 ms; toggles, moves and archives send at once; the queue flushes on Enter, blur and pagehide;
@@ -162,7 +162,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Not yet:** the discretion risk cap (0.5%) is not checked in grading. It comes with per-user risk settings (3R-ii-a) and the grading panel (3R-iii).
 
 ### Done in 3R-i-b (25 Nov, branch `phase-3r-i-lab`, lab only)
-- **Routes** (`/lab/next/*`; the approved `/lab/strategies` and `/lab/settings/tags` stay until 3R-i-c):
+- **Routes** (`/lab/next/*`; the approved `/lab/strategies` and `/lab/settings/tags` stay until 3R-i-c; moved to `/lab/models` and `/lab/settings/tags` in 3R-i-c):
   - `/models` (headline cards, your models with drag reorder, New model ▾: blank, template, duplicate; archive with Undo);
   - `/models/empty` (first visit: template gallery, one primary action);
   - `/models/new`;
@@ -186,15 +186,55 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - the tag library has no Undo or save status yet;
   - a rule can't be dragged to another group (use the row menu);
   - a new model doesn't focus its name;
-  - the lab sidebar's Models link still opens `/lab/strategies`;
+  - the lab sidebar's Models link still opens `/lab/strategies` (fixed in 3R-i-c);
   - Discipline for a model with no graded section shows "—" (choice 10 below);
   - an intermittent colour-contrast failure in the existing Dashboard axe test under full parallel e2e (not reproduced alone).
 - **Also:** the `ux-reviewer` subagent didn't load in this session (its file exists in `.claude/agents/`). The review ran by following its definition.
 
 - **Checkpoint A approved by Ikram (25 Nov)** on the PR #29 preview.
 
+### 3R-i-c (25 Nov, branch `phase-3r-i-live`)
+- **Decided (Ikram):** Restore my setup is the **London/NY FX setup**, offered to every user on the empty Models page and in New model. It adds the three models and the tag library now; 3R-ii-a adds the risk and session settings (with the 0.5% discretion cap) to the same setup.
+- **0015** follows the schema above, with these changes:
+  - its functions are `security definer` (tables select-only for users), not invoker;
+  - `create_model` takes the template payload from core `templatePayload`;
+  - `apply_setup` uses ids made from the user and template key, so it is idempotent;
+  - categories and tags carry `no_model`;
+  - only an archived model can be deleted;
+  - archiving a linked Mistakes tag is allowed (the app warns), and narrowing a tag's scope under a rule that adds it is refused.
+- Built as listed in the handoff ("Done on 25 Nov (3R-i-c so far)").
+- **Behaviour to know:**
+  - Undo of a create archives the new row (a create is idempotent, so there is no Redo of it);
+  - a setup adds only the models you don't already have active, and New model hides it once you have them all;
+  - a duplicate is named "<name> (copy)" and a second model from a template "<name> (2)".
+  - The lab widens a template tag's scope only while it still lists the template's models; 0015 widens any scoped one (lab only, no effect on grades).
+- **From the ux-reviewer, fixed:**
+  - a new rule is sent once it has text, because 0015 refuses an empty one. Before this fix, Add rule would have stopped the queue in the app;
+  - edits the database would refuse are not made. This covers a taken model name, a duplicate tag, narrowing a Mistakes tag under a rule, an archived model and a conflict. The status line says why;
+  - an archived model's rules are read only, with Restore to edit; after a conflict the editor is read only until reload;
+  - a model's own tabs pass the leave guard. Another link waits up to 4 s for a save, and asks only when something didn't save (a conflict counts);
+  - an invalid minimum reward says so and goes back;
+  - Ctrl+Z in the tag library.
+- **Left from the reviews (minor):**
+  - at 1024px with the sidebar open, the rules grid squeezes the "Applies to · tag" column;
+  - focus is lost after:
+    - Escape or Tab on an empty new rule;
+    - archiving a group or model;
+    - delete;
+    - the last Undo;
+  - a blank model doesn't focus its name;
+  - the list's New model and Duplicate show no busy state;
+  - Escape doesn't cancel the rule detail field;
+  - the setup lands on SLQ's rules without saying the three models were added;
+  - the tag Used column has no header;
+  - in the Archived view, the "Drag to reorder" hint still shows;
+  - the lab headline cards are static;
+  - the tab title keeps the old name until reload;
+  - hyphens look wide because `tabular-nums` is set on the whole body (pre-existing);
+  - the archived list and the Delete dialog have no lab capture.
+
 ### For Ikram at the 3R-i-b checkpoint (choices the docs don't decide)
-**Decided by Ikram (25 Nov): all eleven kept as built** (as described under each item below and on `/lab/next/decisions`). Any can be changed later in the app.
+**Decided by Ikram (25 Nov): all eleven kept as built** (as described under each item below and on `/lab/next/decisions`, removed in 3R-i-c). Any can be changed later in the app.
 
 1. **`discretion` tag placement:** its own "Discretion" category (built), or back in Setups (then Setups can't be pick-one beside a model's setup tag). And is a tag still wanted now that discretion is a trade flag?
 2. **"SLQ trend" and "SLQ context":** new category names for `pro trend` / `counter trend` (pick one, required) and `pd swept` (optional). playbook §8 keeps them in Setups as "context tags".
@@ -216,7 +256,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - The Models detail header repeats "Models" and the model name within about 100px (h1, crumb row, card title), now that both titles are Inter. Rebuild it with the new Models pages: put "Models ›" in the PageHeader breadcrumb, or make the h1 the model's name.
 
 ### Notes from Ikram (25 Nov, for 3R-i-c)
-- **Restore my setup** seeds SLQ, Traditional SMC and SMC 2.0, his tags (incl. `discretion`), and his risk and session settings, with the 0.5% discretion risk cap (risk_management §1). *(The first note said "his Discretion model rules"; corrected 25 Nov: discretion is a trade flag.)*
+- **Restore my setup** (since 3R-i-c the **London/NY FX setup** (3 models + tags), offered to everyone on the empty Models page and in New model (decided 25 Nov, 3R-i-c); its risk and session settings join it in 3R-ii-a) seeds SLQ, Traditional SMC and SMC 2.0, his tags (incl. `discretion`), and his risk and session settings, with the 0.5% discretion risk cap (risk_management §1). *(The first note said "his Discretion model rules"; corrected 25 Nov: discretion is a trade flag.)*
 - **Archiving a Mistakes tag** in `/settings/tags` warns when an active model rule links to it, names those rules, and asks before archiving.
 
 ## Risks
@@ -225,8 +265,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 | The prod swap drops seeded rows | Pre-flight export. Staging first, with `models_rls.sql`, `accounts_rls.sql`, allowlist checks and db-security-auditor. Prod only on Ikram's go-ahead, then merge straight away; only /models and /settings/tags break in between, for one user. |
 | Templates invent rules | `src` on every rule, the clause test, Ikram approves at i-b. |
 | Ikram's values reach new users | No default parameters; the guard test; opt-in seeding. |
-| e2e churn and changes to approved screens | Delete `lab-models.spec.ts`; rewrite `lab-app-models` and `lab-settings`; add autosave, Undo and conflict tests. Re-capture the changed screens and re-approve them. |
-| Subagents enforce the old rules | Update in 3R-0a: `rules-auditor` (docs = templates only; graded sections, hard rules, snapshots), `docs-sync-auditor` (new precedence, no `*_VERSION` checks), `db-security-auditor` (rev concurrency, invoker RPCs, scope foreign keys), `ux-reviewer` and `ui-reviewer` (autosave and Undo; desktop only until the mobile phase), `server-code-reviewer` (no template imports, op parsing). CLAUDE.md commands: `models_rls.sql` and `settings_rls.sql` replace `strategies_rls.sql`. |
+| e2e churn and changes to approved screens | Delete `lab-models.spec.ts`; rewrite `lab-app-models` and `lab-settings`; add autosave, Undo and conflict tests (done in 3R-i-c: `lab-models.spec.ts` rewritten on the new routes, `lab-app-models` and `lab-next-models` deleted, the tag tests moved out of `lab-settings`). Re-capture the changed screens and re-approve them. |
+| Subagents enforce the old rules | Update in 3R-0a: `rules-auditor` (docs = templates only; graded sections, hard rules, snapshots), `docs-sync-auditor` (new precedence, no `*_VERSION` checks), `db-security-auditor` (rev concurrency, `security definer` RPCs with their own caller check, scope foreign keys), `ux-reviewer` and `ui-reviewer` (autosave and Undo; desktop only until the mobile phase), `server-code-reviewer` (no template imports, op parsing). CLAUDE.md commands: `models_rls.sql` and `settings_rls.sql` replace `strategies_rls.sql`. |
 
 ## Verification
 1. **Vitest:**
@@ -239,7 +279,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
    - buffers; the guard test.
 2. **SQL on staging** (each ends in `ALL_CHECKS_PASSED`):
    - `models_rls.sql`: second-user isolation, stale rev refused, tag on an Info rule refused, template RPC idempotent;
-   - `settings_rls.sql`;
+   - `settings_rls.sql` (3R-ii-a);
    - `accounts_rls.sql` extended to cover blueprints and promote.
 3. **Each PR:** `pnpm typecheck`, `lint`, `test`, `build` and `e2e`, plus `pnpm screens`, then ui-reviewer → ux-reviewer, rules-auditor (core), db-security-auditor (migrations), server-code-reviewer (actions) and docs-sync-auditor (docs).
 4. **Ikram on the staging preview:**
@@ -255,4 +295,4 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - [x] Fix B1 (`lib/models/tabs.ts`) and B2 (titles on the Accounts, Add account, account and Trading pages).
 - [x] Update the 6 agent files. The CLAUDE.md commands change in 3R-i-c, when `models_rls.sql` and `settings_rls.sql` exist.
 - [x] Run `pnpm typecheck`, `lint`, `test` (522 passed) and `build`, then docs-sync-auditor (findings fixed).
-- [ ] Ask Ikram before committing and opening the PR.
+- [x] Ask Ikram before committing and opening the PR.

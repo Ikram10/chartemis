@@ -1,28 +1,31 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
-import { ModelsFrame } from "@/components/models/models-frame";
-import { ModelsStarter } from "@/components/models/models-starter";
-import { ModelsStarterSkeleton } from "@/components/models/skeletons";
-import { loadModelsFor } from "@/lib/models/data";
+import { AppModelsProvider } from "@/components/models-next/app-provider";
+import { NextModelsFrame } from "@/components/models-next/frame";
+import { NextModelsList } from "@/components/models-next/models-list";
+import { NewModelChooser } from "@/components/models-next/new-model";
+import { ModelsListSkeleton } from "@/components/models-next/skeletons";
+import { loadLibrary } from "@/lib/models/data";
+import { STARTER_SETUPS, STARTER_TEMPLATES } from "@/lib/models/templates";
 
-/**
- * Models (Phase 3B): the Gate D empty Models screen on the real shell. The three models are seeded on
- * the first visit; headline cards and the full table come with trades.
- */
+/** Models (3R-i-c): your models, or, before the first one, the templates and the London/NY FX setup. */
 export const metadata: Metadata = { title: "Models" };
 
 export default function ModelsRoute() {
   return (
-    <ModelsFrame account={<AccountControl pathname="/models" />} viewMode={<UnitControl pathname="/models" />}>
-      <Suspense fallback={<ModelsStarterSkeleton />}>
+    <NextModelsFrame variant="app" basePath="/models" title="Models">
+      <Suspense fallback={<ModelsListSkeleton />}>
         <List />
       </Suspense>
-    </ModelsFrame>
+    </NextModelsFrame>
   );
 }
 
 async function List() {
-  const data = await loadModelsFor("/models");
-  return <ModelsStarter models={data.models.map(({ slug, name }) => ({ slug, name }))} basePath="/models" />;
+  const data = await loadLibrary("/models");
+  return (
+    <AppModelsProvider init={{ ...data, templates: STARTER_TEMPLATES, setups: STARTER_SETUPS }}>
+      {data.entries.length ? <NextModelsList /> : <NewModelChooser mode="empty" />}
+    </AppModelsProvider>
+  );
 }

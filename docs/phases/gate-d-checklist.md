@@ -1,5 +1,7 @@
 # Gate D checklist: every lab screen, both themes
 
+*History. Since 3R-i-c (25 Nov 2026) the `/lab/strategies/*` and versioned `/lab/settings/tags/*` routes below are gone; the Models lab is `/lab/models/*`.*
+
 **Preview:** [PR #15](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab), the latest commit on `phase-1c-xii-empty-sign-in`. It needs a Vercel login (Deployment Protection).
 **Exit (phase-1.md):** Ikram approves every lab screen in both themes. Fixture numbers match `fixtures.md`. No blank R without a visible reason.
 **Size:** 144 URLs: 81 in `routes.ts` (Part 1) and 63 built pages that are not (Part 2).

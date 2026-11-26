@@ -1,17 +1,35 @@
 "use client";
 
-import type { LibraryCategory, LibraryTag, TagCategoryKind } from "@chartemis/core";
-import { Archive, ChevronDown, Plus, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { oneLine, type LibraryCategory, type LibraryTag, type TagCategoryKind, type TagOp } from "@chartemis/core";
+import { AlertTriangle, Archive, ChevronDown, Plus, RotateCcw, Undo2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { rulesLinkedTo, useLabModels } from "@/lab/next-models-store";
-import { InlineText } from "./rules-editor";
+import { InlineText, statusText } from "./rules-editor";
 import { plural } from "./shared";
+import { uid, rulesLinkedTo, TAGS_SCOPE, useModels, useModelsBackend } from "./store";
+
+
+type TagFields = Partial<Pick<LibraryTag, "value" | "description" | "models" | "noModel">>;
+type CategoryFields = Partial<Pick<LibraryCategory, "label" | "pickOne" | "required" | "models" | "noModel">>;
+
+/** Tag edits as ops, so each one saves and can be undone. */
+function useTagEdits() {
+  const editTags = useModels((s) => s.editTags);
+  return {
+    tag: (tag: LibraryTag, fields: TagFields, label: string) => editTags({ op: "tag.update", id: tag.id, fields }, label),
+    archiveTag: (tag: LibraryTag, archived: boolean) =>
+      editTags({ op: archived ? "tag.archive" : "tag.restore", id: tag.id }, `${tag.value} ${archived ? "archived" : "restored"}.`),
+    category: (category: LibraryCategory, fields: CategoryFields, label: string) => editTags({ op: "category.update", id: category.id, fields }, label),
+    addTag: (category: LibraryCategory, value: string) =>
+      editTags({ op: "tag.create", id: uid(), categoryId: category.id, beforeId: null, tag: { value, models: [], noModel: category.noModel } }, `${value} added.`),
+    addCategory: (op: Extract<TagOp, { op: "category.create" }>) => editTags(op, `${op.category.label} added.`),
+  };
+}
 
 const KIND_LABEL: Readonly<Record<TagCategoryKind, string>> = { mistakes: "Mistakes", setups: "Setups", custom: "Custom" };
 
@@ -28,7 +46,7 @@ function ScopeMenu({
   /** For a tag: its scope matches the category's, so it reads "Same as category". */
   inherits?: boolean;
 }) {
-  const allModels = useLabModels((s) => s.models);
+  const allModels = useModels((s) => s.entries);
   const models = allModels.filter((m) => !m.model.archived);
   const names = scope.models.map((id) => models.find((m) => m.model.id === id)?.model.name).filter(Boolean);
   const summary = (scope.models.length === 0 ? "All models" : names.join(", ") || "No active model") + (scope.noModel ? " · no model" : "");
@@ -67,29 +85,29 @@ function ScopeMenu({
 }
 
 function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: LibraryCategory; onArchive: (tag: LibraryTag) => void }) {
-  const editTag = useLabModels((s) => s.editTag);
+  const edits = useTagEdits();
   return (
     <li className={cn("grid grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] items-center gap-2 border-b border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
-      <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => editTag(tag.id, { value })} />
+      <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => edits.tag(tag, { value }, `Renamed to ${value}.`)} />
       <InlineText
         id={`tag-desc-${tag.id}`}
         value={tag.description ?? ""}
         placeholder="Add a description"
         label={`Description of ${tag.value}`}
-        onCommit={(description) => editTag(tag.id, { description })}
+        onCommit={(description) => edits.tag(tag, { description }, `Description of ${tag.value} saved.`)}
         className="text-muted-foreground"
       />
       <ScopeMenu
         label={tag.value}
         scope={tag}
         inherits={tag.models.length === 0 && tag.noModel === category.noModel}
-        onChange={(s) => editTag(tag.id, s)}
+        onChange={(s) => edits.tag(tag, s, `${tag.value}: models changed.`)}
       />
       <span className="text-right text-[13px] tabular-nums text-muted-foreground" title="Trades carrying this tag: from your first graded trade">
         —
       </span>
       {tag.archived ? (
-        <Button variant="ghost" size="icon" aria-label={`Restore ${tag.value}`} onClick={() => editTag(tag.id, { archived: false })}>
+        <Button variant="ghost" size="icon" aria-label={`Restore ${tag.value}`} onClick={() => edits.archiveTag(tag, false)}>
           <RotateCcw aria-hidden strokeWidth={1.5} />
         </Button>
       ) : (
@@ -111,8 +129,7 @@ function CategoryCard({
   visible: readonly LibraryTag[];
   onArchiveTag: (tag: LibraryTag, category: LibraryCategory) => void;
 }) {
-  const editCategory = useLabModels((s) => s.editCategory);
-  const addTag = useLabModels((s) => s.addTag);
+  const edits = useTagEdits();
   const [newTag, setNewTag] = useState("");
   const [adding, setAdding] = useState(false);
   const titleId = `cat-${category.id}`;
@@ -121,7 +138,7 @@ function CategoryCard({
   const add = () => {
     const value = newTag.trim();
     if (!value) return;
-    addTag(category.id, value);
+    edits.addTag(category, value);
     setNewTag("");
   };
   return (
@@ -130,17 +147,17 @@ function CategoryCard({
         <h3 id={titleId} className="sr-only">
           {category.label}
         </h3>
-        <InlineText id={`cat-label-${category.id}`} value={category.label} label="Category name" onCommit={(label) => editCategory(category.id, { label })} className="type-card-title h-9 max-w-64" />
+        <InlineText id={`cat-label-${category.id}`} value={category.label} label="Category name" onCommit={(label) => edits.category(category, { label }, `Renamed to ${label}.`)} className="type-card-title h-9 max-w-64" />
         {category.kind !== "custom" ? <span className="rounded-sm border border-input px-1.5 type-label text-muted-foreground">{KIND_LABEL[category.kind]}</span> : null}
         <label className="flex items-center gap-2 type-label">
-          <Switch aria-label={`Pick one: ${category.label}`} checked={category.pickOne} onCheckedChange={(pickOne) => editCategory(category.id, { pickOne })} />
+          <Switch aria-label={`Pick one: ${category.label}`} checked={category.pickOne} onCheckedChange={(pickOne) => edits.category(category, { pickOne }, `${category.label}: pick one ${pickOne ? "on" : "off"}.`)} />
           Pick one
         </label>
         <label className="flex items-center gap-2 type-label">
-          <Switch aria-label={`Required: ${category.label}`} checked={category.required} onCheckedChange={(required) => editCategory(category.id, { required })} />
+          <Switch aria-label={`Required: ${category.label}`} checked={category.required} onCheckedChange={(required) => edits.category(category, { required }, `${category.label}: required ${required ? "on" : "off"}.`)} />
           Required
         </label>
-        <ScopeMenu label={category.label} scope={category} onChange={(s) => editCategory(category.id, s)} />
+        <ScopeMenu label={category.label} scope={category} onChange={(s) => edits.category(category, s, `${category.label}: models changed.`)} />
         <span className="ml-auto type-label text-muted-foreground">{plural(active.length, "tag")}</span>
       </div>
       {category.description ? <p className="type-label text-muted-foreground">{category.description}</p> : null}
@@ -157,7 +174,7 @@ function CategoryCard({
           aria-label={`New ${category.label} tag`}
           placeholder="New tag"
           value={newTag}
-          onChange={(e) => setNewTag(e.target.value)}
+          onChange={(e) => setNewTag(oneLine(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -185,10 +202,16 @@ function CategoryCard({
  * adds asks first and names the rules (Ikram, 25 Nov).
  */
 export function TagLibraryEditor() {
-  const library = useLabModels((s) => s.library);
-  const models = useLabModels((s) => s.models);
-  const editTag = useLabModels((s) => s.editTag);
-  const addCategory = useLabModels((s) => s.addCategory);
+  const library = useModels((s) => s.library);
+  const models = useModels((s) => s.entries);
+  const saveStatus = useModels((s) => s.status[TAGS_SCOPE] ?? "saved");
+  const problemText = useModels((s) => s.problem[TAGS_SCOPE]);
+  const retry = useModels((s) => s.retry);
+  const undoLast = useModels((s) => s.undoLast);
+  const lastChange = useModels((s) => s.undo[TAGS_SCOPE]?.at(-1)?.label);
+  const notice = useModels((s) => s.notice[TAGS_SCOPE]);
+  const { local } = useModelsBackend();
+  const edits = useTagEdits();
   const [pending, setPending] = useState<{ tag: LibraryTag; links: ReturnType<typeof rulesLinkedTo> } | null>(null);
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -203,17 +226,64 @@ export function TagLibraryEditor() {
     const links = category.kind === "mistakes" ? rulesLinkedTo(models, tag.id) : [];
     if (links.length) setPending({ tag, links });
     else {
-      editTag(tag.id, { archived: true });
+      edits.archiveTag(tag, true);
       setStatus(`${tag.value} archived.`);
     }
   };
+  const addCategory = () => {
+    const taken = new Set(library.filter((c) => !c.archived).map((c) => c.label.toLowerCase()));
+    let label = "New category";
+    for (let n = 2; taken.has(label.toLowerCase()); n++) label = `New category ${n}`;
+    edits.addCategory({ op: "category.create", id: uid(), beforeId: null, category: { label, pickOne: false, required: false, models: [], noModel: true } });
+  };
+  const failing = saveStatus === "failed" || saveStatus === "conflict";
+
+  // Ctrl+Z undoes the last tag change, as in the rules editor (a field keeps its own undo).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      e.preventDefault();
+      undoLast(TAGS_SCOPE);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undoLast]);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="type-body max-w-[70ch] text-muted-foreground">
         Every model and every trade uses these tags. Session and execution window are worked out from the entry time, so they are not tags here.
-        Lab preview: nothing is saved.
+        {local ? " Lab preview: nothing is saved." : ""}
       </p>
+      <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
+        <p role="status" aria-live="polite" className="flex items-center gap-2 type-label text-muted-foreground">
+          {failing ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> : null}
+          <span className={failing ? "text-foreground" : undefined}>{statusText(saveStatus, problemText)}</span>
+          {notice && !failing ? (
+            <span className="flex items-center gap-1.5 text-foreground">
+              <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> {notice}
+            </span>
+          ) : null}
+        </p>
+          {saveStatus === "failed" ? (
+            <Button variant="secondary" onClick={() => retry(TAGS_SCOPE)}>
+              <RotateCcw aria-hidden strokeWidth={1.5} /> Retry
+            </Button>
+          ) : null}
+          {saveStatus === "conflict" ? (
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              Show the latest
+            </Button>
+          ) : null}
+        </div>
+        <Button variant="secondary" disabled={!lastChange} onClick={() => undoLast(TAGS_SCOPE)}>
+          <Undo2 aria-hidden strokeWidth={1.5} /> Undo <span className="type-label text-muted-foreground">Ctrl+Z</span>
+          {lastChange ? <span className="sr-only">, {lastChange}</span> : null}
+        </Button>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Input type="search" aria-label="Search tags" placeholder="Search tags" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 max-w-72" />
         <span role="status" className="type-label text-muted-foreground">
@@ -224,7 +294,7 @@ export function TagLibraryEditor() {
       {shown.map((c) => (
         <CategoryCard key={c.id} category={library.find((x) => x.id === c.id)!} visible={c.tags} onArchiveTag={archive} />
       ))}
-      <Button variant="secondary" className="self-start" onClick={() => addCategory("New category")}>
+      <Button variant="secondary" className="self-start" onClick={addCategory}>
         <Plus aria-hidden strokeWidth={1.5} /> Add category
       </Button>
       <p aria-live="polite" className="type-label text-muted-foreground">
@@ -252,7 +322,7 @@ export function TagLibraryEditor() {
               variant="outline"
               onClick={() => {
                 if (!pending) return;
-                editTag(pending.tag.id, { archived: true });
+                edits.archiveTag(pending.tag, true);
                 setStatus(`${pending.tag.value} archived.`);
                 setPending(null);
               }}

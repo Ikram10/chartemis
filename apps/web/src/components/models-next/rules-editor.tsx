@@ -9,12 +9,12 @@ import {
   APPLIES_TO_LABELS,
   inScope,
   mistakesCategory,
+  oneLine,
   RULE_KIND_LABELS,
   RULE_KINDS,
   type AppliesTo,
   type ModelRule,
   type ModelRuleGroup,
-  type ModelTemplateKey,
   type RuleKind,
   type TradingModel,
 } from "@chartemis/core";
@@ -44,12 +44,10 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ruleStats, type RuleStats } from "@/lab/next-models-data";
-import { useLabModels, type SaveStatus } from "@/lab/next-models-store";
 import { passMarkLabel } from "./shared";
+import { uid, useFigures, useModels, useModelsBackend, type ModelEntry, type RuleFigure, type SaveStatus } from "./store";
 
 const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
-const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `id-${Math.random().toString(36).slice(2)}`);
 const ruleInputId = (id: string) => `rule-${id}`;
 /** One grid for the column headers and every rule row, so the columns line up down the page. */
 const ROW_GRID = "grid grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] items-start gap-x-3";
@@ -61,7 +59,7 @@ type SourcedRule = ModelRule & { readonly src?: string; readonly quote?: string;
 const plainSrc = (src: string) => src.replace(/⭐\s?(\d)/g, "star $1");
 
 function useEditor(modelId: string) {
-  const edit = useLabModels((s) => s.edit);
+  const edit = useModels((s) => s.edit);
   return (op: Parameters<typeof edit>[1], announcement?: string) => edit(modelId, op, announcement);
 }
 
@@ -103,7 +101,7 @@ export function InlineText({
       if (!value) onEmpty?.();
       return;
     }
-    const text = draft.replace(/[\r\n]+/g, " ").trim();
+    const text = oneLine(draft).trim();
     if (text && text !== value) onCommit(text);
     else if (!text && !value) onEmpty?.();
     else setDraft(value);
@@ -115,7 +113,7 @@ export function InlineText({
       aria-label={label}
       value={draft}
       placeholder={placeholder}
-      onChange={(e) => setDraft(e.target.value.replace(/[\r\n]+/g, " "))}
+      onChange={(e) => setDraft(oneLine(e.target.value))}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -140,7 +138,7 @@ export function InlineText({
 }
 
 /** Kept, as "4/5", greyed under 10 trades; nothing when the rule isn't graded or has no trades. */
-function KeptCell({ stats, kind }: { stats: RuleStats | undefined; kind: RuleKind }) {
+function KeptCell({ stats, kind }: { stats: RuleFigure | undefined; kind: RuleKind }) {
   if (kind === "info") return <span className="type-label text-muted-foreground">Not graded</span>;
   if (!stats || stats.applied === 0) return <span className="type-label text-muted-foreground">—</span>;
   return (
@@ -154,7 +152,7 @@ function KeptCell({ stats, kind }: { stats: RuleStats | undefined; kind: RuleKin
  * Cost of missing: (average net R when missed − when kept) × misses, the mistake-cost rule. When
  * missing did better, it says so in neutral words rather than a positive "cost" (Q44).
  */
-function CostCell({ stats }: { stats: RuleStats | undefined }) {
+function CostCell({ stats }: { stats: RuleFigure | undefined }) {
   if (!stats || stats.applied === 0 || stats.missed === 0) return <span className="type-label text-muted-foreground">{stats?.applied ? "Never missed" : "—"}</span>;
   const small = stats.applied < SMALL_SAMPLE;
   const detail = [
@@ -232,14 +230,14 @@ function RuleRow({
   model: TradingModel;
   index: number;
   count: number;
-  stats: RuleStats | undefined;
+  stats: RuleFigure | undefined;
   failed: boolean;
   onAddAfter: () => void;
   onMoved: (message: string) => void;
 }) {
   const edit = useEditor(model.id);
-  const library = useLabModels((s) => s.library);
-  const discardNewRule = useLabModels((s) => s.discardNewRule);
+  const library = useModels((s) => s.library);
+  const discardNewRule = useModels((s) => s.discardNewRule);
   const [detailOpen, setDetailOpen] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: rule.id });
   const mistakes = mistakesCategory(library);
@@ -311,7 +309,7 @@ function RuleRow({
               </TooltipTrigger>
               <TooltipContent className="max-w-sm">
                 {plainSrc(rule.src)}
-                {rule.reworded && rule.quote ? ` · reworded from "${rule.quote}" (lab: for your approval)` : ""}
+                {rule.reworded && rule.quote ? ` · reworded from "${rule.quote}"` : ""}
               </TooltipContent>
             </Tooltip>
           ) : null}
@@ -457,7 +455,7 @@ function GroupCard({
   numeral: string | null;
   groupIndex: number;
   groupCount: number;
-  stats: ReadonlyMap<string, RuleStats>;
+  stats: ReadonlyMap<string, RuleFigure>;
   failedRuleId: string | null;
   onMoved: (message: string) => void;
 }) {
@@ -594,8 +592,16 @@ const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
   conflict: "This model was changed in another tab.",
 };
 
+/** The save status line's text: a failure says why, when the server said. */
+export function statusText(status: SaveStatus, problem: string | undefined): string {
+  if (problem && status === "failed") return `Couldn't save: ${problem}`;
+  if (problem && status === "conflict") return problem;
+  return STATUS_TEXT[status];
+}
+
 function ModelSettings({ model }: { model: TradingModel }) {
   const edit = useEditor(model.id);
+  const [minRProblem, setMinRProblem] = useState("");
   const graded = activeGroups(model).filter((g) => g.graded);
   const base = [
     { value: "none", label: "None" },
@@ -641,12 +647,25 @@ function ModelSettings({ model }: { model: TradingModel }) {
           step={0.5}
           defaultValue={model.minR ?? ""}
           key={model.minR ?? "none"}
+          aria-invalid={minRProblem ? true : undefined}
+          aria-describedby={minRProblem ? "min-r-problem" : undefined}
           onBlur={(e) => {
             const v = e.target.value === "" ? null : Number(e.target.value);
-            if (v !== model.minR && (v === null || v > 0)) edit({ op: "model.update", fields: { minR: v } }, "Minimum reward saved.");
+            if (v !== null && !(Number.isFinite(v) && v > 0 && v <= 100)) {
+              setMinRProblem("Must be above 0R and at most 100R.");
+              e.target.value = model.minR === null ? "" : String(model.minR);
+              return;
+            }
+            setMinRProblem("");
+            if (v !== model.minR) edit({ op: "model.update", fields: { minR: v } }, "Minimum reward saved.");
           }}
           className="h-9"
         />
+        {minRProblem ? (
+          <span id="min-r-problem" className="text-ochre">
+            {minRProblem}
+          </span>
+        ) : null}
       </label>
       <p className="type-label max-w-[44ch] text-muted-foreground">Below the pass mark, or with a hard rule missed, a trade&apos;s verdict is &quot;Rule break, review required&quot;.</p>
     </section>
@@ -658,18 +677,25 @@ function ModelSettings({ model }: { model: TradingModel }) {
  * autosave, Undo. Applies-to and the Mistakes tag show only when they differ from the default and
  * change from the row's menu. Replaces the draft → publish → diff flow; every change is a core op.
  */
-export function RulesEditor({ model, templateKey, initialStatus }: { model: TradingModel; templateKey: ModelTemplateKey | null; initialStatus?: SaveStatus }) {
+export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initialStatus?: SaveStatus }) {
+  const model = entry.model;
   const edit = useEditor(model.id);
-  const status = useLabModels((s) => s.status[model.id] ?? "saved");
-  const setStatus = useLabModels((s) => s.setStatus);
-  const undoLast = useLabModels((s) => s.undoLast);
-  const canUndo = useLabModels((s) => (s.undo[model.id]?.length ?? 0) > 0);
-  const lastChange = useLabModels((s) => s.undoLabels[model.id]?.at(-1));
-  const announcement = useLabModels((s) => s.announcement);
+  const status = useModels((s) => s.status[model.id] ?? "saved");
+  const problemText = useModels((s) => s.problem[model.id]);
+  const setStatus = useModels((s) => s.setStatus);
+  const retry = useModels((s) => s.retry);
+  const undoLast = useModels((s) => s.undoLast);
+  const canUndo = useModels((s) => (s.undo[model.id]?.length ?? 0) > 0);
+  const lastChange = useModels((s) => s.undo[model.id]?.at(-1)?.label);
+  const announcement = useModels((s) => s.announcement);
+  const notice = useModels((s) => s.notice[model.id]);
+  const setArchived = useModels((s) => s.setArchived);
+  const { local } = useModelsBackend();
+  const figures = useFigures();
   const [moved, setMoved] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const stats = useMemo(() => ruleStats(templateKey), [templateKey]);
+  const stats = useMemo(() => figures.rules(entry), [figures, entry]);
 
   useEffect(() => {
     if (initialStatus) setStatus(model.id, initialStatus);
@@ -692,9 +718,10 @@ export function RulesEditor({ model, templateKey, initialStatus }: { model: Trad
   const numerals = graded.length === 5;
   const archivedRules = model.groups.flatMap((g) => g.rules.filter((r) => r.archived).map((r) => ({ r, g })));
   const archivedGroups = model.groups.filter((g) => g.archived);
-  // The lab's failed state marks a rule as the change that didn't save (3R-i-c knows the real one).
-  const failedRuleId = status === "failed" ? (groups[0]?.rules.find((r) => !r.archived)?.id ?? null) : null;
+  // The lab's failed state marks a rule as the change that didn't save.
+  const failedRuleId = local && status === "failed" ? (groups[0]?.rules.find((r) => !r.archived)?.id ?? null) : null;
   const problem = status === "failed" || status === "conflict";
+  const readOnly = model.archived || status === "conflict";
 
   return (
     <div className="flex max-w-[1360px] flex-col gap-3">
@@ -702,27 +729,36 @@ export function RulesEditor({ model, templateKey, initialStatus }: { model: Trad
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" aria-live="polite" className="flex items-center gap-2 type-label text-muted-foreground">
             {problem ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> : null}
-            <span className={problem ? "text-foreground" : undefined}>{STATUS_TEXT[status]}</span>
+            <span className={problem ? "text-foreground" : undefined}>{statusText(status, problemText)}</span>
+            {notice && !problem ? (
+              <span className="flex items-center gap-1.5 text-foreground">
+                <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> {notice}
+              </span>
+            ) : null}
+            <span className="sr-only">{moved || announcement}</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
             {status === "failed" ? (
-              <Button variant="secondary" onClick={() => setStatus(model.id, "saved")}>
+              <Button variant="secondary" onClick={() => retry(model.id)}>
                 <RotateCcw aria-hidden strokeWidth={1.5} /> Retry
               </Button>
             ) : null}
             {status === "conflict" ? (
-              <Button variant="secondary" onClick={() => setStatus(model.id, "saved")}>
+              <Button variant="secondary" onClick={() => (local ? setStatus(model.id, "saved") : window.location.reload())}>
                 Show the latest
               </Button>
             ) : null}
-            <span className="sr-only">{moved || announcement}</span>
-          </p>
+          </div>
           <div className="flex items-center gap-2">
             <span className="type-label text-muted-foreground">
-              Pass mark {passMarkLabel(model.passMark, graded.length)} · Figures: sample, fixture month · Lab: nothing is saved
+              Pass mark {passMarkLabel(model.passMark, graded.length)}
+              {figures.sampleNote ? ` · ${figures.sampleNote}` : ""}
+              {local ? " · Lab: nothing is saved" : ""}
             </span>
             <Button variant="ghost" aria-expanded={showSettings} onClick={() => setShowSettings((s) => !s)}>
               <Settings2 aria-hidden strokeWidth={1.5} /> Model settings
             </Button>
-            <Button variant="secondary" disabled={!canUndo} title={canUndo ? `Undo: ${lastChange}` : undefined} onClick={() => undoLast(model.id)}>
+            <Button variant="secondary" disabled={!canUndo || readOnly} title={canUndo ? `Undo: ${lastChange}` : undefined} onClick={() => undoLast(model.id)}>
               <Undo2 aria-hidden strokeWidth={1.5} /> Undo <span className="type-label text-muted-foreground">Ctrl+Z</span>
               {canUndo ? <span className="sr-only">, {lastChange}</span> : null}
             </Button>
@@ -739,6 +775,17 @@ export function RulesEditor({ model, templateKey, initialStatus }: { model: Trad
         </div>
       </div>
 
+      {model.archived ? (
+        <div role="note" className="card-surface flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="type-body">This model is archived, so its rules are read only. Past grades keep their rules.</p>
+          <Button variant="secondary" onClick={() => setArchived(model.id, false)}>
+            <RotateCcw aria-hidden strokeWidth={1.5} /> Restore to edit
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Read only while archived, or after a conflict until the page is reloaded (0015 would refuse every edit). */}
+      <fieldset disabled={readOnly} className="contents">
       {showSettings ? <ModelSettings model={model} /> : null}
 
       {groups.map((g, i) => (
@@ -801,6 +848,7 @@ export function RulesEditor({ model, templateKey, initialStatus }: { model: Trad
           </ul>
         </section>
       ) : null}
+      </fieldset>
     </div>
   );
 }

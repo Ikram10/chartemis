@@ -15,8 +15,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { EMPTY_NOW, EMPTY_TODAY, emptyStreak, NEW_ACCOUNT } from "@/lab/empty-data";
-import { ModelsStarter } from "@/components/models/models-starter";
-import { MODEL_SLUGS, strategyBySlug } from "@/lab/models-data";
+import { NewModelChooser } from "@/components/models-next/new-model";
+import { LabModelsProvider } from "@/lab/next-models-provider";
 import { STAGES } from "@/lab/progress-data";
 import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
 import { TemplateText } from "@/components/start-my-day/plan-tab";
@@ -171,8 +171,14 @@ function EmptyReports() {
 
 function EmptyModels() {
   return (
-    <Shell active="strategies" title="Models">
-      <ModelsStarter models={MODEL_SLUGS.map((slug) => ({ slug, name: strategyBySlug(slug)!.name }))} basePath="/lab/strategies" />
+    <Shell active="strategies" title="">
+      <div className="flex flex-col gap-1">
+        <p className="type-label text-muted-foreground">Tracking</p>
+        <h1 className="type-page-title">Models</h1>
+      </div>
+      <LabModelsProvider empty>
+        <NewModelChooser mode="empty" />
+      </LabModelsProvider>
     </Shell>
   );
 }

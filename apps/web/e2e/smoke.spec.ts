@@ -7,7 +7,7 @@ test("a signed-out visitor is sent to sign-in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "The anatomy of a perfect trade." })).toBeVisible();
 });
 
-for (const path of ["/settings/accounts", "/settings/accounts/add", "/settings/trading", "/models", "/models/slq", "/models/slq/rules"]) {
+for (const path of ["/settings/accounts", "/settings/accounts/add", "/settings/trading", "/models", "/models/new", "/models/slq", "/models/slq/rules", "/settings/tags"]) {
   test(`a signed-out visitor can't open ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);

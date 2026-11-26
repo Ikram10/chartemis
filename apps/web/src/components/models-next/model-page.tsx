@@ -1,6 +1,6 @@
 "use client";
 
-import { activeGroups, activeRules, VERDICT_LABELS, type ModelTemplateKey } from "@chartemis/core";
+import { activeGroups, activeRules, VERDICT_LABELS } from "@chartemis/core";
 import { MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { APlusLaurel } from "@/components/a-plus-laurel";
@@ -12,14 +12,12 @@ import { EmptyState } from "@/components/states";
 import { AmountText, pct, ratio, SignedRText } from "@/components/reports/stat-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { modelStats } from "@/lab/models-data";
-import { disciplineOf, gradedTrades, isAPlusSnapshot, sectionRate, SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
-import { useLabModels, type SaveStatus } from "@/lab/next-models-store";
 import { RulesEditor } from "./rules-editor";
-import { NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
-import { NEXT_MODELS_PATH, NextModelIcon, passMarkLabel, plural } from "./shared";
+import { NEXT_MODEL_TAB_LABEL, NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
+import { NextModelIcon, passMarkLabel, plural } from "./shared";
+import { useFigures, useModels, useModelsBackend, type ModelEntry, type SaveStatus } from "./store";
 
-const TAB_LABEL: Readonly<Record<NextModelTab, string>> = { overview: "Overview", rules: "Rules", trades: "Trades", missed: "Missed trades", notes: "Notes" };
+
 
 function Figure({ label, children, muted }: { label: string; children: React.ReactNode; muted?: boolean }) {
   return (
@@ -35,18 +33,20 @@ function Figure({ label, children, muted }: { label: string; children: React.Rea
  * review: one "Models", not three), then its figures and tabs. Taxonomy and Versions are gone:
  * tags live in one library, and graded trades keep a snapshot of their rules.
  */
-export function NextModelPage({ id, tab, initialStatus }: { id: string; tab: NextModelTab; initialStatus?: SaveStatus }) {
-  const entry = useLabModels((s) => s.models.find((m) => m.model.id === id));
-  const setArchived = useLabModels((s) => s.setArchived);
-  const addModel = useLabModels((s) => s.addModel);
+export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab: NextModelTab; initialStatus?: SaveStatus }) {
+  const entry = useModels((s) => s.entries.find((m) => m.slug === slug));
+  const setArchived = useModels((s) => s.setArchived);
+  const addModel = useModels((s) => s.addModel);
+  const { basePath, local } = useModelsBackend();
+  const figures = useFigures();
   const router = useRouter();
   if (!entry) {
     return (
       <EmptyState
-        title="This model isn't in this lab session"
-        description="Models you add in the lab live until the page is reloaded."
+        title={local ? "This model isn't in this lab session" : "This model isn't here any more"}
+        description={local ? "Models you add in the lab live until the page is reloaded." : "It may have been deleted in another tab."}
         action={
-          <Link href={NEXT_MODELS_PATH as Route} className={buttonVariants({ variant: "secondary" })}>
+          <Link href={basePath as Route} className={buttonVariants({ variant: "secondary" })}>
             Back to Models
           </Link>
         }
@@ -54,18 +54,22 @@ export function NextModelPage({ id, tab, initialStatus }: { id: string; tab: Nex
     );
   }
   const { model, templateKey } = entry;
-  const own = templateKey && model.id === templateKey ? (templateKey as ModelTemplateKey) : null;
-  const stats = own ? modelStats(SLUG_OF_TEMPLATE[own]) : null;
-  const discipline = disciplineOf(own);
+  const f = figures.model(entry);
+  const stats = f?.stats ?? null;
+  const discipline = f?.discipline ?? { score: null, graded: 0 };
   const muted = stats ? isSmallSample(stats.trades) : false;
-  const base = `${NEXT_MODELS_PATH}/${model.id}`;
+  const base = `${basePath}/${entry.slug}`;
+  const duplicate = async () => {
+    const result = await addModel({ kind: "duplicate", id: model.id });
+    if (result.ok) router.push(`${basePath}/${result.slug}/rules` as Route);
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <Link href={NEXT_MODELS_PATH as Route} className="type-label text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            <Link href={basePath as Route} className="type-label text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
               Models
             </Link>
             <h1 className="flex items-center gap-2 type-page-title">
@@ -84,7 +88,7 @@ export function NextModelPage({ id, tab, initialStatus }: { id: string; tab: Nex
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem render={<Link href={`${base}/rules` as Route} />}>Edit rules</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push(`${NEXT_MODELS_PATH}/${addModel({ kind: "duplicate", id: model.id })}/rules` as Route)}>Duplicate</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void duplicate()}>Duplicate</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setArchived(model.id, !model.archived)}>{model.archived ? "Restore model" : "Archive model"}</DropdownMenuItem>
             </DropdownMenuContent>
@@ -153,17 +157,17 @@ export function NextModelPage({ id, tab, initialStatus }: { id: string; tab: Nex
               t === tab ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {TAB_LABEL[t]}
+            {NEXT_MODEL_TAB_LABEL[t]}
           </Link>
         ))}
       </nav>
 
       {tab === "rules" ? (
-        <RulesEditor model={model} templateKey={own} initialStatus={initialStatus} />
+        <RulesEditor entry={entry} initialStatus={initialStatus} />
       ) : tab === "overview" ? (
-        <Overview id={id} />
+        <Overview entry={entry} />
       ) : tab === "trades" ? (
-        <Trades id={id} />
+        <Trades entry={entry} />
       ) : (
         <EmptyState
           title={tab === "missed" ? "No missed trades" : "No notes yet"}
@@ -174,10 +178,10 @@ export function NextModelPage({ id, tab, initialStatus }: { id: string; tab: Nex
   );
 }
 
-function Overview({ id }: { id: string }) {
-  const entry = useLabModels((s) => s.models.find((m) => m.model.id === id))!;
-  const { model, templateKey } = entry;
-  const own = templateKey && model.id === templateKey ? templateKey : null;
+function Overview({ entry }: { entry: ModelEntry }) {
+  const { model } = entry;
+  const figures = useFigures();
+  const { basePath } = useModelsBackend();
   const groups = activeGroups(model);
   const gradedGroups = groups.filter((g) => g.graded);
   const rules = activeRules(model);
@@ -196,7 +200,7 @@ function Overview({ id }: { id: string }) {
         <h3 className="type-label font-semibold">Sections, pass rate over graded trades (each trade as it was graded)</h3>
         <ul className="flex flex-col">
           {gradedGroups.map((g, i) => {
-            const { passed, decided } = sectionRate(own, g.id);
+            const { passed, decided } = figures.section(entry, g.id);
             return (
               <li key={g.id} className="flex items-center justify-between border-b border-border py-2 last:border-b-0">
                 <span>
@@ -212,23 +216,22 @@ function Overview({ id }: { id: string }) {
           {gradedGroups.length === 0 ? <li className="type-label text-muted-foreground">No graded sections: the score is the share of rules followed.</li> : null}
         </ul>
       </div>
-      <Link href={`${NEXT_MODELS_PATH}/${model.id}/rules` as Route} className={cn(buttonVariants({ variant: "secondary" }), "self-start")}>
+      <Link href={`${basePath}/${entry.slug}/rules` as Route} className={cn(buttonVariants({ variant: "secondary" }), "self-start")}>
         Edit rules
       </Link>
     </section>
   );
 }
 
-function Trades({ id }: { id: string }) {
-  const entry = useLabModels((s) => s.models.find((m) => m.model.id === id))!;
-  const { model, templateKey } = entry;
-  const own = templateKey && model.id === templateKey ? templateKey : null;
-  const graded = gradedTrades(own);
+function Trades({ entry }: { entry: ModelEntry }) {
+  const figures = useFigures();
+  const graded = figures.trades(entry);
   if (!graded.length) return <EmptyState title="No trades yet" description="Trades graded against this model show here with their score and verdict." />;
   return (
     <section aria-labelledby="model-trades" className="card-surface flex flex-col gap-3 p-5">
       <h2 id="model-trades" className="type-card-title">
-        Graded trades <span className="type-label font-normal text-muted-foreground">· sample, fixture month; each keeps the rules it was graded on</span>
+        Graded trades{" "}
+        <span className="type-label font-normal text-muted-foreground">· {figures.sampleNote ? `${figures.sampleNote.toLowerCase()}; ` : ""}each keeps the rules it was graded on</span>
       </h2>
       <table className="w-full text-[13px]">
         <thead>
@@ -242,13 +245,12 @@ function Trades({ id }: { id: string }) {
           </tr>
         </thead>
         <tbody>
-          {graded.map(({ trade, snapshot }) => {
-            const score = snapshot.score;
-            const verdict = snapshot.verdict;
+          {graded.map((trade) => {
+            const verdict = trade.verdict;
             return (
-              <tr key={trade.openedAt} className="border-b border-border last:border-b-0">
+              <tr key={trade.key} className="border-b border-border last:border-b-0">
                 <td className="py-2">
-                  <Link href={`/lab/trade/${trade.day.toLowerCase().replace(" ", "-")}` as Route} className="underline-offset-4 hover:underline">
+                  <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
                     {trade.day}
                   </Link>
                 </td>
@@ -259,8 +261,8 @@ function Trades({ id }: { id: string }) {
                 </td>
                 <td className="py-2 text-right tabular-nums">
                   <span className="inline-flex items-center gap-1">
-                    {isAPlusSnapshot(snapshot) ? <APlusLaurel size={16} /> : null}
-                    {score.passed} of {score.total}
+                    {trade.aPlus ? <APlusLaurel size={16} /> : null}
+                    {trade.passed} of {trade.total}
                   </span>
                 </td>
                 <td className={cn("py-2 pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{VERDICT_LABELS[verdict]}</td>
@@ -269,7 +271,7 @@ function Trades({ id }: { id: string }) {
           })}
         </tbody>
       </table>
-      {own ? <p className="type-label text-muted-foreground">Trades not reviewed yet (19 Nov) are left out until they are graded.</p> : null}
+      {figures.sampleNote ? <p className="type-label text-muted-foreground">Trades not reviewed yet (19 Nov) are left out until they are graded.</p> : null}
     </section>
   );
 }

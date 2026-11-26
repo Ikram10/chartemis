@@ -243,81 +243,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "My notes with no notes: the empty state.",
   },
   {
-    path: "/lab/strategies",
-    title: "Models",
-    description: "SLQ, Traditional SMC and SMC 2.0 as three rows, with headline cards comparing them.",
-  },
-  {
-    path: "/lab/strategies/grid",
-    title: "Models, card view",
-    description: "The three models as cards.",
-  },
-  {
-    path: "/lab/strategies/slq",
-    title: "SLQ, overview",
-    description: "Header with net result and stats; statistics, minimum reward, risk and setups.",
-  },
-  {
-    path: "/lab/strategies/slq/rules",
-    title: "SLQ, rules",
-    description: "The SLQ rubric, one row per star with follow rate, then its automatic fails.",
-  },
-  {
-    path: "/lab/strategies/traditional-smc/rules",
-    title: "Traditional SMC, rules",
-    description: "The Traditional SMC rubric; dual sweep is not one of its automatic fails.",
-  },
-  {
-    path: "/lab/strategies/smc-2-0",
-    title: "SMC 2.0, overview",
-    description: "Two trades: every figure greyed with its count.",
-  },
-  {
-    path: "/lab/strategies/slq/taxonomy",
-    title: "SLQ, taxonomy",
-    description: "The tag categories an SLQ trade carries (no Trend, POI or Premium/Discount).",
-  },
-  {
-    path: "/lab/strategies/slq/trades",
-    title: "SLQ, executed trades",
-    description: "The SLQ trades in the trade table.",
-  },
-  {
-    path: "/lab/strategies/slq/missed",
-    title: "SLQ, missed trades",
-    description: "Empty state until the trade type exists.",
-  },
-  {
-    path: "/lab/strategies/slq/notes",
-    title: "SLQ, notes",
-    description: "An empty model note.",
-  },
-  {
-    path: "/lab/strategies/slq/versions",
-    title: "SLQ, versions",
-    description: "The current version and the reviews graded on it.",
-  },
-  {
-    path: "/lab/strategies/slq/edit",
-    title: "SLQ, edit",
-    description: "The draft editor with a sample draft: rubric, automatic fails, checklist.",
-  },
-  {
-    path: "/lab/strategies/slq/edit/publish",
-    title: "SLQ, publish",
-    description: "The publish dialog: the diff, Copy for the docs and a change note.",
-  },
-  {
-    path: "/lab/strategies/traditional-smc/edit",
-    title: "Traditional SMC, edit",
-    description: "An unchanged draft: dual sweep is not available, the checklist is empty.",
-  },
-  {
-    path: "/lab/strategies/slq/versions/2",
-    title: "SLQ, version 2",
-    description: "A published version, read only, with its diff against version 1 (sample).",
-  },
-  {
     path: "/lab/progress",
     title: "Progress Tracker",
     description: "Streak, period score, today's rules by group, the day-score heat map and the current rules with follow rate.",
@@ -361,46 +286,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/settings/rules-fees/commissions/add",
     title: "Settings, add commission rule",
     description: "The Add rule dialog with its checks.",
-  },
-  {
-    path: "/lab/settings/tags",
-    title: "Settings, tags",
-    description: "Every tag with its playbook description and Used count.",
-  },
-  {
-    path: "/lab/settings/tags/categories",
-    title: "Settings, tag categories",
-    description: "Each tag category with the models that carry it.",
-  },
-  {
-    path: "/lab/settings/tags/draft-open",
-    title: "Settings, tags with a draft",
-    description: "The Tags tab while a taxonomy draft is open: Continue draft.",
-  },
-  {
-    path: "/lab/settings/tags/versions",
-    title: "Settings, tag versions",
-    description: "Every taxonomy version with its change note; the sample version 2 is labelled.",
-  },
-  {
-    path: "/lab/settings/tags/versions/2",
-    title: "Settings, tag version 2",
-    description: "A taxonomy version, read only, with its diff and Copy for the docs (sample).",
-  },
-  {
-    path: "/lab/settings/tags/edit",
-    title: "Settings, edit tags",
-    description: "The taxonomy draft editor with a sample draft: a rename, an edited description, an added tag.",
-  },
-  {
-    path: "/lab/settings/tags/edit/publish",
-    title: "Settings, publish tags",
-    description: "The publish dialog for the taxonomy: the diff, Copy for the docs and a change note.",
-  },
-  {
-    path: "/lab/settings/tags/edit/refused",
-    title: "Settings, tags refused",
-    description: "A draft that narrows wrong trigger off Traditional SMC, which publishing refuses.",
   },
   {
     path: "/lab/settings/import-history",
@@ -453,36 +338,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The selector open with a USD and a GBP account: the money view is off (Q93).",
   },
   {
-    path: "/lab/app-shell/models" as Route,
-    title: "Signed-in Models",
-    description: "The real Models page right after the first visit: the three seeded models, no trades yet.",
-  },
-  {
-    path: "/lab/app-shell/models/slq" as Route,
-    title: "Signed-in model, overview",
-    description: "SLQ's real page before any trade: every figure “—”, risk and setups from the saved model.",
-  },
-  {
-    path: "/lab/app-shell/models/slq/rules" as Route,
-    title: "Signed-in model, rules",
-    description: "The saved rubric (audit_rubric v3.5) and automatic fails; follow rates wait for reviews.",
-  },
-  {
-    path: "/lab/app-shell/models/traditional-smc/taxonomy" as Route,
-    title: "Signed-in model, tags",
-    description: "Traditional SMC's tags from the saved taxonomy.",
-  },
-  {
-    path: "/lab/app-shell/models/slq/trades" as Route,
-    title: "Signed-in model, no trades",
-    description: "Executed trades before any trade: Import shown but not yet available.",
-  },
-  {
-    path: "/lab/app-shell/models/slq/versions" as Route,
-    title: "Signed-in model, versions",
-    description: "Version 1, its publish date and the note saying where it was seeded from.",
-  },
-  {
     path: "/lab/sign-in" as Route,
     title: "Sign-in",
     description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",
@@ -515,7 +370,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/empty/models" as Route,
     title: "Empty, Models",
-    description: "The three models with no trades.",
+    description: "First visit: the London/NY FX setup, templates, Start blank.",
   },
   {
     path: "/lab/empty/progress" as Route,
@@ -533,58 +388,53 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Loader and Dashboard skeletons.",
   },
   {
-    path: "/lab/next/models" as Route,
-    title: "3R · Models",
+    path: "/lab/models" as Route,
+    title: "Models",
     description: "Your models: drag to reorder, New model (blank, template, duplicate), archive and restore. Figures from the fixture month.",
   },
   {
-    path: "/lab/next/models/empty" as Route,
-    title: "3R · Models, first visit",
-    description: "A new user with no models: the template gallery and Start blank.",
+    path: "/lab/models/empty" as Route,
+    title: "Models, first visit",
+    description: "A new user with no models: the London/NY FX setup, the template gallery and Start blank.",
   },
   {
-    path: "/lab/next/models/new" as Route,
-    title: "3R · New model",
-    description: "Start from a template (with a rule preview), blank, or a copy of one of your models.",
+    path: "/lab/models/new" as Route,
+    title: "New model",
+    description: "Start from the London/NY FX setup, a template (with a rule preview), blank, or a copy of one of your models.",
   },
   {
-    path: "/lab/next/models/slq" as Route,
-    title: "3R · SLQ overview",
+    path: "/lab/models/slq" as Route,
+    title: "SLQ overview",
     description: "Model header (name as the title), figures, section pass rates.",
   },
   {
-    path: "/lab/next/models/slq/rules" as Route,
-    title: "3R · SLQ rules editor",
+    path: "/lab/models/slq/rules" as Route,
+    title: "SLQ rules editor",
     description: "Inline editing with autosave and Undo; graded sections, Check / Hard rule / Info, applies to, Mistakes tags, per-rule figures.",
   },
   {
-    path: "/lab/next/models/smc/rules" as Route,
-    title: "3R · Traditional SMC rules editor",
+    path: "/lab/models/traditional-smc/rules" as Route,
+    title: "Traditional SMC rules editor",
     description: "No dual sweep rule, and its Mistakes tag isn't offered.",
   },
   {
-    path: "/lab/next/models/slq/rules/failed" as Route,
-    title: "3R · Rules, save failed",
+    path: "/lab/models/slq/rules/failed" as Route,
+    title: "Rules, save failed",
     description: "Autosave couldn't save: Retry.",
   },
   {
-    path: "/lab/next/models/slq/rules/conflict" as Route,
-    title: "3R · Rules, changed in another tab",
-    description: "Autosave conflict: reload the model.",
+    path: "/lab/models/slq/rules/conflict" as Route,
+    title: "Rules, changed in another tab",
+    description: "Autosave conflict: show the latest.",
   },
   {
-    path: "/lab/next/models/slq/trades" as Route,
-    title: "3R · SLQ graded trades",
-    description: "The fixture month graded with the current rules: score and verdict per trade.",
+    path: "/lab/models/slq/trades" as Route,
+    title: "SLQ graded trades",
+    description: "The fixture month, each trade with the rules it was graded on: score and verdict.",
   },
   {
-    path: "/lab/next/settings/tags" as Route,
-    title: "3R · Tag library",
-    description: "One library: pick one, required and model scope per category; archiving a linked Mistakes tag warns.",
-  },
-  {
-    path: "/lab/next/decisions" as Route,
-    title: "3R · Your eleven choices",
-    description: "The choices the docs don't decide, each with where to see it.",
+    path: "/lab/settings/tags" as Route,
+    title: "Tag library",
+    description: "One library: pick one, required and model scope per category, Undo and save status; archiving a linked Mistakes tag warns.",
   },
 ];

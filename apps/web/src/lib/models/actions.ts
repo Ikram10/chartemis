@@ -1,159 +1,123 @@
 "use server";
 
-import { isUnchanged, strategyProblems, type StrategyContent } from "@chartemis/core";
-import { revalidatePath } from "next/cache";
+/**
+ * The Models and tag library writes (3R-i-c). Each action takes unknown input from the browser,
+ * checks the user, rebuilds the input field by field, calls one 0015 function, and maps a refusal
+ * to plain words. Nothing is revalidated: the pages read per request, and the editor keeps its own
+ * state, so a refresh never resets an edit in progress.
+ */
+import type { CreateFrom, CreateResult, SaveResult } from "@/components/models-next/store";
 import { requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
-import { loadModelsFor } from "./data";
-import { parseNote, parseStrategyContent } from "./draft-input";
-import { isModelSlug, modelOfSlug, type ModelSlug } from "./slugs";
-
-export type DraftResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
-export type PublishActionResult = { readonly ok: true; readonly number: number } | { readonly ok: false; readonly message: string };
+import { parseId, parseIds, parseModelOps, parseRev, parseTagOps } from "./ops-input";
+import { isSetupKey, isTemplateKey, modelPayloadFor, setupPayloadFor } from "./templates";
 
 const GENERIC = "That didn't save. Check your connection and try again.";
-const UNREADABLE = "That draft couldn't be read. Reload the page and try again.";
-const STALE = "This model changed in another tab or window. Reload the page to see the latest version before editing.";
+const UNREADABLE = "That change couldn't be read. Reload the page and try again.";
+
+type Refusal = { readonly ok: false; readonly conflict: boolean; readonly message: string };
 
 /**
- * A database refusal in plain words. The definer functions of 0012 and 0013 raise 23514 with
- * messages we wrote, so those pass through; a table check's own message (it names the constraint)
- * and anything else become the generic message. No other detail reaches the browser.
+ * A database refusal in plain words. 0015 raises 23514 with messages we wrote, so those pass
+ * through; a table check's own message (it names a constraint) and anything else become the
+ * generic message. No other detail reaches the browser.
  */
-function refused(error: { code?: string; message?: string }): { ok: false; message: string } {
+function refused(error: { code?: string; message?: string }): Refusal {
   const m = (error.message ?? "").trim();
-  if (error.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m)) return { ok: false, message: m.endsWith(".") ? m : `${m}.` };
-  if (error.code === "28000") return { ok: false, message: "Your session has ended. Sign in again, then try once more." };
-  if (error.code === "P0002") return { ok: false, message: "That draft no longer exists. Reload the page." };
-  return { ok: false, message: GENERIC };
+  if (error.code === "40001") return { ok: false, conflict: true, message: "This was changed in another tab or window. Reload to see the latest." };
+  // A refusal won't save as it is, so like a conflict it stops the queue until the page is reloaded.
+  if (error.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m))
+    return { ok: false, conflict: true, message: `${m.endsWith(".") ? m : `${m}.`} Reload to see what's saved.` };
+  if (error.code === "23514" || error.code === "22023" || error.code === "22P02")
+    return { ok: false, conflict: true, message: "That change was refused. Reload to see what's saved." };
+  if (error.code === "23505") return { ok: false, conflict: true, message: "That name is already taken here. Reload to see what's saved." };
+  if (error.code === "28000") return { ok: false, conflict: false, message: "Your session has ended. Sign in again, then try once more." };
+  if (error.code === "P0002") return { ok: false, conflict: true, message: "This was removed in another tab or window. Reload the page." };
+  return { ok: false, conflict: false, message: GENERIC };
 }
 
-const refresh = (slug: ModelSlug) => revalidatePath(`/models/${slug}`, "layout");
+const unreadable = (): Refusal => ({ ok: false, conflict: true, message: UNREADABLE });
 
-/** The user's model row (row-level security scopes it), found by the slug's model. */
-async function strategyIdOf(slug: ModelSlug): Promise<string | null> {
+function revsOf(data: unknown): Record<string, number> {
+  const revs = (data as { revs?: unknown } | null)?.revs;
+  if (typeof revs !== "object" || revs === null) return {};
+  return Object.fromEntries(Object.entries(revs).filter((e): e is [string, number] => typeof e[1] === "number"));
+}
+
+export async function applyModelOps(modelId: unknown, ops: unknown): Promise<SaveResult> {
+  await requireUser("/models");
+  const id = parseId(modelId);
+  const parsed = parseModelOps(ops);
+  if (!id || !parsed) return unreadable();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("strategies").select("id").eq("model", modelOfSlug(slug)).maybeSingle();
-  return error || !data ? null : data.id;
+  const { data, error } = await supabase.rpc("apply_model_ops", { p_model: id, p_ops: parsed as unknown as Json });
+  return error ? refused(error) : { ok: true, revs: revsOf(data) };
 }
 
-/** The latest published version number, and the open draft (with the number it was copied from), if any. */
-async function stateOf(strategyId: string): Promise<{ latest: number; draft: { id: string; basedOn: number | null } | null } | null> {
+export async function applyTagOps(ops: unknown): Promise<SaveResult> {
+  await requireUser("/settings/tags");
+  const parsed = parseTagOps(ops);
+  if (!parsed) return unreadable();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("strategy_versions").select("id, status, number, based_on_id").eq("strategy_id", strategyId);
-  if (error || !data) return null;
-  const published = data.filter((v) => v.status === "published");
-  const latest = Math.max(0, ...published.map((v) => v.number ?? 0));
-  const d = data.find((v) => v.status === "draft");
-  return { latest, draft: d ? { id: d.id, basedOn: published.find((v) => v.id === d.based_on_id)?.number ?? null } : null };
+  const { data, error } = await supabase.rpc("apply_tag_ops", { p_ops: parsed as unknown as Json });
+  return error ? refused(error) : { ok: true, revs: revsOf(data) };
 }
 
-/**
- * Writes the draft in one call, starting it first if there is none (a copy of the current version).
- * Refuses when the editor was opened on an older version than the current one, or when the open
- * draft was copied from another version, so a stale tab can't overwrite a newer publish (review M1, M2).
- * An unchanged save with no draft writes nothing, so no empty draft appears.
- */
-async function writeDraft(
-  slug: ModelSlug,
-  content: StrategyContent,
-  expectedBase: number,
-  unchanged: boolean,
-): Promise<{ ok: true; id: string | null } | { ok: false; message: string }> {
-  const strategy = await strategyIdOf(slug);
-  if (!strategy) return { ok: false, message: GENERIC };
-  const state = await stateOf(strategy);
-  if (!state) return { ok: false, message: GENERIC };
-  if (state.latest !== expectedBase || (state.draft && state.draft.basedOn !== expectedBase)) return { ok: false, message: STALE };
-  if (!state.draft && unchanged) return { ok: true, id: null };
+const BLANK = {
+  name: "New model",
+  description: "",
+  passMark: null,
+  minR: null,
+  templateKey: null,
+  groups: [{ key: "rules", title: "Rules", graded: false, rules: [] }],
+  categories: [],
+};
 
+/** A new model: blank, from a template, a copy of one of yours, or a whole setup. Returns its slug. */
+export async function createModel(newId: unknown, from: unknown): Promise<CreateResult> {
+  await requireUser("/models/new");
+  const id = parseId(newId);
+  const f = from as Partial<CreateFrom> | null;
+  if (!id || typeof f !== "object" || f === null) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
-  let id = state.draft?.id;
-  if (!id) {
-    const started = await supabase.rpc("start_draft", { p_strategy: strategy });
-    if (started.error) return refused(started.error);
-    id = started.data;
-  }
-  const saved = await supabase.rpc("save_draft", { p_version: id, p_content: content as unknown as Json });
-  if (saved.error) return refused(saved.error);
-  return { ok: true, id };
+  let result: { data: string | null; error: { code?: string; message?: string } | null };
+  if (f.kind === "blank") result = await supabase.rpc("create_model", { p_id: id, p_payload: BLANK as unknown as Json });
+  else if (f.kind === "template" && isTemplateKey(f.key)) result = await supabase.rpc("create_model", { p_id: id, p_payload: modelPayloadFor(f.key) as unknown as Json });
+  else if (f.kind === "duplicate") {
+    const source = parseId(f.id);
+    if (!source) return { ok: false, message: UNREADABLE };
+    result = await supabase.rpc("duplicate_model", { p_source: source, p_id: id });
+  } else if (f.kind === "setup" && isSetupKey(f.key)) result = await supabase.rpc("apply_setup", { p_payload: setupPayloadFor(f.key) as unknown as Json });
+  else return { ok: false, message: UNREADABLE };
+  if (result.error || !result.data) return { ok: false, message: result.error ? refused(result.error).message : GENERIC };
+  return { ok: true, slug: result.data };
 }
 
-const expected = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : null);
-
-/** Every action is its own entry point: check the session, then rebuild the input. */
-async function entry(slug: unknown, content: unknown, base: unknown): Promise<{ slug: ModelSlug; content: StrategyContent; base: number } | null> {
-  if (typeof slug !== "string" || !isModelSlug(slug)) return null;
-  await requireUser(`/models/${slug}/edit`);
-  const parsed = parseStrategyContent(content, modelOfSlug(slug));
-  const b = expected(base);
-  return parsed && b ? { slug, content: parsed, base: b } : null;
-}
-
-/** The model's current published content, for the no-change check. */
-async function currentContent(slug: ModelSlug): Promise<{ content: StrategyContent; taxonomy: Awaited<ReturnType<typeof loadModelsFor>>["taxonomy"] } | null> {
-  const { models, taxonomy } = await loadModelsFor(`/models/${slug}/edit`);
-  const current = models.find((m) => m.slug === slug);
-  return current ? { content: current.content, taxonomy } : null;
-}
-
-export async function saveDraft(slug: unknown, content: unknown, expectedBase: unknown): Promise<DraftResult> {
-  const input = await entry(slug, content, expectedBase);
-  if (!input) return { ok: false, message: UNREADABLE };
-  const current = await currentContent(input.slug);
-  if (!current) return { ok: false, message: GENERIC };
-  const written = await writeDraft(input.slug, input.content, input.base, isUnchanged(current.content, input.content));
-  if (!written.ok) return written;
-  refresh(input.slug);
-  return { ok: true };
-}
-
-/**
- * Saves the draft, checks it against the current version and the latest taxonomy (no empty diff,
- * none of the core problems), then publishes it. 0013's publish_draft checks the rules again and
- * locks the version.
- */
-export async function publishDraft(slug: unknown, content: unknown, note: unknown, expectedBase: unknown): Promise<PublishActionResult> {
-  const input = await entry(slug, content, expectedBase);
-  if (!input) return { ok: false, message: UNREADABLE };
-  const changeNote = parseNote(note);
-  if (!changeNote) return { ok: false, message: "Add a change note of up to 1,000 characters." };
-
-  const current = await currentContent(input.slug);
-  if (!current) return { ok: false, message: GENERIC };
-  if (isUnchanged(current.content, input.content)) return { ok: false, message: "Nothing has changed since the published version." };
-  const problems = strategyProblems(input.content, current.taxonomy);
-  if (problems.length) return { ok: false, message: `Fix the draft first: ${problems[0]}.` };
-
-  const written = await writeDraft(input.slug, input.content, input.base, false);
-  if (!written.ok) return written;
+export async function setModelArchived(modelId: unknown, archived: unknown, rev: unknown): Promise<SaveResult> {
+  await requireUser("/models");
+  const id = parseId(modelId);
+  const r = parseRev(rev);
+  if (!id || typeof archived !== "boolean" || r === null) return unreadable();
   const supabase = await createClient();
-  const published = await supabase.rpc("publish_draft", { p_version: written.id!, p_note: changeNote });
-  if (published.error) {
-    refresh(input.slug);
-    const r = refused(published.error);
-    return { ok: false, message: `${r.message} Your draft is saved.` };
-  }
-  const number = (published.data as { number?: unknown } | null)?.number;
-  refresh(input.slug);
-  revalidatePath("/models");
-  return typeof number === "number" ? { ok: true, number } : { ok: false, message: GENERIC };
+  const { data, error } = await supabase.rpc("set_model_archived", { p_id: id, p_archived: archived, p_rev: r });
+  return error || typeof data !== "number" ? refused(error ?? {}) : { ok: true, revs: { [id]: data } };
 }
 
-/** Deletes the open draft. With none, there is nothing to do. */
-export async function discardDraft(slug: unknown): Promise<DraftResult> {
-  if (typeof slug !== "string" || !isModelSlug(slug)) return { ok: false, message: UNREADABLE };
-  await requireUser(`/models/${slug}/edit`);
-  const strategy = await strategyIdOf(slug);
-  if (!strategy) return { ok: false, message: GENERIC };
-  const state = await stateOf(strategy);
-  if (!state) return { ok: false, message: GENERIC };
-  if (state.draft) {
-    const supabase = await createClient();
-    const discarded = await supabase.rpc("discard_draft", { p_version: state.draft.id });
-    if (discarded.error) return refused(discarded.error);
-  }
-  refresh(slug);
-  return { ok: true };
+export async function reorderModels(ids: unknown): Promise<SaveResult> {
+  await requireUser("/models");
+  const parsed = parseIds(ids);
+  if (!parsed) return unreadable();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_models", { p_ids: parsed });
+  return error ? refused(error) : { ok: true, revs: {} };
+}
+
+export async function deleteModel(modelId: unknown): Promise<SaveResult> {
+  await requireUser("/models");
+  const id = parseId(modelId);
+  if (!id) return unreadable();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_model", { p_id: id });
+  return error ? refused(error) : { ok: true, revs: {} };
 }

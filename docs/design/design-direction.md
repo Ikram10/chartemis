@@ -104,7 +104,7 @@ Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps 
 - each graded trade keeps a snapshot of its rules, and there is no draft, publish or diff;
 - the wireframe is in `docs/research/ux-review.md` §6.1.
 
-The 3B–3C text below describes what was built.
+Since 3R-i-c the real first visit to Models is the template gallery with the London/NY FX setup. The 3B–3C text below describes what was built before that.
 
 Chartemis has no Core Playbook: SLQ, Traditional SMC and SMC 2.0 are one model each, labelled **Models** in the UI (Ikram, 21 Nov 2026). Editing a model starts a draft; publishing creates a new version and shows the change as a diff to copy into the docs (Q98).
 Before any trade, the real Models list is the Gate D empty Models screen ("Your models", three rows, one next step), and a model's page keeps the approved layout with every figure "—" (Phase 3B).

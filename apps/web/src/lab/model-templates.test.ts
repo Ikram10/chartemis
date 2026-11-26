@@ -149,10 +149,13 @@ describe("the fixture month grades the same under the new model system", () => {
   });
 });
 
-const TEMPLATE_NAMES = /\b(MODEL_TEMPLATES?|MODEL_TEMPLATE_KEYS|TAG_LIBRARY_TEMPLATE|modelTemplate|tagId|TemplateRule|TemplateGroup|TemplateCategory|TRADING_TEMPLATE\w*)\b/;
+const TEMPLATE_NAMES =
+  /\b(MODEL_TEMPLATES?|MODEL_TEMPLATE_KEYS|TAG_LIBRARY_TEMPLATE|SETUP_TEMPLATES|modelTemplate|templatePayload|setupPayload|tagId|TemplateRule|TemplateGroup|TemplateCategory|TRADING_TEMPLATE\w*)\b/;
+/** The one app file that reads the templates, to copy them into a user's own rows (3R-i-c). */
+const TEMPLATE_PATH = path.join("lib", "models", "templates.ts");
 
 describe("templates stay out of app code (Q-C)", () => {
-  it("only lab/ and tests read the templates", () => {
+  it("only lab/, tests and the template path read the templates", () => {
     const root = fileURLToPath(new URL("..", import.meta.url));
     const offenders: string[] = [];
     const walk = (dir: string) => {
@@ -163,6 +166,7 @@ describe("templates stay out of app code (Q-C)", () => {
           continue;
         }
         if (!/\.(ts|tsx)$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
+        if (path.relative(root, file) === TEMPLATE_PATH) continue;
         if (TEMPLATE_NAMES.test(readFileSync(file, "utf8"))) offenders.push(path.relative(root, file));
       }
     };
