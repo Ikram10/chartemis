@@ -26,28 +26,38 @@ export const focusSoon = (id: string) => requestAnimationFrame(() => document.ge
 /** "24 Nov 2026" from an ISO date. */
 export const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+export interface LeaveGuardOptions {
+  /** What the confirm asks. */
+  readonly message?: string;
+  /** Links that never ask (a flow's own steps). */
+  readonly allow?: (href: string) => boolean;
+  /** Also guard the browser's Back button (off for a multi-step flow, whose steps are history entries). */
+  readonly back?: boolean;
+}
+
 /**
  * Warns before leaving with unsaved changes: closing or reloading the tab, links on the page, and the
  * browser's Back button (a copy of the current history entry is pushed, and Back lands on it first).
  */
-export function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean, { message = UNSAVED, allow, back = true }: LeaveGuardOptions = {}) {
   useEffect(() => {
     if (!dirty) return;
-    window.history.pushState(window.history.state, "", window.location.href);
+    if (back) window.history.pushState(window.history.state, "", window.location.href);
     const onPop = () => {
-      if (window.confirm(UNSAVED)) {
+      if (window.confirm(message)) {
         window.removeEventListener("popstate", onPop, true);
         window.history.back();
       } else {
         window.history.pushState(window.history.state, "", window.location.href);
       }
     };
-    window.addEventListener("popstate", onPop, true);
+    if (back) window.addEventListener("popstate", onPop, true);
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      if (!window.confirm(UNSAVED)) {
+      if (allow?.(a.getAttribute("href") ?? "")) return;
+      if (!window.confirm(message)) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -59,7 +69,9 @@ export function useLeaveGuard(dirty: boolean) {
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("click", onClick, true);
     };
-  }, [dirty]);
+    // `allow` is read when the guard starts; callers pass a stable rule.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, message, back]);
 }
 
 /** Ctrl+S / Cmd+S runs `save` (the latest one, so it always sees the current draft). */

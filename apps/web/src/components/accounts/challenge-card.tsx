@@ -1,5 +1,7 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useId } from "react";
 import { usePrivacy } from "@/components/settings/form-parts";
 import { rLeftText, type ChallengeView, type FloorState } from "@/lib/accounts/challenge";
@@ -36,6 +38,9 @@ export function ChallengeCard({
   noTrades = false,
   hero = "card",
   showHeader = true,
+  href,
+  riskHref,
+  riskNotSet = false,
 }: {
   name: string;
   subtitle: string;
@@ -47,6 +52,12 @@ export function ChallengeCard({
   hero?: "page" | "card";
   /** Off where the page title already names the account. */
   showHeader?: boolean;
+  /** The account's own page, where the name links to (the Dashboard). */
+  href?: Route;
+  /** Settings → Risk, linked when Risk per trade is off or not set yet. */
+  riskHref?: Route;
+  /** No trading settings saved yet (C3): Risk per trade was never set, not turned off. */
+  riskNotSet?: boolean;
 }) {
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
@@ -67,7 +78,13 @@ export function ChallengeCard({
         <header className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex flex-col gap-0.5">
             <h2 id={headingId} className="type-card-title">
-              {label}
+              {href ? (
+                <Link href={href} className="underline-offset-4 hover:underline">
+                  {label}
+                </Link>
+              ) : (
+                label
+              )}
             </h2>
             <p className="type-label text-muted-foreground">{subtitle}</p>
           </div>
@@ -102,7 +119,20 @@ export function ChallengeCard({
               <span className="type-label text-muted-foreground tabular-nums">
                 {today.binding === "daily" ? "The daily loss limit comes first." : "The max loss limit comes first."}
                 {oneR !== null && riskPct ? ` 1R = ${money(oneR)}, your ${riskPct}% Risk per trade.` : null}
-                {riskPct === null ? " In money only: Risk per trade is off (Settings → Risk)." : null}
+                {riskPct === null ? (
+                  <>
+                    {riskNotSet ? " In money only until you set your Risk per trade" : " In money only: Risk per trade is off"}
+                    {" ("}
+                    {riskHref ? (
+                      <Link href={riskHref} className="text-foreground underline underline-offset-4">
+                        Settings → Risk
+                      </Link>
+                    ) : (
+                      "Settings → Risk"
+                    )}
+                    {")."}
+                  </>
+                ) : null}
               </span>
             </dd>
           </div>

@@ -1,4 +1,4 @@
--- Checks for migrations 0004 to 0011 (accounts). One DO block: it creates two throwaway users, runs every
+-- Checks for migrations 0004 to 0011 and 0017 (accounts, type categories, blueprints, Promote). One DO block: it creates two throwaway users, runs every
 -- check, then ALWAYS raises an exception, so Postgres rolls everything back and nothing is kept.
 --
 -- Run against staging:
@@ -393,6 +393,182 @@ begin
     raise exception 'FAILED: B moved an account to A';
   exception when insufficient_privilege then null; end;
 
+  -- 0017: type categories, blueprints and Promote -----------------------------------------------
+  declare
+    bp uuid := gen_random_uuid();
+    bp2 uuid := gen_random_uuid();
+    p_from uuid;
+    p_new uuid;
+    p_old uuid;
+    b_only uuid;
+    good jsonb := '{"daily_loss_pct": 5, "daily_loss_basis": "start_of_day_balance", "daily_reset_time": "00:00", "daily_reset_tz": "Europe/Prague", "max_loss_pct": 10, "max_loss_kind": "static", "profit_target_pct": 10, "min_trading_days": 4}';
+    acct jsonb;
+    msg text;
+    ok boolean;
+  begin
+    -- B's own account, for the cross-user checks below.
+    select id into b_only from public.accounts where user_id = b limit 1;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+
+    -- Categories: the seeded types have theirs; the renamed Evaluation keeps prop_challenge.
+    if (select string_agg(category, ',' order by sort) from public.account_types where user_id = a and sort <= 5)
+       <> 'prop_challenge,prop_funded,personal,demo,backtest' then
+      raise exception 'FAILED: seeded type categories: %', (select string_agg(name || '=' || category, ',' order by sort) from public.account_types where user_id = a);
+    end if;
+    ok := false;
+    begin
+      insert into public.account_types (name, category) values ('Sneaky', 'prop_funded');
+    exception when insufficient_privilege then ok := true; end;
+    if not ok then raise exception 'FAILED: a user set a type category directly'; end if;
+    insert into public.account_types (name, is_backtest, sort) values ('Replays', true, 9);
+    insert into public.account_types (name, is_backtest, sort) values ('Swing', false, 10);
+    if (select category from public.account_types where user_id = a and name = 'Replays') <> 'backtest'
+       or (select category from public.account_types where user_id = a and name = 'Swing') <> 'custom' then
+      raise exception 'FAILED: a new type did not get backtest or custom';
+    end if;
+    update public.account_types set is_backtest = true where user_id = a and name = 'Swing';
+    if (select category from public.account_types where user_id = a and name = 'Swing') <> 'backtest' then
+      raise exception 'FAILED: turning on backtest did not make the type backtest';
+    end if;
+    update public.account_types set is_backtest = false where user_id = a and name = 'Swing';
+    if (select category from public.account_types where user_id = a and name = 'Swing') <> 'custom' then
+      raise exception 'FAILED: turning off backtest did not make the type custom';
+    end if;
+
+    -- Blueprints: save, idempotent, readable only by A, no direct writes.
+    perform public.save_blueprint(bp, jsonb_build_object('name', 'My 100k', 'category', 'prop_challenge', 'firm', 'Firm', 'currency', 'USD', 'size', 100000, 'breakeven_r', 0.1, 'rules', good, 'from_account_id', a_account));
+    perform public.save_blueprint(bp, jsonb_build_object('name', 'My 100k', 'category', 'prop_challenge', 'firm', 'Firm', 'currency', 'USD', 'size', 100000, 'breakeven_r', 0.1, 'rules', good, 'from_account_id', a_account));
+    if (select count(*) from public.account_blueprints) <> 1 then raise exception 'FAILED: a repeated save made two blueprints'; end if;
+    ok := false;
+    begin
+      insert into public.account_blueprints (name, category, currency, size) values ('Direct', 'demo', 'USD', 1);
+    exception when insufficient_privilege then ok := true; end;
+    if not ok then raise exception 'FAILED: a blueprint was inserted directly'; end if;
+    ok := false;
+    begin
+      update public.account_blueprints set size = 1;
+    exception when insufficient_privilege then ok := true; end;
+    if not ok then raise exception 'FAILED: a blueprint was updated directly'; end if;
+
+    -- Refusals, in plain words.
+    for msg, acct in select * from (values
+      ('You already have a blueprint with this name.', jsonb_build_object('name', 'my 100K', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{}'::jsonb)),
+      ('Unknown blueprint rule.', jsonb_build_object('name', 'X1', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"source": "FAQ"}'::jsonb)),
+      ('A limit is a % or an amount, not both.', jsonb_build_object('name', 'X2', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"max_loss_pct": 10, "max_loss_amount": 5000, "max_loss_kind": "static"}'::jsonb)),
+      ('Daily loss: unknown basis.', jsonb_build_object('name', 'X3', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"daily_loss_pct": 5}'::jsonb)),
+      ('Choose a time zone.', jsonb_build_object('name', 'X4', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"daily_loss_pct": 5, "daily_loss_basis": "start_of_day_balance", "daily_reset_time": "00:00", "daily_reset_tz": "posix/Europe/Prague"}'::jsonb)),
+      ('Profit target can''t be more than 100%.', jsonb_build_object('name', 'X5', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"profit_target_pct": 100.5}'::jsonb)),
+      ('A trailing max loss needs what it trails: highest balance or highest equity.', jsonb_build_object('name', 'X6', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"max_loss_pct": 10, "max_loss_kind": "trailing"}'::jsonb)),
+      ('Minimum trading days must be a whole number, 1 or more.', jsonb_build_object('name', 'X7', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{"min_trading_days": 0}'::jsonb)),
+      ('Max loss can''t be more than the base balance.', jsonb_build_object('name', 'X8', 'category', 'demo', 'currency', 'USD', 'size', 1000, 'breakeven_r', 0.1, 'rules', '{"max_loss_amount": 1000.01, "max_loss_kind": "static"}'::jsonb)),
+      ('Unknown account category.', jsonb_build_object('name', 'X9', 'category', 'swing', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{}'::jsonb)),
+      ('Choose a currency: USD, GBP or EUR.', jsonb_build_object('name', 'X10', 'category', 'demo', 'currency', 'JPY', 'size', 1, 'breakeven_r', 0.1, 'rules', '{}'::jsonb)),
+      ('Breakeven must be between 0 and 1R, with at most 3 decimals.', jsonb_build_object('name', 'X11', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1234, 'rules', '{}'::jsonb)),
+      ('Give the blueprint a name of up to 80 characters, on one line.', jsonb_build_object('name', E'Two\u2028lines', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{}'::jsonb))
+    ) t(expected, payload) loop
+      ok := false;
+      begin
+        perform public.save_blueprint(gen_random_uuid(), acct);
+      exception when check_violation then ok := sqlerrm = msg; if not ok then msg := msg || '" (got "' || sqlerrm; end if; end;
+      if not ok then raise exception 'FAILED: blueprint refusal "%" not raised', msg; end if;
+    end loop;
+    ok := false;
+    begin
+      perform public.save_blueprint(gen_random_uuid(), jsonb_build_object('name', 'Bad', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'extra', 1));
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: an unknown blueprint field was accepted'; end if;
+    ok := false;
+    begin
+      perform public.save_blueprint(gen_random_uuid(), jsonb_build_object('name', 'From B', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'from_account_id', b_only));
+    exception when no_data_found then ok := true; end;
+    if not ok then raise exception 'FAILED: A saved a blueprint from B''s account'; end if;
+
+    perform public.rename_blueprint(bp, 'Renamed 100k');
+    if (select name from public.account_blueprints where id = bp) <> 'Renamed 100k' then raise exception 'FAILED: rename'; end if;
+    perform public.save_blueprint(bp2, jsonb_build_object('name', 'Second', 'category', 'demo', 'currency', 'EUR', 'size', 10000, 'breakeven_r', 0, 'rules', '{}'::jsonb));
+    ok := false;
+    begin
+      perform public.rename_blueprint(bp2, 'renamed 100K');
+    exception when check_violation then ok := true; end;
+    if not ok then raise exception 'FAILED: a rename to a taken name'; end if;
+    perform public.delete_blueprint(bp2);
+    if exists (select 1 from public.account_blueprints where id = bp2) then raise exception 'FAILED: delete'; end if;
+
+    -- Promote: the next stage created, the old archived, linked, in one step.
+    acct := jsonb_build_object('account_type_id', (select id from public.account_types where user_id = a and category = 'prop_challenge'), 'name', 'Promo · Phase 1',
+      'firm', 'Firm', 'stage', '', 'currency', 'USD', 'initial_balance', 100000, 'base_balance', 100000, 'start_date', '2026-11-19', 'breakeven_r', 0.1, 'enforce_news_lockout', false);
+    p_from := public.save_account(acct, good, null);
+    p_new := public.promote_account(p_from, jsonb_set(acct, '{name}', '"Promo · Phase 1"'), good);
+    if (select status from public.accounts where id = p_from) <> 'archived' then raise exception 'FAILED: promote left the old account active'; end if;
+    if (select promoted_from_id from public.accounts where id = p_new) is distinct from p_from or (select status from public.accounts where id = p_new) <> 'active' then
+      raise exception 'FAILED: the promoted account is not linked or not active';
+    end if;
+    if (select max_loss_pct from public.account_rules where account_id = p_new) <> 10 then raise exception 'FAILED: the promoted account has no rules'; end if;
+    -- A retry after it worked returns the same account, never a second one.
+    if public.promote_account(p_from, jsonb_set(acct, '{name}', '"Again"'), good) is distinct from p_new
+       or (select count(*) from public.accounts where promoted_from_id = p_from) <> 1 then
+      raise exception 'FAILED: a repeated promote made a second account';
+    end if;
+    -- An archived account that was never promoted can't be.
+    ok := false;
+    begin
+      p_old := public.save_account(jsonb_set(acct, '{name}', '"Old"'), good, null);
+      update public.accounts set status = 'archived' where id = p_old;
+      perform public.promote_account(p_old, jsonb_set(acct, '{name}', '"Old next"'), good);
+    exception when check_violation then ok := sqlerrm = 'This account is archived, so it can''t be promoted.'; end;
+    if not ok then raise exception 'FAILED: an archived account was promoted'; end if;
+    -- Prop accounts only, and never into a backtest type.
+    ok := false;
+    begin
+      perform public.promote_account(
+        public.save_account(jsonb_set(jsonb_set(acct, '{name}', '"Broker"'), '{account_type_id}', to_jsonb((select id from public.account_types where user_id = a and category = 'personal'))), '{}'::jsonb, null),
+        jsonb_set(acct, '{name}', '"Broker next"'), good);
+    exception when check_violation then ok := sqlerrm = 'Only prop accounts can be promoted.'; end;
+    if not ok then raise exception 'FAILED: a personal account was promoted'; end if;
+    ok := false;
+    begin
+      perform public.promote_account(p_new, jsonb_set(jsonb_set(acct, '{name}', '"Into backtest"'), '{account_type_id}', to_jsonb((select id from public.account_types where user_id = a and name = 'Backtest'))), good);
+    exception when check_violation then ok := sqlerrm = 'A prop account can''t become a backtest account.'; end;
+    if not ok or (select status from public.accounts where id = p_new) <> 'active' then raise exception 'FAILED: a prop account was promoted into a backtest type'; end if;
+    ok := false;
+    begin
+      perform public.promote_account(p_new, jsonb_set(jsonb_set(acct, '{name}', '"Euro"'), '{currency}', '"EUR"'), good);
+    exception when check_violation then ok := true; end;
+    if not ok then raise exception 'FAILED: promote changed the currency'; end if;
+    if (select status from public.accounts where id = p_new) <> 'active' then raise exception 'FAILED: a refused promote archived the account'; end if;
+    ok := false;
+    begin
+      perform public.promote_account(b_only, jsonb_set(acct, '{name}', '"Stolen"'), good);
+    exception when no_data_found then ok := true; end;
+    if not ok then raise exception 'FAILED: A promoted B''s account'; end if;
+    -- A bad new account (no name) leaves the old one active: the whole promote rolls back.
+    ok := false;
+    begin
+      perform public.promote_account(p_new, jsonb_set(acct, '{name}', '""'), good);
+    exception when check_violation then ok := true; end;
+    if not ok or (select status from public.accounts where id = p_new) <> 'active' then raise exception 'FAILED: a failed promote archived the old account'; end if;
+
+    -- B sees none of A's blueprints and can't rename or delete them.
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    if exists (select 1 from public.account_blueprints) then raise exception 'FAILED: B read A''s blueprints'; end if;
+    ok := false;
+    begin
+      perform public.rename_blueprint(bp, 'Mine now');
+    exception when no_data_found then ok := true; end;
+    if not ok then raise exception 'FAILED: B renamed A''s blueprint'; end if;
+    perform public.delete_blueprint(bp);
+    -- B can't take A's blueprint id either.
+    ok := false;
+    begin
+      perform public.save_blueprint(bp, jsonb_build_object('name', 'Taken id', 'category', 'demo', 'currency', 'USD', 'size', 1, 'breakeven_r', 0.1, 'rules', '{}'::jsonb));
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: B saved over A''s blueprint id'; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    if not exists (select 1 from public.account_blueprints where id = bp) then raise exception 'FAILED: B deleted A''s blueprint'; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  end;
+
   -- Signed out ---------------------------------------------------------------------------------
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -417,6 +593,31 @@ begin
     raise exception 'FAILED: anon ran save_breakevens';
   exception when insufficient_privilege then null; end;
 
+  begin
+    perform public.save_blueprint(gen_random_uuid(), '{}'::jsonb);
+    raise exception 'FAILED: anon ran save_blueprint';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform public.promote_account(gen_random_uuid(), '{}'::jsonb, '{}'::jsonb);
+    raise exception 'FAILED: anon ran promote_account';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform public.rename_blueprint(gen_random_uuid(), 'x');
+    raise exception 'FAILED: anon ran rename_blueprint';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform public.delete_blueprint(gen_random_uuid());
+    raise exception 'FAILED: anon ran delete_blueprint';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    select count(*) into n from public.account_blueprints;
+    raise exception 'FAILED: anon read blueprints';
+  exception when insufficient_privilege then null; end;
+
   -- The whole user can still be removed, cascading through the no-action foreign keys.
   perform set_config('role', 'postgres', true);
   -- With an archived account that still has fees or payouts (0011).
@@ -426,6 +627,7 @@ begin
   delete from auth.users where id in (a, b);
   select count(*) into n from public.accounts where user_id in (a, b);
   if n <> 0 then raise exception 'FAILED: accounts survived their user'; end if;
+  if exists (select 1 from public.account_blueprints where user_id in (a, b)) then raise exception 'FAILED: blueprints survived their user'; end if;
 
   raise exception 'ALL_CHECKS_PASSED';
 end;

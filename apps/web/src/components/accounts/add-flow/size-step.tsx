@@ -18,7 +18,8 @@ export function SizeStep() {
   const checked = useFlow((s) => !!s.checked.size);
   const mode = useFlow((s) => s.mode);
   const blueprint = useChosenBlueprint();
-  const issues = checked ? issuesFor(form, "size") : [];
+  const server = useFlow((s) => s.serverIssue);
+  const issues = [...(checked ? issuesFor(form, "size") : []), ...(server ? [server] : [])];
   const issue = (field: string): FormIssue | undefined => issues.find((i) => i.field === field);
   const update = store.getState().update;
   const symbol = CURRENCY_SYMBOL[form.currency];

@@ -67,7 +67,16 @@ function RenameDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
   const store = useFlowStore();
   const backend = useFlowBackend();
   const [name, setName] = useState(blueprint.name);
-  const problem = !name.trim() ? "Give it a name." : name.trim().length > 80 ? "At most 80 characters." : "";
+  const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState("");
+  const others = useFlow((s) => s.blueprints).filter((b) => b.id !== blueprint.id);
+  const problem = !name.trim()
+    ? "Give it a name."
+    : name.trim().length > 80
+      ? "At most 80 characters."
+      : others.some((b) => b.name.toLowerCase() === name.trim().toLowerCase())
+        ? "You already have a blueprint with this name."
+        : refused;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
@@ -79,14 +88,23 @@ function RenameDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (problem) return;
-            void store.getState().renameBlueprint(backend, blueprint.id, name).then(onClose);
+            if (problem || pending) return;
+            setPending(true);
+            void store
+              .getState()
+              .renameBlueprint(backend, blueprint.id, name)
+              .then((r) => {
+                setPending(false);
+                // A refusal keeps the dialog open and says why.
+                if (r.ok) onClose();
+                else setRefused(r.message ?? "That didn't rename. Try again.");
+              });
           }}
         >
           <label htmlFor="rename-blueprint" className="type-label text-muted-foreground">
             Name
           </label>
-          <Input id="rename-blueprint" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={problem ? "rename-blueprint-problem" : undefined} autoFocus />
+          <Input id="rename-blueprint" value={name} onChange={(e) => (setName(e.target.value), setRefused(""))} aria-invalid={problem ? true : undefined} aria-describedby={problem ? "rename-blueprint-problem" : undefined} autoFocus />
           {problem ? (
             <span id="rename-blueprint-problem" className="type-label text-ochre">
               {problem}
@@ -96,8 +114,8 @@ function RenameDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!!problem}>
-              Rename
+            <Button type="submit" disabled={!!problem || pending}>
+              {pending ? "Renaming…" : "Rename"}
             </Button>
           </DialogFooter>
         </form>
@@ -109,6 +127,8 @@ function RenameDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
 function DeleteDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose: () => void }) {
   const store = useFlowStore();
   const backend = useFlowBackend();
+  const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState("");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
@@ -116,13 +136,33 @@ function DeleteDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
           <DialogTitle>Delete {blueprint.name}?</DialogTitle>
           <DialogDescription>Only the blueprint goes. Accounts you made from it keep their rules.</DialogDescription>
         </DialogHeader>
+        {refused ? (
+          <p role="alert" className="type-label text-ochre">
+            {refused}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button variant="secondary" onClick={onClose} autoFocus>
             Keep it
           </Button>
-          <Button variant="secondary" onClick={() => void store.getState().deleteBlueprint(backend, blueprint.id).then(onClose)}>
+          {/* Destructive: a neutral outline with a bin icon, after this confirm (Q27). */}
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              setPending(true);
+              void store
+                .getState()
+                .deleteBlueprint(backend, blueprint.id)
+                .then((r) => {
+                  setPending(false);
+                  if (r.ok) onClose();
+                  else setRefused(r.message ?? "That didn't delete. Try again.");
+                });
+            }}
+          >
             <Trash2 aria-hidden strokeWidth={1.5} />
-            Delete blueprint
+            {pending ? "Deleting…" : "Delete blueprint"}
           </Button>
         </DialogFooter>
       </DialogContent>

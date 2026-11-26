@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_blueprints: {
+        Row: {
+          breakeven_r: number
+          category: string
+          created_at: string
+          currency: string
+          firm: string
+          from_account_id: string | null
+          id: string
+          name: string
+          rules: Json
+          size: number
+          user_id: string
+        }
+        Insert: {
+          breakeven_r?: number
+          category: string
+          created_at?: string
+          currency: string
+          firm?: string
+          from_account_id?: string | null
+          id?: string
+          name: string
+          rules?: Json
+          size: number
+          user_id?: string
+        }
+        Update: {
+          breakeven_r?: number
+          category?: string
+          created_at?: string
+          currency?: string
+          firm?: string
+          from_account_id?: string | null
+          id?: string
+          name?: string
+          rules?: Json
+          size?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_blueprints_from_account_id_user_id_fkey"
+            columns: ["from_account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       account_rules: {
         Row: {
           account_id: string
@@ -93,6 +143,7 @@ export type Database = {
       }
       account_types: {
         Row: {
+          category: string
           created_at: string
           id: string
           is_backtest: boolean
@@ -101,6 +152,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          category?: string
           created_at?: string
           id?: string
           is_backtest?: boolean
@@ -109,6 +161,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          category?: string
           created_at?: string
           id?: string
           is_backtest?: boolean
@@ -130,6 +183,7 @@ export type Database = {
           id: string
           initial_balance: number
           name: string
+          promoted_from_id: string | null
           stage: string
           start_date: string
           status: string
@@ -146,6 +200,7 @@ export type Database = {
           id?: string
           initial_balance: number
           name: string
+          promoted_from_id?: string | null
           stage?: string
           start_date: string
           status?: string
@@ -162,6 +217,7 @@ export type Database = {
           id?: string
           initial_balance?: number
           name?: string
+          promoted_from_id?: string | null
           stage?: string
           start_date?: string
           status?: string
@@ -173,6 +229,13 @@ export type Database = {
             columns: ["account_type_id", "user_id"]
             isOneToOne: false
             referencedRelation: "account_types"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "accounts_promoted_from_fk"
+            columns: ["promoted_from_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
             referencedColumns: ["id", "user_id"]
           },
         ]
@@ -668,7 +731,22 @@ export type Database = {
       apply_model_ops: { Args: { p_model: string; p_ops: Json }; Returns: Json }
       apply_setup: { Args: { p_payload: Json }; Returns: string }
       apply_tag_ops: { Args: { p_ops: Json }; Returns: Json }
+      blueprint_limit_problem: {
+        Args: {
+          p_amount: Json
+          p_label: string
+          p_loss: boolean
+          p_pct: Json
+          p_size: number
+        }
+        Returns: string
+      }
+      blueprint_rules_problem: {
+        Args: { p: Json; p_size: number }
+        Returns: string
+      }
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
+      delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
       duplicate_model: {
         Args: { p_id: string; p_source: string }
@@ -735,11 +813,20 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       normalise_email: { Args: { email: string }; Returns: string }
+      promote_account: {
+        Args: { p_account: Json; p_from: string; p_rules: Json }
+        Returns: string
+      }
+      rename_blueprint: {
+        Args: { p_id: string; p_name: string }
+        Returns: undefined
+      }
       reorder_models: { Args: { p_ids: string[] }; Returns: undefined }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string
       }
+      save_blueprint: { Args: { p: Json; p_id: string }; Returns: string }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
       save_instruments: {
         Args: { p_rev: number; p_rows: Json }

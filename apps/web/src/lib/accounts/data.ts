@@ -1,25 +1,31 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { assertAllowedUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
-import { rowToForm, isUuid } from "./mapping";
-import type { AccountForm, AccountTypeOption } from "./model";
+import { ACCOUNT_CATEGORIES, type AccountCategory } from "@chartemis/core";
+import { formToRules, type MyBlueprint } from "./blueprint-form";
+import { rowToForm, isUuid, rulesToFirm, type RulesColumns } from "./mapping";
+import type { AccountForm, AccountTypeOption, Currency } from "./model";
 import type { PropKind, PropTransaction } from "./prop";
 import { parseSelection, resolveSelection, SELECTION_COOKIE, type Selection, type SelectionValue } from "./selection";
 
 type RulesRow = Database["public"]["Tables"]["account_rules"]["Row"];
 
-const typeOption = (t: { id: string; name: string; is_backtest: boolean }): AccountTypeOption => ({ id: t.id, name: t.name, isBacktest: t.is_backtest });
+const asCategory = (c: string): AccountCategory => ((ACCOUNT_CATEGORIES as readonly string[]).includes(c) ? (c as AccountCategory) : "custom");
+const typeOption = (t: { id: string; name: string; is_backtest: boolean; category: string }): AccountTypeOption => ({ id: t.id, name: t.name, isBacktest: t.is_backtest, category: asCategory(t.category) });
 
 /** The user's account types, adding the five defaults the first time (Q14). RLS scopes every read. */
 export const loadAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
   const supabase = await createClient();
-  const read = () => supabase.from("account_types").select("id, name, is_backtest, sort").order("sort").order("name");
+  const read = () => supabase.from("account_types").select("id, name, is_backtest, sort, category").order("sort").order("name");
   const first = await read();
   if (first.error) throw new Error("Could not load account types");
   if (first.data.length > 0) return first.data.map(typeOption);
 
+  // The seed is a write: only after the sign-in and allowlist check (as the models seed).
+  await assertAllowedUser();
   const seeded = await supabase.rpc("seed_account_types");
   if (seeded.error) throw new Error("Could not set up account types");
   const second = await read();
@@ -56,6 +62,28 @@ export const loadSelection = cache(async (): Promise<{ accounts: AccountForm[]; 
   const selection = resolveSelection(accounts, value);
   // A stale cookie (an id that no longer exists) shows as "all".
   return { accounts, value: selection.all ? "all" : selection.accounts.map((a) => a.id), selection };
+});
+
+/** Your saved blueprints (0017), newest last. Their limits map to the form as an account's do. */
+export const loadBlueprints = cache(async (): Promise<MyBlueprint[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("account_blueprints")
+    .select("id, name, category, firm, currency, size, breakeven_r, rules, from_account_id")
+    .order("created_at")
+    .limit(200);
+  if (error) throw new Error("Could not load your blueprints");
+  return data.map((b) => ({
+    id: b.id,
+    name: b.name,
+    category: asCategory(b.category),
+    firm: b.firm,
+    currency: b.currency as Currency,
+    size: Number(b.size),
+    breakevenR: Number(b.breakeven_r),
+    rules: formToRules(rulesToFirm(b.rules as RulesColumns)),
+    fromAccountId: b.from_account_id,
+  }));
 });
 
 export async function loadPropTransactions(accountId: string): Promise<PropTransaction[]> {

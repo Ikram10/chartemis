@@ -1,22 +1,46 @@
 "use server";
 
+import { blueprintProblems, LINE_BREAK } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
-import { isUuid, parseAccountInput, toSavePayload } from "./mapping";
+import { blueprintFromAccount, typeCategory } from "./blueprint-form";
+import { loadAccount, loadAccountTypes } from "./data";
+import { blueprintRulesColumns, isUuid, parseAccountInput, toSavePayload } from "./mapping";
 import { isCleanText, NEW_ACCOUNT_ID, validateAccount } from "./model";
 import { PROP_KINDS, validatePropTransaction, type PropKind } from "./prop";
-import { MAX_SELECTED, SELECTION_COOKIE, serializeSelection } from "./selection";
+import { MAX_SELECTED, parseSelection, SELECTION_COOKIE, serializeSelection } from "./selection";
 
 export type ActionFailure = { readonly ok: false; readonly field?: string; readonly message: string };
 export type ActionResult = { readonly ok: true } | ActionFailure;
+/** Creating an account returns its id, so the flow can open it. */
+export type CreateAccountResult = { readonly ok: true; readonly id: string } | ActionFailure;
 /** Adding a type returns its id, so the form can select it straight away. */
 export type AddTypeResult = { readonly ok: true; readonly id: string } | ActionFailure;
 
 const GENERIC = "That didn't save. Check your connection and try again.";
 const NAME_TAKEN = "An active account already uses this name. Rename one of them first.";
 const GONE = "That account no longer exists.";
+/** A new account (Add account, Promote): the fix is a different name, not a rename elsewhere. */
+const NEW_NAME_TAKEN = "An active account already uses this name. Choose another name.";
+
+const SELECTION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 365,
+} as const;
+
+/** After Promote, a selection that named the old account names the new one, so the Dashboard follows it. */
+async function followPromotion(fromId: string, newId: string) {
+  const store = await cookies();
+  const value = parseSelection(store.get(SELECTION_COOKIE)?.value);
+  if (value === "all" || !value.includes(fromId)) return;
+  const next = [...new Set(value.map((id) => (id === fromId ? newId : id)))];
+  store.set(SELECTION_COOKIE, serializeSelection(next), SELECTION_COOKIE_OPTIONS);
+}
 
 const refresh = () => {
   revalidatePath("/settings", "layout");
@@ -52,6 +76,114 @@ export async function saveAccount(input: unknown): Promise<ActionResult> {
   });
   if (error) return refused(error);
   refresh();
+  return { ok: true };
+}
+
+/** Add account (3R-ii-b): a new account from the three-step flow. Returns its id. */
+export async function createAccount(input: unknown): Promise<CreateAccountResult> {
+  const user = await requireUser("/settings/accounts/add");
+  const form = parseAccountInput(input, user.id);
+  if (!form || form.id !== NEW_ACCOUNT_ID) return { ok: false, message: "That form couldn't be read. Reload the page and try again." };
+  const firstError = validateAccount(form).find((i) => i.level === "error");
+  if (firstError) return { ok: false, field: firstError.field, message: firstError.message };
+  const { account, rules } = toSavePayload(form);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_account", { p_account: account, p_rules: rules });
+  if (error?.code === "23505") return { ok: false, field: "name", message: NEW_NAME_TAKEN };
+  if (error || typeof data !== "string") return refused(error ?? {}) as ActionFailure;
+  refresh();
+  return { ok: true, id: data };
+}
+
+/**
+ * Promote (D2): the next stage, created from the prefilled flow, and the old account archived in
+ * the same step (0017 `promote_account`). Returns the new account's id.
+ */
+export async function promoteAccount(fromId: unknown, input: unknown): Promise<CreateAccountResult> {
+  const user = await requireUser("/settings/accounts");
+  const form = parseAccountInput(input, user.id);
+  if (!isUuid(fromId) || !form || form.id !== NEW_ACCOUNT_ID) return { ok: false, message: "That form couldn't be read. Reload the page and try again." };
+  const firstError = validateAccount(form).find((i) => i.level === "error");
+  if (firstError) return { ok: false, field: firstError.field, message: firstError.message };
+  const { account, rules } = toSavePayload(form);
+  const supabase = await createClient();
+  // Promote is for prop accounts only, as the account page offers it.
+  const [from, types] = await Promise.all([loadAccount(fromId), loadAccountTypes()]);
+  const fromType = from ? types.find((t) => t.id === from.typeId) : undefined;
+  if (!from || from.status !== "active") return { ok: false, message: "That account can't be promoted. Reload the page." };
+  if (!fromType || !["prop_challenge", "prop_funded"].includes(typeCategory(fromType))) return { ok: false, message: "Only prop accounts can be promoted." };
+  const { data, error } = await supabase.rpc("promote_account", { p_from: fromId, p_account: account, p_rules: rules });
+  if (error || typeof data !== "string") {
+    // Our own refusals (archived, currency) are written for people; pass them through.
+    if (error?.code === "23514" && error.message && !/constraint|violates/i.test(error.message)) return { ok: false, message: error.message };
+    if (error?.code === "23505") return { ok: false, field: "name", message: NEW_NAME_TAKEN };
+    return refused(error ?? {}) as ActionFailure;
+  }
+  await followPromotion(fromId, data);
+  refresh();
+  return { ok: true, id: data };
+}
+
+export type BlueprintResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+const blueprintRefused = (error: { code?: string; message?: string }): BlueprintResult =>
+  error.code === "23514" && error.message && !/constraint|violates/i.test(error.message)
+    ? { ok: false, message: error.message }
+    : error.code === "P0002"
+      ? { ok: false, message: "That no longer exists. Reload the page." }
+      : { ok: false, message: GENERIC };
+
+/**
+ * Save as blueprint: built on the server from the saved account (its type's category, firm,
+ * currency, size, breakeven band and limits), never from what the browser sends. `id` makes a
+ * double click save one blueprint.
+ */
+export async function saveBlueprint(accountId: unknown, name: unknown, id: unknown): Promise<BlueprintResult> {
+  await requireUser("/settings/accounts");
+  if (!isUuid(accountId) || !isUuid(id) || typeof name !== "string" || !name.trim() || name.trim().length > 80 || !isCleanText(name) || LINE_BREAK.test(name))
+    return { ok: false, message: "Give the blueprint a name of up to 80 characters." };
+  const [account, types] = await Promise.all([loadAccount(accountId), loadAccountTypes()]);
+  if (!account) return { ok: false, message: GONE };
+  const b = blueprintFromAccount(account, types, name, id);
+  // Core's words first; 0017 refuses the same, as a backstop.
+  const problem = blueprintProblems(b.rules, b.size)[0];
+  if (problem) return { ok: false, message: `This account's rules can't be saved as a blueprint: ${problem}` };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_blueprint", {
+    p_id: id,
+    p: {
+      name: b.name,
+      category: b.category,
+      firm: b.firm,
+      currency: b.currency,
+      size: b.size,
+      breakeven_r: b.breakevenR,
+      rules: blueprintRulesColumns(account.rules),
+      from_account_id: account.id,
+    },
+  });
+  if (error) return blueprintRefused(error);
+  revalidatePath("/settings/accounts", "layout");
+  return { ok: true };
+}
+
+export async function renameBlueprint(id: unknown, name: unknown): Promise<BlueprintResult> {
+  await requireUser("/settings/accounts/add");
+  if (!isUuid(id) || typeof name !== "string" || !name.trim() || name.trim().length > 80 || !isCleanText(name) || LINE_BREAK.test(name))
+    return { ok: false, message: "Give the blueprint a name of up to 80 characters." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("rename_blueprint", { p_id: id, p_name: name.trim() });
+  if (error) return blueprintRefused(error);
+  revalidatePath("/settings/accounts", "layout");
+  return { ok: true };
+}
+
+export async function deleteBlueprint(id: unknown): Promise<BlueprintResult> {
+  await requireUser("/settings/accounts/add");
+  if (!isUuid(id)) return { ok: false, message: GENERIC };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_blueprint", { p_id: id });
+  if (error) return blueprintRefused(error);
+  revalidatePath("/settings/accounts", "layout");
   return { ok: true };
 }
 
@@ -149,13 +281,7 @@ export async function selectAccounts(value: unknown): Promise<ActionResult> {
     chosen = data.map((r) => r.id);
     if (!chosen.length) return { ok: false, message: GONE };
   } else return { ok: false, message: GENERIC };
-  (await cookies()).set(SELECTION_COOKIE, serializeSelection(chosen), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  (await cookies()).set(SELECTION_COOKIE, serializeSelection(chosen), SELECTION_COOKIE_OPTIONS);
   revalidatePath("/");
   revalidatePath("/models", "layout");
   return { ok: true };

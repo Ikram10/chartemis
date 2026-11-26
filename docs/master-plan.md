@@ -90,7 +90,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | imports | Import batches | source, file, counts, undo |
 | insights | Computed insights | level (trade/day), key, payload, date |
 | trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii-a, migration 0016) | one row per user: risk columns (null = off), time_zone, anchor_zone, sessions/execution_windows/news jsonb, template_key, rev, instruments_rev · symbol, label, asset_class, pip_size, pip_value_kind/amount, sort, archived_at (never deleted) |
-| account_blueprints (3R-ii-b, 0017 not built yet) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
+| account_blueprints (3R-ii-b, 0017) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
 | price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
 
 Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. They come together as the London/NY FX setup, offered to everyone (3R-i-c; with the trading settings and instruments since 0016, 3R-ii-a-3).

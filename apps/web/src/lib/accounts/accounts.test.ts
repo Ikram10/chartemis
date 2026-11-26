@@ -26,6 +26,7 @@ const form = (patch: Partial<AccountForm> = {}): AccountForm => ({
 });
 
 const accountRow: AccountRow = {
+  promoted_from_id: null,
   id: ID,
   user_id: USER,
   account_type_id: TYPE,

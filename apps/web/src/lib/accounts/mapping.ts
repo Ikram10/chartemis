@@ -6,7 +6,7 @@
 
 import type { DailyLossBasis, MaxLossTrailingBase } from "@chartemis/core";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import { CURRENCIES, DAILY_LOSS_BASES, NEW_ACCOUNT_ID, type AccountForm, type Currency, type DailyLossForm, type FirmLimitForm, type FirmRules, type MaxLossForm } from "./model";
+import { CURRENCIES, DAILY_LOSS_BASES, emptyAccount, NEW_ACCOUNT_ID, type AccountForm, type Currency, type DailyLossForm, type FirmLimitForm, type FirmRules, type MaxLossForm } from "./model";
 
 type AccountRow = Database["public"]["Tables"]["accounts"]["Row"];
 type RulesRow = Database["public"]["Tables"]["account_rules"]["Row"];
@@ -20,8 +20,12 @@ const limitFrom = (pct: number | null, amount: number | null): FirmLimitForm | u
   return undefined;
 };
 
-/** A saved account as the form shows it. Postgres returns times as HH:MM:SS. */
-export function rowToForm(row: AccountRow, rules: RulesRow | null): AccountForm {
+/** The limit columns of an `account_rules` row: what a blueprint's `rules` jsonb holds (0017). */
+export type RulesColumns = Partial<Omit<RulesRow, "account_id" | "user_id">>;
+
+/** An `account_rules` row (or a blueprint's rules) as the form's firm rules. Postgres returns times as HH:MM:SS. */
+export function rulesToFirm(raw: RulesColumns | null): FirmRules {
+  const rules = raw ? ({ ...EMPTY_RULES, ...raw } as Omit<RulesRow, "account_id" | "user_id">) : null;
   const daily = rules ? limitFrom(rules.daily_loss_pct, rules.daily_loss_amount) : undefined;
   const max = rules ? limitFrom(rules.max_loss_pct, rules.max_loss_amount) : undefined;
   const firm: Record<string, unknown> = {};
@@ -51,6 +55,32 @@ export function rowToForm(row: AccountRow, rules: RulesRow | null): AccountForm 
     if (rules.payout_dates) firm.payoutDates = rules.payout_dates;
     if (rules.source) firm.source = rules.source;
   }
+  return firm as FirmRules;
+}
+
+const EMPTY_RULES: Omit<RulesRow, "account_id" | "user_id"> = {
+  daily_loss_pct: null,
+  daily_loss_amount: null,
+  daily_loss_basis: null,
+  daily_reset_time: null,
+  daily_reset_tz: null,
+  max_loss_pct: null,
+  max_loss_amount: null,
+  max_loss_kind: null,
+  max_loss_trailing_base: null,
+  profit_target_pct: null,
+  profit_target_amount: null,
+  weekly_target_pct: null,
+  weekly_target_amount: null,
+  monthly_target_pct: null,
+  monthly_target_amount: null,
+  min_trading_days: null,
+  payout_dates: null,
+  source: null,
+};
+
+/** A saved account as the form shows it. */
+export function rowToForm(row: AccountRow, rules: RulesRow | null): AccountForm {
   return {
     id: row.id,
     userId: row.user_id,
@@ -65,8 +95,19 @@ export function rowToForm(row: AccountRow, rules: RulesRow | null): AccountForm 
     status: row.status as AccountForm["status"],
     breakevenR: Number(row.breakeven_r),
     enforceNewsLockout: row.enforce_news_lockout,
-    rules: firm as FirmRules,
+    rules: rulesToFirm(rules),
   };
+}
+
+/** A blueprint's limits as 0017 stores them: the `account_rules` limit columns, never payout dates or a source. */
+export function blueprintRulesColumns(rules: FirmRules): Json {
+  // Older rows may hold 0 minimum days (0004 allows it): in a blueprint that is "no minimum".
+  const { minTradingDays, ...rest } = rules;
+  const kept: FirmRules = minTradingDays ? { ...rest, minTradingDays } : rest;
+  const { payout_dates: _p, source: _s, ...limits } = toSavePayload({ ...emptyAccount("", ""), rules: kept }).rules as Record<string, Json>;
+  void _p;
+  void _s;
+  return limits;
 }
 
 /** The `save_account` payload. Only the columns the form owns; never an id or an owner. */

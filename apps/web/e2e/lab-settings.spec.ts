@@ -54,68 +54,15 @@ test("the avatar menu opens Settings; the Settings menu replaces the sidebar and
   await expect(page).toHaveURL(/\/lab\/dashboard$/);
 });
 
-test("Add account checks the form and shows what to fix in ochre", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await page.getByRole("button", { name: "Check and save" }).click();
-  await expect(page.getByRole("status")).toContainText("3 fields need a look");
-  await expect(page.getByText("Give the account a name.")).toBeVisible();
-  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-describedby", "acc-name-issue");
-  await page.getByRole("switch", { name: "Max loss rule" }).click();
-  await expect(page.getByLabel("Static or trailing")).toBeVisible();
-});
-
-test("turning on Daily loss prefills the form's defaults, all editable", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await page.getByRole("switch", { name: "Daily loss rule" }).click();
-  await expect(page.getByLabel("Percent", { exact: true })).toHaveValue("5");
-  await expect(page.getByLabel("Measured from")).toContainText("Balance at day start");
-  await expect(page.getByLabel("Resets at")).toHaveValue("00:00");
-  await expect(page.getByLabel("Time zone")).toContainText("Europe/Prague");
-  await expect(page.getByText("Percent of")).toHaveCount(0);
-});
-
-test("Base balance follows the initial balance until edited, and a lower base asks for a second look", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await page.getByLabel("Name", { exact: true }).fill("Test account");
-  await page.getByLabel("Start date").fill("2026-11-23");
-  await page.getByLabel("Initial balance").fill("100000");
-  await expect(page.getByLabel("Base balance")).toHaveValue("100,000");
-  await page.getByLabel("Base balance").fill("");
-  // Typed key by key: the field must keep focus and the whole number.
-  await page.getByLabel("Base balance").pressSequentially("50000");
-  await expect(page.getByLabel("Base balance")).toBeFocused();
-  await expect(page.getByLabel("Base balance")).toHaveValue("50000");
-  await page.getByLabel("Name", { exact: true }).focus();
-  await page.getByRole("button", { name: "Check and save" }).click();
-  await expect(page.getByLabel("Base balance")).toBeFocused();
-  await expect(page.getByLabel("Base balance")).toHaveAttribute("data-warning", "true");
-  await expect(page.getByRole("status")).toContainText("Base balance is below the initial balance");
-  await page.getByRole("button", { name: "Save anyway" }).click();
-  await expect(page.getByRole("status")).toContainText("Everything checks out");
-});
-
-test("Add account: Base mirrors Initial as you type, the symbol follows the currency, no unit switch", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await expect(page.getByRole("radiogroup", { name: "View mode" })).toHaveCount(0);
-  await page.getByLabel("Initial balance").pressSequentially("125000");
-  await expect(page.getByLabel("Initial balance")).toBeFocused();
-  await expect(page.getByLabel("Base balance")).toHaveValue("125,000");
-  await page.locator("#acc-currency").click();
-  await page.getByRole("option", { name: "EUR" }).click();
-  for (const id of ["#acc-balance", "#acc-base"]) await expect(page.locator(id).locator("xpath=..")).toContainText("€");
-  await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-required", "true");
-  await expect(page.getByLabel("Base balance")).toHaveAttribute("aria-required", "true");
-});
-
 test("minimum trading days takes whole days only", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
+  await open(page, "/lab/settings/accounts/ftmo-100k/edit");
+  await page.getByLabel("Minimum trading days").fill("");
   await page.getByLabel("Minimum trading days").pressSequentially("4a.5");
   await expect(page.getByLabel("Minimum trading days")).toHaveValue("45");
 });
 
 test("Add custom type opens from the Type field", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
+  await open(page, "/lab/settings/accounts/ftmo-100k/edit");
   await page.getByRole("button", { name: "Add custom type" }).click();
   const dialog = page.getByRole("dialog", { name: "Add custom type" });
   await expect(dialog).toBeVisible();
@@ -123,16 +70,8 @@ test("Add custom type opens from the Type field", async ({ page }) => {
   await expect(dialog.getByRole("status")).toContainText("nothing is saved");
 });
 
-test("a GBP account shows pounds in its money fields", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await page.locator("#acc-currency").click();
-  await page.getByRole("option", { name: "GBP" }).click();
-  await expect(page.locator("#account-details").locator("xpath=ancestor::section")).toContainText("£");
-});
-
 test("changing a limit's unit clears its number", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/new-form");
-  await page.getByRole("switch", { name: "Daily loss rule" }).click();
+  await open(page, "/lab/settings/accounts/ftmo-100k/edit");
   await page.locator("#daily-mode").click();
   await page.getByRole("option", { name: "Amount ($)" }).click();
   await expect(page.locator("#daily-value")).toHaveValue("");
