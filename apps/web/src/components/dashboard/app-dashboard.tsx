@@ -1,15 +1,14 @@
 "use client";
 
-import { FileUp } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BowGlyph } from "@/components/glyphs/glyphs";
 import { AppShell } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
+import { InfoTip } from "@/components/info-tip";
 import { EmptyState } from "@/components/states";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { mixedReason } from "@/lib/accounts/selection";
 import type { Currency } from "@/lib/accounts/model";
 
@@ -24,20 +23,24 @@ function NoData() {
   );
 }
 
-function Soon() {
-  return (
-    <>
-      <span aria-hidden className="type-micro ml-1 font-normal">
-        Soon
-      </span>
-      <span className="sr-only">(coming soon)</span>
-    </>
-  );
-}
-
-/** The next step under the KPI row: one plain action (Q20, Q92: no slogan on an empty state). */
-export function DashboardNextStep({ activeAccounts, totalAccounts, accountsPath }: { activeAccounts: number; totalAccounts: number; accountsPath: string }) {
-  if (totalAccounts === 0) {
+/**
+ * The next step under the KPI row: one plain message (Q20, Q92: no slogan on an empty state).
+ * While Getting started shows, it carries the setup steps, so this only says the dashboard waits
+ * for trades; adding and importing trades come with Phase 4, so no button is shown for them.
+ */
+export function DashboardNextStep({
+  activeAccounts,
+  totalAccounts,
+  accountsPath,
+  guided = false,
+}: {
+  activeAccounts: number;
+  totalAccounts: number;
+  accountsPath: string;
+  /** Getting started is on the page and leads. */
+  guided?: boolean;
+}) {
+  if (totalAccounts === 0 && !guided) {
     return (
       <EmptyState
         title="Add your first account"
@@ -50,7 +53,7 @@ export function DashboardNextStep({ activeAccounts, totalAccounts, accountsPath 
       />
     );
   }
-  if (activeAccounts === 0) {
+  if (totalAccounts > 0 && activeAccounts === 0) {
     return (
       <EmptyState
         title="No active accounts"
@@ -63,32 +66,22 @@ export function DashboardNextStep({ activeAccounts, totalAccounts, accountsPath 
       />
     );
   }
-  // The approved Gate D empty Dashboard, with Import shown but not yet available.
-  return (
-    <EmptyState
-      title="No trades yet"
-      description="Import your cTrader history, or use Add trade in the sidebar. The dashboard fills in from your first trade."
-      action={
-        <Button disabled>
-          <FileUp aria-hidden strokeWidth={1.5} />
-          Import trades
-          <Soon />
-        </Button>
-      }
-    />
-  );
+  return <EmptyState title="No trades yet" description="The dashboard fills in from your first trade." />;
 }
 
 /**
- * The signed-in Dashboard before any trade: the empty Dashboard approved at Gate D
- * (`/lab/empty/dashboard`) with the challenge cards added under the KPI row. Controls that need
- * trades (Filters, date range, Start my day, Import) are shown in place but disabled until then.
+ * The signed-in Dashboard before any trade, grown from the Gate D empty Dashboard
+ * (`/lab/empty/dashboard`, kept as the lab's history): Getting started and the Today card on top
+ * (3R-iv) and the challenge cards under the KPI row. The live version is `/lab/app-shell/*`. What needs trades (Filters, date range, Import, Add trade) isn't shown
+ * until it works: no "Soon" (ux-review U1).
  */
 export function AppDashboard({
   now,
   account,
   viewMode,
   notice,
+  gettingStarted,
+  today,
   cards,
   nextStep,
 }: {
@@ -98,6 +91,10 @@ export function AppDashboard({
   viewMode: ReactNode;
   /** A line under the header, such as the mixed-currency note. */
   notice?: ReactNode;
+  /** The setup steps, while any is left and the card isn't dismissed. */
+  gettingStarted?: ReactNode;
+  /** The Today card, when there is something real to show. */
+  today?: ReactNode;
   /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
   nextStep: ReactNode;
@@ -105,25 +102,9 @@ export function AppDashboard({
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader
-          breadcrumb="Tracking"
-          title="Dashboard"
-          soon
-          dateRange="This month"
-          account={account}
-          viewMode={viewMode}
-          actions={notice}
-        />
-        <div className="card-surface flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <p className="type-body flex items-center gap-2">
-            <BowGlyph size={20} className="text-bronze" />
-            Start my day: not available yet. Your plan will be due by 07:00.
-          </p>
-          <Button variant="secondary" disabled>
-            Start my day
-            <Soon />
-          </Button>
-        </div>
+        <PageHeader title="Dashboard" soon dateRange="This month" account={account} viewMode={viewMode} actions={notice} />
+        {gettingStarted}
+        {today}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {KPIS.map((k) => (
             <section key={k} aria-label={k} className="card-surface flex flex-col gap-2 p-5">
@@ -135,7 +116,7 @@ export function AppDashboard({
           ))}
         </div>
         {cards}
-        <section aria-label="Getting started" className="card-surface">
+        <section aria-label="Next step" className="card-surface">
           {nextStep}
         </section>
       </div>
@@ -145,7 +126,12 @@ export function AppDashboard({
 
 /** Q93: why the money view is off when the selected accounts use different currencies. */
 export function MixedNotice({ currencies }: { currencies: readonly Currency[] }) {
-  return <p className="type-label text-muted-foreground">Money view is off: {mixedReason(currencies)}. Money is shown per account and never added together; R and pips still work.</p>;
+  return (
+    <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+      Money view is off: {mixedReason(currencies)}.
+      <InfoTip label="Why is the money view off?" text="Money is shown per account and never added together across currencies. R and pips still work." />
+    </p>
+  );
 }
 
 /** The challenge cards' grid. */

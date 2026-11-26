@@ -95,17 +95,16 @@ test("an archived account can only be renamed or restored", async ({ page }) => 
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
 });
 
-test("the signed-in shell marks unbuilt screens as Soon and archiving asks first", async ({ page }) => {
+test("the signed-in shell shows only built screens, with no Soon, and archiving asks first", async ({ page }) => {
   await open(page, "/lab/app-shell");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
   await expect(nav.getByRole("link", { name: "Trading accounts" })).toHaveAttribute("href", "/settings/accounts");
-  await expect(nav.getByRole("link", { name: /Trades.*Soon/ })).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByRole("button", { name: "Add trade (coming soon)" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Notifications (coming soon)" })).toBeDisabled();
-  // The approved Gate D empty Dashboard: Filters, date range and Start my day shown, disabled until trades exist.
-  await expect(page.getByRole("button", { name: /Filters.*coming soon/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Start my day.*coming soon/ })).toBeDisabled();
+  // 3R-iv (ux-review U1): unbuilt screens and controls are hidden until they work.
+  await expect(nav.getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("main")).not.toContainText("Soon");
+  await expect(nav).not.toContainText("Soon");
+  await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);
   for (const kpi of ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
 
   await open(page, "/lab/app-shell/accounts");

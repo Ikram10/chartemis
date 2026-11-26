@@ -41,6 +41,7 @@ export function ChallengeCard({
   href,
   riskHref,
   riskNotSet = false,
+  hideToday = false,
 }: {
   name: string;
   subtitle: string;
@@ -58,6 +59,8 @@ export function ChallengeCard({
   riskHref?: Route;
   /** No trading settings saved yet (C3): Risk per trade was never set, not turned off. */
   riskNotSet?: boolean;
+  /** On the Dashboard the Today card shows what each account can still lose today, so it isn't repeated here (3R-iv). */
+  hideToday?: boolean;
 }) {
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
@@ -97,7 +100,7 @@ export function ChallengeCard({
       )}
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Only where your Risk per trade is known (on or off), so the line can say what R is, or why there is none (D3). */}
-        {showToday && today ? (
+        {hideToday ? null : showToday && today ? (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
             <dd className="flex flex-col gap-1">
@@ -142,7 +145,7 @@ export function ChallengeCard({
             <dd className="type-body text-muted-foreground">Needs live equity, which comes with imported trades.</dd>
           </div>
         ) : null}
-        <div className={cn("flex flex-col gap-1.5 sm:col-span-2", (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>
+        <div className={cn("flex flex-col gap-1.5 sm:col-span-2", !hideToday && (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>
           <dt className="type-label text-muted-foreground">Balance now</dt>
           <dd className="type-body flex flex-wrap items-baseline gap-x-2 font-medium tabular-nums">
             {money(view.balance)}

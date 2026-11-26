@@ -694,7 +694,7 @@
   - mythos dialled back slightly (plain wording, not ritual language);
   - habit loops reward rule adherence and journaling (disciplined no-trade days count), never trading more or P&L chasing;
   - desktop first (ultrawide). **Mobile is deferred to a later phase** (Ikram, 25 Nov: "perfect the desktop platform first").
-- **Recommended in the review, not yet decided** (Ikram decides in 3R-iv): Prepare → Grade → Close in place of the five ritual stages; the label "Today".
+- **Recommended in the review** *(decided 26 Nov in 3R-iv: both accepted)*: Prepare → Grade → Close in place of the five ritual stages; the label "Today".
 - **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup (since 3R-i-c: the London/NY FX setup, offered to everyone); archiving a linked Mistakes tag warns.
 - **Phase 4 waits** for Phase 3R:
   - 3R-i: rebuild Models (replace migrations 0012–0014);
@@ -872,8 +872,24 @@
   - the Risk setting for the risk-cap Mistakes tag comes with Phase 4.
 - **Not yet:** approving the 3R-iii lab on the PR #39 preview, and merging #36–#39.
 
+## Decided on 26 Nov (3R-iv)
+- **Label:** the daily screen is **Today**.
+- **Daily flow:** three moments, **Prepare → Grade → Close**, replacing the five ritual stages.
+- **Onboarding:** a **Getting started** card on the Dashboard (market & time zone → account → risk → model; the first-trade step is hidden until Phase 4).
+- **Unbuilt parts:** hidden until real, with no "Soon" in the live app. Calendar events, yesterday's discipline and the grading count wait for their data.
+- **Kept as built (Ikram, 26 Nov, PR #40):**
+  - dismissing Getting started is remembered per browser (a cookie, no migration), so it shows again in another browser until the steps are done;
+  - the risk step is done once Risk per trade is set;
+  - on a no-trade day, Grade counts as done once the day is closed, and Close doesn't wait for grading.
+- Earlier entries in this file use the old names (Start My Day, five stages, Finish my day, Soon) as history.
+
+## Done on 26 Nov (3R-iv so far, branch `phase-3r-iv-shell`, stacked on #39)
+- The live shell shows only built screens; the "Tracking" breadcrumb is gone.
+- The Dashboard has Getting started (five steps, the London/NY FX setup first) and the Today card (buffers in money and R, risk, next session, news rules and warnings, your rules). The buffer shows once.
+- The lab Today page has three moments. No migration and no database writes (the dismiss is a cookie). Details in phase-3r.md under "Done in 3R-iv so far".
+
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built). 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built), then 3R-iv (PR #40, stacked on #39; its three choices kept as built 26 Nov). Still to do: Ikram approves Today and onboarding on the PR #40 preview, then it merges after #39.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 

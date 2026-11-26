@@ -69,28 +69,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/start-my-day/plan",
-    title: "Start My Day, Plan & Trade",
-    description: "19 Nov: ritual stages with bow and moon, the memo template, screenshots, the week's events with news rules applied.",
+    title: "Today, Prepare",
+    description: "19 Nov: Prepare → Grade → Close with the bow and moon (1 of 3), the memo template, screenshots, the week's events with news rules applied.",
   },
   {
     path: "/lab/start-my-day/plan?templates=open" as Route,
-    title: "Start My Day, template picker",
+    title: "Today, template picker",
     description: "The template list with a preview; the Pre-Market Bias Memo is the default.",
   },
   {
     path: "/lab/start-my-day/plan?import=pending" as Route,
-    title: "Start My Day, import pending",
+    title: "Today, import pending",
     description: "The Import banner for a last trading day not yet imported (a sample state: 18 Nov is imported in the fixtures).",
   },
   {
     path: "/lab/start-my-day/news-rules",
-    title: "Start My Day, every news-rule state",
+    title: "Today, every news-rule state",
     description: "A sample week (lab only): CPI before London and in London, Retail Sales window, FOMC after the close, FOMC minutes, an ECB and a Canadian warning, no restriction.",
   },
   {
     path: "/lab/start-my-day/review",
-    title: "Start My Day, Review your day",
-    description: "Today's result, win rate and session; the day's trade; 1–10 mood, sleep and confidence; Finish my day.",
+    title: "Today, Close",
+    description: "Today's result, win rate and session; the day's trade; 1–10 mood, sleep and confidence; Close day.",
   },
   {
     path: "/lab/reports/performance",
@@ -327,12 +327,17 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell" as Route,
     title: "Signed-in app, day one",
-    description: "The real Dashboard with no account yet; screens not built yet are marked Soon.",
+    description: "The real Dashboard with nothing set up: Getting started at 0 of 5 leads, the London/NY FX setup first; only built screens are in the sidebar.",
   },
   {
     path: "/lab/app-shell/with-account" as Route,
     title: "Signed-in app, first account",
-    description: "The real Dashboard once an account exists and before any trade.",
+    description: "Getting started at 1 of 5, and the Today card with what the account can still lose today (money only: no Risk per trade yet).",
+  },
+  {
+    path: "/lab/app-shell/today" as Route,
+    title: "Signed-in app, set up",
+    description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows buffers in money and R, risk per trade, the next session and your rules.",
   },
   {
     path: "/lab/app-shell/all-archived" as Route,
@@ -416,8 +421,8 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/empty/start-my-day" as Route,
-    title: "Empty, Start My Day",
-    description: "0 of 5 stages, no trades to review.",
+    title: "Empty, Today",
+    description: "0 of 3 done, no trades to grade.",
   },
   {
     path: "/lab/empty/loading" as Route,

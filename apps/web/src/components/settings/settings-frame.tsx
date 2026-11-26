@@ -106,8 +106,11 @@ function SettingsMenu({ active, collapsed, variant }: { active: SettingsId; coll
         <ArrowLeft aria-hidden strokeWidth={1.5} className="size-[18px]" />
         <span className={cn(collapsed && "sr-only")}>Back to app</span>
       </Link>
-      {GROUPS.map((group, i) => (
-        <div key={i} className="flex w-full flex-col gap-1">
+      {/* The app lists only the pages that exist (3R-iv, ux-review U1); the lab shows every one. */}
+      {GROUPS.map((group) => (variant === "app" ? group.filter((item) => item.appHref) : group))
+        .filter((group) => group.length > 0)
+        .map((group, i) => (
+        <div key={group[0]!.id} className="flex w-full flex-col gap-1">
           {i > 0 ? <hr className="my-2 border-border" /> : null}
           <ul className="flex flex-col gap-1">
             {group.map((item) => (

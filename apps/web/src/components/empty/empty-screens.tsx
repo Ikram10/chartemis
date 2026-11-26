@@ -1,7 +1,7 @@
 "use client";
 
 import type { RuleOutcome } from "@chartemis/core";
-import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, FileText, FileUp, Plus } from "lucide-react";
+import { ChevronDown, Circle, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, FileText, FileUp, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -57,7 +57,7 @@ function Shell({ active, title, collapsed, children }: { active: NavId | null; t
   return (
     <AppShell active={active} now={EMPTY_NOW} collapsed={collapsed}>
       <div className="flex flex-col gap-6">
-        {title ? <PageHeader breadcrumb="Tracking" title={title} filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account={NEW_ACCOUNT.name} /> : null}
+        {title ? <PageHeader title={title} filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account={NEW_ACCOUNT.name} /> : null}
         {children}
       </div>
     </AppShell>
@@ -74,10 +74,10 @@ function EmptyDashboard() {
       <div className="card-surface flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <p className="type-body flex items-center gap-2">
           <BowGlyph size={20} className="text-bronze" />
-          Start my day: not started. Your plan is due by 07:00.
+          Today: not started. Your plan is due by 07:00.
         </p>
         <Link href="/lab/start-my-day/plan" className={buttonVariants({ variant: "secondary" })}>
-          Start my day
+          Open Today
         </Link>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -173,7 +173,6 @@ function EmptyModels() {
   return (
     <Shell active="strategies" title="">
       <div className="flex flex-col gap-1">
-        <p className="type-label text-muted-foreground">Tracking</p>
         <h1 className="type-page-title">Models</h1>
       </div>
       <LabModelsProvider empty>
@@ -259,7 +258,7 @@ function EmptyProgress() {
             );
           })}
           <Link href="/lab/start-my-day/plan" className={cn(buttonVariants(), "self-start")}>
-            Start my day
+            Open Today
           </Link>
         </section>
         <section aria-labelledby="empty-heat" className="card-surface flex flex-col gap-3 self-start p-5">
@@ -275,22 +274,22 @@ function EmptyProgress() {
   );
 }
 
-/* --------------------------------------------------------------- Start My Day --------------------------------------------------------------- */
+/* --------------------------------------------------------------- Today ---------------------------------------------------------------------- */
 
 function EmptyStartMyDay() {
   return (
     <Shell active={null} title="" collapsed>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="type-page-title">Start my day</h1>
+          <h1 className="type-page-title">Today</h1>
           <span className="type-body text-muted-foreground">Mon, 23 Nov 2026</span>
         </div>
-        <nav aria-label="Start my day" className="inline-flex h-9 items-center gap-0.5 rounded-md bg-raised p-0.5">
+        <nav aria-label="Today" className="inline-flex h-9 items-center gap-0.5 rounded-md bg-raised p-0.5">
           <Link href={"/lab/empty/start-my-day" as Route} aria-current="page" className={cn("segment-active inline-flex h-8 items-center rounded-sm px-4 text-sm", focusRing)}>
-            Plan &amp; Trade
+            Prepare
           </Link>
           <Link href={"/lab/start-my-day/review" as Route} className={cn("inline-flex h-8 items-center rounded-sm px-4 text-sm text-muted-foreground hover:text-foreground", focusRing)}>
-            Review your day
+            Close
           </Link>
         </nav>
         <Link href={IMPORT_HREF} className={buttonVariants({ variant: "outline" })}>
@@ -301,9 +300,18 @@ function EmptyStartMyDay() {
       <div className="card-surface flex flex-wrap items-center gap-4 px-5 py-3">
         <BowGlyph size={28} className="text-bronze" />
         <MoonPhaseGlyph phase="new" size={40} />
-        <p className="type-body">
-          0 of 5 stages <span className="text-muted-foreground">· Your plan is due by 07:00</span>
-        </p>
+        <p className="type-label text-muted-foreground tabular-nums">0 of 3 done</p>
+        {/* The same steps as a day under way; nothing to grade or close yet, so no links into sample data. */}
+        <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">
+          {(["Prepare", "Grade", "Close"] as const).map((label, i) => (
+            <li key={label} aria-current={i === 0 ? "step" : undefined} className="type-label flex items-center gap-1.5 text-muted-foreground">
+              {i === 0 ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
+              <span className={cn(i === 0 && "text-foreground")}>{label}</span>
+              <span className="sr-only">{i === 0 ? ", now" : ", to do"}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="type-label text-muted-foreground">Your plan is due by 07:00</p>
       </div>
       <section aria-labelledby="empty-plan" className="card-surface flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

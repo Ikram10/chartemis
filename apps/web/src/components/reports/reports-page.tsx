@@ -17,7 +17,6 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true }:
     <AppShell active="reports" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
         <PageHeader
-          breadcrumb="Tracking"
           title="Reports"
           slogan="Trust the data. Execute the edge."
           filterCategories={FILTER_CATEGORIES}

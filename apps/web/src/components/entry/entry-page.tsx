@@ -18,7 +18,6 @@ export function EntryPage({ view, form }: { view: "add" | "upload" | "preview" |
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <p className="type-label text-muted-foreground">Tracking</p>
             <h1 className="type-page-title">{title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">

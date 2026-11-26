@@ -52,7 +52,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | 3R-ii-a | `phase-3r-ii-core`, `phase-3r-ii-lab`, `phase-3r-ii-live` (three stacked PRs) | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens (Checkpoint A approved 26 Nov) |
 | 3R-ii-b | `phase-3r-ii-b-core`, `phase-3r-ii-b-lab`, `phase-3r-ii-b-live` (three stacked PRs, D4) | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017 in ii-b-3). | Flow and preview (Checkpoint A after ii-b-2) |
 | 3R-iii | `phase-3r-iii-grading-lab` | Lab only: grading queue and panel on fixtures, keyboard flow (1–9, A, M, E, Enter), live score and verdict, a snapshot preview. | Grading panel |
-| 3R-iv | `phase-3r-iv-shell` | Hide "Soon" items, move explanations into tooltips, onboarding skeleton (market → account → risk → model → first trade), Getting started card, Today card. Ikram decides "Today" and Prepare → Grade → Close here. | Today and onboarding |
+| 3R-iv | `phase-3r-iv-shell` | Hide "Soon" items, move explanations into tooltips, onboarding skeleton (market → account → risk → model; the first-trade step is hidden until Phase 4), Getting started card, Today card. *Decided 26 Nov: "Today" and Prepare → Grade → Close.* | Today and onboarding |
 
 Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start after i-a (better after ii-a's core). 3R-iv comes last.
 
@@ -256,6 +256,53 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - `promotionDraft` (D2): Phase 1 → Phase 2 keeps the challenge and its rules; Phase 2 → Funded becomes funded and **keeps only the loss limits** (D1 applied to D2); any other name gets " · Next", then " · Next 2"; names stay within 80 characters; "Phase 1.5" and "Phase 12" are left alone.
   - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
   - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
+
+### Done in 3R-iv so far (26 Nov, branch `phase-3r-iv-shell`, stacked on #39; no migration)
+- **Decided (Ikram, 26 Nov):**
+  - the label is **Today**;
+  - the day has three moments, **Prepare → Grade → Close**;
+  - onboarding is a **Getting started** card on the Dashboard;
+  - what has no data yet is **hidden until real**, with no "Soon" anywhere in the live app (the lab still lists every screen, unbuilt ones marked Soon, as its index of what is coming).
+- **Shell (live app):**
+  - the sidebar lists only built screens (Dashboard, Models, Trading accounts), with no Add trade or Help;
+  - the Settings menu lists only built pages;
+  - the Dashboard has no Filters, Date range or Start my day banner before trades;
+  - the No trades state has no Import button.
+- **Titles:** the "Tracking" breadcrumb is gone everywhere (`PageHeader.breadcrumb` is optional).
+- **Tooltips:** a shared `InfoTip` (`components/info-tip.tsx`), also used by `DashboardCard`.
+  - The mixed-currency note and the Models list's small-sample line moved behind (i).
+  - The live pages' other lines were already one short sentence. The long explanations ux-review U3 named are on lab-only screens (Progress, the fixture Models pages), which Phases 4–5 rebuild.
+- **Getting started:**
+  - `lib/onboarding/steps.ts` (`setupSteps`: time zone & sessions, instruments, first account, risk per trade, first model; `offerSetup`; the first-trade step is hidden until Phase 4);
+  - `lib/onboarding/data.ts` (`loadSetupProgress`: reads only, a head-count of active models, no first-use write);
+  - `lib/onboarding/actions.ts` (`dismissGettingStarted`: an httpOnly cookie holding the user's id; nothing in the database);
+  - `components/dashboard/getting-started.tsx`. One primary action is on the next step; the card goes once every step is done or it is dismissed.
+- **Today card:** `lib/today/today.ts` (`todayView`, `rulesInForce`) and `components/dashboard/today-card.tsx`. It shows the date in your zone, the next session that allows entries, what each account can still lose today in money and R (from `challengeView`, never added across currencies), risk per trade and the discretionary cap, and your rules in force. With nothing set it isn't shown.
+- **Lab Today:**
+  - `/lab/start-my-day/*` is titled Today;
+  - its tabs are Prepare, Grade (→ `/lab/grade`) and Close;
+  - the moon fills by thirds (`todayStages`, derived from the fixture ritual, so `fixtures.md` is unchanged);
+  - Finish my day became **Close day**.
+- **Lab:** `/lab/app-shell` (0 of 5), `/with-account` (1 of 5; Today in money only), and the new `/today` (set up: Today in money and R, rules, next session), each with the challenge cards as the app shows them.
+- **Tests:** `steps.test.ts`, `today.test.ts`, the three-moment tests in `start-my-day-data.test.ts`, `e2e/lab-app-setup.spec.ts` (axe in both themes; no Soon; dismiss; privacy hides money), and the updated Today and shell specs.
+- **Reviews (ui and ux, server, rules, docs-sync), fixed:**
+  - Getting started has five steps, each linking to the page that completes it (time zone & sessions, instruments, account, risk per trade, model). While the London/NY FX setup can still fill a step, "Use the London/NY FX setup" is the one gold action. Dismiss has Undo, and a failed dismiss says so.
+  - "Can still lose today" shows once on the Dashboard: in the Today card, as its lead figure. The challenge cards there drop that row (`hideToday`). The lab pages now include the challenge cards, so the captures match what ships.
+  - The Today card:
+    - counts news **rules** apart from **warnings** (risk_management §4: a warning blocks nothing);
+    - shows "Needs live equity" for an account whose limit needs equity (Q94);
+    - leaves out archived accounts;
+    - words R as the challenge card does ("≈ 4.9R at 1% risk");
+    - doesn't repeat the Risk per trade step;
+    - draws no placeholder on day one.
+  - The live app has no notifications bell.
+  - Today's page: Prepare and Close are the tabs, and Grade is a link in the day bar. Close day is secondary, with "1 trade not graded · Grade first" shown on the page, while a trade is left. The lab Dashboard banner's button opens the current step ("Grade 1 trade").
+  - The setup progress read never takes down the Dashboard (on failure the card isn't shown). `challengeViews` is cached per request.
+- **Kept as built (Ikram, 26 Nov):**
+  1. The risk step is done once Risk per trade is set (buffers in R need it); the daily stop and drawdown rules are optional.
+  2. On a no-trade day, Grade counts as done once the day is closed; Close doesn't wait for grading (Grade then stays open).
+  3. Dismissing Getting started is remembered per browser (a cookie).
+- **Not done (minor):** the KPI row and the No trades card still take space before the first trade (Gate D layout); the `/lab/empty/dashboard` Gate D screen is kept as history.
 
 ### Done in 3R-iii (26 Nov, branch `phase-3r-iii-grading-lab`, lab only; the grading checkpoint)
 - **The grading queue and panel** (`/lab/grade`, ux-review §4.3, G1–G5, L1), on fixtures with nothing saved:

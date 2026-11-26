@@ -33,9 +33,7 @@ export function NextModelsFrame({
                 <Link href={basePath as Route} className="type-label text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                   Models
                 </Link>
-              ) : (
-                <p className="type-label text-muted-foreground">Tracking</p>
-              )}
+              ) : null}
               <h1 className="type-page-title">{title}</h1>
             </div>
             {actions}

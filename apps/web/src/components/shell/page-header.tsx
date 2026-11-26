@@ -9,12 +9,13 @@ import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { chipLabel, useFilters } from "@/lib/filters";
 
 export interface PageHeaderProps {
-  readonly breadcrumb: string;
+  /** A small line over the title. Pages no longer use one (3R-iv, ux-review U2: no "Tracking"). */
+  readonly breadcrumb?: string;
   readonly title: string;
   /** A slogan in its one home (master-plan §3), e.g. the Dashboard's. */
   readonly slogan?: string;
   readonly filterCategories?: readonly FilterCategory[];
-  /** Filters and Date range shown but disabled: nothing to filter before the first trade. */
+  /** No Filters or Date range: nothing to filter before the first trade. */
   readonly soon?: boolean;
   /** Opens the Filters panel on load (the lab's `?filters=open`). */
   readonly filtersOpen?: boolean;
@@ -22,7 +23,7 @@ export interface PageHeaderProps {
   readonly account: ReactNode;
   /** Replaces the default unit switch, e.g. one that knows the selection's currency. */
   readonly viewMode?: ReactNode;
-  /** Under the controls on the right, e.g. the Start my day button. */
+  /** Under the controls on the right, e.g. the mixed-currency note. */
   readonly actions?: ReactNode;
 }
 
@@ -40,24 +41,13 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">{breadcrumb}</p>
+          {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
           <h1 className="type-page-title">{title}</h1>
           {slogan ? <p className="type-label text-muted-foreground">{slogan}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {soon ? (
-            <>
-              <Button variant="secondary" disabled>
-                <SlidersHorizontal aria-hidden strokeWidth={1.5} />
-                Filters
-                <SoonMark />
-              </Button>
-              <Button variant="secondary" disabled>
-                <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange}
-                <SoonMark />
-              </Button>
-            </>
-          ) : (
+          {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
+          {soon ? null : (
             <>
           <span className="inline-flex h-8 items-center rounded-md bg-secondary">
             <Popover open={open} onOpenChange={setOpen}>
@@ -107,17 +97,5 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
       ) : null}
       {actions}
     </div>
-  );
-}
-
-/** "Soon" on a control that waits for trades; screen readers hear "(coming soon)". */
-function SoonMark() {
-  return (
-    <>
-      <span aria-hidden className="type-micro ml-1 font-normal">
-        Soon
-      </span>
-      <span className="sr-only">(coming soon)</span>
-    </>
   );
 }

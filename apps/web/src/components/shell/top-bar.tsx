@@ -38,9 +38,12 @@ export function TopBar({ now, variant = "lab", collapsed, onToggleSidebar }: { n
       <div className="ml-auto flex items-center gap-1">
         {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
         <ShellSessionIndicator now={now} />
-        <Button variant="ghost" size="icon" disabled={variant === "app"} aria-label={variant === "app" ? "Notifications (coming soon)" : "Notifications, none unread"}>
-          <Bell aria-hidden strokeWidth={1.5} />
-        </Button>
+        {/* Notifications aren't built: the app shows no bell until they work (3R-iv, no "Soon"). */}
+        {variant === "app" ? null : (
+          <Button variant="ghost" size="icon" aria-label="Notifications, none unread">
+            <Bell aria-hidden strokeWidth={1.5} />
+          </Button>
+        )}
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Account menu" />}>

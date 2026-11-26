@@ -15,7 +15,6 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
     <AppShell active="trades" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
         <PageHeader
-          breadcrumb="Tracking"
           title="Trades"
           filterCategories={FILTER_CATEGORIES}
           dateRange="Nov 2026"

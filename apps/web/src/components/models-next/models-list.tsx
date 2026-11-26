@@ -9,6 +9,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { InfoTip } from "@/components/info-tip";
 import { isSmallSample } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { EmptyState } from "@/components/states";
@@ -281,8 +282,10 @@ export function NextModelsList() {
           </Button>
         ) : null}
       </div>
-      <p className="type-label text-muted-foreground">
-        {plural(rows.length, "model")} · Figures under 10 trades are greyed{local ? " · Lab preview: nothing is saved." : ""}
+      <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+        {plural(rows.length, "model")}
+        {local ? " · Lab preview: nothing is saved." : ""}
+        <InfoTip label="About these figures" text="Figures under 10 trades are greyed: a small sample can mislead." />
       </p>
 
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>

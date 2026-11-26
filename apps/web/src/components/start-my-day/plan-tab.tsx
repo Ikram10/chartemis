@@ -230,7 +230,7 @@ export function PlanTab({
               Notes
             </h2>
             <p className="type-label text-muted-foreground">
-              {memo.name} (default){planned?.at ? ` · Planning marked done ${planned.at}` : ""}
+              {memo.name} (default){planned?.at ? ` · Plan done ${planned.at}` : ""}
             </p>
             <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPicker(true)}>
               Choose template
