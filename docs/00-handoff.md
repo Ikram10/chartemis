@@ -822,10 +822,12 @@
   - C5 the Accounts card lists your saved risk rules, with no doc sources and no Minimum reward line;
   - C6 the session moon is a slot fed by your sessions; none saved, no moon;
   - C7 0016 lists the news catalogue, with a test against core.
+- **3R-ii-a-3 approved by Ikram (26 Nov)** after his staging test on the PR #34 preview.
+- **Merged into `main` in order, with merge commits** (Ikram's go-ahead): #31 (`25bd087`), #32 (`894b58f`), #33 (`c276638`), then #34. The handoff conflicts after #31 were resolved by keeping both sections. 0016 is on staging only.
 - **Before prod (Q4):** the London/NY FX setup now writes USD/CAD's pip size 0.0001 into real users' instruments. It is market convention, not in risk_management §1. Confirm it, or add the line to the doc.
 
 ## Next actions, in order
-1. **3R-ii-a-3:** ~~staging (0016, the four checks, `pnpm db:types`, security advisor)~~ (done 26 Nov) → the PR (when Ikram asks) → Ikram's staging test → Ikram answers Q4 → prod on his go-ahead. Merge order for the open PRs: #31, #32, #33, then this one.
+1. **3R-ii-a-3:** prod, on Ikram's go-ahead, once Q4 is answered: apply 0016, run `settings_rls.sql`, `models_rls.sql`, `accounts_rls.sql` and the allowlist checks there and the security advisor, then link the CLI back to staging.
 2. Then ii-b; 3R-iii; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
