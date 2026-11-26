@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ShellVariant } from "./app-shell";
@@ -41,7 +41,10 @@ const MAIN: readonly NavItem[] = [
   { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
   { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
 ];
-/** Real screens built so far. Everything else shows in the sidebar as "Soon". */
+/**
+ * Real screens built so far. The app's sidebar lists only these (3R-iv, ux-review U1: unbuilt items
+ * are hidden until they work); the lab still shows every screen.
+ */
 const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", strategies: "/models", accounts: "/settings/accounts" };
 
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
@@ -81,6 +84,8 @@ function NavLink({ item, active, collapsed, variant }: { item: NavItem; active: 
 }
 
 export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId | null; collapsed: boolean; variant?: ShellVariant }) {
+  const shown = (items: readonly NavItem[]) => (variant === "app" ? items.filter((i) => APP_HREFS[i.id]) : items);
+  const secondary = shown(SECONDARY);
   return (
     <nav
       aria-label="Main"
@@ -89,24 +94,8 @@ export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId 
         collapsed ? "w-[60px] items-center px-2" : "w-60",
       )}
     >
-      {variant === "app" ? (
-        collapsed ? (
-          <Tooltip>
-            <TooltipTrigger render={<span tabIndex={0} role="button" aria-disabled="true" aria-label="Add trade (coming soon)" className="mb-3 inline-flex size-8 cursor-default items-center justify-center rounded-md border border-border bg-raised text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
-              <Plus aria-hidden strokeWidth={2} className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent side="right">Add trade (coming soon)</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Button size="lg" disabled className="mb-3 w-full justify-center">
-            <Plus aria-hidden strokeWidth={2} /> Add trade{" "}
-            <span aria-hidden className="type-micro ml-1 font-normal">
-              Soon
-            </span>
-            <span className="sr-only">(coming soon)</span>
-          </Button>
-        )
-      ) : collapsed ? (
+      {/* The app adds trades from Phase 4: until then there is no Add trade button at all. */}
+      {variant === "app" ? null : collapsed ? (
         <Tooltip>
           <TooltipTrigger render={<Link href="/lab/add-trade" className={cn(buttonVariants({ size: "icon" }), "mb-3")} aria-label="Add trade" />}>
             <Plus aria-hidden strokeWidth={2} />
@@ -119,23 +108,29 @@ export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId 
         </Link>
       )}
       <ul className="flex flex-col gap-1">
-        {MAIN.map((item) => (
+        {shown(MAIN).map((item) => (
           <li key={item.id}>
             <NavLink item={item} active={item.id === active} collapsed={collapsed} variant={variant} />
           </li>
         ))}
       </ul>
-      <hr className="my-2 w-full self-stretch border-border" />
-      <ul className="flex flex-col gap-1">
-        {SECONDARY.map((item) => (
-          <li key={item.id}>
-            <NavLink item={item} active={item.id === active} collapsed={collapsed} variant={variant} />
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto">
-        <NavLink item={{ id: "help", label: "Help", icon: CircleHelp }} active={false} collapsed={collapsed} variant={variant} />
-      </div>
+      {secondary.length ? (
+        <>
+          <hr className="my-2 w-full self-stretch border-border" />
+          <ul className="flex flex-col gap-1">
+            {secondary.map((item) => (
+              <li key={item.id}>
+                <NavLink item={item} active={item.id === active} collapsed={collapsed} variant={variant} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {variant === "app" ? null : (
+        <div className="mt-auto">
+          <NavLink item={{ id: "help", label: "Help", icon: CircleHelp }} active={false} collapsed={collapsed} variant={variant} />
+        </div>
+      )}
     </nav>
   );
 }

@@ -1,6 +1,6 @@
 import { groupReleases, newsRestriction, RUBRIC_STARS, type CalendarItem, type NewsRestriction } from "@chartemis/core";
 import type { MoonPhase } from "@/components/glyphs/glyphs";
-import { FIXTURE_RITUAL } from "./fixtures";
+import { FIXTURE_RITUAL, FIXTURE_TRADES } from "./fixtures";
 import { tradingDays } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
 
@@ -10,11 +10,53 @@ import { LAB_SETTINGS } from "./trading-settings";
  * Pre-Market Bias Memo template, unfilled; the week's calendar shows sample events on Fri 20 Nov.
  */
 
+/** The fixture's day as recorded (five stages, kept so fixtures.md doesn't change). */
 export const RITUAL_STAGES = FIXTURE_RITUAL.stages;
 
+export type StageState = "done" | "current" | "todo";
+export interface TodayStage {
+  readonly id: "prepare" | "grade" | "close";
+  readonly label: string;
+  readonly state: StageState;
+  readonly at: string | null;
+}
+
 /**
- * The ritual moon (design-direction §6: each completed stage fills it, new → full). Full is
- * earned only when every stage is done (Finish my day); before that it waxes with the share done.
+ * Today's three moments (Ikram, 26 Nov: Prepare → Grade → Close, ux-review §4.4), from the recorded
+ * day. Each is done on its own record:
+ * - Prepare: the plan is done.
+ * - Grade: the day has trades and every one is graded; on a day with no trades there is nothing to
+ *   grade, so it counts as done once the day is closed (a disciplined no-trade day, 25 Nov).
+ * - Close: the day is finished. Closing doesn't wait for grading; Grade then stays open.
+ * The first moment not done is "current".
+ */
+export function todayStages(
+  ritual: readonly { readonly id: string; readonly state: StageState; readonly at: string | null }[],
+  { trades, ungraded }: { readonly trades: number; readonly ungraded: number },
+): readonly TodayStage[] {
+  const at = (id: string) => ritual.find((s) => s.id === id);
+  const prepared = at("planning")?.state === "done";
+  const closed = at("recap")?.state === "done";
+  const graded = ungraded === 0 && (trades > 0 || closed);
+  const states: Record<TodayStage["id"], boolean> = { prepare: prepared, grade: graded, close: closed };
+  const order = ["prepare", "grade", "close"] as const;
+  const firstOpen = order.find((id) => !states[id]);
+  return order.map((id) => ({
+    id,
+    label: { prepare: "Prepare", grade: "Grade", close: "Close" }[id],
+    state: states[id] ? "done" : id === firstOpen ? "current" : "todo",
+    at: id === "prepare" ? (at("planning")?.at ?? null) : id === "close" ? (at("recap")?.at ?? null) : null,
+  }));
+}
+
+/** 19 Nov: plan done at 07:12, its trade not yet graded (counted from the fixtures), the day not closed. */
+const TODAYS_TRADES = FIXTURE_TRADES.filter((t) => t.day === "19 Nov");
+export const TODAY_UNGRADED = TODAYS_TRADES.filter((t) => t.stars === null).length;
+export const TODAY_STAGES = todayStages(RITUAL_STAGES, { trades: TODAYS_TRADES.length, ungraded: TODAY_UNGRADED });
+
+/**
+ * The day's moon (design-direction §6: each completed stage fills it, new → full). Full is
+ * earned only when every stage is done (Close day); before that it waxes with the share done.
  */
 export function ritualMoonPhase(done: number, total: number): MoonPhase {
   if (done >= total) return "full";

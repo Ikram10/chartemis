@@ -10,7 +10,7 @@ export function ProgressPage({ edit = false }: { edit?: boolean }) {
   return (
     <AppShell active="progress" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
-        <PageHeader breadcrumb="Tracking" title="Progress Tracker" filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account="FTMO 100k · Challenge" />
+        <PageHeader title="Progress Tracker" filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account="FTMO 100k · Challenge" />
         {edit ? <ProgressRulesEditor /> : <ProgressTracker />}
       </div>
     </AppShell>

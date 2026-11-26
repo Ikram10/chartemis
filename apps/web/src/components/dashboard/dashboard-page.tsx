@@ -12,7 +12,6 @@ export function DashboardPage({ collapsed, filtersOpen }: { collapsed?: boolean;
     <AppShell active="dashboard" now={LAB_NOW} collapsed={collapsed}>
       <div className="flex flex-col gap-6">
         <PageHeader
-          breadcrumb="Tracking"
           title="Dashboard"
           slogan="Trust the data. Execute the edge."
           filterCategories={FILTER_CATEGORIES}

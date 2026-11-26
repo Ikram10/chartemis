@@ -7,6 +7,11 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
 **25 Nov 2026 update** (Ikram, `docs/research/ux-review.md`):
 - TradeZella is now the layout **benchmark, not a constraint**. Keep its strengths (Strategies, trade breakdowns), and pick whatever is faster and clearer. `/lab/dashboard` is the standard every screen must match.
 - Mythos is dialled back slightly. Plain wording over ritual language ("Today", not "ritual"; "A+", not "laurel" in copy).
+- **3R-iv (Ikram, 26 Nov 2026):**
+  - the daily screen is **"Today"**, with three moments, **Prepare → Grade → Close** (§2.6);
+  - the live app shows only built screens and controls, with no "Soon" (§2.1);
+  - a **Getting started** card and a **Today** card sit on the Dashboard (§2.2);
+  - parts with no data yet are hidden until real.
 - **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); slogans in the page header and the loader are Inter.
 - Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
 
@@ -34,9 +39,9 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.1 App shell (seen)
 - **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
-- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies (Chartemis: **Models**, Ikram 21 Nov 2026), Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Start my day sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026).
-- **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Start My Day, expanded elsewhere.
-- **Page header:** small breadcrumb ("Tracking") over the page title; on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
+- **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies (Chartemis: **Models**, Ikram 21 Nov 2026), Trading accounts, then a divider, then Progress Tracker (and V2: Trade Replay, Backtesting, Agents) and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Today sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026). **The live app's sidebar shows only built screens** (today: Dashboard, Models, Trading accounts), with no Add trade until adding trades works; each item appears when its screen is built (3R-iv). The lab shows every screen.
+- **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page and Today, expanded elsewhere.
+- **Page header:** the page title, with no breadcrumb (3R-iv, ux-review U2; TradeZella's "Tracking" line is dropped); on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
 - Filters apply to every page and show as removable chips.
 
 ### 2.2 Dashboard (seen)
@@ -48,7 +53,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 - Row 5: Trade time performance and Trade duration performance (scatter plots).
 - Calendar and cumulative P&L default to the **current month**, with month and year jump.
 - **Fixed layout in Phase 5**; widget templates are V2.
-- Chartemis additions, styled to match: **Discipline score** (5-star radar, Roman numerals I–V) beside the Health score; the Start My Day status as a slim banner under the header; Health score formula follows the Zella Score pattern (documented in `feature-parity.md`).
+- Chartemis additions, styled to match: **Discipline score** (5-star radar, Roman numerals I–V) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what each account can still lose today in money and R, risk per trade, the next session, your rules) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner; Health score formula follows the Zella Score pattern (documented in `feature-parity.md`).
 - **Filters panel (partly seen):** category list on the left (General, Tags, Day & Time, Strategy, Insights), options on the right. General is seen: Instrument, Intraday/Multiday, Open/Closed, Reviewed/Unreviewed, Side, Symbol, Status, Trade rating, Exit price, Entry price, R-multiple, Position size, Volume. Chartemis adds Model, Rule break, Automatic fail, Mood. *Not yet seen:* the Tags, Day & Time, Strategy and Insights categories. Fallback: Tags = one multi-select per tag category; Day & Time = weekday, session, execution window, date; Strategy = strategy and version.
 
 ### 2.3 Trades (seen)
@@ -77,7 +82,13 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 - **Import:** timezone (Europe/London) and file currency selectors (Chartemis default: the account's currency, USD for the FTMO account), then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
 - Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the $80 comes from the import).
 
-### 2.6 Start My Day / Today ritual (seen)
+### 2.6 Today (was Start My Day; seen)
+**3R-iv (Ikram, 26 Nov 2026):**
+- The screen is called **Today**, and the day has three moments: **Prepare** (the plan, and the Today card's buffers and rules), **Grade** (the grading queue, 3R-iii) and **Close** (mood, sleep, confidence, the day note and Close day).
+- The moon fills a third per moment.
+- The text below describes the Gate D build (two tabs, five stages), kept as history: Plan & Trade is now **Prepare**, Review your day is **Close**, Finish my day is **Close day**, and Grade (the queue) sits between them.
+- The real Today page comes with Phase 4. Before then the live Dashboard shows the **Today card**: what each account can still lose today in money and R, your risk per trade, the next session and your rules in force. Calendar events, yesterday's discipline and the grading count appear once their data exists.
+
 Full-page screen with a slim icon rail and no sidebar. Two tabs:
 - **Plan & Trade:** date, a **Start trading** button that starts a session timer, an Import banner for the last trading day, Notes with **Choose template**, Screenshots drop zone (PNG/JPG, 10MB), and the week's **Event calendar** with impact tags.
 - **Review your day:** Your trades (count), Today's P&L, Win rate, Session length, mood picker, Session review notes, **Finish my day**.
@@ -154,7 +165,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
 | Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
-| Session timer and Stop trading next to the date | In the Start My Day ritual bar, with the bow and moon stages (Ikram, 23 Nov 2026) | The session's state and controls stay together |
+| Session timer and Stop trading next to the date | In the Today bar, with the bow and the moon that fills per moment (Ikram, 23 Nov 2026; Today since 26 Nov) | The session's state and controls stay together |
 
 ## 5. Visual system
 
@@ -190,7 +201,7 @@ Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: c
 | --- | --- |
 | Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px |
 | Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
-| Start My Day | Bow glyph; each completed stage fills a moon phase (new → full) |
+| Today | Bow glyph; the moon fills a third per moment, Prepare → Grade → Close (new → full; 3R-iv) |
 | Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
 | Discipline score | Pentagon radar with Roman numerals I–V; review star lists use the same numerals, as the rubric does (Q28) |
@@ -222,4 +233,4 @@ Everything else uses no ornament. Labels stay plain.
 - [ ] Reduced motion respected; keyboard reachable; focus visible
 
 ## 9. Still to capture (does not block the build)
-Dashboard Filters (Tags, Day & Time, Strategy, Insights) · Start My Day template picker · Reports ▾ list and the News, Premium/Discount, Session tag tabs · the First Import report body.
+Dashboard Filters (Tags, Day & Time, Strategy, Insights) · Today template picker · Reports ▾ list and the News, Premium/Discount, Session tag tabs · the First Import report body.

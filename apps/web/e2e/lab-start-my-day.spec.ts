@@ -35,10 +35,10 @@ for (const theme of THEMES) {
   }
 }
 
-test("Plan tab: the memo template, Planning done 07:12, and the Core PCE news window on Fri 20", async ({ page }) => {
+test("Prepare: the memo template, Prepare done 07:12, and the Core PCE news window on Fri 20", async ({ page }) => {
   await open(page, "/lab/start-my-day/plan");
   await expect(visible(page, "[aria-label='Plan note']")).toContainText("PRE-MARKET BIAS MEMO — [Day, Date]");
-  await expect(visible(page, "[aria-label='Ritual stages']")).toContainText("Planning07:12");
+  await expect(visible(page, "[aria-label=\"Today's steps\"]")).toContainText("Prepare07:12");
   const calendar = visible(page, "section[aria-labelledby=event-calendar]");
   await expect(calendar).toContainText("Core PCE Price Index MoM");
   await expect(calendar).toContainText("No new entries 13:15–13:45");
@@ -80,13 +80,16 @@ test("Review tab: mood takes 1–10 and flags 11", async ({ page }) => {
   await expect(page.getByText("Enter a whole number from 1 to 10.")).toBeVisible();
 });
 
-test("the two tabs are links that work with the keyboard", async ({ page }) => {
+test("Prepare and Close are tabs that work with the keyboard; Grade in the day bar opens the grading queue", async ({ page }) => {
   await open(page, "/lab/start-my-day/plan");
-  const review = page.getByRole("link", { name: "Review your day" });
-  await review.focus();
+  const nav = page.getByRole("navigation", { name: "Today" });
+  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(visible(page, "[aria-label=\"Today's steps\"]").getByRole("link", { name: "Grade", exact: true })).toHaveAttribute("href", "/lab/grade");
+  const close = nav.getByRole("link", { name: "Close", exact: true });
+  await close.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/start-my-day\/review$/);
-  await expect(page.getByRole("link", { name: "Review your day" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Today" }).getByRole("link", { name: "Close", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("Plan tab: the Import banner shows only while the last trading day is not imported", async ({ page }) => {
@@ -96,10 +99,15 @@ test("Plan tab: the Import banner shows only while the last trading day is not i
   await expect(page.getByText("Trades from Wed 18 Nov are not imported yet.").filter({ visible: true })).toBeVisible();
 });
 
-test("Review tab: Finish my day is the header's primary action; the moon shows 1 of 5 stages", async ({ page }) => {
+test("Close: Close day is the header's primary action; the moon shows 1 of 3 done (Prepare → Grade → Close)", async ({ page }) => {
   await open(page, "/lab/start-my-day/review");
-  await expect(page.getByRole("button", { name: "Finish my day" })).toBeVisible();
-  await expect(page.getByText("1 of 5 stages")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close day" })).toBeVisible();
+  // The ungraded trade is said on the page, with a way to grade it.
+  await expect(page.getByText("1 trade not graded")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grade first" })).toHaveAttribute("href", "/lab/grade");
+  await expect(page.getByText("1 of 3 done")).toBeVisible();
+  await expect(visible(page, "[aria-label=\"Today's steps\"]")).toContainText("Grade, now");
 });
 
 test("Review tab: the emotion picker offers Ikram's twelve emotions", async ({ page }) => {

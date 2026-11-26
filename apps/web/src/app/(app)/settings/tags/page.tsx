@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Tags · Settings" };
 
 export default function TagsPage() {
   return (
-    <SettingsFrame active="tags" title="Tags" description="One tag library for every model. Edit in place; changes save as you go." variant="app" wide>
+    <SettingsFrame active="tags" title="Tags" description="One tag library for every model. Changes save as you go." variant="app" wide>
       <Suspense fallback={<TagLibrarySkeleton />}>
         <Library />
       </Suspense>

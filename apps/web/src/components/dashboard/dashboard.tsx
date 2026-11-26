@@ -2,6 +2,7 @@
 
 import { RUBRIC_STARS } from "@chartemis/core";
 import { Check, Circle } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useMemo } from "react";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
@@ -29,8 +30,14 @@ import {
   timeIn,
 } from "@/lab/dashboard-data";
 import { PROGRESS_RULES, today as todayProgress } from "@/lab/progress-data";
-import { amountOf, FIXTURE_RITUAL, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
-import { ritualMoonPhase } from "@/lab/start-my-day-data";
+import { amountOf, FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
+import { ritualMoonPhase, TODAY_STAGES, TODAY_UNGRADED, type TodayStage } from "@/lab/start-my-day-data";
+
+const CURRENT_STEP_HREF: Readonly<Record<TodayStage["id"], Route>> = {
+  prepare: "/lab/start-my-day/plan",
+  grade: "/lab/grade",
+  close: "/lab/start-my-day/review",
+};
 import { FIXTURE_TODAY, HEALTH_PLACEHOLDER } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, valueIn, MONEY_HIDDEN } from "@/lib/view-mode";
@@ -40,29 +47,22 @@ import { KpiRow } from "./kpi-row";
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 /** design-direction §6: each completed stage fills the moon a step further (new → full). */
 
-/** Start My Day status under the header (design-direction §2.2, §6): bow glyph and one moon per stage. */
+/** Today's status under the header (design-direction §2.2, §6): the bow and the moon, Prepare → Grade → Close. */
 export function RitualBanner() {
-  const done = FIXTURE_RITUAL.stages.filter((s) => s.state === "done");
-  const current = FIXTURE_RITUAL.stages.find((s) => s.state === "current");
+  const done = TODAY_STAGES.filter((s) => s.state === "done");
+  const current = TODAY_STAGES.find((s) => s.state === "current");
   return (
     <div className="card-surface flex flex-wrap items-center justify-between gap-4 px-5 py-3">
       <div className="flex flex-wrap items-center gap-4">
         <BowGlyph size={22} aria-hidden className="text-bronze" />
         <MoonPhaseGlyph
-          phase={ritualMoonPhase(done.length, FIXTURE_RITUAL.stages.length)}
+          phase={ritualMoonPhase(done.length, TODAY_STAGES.length)}
           size={22}
-          title={`${done.length} of ${FIXTURE_RITUAL.stages.length} stages done`}
+          title={`${done.length} of ${TODAY_STAGES.length} done`}
         />
-        <p className="type-body">
-          <span className="font-medium">Start My Day</span>
-          <span className="text-muted-foreground">
-            {" · "}
-            {done.map((s) => `${s.label} done ${s.at}`).join(" · ")}
-            {current ? ` · ${current.label} now` : ""}
-          </span>
-        </p>
-        <ol className="flex items-center gap-3" aria-label="Ritual stages">
-          {FIXTURE_RITUAL.stages.map((stage) => (
+        <p className="type-body font-medium">Today</p>
+        <ol className="flex items-center gap-3" aria-label="Today's steps">
+          {TODAY_STAGES.map((stage) => (
             <li key={stage.id} className="type-label flex items-center gap-1.5 text-muted-foreground">
               {stage.state === "done" ? (
                 <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" />
@@ -72,6 +72,7 @@ export function RitualBanner() {
                 <Circle aria-hidden strokeWidth={1.5} className="size-3" />
               )}
               <span className={cn(stage.state !== "todo" && "text-foreground")}>{stage.label}</span>
+              {stage.state === "done" && stage.at ? <span className="tabular-nums">{stage.at}</span> : null}
               <span className="sr-only">
                 {stage.state === "done" ? "done" : stage.state === "current" ? "in progress" : "to do"}
               </span>
@@ -79,8 +80,9 @@ export function RitualBanner() {
           ))}
         </ol>
       </div>
-      <Link href="/lab/start-my-day/plan" className={buttonVariants({ variant: "secondary" })}>
-        Continue my day
+      {/* The button opens the step the day is on. */}
+      <Link href={CURRENT_STEP_HREF[current?.id ?? "prepare"]} className={buttonVariants({ variant: "secondary" })}>
+        {current?.id === "grade" ? `Grade ${TODAY_UNGRADED === 1 ? "1 trade" : `${TODAY_UNGRADED} trades`}` : current?.id === "close" ? "Close the day" : "Open Today"}
       </Link>
     </div>
   );

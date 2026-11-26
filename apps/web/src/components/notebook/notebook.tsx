@@ -348,7 +348,7 @@ function SessionReview({ date, link }: { date: string; link?: ReactNode }) {
         </h3>
         {link}
       </div>
-      <p className="type-label text-muted-foreground">Written on Start My Day when the day is finished. The fixtures hold no review text for this day.</p>
+      <p className="type-label text-muted-foreground">Written on Today when the day is closed. The fixtures hold no review text for this day.</p>
       <div className="flex flex-col">
         <Missing label="Session review" />
         <Missing label="Mood (1–10)" />
@@ -584,7 +584,6 @@ export function NotebookHeader() {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <p className="type-label text-muted-foreground">Tracking</p>
         <h1 className="type-page-title">Notebook</h1>
       </div>
       <div className="flex flex-wrap items-center gap-2">

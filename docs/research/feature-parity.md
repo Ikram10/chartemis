@@ -41,7 +41,7 @@ Behaviours to copy exactly: rule outcome scope; missed and sample trades kept ou
 ### 2. Daily rhythm
 | Feature | What it does | Tag | Phase |
 | --- | --- | --- | --- |
-| Start My Day (merged with the Today ritual) | Planning (memo, rules, event calendar) → Trading → Import → Review; Finish My Day locks the day | Core | 4 |
+| Today (was Start My Day; 3R-iv, 26 Nov) | Prepare (memo, Today card, event calendar) → Grade (the queue) → Close; Close day locks the day | Core | 4 |
 | Progress Tracker rules | Predefined + manual rules, grouped Prepare / Trade / Reflect | Core | 4 |
 | Scoring and streaks | Points per day, follow rate, current/best streak, perfect days, heat map | Core | 4 |
 | Lifestyle rules | Non-trading habits | Later | V2 |

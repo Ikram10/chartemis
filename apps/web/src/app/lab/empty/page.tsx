@@ -9,7 +9,7 @@ const SCREENS = [
   ["reports", "Reports", "Reports fill in after your first trades."],
   ["models", "Models", "The three models ready, with no trades."],
   ["progress", "Progress Tracker", "Today's rules open or not applicable at 06:45; no streak yet."],
-  ["start-my-day", "Start My Day", "0 of 5 stages; no trades to review."],
+  ["start-my-day", "Today", "0 of 3 done; no trades to grade."],
   ["loading", "Loading", "The arrow-in-flight loader and Dashboard skeletons."],
 ] as const;
 
