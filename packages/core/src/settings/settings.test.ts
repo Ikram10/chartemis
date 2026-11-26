@@ -189,6 +189,14 @@ describe("settingsProblems", () => {
     ]);
   });
 
+  it("Q114: anchoring is only for zones whose normal season is January", () => {
+    expect(settingsProblems({ ...T, timeZone: "Australia/Sydney" })).toEqual([
+      "Australia/Sydney keeps summer time in January, so sessions can't be anchored here. Turn the anchor off and write the times in your own zone.",
+    ]);
+    expect(settingsProblems({ ...TOKYO, timeZone: "Australia/Sydney" })).toEqual([]);
+    expect(settingsProblems({ ...T, timeZone: "Asia/Tokyo" })).toEqual([]);
+  });
+
   it("refuses overlapping windows, a discretion cap above the max, and a late rule that blocks a finished session", () => {
     const windows: TradingSettings = {
       ...T,

@@ -29,6 +29,14 @@ export function normalGapMinutes(clock: ClockSettings, year: number): number {
 }
 
 /**
+ * Whether a zone keeps summer time in January (a southern-hemisphere zone): its offset is higher in
+ * January than in July. Anchoring needs mid-January to be the normal season for both zones (Q114).
+ */
+export function hasJanuarySummerTime(zone: string, year = 2026): boolean {
+  return offsetMinutes(new Date(Date.UTC(year, 0, 15, 12)), zone) > offsetMinutes(new Date(Date.UTC(year, 6, 15, 12)), zone);
+}
+
+/**
  * The instant's position on the settings' clock, minutes from midnight. With an anchor, in a week
  * when the two zones' gap is not the normal one this differs from the display zone's own clock.
  */

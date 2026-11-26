@@ -5,6 +5,7 @@
 
 import { isValidTimeZone } from "../accounts/limits";
 import { LINE_BREAK } from "../models/types";
+import { hasJanuarySummerTime } from "../time/sessions";
 import { newsCatalogueEntry } from "./news-catalogue";
 import type { Instrument, TradingSettings } from "./types";
 
@@ -49,6 +50,11 @@ export function settingsProblems(s: TradingSettings): string[] {
   if (!isValidTimeZone(s.timeZone)) problems.push(`"${s.timeZone}" is not a time zone.`);
   if (s.anchorZone !== null && !isValidTimeZone(s.anchorZone)) problems.push(`"${s.anchorZone}" is not a time zone.`);
   if (s.anchorZone !== null && s.anchorZone === s.timeZone) problems.push("Anchor to a different time zone, or turn the anchor off.");
+  // Q114 (Ikram, 26 Nov): anchoring only where mid-January is both zones' normal season.
+  else if (s.anchorZone !== null && isValidTimeZone(s.timeZone) && isValidTimeZone(s.anchorZone)) {
+    const south = [s.timeZone, s.anchorZone].filter((z) => hasJanuarySummerTime(z));
+    if (south.length) problems.push(`${south.join(" and ")} keeps summer time in January, so sessions can't be anchored here. Turn the anchor off and write the times in your own zone.`);
+  }
 
   if (s.sessions.length > SETTINGS_LIMITS.sessions) problems.push(`At most ${SETTINGS_LIMITS.sessions} sessions.`);
   const ids = new Set<string>();

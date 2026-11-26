@@ -153,6 +153,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Decided (Ikram, 26 Nov):**
   - **News rules are picked from a built-in list.** Core's news catalogue holds each release's calendar patterns, moved unchanged from risk_management §4. A user turns releases on and chooses for each: block the session, block ± N min, or warn. They also set the cancel-limits lead time and the late-release rule. There is no pattern editing.
   - **Q113:** a discretionary trade still misses Playbook match, whether or not it names a model (Q63 stands).
+  - **Q114:** anchored sessions are for northern pairs only. `settingsProblems` refuses an anchor when either zone keeps summer time in January (a southern-hemisphere zone); those users write their times in their own zone.
 - **Plan:** three stacked PRs, like 3R-i:
   - ii-a-1, core (`phase-3r-ii-core`);
   - ii-a-2, the lab Settings → Risk, Sessions & windows, News and Instruments pages (Checkpoint A);
