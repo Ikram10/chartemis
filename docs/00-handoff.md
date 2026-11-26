@@ -842,8 +842,11 @@
 - Promote to Funded keeps only the loss limits (D1 applied to D2).
 - **To confirm at Checkpoint A:** 1R uses Risk per trade, your cap; on a discretionary trade or after the drawdown cut you risk less, so "R left" counts full-risk trades.
 
+## Done on 26 Nov (3R-ii-b-2, branch `phase-3r-ii-b-lab`, for Checkpoint A)
+- The lab Add account flow in three steps with a live preview, the account status view (Edit, Save as blueprint, Promote) and buffers in money and R on the challenge card. Details and the Checkpoint A questions are in phase-3r.md under "Done in 3R-ii-b-2".
+
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (built) → ii-b-2 lab screens for Checkpoint A → ii-b-3 live (0017, staging and prod each on Ikram's go-ahead). Then 3R-iii; 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (Checkpoint A, Ikram) → ii-b-3 live (0017, staging and prod each on Ikram's go-ahead). Then 3R-iii; 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
