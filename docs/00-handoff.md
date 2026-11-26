@@ -10,7 +10,7 @@
 ## Decided on 14 Nov
 - Phases renumbered 1–6. Phase 1 = foundation + design lab (Gate D happens in code).
 - Full TradeZella parity; layout near-identical; plain labels.
-- All 8 research decisions accepted (see the parity doc). Price-data source still to research.
+- All 8 research decisions accepted (see the parity doc). Price-data source still to research *(decided 26 Nov: none in Phase 4)*.
 
 ## Done in Claude Code (15 Nov, branch `phase-1a-foundation`)
 - Plan-mode review of the docs; Phase 1A refined and approved (`docs/phases/phase-1.md`).
@@ -73,7 +73,7 @@
 
 ## Decided on 18 Nov (1C-ii, Trade page)
 - 12 Oct trade (question 2 closed): SLQ, `slq frankfurt sweep asia`, `pro trend`, no `pd swept`; TradeZella's times were two hours ahead, UK entry 07:17:05, window `7 - 8am`. The lab shows its stop as imported (rejected, No stop flag, no R).
-- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data (Phase 4).
+- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data *(none in Phase 4, decided 26 Nov; Phase 5 or V2)*.
 
 ## Done on 18 Nov (1C-ii, branch `phase-1c-ii-trade-page`, PR #5 on top of PR #4)
 - Built: `/lab/trade/[day]` for the 12 Oct trade and every fixture trade; lab routes 19 Nov (Stats, chart placeholder), 16 Nov (Strategy; Executions + review in Notes), 12 Oct (No stop, data-quality flag, note levels that differ), 19 Nov Running P&L. Header with view mode, prev/next, Mark as reviewed; Stats (net hero, figures, stop/target, R, tags with Execution Window and Session shown as derived); Strategy (rubric v3.4, automatic fails, rule break); Executions; Attachments; Notes renders the review in the shape of the review note; Running P&L from the fill points.
@@ -117,7 +117,7 @@
 - **Choices to confirm (Ikram):**
   - The session timer and Stop trading sit in the ritual bar, not next to the date as in TradeZella. If you keep this, add it to design-direction §4.
   - The KPIs stack in a middle column, as in the reference.
-- **Not yet:** the final calendar names depend on the calendar source (Phase 4 research).
+- **Not yet:** the final calendar names depend on the calendar source (Phase 4 research) *(decided 26 Nov: the official agency schedules)*.
 
 ## Decided on 18 Nov (news rules, Q31–Q36)
 - Ikram's answers are written into risk_management §4 and master-plan §1:
@@ -696,7 +696,7 @@
   - desktop first (ultrawide). **Mobile is deferred to a later phase** (Ikram, 25 Nov: "perfect the desktop platform first").
 - **Recommended in the review** *(decided 26 Nov in 3R-iv: both accepted)*: Prepare → Grade → Close in place of the five ritual stages; the label "Today".
 - **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup (since 3R-i-c: the London/NY FX setup, offered to everyone); archiving a linked Mistakes tag warns.
-- **Phase 4 waits** for Phase 3R:
+- **Phase 4 waits** for Phase 3R *(done: 3R complete and live on 26 Nov)*:
   - 3R-i: rebuild Models (replace migrations 0012–0014);
   - 3R-ii: Accounts blueprints and per-user risk settings;
   - 3R-iii: a grading lab (queue and panel, under 30 s per trade);
@@ -903,15 +903,19 @@
 - **Dollar index:** none for now. DXY rules stay graded by hand.
 - **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
 
+## Decided on 26 Nov (Phase 4 spec, `docs/phases/phase-4.md`)
+- **Phase 4 spec approved by Ikram.** Five stacked sub-phases:
+  - 4A core extraction (entry, cTrader import, stats with nullable R);
+  - 4B trades in (0018);
+  - 4C grading live (0019);
+  - 4D Today, calendar and Progress (0020);
+  - 4E Notebook and attachments (0021, the first Storage bucket).
+- **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
+- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table.
+
 ## Next actions, in order
-1. Write the Phase 4 spec (journal core) in plan mode. Re-scope it around:
-   - the grading queue and per-trade snapshots (`riskPct`, `r`, Q120–Q121);
-   - per-user settings;
-   - Today (Prepare → Grade → Close);
-   - the official-schedule calendar;
-   - no price data;
-   - R made nullable on every aggregate (23 Nov note).
-2. Questions due in Phase 4 are in the table below (Q6, Q37–Q40, Q42, Q81, Q86–Q88, Q115–Q119).
+1. **4A (core extraction)** on `phase-4a-core`. No UI or DB. Questions due: Q6, Q115.
+2. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec.
 
 ## Open questions (ask Ikram when they matter)
 

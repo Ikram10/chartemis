@@ -28,7 +28,7 @@
 | Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. Emotions (Ikram, 18 Nov 2026): Calm, Focused, Confident, Patient · Anxious, Frustrated, Impatient, FOMO, Overconfident, Fearful, Tired, Bored. |
 | View modes | $, %, R, pips, privacy. R is the default. |
 | Dashboard | Fixed TradeZella layout in Phase 5; customisable widget templates in V2. |
-| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). |
+| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). Phase 4D adds a daily Vercel Cron job (`CRON_SECRET` and a writer key scoped to `economic_events`, both env vars). |
 
 ## 2. Workflow
 
@@ -78,7 +78,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | models | User-owned models (UI label "Models"), live-edited (3R, 25 Nov 2026). Discretionary is a trade flag, not a model (Q101) | name, slug, description, icon, colour, sort, min_r, pass_mark, template_key, archived_at, rev |
 | rule_groups / rules | A model's rule groups and one-line rules, stable ids (Q-D) | group: title, graded (section), sort, archived_at, rev · rule: text, detail, kind (check/hard/info), applies_to (always/winner/loser/breakeven), mistake_tag_id, sort, archived_at, rev |
 | tag_categories / tags (+ tag_category_models, tag_models) | One tag library shared by every model, no versions (3R) | category: label, description, kind (mistakes/setups/custom), pick_one, required, no_model, template_key, sort, archived_at, rev · tag: value, description, aliases, no_model, template_key, sort, archived_at, rev · scope rows = models it applies to (none = all); no_model = trades with no model may carry it |
-| trades | One trade | account, model_id (optional on a discretionary trade), discretionary (flag, Q101), rule snapshot on `trade_reviews`, model, pair, direction, trade_type (live/missed/sample/backtest), planned SL/TP (+ partials), risk, net P&L, R, result, session, window, reviewed, source, dedupe_key |
+| trades | One trade | account, model_id (optional on a discretionary trade), discretionary (flag, Q101), rule snapshot on `trade_reviews`, model, pair, direction, trade_type (live/missed/sample/backtest), planned SL/TP (+ partials), risk, net P&L, R, result, session, window, reviewed, source, dedupe_key, import_id, MAE/MFE (hand-entered in Phase 4), `r` nullable (no stop = no R), rev |
 | trade_legs | Fills | side, time, price, lots, commission, swap |
 | trade_tags · trade_rule_results | Tags; each rule's result on the trade (Phase 4) | trade_id, tag_id · trade_id, rule_id, result (met/missed/na), reason |
 | trade_reviews | Graded review (Phase 4) | model_id, snapshot jsonb (the rules as graded, 3R `GradeSnapshot`), score, verdict, A+ flag, improvement |
@@ -87,11 +87,12 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | progress_rules / progress_checks | Progress Tracker | stage, format, limit, enabled · date, rule, value, passed |
 | notes / note_folders / templates | Notebook | folder kind (day/recap/trade/backtest/free/custom; all but custom are system folders), rich text, template default per folder |
 | attachments | Screenshots, files | owner (trade/day/note), path |
-| imports | Import batches | source, file, counts, undo |
+| imports | Import batches | source, file, counts, created_at, undone_at (newest only can be undone) |
 | insights | Computed insights | level (trade/day), key, payload, date |
 | trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii-a, migration 0016) | one row per user: risk columns (null = off), time_zone, anchor_zone, sessions/execution_windows/news jsonb, template_key, rev, instruments_rev · symbol, label, asset_class, pip_size, pip_value_kind/amount, sort, archived_at (never deleted) |
 | account_blueprints (3R-ii-b, 0017) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
-| price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
+| economic_events (Phase 4D; **shared, no user_id**: the second exception, CLAUDE.md non-negotiable 4) | Official release calendar, filled daily by a Vercel Cron job | source, release key, title, country, at, fetched_at |
+| price_bars (Phase 5 or V2; none in Phase 4) | M1 candles | symbol, ts, o, h, l, c |
 
 Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. They come together as the London/NY FX setup, offered to everyone (3R-i-c; with the trading settings and instruments since 0016, 3R-ii-a-3).
 
@@ -103,7 +104,7 @@ Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default
 | **2 — Accounts** | Dynamic types, profiles, limits/targets, prop transactions, breakeven threshold, global account selector, challenge widget | One account of each seeded type + a custom type; switching changes every number; limit maths unit-tested |
 | **3 — Strategies** | Strategy builder (groups, outcome-scoped rules, models, rubric, automatic fails, taxonomy), versioning, the three models seeded | Edit → new version; old reviews keep their criteria. **Built and approved, then superseded by 3R (25 Nov 2026).** |
 | **3R — Models and accounts rebuild** (`docs/phases/phase-3r.md`, approved 25 Nov 2026) | 3R-0: bug fixes, docs, Inter title trial (mobile deferred: desktop first). 3R-i: unlimited user models with inline rule groups, templates, one tag library, the London/NY FX setup (replaces 0012–0014). 3R-ii: per-user risk / news / session / instrument settings; account blueprints, a three-step add flow, buffers, Promote. 3R-iii: grading queue and panel lab. 3R-iv: shell polish, onboarding, Today card | Unlimited models edited inline with Undo; one tag library; per-user settings; accounts from blueprints with buffers in $ and R; approved grading lab; fixture month figures unchanged |
-| **4 — Journal core** | Manual entry + cTrader CSV import (mapping, preview, de-dupe, undo), trade log, trade page (stats, risk/R, the grading panel from 3R-iii with per-trade snapshots, tags, emotions, notes, attachments), Day View, Today (Prepare → Grade → Close) + Progress Tracker, Notebook + templates, calendar, missed trades; price data if decision 1 = yes | Re-import adds 0 trades; totals match hand calculation on 10 trades; fixture month reproduces `docs/design/fixtures.md` |
+| **4 — Journal core** (`docs/phases/phase-4.md`, approved 26 Nov 2026: sub-phases 4A core, 4B trades in, 4C grading, 4D Today/calendar/Progress, 4E Notebook and attachments) | Manual entry + cTrader CSV import (mapping, preview, de-dupe, undo), trade log, trade page (stats, risk/R, the grading panel from 3R-iii with per-trade snapshots, tags, emotions, notes, attachments), Day View, Today (Prepare → Grade → Close) + Progress Tracker, Notebook + templates, calendar, missed trades; no price data (MAE/MFE hand-entered, running P&L from fills; prices in Phase 5 or V2); the official-schedule calendar job (Vercel Cron) filling `economic_events` | Re-import adds 0 trades; totals match hand calculation on 10 trades; fixture month reproduces `docs/design/fixtures.md` |
 | **5 — Analytics** | Dashboard (fixed layout), all Overview stats, Health + Discipline scores, reports (Day & Time, Symbols, Risk, Strategies, Tags, Wins vs Losses, Compare, Calendar, Insights), global filters, insights engine, weekly/monthly recaps, What-If, pivot grid, custom stats, export | Every figure matches hand calculation on the fixture set; each insight and auto-fail has a test |
 | **6 — Backtest ledger** | Backtest accounts and trades by model (each graded trade keeps its rule snapshot, 25 Nov 2026), separate stats, live vs backtest comparison | Backtest never mixes with live; comparison matches hand calculation |
 
@@ -112,7 +113,7 @@ Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default
 ## 6. Costs
 *While personal.* A commercial launch adds Vercel Pro, a paid Supabase plan and billing (Q112).
 
-Claude Pro (Claude Code included) · GitHub + Actions free tier · Supabase Free × 2 · Vercel Hobby · free fonts and libraries = $0 extra. Price data source: TBD in decision 1.
+Claude Pro (Claude Code included) · GitHub + Actions free tier · Supabase Free × 2 · Vercel Hobby · free fonts and libraries = $0 extra. Price data: none until Phase 5 or V2; the commercial source is chosen with Q112. The calendar job runs on Vercel Cron (Hobby: once a day), at no cost.
 
 ## 7. Risks
 | Risk | Mitigation |
