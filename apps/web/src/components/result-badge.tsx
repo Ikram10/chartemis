@@ -1,14 +1,14 @@
-import { DEFAULT_BREAKEVEN_R, isBreakeven } from "@chartemis/core";
+import { DEFAULT_BREAKEVEN_R, tradeResult, type TradeResult } from "@chartemis/core";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type TradeResult = "win" | "loss" | "breakeven";
+export type { TradeResult };
 
 /** Win, loss or breakeven from net R. Breakeven is within ±threshold R (default ±0.1R, per account). */
 export function resultOf(r: number, breakevenR: number = DEFAULT_BREAKEVEN_R): TradeResult {
-  if (isBreakeven(r, breakevenR)) return "breakeven";
-  return r > 0 ? "win" : "loss";
+  // A number always has a result; core returns null only for a trade with no R.
+  return tradeResult(r, breakevenR)!;
 }
 
 const STYLES: Record<TradeResult, { label: string; className: string; Icon: typeof Minus }> = {

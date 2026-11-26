@@ -19,7 +19,7 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
   });
 
   it("average R, average win, average loss", () => {
-    expect(r2(s.avgTrade.r)).toBe(FIXTURE_SUMMARY.avgR);
+    expect(r2(s.avgTrade!.r)).toBe(FIXTURE_SUMMARY.avgR);
     expect(r2(s.avgRealizedR!)).toBe(FIXTURE_SUMMARY.avgR);
     expect(r2(s.avgWin.r)).toBe(FIXTURE_SUMMARY.avgWinR);
     expect(r2(s.avgLoss.r)).toBe(FIXTURE_SUMMARY.avgLossR);
@@ -42,7 +42,7 @@ describe("Reports data: month figures match fixtures.md (Derived line)", () => {
     expect([0.08, -0.08, 0.004, -0.004, 0].map((v) => shownSign(v))).toEqual([1, -1, 0, 0, 0]);
     const noStop = { ...TRADE_ROWS[0]!, page: { ...TRADE_ROWS[0]!.page, rResult: { kind: "no-stop" } } } as unknown as (typeof TRADE_ROWS)[number];
     const none = reportStats([noStop]);
-    expect([none.expectancyR, none.avgRealizedR, none.expectancyTrades]).toEqual([null, null, 0]);
+    expect([none.expectancyR, none.avgRealizedR, none.expectancyTrades, none.avgTrade]).toEqual([null, null, 0, null]);
   });
 
   it("max drawdown on the realised balance: −1.15R from the 5 Nov peak to 11 Nov, as % of peak equity", () => {

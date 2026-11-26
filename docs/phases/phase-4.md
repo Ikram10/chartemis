@@ -36,6 +36,7 @@ Phase 4 makes the journal real:
 ---
 
 ### 4A — Core extraction (`phase-4a-core`; no UI, no DB)
+**Split (Ikram, 26 Nov 2026):** 4A-i moves the logic below into core (`phase-4a-core`); 4A-ii retires the old config (`phase-4a-ii-retire`, stacked). Q6 and Q115 decided the same day (handoff "Decided on 26 Nov (4A plan)").
 Move the pure logic the lab proved into `packages/core`, driven by settings and never by templates or UK constants:
 - **`trade/entry.ts`** (from `lab/trade-entry.ts`):
   - fill weighting, gross and net, planned R and required fields;
@@ -59,6 +60,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
 
 ### 4B — Trades in (`phase-4b-trades`; migration **0018**)
 - **Tables:**
+  - `instruments.pip_value_currency` (Q115; default USD, shown on Settings → Instruments);
   - `trades`: account, instrument, model (optional), discretionary, direction, `trade_type` live/missed/sample, planned stop/target, risk, gross, commission, swap, net, **`r` nullable**, result, session, window, MAE/MFE (hand-entered), `source`, `import_id`, `dedupe_key` unique per account, `rev`;
   - `trade_legs`: side, time, price, lots, commission, swap;
   - `imports`: file name, counts, created_at, undone_at.

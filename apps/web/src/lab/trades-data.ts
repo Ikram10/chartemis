@@ -1,5 +1,4 @@
-import { RUBRIC_STARS } from "@chartemis/core";
-import { resultOf } from "@/components/result-badge";
+import { parseWallTime, periodStats as corePeriodStats, RUBRIC_STARS, TZ_UK, type StatAmount, type StatTrade } from "@chartemis/core";
 import { sumAmounts, valueIn, type Amount, type ViewMode } from "@/lib/view-mode";
 import { amountOf, FIXTURE_TRADES, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY } from "./system-data";
@@ -17,7 +16,6 @@ export const inMode = (amount: Amount, mode: ViewMode) => valueIn(amount, mode, 
 const dayOfMonth = (t: FixtureTrade) => Number(t.day.split(" ")[0]);
 /** The trade's own $ → R rate (net R ÷ net $), so gross R shares net R's unrounded risk. */
 const rPerUsdOf = (t: FixtureTrade) => (t.net === 0 ? 1 / t.risk : t.r / t.net);
-const grossOf = (t: FixtureTrade): Amount => ({ r: t.gross * rPerUsdOf(t), usd: t.gross, pips: t.pips });
 
 /** One fixture trade with its Trade page data, for the rows of the tables. */
 export interface TradeRow {
@@ -53,22 +51,48 @@ export interface PeriodStats {
   readonly profitFactor: number | null;
 }
 
-export function periodStats(trades: readonly FixtureTrade[]): PeriodStats {
-  const results = trades.map((t) => resultOf(t.r));
-  const won = trades.filter((t) => resultOf(t.r) === "win").reduce((s, t) => s + t.r, 0);
-  const lost = Math.abs(trades.filter((t) => resultOf(t.r) === "loss").reduce((s, t) => s + t.r, 0));
-  const wins = results.filter((r) => r === "win").length;
+/** A core amount in the lab's units ($ is the account currency, USD). */
+export const labAmount = (a: StatAmount): Amount => ({ r: a.r, usd: a.money, pips: a.pips });
+
+const ukAt = (wall: string) => {
+  const p = parseWallTime(wall, TZ_UK);
+  if (!p.ok) throw new Error(`Fixture time "${wall}" is not a UK time`);
+  return p.at;
+};
+
+/**
+ * A fixture trade as core stats read it. Risk is the trade's own $ → R rate (net ÷ net R), so gross R
+ * shares net R's unrounded risk, as the lab always did.
+ */
+export function statTradeOf(t: FixtureTrade): StatTrade {
   return {
-    trades: trades.length,
-    wins,
-    breakevens: results.filter((r) => r === "breakeven").length,
-    losses: results.filter((r) => r === "loss").length,
-    net: sumAmounts(trades.map(amountOf)),
-    gross: sumAmounts(trades.map(grossOf)),
-    commission: trades.reduce((s, t) => s + t.commission, 0),
-    volume: trades.reduce((s, t) => s + t.lots, 0),
-    winRatePct: trades.length ? (wins / trades.length) * 100 : 0,
-    profitFactor: lost === 0 ? null : won / lost,
+    r: t.r,
+    risk: t.net === 0 ? t.risk : t.net / t.r,
+    net: t.net,
+    gross: t.gross,
+    commission: t.commission,
+    swap: 0,
+    lots: t.lots,
+    pips: t.pips,
+    direction: t.direction === "Long" ? "long" : "short",
+    openedAt: ukAt(t.openedAt),
+    closedAt: ukAt(`${t.openedAt.slice(0, 10)}T${t.closedAt}`),
+  };
+}
+
+export function periodStats(trades: readonly FixtureTrade[]): PeriodStats {
+  const s = corePeriodStats(trades.map(statTradeOf));
+  return {
+    trades: s.trades,
+    wins: s.wins,
+    breakevens: s.breakevens,
+    losses: s.losses,
+    net: labAmount(s.net),
+    gross: labAmount(s.gross),
+    commission: s.commission,
+    volume: s.volume,
+    winRatePct: s.winRatePct ?? 0,
+    profitFactor: s.profitFactor,
   };
 }
 

@@ -913,16 +913,46 @@
 - **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
 - **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table.
 
+## Decided on 26 Nov (4A plan)
+- **Q6:** the excursion check is widened. For a long, MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit), reversed for shorts. The 12 Oct trade now shows two reasons (MFE below exit and below entry). Written into design-direction §3 and feature-parity.
+- **Q115:** an instrument's pip value **names its currency**. The template's are USD, and the currency is absent = USD until 0018 stores it. A trade on an account in another currency gets no R and a flag naming the currency it needs. An imported trade keeps the file's P&L. A typed trade can't be priced without that pip value, so Add trade asks for it before Save (rules-auditor, 26 Nov). Values per currency wait until a non-USD user needs them.
+- **Nullable R** (feature-parity "Metric definitions"): a trade with no R counts in the trade count and in money. It is left out of every R figure and every result-based figure, and those figures say how many trades they used.
+- **4A is split:** 4A-i (core extraction, `phase-4a-core`), then 4A-ii (retire the old rubric, taxonomy and verdict config, `phase-4a-ii-retire`).
+
+## Done on 26 Nov (4A-i so far, branch `phase-4a-core`; no UI or DB change)
+- **Core `trade/entry.ts`** (`deriveEntry`): Add trade on the user's instrument, account currency and settings. Fills are read in the user's zone. A time in a skipped DST hour is refused. The model can be optional (Q101).
+- **Core `import/ctrader.ts`:** parse, group, de-dupe close by close, stop status, and a hold for positions with lots still open (from an open-positions list, Phase 4B). A bad row (unknown symbol, bad side or volume, a skipped server hour, closes that disagree) is listed and left out, and never sinks the file. A zero stop or target is "none".
+- **Core `stats/`:** `tradeResult`, `dayResult`, streaks, `periodStats`, `reportStats`, `expectancyR`, `maxDrawdown`, `recoveryFactor`, `realisedPath`, `dailyDrawdowns`, all with nullable R.
+- **Core time helpers:** `parseWallTime`, `toWallTime`, `dateKeyIn`, `clockIn`. `journalBy` needs its limit (no 07:00 default).
+- **Lab:** `trade-entry`, `import-data`, `trades-data` and `reports-data` are adapters over core, and every lab test passes unchanged. Three visible changes:
+  - the 12 Oct data-quality flag has a second reason (Q6);
+  - the import mapping says "your time zone" in place of "UK";
+  - an average trade over trades with no R reads "— no trades with R" (Reports, synthetic cases only).
+- **rules-auditor fixes:**
+  - any problem row blocks its whole position (`blocked`), so a part never imports as a whole trade;
+  - a duplicate close in one file is left out without blocking;
+  - a stop on some closes and none on others needs the initial stop;
+  - a server time in a repeated (fall-back) hour is a problem, `ambiguous-time`;
+  - closing more lots than were opened is a problem;
+  - times with milliseconds are read;
+  - a mistyped fill time is reported, never dropped;
+  - the average trade's R and a drawdown's R depth are null with no R, never 0R.
+- **For 4B (callers' duty):**
+  - missed and sample trades are filtered out before core stats (`StatTrade` has no trade type);
+  - the lab Overview's gross average trade in R still divides by every trade (lab only, rebuilt in Phase 5);
+  - check a real cTrader row's time format before the real import.
+
 ## Next actions, in order
-1. **4A (core extraction)** on `phase-4a-core`. No UI or DB. Questions due: Q6, Q115.
-2. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec.
+1. **4A-i:** rules-auditor and docs-sync, then the PR.
+2. **4A-ii:** rebuild the lab screens on `models/*` and delete `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `ModelId` / `Pair`, with no visual change.
+3. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
 ## Open questions (ask Ikram when they matter)
 
 | # | Question | Needed by |
 |---|---|---|
 | 4 | *(closed 26 Nov: USD/CAD keeps 0.0001 in the London/NY FX template, Ikram)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | — |
-| 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
+| 6 | *(closed 26 Nov: yes, widened, Ikram)* Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
@@ -945,7 +975,7 @@
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
 | 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
-| 115 | Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? (Buffers don't use pip values, so 3R-ii-b doesn't need it.) | Phase 4 |
+| 115 | *(closed 26 Nov: a pip value names its currency, USD in the template; a trade on an account in another currency gets no R and a flag, Ikram)* Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? (Buffers don't use pip values, so 3R-ii-b doesn't need it.) | Phase 4 |
 | 116 | The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
 | 117 | A type you add is always custom, so it can't be a prop type (no Promote; the prop blueprints can't pick it). Should Add type ask for the kind of account? | 3R-ii-b-3 staging test |
 | 118 | Promote copies the old account's base balance. If a funded stage starts again at its nominal size, should the next stage take the initial balance instead? | 3R-ii-b-3 staging test |

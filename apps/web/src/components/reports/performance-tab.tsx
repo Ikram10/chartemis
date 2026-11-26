@@ -52,7 +52,7 @@ export function PerformanceTab() {
           <TabsContent value="summary" className="pt-4">
             <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure label="Average trade">
-                <AmountText amount={s.avgTrade} />
+                {s.avgTrade ? <AmountText amount={s.avgTrade} /> : "— no trades with R"}
               </Figure>
               <Figure label="Profit factor" definition="Net R of the wins ÷ net R of the losses; breakevens left out.">
                 <PlainText>{ratio(s.profitFactor)}</PlainText>
