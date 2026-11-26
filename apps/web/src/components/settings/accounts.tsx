@@ -51,7 +51,18 @@ function LimitText({ limit, suffix = "", currency }: { limit: FirmLimitForm | un
   );
 }
 
-/** Your own rules from risk_management: shown apart from any firm's rules, for every account. */
+/** The lab (3R-ii-a): your risk rules live on Settings → Risk now; this points there. */
+export function RiskRulesLink() {
+  return (
+    <Section id="personal-rules" title="Your rules (all accounts)" description="Your own risk rules apply to every account, beside each firm's rules above.">
+      <Link href="/lab/settings/risk" className="type-body self-start text-foreground underline underline-offset-4">
+        Set them on Risk
+      </Link>
+    </Section>
+  );
+}
+
+/** Your own rules: shown apart from any firm's rules, for every account. (The real app, until Settings → Risk is live.) */
 export function PersonalRules() {
   return (
     <Section id="personal-rules" title="Your rules (all accounts)" description="From your risk management rules. They apply to every account and are not edited here.">
@@ -168,7 +179,7 @@ export function AccountsList({
         )}
       </Section>
       {children}
-      {withPersonalRules ? <PersonalRules /> : null}
+      {withPersonalRules ? <RiskRulesLink /> : null}
     </>
   );
 }

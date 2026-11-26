@@ -7,7 +7,8 @@ import { clockMinutes, executionWindowAt, isClockShifted, normalGapMinutes, sess
 import { wallTime, zonedWallTimeToUtc } from "../time/zones";
 import { deriveSession, deriveWindow } from "../trade/derive";
 import { NEWS_CATALOGUE } from "./news-catalogue";
-import { instrumentProblems, settingsProblems } from "./problems";
+import { emptyTradingSettings } from "./empty";
+import { instrumentIssues, instrumentProblems, settingsIssues, settingsProblems } from "./problems";
 import type { TradingSettings } from "./types";
 
 const hm = (h: number, m = 0) => h * 60 + m;
@@ -174,10 +175,10 @@ describe("settingsProblems", () => {
     expect(settingsProblems(bad)).toEqual([
       "Risk per trade must be above 0% and at most 100%.",
       "Discretionary risk can't be above your risk per trade.",
-      "The daily stop must be a loss: below 0% and no lower than −100%.",
+      "The daily stop must be a loss of more than 0% and at most 100%.",
       "Trades per day must be a whole number from 1 to 100.",
-      "The drawdown rule's reduced risk must be below your risk per trade.",
-      "The drawdown rule restores after more than 0% and at most 100% is recovered.",
+      "The reduced risk must be below your risk per trade.",
+      "Recover more than 0% and at most 100% of the drawdown.",
       '"Mars/Olympus" is not a time zone.',
       "C: it must end after it starts.",
       "A and B overlap.",
@@ -210,6 +211,23 @@ describe("settingsProblems", () => {
       "8 - 9am and 7:30 - 8:30 overlap.",
       "The late-release rule can't block London: it is over by the time London Lull starts.",
     ]);
+  });
+
+  it("each problem names its field, and an overlap marks both rows", () => {
+    const fields = settingsIssues({ ...T, sessions: [...T.sessions, { id: "x", label: "X", start: hm(7, 30), end: hm(8), entriesAllowed: true }] }).map((i) => i.field);
+    expect(fields).toEqual(expect.arrayContaining(["session:london", "session:x"]));
+    expect(instrumentIssues([{ id: "a", symbol: "EURUSD", label: "EUR/USD", pipSize: 0, pipValue: { kind: "fixed", amount: 10 } }])).toEqual([
+      { field: "instrument:a:pipSize", message: "EURUSD: the pip size must be above 0." },
+    ]);
+    expect(settingsIssues({ ...T, risk: { ...T.risk, drawdown: { triggerPct: 3, reducedRiskPct: 0.5, restoreFraction: 0.5 } } })).toEqual([
+      { field: "risk.drawdown.trigger", message: "The drawdown must be more than 0% and at most 100%." },
+    ]);
+  });
+
+  it("a new user's settings have every rule off and pass the checks", () => {
+    const empty = emptyTradingSettings("Asia/Tokyo");
+    expect(settingsIssues(empty)).toEqual([]);
+    expect(Object.values(empty.risk).filter((v) => v !== null && v !== "any" && v !== false)).toEqual([]);
   });
 
   it("instruments: a symbol, a name, a pip size and a pip value above 0, once each", () => {

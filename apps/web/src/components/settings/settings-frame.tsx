@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, FileClock, Landmark, NotebookPen, Plug, Scale, Tags, User, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Bell, CandlestickChart, Clock, FileClock, Landmark, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,7 +10,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";
 
-export type SettingsId = "profile" | "notifications" | "accounts" | "trading" | "rules-fees" | "notebook" | "tags" | "import-history" | "connections";
+export type SettingsId =
+  | "profile"
+  | "notifications"
+  | "accounts"
+  | "trading"
+  | "risk"
+  | "sessions"
+  | "news"
+  | "instruments"
+  | "rules-fees"
+  | "notebook"
+  | "tags"
+  | "import-history"
+  | "connections";
 
 interface Item {
   readonly id: SettingsId;
@@ -31,6 +44,15 @@ const GROUPS: readonly (readonly Item[])[] = [
   [
     { id: "accounts", label: "Accounts", icon: Wallet, labHref: "/lab/settings/accounts", appHref: "/settings/accounts" },
     { id: "trading", label: "Trading", icon: Landmark, labHref: "/lab/settings/trading", appHref: "/settings/trading" },
+  ],
+  // Your trading rules (3R-ii-a): what the app grades and checks your trades against.
+  [
+    { id: "risk", label: "Risk", icon: ShieldCheck, labHref: "/lab/settings/risk" },
+    { id: "sessions", label: "Sessions & windows", icon: Clock, labHref: "/lab/settings/sessions" },
+    { id: "news", label: "News", icon: Newspaper, labHref: "/lab/settings/news" },
+    { id: "instruments", label: "Instruments", icon: CandlestickChart, labHref: "/lab/settings/instruments" },
+  ],
+  [
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },
     { id: "notebook", label: "Notebook", icon: NotebookPen },
     { id: "tags", label: "Content", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },

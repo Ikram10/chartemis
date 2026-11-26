@@ -804,6 +804,10 @@
 ## Done on 26 Nov (3R-ii-a-1 so far, branch `phase-3r-ii-core`)
 - Every trading rule in core takes the user's settings: sessions, windows, news, risk cap, daily stop, drawdown and pip value. Ikram's values are the London/NY FX trading template (`templates/trading.ts`), copied exactly from the old constants, and `RULES` keeps only the emotions. Details are in phase-3r.md under 3R-ii-a.
 
+## Done on 26 Nov (3R-ii-a-2, branch `phase-3r-ii-lab`, for Checkpoint A)
+- **Checkpoint A (3R-ii-a-2) approved by Ikram (26 Nov)** on the PR #33 preview.
+- The lab Settings pages for your trading rules: Risk, Sessions & windows, News and Instruments. Each autosaves while its checks pass, with Undo and "Start from London/NY FX". Details are in phase-3r.md under "Done in 3R-ii-a-2". ui, ux and rules reviews are done, with their findings fixed.
+
 ## Next actions, in order
 1. ~~**3R-i-c:**
    - ~~apply 0015 to staging, run the checks, `pnpm db:types`~~ (done 25 Nov); the db-security-auditor re-check;
@@ -841,6 +845,8 @@
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
 | 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
+| 115 | Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? | 3R-ii-b / Phase 4 |
+| 116 | The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

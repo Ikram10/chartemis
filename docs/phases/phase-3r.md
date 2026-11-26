@@ -182,6 +182,36 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
     - a discretion cap above the max risk is refused, as the drawdown's reduced risk already is;
     - the late-release rule can't block a session that starts before the one that triggers it.
 
+### Done in 3R-ii-a-2 (26 Nov, branch `phase-3r-ii-lab`, lab only; Checkpoint A)
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #33 preview. Next: ii-a-3 (live, migration 0016).
+- **Settings menu:** a new group with Risk, Sessions & windows, News and Instruments.
+- **Lab routes:**
+  - `/lab/settings/risk` and `/risk/empty`: each rule is a sentence with its own switch; the drawdown rule is two sentences;
+  - `/lab/settings/sessions`, `/sessions/empty` and `/sessions/problem`: your clock (zone, and optionally another zone's clock to follow, Q114), a 24-hour timeline with the execution windows beneath it, and sessions with their windows;
+  - `/lab/settings/news`: the release list, each release with a rule (no trading the session, no entries near the release ± N min, or warn); cancelling pending limits; the late-release rule; sample releases shown in your time;
+  - `/lab/settings/instruments`: a table with symbol, name, asset class, pip size and pip value per lot; add, move and archive.
+- **Saving:**
+  - changes autosave after a short pause, but only while core's checks pass (`settingsIssues` ties each problem to its field);
+  - each page has Undo, Ctrl+Z and "Start from London/NY FX";
+  - Risk, Sessions and News save as one document, so a problem on one page is named on the others, with a link to it.
+- **Template values only:** a rule turned on starts from the template's value; with no template it can't be switched on. A new instrument starts like your first one.
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed:
+  - a problem on another page is named, with a link;
+  - a sessions change that breaks the late-release rule turns it off and says so, and Undo restores it;
+  - time fields commit as soon as they are complete, and the status says "Editing…" while a number is being typed;
+  - an overlap is marked on both rows;
+  - the drawdown inputs are marked one by one, and messages match what the user types;
+  - Add window only fills a free gap inside its session;
+  - the instruments template merges (same symbol keeps its id, yours it lacks are archived);
+  - focus moves to the new or next row;
+  - empty states have a primary "Start from London/NY FX";
+  - the timeline shows windows, overlaps and a readable list of times;
+  - instruments are a table;
+  - the lab's "Your rules" card on Accounts now points to Risk.
+- **Not yet:**
+  - Trades per day, Open risk, Limit orders only and Stop never widened are saved, but nothing checks them before Phase 4's trades;
+  - the real pages and 0016 are ii-a-3.
+
 ### Done in 3R-i-a (25 Nov)
 - Core `models/` and `templates/` as above, with tests:
   - each template rule is checked against its own audit_rubric §1 cell;
