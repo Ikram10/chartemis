@@ -1,5 +1,6 @@
 import { checkExcursion, computeR } from "@chartemis/core";
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { hardRuleFor, passMarkOf } from "@/lab/fixture-review";
 import type { ReactNode } from "react";
 import { FilterPanel } from "@/components/filter-panel";
 import { AutoFailFlag, DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
@@ -10,7 +11,7 @@ import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { SampleSized } from "@/components/sample-size";
 import { StarRating } from "@/components/star-rating";
 import { EmptyState, Loader, StatWidgetSkeleton, TableRowsSkeleton } from "@/components/states";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
@@ -131,12 +132,12 @@ export function DataDisplayDemo() {
                   <RValue value={t.r} />
                 </TableCell>
                 <TableCell>
-                  <StarRating grades={gradesFor(t)} automaticFail={t.autoFail !== null} />
+                  <StarRating grades={gradesFor(t)} passMark={passMarkOf(t.model)} automaticFail={t.autoFail !== null} />
                 </TableCell>
                 <TableCell>
                   <span className="flex gap-1.5">
                     {t.ruleBreak ? <RuleBreakBadge /> : null}
-                    {t.autoFail ? <AutoFailFlag id={t.autoFail} /> : null}
+                    {t.autoFail ? <AutoFailFlag rule={hardRuleFor(t.model, t.autoFail).text} /> : null}
                   </span>
                 </TableCell>
               </TableRow>
@@ -165,19 +166,19 @@ export function TradeSemanticsDemo() {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <Card title="Star rating" note="Five stars, each a pass or a fail against the trade's own model: 5/5, 3/5, unreviewed, then the detailed 3/5.">
         <div className="flex flex-col gap-3">
-          <StarRating grades={gradesFor(byDay("5 Nov"))} />
-          <StarRating grades={gradesFor(byDay("3 Nov"))} />
-          <StarRating grades={gradesFor(byDay("19 Nov"))} />
+          <StarRating grades={gradesFor(byDay("5 Nov"))} passMark={passMarkOf("Traditional SMC")} />
+          <StarRating grades={gradesFor(byDay("3 Nov"))} passMark={passMarkOf("SLQ")} />
+          <StarRating grades={gradesFor(byDay("19 Nov"))} passMark={passMarkOf("SLQ")} />
         </div>
-        <StarRating variant="detailed" grades={gradesFor(byDay("3 Nov"))} />
+        <StarRating variant="detailed" grades={gradesFor(byDay("3 Nov"))} passMark={passMarkOf("SLQ")} />
       </Card>
       <Card title="Review detail · 16 Nov" note="A 4/5 review that carries an automatic fail. The flags sit beside the stars and are never counted as a star." className="xl:col-span-2">
         <div className="flex flex-wrap gap-2">
           <RuleBreakBadge />
-          <AutoFailFlag id="no-dxy-confirmation" />
+          <AutoFailFlag rule={hardRuleFor("SLQ", "no dxy confirmation").text} />
           <TagChip category="mistakes" value="no dxy confirmation" />
         </div>
-        <StarRating variant="detailed" automaticFail grades={gradesFor(byDay("16 Nov"))} />
+        <StarRating variant="detailed" automaticFail grades={gradesFor(byDay("16 Nov"))} passMark={passMarkOf("SLQ")} />
       </Card>
       <Card title="R is never blank" note="The 12 Oct trade, through computeR. TradeZella stored a stop equal to the entry and showed “--”.">
         <dl className="type-body grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3">

@@ -2,23 +2,20 @@
 
 import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
-import { RuleBreakBadge } from "@/components/flags";
+import { RuleBreakBadge, HARD_RULE_MISSED } from "@/components/flags";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { slugOf } from "@/lab/trade-page-data";
-import { RUBRIC_STARS, AUTOMATIC_FAILS } from "@chartemis/core";
+import { FIXTURE_SECTIONS, hardRuleFor } from "@/lab/fixture-review";
 import type { FixtureTrade } from "@/lab/fixtures";
 import { recapById, type GroupLine } from "@/lab/reports-data";
 
-/** Why a trade is a rule break: its automatic fail, else its failed stars (audit_rubric §1). */
+/** Why a trade is a rule break: its missed hard rule (automatic fail), else its failed sections. */
 function breakReason(t: FixtureTrade): string {
-  if (t.autoFail) {
-    const fail = AUTOMATIC_FAILS.find((f) => f.id === t.autoFail);
-    return `Automatic fail: ${fail?.label ?? t.autoFail}`;
-  }
-  const stars = t.failedStars.map((n) => RUBRIC_STARS.find((s) => s.star === n)?.numeral ?? String(n));
+  if (t.autoFail) return `${HARD_RULE_MISSED}: ${hardRuleFor(t.model, t.autoFail).text}`;
+  const stars = t.failedStars.map((n) => FIXTURE_SECTIONS.find((s) => s.star === n)?.numeral ?? String(n));
   return stars.length ? `Star${stars.length > 1 ? "s" : ""} ${stars.join(", ")} failed` : "Rule break";
 }
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
@@ -181,9 +178,11 @@ export function RecapView({ id }: { id: string }) {
                       </Link>
                       <SignedRText value={t.fixture.r} />
                     </span>
-                    <span className="flex flex-wrap items-center gap-2">
+                    <span className="flex flex-col items-start gap-1">
                       <RuleBreakBadge />
-                      <span className="type-label text-muted-foreground">{breakReason(t.fixture)}</span>
+                      <span className="type-label line-clamp-2 text-muted-foreground" title={breakReason(t.fixture)}>
+                        {breakReason(t.fixture)}
+                      </span>
                     </span>
                   </li>
                 ))}

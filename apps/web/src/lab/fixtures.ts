@@ -14,8 +14,9 @@
  *   unrounded R and round only for display.
  */
 
-import { computeR, isBreakeven, validateAutoFail, type AutomaticFailId, type ModelId } from "@chartemis/core";
+import { computeR, isBreakeven } from "@chartemis/core";
 import { roundTo } from "@/lib/format";
+import { hardRuleFor, type FixtureAutoFail } from "./fixture-review";
 import { LAB_PIP_SIZE, labPipValue } from "./trading-settings";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
@@ -28,8 +29,6 @@ const RISK_PCT = 0.01;
 const MAX_RISK_USD = 1_000;
 const COMMISSION_PER_LOT = 5;
 export const STARTING_BALANCE = 100_000;
-
-const FIXTURE_MODEL_ID: Readonly<Record<FixtureModel, ModelId>> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc 2.0" };
 
 /** Each model's current version. Every fixture review was graded on it (Ikram, 21 Nov 2026: no earlier version in the lab). */
 export const MODEL_VERSION_ID: Readonly<Record<FixtureModel, string>> = { SLQ: "slq-v1", "Traditional SMC": "traditional-smc-v1", "SMC 2.0": "smc-2-0-v1" };
@@ -57,7 +56,8 @@ interface TradeInput {
   readonly stars: number | null;
   readonly failedStars?: readonly number[];
   readonly ruleBreak?: boolean;
-  readonly autoFail?: AutomaticFailId | null;
+  /** The automatic fail, by the Mistakes tag its hard rule adds (audit_rubric §1). */
+  readonly autoFail?: FixtureAutoFail | null;
 }
 
 export interface FixtureExit {
@@ -99,7 +99,7 @@ export interface FixtureTrade {
   /** Stars passed out of five; null when unreviewed. */
   readonly stars: number | null;
   readonly failedStars: readonly number[];
-  readonly autoFail: AutomaticFailId | null;
+  readonly autoFail: FixtureAutoFail | null;
   readonly ruleBreak: boolean;
   readonly reviewed: boolean;
   /** The model version the review was graded on (reviews keep their version); null when unreviewed. */
@@ -146,7 +146,8 @@ function build(inputs: readonly TradeInput[]): FixtureTrade[] {
       swap: 0,
     });
     if (result.kind !== "ok") throw new Error(`${t.day}: fixture trade has no usable stop`);
-    if (t.autoFail) validateAutoFail(FIXTURE_MODEL_ID[t.model], t.autoFail);
+    // The model must have the hard rule (dual sweep is not one of Traditional SMC's).
+    if (t.autoFail) hardRuleFor(t.model, t.autoFail);
     balance = cents(balance + result.netPnl);
 
     return {
@@ -199,7 +200,7 @@ export const FIXTURE_TRADES: readonly FixtureTrade[] = build([
   { day: "11 Nov", time: "14:22", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "2 - 3pm", entry: 1.0812, stop: 1.07995, exits: one(0, "14:58", "Breakeven stop"), stars: 4, failedStars: [5] },
   { day: "12 Nov", time: "07:51", pair: "USD/CAD", direction: "Short", model: "Traditional SMC", setup: "london sweep asia", window: "7 - 8am", entry: 1.39385, stop: 1.39485, exits: partial("09:25", 3.5, "10:20"), stars: 5 },
   { day: "13 Nov", time: "09:05", pair: "EUR/USD", direction: "Short", model: "SMC 2.0", setup: "smc 2.0 m5 liquidation", window: "9 - 10am", entry: 1.0847, stop: 1.0855, exits: one(0, "09:51", "Breakeven stop"), stars: 5 },
-  { day: "16 Nov", time: "12:36", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "12 - 1pm", entry: 1.0831, stop: 1.0821, exits: one(-1, "12:59", "Stop"), stars: 4, failedStars: [2], ruleBreak: true, autoFail: "no-dxy-confirmation" },
+  { day: "16 Nov", time: "12:36", pair: "EUR/USD", direction: "Long", model: "SLQ", setup: "slq ny sweep london", window: "12 - 1pm", entry: 1.0831, stop: 1.0821, exits: one(-1, "12:59", "Stop"), stars: 4, failedStars: [2], ruleBreak: true, autoFail: "no dxy confirmation" },
   { day: "17 Nov", time: "13:18", pair: "USD/CAD", direction: "Long", model: "Traditional SMC", setup: "ny sweep london", window: "1 - 2pm", entry: 1.3887, stop: 1.3875, exits: partial("14:40", 3, "15:21"), stars: 5 },
   { day: "18 Nov", time: "08:20", pair: "EUR/USD", direction: "Long", model: "SMC 2.0", setup: "smc 2.0 m5 liquidation", window: "8 - 9am", entry: 1.08205, stop: 1.08125, exits: one(-1, "08:36", "Stop"), stars: 5 },
   { day: "19 Nov", time: "08:42", pair: "EUR/USD", direction: "Short", model: "SLQ", setup: "slq london sweep asia", window: "8 - 9am", entry: 1.08425, stop: 1.08525, exits: one(2, "09:57", "Target"), stars: null },

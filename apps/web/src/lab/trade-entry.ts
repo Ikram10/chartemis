@@ -1,6 +1,6 @@
-import { deriveEntry, TAXONOMY, type EntryDerived, type EntryFill } from "@chartemis/core";
+import { deriveEntry, TAG_LIBRARY_TEMPLATE, type EntryDerived, type EntryFill } from "@chartemis/core";
 import type { FixtureModel, FixturePair } from "./fixtures";
-import { MODEL_ID } from "./trade-page-data";
+import { TEMPLATE_KEY_OF } from "./fixture-review";
 import { LAB_PIP_SIZE, LAB_SETTINGS, labInstrument } from "./trading-settings";
 
 /**
@@ -97,8 +97,8 @@ export function deriveForm(form: TradeForm): Derived {
     },
     { accountCurrency: LAB_ACCOUNT_CURRENCY, settings: LAB_SETTINGS },
   );
-  const modelId = form.model ? MODEL_ID[form.model] : null;
-  // Setup tags only; SLQ context tags (pro / counter trend, pd swept) are their own picks on review.
-  const setups = TAXONOMY.find((c) => c.id === "setups")!.tags.filter((t) => modelId && t.model === modelId && !t.pick).map((t) => t.value);
+  const key = form.model ? TEMPLATE_KEY_OF[form.model] : null;
+  // The library's Setups scoped to the model; SLQ's picks (pro / counter trend, pd swept) are their own categories, picked on review.
+  const setups = key ? TAG_LIBRARY_TEMPLATE.find((c) => c.id === "setups")!.tags.filter((t) => t.models.includes(key)).map((t) => t.value) : [];
   return { ...derived, setups };
 }

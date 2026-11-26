@@ -4,7 +4,6 @@
  * version each fixture review was graded on (pinned, non-negotiable 3).
  */
 
-import type { ModelId } from "@chartemis/core";
 import { MODEL_VERSION_ID, type FixtureModel } from "./fixtures";
 import { LAB_USER_ID } from "./notebook-data";
 import { dayResult, reportStats, tagReport, type ReportStats, type TagRowStats } from "./reports-data";
@@ -19,7 +18,8 @@ export interface StrategyRow {
   readonly id: ModelSlug;
   readonly userId: string;
   readonly name: FixtureModel;
-  readonly modelId: ModelId;
+  /** The fixture Model tag value ("slq", "smc", "smc 2.0"). */
+  readonly modelId: string;
   readonly status: "active" | "archived";
   readonly currentVersionId: string;
 }

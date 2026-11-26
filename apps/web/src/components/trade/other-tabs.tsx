@@ -1,7 +1,6 @@
 "use client";
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
-import { AUTOMATIC_FAILS } from "@chartemis/core";
 import Link from "next/link";
 import { Crosshair, ImageUp } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
@@ -11,13 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { slugOfModel, STRATEGY_VERSIONS } from "@/lab/models-data";
-import { MODEL_ID, type TradePageData } from "@/lab/trade-page-data";
+import { hardRules } from "@/lab/fixture-review";
+import type { TradePageData } from "@/lab/trade-page-data";
 import { useLots } from "@/lib/view-mode";
 import { formatPrice, useMoney } from "./trade-format";
 
 /**
- * Strategy tab. Chartemis replaces TradeZella's rule checklist with the model's five-star rubric
- * and the automatic-fail flags (design-direction §2.4, §4). The model is the strategy (Ikram,
+ * Strategy tab. Chartemis replaces TradeZella's rule checklist with the model's graded sections
+ * and its hard rules (automatic fails) (design-direction §2.4, §4). The model is the strategy (Ikram,
  * 21 Nov 2026), and its rules are the rubric, so no separate checklist is shown. The label names
  * the version the review was graded on (reviews keep their version).
  */
@@ -37,32 +37,36 @@ export function StrategyTab({ trade }: { trade: TradePageData }) {
           </h2>
         </div>
         {trade.grades ? (
-          <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
+          <StarRating grades={trade.grades} passMark={trade.passMark} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
         ) : (
           <div className="flex flex-col items-start gap-3">
-            <StarRating grades={null} />
-            <p className="type-body text-muted-foreground">Grade each star against the {trade.model} rubric, with a reason for every fail.</p>
+            <StarRating grades={null} passMark={trade.passMark} />
+            <p className="type-body text-muted-foreground">Grade each section against the {trade.model} model&rsquo;s rules, with a reason for every fail.</p>
             <Button variant="outline">Start review</Button>
           </div>
         )}
       </section>
 
-      <section aria-labelledby="trade-autofails" className="card-surface flex flex-col gap-3 p-5">
-        <h2 id="trade-autofails" className="type-card-title">
-          Automatic fails
-        </h2>
+      <section aria-labelledby="trade-hard-rules" className="card-surface flex flex-col gap-3 p-5">
+        <div className="flex flex-col gap-1">
+          <h2 id="trade-hard-rules" className="type-card-title">
+            Hard rules
+          </h2>
+          <p className="type-label text-muted-foreground">A missed hard rule is an automatic fail: a rule break whatever the score.</p>
+        </div>
         <ul className="flex flex-col">
-          {AUTOMATIC_FAILS.map((fail) => {
-            const hit = trade.autoFail === fail.id;
-            // Dual sweep applies to SLQ and SMC 2.0 only (audit_rubric §1, through core).
-            const applies = fail.appliesTo.includes(MODEL_ID[trade.model]);
+          {hardRules(trade.model).map((rule) => {
+            const missed = trade.autoFail !== null && trade.autoFail === rule.mistake;
             return (
-              <li key={fail.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
-                <span className={cn("type-body", !hit && "text-muted-foreground")}>{fail.label}</span>
-                {hit ? (
-                  <AutoFailFlag id={fail.id} />
+              <li key={rule.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
+                <span className={cn("type-body", !missed && "text-muted-foreground")}>{rule.text}</span>
+                {missed ? (
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="type-label font-semibold text-foreground">Missed</span>
+                    <AutoFailFlag />
+                  </span>
                 ) : (
-                  <span className="type-label text-muted-foreground">{!applies ? "Not applicable" : trade.grades ? "Clear" : "Not checked"}</span>
+                  <span className={cn("type-label shrink-0", trade.grades ? "text-laurel" : "text-muted-foreground")}>{trade.grades ? "Met" : "Not checked"}</span>
                 )}
               </li>
             );

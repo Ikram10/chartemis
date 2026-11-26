@@ -1,10 +1,19 @@
-import { isAPlusExecution } from "@chartemis/core";
+import { isAPlusScore } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { hasUnresolvedDataFlag } from "./notebook-data";
 import { TRADE_PAGES } from "./trade-page-data";
 
 const earnsLaurel = (t: (typeof TRADE_PAGES)[number]) =>
-  t.grades !== null && isAPlusExecution(t.grades.filter((g) => g.passed).length, t.autoFail !== null, hasUnresolvedDataFlag(t));
+  t.grades !== null &&
+  isAPlusScore({
+    complete: true,
+    passed: t.grades.filter((g) => g.passed).length,
+    total: t.grades.length,
+    hardMisses: t.autoFail !== null ? 1 : 0,
+    discretionary: false,
+    overRiskCap: false,
+    unresolvedDataFlag: hasUnresolvedDataFlag(t),
+  });
 
 describe("the A+ laurel on the fixture trades (Q17, Q79, Q80)", () => {
   it("is earned by the seven clean 5/5 trades, including 12 Nov with its refinement note", () => {

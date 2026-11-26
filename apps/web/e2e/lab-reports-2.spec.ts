@@ -75,7 +75,7 @@ test("Recap: Fix this first is greyed with its sample sizes; rule breaks give th
   await expect(fix).toContainText("Low sample");
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
   const breaks = page.locator("section[aria-labelledby=rule-breaks]");
-  await expect(breaks).toContainText("Automatic fail: No DXY confirmation before entry");
+  await expect(breaks).toContainText("Hard rule missed: DXY swept and closed back inside on M15, before entry.");
   await expect(breaks).toContainText("Stars II, IV failed");
 });
 

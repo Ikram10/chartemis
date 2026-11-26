@@ -1,5 +1,6 @@
-import { RUBRIC_STARS } from "@chartemis/core";
+
 import { roundTo } from "@/lib/format";
+import { FIXTURE_SECTIONS } from "@/lab/fixture-review";
 import { formatUsd, MASK, useViewMode, valueIn, unitFor, type ViewMode } from "@/lib/view-mode";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { amountsOf, type TradePageData } from "@/lab/trade-page-data";
@@ -26,7 +27,7 @@ export function netIn(t: TradePageData, mode: ViewMode): { text: string; missing
   return { text: unit.full(valueIn(amount, mode, { startingBalance: STARTING_BALANCE })) };
 }
 
-export const starName = (star: number) => RUBRIC_STARS.find((s) => s.star === star);
+export const starName = (star: number) => FIXTURE_SECTIONS.find((s) => s.star === star);
 
 /** Dollar amounts, masked in privacy mode (prices and lots stay: they are not money). */
 export function useMoney() {

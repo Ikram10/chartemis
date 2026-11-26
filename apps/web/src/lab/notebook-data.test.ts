@@ -1,9 +1,9 @@
-import { RUBRIC_STARS } from "@chartemis/core";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { resultOf } from "@/components/result-badge";
 import { MASK } from "@/lib/view-mode";
+import { FIXTURE_SECTIONS } from "./fixture-review";
 import { FIXTURE_SUMMARY, FIXTURE_TRADES } from "./fixtures";
 import { DAILY_ENTRIES, dayStrip, folderCounts, isFinished, JOURNALED_DAYS, NOTES, notesIn, reviewLevels, searchNotes, tradeOf, tradeResult, tradeStrip } from "./notebook-data";
 import { dayResult } from "./reports-data";
@@ -185,10 +185,11 @@ describe("templates come from the rubric (audit_rubric §1–§3)", () => {
     expect(RUBRIC_REVIEW_TEMPLATE_BODY).toBe(sec.slice(sec.indexOf("```\n") + 4, sec.lastIndexOf("\n```")).replace(/^\n+|\n+$/g, ""));
   });
   it("the star table's star names match §1 and §2", () => {
-    for (const s of RUBRIC_STARS) {
-      expect(doc).toContain(`⭐ ${s.star} — ${s.name}`);
-      expect(RUBRIC_REVIEW_TEMPLATE_BODY).toContain(`⭐ ${s.star} ${s.name}:`);
-      expect(REVIEW_TEMPLATE_BODY).toContain(`${s.numeral} · ${s.name} |`);
+    expect(FIXTURE_SECTIONS.map((s) => s.numeral)).toEqual(["I", "II", "III", "IV", "V"]);
+    for (const s of FIXTURE_SECTIONS) {
+      expect(doc).toContain(`⭐ ${s.star} — ${s.title}`);
+      expect(RUBRIC_REVIEW_TEMPLATE_BODY).toContain(`⭐ ${s.star} ${s.title}:`);
+      expect(REVIEW_TEMPLATE_BODY).toContain(`${s.numeral} · ${s.title} |`);
     }
   });
   it("each folder has exactly one default template", () => {

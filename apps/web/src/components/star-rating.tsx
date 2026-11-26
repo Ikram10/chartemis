@@ -1,19 +1,29 @@
-import { isAPlusExecution, RATING_SCALE, reviewVerdict, RUBRIC_STARS, type StarNumber } from "@chartemis/core";
+import { VERDICT_LABELS } from "@chartemis/core";
+import { sectionVerdict, type ShownVerdict } from "@/lib/review/section-verdict";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
+/** One graded section of a review (a "star" in Ikram's templates), as the model named it. */
 export interface StarGrade {
-  readonly star: StarNumber;
+  /** 1-based position among the model's graded sections. */
+  readonly star: number;
+  readonly title: string;
+  /** I–V when the model has exactly five graded sections, else null (design-direction, 25 Nov). */
+  readonly numeral: string | null;
   readonly passed: boolean;
   /** The review's reason for this star. Required for a fail in the rubric template. */
   readonly reason?: string;
 }
 
 export interface StarRatingProps {
-  /** Five grades, or null for a trade that has not been reviewed. */
+  /** One grade per graded section, or null for a trade that has not been reviewed. */
   readonly grades: readonly StarGrade[] | null;
+  /** The model's pass mark (share of sections, e.g. 0.8 = 4 of 5); null = no pass mark (core `meetsPassMark`). */
+  readonly passMark: number | null;
+  /** Placeholder marks drawn for an unreviewed trade (the model's graded sections). */
+  readonly sectionCount?: number;
   /** "compact" for tables (stars + count); "detailed" for the trade page (one row per star). */
   readonly variant?: "compact" | "detailed";
   /**
@@ -21,6 +31,10 @@ export interface StarRatingProps {
    * the stars, and the fail shows as its own flag (Q18, audit_rubric §1).
    */
   readonly automaticFail?: boolean;
+  /** A discretionary trade: the verdict is "Discretionary", never "Rule break" (Q101). */
+  readonly discretionary?: boolean;
+  /** The trade's risk was above the cap: a rule break, no A+ (Q120). */
+  readonly overRiskCap?: boolean;
   /** A No stop or Data quality flag is unresolved: the stars stand, the A+ laurel waits (Q80). */
   readonly dataFlag?: boolean;
   /** Hide the "Not reviewed" words (still read aloud) where a Reviewed column already says it. */
@@ -31,20 +45,22 @@ export interface StarRatingProps {
 }
 
 /**
- * The five-star rubric (audit_rubric §1): each star is a pass or a fail against the trade's
- * own model, with a reason. Passed stars are laurel and filled; failed stars are empty outlines
- * with the word "Fail" and the n/5 count, so the state never depends on colour. Crimson is kept
- * for rule breaks: one failed star is not a rule break (4/5 is "acceptable"). Automatic fails
- * are a separate flag.
+ * A review's graded sections (Ikram's templates: the five stars of audit_rubric §1), each a pass or
+ * a fail against the trade's own model, with a reason. Passed marks are laurel and filled; failed
+ * ones are empty outlines with the word "Fail" and the n/N count, so the state never depends on
+ * colour. Crimson is kept for rule breaks: a score at or above the model's pass mark is within the
+ * rules (4/5 in the templates). A missed hard rule (automatic fail) is a rule break whatever the
+ * score (Q18), and shows as its own flag. Verdict words are core's (`VERDICT_LABELS`).
  */
-function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
-  const verdict = reviewVerdict(passed, automaticFail);
+type ReviewVerdict = ShownVerdict;
+
+function Verdict({ verdict, automaticFail, aPlus }: { verdict: ReviewVerdict; automaticFail: boolean; aPlus: boolean }) {
   if (verdict === "rule-break") {
     return (
       <div className="flex flex-col items-end gap-1">
         <p className="type-label inline-flex items-center gap-1.5 text-crimson">
           <ShieldAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
-          {RATING_SCALE[verdict]}
+          {VERDICT_LABELS[verdict]}
         </p>
         {automaticFail ? (
           <p className="type-label inline-flex items-center gap-1.5 text-crimson">
@@ -55,14 +71,19 @@ function Verdict({ passed, automaticFail }: { passed: number; automaticFail: boo
       </div>
     );
   }
-  return <p className="type-label text-muted-foreground">{RATING_SCALE[verdict]}</p>;
+  return (
+    <p className="type-label text-muted-foreground">
+      {VERDICT_LABELS[verdict]}
+      {aPlus ? " · A+" : ""}
+    </p>
+  );
 }
 
-/** In tables: a crimson icon after n/5 when the verdict is a rule break; an automatic fail says so (Q18). */
-function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail: boolean }) {
-  if (reviewVerdict(passed, automaticFail) !== "rule-break") return null;
+/** In tables: a crimson icon after n/N when the verdict is a rule break; an automatic fail says so (Q18). */
+function CompactFlag({ verdict, automaticFail }: { verdict: ReviewVerdict; automaticFail: boolean }) {
+  if (verdict !== "rule-break") return null;
   const Icon = automaticFail ? OctagonX : ShieldAlert;
-  const label = automaticFail ? `${RATING_SCALE["rule-break"]}: automatic fail` : RATING_SCALE["rule-break"];
+  const label = automaticFail ? `${VERDICT_LABELS["rule-break"]}: hard rule missed` : VERDICT_LABELS["rule-break"];
   return (
     <Tooltip>
       <TooltipTrigger aria-label={label} className="rounded-sm text-crimson outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -73,13 +94,25 @@ function CompactFlag({ passed, automaticFail }: { passed: number; automaticFail:
   );
 }
 
-export function StarRating({ grades, variant = "compact", automaticFail = false, dataFlag = false, quietUnreviewed = false, celebrateId, className }: StarRatingProps) {
+export function StarRating({
+  grades,
+  passMark,
+  sectionCount = 5,
+  variant = "compact",
+  automaticFail = false,
+  discretionary = false,
+  overRiskCap = false,
+  dataFlag = false,
+  quietUnreviewed = false,
+  celebrateId,
+  className,
+}: StarRatingProps) {
   if (!grades) {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
         <span className="flex gap-0.5" aria-hidden>
-          {RUBRIC_STARS.map((s) => (
-            <Star key={s.star} strokeWidth={1.5} strokeDasharray="2 2.5" className="size-3" />
+          {Array.from({ length: sectionCount }, (_, i) => (
+            <Star key={i} strokeWidth={1.5} strokeDasharray="2 2.5" className="size-3" />
           ))}
         </span>
         <span className={quietUnreviewed ? "sr-only" : undefined}>Not reviewed</span>
@@ -87,10 +120,13 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
     );
   }
 
-  const byStar = new Map(grades.map((g) => [g.star, g]));
-  const passed = grades.filter((g) => g.passed).length;
-  const summary = `${passed}/5`;
-  const laurel = isAPlusExecution(passed, automaticFail, dataFlag) ? (
+  const sections = [...grades].sort((a, b) => a.star - b.star);
+  const passed = sections.filter((g) => g.passed).length;
+  const total = sections.length;
+  const summary = `${passed}/${total}`;
+  const { verdict, aPlus } = sectionVerdict({ passed, total, passMark, automaticFail, discretionary, overRiskCap, unresolvedDataFlag: dataFlag });
+  const name = (g: StarGrade) => (g.numeral ? `${g.numeral} · ${g.title}` : g.title);
+  const laurel = aPlus ? (
     <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} />
   ) : null;
 
@@ -98,13 +134,12 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
         <span className="flex gap-0.5">
-          {RUBRIC_STARS.map((s) => {
-            const grade = byStar.get(s.star);
-            const ok = grade?.passed ?? false;
-                        return (
-              <Tooltip key={s.star}>
+          {sections.map((grade) => {
+            const ok = grade.passed;
+            return (
+              <Tooltip key={grade.star}>
                 <TooltipTrigger
-                  aria-label={`Star ${s.numeral}, ${s.name}: ${ok ? "pass" : "fail"}`}
+                  aria-label={`${grade.numeral ? `Star ${grade.numeral}` : `Section ${grade.star}`}, ${grade.title}: ${ok ? "pass" : "fail"}`}
                   className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Star
@@ -114,8 +149,8 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
                   />
                 </TooltipTrigger>
                 <TooltipContent>
-                  {s.numeral} · {s.name}: {ok ? "Pass" : "Fail"}
-                  {grade?.reason ? ` — ${grade.reason}` : ""}
+                  {name(grade)}: {ok ? "Pass" : "Fail"}
+                  {grade.reason ? ` — ${grade.reason}` : ""}
                 </TooltipContent>
               </Tooltip>
             );
@@ -123,7 +158,7 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
         </span>
         <span className="tabular-nums">{summary}</span>
         {laurel}
-        <CompactFlag passed={passed} automaticFail={automaticFail} />
+        <CompactFlag verdict={verdict} automaticFail={automaticFail} />
       </span>
     );
   }
@@ -132,25 +167,24 @@ export function StarRating({ grades, variant = "compact", automaticFail = false,
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-baseline justify-between gap-4">
         <p className="type-card-title inline-flex items-center gap-1.5 tabular-nums">
-          {summary} stars {laurel}
+          {summary} {total === 5 ? "stars" : "sections"} {laurel}
         </p>
-        <Verdict passed={passed} automaticFail={automaticFail} />
+        <Verdict verdict={verdict} automaticFail={automaticFail} aPlus={aPlus} />
       </div>
       <ol className="flex flex-col">
-        {RUBRIC_STARS.map((s) => {
-          const grade = byStar.get(s.star);
-          const ok = grade?.passed ?? false;
-                    return (
-            <li key={s.star} className="grid grid-cols-[20px_28px_1fr_auto] items-start gap-x-2 border-t border-border py-2.5">
+        {sections.map((grade) => {
+          const ok = grade.passed;
+          return (
+            <li key={grade.star} className="grid grid-cols-[20px_28px_1fr_auto] items-start gap-x-2 border-t border-border py-2.5">
               <Star
                 aria-hidden
                 strokeWidth={1.5}
                 className={cn("mt-0.5 size-4", ok ? "fill-laurel text-laurel" : "text-muted-foreground")}
               />
-              <span className="type-label pt-0.5 text-muted-foreground">{s.numeral}</span>
+              <span className="type-label pt-0.5 text-muted-foreground">{grade.numeral ?? grade.star}</span>
               <div className="flex flex-col">
-                <span className="type-body">{s.name}</span>
-                {grade?.reason ? <span className="type-label text-muted-foreground">{grade.reason}</span> : null}
+                <span className="type-body">{grade.title}</span>
+                {grade.reason ? <span className="type-label text-muted-foreground">{grade.reason}</span> : null}
               </div>
               <span className={cn("type-label pt-0.5 font-semibold", ok ? "text-laurel" : "text-foreground")}>
                 {ok ? "Pass" : "Fail"}

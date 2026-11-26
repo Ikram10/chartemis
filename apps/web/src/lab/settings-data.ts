@@ -6,7 +6,8 @@
  * through core RULES and apply to every account.
  */
 
-import { DEFAULT_BREAKEVEN_R, TAXONOMY } from "@chartemis/core";
+import { DEFAULT_BREAKEVEN_R } from "@chartemis/core";
+import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
 import { emptyAccount, personalRules, type AccountForm, type AccountTypeOption, type FormIssue } from "@/lib/accounts/model";
 import { LAB_SETTINGS } from "./trading-settings";
 import { FIXTURE_TRADES, STARTING_BALANCE } from "./fixtures";
@@ -145,7 +146,7 @@ export interface TagRow {
 
 const DERIVED = new Set(["executionWindow", "session"]);
 
-export const TAG_ROWS: readonly TagRow[] = TAXONOMY.flatMap((c) =>
+export const TAG_ROWS: readonly TagRow[] = FIXTURE_TAG_CATEGORIES.flatMap((c) =>
   c.tags.map((t) => ({
     category: c.id,
     categoryLabel: c.label,
@@ -153,7 +154,7 @@ export const TAG_ROWS: readonly TagRow[] = TAXONOMY.flatMap((c) =>
     // The tag's own description; a category-wide note (Execution Window's DST note) is shown once, on the category.
     description: t.description ?? null,
     used: TRADE_PAGES.filter((p) => p.tags.some((x) => x.category === c.id && x.value === t.value)).length,
-    derived: DERIVED.has(c.id),
+    derived: c.derived,
   })),
 );
 
@@ -176,7 +177,7 @@ export function tagRowsOf(content: { readonly categories: readonly { id: string;
   };
 }
 
-export const TAG_CATEGORIES_ROWS: readonly CategoryRow[] = TAXONOMY.map((c) => ({ id: c.id, label: c.label, tags: c.tags.length, description: c.description ?? null, models: c.models ?? null }));
+export const TAG_CATEGORIES_ROWS: readonly CategoryRow[] = FIXTURE_TAG_CATEGORIES.map((c) => ({ id: c.id, label: c.label, tags: c.tags.length, description: c.description ?? null, models: c.models ?? null }));
 
 export function searchTags(query: string, category: string | null, rows: readonly TagRow[] = TAG_ROWS): TagRow[] {
   const q = query.trim().toLowerCase();

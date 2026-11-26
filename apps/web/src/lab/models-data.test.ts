@@ -31,7 +31,7 @@ describe("models (Ikram, 21 Nov 2026)", () => {
 
   it("no fixture review flags an automatic fail outside its model", () => {
     for (const t of FIXTURE_TRADES) if (t.autoFail) expect(STRATEGIES.find((s) => s.name === t.model)!.modelId).toBeDefined();
-    expect(FIXTURE_TRADES.filter((t) => t.autoFail === "dual-sweep" && t.model === "Traditional SMC")).toEqual([]);
+    expect(FIXTURE_TRADES.filter((t) => t.autoFail === "dual sweep violation" && t.model === "Traditional SMC")).toEqual([]);
   });
 
   it("trade pages carry the review's version id; unreviewed has none", () => {

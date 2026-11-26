@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkTradeTags, deriveWindow, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
+import { deriveWindow, TZ_UK, zonedWallTimeToUtc, checkTags, TAG_LIBRARY_TEMPLATE } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_TRADES } from "./fixtures";
-import { amountsOf, FIXTURE_TAGS, MODEL_ID, TRADE_PAGES, tradePage } from "./trade-page-data";
+import { TEMPLATE_KEY_OF } from "./fixture-review";
+import { libraryTagId } from "./fixture-tags";
+import { amountsOf, FIXTURE_TAGS, TRADE_PAGES, tradePage } from "./trade-page-data";
 import { LAB_SETTINGS } from "./trading-settings";
 
 const doc = readFileSync(fileURLToPath(new URL("../../../../docs/design/fixtures.md", import.meta.url)), "utf8");
@@ -44,9 +46,13 @@ describe("Trade page data, fixture month", () => {
     for (const t of month) expect(t.plannedR, t.day).toBeCloseTo(t.model === "SLQ" ? 2 : 5, 6);
   });
 
-  it("every trade's tags pass the taxonomy checks for its model", () => {
+  it("every trade's tags pass the tag library's checks for its model (derived and Model tags aside)", () => {
     for (const t of TRADE_PAGES) {
-      expect(checkTradeTags(MODEL_ID[t.model], t.tags.filter((g) => g.category !== "model")), t.day).toEqual([]);
+      const tagged = t.tags.filter((g) => g.category !== "model").map((g) => ({ ...g, id: libraryTagId(g.category, g.value) }));
+      // Only Execution Window and Session have no library tag: they are derived from the open time.
+      expect(tagged.filter((g) => g.id === null).map((g) => g.category).sort(), t.day).toEqual(["executionWindow", "session"]);
+      const ids = tagged.flatMap((g) => (g.id === null ? [] : [g.id]));
+      expect(checkTags(TAG_LIBRARY_TEMPLATE, TEMPLATE_KEY_OF[t.model], ids), t.day).toEqual([]);
     }
   });
 

@@ -1,13 +1,7 @@
-import { TAXONOMY } from "@chartemis/core";
 import { TriangleAlert } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/** The playbook description of a tag, from the taxonomy (audit_rubric §4, playbook §8). */
-export function tagDescription(categoryId: string, value: string): string | undefined {
-  const category = TAXONOMY.find((c) => c.id === categoryId);
-  return category?.tags.find((t) => t.value === value)?.description ?? category?.description;
-}
 
 export interface TagChipProps {
   /** Taxonomy category id, e.g. "setups", "executionWindow", "mistakes". */
@@ -15,7 +9,7 @@ export interface TagChipProps {
   readonly value: string;
   /** Text to show when it differs from the stored value (a model's name). */
   readonly label?: string;
-  /** The saved taxonomy's description (the real Models pages). Without it, the code taxonomy's is used. */
+  /** The tag's description from the caller's tag library (the lab passes the fixture template's: `FixtureTagChip`). */
   readonly description?: string;
   readonly className?: string;
 }
@@ -29,7 +23,7 @@ const base = "type-label inline-flex h-6 items-center rounded-sm bg-raised px-2 
  * gold, so it is only ever shown as a tinted chip with an icon, a form gold never takes.
  */
 export function TagChip({ category, value, label, description: saved, className }: TagChipProps) {
-  const description = saved ?? tagDescription(category, value);
+  const description = saved;
   const mistake = category === "mistakes";
   const classes = cn(base, mistake && "gap-1.5 bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] text-ochre", className);
 

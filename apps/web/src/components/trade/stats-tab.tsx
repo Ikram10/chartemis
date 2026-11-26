@@ -1,7 +1,6 @@
 "use client";
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
-import { TAXONOMY } from "@chartemis/core";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,12 +9,13 @@ import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags"
 import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { formatR, roundTo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
-import { MODEL_ID, netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
+import { appliesTo, FIXTURE_TAG_CATEGORIES } from "@/lab/fixture-tags";
+import { netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
 import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
 /** design-direction §2.4 order; Execution Window and Session are derived, so not picked by hand. */
@@ -56,8 +56,7 @@ function LevelField({ label, price, lots, flag }: { label: string; price: number
 
 /** Tag categories for the trade's model: Trend, POI and Premium/Discount are SMC only (playbook §3). */
 function TagCategories({ trade }: { trade: TradePageData }) {
-  const model = MODEL_ID[trade.model];
-  const categories = TAXONOMY.filter((c) => c.id !== "model" && (!c.models || c.models.includes(model))).sort(
+  const categories = FIXTURE_TAG_CATEGORIES.filter((c) => appliesTo(c, trade.model)).sort(
     (a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id),
   );
   return (
@@ -204,7 +203,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
           </Row>
           <Row label="Rubric">
             <span className="flex flex-wrap items-center gap-2">
-              <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} celebrateId={trade.slug} />
+              <StarRating grades={trade.grades} passMark={trade.passMark} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} celebrateId={trade.slug} />
               {trade.ruleBreak ? <RuleBreakBadge /> : null}
             </span>
           </Row>

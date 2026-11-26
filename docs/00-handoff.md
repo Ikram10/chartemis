@@ -942,10 +942,34 @@
   - the lab Overview's gross average trade in R still divides by every trade (lab only, rebuilt in Phase 5);
   - check a real cTrader row's time format before the real import.
 
+- **PR #43** opened for 4A-i (26 Nov).
+
+## Done on 26 Nov (4A-ii so far, branch `phase-4a-ii-retire`, stacked on #43; no DB change)
+- **Retired from core:** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts`, and `ModelId` / `Pair` (`config/rules.ts` keeps the emotions). A guard test checks that nothing reads them.
+- **The tag library template is literal data** (`templates/tags.ts`), identical to its old output (checked once when generated). The doc checks of the deleted tests now run on the templates (`templates/tags.test.ts`):
+  - audit_rubric §4 and playbook §8 categories, SLQ picks, scopes (Q29, Q55), the eight mistakes;
+  - each model's five graded sections and its 4-of-5 pass mark;
+  - the automatic fails as hard rules;
+  - the derived window and session labels.
+- **Core:** `isAPlusScore`, the A+ test on a score already taken (`isAPlusGrade` uses it).
+- **Lab:** the fixture screens read the templates.
+  - `lab/fixture-review.ts`: the graded sections, numerals I–V only with five sections, the pass mark, and the hard rules.
+  - `lab/fixture-tags.ts`: the display categories from the tag library and the settings template.
+  - The fixtures name an automatic fail by its Mistakes tag.
+  - `StarRating` and the Notebook list take section grades with their titles and the model's pass mark, and share one tested verdict helper (`lib/review/section-verdict.ts`: Discretionary, the risk cap, an automatic fail at any score, the pass mark, A+). Verdict words come from core `VERDICT_LABELS`.
+  - `TagChip` shows only the description its caller gives; the lab's chips pass the fixture template's (`lab/fixture-tag-chip.tsx`).
+  - The fixture screens still read the fixtures' failed stars and automatic fail (the same figures); per-trade snapshots arrive with grading in 4C.
+- **Visible changes (for Ikram):**
+  - a 4/5 or 5/5 review reads **"Within the rules"** in place of "Acceptable" / "A+ execution" (the laurel still marks A+);
+  - a missed hard rule reads **"Hard rule missed: <rule text>"** everywhere it is named (the flag's tooltip, the recap's rule-break reason, now on its own line under the chip), e.g. "Hard rule missed: DXY swept and closed back inside on M15, before entry."; the table flag reads "Rule break, review required: hard rule missed";
+  - an A+ review reads "Within the rules · A+";
+  - the laurel's title reads "A+". audit_rubric §1's "5/5 = A+ execution · 4/5 = acceptable" stays in the template doc; the app's words differ on purpose (core `VERDICT_LABELS`);
+  - the Trade page's Strategy tab card **"Automatic fails" is now "Hard rules"**: the model's own hard rules in its order, each Met / Missed (with the Automatic fail flag) / Not checked, as the grading panel says them. Traditional SMC shows two (no dual sweep row marked "Not applicable"); SLQ lists dual sweep before DXY. New capture: `/lab/trade/5-nov?tab=strategy`.
+  - still to settle: the Strategy tab's label "graded on version 1 · rubric v3.4" while the rows show the v3.6 template wording (lab pin; real grades keep their own snapshot in 4C).
+
 ## Next actions, in order
-1. **4A-i:** rules-auditor and docs-sync, then the PR.
-2. **4A-ii:** rebuild the lab screens on `models/*` and delete `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `ModelId` / `Pair`, with no visual change.
-3. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
+1. **4A-ii:** reviews done (rules-auditor, ui-reviewer, docs-sync; findings fixed); open the PR stacked on #43, then Ikram's look at the changed lab screens.
+2. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
 ## Open questions (ask Ikram when they matter)
 
