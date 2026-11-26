@@ -897,10 +897,21 @@
 - The CLI is linked back to staging.
 - **Phase 3R is complete** (3R-iv's Today and onboarding were merged on Ikram's "merge"; his look on the live Dashboard is still welcome).
 
+## Decided on 26 Nov (Phase 4 data sources; `docs/research/price-and-calendar-sources.md`)
+- **Calendar:** the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
+- **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
+- **Dollar index:** none for now. DXY rules stay graded by hand.
+- **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
+
 ## Next actions, in order
-1. Research an M1 price-data source and an economic-calendar source (Phase 4 needs both decided).
-2. Write the Phase 4 spec (journal core) in plan mode: re-scoped around the grading queue, per-trade snapshots (`riskPct`, `r`, Q120–Q121), per-user settings, Today (Prepare → Grade → Close), and making R nullable on every aggregate (23 Nov note).
-3. Questions due in Phase 4 are in the table below (Q6, Q37–Q40, Q42, Q81, Q86–Q88, Q115–Q119).
+1. Write the Phase 4 spec (journal core) in plan mode. Re-scope it around:
+   - the grading queue and per-trade snapshots (`riskPct`, `r`, Q120–Q121);
+   - per-user settings;
+   - Today (Prepare → Grade → Close);
+   - the official-schedule calendar;
+   - no price data;
+   - R made nullable on every aggregate (23 Nov note).
+2. Questions due in Phase 4 are in the table below (Q6, Q37–Q40, Q42, Q81, Q86–Q88, Q115–Q119).
 
 ## Open questions (ask Ikram when they matter)
 
