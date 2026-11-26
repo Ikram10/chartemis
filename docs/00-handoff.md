@@ -789,6 +789,13 @@
     - restoring a tag or category whose name was taken since is refused with "already taken" (the app refuses it first);
     - unique group titles are checked in core only.
 
+## 3R-i-c live (26 Nov)
+- **3R-i-c approved by Ikram** after his staging test on the PR #30 preview.
+- **Prod pre-flight** (read-only): no models, versions or drafts, and 1 user, so 0015 deleted nothing.
+- **PR #30 merged** into `main` (`0c30d6e`) with CI green, and **0015 applied to prod** right after it, on Ikram's go-ahead.
+- **On prod:** `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. The security advisor matches staging: the 9 user functions and Supabase's own `rls_auto_enable`.
+- The CLI is linked back to staging. **3R-i-c is complete.**
+
 ## Decided on 26 Nov (3R-ii-a plan)
 - **News rules are picked from a built-in list** (Ikram). Core keeps a catalogue of releases with their calendar patterns, moved unchanged from risk_management §4. Each user turns a release on and chooses for it: block the session, block ± N min, or warn. There is no pattern editing.
 - **Q113 closed:** a discretionary trade still misses Playbook match, whether or not it names a model.
@@ -798,11 +805,11 @@
 - Every trading rule in core takes the user's settings: sessions, windows, news, risk cap, daily stop, drawdown and pip value. Ikram's values are the London/NY FX trading template (`templates/trading.ts`), copied exactly from the old constants, and `RULES` keeps only the emotions. Details are in phase-3r.md under 3R-ii-a.
 
 ## Next actions, in order
-1. **3R-i-c:**
+1. ~~**3R-i-c:**
    - ~~apply 0015 to staging, run the checks, `pnpm db:types`~~ (done 25 Nov); the db-security-auditor re-check;
    - the PR, with the moved lab screens re-captured for re-approval, then Ikram's staging test;
-   - prod: the read-only pre-flight (export any version above 1, drafts and non-seeded rows). Then, on Ikram's go-ahead, merge, deploy and push 0015 **in one window**, because the code on `main` still reads the 0012–0014 tables that 0015 drops. Then the same checks.
-2. Then ii-a → ii-b; 3R-iii; 3R-iv last.
+   - prod: the read-only pre-flight (export any version above 1, drafts and non-seeded rows). Then, on Ikram's go-ahead, merge, deploy and push 0015 **in one window**, because the code on `main` still reads the 0012–0014 tables that 0015 drops. Then the same checks.~~ (done 26 Nov)
+2. **3R-ii-a next:** per-user risk, news, session and instrument settings (0016, `settings_rls.sql`), lab first; the London/NY FX setup gains the risk and session settings. Then ii-b; 3R-iii; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
