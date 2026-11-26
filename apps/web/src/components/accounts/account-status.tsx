@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { Section, usePrivacy } from "@/components/settings/form-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -82,6 +82,10 @@ export function AccountStatus({
   note,
   canPromote,
   blueprintNames,
+  noTrades = false,
+  notice,
+  riskHref,
+  riskNotSet,
 }: {
   account: AccountForm;
   subtitle: string;
@@ -95,12 +99,22 @@ export function AccountStatus({
   canPromote: boolean;
   /** Your blueprints' names, so a second one with the same name is refused. */
   blueprintNames: readonly string[];
+  /** No trades yet: the card says the limits are measured from the base balance. */
+  noTrades?: boolean;
+  /** What just happened ("… created", "… created; … archived"), shown and focused on arrival. */
+  notice?: string;
+  riskHref?: Route;
+  riskNotSet?: boolean;
 }) {
   const hidden = usePrivacy();
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [names, setNames] = useState(blueprintNames);
   const saveButton = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
   // The challenge is passed when the target is reached and the minimum days are met: Promote becomes the next step.
   const passed = !!view.target?.reached && (view.tradingDays ? view.tradingDays.met : true);
   const money = (n: number) => (hidden ? MASK : formatMoney(n, CURRENCY_SYMBOL[account.currency], { signed: false }));
@@ -108,6 +122,11 @@ export function AccountStatus({
 
   return (
     <div className="flex flex-col gap-6">
+      {notice ? (
+        <p ref={noticeRef} tabIndex={-1} role="status" className="type-body font-medium text-foreground outline-none">
+          {notice}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           {passed && canPromote ? <p className="type-body font-medium text-laurel">Target reached and minimum days met: ready to promote.</p> : null}
@@ -131,14 +150,12 @@ export function AccountStatus({
         </div>
         )}
       </div>
+      {/* Always mounted, beside the actions, so the confirmation is seen and announced. */}
+      <p role="status" className={announcement ? "type-label -mt-3 text-muted-foreground" : "sr-only"}>
+        {announcement}
+      </p>
 
-      {view.empty ? (
-        <Section id="account-status" title={account.name} description={subtitle}>
-          <p className="type-body text-muted-foreground">No firm rules: only your own risk rules apply.</p>
-        </Section>
-      ) : (
-        <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={view} hero="page" showHeader={false} />
-      )}
+      {view.empty ? null : <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={view} hero="page" showHeader={false} noTrades={noTrades} riskHref={riskHref} riskNotSet={riskNotSet} />}
 
       <Section id="firm-rules" title="The firm's rules" description={account.rules.source ? `From ${account.rules.source}.` : "As you entered them."}>
         {sentences.length ? (
@@ -148,7 +165,14 @@ export function AccountStatus({
             ))}
           </ul>
         ) : (
-          <p className="type-body text-muted-foreground">None. Turn rules on with Edit.</p>
+          <p className="type-body text-muted-foreground">
+            No firm rules: only your own risk rules apply.{" "}
+            {account.status === "archived" ? null : (
+              <Link href={editHref} className="text-foreground underline underline-offset-4">
+                Add the firm&apos;s rules
+              </Link>
+            )}
+          </p>
         )}
         <p className="type-label text-muted-foreground">A trade within ±{account.breakevenR}R counts as breakeven.</p>
       </Section>
@@ -167,11 +191,6 @@ export function AccountStatus({
             requestAnimationFrame(() => saveButton.current?.focus());
           }}
         />
-      ) : null}
-      {announcement ? (
-        <p role="status" className="type-label text-muted-foreground">
-          {announcement}
-        </p>
       ) : null}
     </div>
   );

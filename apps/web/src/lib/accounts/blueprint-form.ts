@@ -35,7 +35,8 @@ export function formToRules(f: FirmRules): BlueprintRules {
     ...(f.profitTarget && { profitTarget: toLimit(f.profitTarget) }),
     ...(f.weeklyTarget && { weeklyTarget: toLimit(f.weeklyTarget) }),
     ...(f.monthlyTarget && { monthlyTarget: toLimit(f.monthlyTarget) }),
-    ...(f.minTradingDays !== undefined && { minTradingDays: f.minTradingDays }),
+    // 0 minimum days (older rows) means none in a blueprint.
+    ...(f.minTradingDays ? { minTradingDays: f.minTradingDays } : {}),
   };
 }
 
@@ -89,7 +90,8 @@ export function blueprintFromAccount(account: AccountForm, types: readonly Accou
     category: type ? typeCategory(type) : "custom",
     firm: account.firm,
     currency: account.currency,
-    size: account.initialBalance,
+    // The base balance, which every % limit uses and no loss limit can exceed, so the blueprint always fits.
+    size: account.baseBalance,
     breakevenR: account.breakevenR,
     rules: formToRules(account.rules),
     fromAccountId: account.id,

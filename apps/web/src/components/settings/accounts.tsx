@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/editing/editing";
 import { ChevronRight, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -265,9 +266,10 @@ export function AccountFormView({
   onAddType?: (name: string, isBacktest: boolean) => Promise<AddTypeResult>;
 }) {
   const router = useRouter();
-  // Saving sends you back to the list, so fetch its frame ahead of time.
-  useEffect(() => router.prefetch(`${basePath}/accounts` as Route), [router, basePath]);
   const isNew = initial.id === NEW_ACCOUNT_ID;
+  // Saving or Cancel returns where Edit was opened: the account's status (a new account, the list).
+  const back = (isNew ? `${basePath}/accounts` : `${basePath}/accounts/${initial.id}`) as Route;
+  useEffect(() => router.prefetch(back), [router, back]);
   const hidden = usePrivacy() && !isNew;
   const [form, setForm] = useState<Account>(initial);
   const [checked, setChecked] = useState(false);
@@ -311,6 +313,8 @@ export function AccountFormView({
   const needsSecondLook = warnings.length > 0 && shownWarnings !== warningKey;
   const awaitingSecondSave = warnings.length > 0 && shownWarnings === warningKey && confirmedWarnings !== warningKey;
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  // Leaving with unsaved edits asks first (links, Back, closing the tab), as the Models editor does.
+  useLeaveGuard(dirty && !!onSave, { message: "You have unsaved changes to this account. Leave without saving?" });
   const symbol = CURRENCY_SYMBOL[form.currency];
   const zones = RESET_ZONES.includes(r.dailyLoss?.resetZone as (typeof RESET_ZONES)[number]) || !r.dailyLoss ? RESET_ZONES : [r.dailyLoss.resetZone, ...RESET_ZONES];
 
@@ -344,7 +348,7 @@ export function AccountFormView({
         startSaving(async () => {
           const result = await callAction(() => onSave(form));
           if (result.ok) {
-            router.push(`${basePath}/accounts` as Route);
+            router.push(back);
             return;
           }
           setServerIssue({ field: result.field, message: result.message });
@@ -367,9 +371,6 @@ export function AccountFormView({
             </Field>
             <AddTypeDialog onAdd={onAddType} onAdded={(typeId) => set({ typeId })} />
           </div>
-          <Field id="acc-stage" label="Stage" hint="For example Challenge, Verification, Funded." issue={issueFor("stage")}>
-            <Input id="acc-stage" defaultValue={form.stage} onChange={(e) => set({ stage: e.target.value })} className="h-9" />
-          </Field>
           {isNew ? (
             <Field id="acc-currency" label="Currency" hint="Set once, when the account is added.">
               <Pick id="acc-currency" value={form.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => set({ currency })} />
@@ -518,7 +519,7 @@ export function AccountFormView({
         <p role="status" className={cn("type-label", (checked && (errors.length || awaitingSecondSave)) || serverIssue ? "text-ochre" : "text-muted-foreground")}>
           {statusText()}
         </p>
-        <Link href={`${basePath}/accounts` as Route} className={buttonVariants({ variant: "outline" })}>
+        <Link href={back} className={buttonVariants({ variant: "outline" })}>
           Cancel
         </Link>
         <Button type="submit" disabled={saving}>
@@ -559,7 +560,8 @@ export function ArchivedAccountView({
   const facts: readonly [string, ReactNode][] = [
     ["Firm", account.firm || "Personal"],
     ["Type", typeName],
-    ["Stage", account.stage || "—"],
+    // Stage left the form in 3R-ii-b; an older account keeps showing its own.
+    ...(account.stage ? [["Stage", account.stage] as [string, ReactNode]] : []),
     ["Currency", account.currency],
     ["Start date", dateLabel(account.startDate)],
     ["Initial balance", <Money key="initial" usd={account.initialBalance} symbol={symbol} />],

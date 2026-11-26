@@ -4,8 +4,9 @@ import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
 import { AppDashboard, ChallengeGrid, DashboardNextStep, MixedNotice } from "@/components/dashboard/app-dashboard";
 import { challengeView } from "@/lib/accounts/challenge";
-import { loadSelection } from "@/lib/accounts/data";
+import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+import { loadTradingSettings } from "@/lib/settings/data";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -44,13 +45,16 @@ async function Notice() {
 }
 
 async function Cards() {
-  const { selection } = await data();
+  const [{ selection }, saved, types] = await Promise.all([data(), loadTradingSettings("/"), loadForUser("/", loadAccountTypes).then((r) => r.data)]);
+  const typeName = (id: string) => types.find((t) => t.id === id)?.name;
   const now = new Date();
+  // Your Risk per trade, for what can still be lost today in R (D3); null when off.
+  const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
   const cards = selection.accounts
     .map((account) => ({
       account,
       // Q94, Q96: no trades yet, so today's balance is the base balance and no day has been traded.
-      view: challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now }),
+      view: challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now, maxRiskPct }),
     }))
     .filter((c) => !c.view.empty);
   const hint = <DashboardHint cards={cards.length} accounts={selection.accounts.length > 0} />;
@@ -62,7 +66,11 @@ async function Cards() {
         <ChallengeCard
           key={account.id}
           name={account.name}
-          subtitle={[account.firm || "Personal", account.stage, account.currency, account.status === "archived" ? "Archived" : ""].filter(Boolean).join(" · ")}
+          // As on the account page: firm · type · currency (Stage left the form in 3R-ii-b).
+          subtitle={[account.firm, typeName(account.typeId), account.currency, account.status === "archived" ? "Archived" : ""].filter(Boolean).join(" · ")}
+          href={`/settings/accounts/${account.id}`}
+          riskHref="/settings/risk"
+          riskNotSet={saved.settings === null}
           currency={account.currency}
           view={view}
           noTrades

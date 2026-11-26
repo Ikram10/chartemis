@@ -5,11 +5,12 @@
  * the backend pretends, and the blueprints you save live for the browser session, so one saved on
  * the account page shows under My blueprints in Add account.
  */
-import { categoryOfType, promotionDraft, systemBlueprint } from "@chartemis/core";
+import { categoryOfType, systemBlueprint } from "@chartemis/core";
 import type { ReactNode } from "react";
 import { AccountStatus } from "@/components/accounts/account-status";
 import { AddFlowProvider, type FlowBackend, type FlowInit } from "@/components/accounts/add-flow/store";
-import { applyBlueprint, blueprintFromAccount, formToRules, rulesToForm, typeCategory, type MyBlueprint } from "@/lib/accounts/blueprint-form";
+import { applyBlueprint, blueprintFromAccount, typeCategory, type MyBlueprint } from "@/lib/accounts/blueprint-form";
+import { promoteInit } from "@/lib/accounts/promote";
 import type { ChallengeView } from "@/lib/accounts/challenge";
 import type { AccountForm, AccountTypeOption } from "@/lib/accounts/model";
 import { LAB_INSTANT } from "./challenge-data";
@@ -71,39 +72,6 @@ export function LabAddFlowProvider({ empty = false, children }: { empty?: boolea
       {children}
     </AddFlowProvider>
   );
-}
-
-/** Promote (D2): the next stage drafted from the account, its old one named so Create can archive it. */
-export function promoteInit(account: AccountForm, types: readonly AccountTypeOption[], today: string, maxRiskPct: number | null, mine: readonly MyBlueprint[], now: string): FlowInit {
-  const type = types.find((t) => t.id === account.typeId);
-  const category = type ? (type.category ?? categoryOfType(type)) : "custom";
-  const draft = promotionDraft({ name: account.name, category, rules: formToRules(account.rules) });
-  // Only a type in the draft's category; with none, step 1 asks for one rather than keeping the old category.
-  const nextType = types.find((t) => (t.category ?? categoryOfType(t)) === draft.category);
-  return {
-    mode: "promote",
-    account: {
-      ...account,
-      id: "new",
-      name: draft.name,
-      typeId: nextType?.id ?? "",
-      stage: "",
-      startDate: today,
-      status: "active",
-      // D2: the rules are copied (into Funded, the loss limits only, D1), with the source and payout dates, all editable.
-      rules: {
-        ...rulesToForm(draft.rules),
-        ...(account.rules.source && { source: account.rules.source }),
-        ...(account.rules.payoutDates && { payoutDates: account.rules.payoutDates }),
-      },
-    },
-    types,
-    blueprints: mine,
-    chosen: null,
-    from: { id: account.id, name: account.name },
-    maxRiskPct,
-    now,
-  };
 }
 
 export function LabPromoteProvider({ accountId, children }: { accountId: string; children: ReactNode }) {

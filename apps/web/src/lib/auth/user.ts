@@ -37,6 +37,15 @@ export async function requireUser(pathname: string): Promise<CurrentUser> {
 }
 
 /**
+ * For a write made while loading (a first-visit seed): refuses unless the session is signed in
+ * and allowlisted. `loadForUser`'s redirect still wins, because its check resolves first.
+ */
+export async function assertAllowedUser(): Promise<void> {
+  const { signedIn, allowlisted } = await sessionAccess();
+  if (!signedIn || !allowlisted) throw new Error("Not allowed");
+}
+
+/**
  * Starts loading data while the user is checked, then returns it only once the check passes.
  * A redirect from the check always wins over a load that failed because the session ended.
  */

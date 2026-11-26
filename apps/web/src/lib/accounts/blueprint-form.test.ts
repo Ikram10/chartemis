@@ -1,7 +1,8 @@
 import { ACCOUNT_SIZES, blueprintProblems, SYSTEM_BLUEPRINTS, systemBlueprint } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { createFlowStore } from "@/components/accounts/add-flow/store";
-import { LAB_FLOW_TYPES, promoteInit } from "@/lab/accounts-flow-lab";
+import { LAB_FLOW_TYPES } from "@/lab/accounts-flow-lab";
+import { promoteInit } from "./promote";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { applyBlueprint, blueprintFromAccount, formToRules, rulesToForm, typeForCategory } from "./blueprint-form";
 import { challengeView, rLeftText } from "./challenge";

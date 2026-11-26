@@ -843,10 +843,19 @@
 - **To confirm at Checkpoint A:** 1R uses Risk per trade, your cap; on a discretionary trade or after the drawdown cut you risk less, so "R left" counts full-risk trades.
 
 ## Done on 26 Nov (3R-ii-b-2, branch `phase-3r-ii-b-lab`, for Checkpoint A)
-- The lab Add account flow in three steps with a live preview, the account status view (Edit, Save as blueprint, Promote) and buffers in money and R on the challenge card. Details and the Checkpoint A questions are in phase-3r.md under "Done in 3R-ii-b-2".
+- The lab Add account flow in three steps with a live preview, the account status view (Edit, Save as blueprint, Promote) and buffers in money and R on the challenge card. Details are in phase-3r.md under "Done in 3R-ii-b-2".
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #37 preview. Kept as built: 1R = the full Risk per trade, even during a drawdown cut (D3); the proposed defaults (size chips, Show advanced, Stage off the form, breakevens in step 3, opening on status, My blueprints); Promote's "… · Next" name.
+
+## Done on 26 Nov (3R-ii-b-3 so far, branch `phase-3r-ii-b-live`)
+- **Migration 0017** (type categories, `promoted_from_id`, `account_blueprints`, `save_blueprint` / `rename_blueprint` / `delete_blueprint` / `promote_account`) with `accounts_rls.sql` extended. **On staging since 26 Nov** (Ikram's go-ahead; prod untouched). Details in phase-3r.md under "Done in 3R-ii-b-3 so far".
+- **Real pages:** Add account in three steps, the account page opening on its status (Edit, Save as blueprint, Promote), and buffers in R on the Dashboard.
+- **Reviews:** all six run; their findings fixed (details and the minor leftovers in phase-3r.md). 0017 now limits Promote to prop accounts, once each, never into backtest; blueprint refusals use core's words (drift test). Locally: the three SQL checks pass on PGlite, plus unit tests, lint, build and e2e.
+- **0017 on staging (26 Nov):** pre-flight showed no `min_trading_days = 0` rows. `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the internal helpers. The security advisor lists 16 user functions (0016's 11, the four blueprint and Promote functions, and `seed_account_types`, now definer), each checking the caller and none open to anon, plus Supabase's own `rls_auto_enable`; it also notes leaked-password protection, which doesn't apply (Google sign-in only).
+- **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Not yet: merging #36, #37 and #38, and 0017 on prod (each on his go-ahead).
+- **Questions for Ikram:** Q117 (a kind for added types, so they can be prop), Q118 (Promote's base balance), Q119 (Funded → Funded).
 
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (Checkpoint A, Ikram) → ii-b-3 live (0017, staging and prod each on Ikram's go-ahead). Then 3R-iii; 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3. Then 3R-iii; 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
@@ -880,6 +889,9 @@
 | 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
 | 115 | Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? (Buffers don't use pip values, so 3R-ii-b doesn't need it.) | Phase 4 |
 | 116 | The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
+| 117 | A type you add is always custom, so it can't be a prop type (no Promote; the prop blueprints can't pick it). Should Add type ask for the kind of account? | 3R-ii-b-3 staging test |
+| 118 | Promote copies the old account's base balance. If a funded stage starts again at its nominal size, should the next stage take the initial balance instead? | 3R-ii-b-3 staging test |
+| 119 | Promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded? | 3R-ii-b-3 staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

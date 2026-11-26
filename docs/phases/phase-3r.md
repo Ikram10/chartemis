@@ -257,7 +257,35 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
   - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
 
+### Done in 3R-ii-b-3 (26 Nov, branch `phase-3r-ii-b-live`, PR #38)
+- **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Merging #36–#38 and 0017 on prod wait for his go-ahead.
+- **0017 on staging (26 Nov, Ikram's go-ahead; prod untouched):** all four `supabase/tests` checks pass there; `database.types.ts` is regenerated from staging.
+- **Migration 0017** (`account_blueprints.sql`):
+  - `account_types.category`, backfilled from the name and backtest flag (any backtest type stays backtest; a renamed seeded type is custom); a check keeps backtest types in the backtest category; users can't set the category (a trigger sets backtest or custom); `seed_account_types` sets it, now `security definer` with its caller check;
+  - `accounts.promoted_from_id`, with a composite foreign key to your own accounts;
+  - `account_blueprints` (select-only, RLS): name (unique per user), category, firm, currency, size, breakeven band, limits in the `account_rules` shape (no payout dates or source), `from_account_id`;
+  - `save_blueprint` (idempotent on its id; `blueprint_rules_problem` refuses what `account_rules` would, in plain words), `rename_blueprint`, `delete_blueprint` and `promote_account` (archives the old account, then `save_account` creates the next one and links it, in one transaction; refuses an archived or someone else's account and a currency change).
+- **Tests:** `supabase/tests/accounts_rls.sql` now covers 0017 (categories, blueprints and their refusals, Promote, cross-user, anon, cascade); it passes on PGlite and on staging, as do `settings_rls.sql` and `models_rls.sql`.
+- **Web:**
+  - real `/settings/accounts/add` in three steps (`AddFlowLoader` loads your types with categories, blueprints, Risk per trade and today in your own time zone); `createAccount` returns the new id and the flow opens the account;
+  - the real account page opens on its status, with Edit (`/edit`, the full form), Save as blueprint (built on the server from the saved account) and Promote (`/promote`, prop accounts only; `promoteAccount`);
+  - the Dashboard's challenge cards show what can still be lost today in R, from your Risk per trade;
+  - `lib/accounts/{promote,blueprint-form,sentences}.ts`, `rulesToFirm` / `blueprintRulesColumns` in `mapping.ts`, `loadBlueprints` in `data.ts`;
+  - the lab's copy of the old new-account form is gone, with its tests; the form's checks stay tested on `/edit`.
+- **Reviews (db-security, server, rules, ui, ux, docs-sync), fixed:**
+  - 0017: the type seed locks and skips existing names again (two first visits at once); Promote is for prop accounts only, never into a backtest type, once per account (a unique `promoted_from_id`), and a retry after it worked returns the account it made; `blueprint_rules_problem` gives core `blueprintProblems`' first problem in its words (a PGlite drift test, `lab/blueprint-sql.test.ts`), and refuses a loss limit in money above the size; `save_blueprint` and `rename_blueprint` check every field in plain words and cap blueprints at 200; the backfill trims names as JS `trim()` does; the category trigger trusts only our own functions, not a setting;
+  - server: the type seed runs only after the sign-in and allowlist check; Save as blueprint keeps one id until it succeeds; any line break is refused in names (core `LINE_BREAK`); rename and delete refresh the pages; Promote checks the account is an active prop account; a new account's taken name says "Choose another name"; new action tests (`lib/accounts/actions.test.ts`);
+  - a blueprint's size is the account's **base balance** (every % limit uses it, and no loss limit can exceed it), and 0 minimum days in an older row means none;
+  - pages: the account page is wide like the lab's, titled with the account's name, and after Create or Promote says what happened ("… created; … archived") and takes focus; Edit is titled "Edit <name>", returns to the account's status, has no Stage field and asks before leaving with unsaved edits; the Dashboard card reads firm · type · currency and links to its account; a selection that named a promoted account now names the new one; R left today says "until you set your Risk per trade" when none is saved yet, with a link to Risk; a non-prop account shows one "No firm rules" line with a link to add them; fees and payouts date in your own time zone, and the add flow's start date in the browser's until one is saved;
+  - flow: leaving the add flow by any link out of it asks first; a server refusal marks its field and focuses it on the step it belongs to; Rename and Delete blueprint stay open with the reason when refused, show their progress, and Rename refuses a taken name; Delete is a neutral outline (Q27); rules copied by Promote carry no "typical values" note; the Save as blueprint confirmation sits beside the actions.
+- **Questions for Ikram:**
+  - Q117: a type you add is always custom, so it can't be a prop type (no Promote, and the prop blueprints can't pick it). Should Add type ask for the kind of account?
+  - Q118: Promote copies the old account's base balance. If a funded stage starts again at its nominal size, should the next stage take the initial balance instead?
+  - Q119: promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded?
+- **Not done (minor):** unmapped database refusals still read "One of these values wasn't accepted"; the flow isn't kept across a reload; Enter on a blueprint card doesn't continue; the flow's Back adds a history entry.
+
 ### Done in 3R-ii-b-2 (26 Nov, branch `phase-3r-ii-b-lab`, lab only; Checkpoint A)
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #37 preview, with the three points below kept as built: 1R stays the full Risk per trade (D3), the proposed defaults stand, and Promote's naming stands (Phase 1 → Phase 2 → Funded; other names get " · Next", as D2 says). Next: ii-b-3 (live, migration 0017).
 - **Add account in three steps** (`components/accounts/add-flow/*`, one store held by the flow's layout, so Back keeps what you typed):
   - `/lab/settings/accounts/add`, step 1: the five blueprints and My blueprints (rename, delete); typical values labelled;
   - `/add/size`, step 2: name, firm, type, currency, size chips or a typed size, start date;
@@ -267,12 +295,12 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **The account page opens on its status** (`/lab/settings/accounts/ftmo-100k`): "Can still lose today" as the page's hero (R leads in R mode and in privacy), the firm's rules as sentences, Edit (`/edit`, the full form), Save as blueprint and Promote. When the target is reached and the minimum days are met, it says so and Promote becomes the primary action. Promote is offered on prop accounts only.
 - **Promote** (`/ftmo-100k/promote`, `/promote/rules`): the two last steps on a draft from `promotionDraft`, with the rules, source and payout dates copied (into Funded, the loss limits only); Create also archives the old account.
 - **Challenge card:** "Can still lose today" leads, with the limit that binds and 1R; R left rounds down (`rLeftText`); a hit limit says "None today"; "Balance now"; neutral Clear chips; a visible target track. Two new states on `/lab/challenge/states`: Risk per trade off, and the max loss binding. The Dashboard's card grid fits as many cards as the width allows. The real Dashboard shows the today line only once Risk per trade is passed in (ii-b-3).
-- **Data:** `lib/accounts/blueprint-form.ts` (blueprints ↔ the form), `lib/accounts/sentences.ts`, `lab/accounts-flow-lab.tsx`; tests in `lib/accounts/blueprint-form.test.ts` (every blueprint at every size passes the form's checks, the store, promote, R rounding). The current full Add account form stays at `/lab/settings/accounts/new-form` until ii-b-3 replaces the real page.
+- **Data:** `lib/accounts/blueprint-form.ts` (blueprints ↔ the form), `lib/accounts/sentences.ts`, `lab/accounts-flow-lab.tsx`; tests in `lib/accounts/blueprint-form.test.ts` (every blueprint at every size passes the form's checks, the store, promote, R rounding). The current full Add account form stayed at `/lab/settings/accounts/new-form` until ii-b-3 replaced the real page (removed in ii-b-3).
 - **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed (rule fields that could show an old value, unit switches that now convert, typical values labelled on any rule switched on, problems behind Show advanced opened and focused, no second Create, focus after dialogs, duplicate blueprint names, the type cleared when none fits the blueprint, R rounded down, step bars and selection in neutral colours).
 - **To confirm at Checkpoint A (Ikram):**
   - the proposed defaults above (size chips, Show advanced, Stage off the form, breakeven in step 3, opening on status, My blueprints);
   - **1R (D3):** on `/lab/challenge/states` "Max loss binds today" (−9% from the peak) the card says 1R = 1% of the balance, though your drawdown rule would cut risk to 0.5% there. Keep 1R as your full Risk per trade, or use the risk that applies now?
-  - Promote names an account without "Phase 1/2" "… · Next".
+  - Promote's naming: names without "Phase 1/2" get " · Next" (as D2 says).
 - **Not done (minor):** the flow isn't kept across a page reload (the browser asks before leaving with typed details); Edit's Cancel and Save return to the accounts list; no 2560-wide capture yet.
 
 ### Done in 3R-i-a (25 Nov)

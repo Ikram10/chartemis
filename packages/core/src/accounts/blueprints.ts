@@ -128,28 +128,33 @@ const RESET_TIME = /^([01]\d|2[0-3]):[0-5]\d(?::00)?$/;
 const hasDecimals = (value: number, places: number) => Number(value.toFixed(places)) !== value;
 
 /** One limit, in the form's words. */
-function limitProblem(label: string, limit: FirmLimit | undefined): string | null {
+function limitProblem(label: string, limit: FirmLimit | undefined, lossSize?: number): string | null {
   if (!limit) return null;
   if (limit.kind !== "pct" && limit.kind !== "amount") return `${label}: unknown limit.`;
   const value = limit.kind === "pct" ? limit.pct : limit.amount;
   if (!(Number.isFinite(value) && value > 0)) return `${label} must be more than 0.`;
   if (limit.kind === "pct" && value > 100) return `${label} can't be more than 100%.`;
   if (limit.kind === "amount" && value > ACCOUNT_LIMITS.maxMoney) return `${label} is too large.`;
-  return hasDecimals(value, 2) ? `${label} can have at most 2 decimal places.` : null;
+  if (hasDecimals(value, 2)) return `${label} can have at most 2 decimal places.`;
+  // A loss limit in money can't be more than the size, which becomes the account's base balance.
+  return limit.kind === "amount" && lossSize !== undefined && value > lossSize ? `${label} can't be more than the base balance.` : null;
 }
 
-/** What makes a blueprint's rules unusable, in the account form's words. */
-export function blueprintProblems(rules: BlueprintRules): string[] {
+/**
+ * What makes a blueprint's rules unusable, in the account form's words. With `size`, a loss limit
+ * in money above it is refused too (0017 `blueprint_rules_problem` gives the first of these).
+ */
+export function blueprintProblems(rules: BlueprintRules, size?: number): string[] {
   const out: string[] = [];
   const add = (p: string | null) => p && out.push(p);
   if (rules.dailyLoss) {
-    add(limitProblem("Daily loss", rules.dailyLoss.limit));
+    add(limitProblem("Daily loss", rules.dailyLoss.limit, size));
     if (!DAILY_BASES.includes(rules.dailyLoss.basis)) out.push("Daily loss: unknown basis.");
     if (!RESET_TIME.test(rules.dailyLoss.resetTime)) out.push("Enter a reset time.");
     if (!isValidTimeZone(rules.dailyLoss.resetZone)) out.push("Choose a time zone.");
   }
   if (rules.maxLoss) {
-    add(limitProblem("Max loss", rules.maxLoss.limit));
+    add(limitProblem("Max loss", rules.maxLoss.limit, size));
     const { kind, trailingBase } = rules.maxLoss;
     if (kind !== "static" && kind !== "trailing") out.push("Max loss: unknown kind.");
     else if (kind === "trailing" && !trailingBase) out.push("A trailing max loss needs what it trails: highest balance or highest equity.");

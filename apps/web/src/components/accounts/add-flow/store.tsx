@@ -83,6 +83,13 @@ export interface FlowState {
   readonly checked: Readonly<Partial<Record<FlowStep, true>>>;
   readonly saving: boolean;
   readonly problem: string;
+  /** A field the server refused (a taken name, a type gone), marked on its step until it changes. */
+  readonly serverIssue: FormIssue | null;
+  /** A field to focus when its step opens (after a refusal sends you back to it). */
+  readonly pendingFocus: string | null;
+  takePendingFocus(): string | null;
+  /** Promote: the rules copied from the account, which carry no "typical values" note. */
+  readonly copiedRules: readonly string[];
   readonly created: string | null;
   readonly announcement: string;
   choose(key: string): void;
@@ -91,8 +98,9 @@ export interface FlowState {
   setBase(base: number): void;
   check(step: FlowStep): boolean;
   create(backend: FlowBackend): Promise<CreateResult>;
-  renameBlueprint(backend: FlowBackend, id: string, name: string): Promise<void>;
-  deleteBlueprint(backend: FlowBackend, id: string): Promise<void>;
+  /** Each returns the refusal, so its dialog can stay open and say why. */
+  renameBlueprint(backend: FlowBackend, id: string, name: string): Promise<{ ok: boolean; message?: string }>;
+  deleteBlueprint(backend: FlowBackend, id: string): Promise<{ ok: boolean; message?: string }>;
 }
 
 /** A blueprint's category for the chosen key, and whether its values are typical. */
@@ -127,8 +135,17 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
     checked: {},
     saving: false,
     problem: "",
+    serverIssue: null,
+    pendingFocus: null,
+    copiedRules: init.mode === "promote" ? Object.keys(init.account.rules) : [],
     created: null,
     announcement: "",
+
+    takePendingFocus() {
+      const field = get().pendingFocus;
+      if (field) set({ pendingFocus: null });
+      return field;
+    },
 
     choose(key) {
       const { form, types, blueprints } = get();
@@ -151,13 +168,14 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
     },
 
     update(recipe) {
-      set((s) => ({ form: recipe(s.form), problem: "", dirty: true }));
+      set((s) => ({ form: recipe(s.form), problem: "", serverIssue: null, dirty: true }));
     },
 
     setSize(size, fromChip = false) {
       set((s) => ({
         form: { ...s.form, initialBalance: size, baseBalance: s.baseEdited ? s.form.baseBalance : size },
         problem: "",
+        serverIssue: null,
         dirty: true,
         chipPicks: fromChip ? s.chipPicks + 1 : s.chipPicks,
         baseResets: s.baseEdited ? s.baseResets : s.baseResets + 1,
@@ -165,7 +183,7 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
     },
 
     setBase(base) {
-      set((s) => ({ form: { ...s.form, baseBalance: base }, baseEdited: true, problem: "", dirty: true }));
+      set((s) => ({ form: { ...s.form, baseBalance: base }, baseEdited: true, problem: "", serverIssue: null, dirty: true }));
     },
 
     setAdvanced(open) {
@@ -185,7 +203,7 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
       const blocking = validateAccount(form).filter((i) => i.level === "error");
       if (blocking.length) {
         const message = "Fix the fields marked before creating the account.";
-        set({ problem: message, ...(ADVANCED_FIELDS.includes(blocking[0]!.field) && { advancedOpen: true }) });
+        set({ problem: message, pendingFocus: blocking[0]!.field, ...(ADVANCED_FIELDS.includes(blocking[0]!.field) && { advancedOpen: true }) });
         return { ok: false, message, field: blocking[0]!.field };
       }
       set({ saving: true, problem: "" });
@@ -195,14 +213,23 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
       } catch {
         result = { ok: false, message: "That didn't save. Check your connection and try again." };
       }
-      set(result.ok ? { saving: false, created: result.id, dirty: false, announcement: from ? `${form.name} created; ${from.name} archived.` : `${form.name} created.` } : { saving: false, problem: result.message });
+      set(
+        result.ok
+          ? { saving: false, created: result.id, dirty: false, announcement: from ? `${form.name} created; ${from.name} archived.` : `${form.name} created.` }
+          : {
+              saving: false,
+              problem: result.message,
+              serverIssue: result.field ? { field: result.field, level: "error", message: result.message } : null,
+              pendingFocus: result.field ?? null,
+            },
+      );
       return result;
     },
 
     async renameBlueprint(backend, id, name) {
       const result = await backend.renameBlueprint(id, name);
       if (result.ok) set((s) => ({ blueprints: s.blueprints.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)), announcement: `Renamed to ${name.trim()}.` }));
-      else set({ announcement: result.message ?? "That didn't rename." });
+      return result.ok ? { ok: true } : { ok: false, message: result.message ?? "That didn't rename. Try again." };
     },
 
     async deleteBlueprint(backend, id) {
@@ -214,7 +241,7 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
           chosen: s.chosen === `mine:${id}` ? null : s.chosen,
           announcement: b ? `${b.name} deleted.` : "Deleted.",
         }));
-      else set({ announcement: result.message ?? "That didn't delete." });
+      return result.ok ? { ok: true } : { ok: false, message: result.message ?? "That didn't delete. Try again." };
     },
   }));
 }

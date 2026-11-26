@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useLeaveGuard } from "@/components/editing/editing";
 import { cn } from "@/lib/utils";
 import { FlowPreview } from "./preview";
 import { ADVANCED_FIELDS, STEP_FIELDS, issuesFor, useFlow, useFlowBackend, useFlowStore, type FlowMode, type FlowStep } from "./store";
@@ -49,8 +50,13 @@ export function FlowFrame({ step, children }: { step: FlowStep; children: ReactN
   const heading = useRef<HTMLHeadingElement>(null);
   const href = (s: FlowStep) => stepHref(backend.basePath, mode, s, from?.id ?? null);
 
-  // Each step opens with focus on its heading, so a screen reader hears where it is.
-  useEffect(() => heading.current?.focus(), [step]);
+  // Each step opens with focus on its heading, so a screen reader hears where it is; after a
+  // refusal sent you here, on the field it was about.
+  useEffect(() => {
+    const pending = store.getState().takePendingFocus();
+    if (pending && STEP_FIELDS[step].includes(pending)) requestAnimationFrame(() => document.getElementById(fieldId(pending))?.focus());
+    else heading.current?.focus();
+  }, [step, store]);
 
   // The size and rules steps need a starting point: with none chosen, go back to step 1.
   const noStart = mode === "add" && step !== "blueprint" && !chosen;
@@ -58,13 +64,14 @@ export function FlowFrame({ step, children }: { step: FlowStep; children: ReactN
     if (noStart) router.replace(stepHref(backend.basePath, mode, "blueprint", null));
   }, [noStart, router, backend.basePath, mode]);
 
-  // Leaving with typed details asks first (the browser's own prompt; in-app links come with the real flow).
-  useEffect(() => {
-    if (backend.local || !dirty || created) return;
-    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", onLeave);
-    return () => window.removeEventListener("beforeunload", onLeave);
-  }, [backend.local, dirty, created]);
+  // Leaving with typed details asks first: closing or reloading the tab, and any link out of the
+  // flow (the sidebar, the Settings menu, Cancel). The flow's own step links never ask.
+  const flowRoot = mode === "promote" ? `${backend.basePath}/accounts/${from?.id}/promote` : `${backend.basePath}/accounts/add`;
+  useLeaveGuard(!backend.local && dirty && !created, {
+    message: "The account isn't created yet. Leave and lose what you typed?",
+    allow: (h) => h === flowRoot || h.startsWith(`${flowRoot}/`),
+    back: false,
+  });
 
   // After Create in the lab, focus moves to what happened.
   useEffect(() => {
@@ -93,11 +100,15 @@ export function FlowFrame({ step, children }: { step: FlowStep; children: ReactN
     if (!result.ok) {
       const field = result.field;
       // A problem on the earlier step sends you back to it.
-      if (field && STEP_FIELDS.size.includes(field) && steps.includes("size")) router.push(href("size"));
-      else if (field) focusField(field);
+      if (field && STEP_FIELDS.size.includes(field) && steps.includes("size") && step !== "size") router.push(href("size"));
+      else if (field) {
+        store.getState().takePendingFocus();
+        focusField(field);
+      }
       return;
     }
-    if (!backend.local) router.push(`${backend.basePath}/accounts/${result.id}` as Route);
+    // The account page says what happened and takes focus (the old account is named there after Promote).
+    if (!backend.local) router.push(`${backend.basePath}/accounts/${result.id}?${mode === "promote" && from ? `promoted=${from.id}` : "created=1"}` as Route);
   };
 
   return (

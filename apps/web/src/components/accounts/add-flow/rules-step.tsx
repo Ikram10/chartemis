@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/view-mode";
 import { fieldId, FlowFrame } from "./frame";
-import { ADVANCED_FIELDS, issuesFor, useChosenBlueprint, useFlow, useFlowStore } from "./store";
+import { ADVANCED_FIELDS, issuesFor, STEP_FIELDS, useChosenBlueprint, useFlow, useFlowStore } from "./store";
 
 /** What turning a rule on starts with: the typical prop values (Q-A), labelled as such beside the rule. */
 const TYPICAL = rulesToForm(systemBlueprint("prop_challenge").rules);
@@ -130,7 +130,9 @@ export function RulesStep() {
   const advancedId = useId();
   // A rule switched off and on again comes back with what you had typed.
   const lastRules = useRef<FirmRules>({});
-  const issues = issuesFor(form, "rules");
+  const server = useFlow((s) => s.serverIssue);
+  const copied = useFlow((s) => s.copiedRules);
+  const issues = [...issuesFor(form, "rules"), ...(server && STEP_FIELDS.rules.includes(server.field) ? [server] : [])];
   const shown = (field: string) => (checked ? issues.filter((i) => i.field === field) : issues.filter((i) => i.field === field && i.level === "warning"));
   const behindAdvanced = issues.filter((i) => ADVANCED_FIELDS.includes(i.field) && (checked || i.level === "warning")).length;
   const symbol = CURRENCY_SYMBOL[form.currency];
@@ -148,7 +150,8 @@ export function RulesStep() {
   const zones = !r.dailyLoss || (RESET_ZONES as readonly string[]).includes(r.dailyLoss.resetZone) ? RESET_ZONES : [r.dailyLoss.resetZone, ...RESET_ZONES];
   const typicalNote = blueprint?.typical ? TYPICAL_VALUES_LABEL : null;
   /** Beside a rule switched on with a typical value, when the card's header doesn't already say so (Q-A). */
-  const noteFor = (key: TypicalKey) => (!typicalNote && isTypical(key, r[key]) ? TYPICAL_VALUES_LABEL : undefined);
+  // Never on a rule copied from the account being promoted: those are the user's own (UX review).
+  const noteFor = (key: TypicalKey) => (!typicalNote && !copied.includes(key) && isTypical(key, r[key]) ? TYPICAL_VALUES_LABEL : undefined);
   const errorIn = (field: string) => shown(field).some((i) => i.level === "error");
 
   return (
