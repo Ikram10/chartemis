@@ -61,8 +61,8 @@ Table with search, sort, filter, configurable columns, bulk actions · reviewed 
 | Strategy checklist | Tick rules followed; rules filtered by outcome | Core | 3–4 |
 | Executions | Every fill, editable, costs per fill | Core | 4 |
 | Tags and rating | Tags by category; 1–5 rating (Chartemis: rubric stars) | Core | 4 |
-| MAE / MFE, efficiency scale | Worst/best price during the trade; captured vs available | Core | 4 if price data, else V2 |
-| Running P&L, chart | P&L path; chart with execution arrows | Core | V2 (needs price data) |
+| MAE / MFE, efficiency scale | Worst/best price during the trade; captured vs available | Core | 4 hand-entered (decided 26 Nov: no price data in Phase 4); computed from prices in 5 or V2 |
+| Running P&L, chart | P&L path; chart with execution arrows | Core | 4 from fills only (running P&L points at entry and each exit); price path and chart in 5 or V2 |
 | Notes, attachments | Trade note or day journal with templates; screenshots | Core | 4 |
 | Insights button | Trade-level insights | Core | 5 |
 
@@ -81,7 +81,7 @@ Global: date range, accounts, General (instrument, intraday/multiday, open/close
 ### 10. Insights
 Trade-level (16): drawdown exceeds profit, drawdown vs profit positive, exceeded average hold time, peak above avg win but closed below, green to breakeven, green to red, held loser long, loss streak short gap, maximise your profit, most time in drawdown, no drawdown, not strong, red to green, scale in, scale out, unusual volume.
 Day-level (15): average loss exceeds average win, deep in drawdown, flip-flop red, flip-flop green, high conviction, left money on table, low efficiency, gave back peak profit, overconfidence, overtrading vs 60-day average, patience paid off, perfect day, revenge cycle, tilt session, unusual number of trades.
-**Phase 5** for fill-based ones; price-path ones need price data.
+**Phase 5** for fill-based ones; price-path ones need price data (Phase 5 or V2; none in Phase 4, decided 26 Nov).
 
 ### 11. Imports and accounts
 cTrader CSV (4) · broker auto-sync (V2) · manual entry (4) · commissions, fees, swap, multi-currency (4) · breakeven threshold (2) · prop fees, resets, payouts by hand (2).
@@ -151,7 +151,7 @@ Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg wi
 | Mentor read-only access, shared trades | Tradervue | V2 |
 
 ## Accepted decisions (14 Nov 2026)
-1. Price data: research an M1 source for EUR/USD, USD/CAD, DXY before the Phase 4 spec; add in Phase 4 if reliable and cheap, else V2.
+1. Price data: research an M1 source for EUR/USD, USD/CAD, DXY before the Phase 4 spec; add in Phase 4 if reliable and cheap, else V2. *(Decided 26 Nov: none in Phase 4; see `docs/research/price-and-calendar-sources.md`.)*
 2. Health score: copy the formula as "Health score" next to the Discipline score.
 3. Merge Start My Day with the Today ritual.
 4. Missed trades: a trade type, excluded from reports by default with a toggle.

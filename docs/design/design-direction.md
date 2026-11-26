@@ -73,7 +73,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 - **Attachments:** screenshot gallery with upload (V1).
 
 **Right pane, three tabs: Chart · Notes · Running P&L.**
-- **Chart** (V2 if the price-data decision is "no"): candlesticks with execution markers. Until then, the screenshot gallery sits here.
+- **Chart** (V2 or Phase 5: no price data in Phase 4, decided 26 Nov 2026): candlesticks with execution markers. Until then, the screenshot gallery sits here.
 - **Notes:** rich-text editor (font, size, bold, link, colour, align, history, fullscreen, dictation). The Stats column stays visible beside it. Below the editor sit **Trade note** and **Daily journal** tabs. Chartemis stores the review as structured data (model, one row per star with pass/fail and a reason, takeaways) and renders it in the shape of Ikram's current review note: Overview table, Setup details table, screenshot, Rating, Key takeaways.
 - **Running P&L:** area chart, red below zero and green above, minute-by-minute, with entry and exit markers. Computed from fills (see section 3).
 
@@ -144,7 +144,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop loss field equals the entry price, so Trade risk, Planned R and Realized R all show "--" | A stop must sit on the loss side of entry. Equal or wrong side is rejected. R is never blank: no stop, no R, and the trade carries a visible **No stop** flag |
 | Target field (1.12118) differs from the target in the review note (1.12090) | One source of truth for stop and target: the trade fields. The review note reads them, it does not re-type them |
 | MFE 1.1195 on a long that exited at 1.12086 (MFE below the exit) | Validate: for a long, MFE ≥ exit and MAE ≤ entry (reverse for shorts). On failure show a **data-quality flag**, not a number |
-| Running P&L begins near −$1,000 one minute after entry, though the stop was about $592 away, and swings about $1,850 on a $1,120 gross move | Compute running P&L from the fills and the price feed. First point ≈ minus costs, last point = net. Add a reconciliation test |
+| Running P&L begins near −$1,000 one minute after entry, though the stop was about $592 away, and swings about $1,850 on a $1,120 gross move | Compute running P&L from the fills (and from the price feed once there is one, Phase 5 or V2). First point ≈ minus costs, last point = net. Add a reconciliation test |
 | "Adjusted cost $1,792,256" | Do not show |
 | "$" in front of forex prices | Show plain prices in mono |
 | Breakeven $0 to $0 | ±0.1R |

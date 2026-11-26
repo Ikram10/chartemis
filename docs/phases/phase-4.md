@@ -1,0 +1,149 @@
+# Phase 4 — Journal core
+
+**Approved by Ikram on 26 Nov 2026.** Sub-phases 4A–4E, stacked; each ends with Ikram's staging test.
+
+## Context
+Phase 3R is live: user models, the tag library, per-user settings, accounts from blueprints, the grading lab (3R-iii) and Today with Getting started (3R-iv). Nothing in the database holds a trade yet. Every Trades, Trade page, Grade, Notebook, Progress and Today screen runs on the fixture month in `/lab`.
+
+Phase 4 makes the journal real:
+- **Trades in:** add trades by hand or by cTrader CSV import.
+- **Trades reviewed:** grade them through the queue (per-trade snapshots), and journal the day.
+- **Discipline tracked:** the Progress Tracker, and Today with real calendar events.
+
+**Exit (master-plan §5):**
+- re-importing a file adds 0 trades;
+- totals match a hand calculation on 10 trades;
+- the fixture month reproduces `fixtures.md`.
+
+**Decided before this spec (26 Nov):**
+- no price data (MAE/MFE are entered by hand; the running P&L is built from fills);
+- no dollar index;
+- the calendar comes from the official agency schedules;
+- **`economic_events` is a shared table**, the second named exception to non-negotiable 4 (no `user_id`; read by signed-in users; written only by the job);
+- the job runs on **Vercel Cron** (daily, `CRON_SECRET`, a narrow server-only key).
+
+## Approach
+**Stacked sub-phases, one branch and PR each**, following the 3R pattern. The approved Gate D and 3R lab screens are the design. So each sub-phase goes **core → migration (staging) → live pages**, with a lab capture only for screens that don't exist yet. Each ends with Ikram's staging test, then prod on his go-ahead.
+
+**House style (from 0015–0017):**
+- select-only tables with RLS;
+- writes only through `security definer` functions with `auth.uid()` checks, an advisory lock, `rev` concurrency, NaN and line-break checks and payload caps;
+- composite `(id, user_id)` foreign keys;
+- a `supabase/tests/<area>_rls.sql` file per area that ends in `ALL_CHECKS_PASSED`;
+- PGlite drift tests (core's wording = SQL's wording);
+- `lib/<area>/{data,actions,mapping,input}.ts` with `loadForUser`, `requireUser`, and the shared `refused()`.
+
+---
+
+### 4A — Core extraction (`phase-4a-core`; no UI, no DB)
+Move the pure logic the lab proved into `packages/core`, driven by settings and never by templates or UK constants:
+- **`trade/entry.ts`** (from `lab/trade-entry.ts`):
+  - fill weighting, gross and net, planned R and required fields;
+  - per-exit pip value (USD/CAD at each exit's rate), using the user's `Instrument` and the account's `breakeven_r`;
+  - window and session through `deriveWindow` / `deriveSession`, in `settings.timeZone`;
+  - missed trades as planned-only.
+- **`import/ctrader.ts`** (from `lab/import-data.ts`):
+  - `parseExport` (RFC 4180, the exact columns) and server time → the user's zone;
+  - `groupTrades` by Position ID;
+  - the de-dupe key (Position ID + close time + volume), close-by-close;
+  - stop status (`given` / `needs-initial` / `none`, including moved stops);
+  - holding a part still open until the position is fully closed;
+  - **flagging a time that falls in a skipped DST hour as bad data** (23 Nov note).
+- **`stats/`** (from `lab/reports-data.ts` and `trades-data.ts`):
+  - `periodStats`, `expectancyR`, profit factor, average win/loss, `maxDrawdown` / `realisedPath` / `dailyDrawdowns`, `longestStreak` / `longestDayStreak`, `recoveryFactor`, `dayResult`;
+  - **R is nullable in every aggregate**: a No stop trade is left out, never 0R (non-negotiable 2; 23 Nov note).
+- **Progress:** `journalBy` takes the limit and the zone (no "07:00"/UK defaults).
+- **Retire** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `config/rules.ts`'s `ModelId`/`Pair` once nothing reads them. The lab rebuilds the fixture screens on `models/*` and the London/NY templates.
+- **Tests:** the fixture month through the new core reproduces `fixtures.md` (net +10.57R, 5W/3BE/4L, PF 3.54, Discipline 91, drawdown −1.15R); the import sample's preview (1 new / 11 skipped; first import 12 new / 6 needing an initial stop); boundary cases. rules-auditor after.
+- **Questions due here:** **Q6** (widen the excursion check) and **Q115** (pip values per account currency).
+
+### 4B — Trades in (`phase-4b-trades`; migration **0018**)
+- **Tables:**
+  - `trades`: account, instrument, model (optional), discretionary, direction, `trade_type` live/missed/sample, planned stop/target, risk, gross, commission, swap, net, **`r` nullable**, result, session, window, MAE/MFE (hand-entered), `source`, `import_id`, `dedupe_key` unique per account, `rev`;
+  - `trade_legs`: side, time, price, lots, commission, swap;
+  - `imports`: file name, counts, created_at, undone_at.
+- **Functions:**
+  - `save_trade`: idempotent on its id; rejects a stop on the wrong side; derived fields recomputed in SQL or checked against core;
+  - `import_trades` (one transaction: new trades plus closes added to existing ones);
+  - `undo_import` (newest only);
+  - `set_trade_archived` (no hard delete while reviewed).
+- **Guards:** **`delete_model` refuses a model that trades or reviews use** (the 0015 note). Archived accounts are refused.
+- **Pages:**
+  - `/trades` (Day · Week · Table on the approved components, fed by `lib/trades`);
+  - `/trades/[id]` (Stats, Executions, the hand-entered MAE/MFE with the excursion flag, the running P&L from fills);
+  - `/add-trade` (incl. missed);
+  - `/import` (upload, preview, initial stops, done, undo);
+  - Settings → Import history becomes real.
+  - The sidebar shows Trades and Add trade.
+  - The Dashboard KPIs, calendar and challenge cards read real trades: balance, day-start balance and trading days from trades.
+  - Today's "Can still lose today" uses real equity.
+- **Lab first only for new screens:** the MAE/MFE entry and a missed-trade row.
+- **Questions due here:** **Q81** and **Q86** (do payouts or resets change the balance or the peak?).
+- **Tests:**
+  - `trades_rls.sql`;
+  - PGlite drift for the save checks;
+  - e2e: import → re-import adds 0, Undo; 10 hand-checked trades.
+
+### 4C — Grading live (`phase-4c-grading`; migration **0019**)
+- **Tables:**
+  - `trade_reviews`: model_id, `snapshot jsonb` (`GradeSnapshot` schema 1 with `riskPct` / `r` / `riskCapPct`), score, verdict, A+ flag, emotion, graded_at;
+  - `trade_rule_results` (rule_id, result, reason);
+  - `trade_tags` (tag_id; scope checked against the trade's model, **tag ids, not values**);
+  - the Q120 Risk setting: `trading_settings.risk_cap_mistake_tag_id`.
+- **Function:** `save_review` (one transaction: snapshot, results, tags and the auto Mistakes tags). The snapshot is built by core `snapshotOf`; SQL checks its shape and that rule ids belong to the model.
+- **Pages:**
+  - `/grade` (the 3R-iii queue: ungraded trades, newest first) and `/grade/[tradeId]` (the panel; the store becomes a server-backed draft);
+  - the trade page's Strategy tab reads the snapshot;
+  - the Models Trades tab and rule cost read real reviews;
+  - the Today card shows the grading count.
+- **Question due here:** **Q87** (is the drawdown risk cut on realised or floating equity?), because `riskCapPct`'s `reducedRisk` now comes from real equity.
+
+### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0020**)
+- **Tables:**
+  - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);
+  - `daily_entries` (date, account, plan, recap, mood, sleep, confidence, stage times, **plan_first_saved_at, never overwritten** (Q72), closed_at);
+  - `progress_rules` and `progress_checks` (the five master-plan seeds, added by an idempotent step on first use, Q14).
+- **Setup:** two new env vars on Vercel (`CRON_SECRET`, and the writer key scoped to `economic_events`), plus `vercel.json` with the daily cron (Hobby allows once a day).
+- **Job:** `/api/cron/economic-events` (Vercel Cron daily, `CRON_SECRET`, with the writer key scoped to this one table). It parses BLS (ICS), BEA, Census, the FOMC calendar, ECB, StatCan and Eurostat, then maps to the news catalogue keys via `groupReleases`. A parser test per source, using saved sample files.
+- **Pages:**
+  - `/today` with Prepare (memo, the Today card, the event calendar with your news rules applied), Grade (→ `/grade`) and Close (mood, sleep, confidence, the day note, Close day);
+  - `/progress` (heat map, today's rules, follow rates, editing the rules);
+  - the Today card on the Dashboard gains events and yesterday's discipline.
+- **Questions due here:** **Q37**, **Q38**, **Q39**, **Q40**, **Q42**, **Q116** (the news-rule edge cases) and **Q88**.
+
+### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0021**)
+- **Tables:** `note_folders` (system kinds day/recap/trade/free, plus custom), `notes` (rich text as JSON, trade_id or date), `templates` (default per folder; the memo for day notes), `attachments` (owner trade/day/note, storage path, size, type).
+- **Storage:** a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
+- **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. The Sessions Recap folder is filled by Close day.
+
+---
+
+## Order and checkpoints
+- **Order:** 4A → 4B → 4C → 4D → 4E. 4D's calendar job can start after 4A, in parallel with 4B, because it touches only its own files.
+- **Per sub-phase:** CLAUDE.md's reviews (rules-auditor; db-security-auditor after each migration on staging; server-code-reviewer; ui-reviewer and ux-reviewer after screens; docs-sync).
+- **Checkpoints:** Ikram's staging test → merge → prod on his go-ahead.
+
+## Files touched (representative)
+- **Core:** `packages/core/src/{trade/entry.ts, import/ctrader.ts, stats/*, progress/progress.ts}`; remove `config/{rubric,taxonomy,rules}.ts` and `review/verdict.ts`.
+- **Migrations:** `supabase/migrations/0018_trades.sql` … `0021_notebook.sql`; `supabase/tests/{trades,reviews,journal,notebook}_rls.sql`.
+- **Web:** `apps/web/src/lib/{trades,reviews,journal,calendar,notebook}/*`; the real routes under `app/(app)/{trades,add-trade,import,grade,today,progress,notebook}`; `app/api/cron/economic-events/route.ts`; `vercel.json` (cron).
+- **Lab:** keeps its fixtures, rebuilt on the moved core helpers (`lab/*-data.ts` import from core instead of holding the logic).
+- **Docs:**
+  - `docs/phases/phase-4.md` (this spec);
+  - CLAUDE.md non-negotiable 4: add `economic_events` as the second exception;
+  - master-plan §4 (tables) and §5;
+  - the handoff.
+
+## Verification
+- **Unit:** core tests reproduce `fixtures.md`; import preview and de-dupe; nullable R in every stat; per-source calendar parsers.
+- **SQL:** each `*_rls.sql` ends in `ALL_CHECKS_PASSED` on staging (second user, anon refused, no direct writes, stale revs, refusals in core's words). The shared `economic_events`: signed-in users read only; anon nothing; only the job's role writes.
+- **e2e:**
+  - import a cTrader sample, re-import it (0 added), undo;
+  - add a trade by hand, then a missed trade;
+  - grade from the queue (snapshot saved, the verdict shown on the trade page);
+  - Today Prepare → Close;
+  - Progress scoring a day;
+  - a note with a screenshot;
+  - axe in both themes.
+- **Staging (Ikram):** import his real cTrader export (staging only; no real rows enter the repo), check 10 trades by hand, grade a day, close a day.
+- **Prod:** each migration after its PR merges, with the RLS checks re-run and the security advisor read; the CLI relinked to staging.
