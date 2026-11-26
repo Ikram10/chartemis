@@ -798,6 +798,7 @@
 - Every trading rule in core takes the user's settings: sessions, windows, news, risk cap, daily stop, drawdown and pip value. Ikram's values are the London/NY FX trading template (`templates/trading.ts`), copied exactly from the old constants, and `RULES` keeps only the emotions. Details are in phase-3r.md under 3R-ii-a.
 
 ## Done on 26 Nov (3R-ii-a-2, branch `phase-3r-ii-lab`, for Checkpoint A)
+- **Checkpoint A (3R-ii-a-2) approved by Ikram (26 Nov)** on the PR #33 preview.
 - The lab Settings pages for your trading rules: Risk, Sessions & windows, News and Instruments. Each autosaves while its checks pass, with Undo and "Start from London/NY FX". Details are in phase-3r.md under "Done in 3R-ii-a-2". ui, ux and rules reviews are done, with their findings fixed.
 
 ## Next actions, in order

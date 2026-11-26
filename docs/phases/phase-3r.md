@@ -183,6 +183,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
     - the late-release rule can't block a session that starts before the one that triggers it.
 
 ### Done in 3R-ii-a-2 (26 Nov, branch `phase-3r-ii-lab`, lab only; Checkpoint A)
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #33 preview. Next: ii-a-3 (live, migration 0016).
 - **Settings menu:** a new group with Risk, Sessions & windows, News and Instruments.
 - **Lab routes:**
   - `/lab/settings/risk` and `/risk/empty`: each rule is a sentence with its own switch; the drawdown rule is two sentences;
