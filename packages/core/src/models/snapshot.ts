@@ -61,7 +61,8 @@ export function snapshotOf(input: SnapshotInput): GradeSnapshot {
       graded: g.graded,
       rules: g.rules.map((r) => {
         const result: RuleResult | "undecided" = !ruleApplies(r, outcome, results) ? "na" : (results[r.id] ?? "undecided");
-        const reason = input.reasons?.[r.id];
+        // A rule that doesn't apply keeps no reason (one typed before the result changed).
+        const reason = result === "na" ? undefined : input.reasons?.[r.id];
         return {
           id: r.id,
           text: r.text,
