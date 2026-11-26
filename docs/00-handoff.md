@@ -854,8 +854,26 @@
 - **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Not yet: merging #36, #37 and #38, and 0017 on prod (each on his go-ahead).
 - **Questions for Ikram:** Q117 (a kind for added types, so they can be prop), Q118 (Promote's base balance), Q119 (Funded → Funded).
 
+## Done on 26 Nov (3R-iii, branch `phase-3r-iii-grading-lab`, stacked on #38; lab only)
+- **The grading lab** (`/lab/grade`): a queue and one panel per trade, keyboard first, the score and verdict live; a trade with no R can't be saved; the model starts on the one logged on the trade. Details and the checkpoint questions in phase-3r.md under "Done in 3R-iii".
+- Core `grade-input.ts` and `suggest.ts`; the practice month saves exactly the fixture snapshots (A+ on the same seven days).
+- rules-auditor, ui-reviewer and ux-reviewer findings fixed. Locally: unit tests, lint, build, e2e and screens pass.
+- **PR #39** opened (stacked on #38). Questions for Ikram: the checkpoint list in phase-3r.md.
+
+## Decided on 26 Nov (Q120, Q121; applied on `phase-3r-iii-grading-lab`)
+- **Q120:**
+  - a risk above the cap **never blocks Save**: it shows an inline warning and makes the verdict **"Rule break"**, with A+ withheld;
+  - a discretionary trade keeps "Discretionary" (Q101), with the warning;
+  - the Mistakes tag you link to the risk cap is added automatically. The London/NY FX template links none; the Risk setting and its column come with Phase 4;
+  - only hard input errors block Save. CLAUDE.md non-negotiable 2 is updated.
+- **Q121:** `GradeSnapshot` keeps `riskPct` and `r` (`number | null`) beside `riskCapPct`.
+- **3R-iii checkpoint: items 1–6 kept as built** (Ikram, 26 Nov). That covers the keys, the Met → Missed → N/A cycle, the starting model, reasons on hard misses only, no-R trades waiting for their stop, and keeping the per-trade timer in Phase 4. Also kept:
+  - exactly on the cap is within it;
+  - the Risk setting for the risk-cap Mistakes tag comes with Phase 4.
+- **Not yet:** approving the 3R-iii lab on the PR #39 preview, and merging #36–#39.
+
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3. Then 3R-iii; 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built). 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
@@ -892,6 +910,8 @@
 | 117 | A type you add is always custom, so it can't be a prop type (no Promote; the prop blueprints can't pick it). Should Add type ask for the kind of account? | 3R-ii-b-3 staging test |
 | 118 | Promote copies the old account's base balance. If a funded stage starts again at its nominal size, should the next stage take the initial balance instead? | 3R-ii-b-3 staging test |
 | 119 | Promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded? | 3R-ii-b-3 staging test |
+| 120 | *(closed 26 Nov: never blocks Save; a warning, and the verdict is Rule break, Discretionary kept on discretionary trades; the linked Mistakes tag is added)* Should a risk above the cap block Save? | — |
+| 121 | *(closed 26 Nov: yes, `riskPct` and `r` in the snapshot beside `riskCapPct`)* Keep the trade's risk % and R in the snapshot? | — |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

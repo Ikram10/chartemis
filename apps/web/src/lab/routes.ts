@@ -474,4 +474,34 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Tag library",
     description: "One library: pick one, required and model scope per category, Undo and save status; archiving a linked Mistakes tag warns.",
   },
+  {
+    path: "/lab/grade" as Route,
+    title: "Grade trades",
+    description: "The grading queue (3R-iii): the next trade to grade in one panel, keyboard first, with the score and verdict live.",
+  },
+  {
+    path: "/lab/grade/12-oct" as Route,
+    title: "Grade a trade with no stop",
+    description: "12 Oct: the stop is asked for in the panel; without it the trade has no R, so it can't be saved.",
+  },
+  {
+    path: "/lab/grade/19-nov/rule-break" as Route,
+    title: "Grade: a hard rule missed",
+    description: "Sample state: a hard rule missed, with its reason; the verdict is Rule break.",
+  },
+  {
+    path: "/lab/grade/19-nov/discretionary" as Route,
+    title: "Grade: discretionary",
+    description: "Sample state: Discretionary on; the verdict reads Discretionary and the risk is above the 0.5% discretionary cap.",
+  },
+  {
+    path: "/lab/grade/19-nov/keys" as Route,
+    title: "Grade: the keys",
+    description: "The keyboard keys shown in the panel.",
+  },
+  {
+    path: "/lab/grade/done" as Route,
+    title: "All graded",
+    description: "The empty queue: a calm All graded state with one next step.",
+  },
 ];

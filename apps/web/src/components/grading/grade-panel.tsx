@@ -1,0 +1,884 @@
+"use client";
+
+/**
+ * The grade panel (3R-iii, ux-review §4.3): one trade, the screenshot and key numbers beside the
+ * model's rules, tags and emotion, with the score and verdict live in a sticky footer. Keyboard
+ * first; no key works while you type in a field. Lab only: grades are held in memory.
+ */
+import {
+  activeGroups,
+  RULES,
+  RULE_KIND_LABELS,
+  snapshotOf,
+  tagsForTrade,
+  VERDICT_LABELS,
+  type Emotion,
+  type GradeSnapshot,
+  type LibraryCategory,
+  type ModelRule,
+  type RuleResult,
+} from "@chartemis/core";
+import { Check, ImageUp, Lock, TriangleAlert, Undo2 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { APlusLaurel } from "@/components/a-plus-laurel";
+import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { RValue } from "@/components/r-value";
+import { useMoney } from "@/components/trade/trade-format";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  applyPreset,
+  gradeView,
+  GRADING_LIBRARY,
+  GRADING_MODELS,
+  keyedRules,
+  nextInQueue,
+  RISK_CAP_TAG_SOURCE,
+  riskPctText,
+  startingModel,
+  tagValue,
+  useGrading,
+  type GradePreset,
+} from "@/lab/grading-lab";
+import { formatR } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ScoreRing, scoreText } from "./score-ring";
+import { GRADE_KEYS, isTypingTarget } from "./keys";
+
+export const GRADE_PATH = "/lab/grade";
+
+/** The lab timer's clock, read in handlers and effects only. */
+const clock = () => Date.now();
+
+const RESULT_LABEL: Readonly<Record<RuleResult, string>> = { met: "Met", missed: "Missed", na: "N/A" };
+
+/** One rule: its key, text, kind, and Met / Missed / N/A; a reason line when missed. */
+function RuleRow({
+  rule,
+  keyNumber,
+  result,
+  reason,
+  onSet,
+  onReason,
+  reasonRef,
+  onDone,
+}: {
+  rule: ModelRule;
+  keyNumber: number | null;
+  result: RuleResult | undefined;
+  reason: string;
+  onSet: (r: RuleResult) => void;
+  onReason: (text: string) => void;
+  reasonRef?: (el: HTMLInputElement | null) => void;
+  /** Escape or Enter in the reason field: back to the panel. */
+  onDone: () => void;
+}) {
+  const id = useId();
+  const options: RuleResult[] = rule.kind === "check" ? ["met", "missed", "na"] : ["met", "missed"];
+  if (rule.kind === "info") {
+    return (
+      <li className="flex items-start gap-3 py-1.5 pl-8">
+        <p className="type-label text-muted-foreground">
+          <span className="font-medium">Info · </span>
+          {rule.text}
+        </p>
+      </li>
+    );
+  }
+  return (
+    <li className="flex flex-col gap-1.5 py-1.5">
+      <div className="flex items-start gap-3">
+        {keyNumber !== null ? (
+          <span aria-hidden className="type-micro mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-raised tabular-nums text-foreground">
+            {keyNumber}
+          </span>
+        ) : (
+          <span aria-hidden className="size-5 shrink-0" />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p id={`${id}-text`} className="type-body">
+            {rule.text}
+          </p>
+          {rule.kind === "hard" ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <span title="A miss is a rule break, whatever the score" className="type-label inline-flex items-center gap-1 text-muted-foreground">
+                <Lock aria-hidden strokeWidth={1.5} className="size-3" />
+                {RULE_KIND_LABELS.hard}
+              </span>
+              {result === "missed" ? <RuleBreakBadge /> : null}
+            </span>
+          ) : null}
+        </div>
+        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 rounded-md ring-1 ring-[var(--control-border)] ring-inset">
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              role="radio"
+              aria-checked={result === o}
+              onClick={() => onSet(o)}
+              className={cn(
+                "type-label h-7 px-2.5 first:rounded-l-md last:rounded-r-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "inline-flex items-center gap-1",
+                result === o
+                  ? o === "missed"
+                    ? "bg-foreground font-medium text-background"
+                    : "bg-raised font-medium text-foreground ring-1 ring-foreground ring-inset"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {result === o && o === "met" ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
+              {RESULT_LABEL[o]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {result === "missed" ? (
+        <div className="flex flex-col gap-1 pl-8">
+          <label htmlFor={`${id}-reason`} className="type-label text-muted-foreground">
+            {rule.kind === "hard" ? "Reason (needed for a hard rule)" : "Reason (optional)"}
+          </label>
+          <Input
+            ref={reasonRef}
+            id={`${id}-reason`}
+            value={reason}
+            onChange={(e) => onReason(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" || e.key === "Enter") {
+                e.preventDefault();
+                e.stopPropagation();
+                onDone();
+              }
+            }}
+            aria-invalid={rule.kind === "hard" && !reason.trim() ? true : undefined}
+            className="h-8"
+            autoComplete="off"
+          />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** Chips for one tag category: a radio group when it is pick-one. Arrow keys move along it. */
+function ChipGroup({
+  category,
+  chosen,
+  auto,
+  onToggle,
+  groupRef,
+}: {
+  category: LibraryCategory;
+  chosen: readonly string[];
+  auto: ReadonlyMap<string, string>;
+  onToggle: (pickedId: string) => void;
+  groupRef: (el: HTMLDivElement | null) => void;
+}) {
+  const id = useId();
+  const move = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={id} className="type-label text-muted-foreground">
+        {category.label}
+        {category.required ? " · needed" : ""}
+        {category.pickOne ? " · pick one" : ""}
+      </p>
+      <div ref={groupRef} role={category.pickOne ? "radiogroup" : "group"} aria-labelledby={id} onKeyDown={move} className="flex flex-wrap gap-1.5">
+        {category.tags.map((t) => {
+          const on = chosen.includes(t.id);
+          const by = auto.get(t.id);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role={category.pickOne ? "radio" : "checkbox"}
+              aria-checked={on}
+              onClick={() => !by && onToggle(t.id)}
+              aria-describedby={by ? `${id}-${t.id}-by` : undefined}
+              className={cn(
+                "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                on
+                  ? category.kind === "mistakes"
+                    ? "bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] text-ochre ring-transparent"
+                    : "bg-raised font-medium text-foreground ring-foreground"
+                  : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+              )}
+            >
+              {t.value}
+              {by ? (
+                <span id={`${id}-${t.id}-by`} className="type-micro text-muted-foreground">
+                  · {by === RISK_CAP_TAG_SOURCE ? "added: risk above the cap" : "added by a missed rule"}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The screenshot: pasted (Ctrl+V) or dropped, held in this tab only. Storage comes in Phase 4. */
+function Screenshot() {
+  const [src, setSrc] = useState<string | null>(null);
+  const take = useCallback((file: File | undefined | null) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    setSrc((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(file);
+    });
+  }, []);
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => take([...(e.clipboardData?.files ?? [])][0]);
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [take]);
+  return (
+    <div
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        take(e.dataTransfer.files[0]);
+      }}
+      className="flex aspect-video max-h-[70vh] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border border-dashed border-input text-center"
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised
+        <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
+      ) : (
+        <>
+          <ImageUp aria-hidden strokeWidth={1.5} className="size-6 text-muted-foreground" />
+          <p className="type-body">Paste a screenshot (Ctrl+V) or drop it here</p>
+          <p className="type-label text-muted-foreground">Kept in this tab only in the lab; storage comes in Phase 4.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "What's saved": the snapshot as readable rows, so later rule edits never change this grade (Q-D). */
+function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
+  return (
+    <details className="card-surface p-4">
+      <summary className="type-label cursor-pointer text-muted-foreground">What&apos;s saved with this grade</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="type-label text-muted-foreground">
+          {snapshot.model.name} as it stands now · {VERDICT_LABELS[snapshot.verdict]} · {snapshot.score.passed} of {snapshot.score.total}
+          {snapshot.r !== null ? ` · ${formatR(snapshot.r)}` : ""}
+          {snapshot.riskPct !== null ? ` · risk ${riskPctText(snapshot.riskPct, snapshot.riskCapPct)}` : ""}
+          {snapshot.riskCapPct !== null ? ` · risk cap ${snapshot.riskCapPct}%` : ""}. Editing the model later never changes it.
+        </p>
+        {snapshot.groups.map((g) => (
+          <div key={g.id} className="flex flex-col gap-1">
+            <p className="type-label font-medium">{g.title}</p>
+            <ul className="flex flex-col gap-0.5">
+              {g.rules.map((r) => (
+                <li key={r.id} className="type-label flex gap-2 text-muted-foreground">
+                  <span className="w-20 shrink-0 text-foreground">{r.result === "undecided" ? "To grade" : r.result === "na" ? "N/A" : RESULT_LABEL[r.result]}</span>
+                  <span>
+                    {r.text}
+                    {r.reason ? ` — ${r.reason}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; preset?: GradePreset; keysOpen?: boolean }) {
+  const router = useRouter();
+  const money = useMoney();
+  const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
+  const queue = useGrading((s) => s.queue);
+  const saved = useGrading((s) => s.saved);
+  const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
+  const store = useGrading.getState;
+  const v = useMemo(() => gradeView(slug, draft), [slug, draft]);
+  const t = v.trade;
+  const [current, setCurrent] = useState(0);
+  const [showKeys, setShowKeys] = useState(keysOpen);
+  /** A refusal to save, shown beside the button; `said` is for screen readers only. */
+  const [problem, setProblem] = useState("");
+  const [said, setSaid] = useState("");
+  /** Cleared first, so the same message is announced again. */
+  const say = (m: string) => {
+    setSaid("");
+    requestAnimationFrame(() => setSaid(m));
+  };
+  const root = useRef<HTMLDivElement>(null);
+  const reasonInputs = useRef(new Map<string, HTMLInputElement>());
+  const chipGroups = useRef(new Map<string, HTMLDivElement>());
+  const emotionGroup = useRef<HTMLDivElement>(null);
+  const groups = v.model ? activeGroups(v.model) : [];
+  // Keys move only between groups that have something to grade now.
+  const navigable = groups.map((g, i) => (keyedRules(g.rules, v.outcome, draft.results).length ? i : -1)).filter((i) => i >= 0);
+  const cur = navigable.includes(current) ? current : (navigable[0] ?? 0);
+  const stopInput = useRef<HTMLInputElement>(null);
+  const modelGroup = useRef<HTMLDivElement>(null);
+  const categories = useMemo(() => (v.model ? tagsForTrade(GRADING_LIBRARY, v.model.id) : []), [v.model]);
+  const auto = useMemo(() => new Map(v.autoTags.map((a) => [a.id, a.rule])), [v.autoTags]);
+  // Discretionary is the toggle (Q101), so its old tag category isn't offered here.
+  const offered = categories.filter((c) => c.id !== "discretion");
+  const onTrade = (c: LibraryCategory) => c.tags.some((x) => v.tagIds.includes(x.id));
+  const mainCategories = offered.filter((c) => c.required || onTrade(c));
+  const moreCategories = offered.filter((c) => !mainCategories.includes(c));
+  const [moreOpen, setMoreOpen] = useState(false);
+  /** The stop while it is being typed; it counts once you press Enter or leave the field. */
+  const [stopTyping, setStopTyping] = useState<string | null>(null);
+  const commitStop = () => {
+    if (stopTyping === null) return;
+    const text = stopTyping;
+    setStopTyping(null);
+    if (text !== draft.stopText) store().change(slug, (d) => ({ ...d, stopText: text }));
+  };
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  const position = queue.indexOf(slug);
+  const modelSource = startingModel(slug, saved).id === draft.modelId ? startingModel(slug, saved).source : "picked";
+
+  // Opening the trade starts the lab timer, and a state route applies its sample once.
+  useEffect(() => {
+    store().open(slug, clock());
+    if (preset && !(slug in store().drafts)) store().change(slug, (d) => applyPreset(slug, d, preset));
+    root.current?.focus({ preventScroll: true });
+  }, [slug, preset, store]);
+
+  // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
+  const backToPanel = () => root.current?.focus({ preventScroll: true });
+
+  const set = (rule: ModelRule, result: RuleResult) => {
+    store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: result } }));
+    if (result === "missed" && rule.kind === "hard") requestAnimationFrame(() => reasonInputs.current.get(rule.id)?.focus());
+  };
+
+  const toggleTag = (category: LibraryCategory, pickedId: string) => {
+    store().change(slug, (d) => {
+      const has = d.tagIds.includes(pickedId);
+      const others = category.pickOne ? d.tagIds.filter((x) => !category.tags.some((ct) => ct.id === x)) : d.tagIds.filter((x) => x !== pickedId);
+      if (has && category.pickOne && category.required) return d;
+      return { ...d, tagIds: has ? others : [...others, pickedId] };
+    });
+    // A pick-one choice is made in one key press: focus goes back to the panel.
+    if (category.pickOne) backToPanel();
+  };
+
+  const saveAndNext = () => {
+    const problems = store().save(slug, clock());
+    if (problems.length) {
+      const first = problems[0]!;
+      setProblem(first);
+      goTo(first);
+      return;
+    }
+    say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
+    const next = nextInQueue(store().queue, store().saved, slug);
+    router.push((next ? `${GRADE_PATH}/${next}` : `${GRADE_PATH}/done`) as Route);
+  };
+
+  /** Focus and show what a save refusal names: the reason, the stop, a needed tag, or the rules left. */
+  const goTo = (p: string) => {
+    const focus = (el: HTMLElement | null | undefined) => {
+      el?.scrollIntoView({ block: "center" });
+      el?.focus({ preventScroll: true });
+    };
+    if (p.startsWith("Give a reason")) {
+      const rule = groups.flatMap((g) => g.rules).find((r) => r.kind === "hard" && draft.results[r.id] === "missed" && !(draft.reasons[r.id] ?? "").trim());
+      return focus(rule ? reasonInputs.current.get(rule.id) : null);
+    }
+    if (p.startsWith("Set the stop")) return focus(stopInput.current);
+    const needed = offered.find((c) => p.startsWith(`${c.label}:`));
+    if (needed) return focus(chipGroups.current.get(needed.id)?.querySelector<HTMLButtonElement>("button"));
+    if (/still to grade/.test(p)) {
+      const gi = navigable.find((i) => keyedRules(groups[i]!.rules, v.outcome, draft.results).some((r) => draft.results[r.id] === undefined));
+      if (gi !== undefined) setCurrent(gi);
+    }
+  };
+
+  // The current group stays in view, clear of the sticky footer, and is announced.
+  const currentId = groups[cur]?.id;
+  useEffect(() => {
+    if (!currentId) return;
+    document.getElementById(`group-${currentId}`)?.closest("section")?.scrollIntoView({ block: "nearest" });
+  }, [currentId]);
+
+  // The keyboard path (GRADE_KEYS): rules by group, all met, tags, emotion, discretionary, save.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        if (isTypingTarget(e.target)) return;
+        e.preventDefault();
+        if (store().undoLast(slug)) say("Undone.");
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+      const inside = root.current?.contains(e.target as Node) || e.target === document.body;
+      if (!inside) return;
+      // Caps Lock and Shift don't change a shortcut.
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === "Escape") {
+        if (showKeys) setShowKeys(false);
+        backToPanel();
+        return;
+      }
+      // Buttons and chips handle their own Enter and Space.
+      const onControl = (e.target as HTMLElement).closest?.("button, a, [role=radio], [role=checkbox]");
+      if ((k === "Enter" || k === " ") && onControl) return;
+      if (k === "?") return setShowKeys((s) => !s);
+      if (k === "ArrowDown" || k === "j" || k === "ArrowUp" || k === "k") {
+        e.preventDefault();
+        const at = navigable.indexOf(cur);
+        const next = navigable[Math.min(Math.max(at + (k === "ArrowDown" || k === "j" ? 1 : -1), 0), navigable.length - 1)];
+        if (next === undefined) return;
+        setCurrent(next);
+        say(`${groups[next]!.title}: keys 1 to ${keyedRules(groups[next]!.rules, v.outcome, draft.results).length}.`);
+        return;
+      }
+      if (/^[1-9]$/.test(k)) {
+        const rule = keyedRules(groups[cur]?.rules ?? [], v.outcome, draft.results)[Number(k) - 1];
+        if (rule) {
+          e.preventDefault();
+          store().cycle(slug, rule);
+          const now = store().draft(slug).results[rule.id];
+          say(`Rule ${k}, ${now ? RESULT_LABEL[now] : "to grade"}.`);
+          if (now === "missed" && rule.kind === "hard") requestAnimationFrame(() => reasonInputs.current.get(rule.id)?.focus());
+        }
+        return;
+      }
+      if (k === "g") {
+        e.preventDefault();
+        const buttons = modelGroup.current?.querySelectorAll<HTMLButtonElement>("button");
+        return ([...(buttons ?? [])].find((b) => b.getAttribute("aria-checked") === "true") ?? buttons?.[0])?.focus();
+      }
+      if (k === "t") return stopInput.current ? (e.preventDefault(), stopInput.current.focus()) : undefined;
+      if (k === "a") return (store().markAllMet(slug), say("Every rule left to grade marked met."));
+      if (k === "d") {
+        store().change(slug, (d) => ({ ...d, discretionary: !d.discretionary }));
+        return say(draft.discretionary ? "Discretionary off." : "Discretionary on.");
+      }
+      if (k === "s" || k === "m") {
+        e.preventDefault();
+        const chosen = v.tagIds;
+        const target =
+          k === "m"
+            ? offered.find((c) => c.kind === "mistakes")
+            : offered.find((c) => c.kind !== "mistakes" && c.required && !c.tags.some((x) => chosen.includes(x.id)));
+        if (!target) return say(k === "s" ? "All needed tags are picked." : "No Mistakes tags for this model.");
+        if (target && moreCategories.includes(target) && !moreOpen) {
+          setMoreOpen(true);
+          requestAnimationFrame(() => chipGroups.current.get(target.id)?.querySelector<HTMLButtonElement>("button")?.focus());
+          return;
+        }
+        const group = target ? chipGroups.current.get(target.id) : undefined;
+        group?.querySelector<HTMLButtonElement>("button")?.focus();
+        return;
+      }
+      if (k === "e") return (e.preventDefault(), emotionGroup.current?.querySelector<HTMLButtonElement>("button")?.focus());
+      if (k === "Enter") return (e.preventDefault(), saveAndNext());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // Only once the result is known: nothing is assumed for a trade with no R.
+  const snapshotNow =
+    v.model && v.outcome
+      ? snapshotOf({ model: v.model, results: draft.results, reasons: draft.reasons, outcome: v.outcome, discretionary: draft.discretionary, gradedAt: "now", riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
+      : null;
+  const stopSet = t.rResult.kind !== "ok" && v.r.kind === "ok";
+  const stopReason =
+    t.rResult.kind === "ok" || !draft.stopText.trim()
+      ? null
+      : !(Number(draft.stopText) > 0)
+        ? "Not a price. Type the stop, for example 1.11979."
+        : v.r.kind === "invalid-stop"
+          ? "That stop is on the profit side or at entry."
+          : null;
+  // Net takes the colour of the result decided on R (Q78: neutral with no R).
+  const netTone = v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
+
+  return (
+    <div ref={root} tabIndex={-1} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="type-label text-muted-foreground">
+            Grade trades{position >= 0 ? ` · ${position + 1} of ${queue.length}` : ""}
+          </p>
+          <h1 id="grade-title" className="type-page-title">
+            {t.dateLabel} · {t.pair} {t.direction.toLowerCase()}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => (store().undoLast(slug) ? say("Undone.") : null)} disabled={!canUndo}>
+            <Undo2 aria-hidden strokeWidth={1.5} />
+            Undo
+          </Button>
+          <Button variant="outline" aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
+            Keys
+          </Button>
+        </div>
+      </div>
+
+      {showKeys ? (
+        <section aria-label="Keyboard keys" className="card-surface p-4">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
+            {GRADE_KEYS.map(([key, what]) => (
+              <div key={key} className="flex gap-3">
+                <dt className="type-label w-20 shrink-0 font-mono">{key}</dt>
+                <dd className="type-label text-muted-foreground">{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,46rem)]">
+        {/* Left: the screenshot and the trade's numbers. */}
+        <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+          <Screenshot />
+          <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
+              {(
+                [
+                  ["R", v.r.kind === "ok" ? <RValue key="r" value={v.r} /> : "—"],
+                  ["Net", <span key="n" className={netTone}>{money(t.net, { signed: true })}</span>],
+                  ["Entry", <span key="e" className="font-mono">{t.entry.toFixed(5)}</span>],
+                  [
+                    "Stop",
+                    t.stopField !== null && t.rResult.kind === "ok" ? (
+                      <span key="s" className="font-mono">{t.stopField.toFixed(5)}</span>
+                    ) : stopSet ? (
+                      <span key="s" className="font-mono">{Number(draft.stopText).toFixed(5)}</span>
+                    ) : (
+                      "—"
+                    ),
+                  ],
+                  ["Target", <span key="tg" className="font-mono">{t.targetField.toFixed(5)}</span>],
+                  ["Opened", t.openTime.slice(0, 5)],
+                  ["Closed", t.closeTime.slice(0, 5)],
+                  ["Session", t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : "—"],
+                  ["Window", t.window],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex flex-col">
+                  <dt className="type-label text-muted-foreground">{label}</dt>
+                  <dd className="type-body">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="type-label text-muted-foreground">Session and window come from the open time.</p>
+            <div className="flex flex-wrap gap-2">
+              {t.rResult.kind !== "ok" && !stopSet ? <NoStopFlag reason={t.rResult.kind === "invalid-stop" ? t.rResult.reason : "no-stop"} /> : null}
+              {stopSet ? <span className="type-label text-muted-foreground">Stop set here; R is now net of costs.</span> : null}
+              {t.excursion?.issues.length ? <DataQualityFlag issues={t.excursion.issues} /> : null}
+            </div>
+            {t.rResult.kind !== "ok" ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor="grade-stop" className="type-label text-muted-foreground">
+                  Initial stop (needed for R) · T
+                </label>
+                <Input
+                  ref={stopInput}
+                  id="grade-stop"
+                  inputMode="decimal"
+                  value={stopTyping ?? draft.stopText}
+                  onChange={(e) => setStopTyping(e.target.value)}
+                  onBlur={commitStop}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== "Escape") return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    commitStop();
+                    backToPanel();
+                  }}
+                  aria-invalid={stopReason ? true : undefined}
+                  aria-describedby={stopReason ? "grade-stop-problem" : undefined}
+                  className="h-8 font-mono"
+                  autoComplete="off"
+                />
+                {stopReason ? (
+                  <span id="grade-stop-problem" className="type-label text-ochre">
+                    {stopReason}
+                  </span>
+                ) : !stopSet ? (
+                  <span className="type-label text-muted-foreground">The imported stop was at entry. Type the initial stop.</span>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        {/* Right: model, rules, tags, emotion. */}
+        <div className="flex flex-col gap-4">
+          <section aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                ref={modelGroup}
+                role="radiogroup"
+                aria-label="Model (G)"
+                className="flex flex-wrap gap-1.5"
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+                  const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                  if (i < 0) return;
+                  e.preventDefault();
+                  buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+                }}
+              >
+                {GRADING_MODELS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.modelId === m.id}
+                    onClick={() => {
+                      if (draft.modelId === m.id) return backToPanel();
+                      const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
+                      store().change(slug, (d) => ({ ...d, modelId: m.id, results: {}, reasons: {}, tagIds: [] }));
+                      say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
+                      backToPanel();
+                    }}
+                    className={cn(
+                      "type-label h-8 rounded-md px-3 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      draft.modelId === m.id ? "bg-raised font-medium text-foreground ring-foreground" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                    )}
+                  >
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+              <label className="type-label flex items-center gap-2">
+                <Switch checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => ({ ...d, discretionary: on }))} />
+                Discretionary
+              </label>
+            </div>
+            <p className="type-label text-muted-foreground">
+              {draft.discretionary
+                ? "Graded against the model it partly follows; the verdict reads Discretionary."
+                : modelSource === "logged"
+                  ? "The model you logged before entry. Changing it starts the rules again."
+                  : modelSource === "suggested"
+                    ? "Suggested from your last graded trade on this pair and session. Check it; changing it starts the rules again."
+                    : "Pick the model this trade followed."}
+            </p>
+            {v.overCap ? (
+              // Q120: a warning, never a block. Crimson is for rule breaks (Q19); a discretionary
+              // trade keeps its own verdict (Q101), so its over-cap line stays ochre.
+              <p role="status" className={cn("type-label inline-flex items-center gap-1.5", draft.discretionary ? "text-ochre" : "text-crimson")}>
+                <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+                {draft.discretionary
+                  ? `Risk ${riskPctText(v.riskPct!, v.capPct)} is above your ${v.capPct}% discretionary cap. The risk cap never blocks saving.`
+                  : `Rule break: risk ${riskPctText(v.riskPct!, v.capPct)} is above your ${v.capPct}% risk cap. The risk cap never blocks saving.`}
+              </p>
+            ) : v.capUnchecked ? (
+              <p role="status" className="type-label text-muted-foreground">
+                Risk % unknown (no balance before this trade), so the {v.capPct}% {draft.discretionary ? "discretionary cap" : "risk cap"} can&apos;t be checked, and
+                there&apos;s no A+.
+              </p>
+            ) : null}
+            {v.capTagOutOfScope ? (
+              <p role="status" className="type-label text-muted-foreground">
+                The Mistakes tag linked to your risk cap doesn&apos;t apply to this trade&apos;s model, so it wasn&apos;t added.
+              </p>
+            ) : null}
+          </section>
+
+          {groups.map((g, gi) => {
+            const keyed = keyedRules(g.rules, v.outcome, draft.results);
+            const isCurrent = gi === cur && keyed.length > 0;
+            return (
+              <section
+                key={g.id}
+                aria-labelledby={`group-${g.id}`}
+                onFocus={() => keyed.length && setCurrent(gi)}
+                className={cn("card-surface flex scroll-mb-32 flex-col gap-1 p-4", isCurrent && "shadow-[inset_3px_0_0_var(--color-foreground)]")}
+              >
+                <h2 id={`group-${g.id}`} className="type-card-title flex items-baseline justify-between gap-2">
+                  <span>{g.title}</span>
+                  <span className="flex items-center gap-2">
+                    {isCurrent ? (
+                      <span className="type-label rounded-sm bg-raised px-1.5 font-normal text-foreground">{keyed.length === 1 ? "Key 1" : `Keys 1–${keyed.length}`}</span>
+                    ) : null}
+                    <span className="type-label font-normal text-muted-foreground">{g.graded ? "Graded section" : "Not graded"}</span>
+                  </span>
+                </h2>
+                <ul className="flex flex-col divide-y divide-border">
+                  {g.rules.map((r) => {
+                    const waits = v.outcome === null && r.kind !== "info" && r.appliesTo !== "always";
+                    const appliesElsewhere = v.outcome !== null && r.kind !== "info" && r.appliesTo !== "always" && r.appliesTo !== v.outcome;
+                    if (waits)
+                      return (
+                        <li key={r.id} className="type-label py-1.5 pl-8 text-muted-foreground">
+                          {r.text} · set the stop to grade this
+                        </li>
+                      );
+                    if (appliesElsewhere) return null;
+                    const n = keyed.indexOf(r);
+                    return (
+                      <RuleRow
+                        key={r.id}
+                        rule={r}
+                        keyNumber={isCurrent && n >= 0 ? n + 1 : null}
+                        result={draft.results[r.id]}
+                        reason={draft.reasons[r.id] ?? ""}
+                        onSet={(res) => set(r, res)}
+                        onReason={(text) => store().change(slug, (d) => ({ ...d, reasons: { ...d.reasons, [r.id]: text } }))}
+                        onDone={backToPanel}
+                        reasonRef={(el) => {
+                          if (el) reasonInputs.current.set(r.id, el);
+                          else reasonInputs.current.delete(r.id);
+                        }}
+                      />
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+
+          {v.model ? (
+            <section aria-label="Tags" className="card-surface flex flex-col gap-3 p-4">
+              <h2 className="type-card-title">Tags</h2>
+              {mainCategories.map((c) => (
+                <ChipGroup
+                  key={c.id}
+                  category={c}
+                  chosen={v.tagIds}
+                  auto={auto}
+                  onToggle={(id) => toggleTag(c, id)}
+                  groupRef={(el) => {
+                    if (el) chipGroups.current.set(c.id, el);
+                    else chipGroups.current.delete(c.id);
+                  }}
+                />
+              ))}
+              {moreCategories.length ? (
+                <details ref={moreRef} open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)} className="flex flex-col gap-3">
+                  <summary className="type-label cursor-pointer text-muted-foreground">More tags (M)</summary>
+                  <div className="mt-3 flex flex-col gap-3">
+                    {moreCategories.map((c) => (
+                      <ChipGroup
+                        key={c.id}
+                        category={c}
+                        chosen={v.tagIds}
+                        auto={auto}
+                        onToggle={(id) => toggleTag(c, id)}
+                        groupRef={(el) => {
+                          if (el) chipGroups.current.set(c.id, el);
+                          else chipGroups.current.delete(c.id);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4">
+            <h2 id="grade-emotion" className="type-card-title">
+              Emotion <span className="type-label font-normal text-muted-foreground">· optional</span>
+            </h2>
+            <div ref={emotionGroup} role="radiogroup" aria-labelledby="grade-emotion" className="flex flex-col gap-2" onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+              const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              if (i < 0) return;
+              e.preventDefault();
+              buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+            }}>
+              {(["positive", "negative"] as const).map((side) => (
+                <div key={side} className="flex flex-wrap items-center gap-1.5">
+                  <span className="type-micro w-16 text-muted-foreground">{side === "positive" ? "Positive" : "Negative"}</span>
+                  {RULES.emotions.value[side].map((em: Emotion) => (
+                    <button
+                      key={em}
+                      type="button"
+                      role="radio"
+                      aria-checked={draft.emotion === em}
+                      onClick={() => {
+                        store().change(slug, (d) => ({ ...d, emotion: d.emotion === em ? null : em }));
+                        backToPanel();
+                      }}
+                      className={cn(
+                        "type-label h-7 rounded-sm px-2 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        draft.emotion === em ? "bg-raised font-medium text-foreground ring-foreground" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                      )}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {snapshotNow ? (
+            <SnapshotPreview snapshot={snapshotNow} />
+          ) : v.model ? (
+            <p className="type-label text-muted-foreground">What&apos;s saved shows once the stop is set: without R the trade has no result yet.</p>
+          ) : null}
+        </div>
+      </div>
+
+      {/* The score and verdict stay in view while grading. */}
+      <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-4">
+          <ScoreRing score={v.score} verdict={v.verdict} className="size-[72px]" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
+              <span className={cn("type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
+                {VERDICT_LABELS[v.verdict]}
+              </span>
+              {v.aPlus ? (
+                <span className="inline-flex items-center gap-1">
+                  <APlusLaurel size={18} />
+                  <span className="type-label text-muted-foreground">A+</span>
+                </span>
+              ) : null}
+            </p>
+            <p className="type-label text-muted-foreground tabular-nums">
+              {scoreText(v.score)}
+              {v.outcome === null && v.score?.total ? " so far" : ""}
+              {v.problems.length ? "" : " · ready to save"}
+            </p>
+            {v.problems.length && !(problem && v.problems.includes(problem)) ? <p className="type-label text-ochre">To save: {v.problems[0]}</p> : null}
+          </div>
+          <p aria-live="polite" className="sr-only">
+            {said}
+          </p>
+          {problem && v.problems.includes(problem) ? (
+            <p className="type-label text-ochre" role="alert">
+              {problem}
+            </p>
+          ) : null}
+          <Button onClick={saveAndNext} size="lg">
+            Save &amp; next <span className="type-micro font-mono opacity-80">Enter</span>
+          </Button>
+        </div>
+        {Object.keys(saved).length ? (
+          <p className="type-label mt-1 text-muted-foreground">
+            <Link href={`${GRADE_PATH}/done` as Route} className="underline underline-offset-4">
+              {Object.keys(saved).length} graded this session
+            </Link>
+          </p>
+        ) : null}
+      </section>
+    </div>
+  );
+}

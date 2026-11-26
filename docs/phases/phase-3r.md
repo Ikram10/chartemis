@@ -30,7 +30,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | Direction | Commercial; the app is the source of truth; the trading docs are the template source only (Q-F). Unlimited models (create, rename, reorder, archive; delete only if unused). |
 | Rules | A model has rule groups. Each rule is one line plus an optional detail, with a kind (**Check · Hard rule · Info**), an applies-to (always / winner / loser / breakeven), and an optional Mistakes tag added on a miss. |
 | Q-B | A group can be a **graded section**: it passes only if all its applicable rules are met. Score = sections passed ÷ graded sections (shown as stars when there are 5), otherwise rules met ÷ applicable rules. Info never counts. |
-| Rule break | **"Rule break" = any hard rule missed, or a score below the model's optional pass mark.** Ikram's templates use pass mark 4 of 5 (audit_rubric: 3/5 or below = rule break), so the 3 Nov fixture stays a rule break. |
+| Rule break | **"Rule break" = any hard rule missed, a score below the model's optional pass mark, or a risk above the risk cap (Q120, 26 Nov; never blocks Save; a discretionary trade keeps "Discretionary").** Ikram's templates use pass mark 4 of 5 (audit_rubric: 3/5 or below = rule break), so the 3 Nov fixture stays a rule break. |
 | Auto-fails | In the templates, the three automatic fails are **hard rules inside their sections**: No DXY confirmation and dual sweep in II, wrong trigger in III. |
 | Q101 | **Discretionary is a flag on a trade, not a model** (Ikram, 25 Nov; replaces the built-in Discretion model). A discretionary trade deliberately breaks part of a model's rules (for example entering early without confirmation), or is an idea outside the playbook. It names the model it partly follows when there is one, or none. With a model it is graded against that model's rules, and its verdict reads **"Discretionary"** in place of "Rule break". The discretion risk cap (settings; Ikram's is 0.5%) is checked on every discretionary trade. Model stats show the rule-following trades by default, with a toggle to include the discretionary ones and a comparison. playbook §8, audit_rubric §4 (v3.6) and risk_management §1 are updated. |
 | History | Edits are live, with autosave and Undo; no draft, publish, diff or versions. Phase 4 stores a per-trade snapshot. Rule ids are stable, so a reworded or archived rule keeps its history (Q-D). |
@@ -257,6 +257,32 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
   - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
 
+### Done in 3R-iii (26 Nov, branch `phase-3r-iii-grading-lab`, lab only; the grading checkpoint)
+- **The grading queue and panel** (`/lab/grade`, ux-review §4.3, G1–G5, L1), on fixtures with nothing saved:
+  - the queue: 19 Nov (unreviewed) and 12 Oct (No stop); "Practice on the month" loads the 11 reviewed trades ungraded, then the two (12 Oct last), to time the 30-second target; each chip shows the seconds taken;
+  - the panel: the screenshot (paste or drop, kept in the tab) and the trade's numbers (R first, net coloured by R's result, stop, target, times, derived session and window) beside the model, its rule groups, the tags and an optional emotion; the score and verdict are the page's hero in a sticky footer, with Save & next;
+  - the model starts on the one logged on the trade; with none (an import), it is suggested from your last graded trade on the same pair and session (core `suggestModel`);
+  - the keys: `G` model, `↑ ↓` / `J K` groups (only those with something to grade, scrolled into view and announced), `1`–`9` cycle a rule (Met → Missed → N/A; never N/A on a hard rule; a group's tenth gradable rule onwards takes a click), `A` all met, `S` the next needed tag (a needed pick-one never un-picks itself), `M` Mistakes, `E` emotion, `D` Discretionary, `T` the stop, `Enter` save and next, `Ctrl+Z` undo, `?` keys, `Esc` back to the rules. Caps Lock doesn't matter; keys typed in a field are text. A clean trade is about 6 keys;
+  - a missed hard rule shows Rule break on its row and asks for a reason (other misses: optional); a missed rule's Mistakes tag is added by itself and labelled so; tags beyond the needed ones and those on the trade sit behind "More tags (M)"; Discretion's old tag category isn't offered (the toggle is the flag, Q101);
+  - a refusal to save says what is missing and takes you there (the reason, the stop, the needed tag, the rules left);
+  - **no R, nothing assumed:** a trade with no usable stop can't be saved, with a model or without; its verdict stays "Not fully graded" (a missed hard rule still shows as a rule break); the stop is typed in the panel and counts on Enter or leaving the field; R then comes from core `computeR`, net of costs, and the result from ±0.1R;
+  - Discretionary reads "Discretionary"; a risk above the cap (the discretion cap when discretionary, from your Risk settings) shows a flag; with no balance before the trade it says the cap can't be checked;
+  - "What's saved" shows the snapshot (rules as graded, results, reasons, score, verdict, risk cap), only once the result is known;
+  - `/lab/grade/done`: "All graded" with the count and average time; opened directly it grades the queue as a labelled sample.
+- **Core:** `models/grade-input.ts` (`cycleResult`, `gradable`, `keyableRules`, `allMet`, `saveProblems`, `NO_OUTCOME`), `models/suggest.ts` (`suggestModel`); a snapshot keeps no reason on a rule that doesn't apply.
+- **Lab:** `lab/grading-lab.ts` (store, `gradeView`, `startingModel`), `components/grading/*`, routes `/lab/grade`, `/[day]`, `/19-nov/{rule-break, discretionary, keys}`, `/done`.
+- **Tests:** core `grade-input.test.ts`; `lab/grading-lab.test.ts` (each reviewed trade graded as its review saves exactly the fixture snapshot, A+ on the same seven days; 12 Oct can't be saved without a stop, even as Discretionary with no model); `e2e/lab-grade.spec.ts` (axe in both themes, the keyboard path to "All graded", a hard-rule miss and Undo, discretionary, keys in a field).
+- **Reviews:** rules-auditor, ui-reviewer and ux-reviewer findings fixed (above). Not done (minor): the queue strip and the header controls stay two rows; Practice and the session's grades vanish on reload (lab store); the full-page capture shows the sticky footer mid-page.
+- **Checkpoint (Ikram, 26 Nov): items 1–6 kept as built**, with the two Q120 choices below (exactly on the cap is within it; the risk-cap tag setting comes with Phase 4):
+  1. keys `1`–`N` per group with `↑ ↓` between groups;
+  2. one key cycles Met → Missed → N/A;
+  3. the model starts on the one logged on the trade, else the suggestion from the same pair and session;
+  4. a reason is needed on a missed hard rule only;
+  5. a trade with no R waits for its stop and can't be saved without it;
+  6. the per-trade timer is kept in Phase 4;
+  7. *(decided 26 Nov, Ikram)* **Q120:** a risk above the cap never blocks Save, so real mistakes are logged honestly. It shows an inline warning when risk % > the cap, and the verdict is "Rule break" (core `isOverRiskCap`, `verdictOf({ overRiskCap })`; A+ withheld). A discretionary trade keeps "Discretionary" (Q101), with the warning. The Mistakes tag you link to the risk cap is added when over (`RiskCapOptions.capMistakeTagId`, "added: risk above the cap"). The London/NY FX template links none, because the docs name no such tag; the Risk setting and its column come with Phase 4. Only hard input errors block Save. From the rules audit: a linked tag outside the trade's model scope is not added (a note says so), so it can never block Save; with no model the verdict stays open; a trade with R but no balance before it says the cap can't be checked and gets no A+; a risk just over the cap shows more decimals so it never reads as the cap; non-finite values count as unknown. Not done: the legacy `isAPlusExecution` (fixture trade screens) has no cap input; no fixture trade is over 1%, and Phase 4 replaces those screens.
+  8. *(decided 26 Nov, Ikram)* **Q121:** `GradeSnapshot` keeps `riskPct` and `r` (both `number | null`) beside `riskCapPct`, so the risk-against-cap check and the R-multiple stay as graded, even if the base balance or pip settings change later. "What's saved" shows them. Every fixture trade's snapshot is within 1% (tested).
+
 ### Done in 3R-ii-b-3 (26 Nov, branch `phase-3r-ii-b-live`, PR #38)
 - **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Merging #36–#38 and 0017 on prod wait for his go-ahead.
 - **0017 on staging (26 Nov, Ikram's go-ahead; prod untouched):** all four `supabase/tests` checks pass there; `database.types.ts` is regenerated from staging.
@@ -312,8 +338,8 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - a Hard rule can't be marked "na" (an automatic fail applies whatever the stars);
   - a model with nothing to grade is "open";
   - a rule's Mistakes tag must apply to its model;
-  - `discretion` has its own tag category so it can sit beside a setup tag.
-- **Not yet:** the discretion risk cap (0.5%) is not checked in grading. It comes with per-user risk settings (3R-ii-a) and the grading panel (3R-iii).
+  - `discretion` has its own tag category so it can sit beside a setup tag *(the grading lab doesn't offer it since 3R-iii: the Discretionary toggle is the flag, Q101)*.
+- **Not yet:** the discretion risk cap (0.5%) is not checked in grading *(since 3R-iii the grading lab flags a risk above the cap, Q120 asks whether it should block Save; nothing is stored until Phase 4)*.
 
 ### Done in 3R-i-b (25 Nov, branch `phase-3r-i-lab`, lab only)
 - **Routes** (`/lab/next/*`; the approved `/lab/strategies` and `/lab/settings/tags` stay until 3R-i-c; moved to `/lab/models` and `/lab/settings/tags` in 3R-i-c):

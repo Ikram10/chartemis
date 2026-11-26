@@ -11,6 +11,7 @@ import {
   activeRules,
   isBreakeven,
   modelTemplate,
+  riskPctOf,
   snapshotOf,
   TAG_LIBRARY_TEMPLATE,
   type GradeSnapshot,
@@ -75,6 +76,8 @@ function snapshotsFor(key: ModelTemplateKey): readonly GradedTrade[] {
       discretionary: false,
       gradedAt: trade.closedAt,
       riskCapPct: 1,
+      riskPct: riskPctOf(trade.risk, trade.balanceAfter - trade.net),
+      r: trade.r,
       tagValue: (id) => TAG_VALUE.get(id) ?? id,
     }),
   }));

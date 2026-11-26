@@ -17,7 +17,7 @@ Sources of truth (in priority order):
 Do:
 1. List every formula, threshold and template rule in the changed code and trace each to a source line or a recorded decision. Anything untraceable = finding. A user's rule must never be hard-coded in app code: core functions take the user's model and settings as parameters, and only `lab/` and the template path may import `templates/`.
 2. Recompute the derived numbers in `docs/design/fixtures.md` with the code's functions (write a throwaway test if needed) and report mismatches.
-3. Check edge cases: breakeven boundary (exactly ±0.1R), DST mismatch weeks for execution windows, dual sweep invalidating SLQ and SMC 2.0, DXY direction per pair, missed and sample trades excluded from stats, scores over graded sections and applies-to scopes (Info never counts), hard rule or below pass mark = Rule break, past grades unchanged after a model edit (snapshots), archived rules keep their history.
+3. Check edge cases: breakeven boundary (exactly ±0.1R), DST mismatch weeks for execution windows, dual sweep invalidating SLQ and SMC 2.0, DXY direction per pair, missed and sample trades excluded from stats, scores over graded sections and applies-to scopes (Info never counts), hard rule, below pass mark or risk above the cap (Q120; exactly on the cap is within) = Rule break, past grades unchanged after a model edit (snapshots), archived rules keep their history.
 4. Run `pnpm test` and report failures.
 
 Output: findings table (Item · Source line · Code location · Verdict · Fix), then the single most important fix. No praise.

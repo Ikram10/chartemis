@@ -1,0 +1,85 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+/** 3R-iii: the grading lab (in memory, nothing saved). */
+const THEMES = ["midnight", "marble"] as const;
+const ROUTES = ["/lab/grade", "/lab/grade/12-oct", "/lab/grade/19-nov/rule-break", "/lab/grade/19-nov/discretionary", "/lab/grade/19-nov/keys", "/lab/grade/done"];
+
+for (const theme of THEMES)
+  for (const route of ROUTES)
+    test(`axe: ${route} in ${theme}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
+    });
+
+// A streamed route can leave a hidden copy of the page behind (see lab-trade.spec.ts): visible only.
+const footer = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Score and verdict" }).filter({ visible: true });
+
+test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; then All graded", async ({ page }) => {
+  await page.goto("/lab/grade");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov 2026");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  // A = all met, S + Enter = a setup, S + Enter = the trend side, E + Enter = an emotion.
+  for (const key of ["a", "s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
+  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page)).toContainText("ready to save");
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  await expect(page.getByRole("radio", { name: "SLQ", exact: true })).toHaveAttribute("aria-checked", "true");
+  for (const key of ["a", "s", "Enter", "s", "Enter"]) await page.keyboard.press(key);
+  await page.keyboard.press("Enter");
+  await expect(footer(page).getByRole("alert")).toHaveText("Set the stop to save: without it the trade has no R, so no result.");
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+
+  await page.getByLabel("Initial stop (needed for R)").fill("1.11979");
+  await page.getByLabel("Initial stop (needed for R)").press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/done$/);
+  await expect(page.getByRole("heading", { name: "All graded" })).toBeVisible();
+  await expect(page.getByText(/2 trades graded this session/)).toBeVisible();
+});
+
+test("a missed hard rule asks for its reason, and Undo puts it back", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  await page.keyboard.press("a");
+  await expect(footer(page)).toContainText("Within the rules");
+  // Move down to the first group with a hard rule, and press that rule's key.
+  const sections = page.locator("section:has(> ul)");
+  let digit = "";
+  for (let i = 0; i < (await sections.count()) && !digit; i++) {
+    const hard = sections.nth(i).locator("li", { hasText: "Hard rule" }).first();
+    if (await hard.count()) digit = (await hard.locator("span").first().textContent())!.trim();
+    else await page.keyboard.press("ArrowDown");
+  }
+  expect(digit).toMatch(/^[1-9]$/);
+  await page.keyboard.press(digit);
+  await expect(page.getByLabel("Reason (needed for a hard rule)")).toBeFocused();
+  await expect(footer(page)).toContainText("Rule break, review required");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+z");
+  await expect(footer(page)).toContainText("Within the rules");
+});
+
+test("discretionary reads Discretionary and flags the risk cap", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov/discretionary");
+  await expect(footer(page)).toContainText("Discretionary");
+  await expect(page.getByText(/above your 0.5% discretionary cap\. The risk cap never blocks saving\./)).toBeVisible();
+  // Q120: over the cap is a warning, never a block.
+  await expect(footer(page)).not.toContainText(/still to grade|Give a reason/);
+});
+
+test("keys typed in a field are text, not shortcuts", async ({ page }) => {
+  await page.goto("/lab/grade/12-oct");
+  const stop = page.getByLabel("Initial stop (needed for R)");
+  await stop.fill("1.1");
+  await stop.press("a");
+  await expect(footer(page)).not.toContainText("ready to save");
+  await expect(page.getByRole("radio", { name: "Met" }).first()).toHaveAttribute("aria-checked", "false");
+});

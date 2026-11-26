@@ -7,7 +7,9 @@ import {
   gradeScore,
   invertOp,
   isAPlusGrade,
+  isOverRiskCap,
   meetsPassMark,
+  riskPctOf,
   missedRuleTags,
   modelProblems,
   oneLine,
@@ -295,6 +297,8 @@ describe("snapshot", () => {
       discretionary: false,
       gradedAt: "2026-11-16T12:59:00Z",
       riskCapPct: 1,
+      riskPct: 0.98,
+      r: -1.05,
       tagValue: (t) => LIB_VALUE.get(t) ?? t,
     });
     const edited = applyOp(slq, { op: "rule.update", id: "slq.s2.dxy-confirmed", fields: { text: "Changed later" } });
@@ -302,7 +306,46 @@ describe("snapshot", () => {
     const dxy = snap.groups[1]!.rules.find((r) => r.id === "slq.s2.dxy-confirmed")!;
     expect(dxy).toMatchObject({ text: "DXY swept and closed back inside on M15, before entry.", result: "missed", mistakeTag: { value: "no dxy confirmation" } });
     expect(snap.groups[1]!.rules.find((r) => r.kind === "info")!.result).toBe("na");
-    expect(snap).toMatchObject({ verdict: "rule-break", score: { basis: "sections", passed: 4, total: 5 } });
+    expect(snap).toMatchObject({ verdict: "rule-break", score: { basis: "sections", passed: 4, total: 5 }, riskCapPct: 1, riskPct: 0.98, r: -1.05 });
+  });
+
+  it("keeps the risk % and R it was graded on, and a risk above the cap is a rule break (Q120, Q121)", () => {
+    const slq = modelTemplate("slq");
+    const results = Object.fromEntries(slq.groups.flatMap((g) => g.rules).map((r) => [r.id, "met" as const]));
+    const base = { model: slq, results, outcome: "winner" as const, gradedAt: "2026-11-19T10:00:00Z", riskCapPct: 1, r: 1.95, tagValue: (t: string) => t };
+    expect(snapshotOf({ ...base, discretionary: false, riskPct: 1 }).verdict).toBe("ok");
+    expect(snapshotOf({ ...base, discretionary: false, riskPct: 1.2 })).toMatchObject({ verdict: "rule-break", riskPct: 1.2, riskCapPct: 1, r: 1.95 });
+    // Discretionary keeps its own verdict (Q101); the flag comes from riskPct against riskCapPct.
+    expect(snapshotOf({ ...base, discretionary: true, riskPct: 1.2 }).verdict).toBe("discretionary");
+    // Unknown risk can't be over the cap.
+    expect(snapshotOf({ ...base, discretionary: false, riskPct: null }).verdict).toBe("ok");
+  });
+});
+
+describe("risk cap (Q120)", () => {
+  it("is over only when risk is known and above the cap; exactly on it is within", () => {
+    expect(isOverRiskCap(1, 1)).toBe(false);
+    expect(isOverRiskCap(1.0001, 1)).toBe(true);
+    expect(isOverRiskCap(null, 1)).toBe(false);
+    expect(isOverRiskCap(2, null)).toBe(false);
+    expect(riskPctOf(1000, 100_000)).toBe(1);
+    expect(riskPctOf(1000, null)).toBeNull();
+    expect(riskPctOf(null, 100_000)).toBeNull();
+    expect(riskPctOf(1000, 0)).toBeNull();
+    expect(riskPctOf(Number.NaN, 100_000)).toBeNull();
+    expect(isOverRiskCap(Number.NaN, 1)).toBe(false);
+    expect(isOverRiskCap(Number.POSITIVE_INFINITY, 1)).toBe(false);
+  });
+
+  it("makes the verdict a rule break and withholds A+, except discretionary keeps its verdict", () => {
+    const slq = modelTemplate("slq");
+    const results = Object.fromEntries(slq.groups.flatMap((g) => g.rules).map((r) => [r.id, "met" as const]));
+    const input = { model: slq, results, outcome: "winner" as const, discretionary: false };
+    expect(verdictOf(input)).toBe("ok");
+    expect(verdictOf({ ...input, overRiskCap: true })).toBe("rule-break");
+    expect(verdictOf({ ...input, discretionary: true, overRiskCap: true })).toBe("discretionary");
+    expect(isAPlusGrade({ ...input, unresolvedDataFlag: false })).toBe(true);
+    expect(isAPlusGrade({ ...input, unresolvedDataFlag: false, overRiskCap: true })).toBe(false);
   });
 });
 

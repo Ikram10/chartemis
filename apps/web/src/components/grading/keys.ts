@@ -1,0 +1,24 @@
+/** The grade panel's keys (3R-iii), shown by "Keys" and "?". No key works while you type in a field. */
+export const GRADE_KEYS: readonly (readonly [string, string])[] = [
+  ["G", "Model: ← → to move, Enter to pick"],
+  ["↑ ↓ or J K", "Move between rule groups"],
+  ["1–9", "Cycle a rule in the current group: Met, Missed, N/A"],
+  ["A", "Mark every rule left to grade met"],
+  ["S", "Pick the next tag that is needed (setup first)"],
+  ["M", "Mistakes tags"],
+  ["E", "Emotion"],
+  ["← →", "Move along tags or emotions; Enter or Space picks"],
+  ["D", "Discretionary on or off"],
+  ["T", "The stop, when the trade has none"],
+  ["Enter", "Save and go to the next trade"],
+  ["Ctrl+Z", "Undo the last change"],
+  ["Esc", "Back to the rules"],
+  ["?", "Show or hide these keys"],
+];
+
+/** A field the user types in: keys there are text, never shortcuts. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+}
