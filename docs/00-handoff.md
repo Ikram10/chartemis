@@ -824,10 +824,10 @@
   - C7 0016 lists the news catalogue, with a test against core.
 - **3R-ii-a-3 approved by Ikram (26 Nov)** after his staging test on the PR #34 preview.
 - **Merged into `main` in order, with merge commits** (Ikram's go-ahead): #31 (`25bd087`), #32 (`894b58f`), #33 (`c276638`), then #34. The handoff conflicts after #31 were resolved by keeping both sections. 0016 is on staging only.
-- **Before prod (Q4):** the London/NY FX setup now writes USD/CAD's pip size 0.0001 into real users' instruments. It is market convention, not in risk_management §1. Confirm it, or add the line to the doc.
+- **Q4 closed (Ikram, 26 Nov):** USD/CAD keeps a pip size of 0.0001 in the London/NY FX template (market convention for 4-decimal pairs; not added to risk_management §1). The template's source says so.
 
 ## Next actions, in order
-1. **3R-ii-a-3:** prod, on Ikram's go-ahead, once Q4 is answered: apply 0016, run `settings_rls.sql`, `models_rls.sql`, `accounts_rls.sql` and the allowlist checks there and the security advisor, then link the CLI back to staging.
+1. **3R-ii-a-3:** prod, on Ikram's go-ahead (Q4 is answered): apply 0016, run `settings_rls.sql`, `models_rls.sql`, `accounts_rls.sql` and the allowlist checks there and the security advisor, then link the CLI back to staging.
 2. Then ii-b; 3R-iii; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
@@ -836,7 +836,7 @@
 
 | # | Question | Needed by |
 |---|---|---|
-| 4 | *(template doc question since 25 Nov: the docs are template sources only)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? The London/NY FX setup now writes it into real users' instruments. | Before 0016 goes to prod (3R-ii-a-3) |
+| 4 | *(closed 26 Nov: USD/CAD keeps 0.0001 in the London/NY FX template, Ikram)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | — |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |

@@ -74,8 +74,8 @@ export const TRADING_TEMPLATE_LONDON_NY: TradingSettings = {
 
 /**
  * Ikram's two instruments. Pip values: risk_management.md §1. Pip size 0.0001 is market convention
- * for 4-decimal pairs, not in the trading docs; EUR/USD is confirmed by fixtures.md (19 Nov:
- * 1.08425 → 1.08525 = 10.0 pips), USD/CAD is still to be confirmed by Ikram (Q4).
+ * for 4-decimal pairs, not in the trading docs: EUR/USD is confirmed by fixtures.md (19 Nov:
+ * 1.08425 → 1.08525 = 10.0 pips), USD/CAD by Ikram (Q4, 26 Nov 2026: keep 0.0001).
  */
 export const INSTRUMENTS_TEMPLATE_LONDON_NY: readonly Instrument[] = [
   { id: "EURUSD", symbol: "EURUSD", label: "EUR/USD", assetClass: "forex", pipSize: 0.0001, pipValue: { kind: "fixed", amount: 10 }, src: "risk_management.md §1" },
@@ -86,7 +86,7 @@ export const INSTRUMENTS_TEMPLATE_LONDON_NY: readonly Instrument[] = [
     assetClass: "forex",
     pipSize: 0.0001,
     pipValue: { kind: "quoteDivided", amount: 10 },
-    src: "risk_management.md §1 (pip value = $10 ÷ USD/CAD rate)",
+    src: "risk_management.md §1 (pip value = $10 ÷ USD/CAD rate); pip size 0.0001, Ikram (Q4, 26 Nov 2026)",
   },
 ];
 
