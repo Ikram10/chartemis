@@ -4,7 +4,7 @@
  * rules are your trading settings (Settings → Risk, 3R-ii-a), shown beside them for every account.
  */
 
-import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, type DailyLossBasis, type MaxLossTrailingBase, type RiskSettings } from "@chartemis/core";
+import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, type DailyLossBasis, type MaxLossTrailingBase, type RiskSettings, type AccountCategory } from "@chartemis/core";
 
 export const CURRENCIES = ["USD", "GBP", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -88,6 +88,8 @@ export interface AccountTypeOption {
   readonly id: string;
   readonly name: string;
   readonly isBacktest: boolean;
+  /** Stored from 0017 (3R-ii-b); until then worked out from the name and backtest flag. */
+  readonly category?: AccountCategory;
 }
 
 export const NEW_ACCOUNT_ID = "new";

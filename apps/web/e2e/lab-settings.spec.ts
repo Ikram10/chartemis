@@ -55,7 +55,7 @@ test("the avatar menu opens Settings; the Settings menu replaces the sidebar and
 });
 
 test("Add account checks the form and shows what to fix in ochre", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByRole("button", { name: "Check and save" }).click();
   await expect(page.getByRole("status")).toContainText("3 fields need a look");
   await expect(page.getByText("Give the account a name.")).toBeVisible();
@@ -66,7 +66,7 @@ test("Add account checks the form and shows what to fix in ochre", async ({ page
 });
 
 test("turning on Daily loss prefills the form's defaults, all editable", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByRole("switch", { name: "Daily loss rule" }).click();
   await expect(page.getByLabel("Percent", { exact: true })).toHaveValue("5");
   await expect(page.getByLabel("Measured from")).toContainText("Balance at day start");
@@ -76,7 +76,7 @@ test("turning on Daily loss prefills the form's defaults, all editable", async (
 });
 
 test("Base balance follows the initial balance until edited, and a lower base asks for a second look", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByLabel("Name", { exact: true }).fill("Test account");
   await page.getByLabel("Start date").fill("2026-11-23");
   await page.getByLabel("Initial balance").fill("100000");
@@ -96,7 +96,7 @@ test("Base balance follows the initial balance until edited, and a lower base as
 });
 
 test("Add account: Base mirrors Initial as you type, the symbol follows the currency, no unit switch", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await expect(page.getByRole("radiogroup", { name: "View mode" })).toHaveCount(0);
   await page.getByLabel("Initial balance").pressSequentially("125000");
   await expect(page.getByLabel("Initial balance")).toBeFocused();
@@ -109,13 +109,13 @@ test("Add account: Base mirrors Initial as you type, the symbol follows the curr
 });
 
 test("minimum trading days takes whole days only", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByLabel("Minimum trading days").pressSequentially("4a.5");
   await expect(page.getByLabel("Minimum trading days")).toHaveValue("45");
 });
 
 test("Add custom type opens from the Type field", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByRole("button", { name: "Add custom type" }).click();
   const dialog = page.getByRole("dialog", { name: "Add custom type" });
   await expect(dialog).toBeVisible();
@@ -124,14 +124,14 @@ test("Add custom type opens from the Type field", async ({ page }) => {
 });
 
 test("a GBP account shows pounds in its money fields", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.locator("#acc-currency").click();
   await page.getByRole("option", { name: "GBP" }).click();
   await expect(page.locator("#account-details").locator("xpath=ancestor::section")).toContainText("£");
 });
 
 test("changing a limit's unit clears its number", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/add");
+  await open(page, "/lab/settings/accounts/new-form");
   await page.getByRole("switch", { name: "Daily loss rule" }).click();
   await page.locator("#daily-mode").click();
   await page.getByRole("option", { name: "Amount ($)" }).click();
@@ -139,7 +139,7 @@ test("changing a limit's unit clears its number", async ({ page }) => {
 });
 
 test("a saved account's currency is locked, and its base doesn't follow the initial balance", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/ftmo-100k");
+  await open(page, "/lab/settings/accounts/ftmo-100k/edit");
   await expect(page.locator("#acc-currency")).toHaveCount(0);
   await expect(page.getByText("Set when the account was added")).toBeVisible();
   await page.getByLabel("Initial balance").fill("200000");
@@ -178,7 +178,7 @@ test("the signed-in shell marks unbuilt screens as Soon and archiving asks first
 });
 
 test("the FTMO account shows its limits with FTMO's terms as the source", async ({ page }) => {
-  await open(page, "/lab/settings/accounts/ftmo-100k");
+  await open(page, "/lab/settings/accounts/ftmo-100k/edit");
   await expect(page.getByText("FTMO's terms (100k Challenge)")).toBeVisible();
   await expect(page.getByLabel("Percent", { exact: true }).first()).toHaveValue("5");
 });
@@ -190,6 +190,13 @@ test("privacy hides balances and commission amounts", async ({ page }) => {
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
   await expect(table).not.toContainText("$");
   await table.getByRole("link", { name: "FTMO 100k · Challenge" }).click();
+  // The account opens on its status (3R-ii-b): money masked there too, R left showing.
+  const status = page.locator("main").filter({ visible: true });
+  await expect(status.getByText("Can still lose today")).toBeVisible();
+  // Privacy hides money; R leads instead (Q49).
+  await expect(status.getByText(/^[0-9]+[.][0-9]R$/).first()).toBeVisible();
+  await expect(status.locator("section").first()).not.toContainText("$");
+  await status.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByLabel("Initial balance")).toHaveValue("•••");
 });
 

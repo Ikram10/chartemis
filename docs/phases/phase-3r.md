@@ -257,6 +257,24 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
   - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
 
+### Done in 3R-ii-b-2 (26 Nov, branch `phase-3r-ii-b-lab`, lab only; Checkpoint A)
+- **Add account in three steps** (`components/accounts/add-flow/*`, one store held by the flow's layout, so Back keeps what you typed):
+  - `/lab/settings/accounts/add`, step 1: the five blueprints and My blueprints (rename, delete); typical values labelled;
+  - `/add/size`, step 2: name, firm, type, currency, size chips or a typed size, start date;
+  - `/add/rules`, step 3: the firm's rules as sentences with their own switches, the breakeven band, and "Show advanced" (base balance, source, payout dates, the firm's news restriction);
+  - a live preview of the challenge card beside steps 2 and 3, with what can still be lost today in money and R;
+  - the lab opens part way through (Prop challenge, 100k, a name), so every step shows its content.
+- **The account page opens on its status** (`/lab/settings/accounts/ftmo-100k`): "Can still lose today" as the page's hero (R leads in R mode and in privacy), the firm's rules as sentences, Edit (`/edit`, the full form), Save as blueprint and Promote. When the target is reached and the minimum days are met, it says so and Promote becomes the primary action. Promote is offered on prop accounts only.
+- **Promote** (`/ftmo-100k/promote`, `/promote/rules`): the two last steps on a draft from `promotionDraft`, with the rules, source and payout dates copied (into Funded, the loss limits only); Create also archives the old account.
+- **Challenge card:** "Can still lose today" leads, with the limit that binds and 1R; R left rounds down (`rLeftText`); a hit limit says "None today"; "Balance now"; neutral Clear chips; a visible target track. Two new states on `/lab/challenge/states`: Risk per trade off, and the max loss binding. The Dashboard's card grid fits as many cards as the width allows. The real Dashboard shows the today line only once Risk per trade is passed in (ii-b-3).
+- **Data:** `lib/accounts/blueprint-form.ts` (blueprints ↔ the form), `lib/accounts/sentences.ts`, `lab/accounts-flow-lab.tsx`; tests in `lib/accounts/blueprint-form.test.ts` (every blueprint at every size passes the form's checks, the store, promote, R rounding). The current full Add account form stays at `/lab/settings/accounts/new-form` until ii-b-3 replaces the real page.
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed (rule fields that could show an old value, unit switches that now convert, typical values labelled on any rule switched on, problems behind Show advanced opened and focused, no second Create, focus after dialogs, duplicate blueprint names, the type cleared when none fits the blueprint, R rounded down, step bars and selection in neutral colours).
+- **To confirm at Checkpoint A (Ikram):**
+  - the proposed defaults above (size chips, Show advanced, Stage off the form, breakeven in step 3, opening on status, My blueprints);
+  - **1R (D3):** on `/lab/challenge/states` "Max loss binds today" (−9% from the peak) the card says 1R = 1% of the balance, though your drawdown rule would cut risk to 0.5% there. Keep 1R as your full Risk per trade, or use the risk that applies now?
+  - Promote names an account without "Phase 1/2" "… · Next".
+- **Not done (minor):** the flow isn't kept across a page reload (the browser asks before leaving with typed details); Edit's Cancel and Save return to the accounts list; no 2560-wide capture yet.
+
 ### Done in 3R-i-a (25 Nov)
 - Core `models/` and `templates/` as above, with tests:
   - each template rule is checked against its own audit_rubric §1 cell;

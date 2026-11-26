@@ -259,13 +259,38 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/settings/accounts/add",
-    title: "Settings, add account",
-    description: "The account form for any prop firm, with optional firm rules.",
+    title: "Add account, step 1: blueprint",
+    description: "Prop challenge, Prop funded, Personal broker, Demo and Backtest, plus My blueprints (3R-ii-b).",
+  },
+  {
+    path: "/lab/settings/accounts/add/size" as Route,
+    title: "Add account, step 2: size and basics",
+    description: "Name, firm, type, currency, size chips and the start date, with the live preview.",
+  },
+  {
+    path: "/lab/settings/accounts/add/rules" as Route,
+    title: "Add account, step 3: rules",
+    description: "The firm's rules as sentences, the breakeven band and Show advanced, with the live preview.",
   },
   {
     path: "/lab/settings/accounts/ftmo-100k",
-    title: "Settings, FTMO account",
-    description: "The FTMO account with its limits entered from FTMO's terms.",
+    title: "Settings, FTMO account status",
+    description: "The account opens on its status: what is left today in money and R, the rules as sentences, Edit, Save as blueprint and Promote.",
+  },
+  {
+    path: "/lab/settings/accounts/ftmo-100k/edit" as Route,
+    title: "Settings, FTMO account, edit",
+    description: "The full account form behind Edit, with the limits entered from FTMO's terms.",
+  },
+  {
+    path: "/lab/settings/accounts/ftmo-100k/promote" as Route,
+    title: "Promote account, step 1: size and basics",
+    description: "The next stage drafted from the account (D2).",
+  },
+  {
+    path: "/lab/settings/accounts/ftmo-100k/promote/rules" as Route,
+    title: "Promote account, step 2: rules",
+    description: "The rules carried over; Create also archives the old account.",
   },
   {
     path: "/lab/settings/trading",
@@ -342,7 +367,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/challenge/states" as Route,
     title: "Challenge widget states",
-    description: "Day one, a limit hit, needs live equity, and a fixed limit above the base, on sample accounts.",
+    description: "Day one, Risk per trade off, the max loss binding today, a limit hit, needs live equity, and a fixed limit above the base, on sample accounts.",
   },
   {
     path: "/lab/app-shell/selector" as Route,

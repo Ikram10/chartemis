@@ -150,5 +150,6 @@ export function MixedNotice({ currencies }: { currencies: readonly Currency[] })
 
 /** The challenge cards' grid. */
 export function ChallengeGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">{children}</div>;
+  // As many cards across as fit, so an ultrawide screen shows three or four, not two stretched ones.
+  return <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fill,minmax(26rem,1fr))]">{children}</div>;
 }
