@@ -50,7 +50,7 @@ Prod has one user (Ikram), seeded models and **no trades**, so the swap costs on
 | 3R-i-b | `phase-3r-i-lab` | Lab on an in-memory store: `/lab/models` (list, New model ▾, drag reorder, archived), `/lab/models/slq/rules` (inline editor: editing, saving, conflict, Undo), `/lab/models/new`, `/lab/settings/tags`. | **Template wording**, editor, tag library |
 | 3R-i-c | `phase-3r-i-live` | Migration 0015 + `models_rls.sql`, types, `lib/models` rewrite (tags included), real pages, the London/NY FX setup, deletions, e2e. | Ikram's staging test, then prod |
 | 3R-ii-a | `phase-3r-ii-core`, `phase-3r-ii-lab`, `phase-3r-ii-live` (three stacked PRs) | Core settings parameters, migration 0016 + `settings_rls.sql`; Settings → Risk, Sessions & windows, News, Instruments (lab first). | Settings screens (Checkpoint A approved 26 Nov) |
-| 3R-ii-b | `phase-3r-ii-accounts` | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017). | Flow and preview |
+| 3R-ii-b | `phase-3r-ii-b-core`, `phase-3r-ii-b-lab`, `phase-3r-ii-b-live` (three stacked PRs, D4) | Blueprints, the 3-step Add account with live preview, buffers in $ and R, Save as blueprint, Promote account (migration 0017 in ii-b-3). | Flow and preview (Checkpoint A after ii-b-2) |
 | 3R-iii | `phase-3r-iii-grading-lab` | Lab only: grading queue and panel on fixtures, keyboard flow (1–9, A, M, E, Enter), live score and verdict, a snapshot preview. | Grading panel |
 | 3R-iv | `phase-3r-iv-shell` | Hide "Soon" items, move explanations into tooltips, onboarding skeleton (market → account → risk → model → first trade), Getting started card, Today card. Ikram decides "Today" and Prepare → Grade → Close here. | Today and onboarding |
 
@@ -147,7 +147,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - Add account in 3 steps (blueprint → size and basics → rules as sentences), with the live preview built from `components/accounts/challenge-card.tsx` and `lib/accounts/challenge.ts`;
   - Save as blueprint and Promote on the account page;
   - the account page opens on its status;
-  - core `buffers()` gives daily and max loss left in $ and in R.
+  - core `buffers()` gives daily and max loss left in $ and in R *(done in ii-b-1)*.
 
 ### 3R-ii-a (26 Nov)
 - **Decided (Ikram, 26 Nov):**
@@ -241,6 +241,21 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - a new instrument ("NEW") autosaves before its symbol is typed;
   - News' "Add your sessions first" is not a link.
 - **Applied choices, to confirm (Ikram):** C1 instruments save as a whole list; C2 never deleted; C3 no row until the first save, the browser's time zone meanwhile; C4 the setup never overwrites saved settings; C5 the Accounts card shows your values with no doc sources; C6 the session moon is a slot; C7 the catalogue listed in 0016 with a drift test.
+
+### 3R-ii-b (26 Nov)
+- **Decided (Ikram, 26 Nov):**
+  - **D1, Prop funded blueprint:** the same loss limits as Prop challenge (daily 5% from the day-start balance at 00:00 Europe/Prague, max 10% static), no profit target and no minimum days. Labelled typical, as Q-A's challenge values are.
+  - **D2, Promote:** opens the 3-step Add account prefilled from the account ("· Phase 1" becomes "· Phase 2", then "· Funded"; same size; rules copied) to adjust. Create makes the new account and archives the old one in one step (`promote_account`).
+  - **D3, 1R for buffers:** your Risk per trade (Settings → Risk) × the account's balance now. With Risk per trade off, buffers are in money only and say why.
+  - **D4:** three stacked PRs, as ii-a: core (`phase-3r-ii-b-core`), lab for Checkpoint A (`phase-3r-ii-b-lab`), live with 0017 (`phase-3r-ii-b-live`).
+- **To confirm at Checkpoint A, D3's 1R:** Risk per trade is your cap (`maxRiskPct`). On a discretionary trade (0.5%) or after the drawdown cut, the risk actually taken is lower, so "R left" counts in full-risk trades. Built as decided; Ikram to confirm the wording on the screens.
+- **Proposed, to confirm at Checkpoint A:** size chips 10k to 200k or typed; base balance, trailing base, rules source and the firm news warning behind "Show advanced"; Stage leaves the form (the column stays); the breakeven band in step 3 as well as on Trading; the account page opens on its status with Edit, Save as blueprint and Promote; My blueprints can be renamed and deleted and never hold a name or dates; buffers on the Dashboard card, the account status and the add-flow preview (the Today card is 3R-iv).
+- **Done in ii-b-1 (core):**
+  - `accounts/buffers.ts`: `oneR` (D3), `bufferLeft` and `buffers`, on the existing floors from `limits.ts` (exactly on the floor is 0 left and hit, Q85; unknown equity or a floor that can't be placed says so). `today` is the smaller of the daily and max buffers and names the one that binds (A9). "R left" counts units of risk, not full stops (a full stop is about 1.05R after costs).
+  - `accounts/blueprints.ts`: `AccountCategory`, `SYSTEM_BLUEPRINTS` (Q-A, D1; no firm named; the daily basis and reset come from the Q71 form defaults), `TYPICAL_VALUES_LABEL`, `ACCOUNT_SIZES` (proposed), `blueprintProblems` (the account form's own limits and words, enums checked), `categoryOfType` (for the 0017 backfill: any backtest type stays backtest; a renamed seeded type is custom).
+  - `promotionDraft` (D2): Phase 1 → Phase 2 keeps the challenge and its rules; Phase 2 → Funded becomes funded and **keeps only the loss limits** (D1 applied to D2); any other name gets " · Next", then " · Next 2"; names stay within 80 characters; "Phase 1.5" and "Phase 12" are left alone.
+  - Tests: `accounts/buffers-blueprints.test.ts`. That each blueprint passes the account form's own checks is tested in ii-b-2, where blueprints map to the form.
+  - rules-auditor and docs-sync-auditor findings fixed; the 1R question is listed for Checkpoint A.
 
 ### Done in 3R-i-a (25 Nov)
 - Core `models/` and `templates/` as above, with tests:

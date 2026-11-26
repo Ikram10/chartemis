@@ -71,8 +71,8 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | Table | Purpose | Key columns |
 |---|---|---|
 | allowlist | Who may sign in | email |
-| account_types | Dynamic types | name, is_backtest, sort |
-| accounts | Account profiles | name, type, firm, stage, currency, initial_balance, base_balance, start_date, status, breakeven_r, enforce_news_lockout (a firm warning only) |
+| account_types | Dynamic types | name, is_backtest, sort, category (prop_challenge / prop_funded / personal / demo / backtest / custom; 0017, 3R-ii-b) |
+| accounts | Account profiles | name, type, firm, stage (kept in the database, off the form from 3R-ii-b), currency, initial_balance, base_balance, start_date, status, breakeven_r, enforce_news_lockout (a firm warning only), promoted_from_id (0017) |
 | account_rules | A firm's limits and targets (the user's own risk rules are `trading_settings`, 3R-ii-a) | daily_loss {pct or amount of base_balance, basis, reset time and zone}, max_loss {pct or amount, static/trailing, trailing base}, profit, weekly and monthly targets, min_trading_days, payout_dates, source |
 | prop_transactions | Fees, resets, payouts | account_id, kind, amount, date |
 | models | User-owned models (UI label "Models"), live-edited (3R, 25 Nov 2026). Discretionary is a trade flag, not a model (Q101) | name, slug, description, icon, colour, sort, min_r, pass_mark, template_key, archived_at, rev |
@@ -90,7 +90,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | imports | Import batches | source, file, counts, undo |
 | insights | Computed insights | level (trade/day), key, payload, date |
 | trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii-a, migration 0016) | one row per user: risk columns (null = off), time_zone, anchor_zone, sessions/execution_windows/news jsonb, template_key, rev, instruments_rev · symbol, label, asset_class, pip_size, pip_value_kind/amount, sort, archived_at (never deleted) |
-| account_blueprints (3R-ii-b, not built yet) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A) | name, category, firm, currency, size, rules jsonb |
+| account_blueprints (3R-ii-b, 0017 not built yet) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
 | price_bars (if decision 1 = yes) | M1 candles | symbol, ts, o, h, l, c |
 
 Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. They come together as the London/NY FX setup, offered to everyone (3R-i-c; with the trading settings and instruments since 0016, 3R-ii-a-3).
