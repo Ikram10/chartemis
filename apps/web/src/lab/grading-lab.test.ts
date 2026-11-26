@@ -1,6 +1,7 @@
-import { NO_OUTCOME, tagsForTrade, type GradeSnapshot } from "@chartemis/core";
+import { allMet, NO_OUTCOME, tagsForTrade, type GradeSnapshot } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
-import { applyPreset, createGrading, startingModel, DEFAULT_QUEUE, gradeView, GRADING_LIBRARY, GRADING_MODELS, nextInQueue, PRACTICE_QUEUE, tradeFor } from "./grading-lab";
+import { applyPreset, createGrading, startingModel, DEFAULT_QUEUE, gradeView, GRADING_LIBRARY, GRADING_MODELS, nextInQueue, PRACTICE_QUEUE, RISK_CAP_TAG_SOURCE, riskPctText, tradeFor } from "./grading-lab";
+import { LAB_SETTINGS } from "./trading-settings";
 import { fixtureGrade, gradedTrades } from "./next-models-data";
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0, 0);
@@ -120,10 +121,98 @@ describe("practice gives the fixture grades", () => {
         if (v.aPlus) aPlusDays.push(trade.day);
         expect(g.getState().save(slug, NOW), slug).toEqual([]);
         const mine = g.getState().saved[slug]!.snapshot!;
-        const strip = (x: GradeSnapshot) => ({ ...x, gradedAt: "", riskCapPct: null, groups: x.groups.map((gr) => ({ ...gr, rules: gr.rules.map(({ reason: _r, ...rule }) => (void _r, rule)) })) });
+        const strip = (x: GradeSnapshot) => ({ ...x, gradedAt: "", riskCapPct: null, riskPct: null, r: null, groups: x.groups.map((gr) => ({ ...gr, rules: gr.rules.map(({ reason: _r, ...rule }) => (void _r, rule)) })) });
         expect(strip(mine), slug).toEqual(strip(snapshot));
+        // Q121: the risk % and R it was graded on, kept beside the cap; every fixture trade is within 1%.
+        // The fixture's risk is rounded to the cent; the panel's comes unrounded from computeR.
+        expect(mine.riskPct!, slug).toBeCloseTo(snapshot.riskPct!, 4);
+        expect(mine.r!, slug).toBeCloseTo(snapshot.r!, 9);
+        expect(mine.riskPct!, slug).toBeLessThanOrEqual(1);
       }
     expect(aPlusDays.sort()).toEqual(["12 Nov", "13 Nov", "17 Nov", "18 Nov", "5 Nov", "6 Nov", "9 Nov"].sort());
+  });
+});
+
+describe("risk above the cap (Q120)", () => {
+  // 19 Nov risks about 1% of the balance before it; a 0.9% cap puts it over.
+  const tight = { ...LAB_SETTINGS.risk, maxRiskPct: 0.9 };
+  const graded = (g = createGrading()) => {
+    const d = g.getState().draft("19-nov");
+    const model = GRADING_MODELS.find((m) => m.id === d.modelId)!;
+    const needed = tagsForTrade(GRADING_LIBRARY, model.id).filter((c) => c.required).map((c) => c.tags[0]!.id);
+    g.getState().change("19-nov", (x) => ({ ...x, results: allMet(model, {}, "winner"), tagIds: needed }));
+    return g;
+  };
+
+  it("is a rule break with A+ withheld, and never blocks Save", () => {
+    const d = graded().getState().draft("19-nov");
+    const ok = gradeView("19-nov", d);
+    expect(ok).toMatchObject({ overCap: false, verdict: "ok", aPlus: true });
+    const over = gradeView("19-nov", d, { risk: tight });
+    expect(over).toMatchObject({ overCap: true, verdict: "rule-break", aPlus: false, capPct: 0.9, problems: [] });
+  });
+
+  it("adds the linked Mistakes tag when one is set, and none when not", () => {
+    const d = graded().getState().draft("19-nov");
+    const tag = GRADING_LIBRARY.find((c) => c.kind === "mistakes")!.tags[0]!.id;
+    expect(gradeView("19-nov", d, { risk: tight }).autoTags).toEqual([]);
+    const v = gradeView("19-nov", d, { risk: tight, capMistakeTagId: tag });
+    expect(v.autoTags).toEqual([{ id: tag, rule: RISK_CAP_TAG_SOURCE }]);
+    expect(v.tagIds).toContain(tag);
+    // Within the cap, the linked tag is not added.
+    expect(gradeView("19-nov", d, { capMistakeTagId: tag }).tagIds).not.toContain(tag);
+  });
+
+  it("never adds a linked tag outside the trade's model, so it can't block Save", () => {
+    const g = graded();
+    // dual sweep violation is scoped to SLQ and SMC 2.0 (Q55), so not on Traditional SMC.
+    g.getState().change("19-nov", (x) => ({ ...x, modelId: "smc" }));
+    const v = gradeView("19-nov", g.getState().draft("19-nov"), { risk: tight, capMistakeTagId: "mistakes.dual-sweep-violation" });
+    expect(v).toMatchObject({ overCap: true, capTagOutOfScope: true });
+    expect(v.tagIds).not.toContain("mistakes.dual-sweep-violation");
+    expect(v.problems.join(" ")).not.toMatch(/dual sweep violation/);
+  });
+
+  it("with no model picked stays open, not a rule break", () => {
+    const g = graded();
+    g.getState().change("19-nov", (x) => ({ ...x, modelId: null }));
+    expect(gradeView("19-nov", g.getState().draft("19-nov"), { risk: tight }).verdict).toBe("open");
+  });
+
+  it("can't be checked with no balance before the trade: said so, and no A+", () => {
+    // 12 Oct is outside the fixture account, so it has no balance before it.
+    const d = { ...createGrading().getState().draft("12-oct"), stopText: "1.1170" };
+    const v = gradeView("12-oct", d);
+    expect(v.r.kind).toBe("ok");
+    expect(v).toMatchObject({ riskPct: null, overCap: false, capUnchecked: true, aPlus: false });
+  });
+
+  it("shows a risk just over the cap with enough decimals to be visibly over", () => {
+    expect(riskPctText(0.92, 1)).toBe("0.92%");
+    expect(riskPctText(1.004, 1)).toBe("1.004%");
+    expect(riskPctText(1.0004, 1)).toBe("1.0004%");
+    expect(riskPctText(1.2, 1)).toBe("1.20%");
+    expect(riskPctText(1, 1)).toBe("1.00%");
+    expect(riskPctText(0.125, null)).toBe("0.13%");
+  });
+
+  it("on a discretionary trade keeps the Discretionary verdict, with the flag", () => {
+    const g = graded();
+    g.getState().change("19-nov", (x) => ({ ...x, discretionary: true }));
+    const v = gradeView("19-nov", g.getState().draft("19-nov"));
+    expect(v).toMatchObject({ overCap: true, verdict: "discretionary", capPct: 0.5, aPlus: false });
+    expect(g.getState().save("19-nov", NOW)).toEqual([]);
+    expect(g.getState().saved["19-nov"]!.snapshot).toMatchObject({ verdict: "discretionary", riskCapPct: 0.5 });
+    expect(g.getState().saved["19-nov"]!.snapshot!.riskPct!).toBeGreaterThan(0.5);
+  });
+
+  it("the saved snapshot keeps risk %, R and the cap (Q121)", () => {
+    const g = graded();
+    expect(g.getState().save("19-nov", NOW)).toEqual([]);
+    const s = g.getState().saved["19-nov"]!.snapshot!;
+    const v = gradeView("19-nov", g.getState().draft("19-nov"));
+    expect(s).toMatchObject({ riskCapPct: 1, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null });
+    expect(s.r).not.toBeNull();
   });
 });
 

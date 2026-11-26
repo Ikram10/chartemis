@@ -70,7 +70,9 @@ test("a missed hard rule asks for its reason, and Undo puts it back", async ({ p
 test("discretionary reads Discretionary and flags the risk cap", async ({ page }) => {
   await page.goto("/lab/grade/19-nov/discretionary");
   await expect(footer(page)).toContainText("Discretionary");
-  await expect(page.getByText(/above your 0.5% discretionary cap/)).toBeVisible();
+  await expect(page.getByText(/above your 0.5% discretionary cap\. The risk cap never blocks saving\./)).toBeVisible();
+  // Q120: over the cap is a warning, never a block.
+  await expect(footer(page)).not.toContainText(/still to grade|Give a reason/);
 });
 
 test("keys typed in a field are text, not shortcuts", async ({ page }) => {

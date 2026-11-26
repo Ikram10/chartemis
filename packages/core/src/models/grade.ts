@@ -95,10 +95,30 @@ export interface VerdictInput {
   readonly outcome: Outcome;
   /** A discretionary trade (Q101): graded so the skipped rules show, but its verdict is "discretionary". */
   readonly discretionary: boolean;
+  /**
+   * The trade's risk was above the risk cap in force (Q120): a rule break whatever the score,
+   * except on a discretionary trade, whose verdict stays "discretionary" (Q101) with the flag shown.
+   */
+  readonly overRiskCap?: boolean;
 }
 
-export function verdictOf({ model, results, outcome, discretionary }: VerdictInput): Verdict {
+/** The trade's risk in % of the balance before it; null when either is unknown. */
+export function riskPctOf(risk: number | null, balanceBefore: number | null): number | null {
+  if (risk === null || balanceBefore === null || !Number.isFinite(risk) || !Number.isFinite(balanceBefore) || !(balanceBefore > 0)) return null;
+  return (risk / balanceBefore) * 100;
+}
+
+/**
+ * Risk above the cap (Q120). Unknown or non-finite risk, or no cap, is never over it (the caller
+ * shows that the cap can't be checked); exactly on the cap is within it, as in `tradeWithinMaxLoss`.
+ */
+export function isOverRiskCap(riskPct: number | null, capPct: number | null): boolean {
+  return riskPct !== null && capPct !== null && Number.isFinite(riskPct) && Number.isFinite(capPct) && riskPct > capPct + 1e-9;
+}
+
+export function verdictOf({ model, results, outcome, discretionary, overRiskCap = false }: VerdictInput): Verdict {
   if (discretionary) return "discretionary";
+  if (overRiskCap) return "rule-break";
   const score = gradeScore(model, results, outcome);
   if (score.hardMisses.length > 0) return "rule-break";
   if (!score.complete || score.total === 0) return "open";
@@ -114,10 +134,11 @@ export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
 
 /**
  * An A+ execution (Q17, Q79, Q80): every applicable section or rule met, no hard rule missed, not
- * discretionary, and no unresolved No stop or Data quality flag. Mistakes tags do not block it.
+ * discretionary, risk within the cap (Q120), and no unresolved No stop or Data quality flag.
+ * Mistakes tags do not block it.
  */
 export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag: boolean }): boolean {
-  if (input.discretionary || input.unresolvedDataFlag) return false;
+  if (input.discretionary || input.unresolvedDataFlag || input.overRiskCap) return false;
   const score = gradeScore(input.model, input.results, input.outcome);
   return score.complete && score.total > 0 && score.passed === score.total && score.hardMisses.length === 0;
 }

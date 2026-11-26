@@ -37,11 +37,14 @@ import {
   GRADING_MODELS,
   keyedRules,
   nextInQueue,
+  RISK_CAP_TAG_SOURCE,
+  riskPctText,
   startingModel,
   tagValue,
   useGrading,
   type GradePreset,
 } from "@/lab/grading-lab";
+import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ScoreRing, scoreText } from "./score-ring";
 import { GRADE_KEYS, isTypingTarget } from "./keys";
@@ -215,7 +218,7 @@ function ChipGroup({
               {t.value}
               {by ? (
                 <span id={`${id}-${t.id}-by`} className="type-micro text-muted-foreground">
-                  · added by a missed rule
+                  · {by === RISK_CAP_TAG_SOURCE ? "added: risk above the cap" : "added by a missed rule"}
                 </span>
               ) : null}
             </button>
@@ -272,6 +275,8 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
       <div className="mt-3 flex flex-col gap-3">
         <p className="type-label text-muted-foreground">
           {snapshot.model.name} as it stands now · {VERDICT_LABELS[snapshot.verdict]} · {snapshot.score.passed} of {snapshot.score.total}
+          {snapshot.r !== null ? ` · ${formatR(snapshot.r)}` : ""}
+          {snapshot.riskPct !== null ? ` · risk ${riskPctText(snapshot.riskPct, snapshot.riskCapPct)}` : ""}
           {snapshot.riskCapPct !== null ? ` · risk cap ${snapshot.riskCapPct}%` : ""}. Editing the model later never changes it.
         </p>
         {snapshot.groups.map((g) => (
@@ -491,7 +496,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   // Only once the result is known: nothing is assumed for a trade with no R.
   const snapshotNow =
     v.model && v.outcome
-      ? snapshotOf({ model: v.model, results: draft.results, reasons: draft.reasons, outcome: v.outcome, discretionary: draft.discretionary, gradedAt: "now", riskCapPct: v.capPct, tagValue })
+      ? snapshotOf({ model: v.model, results: draft.results, reasons: draft.reasons, outcome: v.outcome, discretionary: draft.discretionary, gradedAt: "now", riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
       : null;
   const stopSet = t.rResult.kind !== "ok" && v.r.kind === "ok";
   const stopReason =
@@ -671,13 +676,23 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                     : "Pick the model this trade followed."}
             </p>
             {v.overCap ? (
-              <p role="status" className="type-label inline-flex items-center gap-1.5 text-ochre">
+              // Q120: a warning, never a block. Crimson is for rule breaks (Q19); a discretionary
+              // trade keeps its own verdict (Q101), so its over-cap line stays ochre.
+              <p role="status" className={cn("type-label inline-flex items-center gap-1.5", draft.discretionary ? "text-ochre" : "text-crimson")}>
                 <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
-                Risk {v.riskPct!.toFixed(2)}% is above your {v.capPct}% {draft.discretionary ? "discretionary cap" : "risk cap"}.
+                {draft.discretionary
+                  ? `Risk ${riskPctText(v.riskPct!, v.capPct)} is above your ${v.capPct}% discretionary cap. The risk cap never blocks saving.`
+                  : `Rule break: risk ${riskPctText(v.riskPct!, v.capPct)} is above your ${v.capPct}% risk cap. The risk cap never blocks saving.`}
               </p>
-            ) : draft.discretionary && v.capPct !== null && v.riskPct === null ? (
+            ) : v.capUnchecked ? (
               <p role="status" className="type-label text-muted-foreground">
-                Risk % unknown (no balance before this trade), so the {v.capPct}% discretionary cap can&apos;t be checked.
+                Risk % unknown (no balance before this trade), so the {v.capPct}% {draft.discretionary ? "discretionary cap" : "risk cap"} can&apos;t be checked, and
+                there&apos;s no A+.
+              </p>
+            ) : null}
+            {v.capTagOutOfScope ? (
+              <p role="status" className="type-label text-muted-foreground">
+                The Mistakes tag linked to your risk cap doesn&apos;t apply to this trade&apos;s model, so it wasn&apos;t added.
               </p>
             ) : null}
           </section>

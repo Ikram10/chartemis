@@ -3,7 +3,7 @@
  * exactly as they were graded, each with its result, so later edits never change a past grade
  * (CLAUDE.md non-negotiable 3). Rule ids are stable, so reports still group by rule (Q-D).
  */
-import { gradeScore, ruleApplies, verdictOf, type RuleResult, type RuleResults, type Verdict } from "./grade";
+import { gradeScore, isOverRiskCap, ruleApplies, verdictOf, type RuleResult, type RuleResults, type Verdict } from "./grade";
 import { activeGroups, type AppliesTo, type Outcome, type RuleKind, type TradingModel } from "./types";
 
 export interface GradeSnapshot {
@@ -32,6 +32,13 @@ export interface GradeSnapshot {
   readonly verdict: Verdict;
   /** The risk cap in force for this trade, in % of the balance before it. */
   readonly riskCapPct: number | null;
+  /**
+   * The trade's risk in % of the balance before it, as it stood when graded (Q121), so the cap check
+   * can be audited even after the balance or the instrument's pip settings change. Null when unknown.
+   */
+  readonly riskPct: number | null;
+  /** The trade's net R when graded (Q121). Null for a trade with no R. */
+  readonly r: number | null;
 }
 
 export interface SnapshotInput {
@@ -42,6 +49,8 @@ export interface SnapshotInput {
   readonly discretionary: boolean;
   readonly gradedAt: string;
   readonly riskCapPct: number | null;
+  readonly riskPct: number | null;
+  readonly r: number | null;
   /** The value of a Mistakes tag by id, for the snapshot's own record. */
   readonly tagValue: (id: string) => string;
 }
@@ -75,7 +84,9 @@ export function snapshotOf(input: SnapshotInput): GradeSnapshot {
       }),
     })),
     score: { basis: score.basis, passed: score.passed, total: score.total },
-    verdict: verdictOf({ model, results, outcome, discretionary: input.discretionary }),
+    verdict: verdictOf({ model, results, outcome, discretionary: input.discretionary, overRiskCap: isOverRiskCap(input.riskPct, input.riskCapPct) }),
     riskCapPct: input.riskCapPct,
+    riskPct: input.riskPct,
+    r: input.r,
   };
 }

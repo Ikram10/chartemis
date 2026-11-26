@@ -19,9 +19,11 @@ import {
   gradeScore,
   isAPlusGrade,
   isBreakeven,
+  isOverRiskCap,
   MODEL_TEMPLATES,
   missedRuleTags,
   riskCapPct,
+  riskPctOf,
   saveProblems,
   snapshotOf,
   suggestModel,
@@ -35,12 +37,14 @@ import {
   type ModelRule,
   type Outcome,
   type RResult,
+  type RiskSettings,
   type RuleResult,
   type TagLibrary,
   type TradingModel,
   type Verdict,
 } from "@chartemis/core";
 import { create } from "zustand";
+import { roundTo } from "@/lib/format";
 import { TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { LAB_SETTINGS, labInstrument } from "./trading-settings";
 import { TRADE_PAGES, type TradePageData } from "./trade-page-data";
@@ -146,6 +150,21 @@ export function rNow(t: TradePageData, stopText: string): RResult {
   });
 }
 
+/**
+ * A risk % for display (half away from zero, the one rounding rule). When the risk is over the cap
+ * but would show as the cap itself (1.004% → "1.00%"), more decimals are shown so it visibly isn't.
+ */
+export function riskPctText(riskPct: number, capPct: number | null): string {
+  for (const digits of [2, 3, 4]) {
+    const shown = roundTo(riskPct, digits);
+    if (capPct === null || !isOverRiskCap(riskPct, capPct) || shown > capPct) return `${shown.toFixed(digits)}%`;
+  }
+  return `${riskPct.toFixed(6)}%`;
+}
+
+/** How the panel names the source of the risk cap's Mistakes tag ("Added by …"). */
+export const RISK_CAP_TAG_SOURCE = "Risk above your risk cap";
+
 const outcomeFrom = (r: RResult): Outcome | null => (r.kind !== "ok" ? null : isBreakeven(r.r) ? "breakeven" : r.r > 0 ? "winner" : "loser");
 
 /** Everything the panel shows for one trade, derived from its draft. */
@@ -166,11 +185,28 @@ export interface GradeView {
   readonly capPct: number | null;
   readonly riskPct: number | null;
   readonly overCap: boolean;
+  /** The cap applies but the risk % is unknown (no balance before the trade): can't be checked, so no A+. */
+  readonly capUnchecked: boolean;
+  /** The risk cap's linked Mistakes tag doesn't apply to this trade's model, so it wasn't added. */
+  readonly capTagOutOfScope: boolean;
   readonly dataFlag: boolean;
 }
 
-export function gradeView(slug: string, d: GradeDraft): GradeView {
+/**
+ * Where a risk above the cap comes from (Q120). `risk` is your Risk settings; `capMistakeTagId` is
+ * the Mistakes tag you link to the risk cap, added to the trade when it is over. The London/NY FX
+ * template links none (the trading docs name no such tag), so the lab adds none by default; the
+ * setting and its column come with Phase 4.
+ */
+export interface RiskCapOptions {
+  readonly risk?: RiskSettings;
+  readonly capMistakeTagId?: string | null;
+}
+
+export function gradeView(slug: string, d: GradeDraft, opts: RiskCapOptions = {}): GradeView {
   const trade = page(slug);
+  const risk = opts.risk ?? LAB_SETTINGS.risk;
+  const capTagId = opts.capMistakeTagId ?? null;
   const model = GRADING_MODELS.find((m) => m.id === d.modelId) ?? null;
   const r = rNow(trade, d.stopText);
   const outcome = outcomeFrom(r);
@@ -179,27 +215,37 @@ export function gradeView(slug: string, d: GradeDraft): GradeView {
   const pendingIds = model && !outcome ? new Set(model.groups.flatMap((g) => g.rules).filter((x) => x.kind !== "info" && x.appliesTo !== "always").map((x) => x.id)) : new Set<string>();
   const scored = model && pendingIds.size ? { ...model, groups: model.groups.map((g) => ({ ...g, rules: g.rules.filter((x) => !pendingIds.has(x.id)) })) } : model;
   const score = scored ? gradeScore(scored, d.results, scoreOutcome) : null;
+  // The drawdown cut isn't modelled in the lab (no balance history), so reducedRisk is off.
+  const capPct = riskCapPct({ discretion: d.discretionary, reducedRisk: false }, risk);
+  const riskPct = riskPctOf(r.kind === "ok" ? r.risk : null, trade.balanceBefore);
+  // Q120: a risk above the cap never blocks Save; it is a rule break (discretionary keeps its verdict).
+  const overCap = isOverRiskCap(riskPct, capPct);
   // A verdict needs the result: with no R it stays open, unless a hard rule is already missed
   // (a rule break whatever the result) or the trade is discretionary (a flag, not a result).
+  // With no R there is no risk %, so the cap can't be over yet.
+  // The cap applies but the trade's risk % is unknown (no balance before it): say so, and no A+.
+  const capUnchecked = capPct !== null && r.kind === "ok" && riskPct === null;
   const verdict: Verdict = d.discretionary
     ? "discretionary"
     : !scored
       ? "open"
       : outcome
-        ? verdictOf({ model: scored, results: d.results, outcome, discretionary: false })
+        ? verdictOf({ model: scored, results: d.results, outcome, discretionary: false, overRiskCap: overCap })
         : score?.hardMisses.length
           ? "rule-break"
           : "open";
-  const autoIds = model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : [];
+  const ruleIds = model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : [];
   const ruleOf = (tagId: string) => model?.groups.flatMap((g) => g.rules).find((x) => x.mistakeTagId === tagId && d.results[x.id] === "missed")?.text ?? "";
-  const autoTags = autoIds.map((id) => ({ id, rule: ruleOf(id) }));
-  const tagIds = [...new Set([...d.tagIds, ...autoIds])];
+  // The linked tag is added only where the trade may carry it (its model's scope, or no_model), so
+  // it can never block Save (Q120); out of scope, the panel says so instead.
+  const capTagWanted = overCap && capTagId !== null && !ruleIds.includes(capTagId);
+  const capTagInScope = capTagWanted && tagsForTrade(GRADING_LIBRARY, model?.id ?? null).some((c) => c.tags.some((t) => t.id === capTagId));
+  const capTagOutOfScope = capTagWanted && !capTagInScope;
+  const autoTags = [...ruleIds.map((id) => ({ id, rule: ruleOf(id) })), ...(capTagInScope ? [{ id: capTagId!, rule: RISK_CAP_TAG_SOURCE }] : [])];
+  const tagIds = [...new Set([...d.tagIds, ...autoTags.map((a) => a.id)])];
   const dataFlag = r.kind !== "ok" || (trade.excursion?.issues.length ?? 0) > 0;
-  const aPlus = !!model && !!outcome && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag });
-  // The drawdown cut isn't modelled in the lab (no balance history), so reducedRisk is off.
-  const capPct = riskCapPct({ discretion: d.discretionary, reducedRisk: false }, LAB_SETTINGS.risk);
-  const riskPct = r.kind === "ok" && trade.balanceBefore ? (r.risk / trade.balanceBefore) * 100 : null;
-  const overCap = capPct !== null && riskPct !== null && riskPct > capPct + 1e-9;
+  const aPlus =
+    !!model && !!outcome && !capUnchecked && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag, overRiskCap: overCap });
   const problems = [
     ...(!model && !d.discretionary ? ["Pick a model, or turn on Discretionary."] : []),
     // No R, no result to keep: never saved, with a model or without (CLAUDE.md non-negotiable 2).
@@ -207,7 +253,7 @@ export function gradeView(slug: string, d: GradeDraft): GradeView {
       ? saveProblems({ model, results: d.results, reasons: d.reasons, outcome, tagProblems: checkTags(GRADING_LIBRARY, model.id, tagIds) })
       : [...(outcome === null ? [NO_OUTCOME] : []), ...(d.discretionary ? checkTags(GRADING_LIBRARY, null, tagIds) : [])]),
   ];
-  return { trade, model, r, outcome, score, verdict, aPlus, autoTags, tagIds, problems, capPct, riskPct, overCap, dataFlag };
+  return { trade, model, r, outcome, score, verdict, aPlus, autoTags, tagIds, problems, capPct, riskPct, overCap, capUnchecked, capTagOutOfScope, dataFlag };
 }
 
 /** The rules keys 1–9 change in a group: only those graded now, the same list the numbers show. */
@@ -292,7 +338,7 @@ export const createGrading = () =>
       if (v.problems.length) return v.problems;
       const gradedAt = new Date(now).toISOString();
       const snapshot = v.model
-        ? snapshotOf({ model: v.model, results: d.results, reasons: d.reasons, outcome: v.outcome!, discretionary: d.discretionary, gradedAt, riskCapPct: v.capPct, tagValue })
+        ? snapshotOf({ model: v.model, results: d.results, reasons: d.reasons, outcome: v.outcome!, discretionary: d.discretionary, gradedAt, riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
         : null;
       const opened = get().opened[slug];
       set((s) => ({
