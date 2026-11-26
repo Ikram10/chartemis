@@ -13,5 +13,6 @@ export * from "./progress/progress";
 export * from "./accounts/limits";
 export * from "./accounts/drawdown";
 export * from "./review/verdict";
+export * from "./settings";
 export * from "./models";
 export * from "./templates";

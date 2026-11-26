@@ -149,6 +149,39 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - the account page opens on its status;
   - core `buffers()` gives daily and max loss left in $ and in R.
 
+### 3R-ii-a (26 Nov)
+- **Decided (Ikram, 26 Nov):**
+  - **News rules are picked from a built-in list.** Core's news catalogue holds each release's calendar patterns, moved unchanged from risk_management §4. A user turns releases on and chooses for each: block the session, block ± N min, or warn. They also set the cancel-limits lead time and the late-release rule. There is no pattern editing.
+  - **Q113:** a discretionary trade still misses Playbook match, whether or not it names a model (Q63 stands).
+  - **Q114:** anchored sessions are for northern pairs only. `settingsProblems` refuses an anchor when either zone keeps summer time in January (a southern-hemisphere zone); those users write their times in their own zone.
+- **Plan:** three stacked PRs, like 3R-i:
+  - ii-a-1, core (`phase-3r-ii-core`);
+  - ii-a-2, the lab Settings → Risk, Sessions & windows, News and Instruments pages (Checkpoint A);
+  - ii-a-3, live: 0016, `settings_rls.sql`, the real pages, and the setup gains the trading settings.
+- **Done in ii-a-1 (core):**
+  - `settings/` (types, `NEWS_CATALOGUE`, `settingsProblems`, `instrumentProblems`) and `templates/trading.ts` (`TRADING_TEMPLATE_LONDON_NY`, Ikram's two instruments, `MIN_R_TEMPLATE`, with sources);
+  - every rule function takes the user's settings, with no defaults:
+    - sessions and windows on a display zone with an optional anchor zone (Ikram: UK anchored to New York, with a normal gap of 5 hours taken from mid-January);
+    - news on the user's release list;
+    - `riskCapPct` (the lowest cap that applies, or none), `maxLossPerDay` (off = not applicable) and `drawdownRiskState`;
+    - `pipValuePerLot(instrument)` and the new `pipsBetween`.
+  - `RULES` now holds only the emotion list.
+  - The lab reads the template through `lab/trading-settings.ts`. Until ii-a-3 the real app's session indicator and "Your rules" card read it through `lib/settings/template.ts`, the second file the guard allows.
+  - A one-off check confirmed the template and catalogue equal the old constants. All the old tests pass on the template, new tests cover a Tokyo user (no anchor), a New York user (a session across midnight) and the checks, and the fixture month is unchanged.
+
+- **rules-auditor (ii-a-1):**
+  - The template matches the docs. It behaves identically to the old code across every 15 minutes of 2026–2028, on sessions, windows and news.
+  - Fixed:
+    - the top bar's session indicator takes the settings: their zone, the next session that allows entries, and a moon phase from the session's place in the day. There are no more hard-coded session ids;
+    - Q113 is in `playbookMatch`;
+    - overlapping execution windows are refused;
+    - a release inside a session that began the day before blocks it;
+    - a template test against the docs;
+    - small text fixes.
+  - **Applied, to confirm (Ikram):**
+    - a discretion cap above the max risk is refused, as the drawdown's reduced risk already is;
+    - the late-release rule can't block a session that starts before the one that triggers it.
+
 ### Done in 3R-i-a (25 Nov)
 - Core `models/` and `templates/` as above, with tests:
   - each template rule is checked against its own audit_rubric §1 cell;

@@ -2,6 +2,7 @@ import { groupReleases, newsRestriction, RUBRIC_STARS, type CalendarItem, type N
 import type { MoonPhase } from "@/components/glyphs/glyphs";
 import { FIXTURE_RITUAL } from "./fixtures";
 import { tradingDays } from "./trades-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 /**
  * Start My Day lab data (design-direction §2.6) for "today", Thu 19 Nov 2026 at 10:48 UK.
@@ -61,7 +62,7 @@ const WEEK_ITEMS: readonly CalendarItem[] = [
 ];
 
 function toEvents(items: readonly CalendarItem[]): CalendarEvent[] {
-  return groupReleases(items).map((release) => {
+  return groupReleases(items, LAB_SETTINGS).map((release) => {
     const dayOfMonth = Number(release.date.slice(8));
     const day = new Date(Date.UTC(2026, 10, dayOfMonth)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
     return {
@@ -70,7 +71,7 @@ function toEvents(items: readonly CalendarItem[]): CalendarEvent[] {
       time: release.time,
       currency: release.currency,
       names: release.items.map((i) => i.name),
-      restriction: newsRestriction(release),
+      restriction: newsRestriction(release, LAB_SETTINGS),
       sample: true,
     };
   });

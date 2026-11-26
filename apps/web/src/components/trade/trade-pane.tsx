@@ -20,11 +20,11 @@ import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { UploadZone } from "./other-tabs";
 import { formatPrice } from "./trade-format";
+import { labPips } from "@/lab/trading-settings";
 
 export type PaneId = "chart" | "notes" | "running-pnl";
 
-const PIP = 0.0001;
-const pipsBetween = (a: number, b: number) => (Math.abs(a - b) / PIP).toFixed(1);
+const pipsBetween = (a: number, b: number, pair: string) => Math.abs(labPips(a, b, pair)).toFixed(1);
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular-nums">{children}</span>;
 
 /**
@@ -141,7 +141,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
                   <NoStopFlag reason={trade.rResult.kind === "invalid-stop" ? trade.rResult.reason : "no-stop"} />
                 )}
               </TableCell>
-              <TableCell>{levels.stop !== null ? <Mono>{pipsBetween(levels.entry, levels.stop)} pips</Mono> : "–"}</TableCell>
+              <TableCell>{levels.stop !== null ? <Mono>{pipsBetween(levels.entry, levels.stop, trade.pair)} pips</Mono> : "–"}</TableCell>
             </TableRow>
             <TableRow>
               <TableCell>Take profit</TableCell>
@@ -149,7 +149,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
                 <Mono>{formatPrice(levels.target)}</Mono>
               </TableCell>
               <TableCell>
-                <Mono>{pipsBetween(levels.entry, levels.target)} pips</Mono>
+                <Mono>{pipsBetween(levels.entry, levels.target, trade.pair)} pips</Mono>
               </TableCell>
             </TableRow>
           </TableBody>

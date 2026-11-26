@@ -1,3 +1,4 @@
+import { TRADING_TEMPLATE_LONDON_NY as T } from "../templates/trading";
 import { describe, expect, it } from "vitest";
 import { riskCapPct } from "../progress/progress";
 import { drawdownRiskState } from "./drawdown";
@@ -166,88 +167,88 @@ describe("trading day at a firm's reset", () => {
 
 describe("drawdown risk rule (risk_management §3, Q3)", () => {
   it("cuts at exactly −5.00%, not at −4.99%", () => {
-    expect(drawdownRiskState([100_000, 95_010]).reducedRisk).toBe(false);
-    expect(drawdownRiskState([100_000, 95_000]).reducedRisk).toBe(true);
+    expect(drawdownRiskState([100_000, 95_010], T.risk.drawdown!).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 95_000], T.risk.drawdown!).reducedRisk).toBe(true);
   });
 
   it("deepest −5%: back to 1% at exactly −2.50%", () => {
-    expect(drawdownRiskState([100_000, 95_000, 97_490]).reducedRisk).toBe(true);
-    expect(drawdownRiskState([100_000, 95_000, 97_500]).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 95_000, 97_490], T.risk.drawdown!).reducedRisk).toBe(true);
+    expect(drawdownRiskState([100_000, 95_000, 97_500], T.risk.drawdown!).reducedRisk).toBe(false);
   });
 
   it("deepest −8%: back to 1% at −4%", () => {
-    const cut = drawdownRiskState([100_000, 92_000, 95_990]);
+    const cut = drawdownRiskState([100_000, 92_000, 95_990], T.risk.drawdown!);
     expect(cut.reducedRisk).toBe(true);
     expect(cut.deepestPct).toBeCloseTo(-8);
     expect(cut.restoreAt?.pct).toBeCloseTo(-4);
     expect(cut.restoreAt?.inclusive).toBe(true);
-    expect(drawdownRiskState([100_000, 92_000, 96_000]).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 92_000, 96_000], T.risk.drawdown!).reducedRisk).toBe(false);
   });
 
   it("falling back to −5% after restoring cuts risk again", () => {
-    const again = drawdownRiskState([100_000, 92_000, 96_000, 95_000]);
+    const again = drawdownRiskState([100_000, 92_000, 96_000, 95_000], T.risk.drawdown!);
     expect(again.reducedRisk).toBe(true);
     // The deepest point still sets the way back.
     expect(again.restoreAt?.pct).toBeCloseTo(-4);
-    expect(drawdownRiskState([100_000, 92_000, 96_000, 95_500]).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 92_000, 96_000, 95_500], T.risk.drawdown!).reducedRisk).toBe(false);
   });
 
   it("past −10%, risk stays cut until equity is better than −5% (Q82)", () => {
-    const deep = drawdownRiskState([100_000, 88_000, 94_000]);
+    const deep = drawdownRiskState([100_000, 88_000, 94_000], T.risk.drawdown!);
     expect(deep.reducedRisk).toBe(true);
     expect(deep.restoreAt).toEqual({ pct: -5, inclusive: false, equity: 95_000.01 });
-    expect(drawdownRiskState([100_000, 88_000, 95_000]).reducedRisk).toBe(true);
-    expect(drawdownRiskState([100_000, 88_000, 95_000.01]).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 88_000, 95_000], T.risk.drawdown!).reducedRisk).toBe(true);
+    expect(drawdownRiskState([100_000, 88_000, 95_000.01], T.risk.drawdown!).reducedRisk).toBe(false);
   });
 
   it("exactly −10%: −5.00% stays cut, one cent better restores (Q82)", () => {
-    const at = drawdownRiskState([100_000, 90_000, 95_000]);
+    const at = drawdownRiskState([100_000, 90_000, 95_000], T.risk.drawdown!);
     expect(at.reducedRisk).toBe(true);
     expect(at.restoreAt).toEqual({ pct: -5, inclusive: false, equity: 95_000.01 });
-    expect(drawdownRiskState([100_000, 90_000, 95_000.01]).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 90_000, 95_000.01], T.risk.drawdown!).reducedRisk).toBe(false);
   });
 
   it("just short of −10%: half the deepest still restores, exactly", () => {
-    const near = drawdownRiskState([100_000, 90_100]);
+    const near = drawdownRiskState([100_000, 90_100], T.risk.drawdown!);
     expect(near.restoreAt?.pct).toBeCloseTo(-4.95);
     expect(near.restoreAt?.inclusive).toBe(true);
     expect(near.restoreAt?.equity).toBe(95_050);
     // Rounded to two decimals this level reads −5.00%, so the exact equity is what to show.
-    expect(drawdownRiskState([100_000, 90_005]).restoreAt?.equity).toBe(95_002.5);
-    expect(drawdownRiskState([100_000, 90_100, 95_050]).reducedRisk).toBe(false);
-    expect(drawdownRiskState([100_000, 90_100, 95_049.99]).reducedRisk).toBe(true);
+    expect(drawdownRiskState([100_000, 90_005], T.risk.drawdown!).restoreAt?.equity).toBe(95_002.5);
+    expect(drawdownRiskState([100_000, 90_100, 95_050], T.risk.drawdown!).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000, 90_100, 95_049.99], T.risk.drawdown!).reducedRisk).toBe(true);
   });
 
   it("no restore level is reported while risk is not cut", () => {
-    expect(drawdownRiskState([100_000, 96_000]).restoreAt).toBeNull();
+    expect(drawdownRiskState([100_000, 96_000], T.risk.drawdown!).restoreAt).toBeNull();
   });
 
   it("a new equity peak resets the deepest drawdown", () => {
-    const after = drawdownRiskState([100_000, 92_000, 101_000, 100_000]);
+    const after = drawdownRiskState([100_000, 92_000, 101_000, 100_000], T.risk.drawdown!);
     expect(after.peak).toBe(101_000);
     expect(after.deepestPct).toBeCloseTo((-1_000 / 101_000) * 100);
     expect(after.reducedRisk).toBe(false);
   });
 
   it("returning exactly to the old peak restores risk but is not a new peak", () => {
-    const back = drawdownRiskState([100_000, 92_000, 100_000]);
+    const back = drawdownRiskState([100_000, 92_000, 100_000], T.risk.drawdown!);
     expect(back.reducedRisk).toBe(false);
     expect(back.deepestPct).toBeCloseTo(-8);
   });
 
   it("is exact at a boundary that floating point would miss", () => {
-    expect(drawdownRiskState([100_000.1, 95_000.1]).reducedRisk).toBe(false);
-    expect(drawdownRiskState([100_000.2, 95_000.19]).reducedRisk).toBe(true);
+    expect(drawdownRiskState([100_000.1, 95_000.1], T.risk.drawdown!).reducedRisk).toBe(false);
+    expect(drawdownRiskState([100_000.2, 95_000.19], T.risk.drawdown!).reducedRisk).toBe(true);
   });
 
   it("feeds the risk cap", () => {
-    const { reducedRisk } = drawdownRiskState([100_000, 94_000]);
-    expect(riskCapPct({ discretion: false, reducedRisk })).toBe(0.5);
+    const { reducedRisk } = drawdownRiskState([100_000, 94_000], T.risk.drawdown!);
+    expect(riskCapPct({ discretion: false, reducedRisk }, T.risk)).toBe(0.5);
   });
 
   it("rejects bad equity", () => {
-    expect(() => drawdownRiskState([])).toThrow(RangeError);
-    expect(() => drawdownRiskState([100_000, 0])).toThrow(RangeError);
-    expect(() => drawdownRiskState([100_000, Number.NaN])).toThrow(RangeError);
+    expect(() => drawdownRiskState([], T.risk.drawdown!)).toThrow(RangeError);
+    expect(() => drawdownRiskState([100_000, 0], T.risk.drawdown!)).toThrow(RangeError);
+    expect(() => drawdownRiskState([100_000, Number.NaN], T.risk.drawdown!)).toThrow(RangeError);
   });
 });

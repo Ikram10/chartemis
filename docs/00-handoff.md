@@ -796,6 +796,14 @@
 - **On prod:** `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. The security advisor matches staging: the 9 user functions and Supabase's own `rls_auto_enable`.
 - The CLI is linked back to staging. **3R-i-c is complete.**
 
+## Decided on 26 Nov (3R-ii-a plan)
+- **News rules are picked from a built-in list** (Ikram). Core keeps a catalogue of releases with their calendar patterns, moved unchanged from risk_management §4. Each user turns a release on and chooses for it: block the session, block ± N min, or warn. There is no pattern editing.
+- **Q113 closed:** a discretionary trade still misses Playbook match, whether or not it names a model.
+- **3R-ii-a is three stacked PRs:** core, then lab (Checkpoint A), then live (0016).
+
+## Done on 26 Nov (3R-ii-a-1 so far, branch `phase-3r-ii-core`)
+- Every trading rule in core takes the user's settings: sessions, windows, news, risk cap, daily stop, drawdown and pip value. Ikram's values are the London/NY FX trading template (`templates/trading.ts`), copied exactly from the old constants, and `RULES` keeps only the emotions. Details are in phase-3r.md under 3R-ii-a.
+
 ## Next actions, in order
 1. ~~**3R-i-c:**
    - ~~apply 0015 to staging, run the checks, `pnpm db:types`~~ (done 25 Nov); the db-security-auditor re-check;
@@ -831,7 +839,8 @@
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
-| 113 | Q63 says a discretion trade misses the Progress Tracker's Playbook match. Now that a discretionary trade can name a model, does it still miss Playbook match? | 3R-ii / Phase 4 |
+| 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
+| 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

@@ -1,3 +1,4 @@
+import { TRADING_TEMPLATE_LONDON_NY as T } from "../templates/trading";
 import { describe, expect, it } from "vitest";
 import { followRate, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, riskCapPct, scoreDay, stopLossMatch, streaks, tradeWithinMaxLoss } from "./progress";
 
@@ -28,6 +29,9 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("playbook and stop-loss match need every trade; no trade is not applicable", () => {
     expect(playbookMatch([{ model: "slq" }, { model: null }])).toBe("missed");
     expect(playbookMatch([])).toBe("not-applicable");
+    // Q113: a discretionary trade misses even when it names its model.
+    expect(playbookMatch([{ model: "slq", discretionary: true }])).toBe("missed");
+    expect(playbookMatch([{ model: "slq", discretionary: false }])).toBe("met");
     expect(stopLossMatch([{ direction: "long", entry: 1.1, stop: 1.099 }])).toBe("met");
     expect(stopLossMatch([{ direction: "long", entry: 1.1, stop: 1.1 }])).toBe("missed");
     expect(stopLossMatch([{ direction: "short", entry: 1.1, stop: null }])).toBe("missed");
@@ -45,9 +49,9 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("max loss per trade checks the risk cap (Q59): 3% risk fails even on a plain full stop", () => {
     expect(tradeWithinMaxLoss({ net: -3050, risk: 3000, commission: 50, swap: 0, riskPct: 3, capPct: 1 })).toBe(false);
     expect(tradeWithinMaxLoss({ net: 500, risk: 500, commission: 5, swap: 0, riskPct: 0.5, capPct: 0.5 })).toBe(true);
-    expect(riskCapPct({ discretion: false, reducedRisk: false })).toBe(1);
-    expect(riskCapPct({ discretion: true, reducedRisk: false })).toBe(0.5);
-    expect(riskCapPct({ discretion: false, reducedRisk: true })).toBe(0.5);
+    expect(riskCapPct({ discretion: false, reducedRisk: false }, T.risk)).toBe(1);
+    expect(riskCapPct({ discretion: true, reducedRisk: false }, T.risk)).toBe(0.5);
+    expect(riskCapPct({ discretion: false, reducedRisk: true }, T.risk)).toBe(0.5);
   });
 
   it("a trade with no stop is not checked by max loss per trade (Q60); Stop-loss match misses it", () => {
@@ -59,11 +63,13 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   });
 
   it("max loss per day: −2.00% passes, −2.01% fails, open until the day closes", () => {
-    expect(maxLossPerDay(-2, true)).toBe("met");
-    expect(maxLossPerDay(-2.01, true)).toBe("missed");
-    expect(maxLossPerDay(-3, false)).toBe("open");
-    expect(maxLossPerDay(null, true)).toBe("not-applicable");
-    expect(maxLossPerDay(null, false)).toBe("open");
+    expect(maxLossPerDay(-2, true, T.risk.dailyStopPct)).toBe("met");
+    expect(maxLossPerDay(-2.01, true, T.risk.dailyStopPct)).toBe("missed");
+    expect(maxLossPerDay(-3, false, T.risk.dailyStopPct)).toBe("open");
+    expect(maxLossPerDay(null, true, T.risk.dailyStopPct)).toBe("not-applicable");
+    expect(maxLossPerDay(null, false, T.risk.dailyStopPct)).toBe("open");
+    // With no daily stop set, the rule doesn't apply.
+    expect(maxLossPerDay(-9, true, null)).toBe("not-applicable");
   });
 
   it("scores decided rules only; perfect needs every decided rule met", () => {

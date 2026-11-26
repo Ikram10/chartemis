@@ -10,7 +10,6 @@ import {
   deriveSession,
   deriveWindow,
   isBreakeven,
-  pipValuePerLotUsd,
   TZ_UK,
   zonedWallTimeToUtc,
   type AutomaticFailId,
@@ -23,8 +22,9 @@ import type { StarGrade } from "@/components/star-rating";
 import type { Amount } from "@/lib/view-mode";
 import { FIXTURE_TRADES, MODEL_VERSION_ID, type FixtureModel, type FixturePair, type FixtureTrade } from "./fixtures";
 import { gradesFor } from "./system-data";
+import { LAB_PIP_SIZE, LAB_SETTINGS, labPipValue } from "./trading-settings";
 
-const PIP = 0.0001;
+const PIP = LAB_PIP_SIZE;
 
 export const MODEL_ID: Record<FixtureModel, ModelId> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc 2.0" };
 
@@ -123,7 +123,7 @@ export interface TradePageData {
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const pairKey = (pair: FixturePair) => (pair === "EUR/USD" ? "EURUSD" : "USDCAD");
-const pipValueOf = (pair: FixturePair, entry: number) => pipValuePerLotUsd(pairKey(pair), pair === "USD/CAD" ? entry : undefined);
+const pipValueOf = (pair: FixturePair, entry: number) => labPipValue(pairKey(pair), pair === "USD/CAD" ? entry : undefined);
 
 export const slugOf = (day: string) => day.toLowerCase().replace(" ", "-");
 
@@ -179,7 +179,7 @@ function fromFixture(t: FixtureTrade): TradePageData {
   const sign = t.direction === "Long" ? 1 : -1;
   const exitSide = t.direction === "Long" ? "Sell" : "Buy";
   const [h, m] = t.time.split(":").map(Number) as [number, number];
-  const session = deriveSession(zonedWallTimeToUtc(2026, 11, day, h, m, TZ_UK));
+  const session = deriveSession(zonedWallTimeToUtc(2026, 11, day, h, m, TZ_UK), LAB_SETTINGS);
   const rResult = computeR({
     direction: t.direction === "Long" ? "long" : "short",
     entry: t.entry,
@@ -257,8 +257,8 @@ function oct12(): TradePageData {
   const net = cents(gross - commission);
   const stopField = 1.12016;
   const excursion = checkExcursion({ direction: "long", entry, exit, mae: 1.1189, mfe: 1.1195 });
-  const session = deriveSession(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK));
-  const window = deriveWindow(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK))!;
+  const session = deriveSession(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK), LAB_SETTINGS);
+  const window = deriveWindow(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK), LAB_SETTINGS)!;
   return {
     slug: "12-oct",
     day: "12 Oct",

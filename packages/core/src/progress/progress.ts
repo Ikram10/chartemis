@@ -10,14 +10,14 @@
  *   passes; a widened stop, slippage or an oversized position fails. A trade with no stop has no
  *   planned risk, so this rule does not apply to it (Stop-loss match already misses it).
  * - Max loss per day: the day's worst realised result stays within the daily stop
- *   (risk_management.md §3, RULES.risk.dailyStopPct); "open" until the day is closed.
+ *   (the user's `risk.dailyStopPct`; Ikram's is −2%, risk_management.md §3); "open" until the day is closed.
  * - Trade rules are "not-applicable" on a day with no trade; Max loss per day stays "open" for
  *   the whole of an unfinished day (Q61).
  * - Day score = met ÷ decided; perfect day = every decided rule met, once no rule is open (Q62).
  *   Streak = consecutive perfect days; a day with nothing decided, or still open, is skipped.
  */
 
-import { RULES } from "../config/rules";
+import type { RiskSettings } from "../settings/types";
 import { validateStop, type Direction } from "../trade/stop";
 
 export type RuleOutcome = "met" | "missed" | "open" | "not-applicable" | "not-recorded";
@@ -76,10 +76,13 @@ export function journalBy(input: JournalInput): JournalCheck {
   return { outcome: "open", late: false, due: minutesOf(now!) <= minutesOf(limit) ? "before-limit" : "before-first-entry" };
 }
 
-/** Every trade carries a model. */
-export function playbookMatch(trades: readonly { readonly model: string | null }[]): RuleOutcome {
+/**
+ * Every trade followed a model: it names one and is not discretionary. A discretionary trade misses
+ * even when it names the model it partly follows (Q63; Q113, Ikram, 26 Nov 2026).
+ */
+export function playbookMatch(trades: readonly { readonly model: string | null; readonly discretionary?: boolean }[]): RuleOutcome {
   if (!trades.length) return "not-applicable";
-  return trades.every((t) => t.model !== null && t.model !== "") ? "met" : "missed";
+  return trades.every((t) => t.model !== null && t.model !== "" && !t.discretionary) ? "met" : "missed";
 }
 
 export interface StopInput {
@@ -104,18 +107,23 @@ export interface TradeLossInput {
   readonly swap: number;
   /** Planned risk as % of the balance before the trade; null when the trade has no usable stop. */
   readonly riskPct: number | null;
-  /** The risk cap that applied to the trade, % (riskCapPct). */
-  readonly capPct: number;
+  /** The risk cap that applied to the trade, % (riskCapPct); null when the user has no risk cap. */
+  readonly capPct: number | null;
 }
 
 /**
- * The risk cap per trade, %: 1% (risk_management §1), 0.5% for a discretion trade (§1), and
- * 0.5% while the drawdown rule has cut risk (§3).
+ * The risk cap per trade, %, from the user's risk settings: the discretion cap on a discretionary
+ * trade, the drawdown rule's reduced risk while it has cut risk, otherwise the max risk. The lower
+ * of the caps that apply wins; a rule that is off doesn't apply. Null when no cap applies.
+ * (Ikram's: 1%, 0.5% for discretion, 0.5% after −5%; risk_management §1 and §3.)
  */
-export function riskCapPct({ discretion, reducedRisk }: { readonly discretion: boolean; readonly reducedRisk: boolean }): number {
-  if (discretion) return RULES.risk.discretionRiskPct.value;
-  if (reducedRisk) return RULES.risk.drawdown.value.reducedRiskPct;
-  return RULES.risk.maxRiskPct.value;
+export function riskCapPct(
+  { discretion, reducedRisk }: { readonly discretion: boolean; readonly reducedRisk: boolean },
+  risk: Pick<RiskSettings, "maxRiskPct" | "discretionRiskPct" | "drawdown">,
+): number | null {
+  const caps = [risk.maxRiskPct, discretion ? risk.discretionRiskPct : null, reducedRisk ? (risk.drawdown?.reducedRiskPct ?? null) : null];
+  const on = caps.filter((c): c is number => c !== null);
+  return on.length ? Math.min(...on) : null;
 }
 
 const EPS = 1e-9;
@@ -131,7 +139,7 @@ export function tradeWithinMaxLoss(t: TradeLossInput): boolean | null {
   if (t.commission < 0 || t.swap < 0) throw new RangeError("commission and swap must be positive costs");
   if (t.risk === null) return null;
   if (t.riskPct === null) throw new RangeError("a trade with a planned risk needs its risk % to check the cap");
-  if (t.riskPct > t.capPct + EPS) return false;
+  if (t.capPct !== null && t.riskPct > t.capPct + EPS) return false;
   return t.net >= -(t.risk + t.commission + t.swap) - EPS;
 }
 
@@ -145,7 +153,8 @@ export function maxLossPerTrade(trades: readonly TradeLossInput[]): RuleOutcome 
  * The day's worst realised result as a % of the day's starting balance (negative for a loss),
  * against the daily stop. "open" while the day is still being traded.
  */
-export function maxLossPerDay(worstRealisedPct: number | null, dayClosed: boolean, limitPct: number = RULES.risk.dailyStopPct.value): RuleOutcome {
+export function maxLossPerDay(worstRealisedPct: number | null, dayClosed: boolean, limitPct: number | null): RuleOutcome {
+  if (limitPct === null) return "not-applicable";
   if (!dayClosed) return "open";
   if (worstRealisedPct === null) return "not-applicable";
   return worstRealisedPct >= limitPct - EPS ? "met" : "missed";

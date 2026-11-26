@@ -10,7 +10,6 @@ import {
   maxLossPerDay,
   maxLossPerTrade,
   playbookMatch,
-  RULES,
   riskCapPct,
   scoreDay,
   stopLossMatch,
@@ -25,6 +24,7 @@ import { DAILY_ENTRIES, LAB_USER_ID } from "./notebook-data";
 import { dailyDrawdowns } from "./reports-data";
 import { LAB_NOW_UK } from "./start-my-day-data";
 import { FIXTURE_TODAY } from "./system-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 export type ProgressStage = "prepare" | "trade" | "reflect";
 export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day";
@@ -60,9 +60,9 @@ export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
     stage: "trade",
     title: "Max loss per day",
     format: "percent",
-    condition: `Realised loss within ${RULES.risk.dailyStopPct.value}% of the day's start`,
+    condition: `Realised loss within ${LAB_SETTINGS.risk.dailyStopPct}% of the day's start`,
     enabled: true,
-    src: RULES.risk.dailyStopPct.src,
+    src: "risk_management.md §3 (the London/NY FX template)",
   },
 ];
 
@@ -130,7 +130,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
     swap: 0,
     riskPct: (t.risk / (t.balanceAfter - t.net)) * 100,
     // Reduced risk needs the running drawdown state and its reset rule (open question 3); the fixtures never reach −5%.
-    capPct: riskCapPct({ discretion: !t.model, reducedRisk: false }),
+    capPct: riskCapPct({ discretion: !t.model, reducedRisk: false }, LAB_SETTINGS.risk),
   }));
   return [
     (() => {
@@ -144,7 +144,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
       trades.length ? `${trades.length} of ${trades.length}` : null,
     ),
     check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter((t) => tradeWithinMaxLoss(t) === true).length} of ${lossInputs.filter((t) => tradeWithinMaxLoss(t) !== null).length}` : null),
-    check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday), null, drawdown?.pct),
+    check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday, LAB_SETTINGS.risk.dailyStopPct), null, drawdown?.pct),
   ];
 }
 
