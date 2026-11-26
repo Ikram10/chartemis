@@ -213,7 +213,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - the real pages and 0016 are ii-a-3.
 
 ### Done in 3R-ii-a-3 (26 Nov, branch `phase-3r-ii-live`)
-- **3R-ii-a-3 approved by Ikram (26 Nov)** on the PR #34 preview; merged after #31–#33. Q4 closed (USD/CAD pip size 0.0001 kept). Prod (0016) waits for his go-ahead.
+- **3R-ii-a-3 approved by Ikram (26 Nov)** on the PR #34 preview; merged after #31–#33. Q4 closed (USD/CAD pip size 0.0001 kept). **0016 on prod (26 Nov)**, on his go-ahead: all four checks pass there. 3R-ii-a is complete.
 - **Migration 0016** (`trading_settings`, `instruments`):
   - one settings row per user (risk columns, null = off; sessions, windows and news as jsonb in core's shape; `rev` and `instruments_rev`); instruments are archived, never deleted;
   - RLS, select only; writes through `save_trading_settings`, `save_instruments` and the new `apply_setup`, each `security definer` with `search_path = ''` and an `auth.uid()` check;
