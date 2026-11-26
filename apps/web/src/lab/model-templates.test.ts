@@ -151,8 +151,8 @@ describe("the fixture month grades the same under the new model system", () => {
 
 const TEMPLATE_NAMES =
   /\b(MODEL_TEMPLATES?|MODEL_TEMPLATE_KEYS|TAG_LIBRARY_TEMPLATE|SETUP_TEMPLATES|modelTemplate|templatePayload|setupPayload|tagId|TemplateRule|TemplateGroup|TemplateCategory|TRADING_TEMPLATE\w*|INSTRUMENTS_TEMPLATE\w*|MIN_R_TEMPLATE|templateInstrument)\b/;
-/** The app files that read the templates: one copies them into a user's own rows (3R-i-c); one holds Ikram's settings until 0016 (3R-ii-a-3). */
-const TEMPLATE_PATHS = [path.join("lib", "models", "templates.ts"), path.join("lib", "settings", "template.ts")];
+/** The one app file that reads the templates: it offers them and copies them into a user's own rows (3R-i-c, 3R-ii-a-3). */
+const TEMPLATE_PATHS = [path.join("lib", "models", "templates.ts")];
 
 describe("templates stay out of app code (Q-C)", () => {
   it("only lab/, tests and the template path read the templates", () => {

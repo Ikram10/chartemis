@@ -808,12 +808,27 @@
 - **Checkpoint A (3R-ii-a-2) approved by Ikram (26 Nov)** on the PR #33 preview.
 - The lab Settings pages for your trading rules: Risk, Sessions & windows, News and Instruments. Each autosaves while its checks pass, with Undo and "Start from London/NY FX". Details are in phase-3r.md under "Done in 3R-ii-a-2". ui, ux and rules reviews are done, with their findings fixed.
 
+## Done on 26 Nov (3R-ii-a-3 so far, branch `phase-3r-ii-live`)
+- **Migration 0016** (`trading_settings`, `instruments`, `save_trading_settings`, `save_instruments`, and `apply_setup` now with the trading settings) with `supabase/tests/settings_rls.sql`. Details in phase-3r.md under "Done in 3R-ii-a-3".
+- **Real pages:** Settings → Risk, Sessions & windows, News and Instruments, sharing one store. The top bar's session moon and the Accounts "Your rules" card read your own settings; `lib/settings/template.ts` is gone.
+- **Edge cases (Ikram, 26 Nov):** saving instruments first adds a baseline row (rev 0); the setup still applies the settings over it.
+- **Reviews:** db-security, server, rules, ui and ux findings fixed or listed in phase-3r.md.
+- **0016 on staging** (26 Nov, on Ikram's go-ahead; prod untouched): `settings_rls.sql`, `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. `database.types.ts` is regenerated. The security advisor lists the 11 user functions (0015's 9 plus `save_trading_settings` and `save_instruments`), each checking the caller and none open to anon, plus Supabase's own `rls_auto_enable`.
+- **Applied, to confirm (Ikram):**
+  - C1 instruments save as a whole list, with the list's rev on the settings row;
+  - C2 instruments are archived, never deleted;
+  - C3 no row until the first save, the browser's time zone meanwhile;
+  - C4 the London/NY FX setup never overwrites saved settings, and adds only instruments you lack;
+  - C5 the Accounts card lists your saved risk rules, with no doc sources and no Minimum reward line;
+  - C6 the session moon is a slot fed by your sessions; none saved, no moon;
+  - C7 0016 lists the news catalogue, with a test against core.
+- **3R-ii-a-3 approved by Ikram (26 Nov)** after his staging test on the PR #34 preview.
+- **Merged into `main` in order, with merge commits** (Ikram's go-ahead): #31 (`25bd087`), #32 (`894b58f`), #33 (`c276638`), then #34. The handoff conflicts after #31 were resolved by keeping both sections. 0016 is on staging only.
+- **Before prod (Q4):** the London/NY FX setup now writes USD/CAD's pip size 0.0001 into real users' instruments. It is market convention, not in risk_management §1. Confirm it, or add the line to the doc.
+
 ## Next actions, in order
-1. ~~**3R-i-c:**
-   - ~~apply 0015 to staging, run the checks, `pnpm db:types`~~ (done 25 Nov); the db-security-auditor re-check;
-   - the PR, with the moved lab screens re-captured for re-approval, then Ikram's staging test;
-   - prod: the read-only pre-flight (export any version above 1, drafts and non-seeded rows). Then, on Ikram's go-ahead, merge, deploy and push 0015 **in one window**, because the code on `main` still reads the 0012–0014 tables that 0015 drops. Then the same checks.~~ (done 26 Nov)
-2. **3R-ii-a next:** per-user risk, news, session and instrument settings (0016, `settings_rls.sql`), lab first; the London/NY FX setup gains the risk and session settings. Then ii-b; 3R-iii; 3R-iv last.
+1. **3R-ii-a-3:** prod, on Ikram's go-ahead, once Q4 is answered: apply 0016, run `settings_rls.sql`, `models_rls.sql`, `accounts_rls.sql` and the allowlist checks there and the security advisor, then link the CLI back to staging.
+2. Then ii-b; 3R-iii; 3R-iv last.
 3. Phase 4 spec after 3R.
 4. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
@@ -821,7 +836,7 @@
 
 | # | Question | Needed by |
 |---|---|---|
-| 4 | *(template doc question since 25 Nov: the docs are template sources only)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | Phase 4 |
+| 4 | *(template doc question since 25 Nov: the docs are template sources only)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? The London/NY FX setup now writes it into real users' instruments. | Before 0016 goes to prod (3R-ii-a-3) |
 | 6 | Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |

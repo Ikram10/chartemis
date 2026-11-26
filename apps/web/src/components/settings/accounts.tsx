@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Info, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +10,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ActionResult, AddTypeResult } from "@/lib/accounts/actions";
 import { AddTypeDialog } from "./account-controls";
 import { callAction } from "@/lib/accounts/call-action";
@@ -21,12 +20,12 @@ import {
   NEW_ACCOUNT_ID,
   newDailyLoss,
   parseDecimal,
-  PERSONAL_RULES,
   RESET_ZONES,
   validateAccount,
   type AccountForm as Account,
   type AccountTypeOption,
   type Currency,
+  type PersonalRule,
   type FirmLimitForm,
   type FirmRules,
   type FormIssue,
@@ -55,33 +54,32 @@ function LimitText({ limit, suffix = "", currency }: { limit: FirmLimitForm | un
 export function RiskRulesLink() {
   return (
     <Section id="personal-rules" title="Your rules (all accounts)" description="Your own risk rules apply to every account, beside each firm's rules above.">
-      <Link href="/lab/settings/risk" className="type-body self-start text-foreground underline underline-offset-4">
+      <Link href="/lab/settings/risk" className="type-body self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         Set them on Risk
       </Link>
     </Section>
   );
 }
 
-/** Your own rules: shown apart from any firm's rules, for every account. (The real app, until Settings → Risk is live.) */
-export function PersonalRules() {
+/** Your own risk rules (Settings → Risk): shown apart from any firm's rules, for every account. */
+export function PersonalRules({ rules, riskHref }: { rules: readonly PersonalRule[]; riskHref: Route }) {
   return (
-    <Section id="personal-rules" title="Your rules (all accounts)" description="From your risk management rules. They apply to every account and are not edited here.">
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-        {PERSONAL_RULES.map((r) => (
-          <div key={r.label} className={cn("flex items-baseline justify-between gap-3 border-t border-border pt-2", r.label === "Drawdown rule" && "sm:col-span-2")}>
-            <dt className="type-body flex items-center gap-1 whitespace-nowrap text-muted-foreground">
-              {r.label}
-              <Tooltip>
-                <TooltipTrigger aria-label={`Source of ${r.label}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
-                </TooltipTrigger>
-                <TooltipContent>Source: {r.src}</TooltipContent>
-              </Tooltip>
-            </dt>
-            <dd className="type-body text-right tabular-nums">{r.value}</dd>
-          </div>
-        ))}
-      </dl>
+    <Section id="personal-rules" title="Your rules (all accounts)" description="Your own risk rules apply to every account, alongside any firm's rules.">
+      {rules.length ? (
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+          {rules.map((r) => (
+            <div key={r.label} className={cn("flex items-baseline justify-between gap-3 border-t border-border pt-2", r.label === "Drawdown rule" && "sm:col-span-2")}>
+              <dt className="type-body whitespace-nowrap text-muted-foreground">{r.label}</dt>
+              <dd className={cn("type-body tabular-nums", r.label === "Drawdown rule" ? "text-left" : "text-right")}>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="type-body text-muted-foreground">No risk rules yet.</p>
+      )}
+      <Link href={riskHref} className="type-body self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {rules.length ? "Edit them on Risk" : "Set them on Risk"}
+      </Link>
     </Section>
   );
 }
@@ -161,7 +159,7 @@ export function AccountsList({
                       </span>
                       <span>Min days {a.rules.minTradingDays ?? "not set"}</span>
                     </p>
-                    {a.rules.source ? <p className="type-label mt-1 text-muted-foreground">Firm rules from {a.rules.source}: the firm&apos;s limits, not your playbook rules.</p> : null}
+                    {a.rules.source ? <p className="type-label mt-1 text-muted-foreground">Firm rules from {a.rules.source}: the firm&apos;s limits, not your own risk rules.</p> : null}
                   </TableCell>
                   <TableCell className="py-3">{typeName}</TableCell>
                   <TableCell className="py-3 text-right">
@@ -621,7 +619,7 @@ export function ArchivedAccountView({
             </div>
           ))}
         </dl>
-        {r.source ? <p className="type-label text-muted-foreground">Firm rules from {r.source}: the firm&apos;s limits, not your playbook rules.</p> : null}
+        {r.source ? <p className="type-label text-muted-foreground">Firm rules from {r.source}: the firm&apos;s limits, not your own risk rules.</p> : null}
       </Section>
       <Link href={`${basePath}/accounts` as Route} className={cn(buttonVariants({ variant: "outline" }), "self-end")}>
         Back to accounts

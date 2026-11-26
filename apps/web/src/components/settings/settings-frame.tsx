@@ -47,10 +47,10 @@ const GROUPS: readonly (readonly Item[])[] = [
   ],
   // Your trading rules (3R-ii-a): what the app grades and checks your trades against.
   [
-    { id: "risk", label: "Risk", icon: ShieldCheck, labHref: "/lab/settings/risk" },
-    { id: "sessions", label: "Sessions & windows", icon: Clock, labHref: "/lab/settings/sessions" },
-    { id: "news", label: "News", icon: Newspaper, labHref: "/lab/settings/news" },
-    { id: "instruments", label: "Instruments", icon: CandlestickChart, labHref: "/lab/settings/instruments" },
+    { id: "risk", label: "Risk", icon: ShieldCheck, labHref: "/lab/settings/risk", appHref: "/settings/risk" },
+    { id: "sessions", label: "Sessions & windows", icon: Clock, labHref: "/lab/settings/sessions", appHref: "/settings/sessions" },
+    { id: "news", label: "News", icon: Newspaper, labHref: "/lab/settings/news", appHref: "/settings/news" },
+    { id: "instruments", label: "Instruments", icon: CandlestickChart, labHref: "/lab/settings/instruments", appHref: "/settings/instruments" },
   ],
   [
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },

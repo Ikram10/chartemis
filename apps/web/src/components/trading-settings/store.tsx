@@ -11,6 +11,7 @@
 import { instrumentIssues, settingsIssues, type Instrument, type SettingsIssue, type TradingSettings } from "@chartemis/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
+import { uid } from "@/components/models-next/store";
 
 export type SettingsScope = "risk" | "sessions" | "news" | "instruments";
 export type SaveStatus = "saved" | "saving" | "invalid" | "failed" | "conflict";
@@ -114,6 +115,13 @@ export interface SettingsState {
   /** Replace this page's part with the template's (it can be undone). */
   applyTemplate(scope: SettingsScope): void;
   undoLast(scope: SettingsScope): void;
+  /**
+   * Before the first save, the settings take the browser's time zone (C3). It is not an edit: no
+   * Undo and no save, and the first real change saves it with everything else.
+   */
+  adoptTimeZone(zone: string): void;
+  /** The revs this store last saved or loaded (the real app compares them with a fresh read). */
+  currentRevs(): { readonly settings: number; readonly instruments: number };
   retry(doc: Doc): void;
   setStatus(doc: Doc, status: SaveStatus): void;
 }
@@ -132,7 +140,8 @@ function templateSlice(scope: SettingsScope, t: SettingsTemplate, current: Tradi
       return ti ? { ...ti, id: r.id, archived: false } : { ...r, archived: true };
     });
     const have = new Set(rows.map((r) => key(r.symbol)));
-    const added = t.instruments.filter((i) => !have.has(key(i.symbol))).map((i) => ({ ...i, archived: false }));
+    // A new id for each added row: the template's ids are its symbols, and a saved row's id is a uuid.
+    const added = t.instruments.filter((i) => !have.has(key(i.symbol))).map((i) => ({ ...i, id: uid(), archived: false }));
     // The template's order first, then the archived rows.
     const order = (r: InstrumentRow) => (r.archived ? 1e6 : t.instruments.findIndex((i) => key(i.symbol) === key(r.symbol)));
     return { instruments: [...mine, ...added].sort((a, b) => order(a) - order(b)) };
@@ -315,6 +324,15 @@ export function createSettingsStore(init: SettingsInit, backend: SettingsBackend
           announcement: `Undone: ${last.label}`,
         }));
         schedule(docOf(scope));
+      },
+
+      adoptTimeZone(zone) {
+        if (revs.settings !== 0 || get().settings.timeZone === zone) return;
+        set((s) => ({ settings: { ...s.settings, timeZone: zone } }));
+      },
+
+      currentRevs() {
+        return { ...revs };
       },
 
       retry(doc) {

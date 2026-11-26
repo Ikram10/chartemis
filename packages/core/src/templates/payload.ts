@@ -9,6 +9,8 @@ import type { AppliesTo, RuleKind } from "../models/types";
 import type { TagCategoryKind } from "../models/tags";
 import { MODEL_TEMPLATES, modelTemplate, type ModelTemplateKey } from "./models";
 import { TAG_LIBRARY_TEMPLATE } from "./tags";
+import { INSTRUMENTS_TEMPLATE_LONDON_NY, TRADING_TEMPLATE_KEY, TRADING_TEMPLATE_LONDON_NY } from "./trading";
+import { instrumentPayload, settingsPayload, type InstrumentPayload, type SettingsPayload } from "../settings/payload";
 
 export interface PayloadTag {
   readonly key: string;
@@ -114,13 +116,29 @@ export const SETUP_TEMPLATES: readonly SetupTemplate[] = [
   {
     key: "london-ny-fx",
     label: "London/NY FX setup",
-    description: "Adds SLQ, Traditional SMC and SMC 2.0 with their tags. Risk and session settings come in a later update.",
+    description:
+      "Adds SLQ, Traditional SMC and SMC 2.0 with their tags, plus risk rules, sessions and execution windows on UK time (anchored to New York), news rules, and EUR/USD and USD/CAD. If you have already saved risk, session or news settings, they are kept; an instrument you already have is not added twice.",
     models: MODEL_TEMPLATES.map((m) => m.key),
   },
 ];
 
-export function setupPayload(key: SetupKey): { readonly key: SetupKey; readonly models: readonly TemplatePayload[] } {
+export interface SetupPayload {
+  readonly key: SetupKey;
+  readonly models: readonly TemplatePayload[];
+  /** Applied only while the user has no settings saved; instruments only for symbols they lack (0016). */
+  readonly trading: { readonly templateKey: string; readonly settings: SettingsPayload; readonly instruments: readonly InstrumentPayload[] };
+}
+
+export function setupPayload(key: SetupKey): SetupPayload {
   const setup = SETUP_TEMPLATES.find((s) => s.key === key);
   if (!setup) throw new RangeError(`No setup ${key}`);
-  return { key, models: setup.models.map(templatePayload) };
+  return {
+    key,
+    models: setup.models.map(templatePayload),
+    trading: {
+      templateKey: TRADING_TEMPLATE_KEY,
+      settings: settingsPayload(TRADING_TEMPLATE_LONDON_NY),
+      instruments: INSTRUMENTS_TEMPLATE_LONDON_NY.map(instrumentPayload),
+    },
+  };
 }
