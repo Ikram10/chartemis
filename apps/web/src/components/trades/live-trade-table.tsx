@@ -1,0 +1,88 @@
+"use client";
+
+import type { Route } from "next";
+import Link from "next/link";
+import { NoStopFlag } from "@/components/flags";
+import { RValue } from "@/components/r-value";
+import { buttonVariants } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
+import type { TradeListRow } from "@/lib/trades/mapping";
+
+const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
+
+/**
+ * The Trades table on real trades (design-direction §2.3, Trade view; Phase 4B-i): newest first, net
+ * in the account's currency (masked in privacy), R net of costs, and a No stop flag in place of R
+ * when there is none, never 0R. Day and Week views come with 4B-iii.
+ */
+export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly TradeListRow[]; timeZone: string; currencyOf: Readonly<Record<string, string>> }) {
+  const mode = useViewMode((s) => s.mode);
+  const when = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return (
+    <div className="card-surface overflow-x-auto p-2">
+      <Table className="text-[13px]">
+        <caption className="sr-only">Your trades, newest first. Times in {timeZone}.</caption>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="type-micro text-muted-foreground">Opened</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Pair</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Side</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Model</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Window</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Net</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((t) => {
+            const symbol = SYMBOL[currencyOf[t.accountId] ?? "USD"] ?? "";
+            return (
+              <TableRow key={t.id} className="h-10">
+                <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
+                <TableCell className="font-medium">{t.symbol}</TableCell>
+                <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                <TableCell>
+                  {t.modelName ?? <span className="text-muted-foreground">No model</span>}
+                  {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
+                  {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{t.window ?? "—"}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && t.net !== null && (t.net > 0 ? "text-laurel" : t.net < 0 ? "text-terracotta" : ""))}>
+                  {t.net === null ? "—" : mode === "privacy" ? MASK : formatMoney(t.net, symbol)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {t.r !== null ? (
+                    <RValue value={t.r} />
+                  ) : t.rStatus === "missed" ? (
+                    <span className="text-muted-foreground">—</span>
+                  ) : t.rStatus === "no-pip-value" ? (
+                    <span className="type-label text-ochre">Needs a pip value</span>
+                  ) : (
+                    <NoStopFlag reason={t.rStatus === "invalid-stop" ? "stop-on-profit-side" : "no-stop"} />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+/** No trades yet: one next step. */
+export function NoTrades({ canAdd }: { canAdd: boolean }) {
+  return (
+    <div className="card-surface flex flex-col items-start gap-3 p-6">
+      <h2 className="type-card-title">No trades yet</h2>
+      <p className="type-body text-muted-foreground">
+        {canAdd ? "Add your first trade by hand. Importing a cTrader file comes next." : "Add an account and your instruments first, then add a trade."}
+      </p>
+      <Link href={(canAdd ? "/add-trade" : "/settings/accounts") as Route} className={buttonVariants()}>
+        {canAdd ? "Add trade" : "Add an account"}
+      </Link>
+    </div>
+  );
+}

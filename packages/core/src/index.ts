@@ -7,6 +7,7 @@ export * from "./trade/pip";
 export * from "./trade/excursion";
 export * from "./trade/derive";
 export * from "./trade/entry";
+export * from "./trade/save";
 export * from "./import/ctrader";
 export * from "./stats";
 export * from "./time/news";

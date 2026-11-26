@@ -255,6 +255,54 @@ export type Database = {
         }
         Relationships: []
       }
+      imports: {
+        Row: {
+          account_id: string
+          blocked: number
+          closes_added: number
+          created_at: string
+          file_name: string
+          id: string
+          restore: Json
+          seq: number
+          skipped: number
+          source: string
+          trades_added: number
+          undone_at: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          blocked?: number
+          closes_added?: number
+          created_at?: string
+          file_name: string
+          id?: string
+          restore?: Json
+          seq?: number
+          skipped?: number
+          source: string
+          trades_added?: number
+          undone_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          blocked?: number
+          closes_added?: number
+          created_at?: string
+          file_name?: string
+          id?: string
+          restore?: Json
+          seq?: number
+          skipped?: number
+          source?: string
+          trades_added?: number
+          undone_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       instruments: {
         Row: {
           archived_at: string | null
@@ -264,6 +312,7 @@ export type Database = {
           label: string
           pip_size: number
           pip_value_amount: number
+          pip_value_currency: string
           pip_value_kind: string
           rev: number
           sort: number
@@ -278,6 +327,7 @@ export type Database = {
           label: string
           pip_size: number
           pip_value_amount: number
+          pip_value_currency?: string
           pip_value_kind: string
           rev?: number
           sort?: number
@@ -292,6 +342,7 @@ export type Database = {
           label?: string
           pip_size?: number
           pip_value_amount?: number
+          pip_value_currency?: string
           pip_value_kind?: string
           rev?: number
           sort?: number
@@ -654,6 +705,177 @@ export type Database = {
           },
         ]
       }
+      trade_legs: {
+        Row: {
+          account_id: string
+          at: string
+          commission: number
+          dedupe_key: string | null
+          id: string
+          import_id: string | null
+          lots: number
+          price: number
+          side: string
+          sort: number
+          swap: number
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          at: string
+          commission?: number
+          dedupe_key?: string | null
+          id?: string
+          import_id?: string | null
+          lots: number
+          price: number
+          side: string
+          sort?: number
+          swap?: number
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          at?: string
+          commission?: number
+          dedupe_key?: string | null
+          id?: string
+          import_id?: string | null
+          lots?: number
+          price?: number
+          side?: string
+          sort?: number
+          swap?: number
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trades: {
+        Row: {
+          account_id: string
+          archived_at: string | null
+          closed_at: string | null
+          commission: number
+          created_at: string
+          direction: string
+          discretionary: boolean
+          entry: number
+          exit: number | null
+          gross: number | null
+          id: string
+          import_id: string | null
+          instrument_id: string
+          lots: number | null
+          mae: number | null
+          mfe: number | null
+          model_id: string | null
+          net: number | null
+          no_stop: boolean
+          opened_at: string
+          pips: number | null
+          planned_r: number | null
+          position_id: string | null
+          r: number | null
+          r_status: string
+          result: string | null
+          rev: number
+          risk: number | null
+          session: string | null
+          source: string
+          stop: number | null
+          swap: number
+          symbol: string
+          target: number | null
+          trade_type: string
+          updated_at: string
+          user_id: string
+          window: string | null
+        }
+        Insert: {
+          account_id: string
+          archived_at?: string | null
+          closed_at?: string | null
+          commission?: number
+          created_at?: string
+          direction: string
+          discretionary?: boolean
+          entry: number
+          exit?: number | null
+          gross?: number | null
+          id?: string
+          import_id?: string | null
+          instrument_id: string
+          lots?: number | null
+          mae?: number | null
+          mfe?: number | null
+          model_id?: string | null
+          net?: number | null
+          no_stop?: boolean
+          opened_at: string
+          pips?: number | null
+          planned_r?: number | null
+          position_id?: string | null
+          r?: number | null
+          r_status: string
+          result?: string | null
+          rev?: number
+          risk?: number | null
+          session?: string | null
+          source?: string
+          stop?: number | null
+          swap?: number
+          symbol: string
+          target?: number | null
+          trade_type?: string
+          updated_at?: string
+          user_id?: string
+          window?: string | null
+        }
+        Update: {
+          account_id?: string
+          archived_at?: string | null
+          closed_at?: string | null
+          commission?: number
+          created_at?: string
+          direction?: string
+          discretionary?: boolean
+          entry?: number
+          exit?: number | null
+          gross?: number | null
+          id?: string
+          import_id?: string | null
+          instrument_id?: string
+          lots?: number | null
+          mae?: number | null
+          mfe?: number | null
+          model_id?: string | null
+          net?: number | null
+          no_stop?: boolean
+          opened_at?: string
+          pips?: number | null
+          planned_r?: number | null
+          position_id?: string | null
+          r?: number | null
+          r_status?: string
+          result?: string | null
+          rev?: number
+          risk?: number | null
+          session?: string | null
+          source?: string
+          stop?: number | null
+          swap?: number
+          symbol?: string
+          target?: number | null
+          trade_type?: string
+          updated_at?: string
+          user_id?: string
+          window?: string | null
+        }
+        Relationships: []
+      }
       trading_settings: {
         Row: {
           anchor_zone: string | null
@@ -754,6 +976,7 @@ export type Database = {
       }
       ensure_user_defaults: { Args: never; Returns: undefined }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      import_trades: { Args: { p_import: Json }; Returns: string }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
       instrument_shape_ok: {
         Args: { p: Json; p_need_id: boolean }
@@ -832,12 +1055,17 @@ export type Database = {
         Args: { p_rev: number; p_rows: Json }
         Returns: number
       }
+      save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
         Returns: number
       }
       seed_account_types: { Args: never; Returns: undefined }
       set_model_archived: {
+        Args: { p_archived: boolean; p_id: string; p_rev: number }
+        Returns: number
+      }
+      set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
@@ -869,6 +1097,7 @@ export type Database = {
         Returns: number
       }
       settings_zone_ok: { Args: { z: string }; Returns: boolean }
+      undo_import: { Args: { p_import_id: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

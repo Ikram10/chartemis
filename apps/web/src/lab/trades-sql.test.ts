@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { tradeProblems, type TradePayload } from "@chartemis/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -40,4 +41,65 @@ describe("the staging checks pass on PGlite with every migration, 0018 included"
       await expect(db.exec(check)).rejects.toThrow(/^ALL_CHECKS_PASSED$/);
     }, 60_000);
   }
+});
+
+const ID = "00000000-0000-4000-8000-000000000001";
+const GOOD: TradePayload = {
+  id: ID,
+  accountId: ID,
+  instrumentId: ID,
+  modelId: ID,
+  discretionary: false,
+  direction: "short",
+  tradeType: "live",
+  noStop: false,
+  stop: 1.08525,
+  target: 1.08225,
+  entry: null,
+  openedAt: null,
+  gross: 2000,
+  net: 1950,
+  risk: 1000,
+  r: 1.95,
+  rStatus: "ok",
+  plannedR: 2,
+  pips: 20,
+  session: "london",
+  window: "8 - 9am",
+  legs: [
+    { side: "sell", at: "2026-11-19T08:42:00.000Z", price: 1.08425, lots: 10, commission: 25, swap: 0 },
+    { side: "buy", at: "2026-11-19T09:57:00.000Z", price: 1.08225, lots: 10, commission: 25, swap: 0 },
+  ],
+};
+const MISSED: TradePayload = { ...GOOD, tradeType: "missed", entry: 1.08425, openedAt: "2026-11-19T08:20:00.000Z", gross: null, net: null, risk: null, r: null, rStatus: "missed", pips: null, legs: [] };
+
+const DRIFT: [string, TradePayload][] = [
+  ["good", GOOD],
+  ["missed", MISSED],
+  ["discretionary, no model", { ...GOOD, modelId: null, discretionary: true }],
+  ["no model", { ...GOOD, modelId: null, stop: 1.08325 }],
+  ["no exit", { ...GOOD, legs: [GOOD.legs[0]!] }],
+  ["exit first", { ...GOOD, legs: [{ ...GOOD.legs[1]!, at: "2026-11-19T08:00:00.000Z" }, GOOD.legs[0]!] }],
+  ["lots", { ...GOOD, legs: [GOOD.legs[0]!, { ...GOOD.legs[1]!, lots: 6 }] }],
+  ["no stop", { ...GOOD, stop: null }],
+  ["stop equals entry", { ...GOOD, stop: 1.08425 }],
+  ["stop side", { ...GOOD, stop: 1.08325 }],
+  ["no stop ticked", { ...GOOD, noStop: true, stop: null, risk: null, r: null, rStatus: "no-stop" }],
+  ["target side", { ...GOOD, target: 1.08525 }],
+  ["net", { ...GOOD, net: 2000 }],
+  ["net within a cent", { ...GOOD, net: 1950.004 }],
+  ["r", { ...GOOD, r: 2 }],
+  ["r with no stop", { ...GOOD, noStop: true, stop: null, rStatus: "no-stop" }],
+  ["no pip value", { ...GOOD, risk: null, r: null, rStatus: "no-pip-value" }],
+  ["missed with fills", { ...MISSED, legs: GOOD.legs }],
+  ["missed without time", { ...MISSED, openedAt: null }],
+  ["missed with money", { ...MISSED, net: 10 }],
+  ["long", { ...GOOD, direction: "long", stop: 1.08325, target: 1.08525, legs: [{ ...GOOD.legs[0]!, side: "buy" }, { ...GOOD.legs[1]!, side: "sell" }] }],
+];
+
+describe("core tradeProblems says what 0018's trade_problem says", () => {
+  it.each(DRIFT)("%s", async (_name, payload) => {
+    const sql = await db.query<{ p: string | null }>("select public.trade_problem($1::jsonb) as p", [JSON.stringify(payload)]);
+    expect(tradeProblems(payload)[0] ?? null).toBe(sql.rows[0]!.p);
+  });
 });

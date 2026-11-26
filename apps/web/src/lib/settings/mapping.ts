@@ -46,7 +46,12 @@ export function instrumentFromRow(row: InstrumentDbRow): InstrumentRow {
     label: row.label,
     assetClass: row.asset_class as InstrumentRow["assetClass"],
     pipSize: row.pip_size,
-    pipValue: { kind: row.pip_value_kind === "quoteDivided" ? "quoteDivided" : "fixed", amount: row.pip_value_amount },
+    // The currency is named only when it isn't the default USD (Q115), so saved rows read like the template's.
+    pipValue: {
+      kind: row.pip_value_kind === "quoteDivided" ? "quoteDivided" : "fixed",
+      amount: row.pip_value_amount,
+      ...(row.pip_value_currency && row.pip_value_currency !== "USD" ? { currency: row.pip_value_currency } : {}),
+    },
     archived: row.archived_at !== null,
   };
 }
