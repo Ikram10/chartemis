@@ -831,8 +831,19 @@
 - **On prod:** `settings_rls.sql`, `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The security advisor matches staging: the 11 user functions and Supabase's own `rls_auto_enable`.
 - The CLI is linked back to staging. **3R-ii-a is complete.**
 
+## Decided on 26 Nov (3R-ii-b plan)
+- **D1:** the Prop funded blueprint has the challenge's loss limits (daily 5%, max 10% static), no target and no minimum days, labelled typical.
+- **D2:** Promote opens Add account prefilled from the account; Create makes the new account and archives the old one atomically.
+- **D3:** 1R for buffers = your Risk per trade × the account's balance now; with it off, buffers are in money only.
+- **D4:** three stacked PRs (core, lab for Checkpoint A, live with 0017). Proposed defaults to confirm at Checkpoint A are in phase-3r.md under 3R-ii-b.
+
+## Done on 26 Nov (3R-ii-b-1 so far, branch `phase-3r-ii-b-core`)
+- Core buffers (`oneR`, `bufferLeft`, `buffers` with today's binding limit) and blueprints (`SYSTEM_BLUEPRINTS`, `blueprintProblems`, `categoryOfType`, `promotionDraft`), with tests. Details in phase-3r.md under 3R-ii-b.
+- Promote to Funded keeps only the loss limits (D1 applied to D2).
+- **To confirm at Checkpoint A:** 1R uses Risk per trade, your cap; on a discretionary trade or after the drawdown cut you risk less, so "R left" counts full-risk trades.
+
 ## Next actions, in order
-1. **3R-ii-b next:** account blueprints, the 3-step Add account, buffers in $ and R, Save as blueprint and Promote (migration 0017). Then 3R-iii; 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (built) → ii-b-2 lab screens for Checkpoint A → ii-b-3 live (0017, staging and prod each on Ikram's go-ahead). Then 3R-iii; 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
@@ -864,7 +875,7 @@
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
 | 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
-| 115 | Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? | 3R-ii-b / Phase 4 |
+| 115 | Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? (Buffers don't use pip values, so 3R-ii-b doesn't need it.) | Phase 4 |
 | 116 | The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
