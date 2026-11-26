@@ -2,7 +2,6 @@ import {
   computeR,
   deriveSession,
   deriveWindow,
-  pipValuePerLotUsd,
   TAXONOMY,
   validateStop,
   TZ_UK,
@@ -12,6 +11,7 @@ import {
 } from "@chartemis/core";
 import type { FixtureModel, FixturePair } from "./fixtures";
 import { MODEL_ID } from "./trade-page-data";
+import { LAB_PIP_SIZE, LAB_SETTINGS, labPipValue } from "./trading-settings";
 
 /**
  * Add trade (design-direction §2.5): the form's values and what follows from them. Every figure
@@ -20,7 +20,7 @@ import { MODEL_ID } from "./trade-page-data";
  * "No stop" ticked) and the model.
  */
 
-export const PIP = 0.0001;
+export const PIP = LAB_PIP_SIZE;
 export const PAIRS: readonly FixturePair[] = ["EUR/USD", "USD/CAD"];
 export const MODELS: readonly FixtureModel[] = ["SLQ", "Traditional SMC", "SMC 2.0"];
 
@@ -151,7 +151,7 @@ export function deriveForm(form: TradeForm): Derived {
   const sign = direction === "short" ? -1 : 1;
   const pairKey = form.pair === "EUR/USD" ? "EURUSD" : "USDCAD";
   // Risk uses the pip value at entry; each exit's profit converts at that exit's rate, like cTrader (Ikram, 19 Nov 2026).
-  const pipValueAt = (rate: number) => (form.pair ? pipValuePerLotUsd(pairKey, form.pair === "USD/CAD" ? rate : undefined) : null);
+  const pipValueAt = (rate: number) => (form.pair ? labPipValue(pairKey, form.pair === "USD/CAD" ? rate : undefined) : null);
   const pipValue = entry !== null ? pipValueAt(entry) : null;
   const grossPips = entry !== null && exit !== null ? (sign * (exit - entry)) / PIP : null;
   const gross = grossPips !== null && pipValue !== null ? closing.reduce((a, f) => a + ((sign * (f.price! - entry!)) / PIP) * f.lots! * pipValueAt(f.price!)!, 0) : null;
@@ -203,8 +203,8 @@ export function deriveForm(form: TradeForm): Derived {
     stopCheck: stopCheck ? (stopCheck.ok ? { ok: true } : { ok: false, reason: stopCheck.reason }) : null,
     plannedR,
     lotsMatch,
-    window: at ? deriveWindow(at) : null,
-    session: at ? deriveSession(at) : null,
+    window: at ? deriveWindow(at, LAB_SETTINGS) : null,
+    session: at ? deriveSession(at, LAB_SETTINGS) : null,
     setups,
     missing,
   };

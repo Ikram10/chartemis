@@ -9,7 +9,7 @@
  * the wording at the 3R-i-b checkpoint. Template-only: app code outside `lab/` and the template
  * path must not read these (Q-C).
  */
-import { RULES } from "../config/rules";
+import { MIN_R_TEMPLATE } from "./trading";
 import type { AppliesTo, ModelRule, ModelRuleGroup, RuleKind, TradingModel } from "../models/types";
 import { tagId } from "./tags";
 
@@ -122,9 +122,9 @@ export const MODEL_TEMPLATES: readonly ModelTemplate[] = [
     name: "SLQ",
     description: "Session Liquidity model",
     passMark: PASS_MARK,
-    minR: RULES.minR.value.slq,
+    minR: MIN_R_TEMPLATE.slq,
     archived: false,
-    src: `${RUBRIC} (v3.6), SLQ column; minimum reward ${RULES.minR.src}`,
+    src: `${RUBRIC} (v3.6), SLQ column; minimum reward ${MIN_R_TEMPLATE.src}`,
     groups: [
       section("slq", 1, [
         ...COMMON_WINDOW,
@@ -175,9 +175,9 @@ export const MODEL_TEMPLATES: readonly ModelTemplate[] = [
     name: "Traditional SMC",
     description: "Traditional SMC model",
     passMark: PASS_MARK,
-    minR: RULES.minR.value.smc,
+    minR: MIN_R_TEMPLATE.smc,
     archived: false,
-    src: `${RUBRIC} (v3.6), Traditional SMC column; minimum reward ${RULES.minR.src}`,
+    src: `${RUBRIC} (v3.6), Traditional SMC column; minimum reward ${MIN_R_TEMPLATE.src}`,
     groups: [
       section("smc", 1, [
         ...COMMON_WINDOW,
@@ -215,9 +215,9 @@ export const MODEL_TEMPLATES: readonly ModelTemplate[] = [
     name: "SMC 2.0",
     description: "SMC 2.0 model",
     passMark: PASS_MARK,
-    minR: RULES.minR.value["smc 2.0"],
+    minR: MIN_R_TEMPLATE["smc-2-0"],
     archived: false,
-    src: `${RUBRIC} (v3.6), SMC 2.0 column; minimum reward ${RULES.minR.src}`,
+    src: `${RUBRIC} (v3.6), SMC 2.0 column; minimum reward ${MIN_R_TEMPLATE.src}`,
     groups: [
       section("smc-2-0", 1, [
         ...COMMON_WINDOW,

@@ -15,6 +15,7 @@ import {
   type FixtureTrade,
 } from "./fixtures";
 import { calendarDays, dailyR, dayResults, drawdownSeries, gradesFor, timePoints } from "./system-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 /**
  * The typed fixture month must reproduce the "Derived" line of docs/design/fixtures.md.
@@ -162,8 +163,8 @@ describe("fixture month totals (fixtures.md)", () => {
     for (const trade of FIXTURE_TRADES) {
       const [hour, minute] = trade.time.split(":").map(Number) as [number, number];
       const open = zonedWallTimeToUtc(2026, 11, dayOf(trade), hour, minute, TZ_UK);
-      expect(deriveWindow(open), trade.day).toBe(trade.window);
-      expect(deriveSession(open), trade.day).not.toBeNull();
+      expect(deriveWindow(open, LAB_SETTINGS), trade.day).toBe(trade.window);
+      expect(deriveSession(open, LAB_SETTINGS), trade.day).not.toBeNull();
     }
   });
 });

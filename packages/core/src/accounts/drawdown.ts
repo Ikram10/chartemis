@@ -10,9 +10,9 @@
  * Compares whole cents, so a boundary is never missed through floating-point error.
  */
 
-import { RULES } from "../config/rules";
+import type { DrawdownRule } from "../settings/types";
 
-/** Where risk returns to 1% while it is cut. */
+/** Where risk returns to the max risk while it is cut (Ikram's: 1%). */
 export interface DrawdownRestore {
   /** The drawdown level, % (negative). */
   readonly pct: number;
@@ -28,7 +28,7 @@ export interface DrawdownRiskState {
   readonly drawdownPct: number;
   /** Deepest drawdown since the peak, % (0 or negative). */
   readonly deepestPct: number;
-  /** Where risk returns to 1% while it is cut; otherwise null. */
+  /** Where risk returns to the max risk while it is cut; otherwise null. */
   readonly restoreAt: DrawdownRestore | null;
   /** True while the rule has cut risk: pass it to `riskCapPct`. */
   readonly reducedRisk: boolean;
@@ -39,12 +39,15 @@ const cents = (equity: number) => {
   return Math.round(equity * 100);
 };
 
-/** Walks an account's equity points in time order and returns where the rule stands after the last. */
-export function drawdownRiskState(equity: readonly number[]): DrawdownRiskState {
+/**
+ * Walks an account's equity points in time order and returns where the user's drawdown rule stands
+ * after the last. (The rule is a setting; Ikram's cuts at −5% and restores at half, as above.)
+ */
+export function drawdownRiskState(equity: readonly number[], rule: Pick<DrawdownRule, "triggerPct" | "restoreFraction">): DrawdownRiskState {
   if (equity.length === 0) throw new RangeError("Equity path is empty");
-  const { triggerPct, restoreWhenRecoveredFraction } = RULES.risk.drawdown.value;
+  const { triggerPct, restoreFraction } = rule;
   const trigger = Math.abs(triggerPct);
-  const keptFraction = 1 - restoreWhenRecoveredFraction;
+  const keptFraction = 1 - restoreFraction;
   const atOrPastTrigger = (dropCents: number, peakCents: number) => dropCents * 100 >= trigger * peakCents;
 
   let peak = cents(equity[0]!);

@@ -4,7 +4,8 @@
  * rules come from risk_management.md through core RULES, apply to every account and are read only.
  */
 
-import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, RULES, type DailyLossBasis, type MaxLossTrailingBase } from "@chartemis/core";
+import { DAILY_LOSS_FORM_DEFAULTS, DEFAULT_BREAKEVEN_R, isValidTimeZone, type DailyLossBasis, type MaxLossTrailingBase } from "@chartemis/core";
+import { INTERIM_MIN_R, INTERIM_SETTINGS, INTERIM_SOURCES } from "@/lib/settings/template";
 
 export const CURRENCIES = ["USD", "GBP", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -224,19 +225,28 @@ export function validateAccount(form: AccountForm): FormIssue[] {
 
 const signed = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}`;
 
-/** Your own rules (risk_management.md), for every account. Read only: they come from the trading docs. */
+/**
+ * Your own rules, for every account: read only until Settings → Risk (3R-ii-a-3). Until then they
+ * are the London/NY FX template's values (lib/settings/template.ts).
+ */
+const R = INTERIM_SETTINGS.risk;
+const SRC = INTERIM_SOURCES;
+const pct = (n: number | null) => (n === null ? "Off" : `${signed(n)}%`);
+const dd = R.drawdown;
 export const PERSONAL_RULES = [
-  { label: "Risk per trade", value: `≤ ${RULES.risk.maxRiskPct.value}%`, src: RULES.risk.maxRiskPct.src },
-  { label: "Discretion trades", value: `≤ ${RULES.risk.discretionRiskPct.value}%`, src: RULES.risk.discretionRiskPct.src },
-  { label: "Daily stop", value: `${signed(RULES.risk.dailyStopPct.value)}% realised`, src: RULES.risk.dailyStopPct.src },
-  { label: "Trades per day", value: `${RULES.risk.maxTradesPerDay.value} at most`, src: RULES.risk.maxTradesPerDay.src },
-  { label: "Combined open risk", value: `≤ ${RULES.risk.maxCombinedOpenRiskPct.value}%`, src: RULES.risk.maxCombinedOpenRiskPct.src },
-  { label: "Orders", value: "Limit orders only", src: RULES.risk.orderType.src },
-  { label: "Stop", value: "Set with the order, never widened", src: RULES.risk.stopNeverWidened.src },
-  { label: "Minimum reward", value: `SLQ ${RULES.minR.value.slq}R · Traditional SMC ${RULES.minR.value.smc}R · SMC 2.0 ${RULES.minR.value["smc 2.0"]}R`, src: RULES.minR.src },
+  { label: "Risk per trade", value: R.maxRiskPct === null ? "Off" : `≤ ${R.maxRiskPct}%`, src: SRC.maxRiskPct },
+  { label: "Discretion trades", value: R.discretionRiskPct === null ? "Off" : `≤ ${R.discretionRiskPct}%`, src: SRC.discretionRiskPct },
+  { label: "Daily stop", value: R.dailyStopPct === null ? "Off" : `${pct(R.dailyStopPct)} realised`, src: SRC.dailyStopPct },
+  { label: "Trades per day", value: R.maxTradesPerDay === null ? "Off" : `${R.maxTradesPerDay} at most`, src: SRC.maxTradesPerDay },
+  { label: "Combined open risk", value: R.maxOpenRiskPct === null ? "Off" : `≤ ${R.maxOpenRiskPct}%`, src: SRC.maxOpenRiskPct },
+  { label: "Orders", value: R.orderType === "limit" ? "Limit orders only" : "Any order type", src: SRC.orderType },
+  { label: "Stop", value: R.stopNeverWidened ? "Set with the order, never widened" : "No rule", src: SRC.stopNeverWidened },
+  { label: "Minimum reward", value: `SLQ ${INTERIM_MIN_R.slq}R · Traditional SMC ${INTERIM_MIN_R.smc}R · SMC 2.0 ${INTERIM_MIN_R["smc-2-0"]}R`, src: INTERIM_MIN_R.src },
   {
     label: "Drawdown rule",
-    value: `${RULES.risk.drawdown.value.reducedRiskPct}% risk after ${signed(RULES.risk.drawdown.value.triggerPct)}%; back to ${RULES.risk.maxRiskPct.value}% once ${RULES.risk.drawdown.value.restoreWhenRecoveredFraction === 0.5 ? "half" : `${RULES.risk.drawdown.value.restoreWhenRecoveredFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(RULES.risk.drawdown.value.triggerPct)}%`,
-    src: RULES.risk.drawdown.src,
+    value: dd
+      ? `${dd.reducedRiskPct}% risk after ${signed(dd.triggerPct)}%; back to ${R.maxRiskPct === null ? "full risk" : `${R.maxRiskPct}%`} once ${dd.restoreFraction === 0.5 ? "half" : `${dd.restoreFraction * 100}%`} of the deepest drawdown is recovered and equity is better than ${signed(dd.triggerPct)}%`
+      : "Off",
+    src: SRC.drawdown,
   },
 ] as const;

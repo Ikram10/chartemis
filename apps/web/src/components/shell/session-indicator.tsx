@@ -1,21 +1,18 @@
-import { sessionAt, sessionScheduleForUkDate, TZ_UK, zonedWallTimeToUtc } from "@chartemis/core";
+import { sessionAt, sessionScheduleForDate, zonedWallTimeToUtc, type ClockSettings, type SessionSetting } from "@chartemis/core";
 import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
- * Session moon phase (design-direction §6): Asia new → New York full. Outside every session
- * the moon is new again.
+ * Session moon phase (design-direction §6): the day's first session is a new moon, the last a full
+ * one, the ones between wax in order (Ikram's five: Asia new → New York full). Outside every
+ * session the moon is new again. The sessions and their clock are the user's settings.
  */
-const PHASE: Record<string, MoonPhase> = {
-  asia: "new",
-  frankfurt: "crescent",
-  london: "half",
-  lull: "gibbous",
-  newYork: "full",
-};
+const PHASES: readonly MoonPhase[] = ["new", "crescent", "half", "gibbous", "full"];
+
+export type IndicatorSettings = ClockSettings & { readonly sessions: readonly SessionSetting[] };
 
 export interface SessionNow {
-  /** UK wall-clock date and time ("now" for the lab is a fixture). */
+  /** Wall-clock date and time in the settings' time zone ("now" for the lab is a fixture). */
   readonly year: number;
   readonly month: number;
   readonly day: number;
@@ -23,24 +20,34 @@ export interface SessionNow {
   readonly minute: number;
 }
 
-export function sessionPhase(now: SessionNow) {
-  const instant = zonedWallTimeToUtc(now.year, now.month, now.day, now.hour, now.minute, TZ_UK);
-  const session = sessionAt(instant);
-  // The real New York open on this date, so DST-mismatch weeks shift it like sessionAt does.
+/** The moon for the session at this place in the day's list. */
+function phaseOf(session: SessionSetting, sessions: readonly SessionSetting[]): MoonPhase {
+  const ordered = [...sessions].sort((a, b) => a.start - b.start);
+  const i = ordered.findIndex((s) => s.id === session.id);
+  if (ordered.length < 2) return "full";
+  return PHASES[Math.round((i * (PHASES.length - 1)) / (ordered.length - 1))]!;
+}
+
+export function sessionPhase(now: SessionNow, settings: IndicatorSettings) {
+  const instant = zonedWallTimeToUtc(now.year, now.month, now.day, now.hour, now.minute, settings.timeZone);
+  const session = sessionAt(instant, settings);
+  // The next session that allows entries, on this date's real times (so shifted weeks are right).
   const date = `${now.year}-${String(now.month).padStart(2, "0")}-${String(now.day).padStart(2, "0")}`;
-  const nyOpen = sessionScheduleForUkDate(date).find((s) => s.id === "newYork")!.start;
-  const toNy = Math.round((nyOpen.getTime() - instant.getTime()) / 60_000);
-  const next = toNy > 0 ? `New York opens in ${Math.floor(toNy / 60)}h ${String(toNy % 60).padStart(2, "0")}m` : null;
+  const opening = sessionScheduleForDate(date, settings)
+    .filter((b) => settings.sessions.find((s) => s.id === b.id)?.entriesAllowed && b.start.getTime() > instant.getTime())
+    .sort((a, b) => a.start.getTime() - b.start.getTime())[0];
+  const wait = opening ? Math.round((opening.start.getTime() - instant.getTime()) / 60_000) : 0;
+  const next = opening ? `${opening.label} opens in ${Math.floor(wait / 60)}h ${String(wait % 60).padStart(2, "0")}m` : null;
   return {
     label: session?.label ?? "No session",
-    phase: session ? (PHASE[session.id] ?? "new") : ("new" as MoonPhase),
+    phase: session ? phaseOf(session, settings.sessions) : ("new" as MoonPhase),
     next,
   };
 }
 
 /** The moon phase in the top bar, with the session name beside it and the next open in a tooltip. */
-export function SessionIndicator({ now }: { now: SessionNow }) {
-  const { label, phase, next } = sessionPhase(now);
+export function SessionIndicator({ now, settings }: { now: SessionNow; settings: IndicatorSettings }) {
+  const { label, phase, next } = sessionPhase(now, settings);
   return (
     <Tooltip>
       <TooltipTrigger

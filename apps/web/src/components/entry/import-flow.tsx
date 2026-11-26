@@ -1,6 +1,6 @@
 "use client";
 
-import { computeR, pipValuePerLotUsd, validateStop, type StopRejection } from "@chartemis/core";
+import { computeR, validateStop, type StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, CircleCheck, FileUp, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
 import { COLUMN_MAPPING, importedThrough18Nov, previewImport, sampleExport, type ImportTrade } from "@/lab/import-data";
-import { PIP } from "@/lab/trade-entry";
+import { LAB_PIP_SIZE, labPipValue } from "@/lab/trading-settings";
 
 const ZONES = [
   { value: "server", label: "cTrader server time (UTC+2/+3)" },
@@ -122,13 +122,13 @@ export function ImportUpload() {
 /** Net R for an import row once its stop is known (core computeR, net of commission and swap). */
 function rFor(t: ImportTrade, stop: number | null) {
   // Risk uses the pip value at entry; the file's profit is already converted at each exit's rate.
-  const pipValue = pipValuePerLotUsd(t.pair === "EUR/USD" ? "EURUSD" : "USDCAD", t.pair === "USD/CAD" ? t.entry : undefined);
+  const pipValue = labPipValue(t.pair, t.pair === "USD/CAD" ? t.entry : undefined);
   return computeR({
     direction: sideOf(t),
     entry: t.entry,
     stop,
     lots: t.lots,
-    pipSize: PIP,
+    pipSize: LAB_PIP_SIZE,
     pipValuePerLot: pipValue,
     grossPnl: t.gross,
     commission: t.commission,

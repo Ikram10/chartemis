@@ -3,8 +3,8 @@ import { tagsFor } from "../config/taxonomy";
 import { TZ_UK, zonedWallTimeToUtc } from "../time/zones";
 import { deriveSession, deriveWindow } from "./derive";
 import { checkExcursion } from "./excursion";
-import { RULES } from "../config/rules";
-import { pipValuePerLotUsd } from "./pip";
+import { pipsBetween, pipValuePerLot } from "./pip";
+import { TRADING_TEMPLATE_LONDON_NY as T, templateInstrument } from "../templates/trading";
 import { computeR, DEFAULT_BREAKEVEN_R, isBreakeven, netPnl, type RInput } from "./r";
 import { validateStop } from "./stop";
 
@@ -151,47 +151,47 @@ describe("isBreakeven — ±0.1R, boundary included (master-plan §1)", () => {
 describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)", () => {
   it("12 Oct 07:17 UK (TradeZella showed 09:17, two hours ahead; Ikram, 18 Nov 2026) → 7 - 8am, london", () => {
     const open = uk(2026, 10, 12, 7, 17);
-    expect(deriveWindow(open)).toBe("7 - 8am");
-    expect(deriveSession(open)).toBe("london");
+    expect(deriveWindow(open, T)).toBe("7 - 8am");
+    expect(deriveSession(open, T)).toBe("london");
   });
 
   it("09:17 UK on a normal-period day → 9 - 10am", () => {
-    expect(deriveWindow(uk(2026, 10, 12, 9, 17))).toBe("9 - 10am");
+    expect(deriveWindow(uk(2026, 10, 12, 9, 17), T)).toBe("9 - 10am");
   });
 
   it("fixture 16 Nov 12:36 UK → 12 - 1pm, new york", () => {
     const open = uk(2026, 11, 16, 12, 36);
-    expect(deriveWindow(open)).toBe("12 - 1pm");
-    expect(deriveSession(open)).toBe("new york");
+    expect(deriveWindow(open, T)).toBe("12 - 1pm");
+    expect(deriveSession(open, T)).toBe("new york");
   });
 
   it("10:30 UK (London lull) has no window and no session tag", () => {
     const open = uk(2026, 11, 10, 10, 30);
-    expect(deriveWindow(open)).toBeNull();
-    expect(deriveSession(open)).toBeNull();
+    expect(deriveWindow(open, T)).toBeNull();
+    expect(deriveSession(open, T)).toBeNull();
   });
 
   it("rubric example: 06:15 UK in a DST-mismatch week → 7 - 8am, london", () => {
     const open = uk(2027, 3, 15, 6, 15);
-    expect(deriveWindow(open)).toBe("7 - 8am");
-    expect(deriveSession(open)).toBe("london");
+    expect(deriveWindow(open, T)).toBe("7 - 8am");
+    expect(deriveSession(open, T)).toBe("london");
   });
 
   it("autumn mismatch week (27 Oct 2026): 11:30 UK → 12 - 1pm, new york; 09:30 UK → none", () => {
-    expect(deriveWindow(uk(2026, 10, 27, 11, 30))).toBe("12 - 1pm");
-    expect(deriveSession(uk(2026, 10, 27, 11, 30))).toBe("new york");
-    expect(deriveWindow(uk(2026, 10, 27, 9, 30))).toBeNull();
-    expect(deriveSession(uk(2026, 10, 27, 9, 30))).toBeNull();
+    expect(deriveWindow(uk(2026, 10, 27, 11, 30), T)).toBe("12 - 1pm");
+    expect(deriveSession(uk(2026, 10, 27, 11, 30), T)).toBe("new york");
+    expect(deriveWindow(uk(2026, 10, 27, 9, 30), T)).toBeNull();
+    expect(deriveSession(uk(2026, 10, 27, 9, 30), T)).toBeNull();
   });
 
   it("boundaries: 07:00 in, 10:00 out, 12:00 in, 16:00 out", () => {
-    expect(deriveWindow(uk(2026, 11, 10, 6, 59))).toBeNull();
-    expect(deriveWindow(uk(2026, 11, 10, 7, 0))).toBe("7 - 8am");
-    expect(deriveWindow(uk(2026, 11, 10, 9, 59))).toBe("9 - 10am");
-    expect(deriveWindow(uk(2026, 11, 10, 10, 0))).toBeNull();
-    expect(deriveWindow(uk(2026, 11, 10, 12, 0))).toBe("12 - 1pm");
-    expect(deriveWindow(uk(2026, 11, 10, 15, 59))).toBe("3 - 4pm");
-    expect(deriveWindow(uk(2026, 11, 10, 16, 0))).toBeNull();
+    expect(deriveWindow(uk(2026, 11, 10, 6, 59), T)).toBeNull();
+    expect(deriveWindow(uk(2026, 11, 10, 7, 0), T)).toBe("7 - 8am");
+    expect(deriveWindow(uk(2026, 11, 10, 9, 59), T)).toBe("9 - 10am");
+    expect(deriveWindow(uk(2026, 11, 10, 10, 0), T)).toBeNull();
+    expect(deriveWindow(uk(2026, 11, 10, 12, 0), T)).toBe("12 - 1pm");
+    expect(deriveWindow(uk(2026, 11, 10, 15, 59), T)).toBe("3 - 4pm");
+    expect(deriveWindow(uk(2026, 11, 10, 16, 0), T)).toBeNull();
   });
 
   it("only ever returns values that exist in the taxonomy", () => {
@@ -199,8 +199,8 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
     const sessions = tagsFor("session").map((t) => t.value);
     for (let hour = 0; hour < 24; hour++) {
       const open = uk(2026, 11, 10, hour, 30);
-      const window = deriveWindow(open);
-      const session = deriveSession(open);
+      const window = deriveWindow(open, T);
+      const session = deriveSession(open, T);
       if (window !== null) expect(windows).toContain(window);
       if (session !== null) expect(sessions).toContain(session);
       expect(window === null).toBe(session === null);
@@ -238,22 +238,28 @@ describe("checkExcursion (design-direction §3)", () => {
   });
 });
 
-describe("pipValuePerLotUsd (risk_management §1)", () => {
+describe("pipValuePerLot on the template instruments (risk_management §1)", () => {
   it("EUR/USD is $10 per pip per standard lot", () => {
-    expect(pipValuePerLotUsd("EURUSD")).toBe(10);
+    expect(pipValuePerLot(templateInstrument("EURUSD"))).toBe(10);
   });
 
   it("USD/CAD is $10 ÷ the USD/CAD rate (≈ $7.20 at 1.39)", () => {
-    expect(pipValuePerLotUsd("USDCAD", 1.39)).toBeCloseTo(7.19, 2);
+    expect(pipValuePerLot(templateInstrument("USDCAD"), 1.39)).toBeCloseTo(7.19, 2);
   });
 
   it("USD/CAD needs a rate", () => {
-    expect(() => pipValuePerLotUsd("USDCAD")).toThrow(RangeError);
-    expect(() => pipValuePerLotUsd("USDCAD", 0)).toThrow(RangeError);
+    expect(() => pipValuePerLot(templateInstrument("USDCAD"))).toThrow(RangeError);
+    expect(() => pipValuePerLot(templateInstrument("USDCAD"), 0)).toThrow(RangeError);
   });
 
-  it("reads its numbers from the rules config", () => {
-    expect(RULES.pipValuePerLot.value.EURUSD.usd).toBe(10);
-    expect(RULES.pipValuePerLot.value.USDCAD.numeratorUsd).toBe(10);
+  it("reads its numbers from the instrument, not a constant", () => {
+    expect(pipValuePerLot({ symbol: "X", pipValue: { kind: "fixed", amount: 25 } })).toBe(25);
+    expect(pipValuePerLot({ symbol: "Y", pipValue: { kind: "quoteDivided", amount: 100 } }, 2)).toBe(50);
+  });
+
+  it("pipsBetween uses the instrument's pip size", () => {
+    expect(pipsBetween(1.08425, 1.08525, templateInstrument("EURUSD"))).toBeCloseTo(10, 9);
+    expect(pipsBetween(2000, 1995, { pipSize: 0.1 })).toBeCloseTo(-50, 9);
+    expect(() => pipsBetween(1, 2, { pipSize: 0 })).toThrow(RangeError);
   });
 });

@@ -7,6 +7,7 @@
 import { journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, scoreDay, stopLossMatch, streaks, type RuleOutcome } from "@chartemis/core";
 import { PROGRESS_RULES, type RuleId } from "./progress-data";
 import { FTMO_ACCOUNT, type AccountForm } from "./settings-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 export const EMPTY_NOW = { year: 2026, month: 11, day: 23, hour: 6, minute: 45 } as const;
 const NOW_HHMM = `${String(EMPTY_NOW.hour).padStart(2, "0")}:${String(EMPTY_NOW.minute).padStart(2, "0")}`;
@@ -28,7 +29,7 @@ function outcomeOf(id: RuleId): RuleOutcome {
     case "max-loss-trade":
       return maxLossPerTrade([]);
     case "max-loss-day":
-      return maxLossPerDay(null, false);
+      return maxLossPerDay(null, false, LAB_SETTINGS.risk.dailyStopPct);
   }
 }
 

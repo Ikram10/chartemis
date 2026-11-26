@@ -4,6 +4,7 @@ import { checkTradeTags, deriveWindow, TZ_UK, zonedWallTimeToUtc } from "@charte
 import { describe, expect, it } from "vitest";
 import { FIXTURE_TRADES } from "./fixtures";
 import { amountsOf, FIXTURE_TAGS, MODEL_ID, TRADE_PAGES, tradePage } from "./trade-page-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 const doc = readFileSync(fileURLToPath(new URL("../../../../docs/design/fixtures.md", import.meta.url)), "utf8");
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
@@ -79,7 +80,7 @@ describe("Trade page data, 12 Oct data-integrity trade", () => {
   });
 
   it("07:17 UK derives the 7 - 8am window and the London session (Ikram, 18 Nov 2026)", () => {
-    expect(deriveWindow(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK))).toBe(t.window);
+    expect(deriveWindow(zonedWallTimeToUtc(2026, 10, 12, 7, 17, TZ_UK), LAB_SETTINGS)).toBe(t.window);
     expect(t.session).toBe("london");
   });
 });

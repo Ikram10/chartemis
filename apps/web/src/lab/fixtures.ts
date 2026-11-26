@@ -14,14 +14,15 @@
  *   unrounded R and round only for display.
  */
 
-import { computeR, isBreakeven, pipValuePerLotUsd, validateAutoFail, type AutomaticFailId, type ModelId } from "@chartemis/core";
+import { computeR, isBreakeven, validateAutoFail, type AutomaticFailId, type ModelId } from "@chartemis/core";
 import { roundTo } from "@/lib/format";
+import { LAB_PIP_SIZE, labPipValue } from "./trading-settings";
 
 export type FixtureModel = "SLQ" | "Traditional SMC" | "SMC 2.0";
 export type FixturePair = "EUR/USD" | "USD/CAD";
 export type ExitKind = "Stop" | "Target" | "Breakeven stop" | "Manual close" | "Partial at 5R" | "Trailed stop";
 
-const PIP = 0.0001;
+const PIP = LAB_PIP_SIZE;
 const RISK_PCT = 0.01;
 /** The fixture month risks $1,000 a trade, or less when 1% of the balance is less (Ikram, 17 Nov 2026). */
 const MAX_RISK_USD = 1_000;
@@ -119,7 +120,7 @@ function build(inputs: readonly TradeInput[]): FixtureTrade[] {
     const sign = t.direction === "Long" ? 1 : -1;
     const distance = Math.abs(t.entry - t.stop);
     const stopPips = Math.round(distance / PIP * 10) / 10;
-    const pipValue = pipValuePerLotUsd(t.pair === "EUR/USD" ? "EURUSD" : "USDCAD", t.pair === "USD/CAD" ? t.entry : undefined);
+    const pipValue = labPipValue(t.pair, t.pair === "USD/CAD" ? t.entry : undefined);
     const lots = floorLots(Math.min(MAX_RISK_USD, balance * RISK_PCT) / (stopPips * pipValue));
     const minR = t.model === "SLQ" ? 2 : 5;
 

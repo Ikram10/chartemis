@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { LAST_TRADING_DAY, NOTE_TEMPLATES, RITUAL_STAGES, WEEK_EVENTS, type CalendarEvent, type NoteTemplate } from "@/lab/start-my-day-data";
+import { LAB_SETTINGS } from "@/lab/trading-settings";
 
 /** Template text with its [placeholders] muted, so what is still to fill stands out. */
 export function TemplateText({ body, className }: { body: string; className?: string }) {
@@ -98,7 +99,7 @@ export function TemplatePicker({
 
 const OCHRE_CHIP =
   "type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre tabular-nums";
-const SESSION_LABEL = { london: "London", newYork: "New York" } as const;
+const sessionLabel = (id: string | null) => LAB_SETTINGS.sessions.find((x) => x.id === id)?.label ?? "blocked";
 
 /** What the news rules say about one release (risk_management §4). */
 function Restriction({ event }: { event: CalendarEvent }) {
@@ -110,7 +111,7 @@ function Restriction({ event }: { event: CalendarEvent }) {
         <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
           <Info aria-hidden strokeWidth={2} className="size-3.5" /> {r.matched} before London opens: not covered by the news rules. Ask before trading.
         </span>
-        <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+        {r.cancelPendingAt ? <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span> : null}
         <span className="type-label text-muted-foreground">Open positions: close before high impact</span>
       </span>
     );
@@ -120,9 +121,9 @@ function Restriction({ event }: { event: CalendarEvent }) {
       <span className="flex flex-col items-start gap-1">
         <span className={OCHRE_CHIP}>
           <Ban aria-hidden strokeWidth={2} className="size-3.5" />
-          No trading the {SESSION_LABEL[r.session!]} session ({r.matched})
+          No trading the {sessionLabel(r.session)} session ({r.matched})
         </span>
-        <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+        {r.cancelPendingAt ? <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span> : null}
         <span className="type-label text-muted-foreground">Open positions: close before high impact</span>
       </span>
     );
@@ -133,7 +134,7 @@ function Restriction({ event }: { event: CalendarEvent }) {
         <span className={OCHRE_CHIP}>
           <Clock aria-hidden strokeWidth={2} className="size-3.5" /> No new entries {r.from}–{r.to}
         </span>
-        <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span>
+        {r.cancelPendingAt ? <span className="type-label text-muted-foreground tabular-nums">Cancel pending limits at {r.cancelPendingAt}</span> : null}
       </span>
     );
   }

@@ -12,29 +12,11 @@ function sourcedLeaves(obj: unknown, path = "RULES"): { path: string; src: unkno
 }
 
 describe("rules config", () => {
-  it("every rule value cites a doc section", () => {
-    const leaves = sourcedLeaves({ ...RULES, version: undefined });
-    expect(leaves.length).toBeGreaterThan(10);
-    for (const leaf of leaves) {
-      expect(typeof leaf.src, leaf.path).toBe("string");
-      expect((leaf.src as string).length, leaf.path).toBeGreaterThan(3);
-    }
-  });
-
-  it("matches risk_management.md v4", () => {
-    expect(RULES.risk.maxRiskPct.value).toBe(1);
-    expect(RULES.risk.discretionRiskPct.value).toBe(0.5);
-    expect(RULES.risk.dailyStopPct.value).toBe(-2);
-    expect(RULES.risk.maxTradesPerDay.value).toBe(3);
-    expect(RULES.risk.maxCombinedOpenRiskPct.value).toBe(1);
-    expect(RULES.risk.drawdown.value).toEqual({
-      triggerPct: -5,
-      reducedRiskPct: 0.5,
-      restoreWhenRecoveredFraction: 0.5,
-      recoveredFractionOf: "deepest-drawdown",
-    });
-    expect(RULES.minR.value).toEqual({ slq: 2, smc: 5, "smc 2.0": 5 });
-    expect(RULES.news.windowMinutes.value).toBe(15);
+  it("every value left cites a doc section; trading rules are settings now (3R-ii-a)", () => {
+    const leaves = sourcedLeaves(RULES);
+    expect(leaves.length).toBeGreaterThan(0);
+    for (const leaf of leaves) expect((leaf.src as string).length, leaf.path).toBeGreaterThan(3);
+    expect(Object.keys(RULES)).toEqual(["emotions"]);
   });
 
   it("holds no prop-firm limits (per-account data, not rules)", () => {

@@ -1,17 +1,18 @@
+import { TRADING_TEMPLATE_LONDON_NY as T } from "../templates/trading";
 import { describe, expect, it } from "vitest";
 import { groupReleases, isInsideNoEntryWindow, newsRestriction, ukInstant, type CalendarItem } from "./news";
 
 const item = (name: string, time: string, currency = "USD", date = "2026-11-20"): CalendarItem => ({ name, time, currency, date });
 /** One release from line items sharing a time. */
 const one = (...items: CalendarItem[]) => {
-  const releases = groupReleases(items);
+  const releases = groupReleases(items, T);
   expect(releases).toHaveLength(1);
-  return newsRestriction(releases[0]!);
+  return newsRestriction(releases[0]!, T);
 };
 
 describe("news rules (risk_management.md §4, Ikram 18 Nov 2026)", () => {
   it("line items at the same time are one release; a different time is another", () => {
-    const releases = groupReleases([item("CPI m/m", "13:30"), item("Core CPI m/m", "13:30"), item("CPI y/y", "13:30"), item("Retail Sales m/m", "15:00")]);
+    const releases = groupReleases([item("CPI m/m", "13:30"), item("Core CPI m/m", "13:30"), item("CPI y/y", "13:30"), item("Retail Sales m/m", "15:00")], T);
     expect(releases.map((r) => [r.time, r.items.length])).toEqual([
       ["13:30", 3],
       ["15:00", 1],
@@ -139,7 +140,7 @@ describe("news rules (risk_management.md §4, Ikram 18 Nov 2026)", () => {
   });
 
   it("rejects a date or time in another format", () => {
-    expect(() => groupReleases([item("Retail Sales", "1:30pm")])).toThrow();
-    expect(() => groupReleases([item("Retail Sales", "13:30", "USD", "20 Nov")])).toThrow();
+    expect(() => groupReleases([item("Retail Sales", "1:30pm")], T)).toThrow();
+    expect(() => groupReleases([item("Retail Sales", "13:30", "USD", "20 Nov")], T)).toThrow();
   });
 });

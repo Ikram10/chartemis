@@ -1,4 +1,5 @@
-import { pipValuePerLotUsd, TZ_UK, wallTime, zonedWallTimeToUtc } from "@chartemis/core";
+import { TZ_UK, wallTime, zonedWallTimeToUtc } from "@chartemis/core";
+import { labPipValue } from "./trading-settings";
 import { FIXTURE_TRADES, type FixturePair, type FixtureTrade } from "./fixtures";
 import { PIP } from "./trade-entry";
 
@@ -89,7 +90,7 @@ export function sampleExport(trades: readonly FixtureTrade[] = FIXTURE_TRADES): 
   trades.forEach((t, i) => {
     const dom = Number(t.day.split(" ")[0]);
     const sign = t.direction === "Long" ? 1 : -1;
-    const pipValue = pipValuePerLotUsd(t.pair === "EUR/USD" ? "EURUSD" : "USDCAD", t.pair === "USD/CAD" ? t.entry : undefined);
+    const pipValue = labPipValue(t.pair, t.pair === "USD/CAD" ? t.entry : undefined);
     for (const e of t.exits) {
       const profit = cents(((sign * (e.price - t.entry)) / PIP) * e.lots * pipValue);
       const commission = -cents((t.commission * e.lots) / t.lots);

@@ -1,9 +1,10 @@
-import { RULES, TAXONOMY } from "@chartemis/core";
+import { TAXONOMY } from "@chartemis/core";
 import { resultOf, type TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
 import { amountOf, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { disciplineScore, periodStats, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
+import { LAB_SETTINGS } from "./trading-settings";
 
 /**
  * Reports lab data (design-direction §2.8) from the fixture month. Every formula is from
@@ -297,7 +298,7 @@ export function dailyDrawdowns(): { readonly days: readonly DailyDrawdown[]; rea
     days,
     max: [...days].sort((a, b) => a.pct - b.pct)[0]!,
     averagePct: days.reduce((a, d) => a + d.pct, 0) / days.length,
-    dailyStopPct: RULES.risk.dailyStopPct.value,
+    dailyStopPct: LAB_SETTINGS.risk.dailyStopPct!,
   };
 }
 
