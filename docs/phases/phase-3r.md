@@ -273,13 +273,13 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Lab:** `lab/grading-lab.ts` (store, `gradeView`, `startingModel`), `components/grading/*`, routes `/lab/grade`, `/[day]`, `/19-nov/{rule-break, discretionary, keys}`, `/done`.
 - **Tests:** core `grade-input.test.ts`; `lab/grading-lab.test.ts` (each reviewed trade graded as its review saves exactly the fixture snapshot, A+ on the same seven days; 12 Oct can't be saved without a stop, even as Discretionary with no model); `e2e/lab-grade.spec.ts` (axe in both themes, the keyboard path to "All graded", a hard-rule miss and Undo, discretionary, keys in a field).
 - **Reviews:** rules-auditor, ui-reviewer and ux-reviewer findings fixed (above). Not done (minor): the queue strip and the header controls stay two rows; Practice and the session's grades vanish on reload (lab store); the full-page capture shows the sticky footer mid-page.
-- **To confirm at the checkpoint (Ikram):**
+- **Checkpoint (Ikram, 26 Nov): items 1–6 kept as built**, with the two Q120 choices below (exactly on the cap is within it; the risk-cap tag setting comes with Phase 4):
   1. keys `1`–`N` per group with `↑ ↓` between groups;
   2. one key cycles Met → Missed → N/A;
   3. the model starts on the one logged on the trade, else the suggestion from the same pair and session;
   4. a reason is needed on a missed hard rule only;
   5. a trade with no R waits for its stop and can't be saved without it;
-  6. keep the per-trade timer in Phase 4 or not;
+  6. the per-trade timer is kept in Phase 4;
   7. *(decided 26 Nov, Ikram)* **Q120:** a risk above the cap never blocks Save, so real mistakes are logged honestly. It shows an inline warning when risk % > the cap, and the verdict is "Rule break" (core `isOverRiskCap`, `verdictOf({ overRiskCap })`; A+ withheld). A discretionary trade keeps "Discretionary" (Q101), with the warning. The Mistakes tag you link to the risk cap is added when over (`RiskCapOptions.capMistakeTagId`, "added: risk above the cap"). The London/NY FX template links none, because the docs name no such tag; the Risk setting and its column come with Phase 4. Only hard input errors block Save. From the rules audit: a linked tag outside the trade's model scope is not added (a note says so), so it can never block Save; with no model the verdict stays open; a trade with R but no balance before it says the cap can't be checked and gets no A+; a risk just over the cap shows more decimals so it never reads as the cap; non-finite values count as unknown. Not done: the legacy `isAPlusExecution` (fixture trade screens) has no cap input; no fixture trade is over 1%, and Phase 4 replaces those screens.
   8. *(decided 26 Nov, Ikram)* **Q121:** `GradeSnapshot` keeps `riskPct` and `r` (both `number | null`) beside `riskCapPct`, so the risk-against-cap check and the R-multiple stay as graded, even if the base balance or pip settings change later. "What's saved" shows them. Every fixture trade's snapshot is within 1% (tested).
 

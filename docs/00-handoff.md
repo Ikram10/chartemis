@@ -867,9 +867,13 @@
   - the Mistakes tag you link to the risk cap is added automatically. The London/NY FX template links none; the Risk setting and its column come with Phase 4;
   - only hard input errors block Save. CLAUDE.md non-negotiable 2 is updated.
 - **Q121:** `GradeSnapshot` keeps `riskPct` and `r` (`number | null`) beside `riskCapPct`.
+- **3R-iii checkpoint: items 1–6 kept as built** (Ikram, 26 Nov). That covers the keys, the Met → Missed → N/A cycle, the starting model, reasons on hard misses only, no-R trades waiting for their stop, and keeping the per-trade timer in Phase 4. Also kept:
+  - exactly on the cap is within it;
+  - the Risk setting for the risk-cap Mistakes tag comes with Phase 4.
+- **Not yet:** approving the 3R-iii lab on the PR #39 preview, and merging #36–#39.
 
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3. Then the 3R-iii checkpoint (lab, stacked on #38); 3R-iv last.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built). 3R-iv last.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 
