@@ -888,10 +888,19 @@
 - The Dashboard has Getting started (five steps, the London/NY FX setup first) and the Today card (buffers in money and R, risk, next session, news rules and warnings, your rules). The buffer shows once.
 - The lab Today page has three moments. No migration and no database writes (the dismiss is a cookie). Details in phase-3r.md under "Done in 3R-iv so far".
 
+## Phase 3R live (26 Nov)
+- **PRs #36–#40 merged** into `main` in order with merge commits, on Ikram's go-ahead: #36 (`eb94806`), #37 (`9f20863`), #38 (`04a94ea`), #39 (`d13fa52`), #40 (`9275746`). Each stacked PR was retargeted to `main` before its merge, with CI green on every PR. `main`'s files match the tested #40 head (`f436b21`).
+- **0017 on prod**, applied right after #38 merged:
+  - pre-flight (read-only): 1 user, no `min_trading_days = 0` rows, and only 0017 pending;
+  - on prod, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - the security advisor matches staging: the 16 user functions (signed-in only) and Supabase's own `rls_auto_enable`. The leaked-password note doesn't apply (Google sign-in only).
+- The CLI is linked back to staging.
+- **Phase 3R is complete** (3R-iv's Today and onboarding were merged on Ikram's "merge"; his look on the live Dashboard is still welcome).
+
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built), then 3R-iv (PR #40, stacked on #39; its three choices kept as built 26 Nov). Still to do: Ikram approves Today and onboarding on the PR #40 preview, then it merges after #39.
-2. Phase 4 spec after 3R.
-3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
+1. Research an M1 price-data source and an economic-calendar source (Phase 4 needs both decided).
+2. Write the Phase 4 spec (journal core) in plan mode: re-scoped around the grading queue, per-trade snapshots (`riskPct`, `r`, Q120–Q121), per-user settings, Today (Prepare → Grade → Close), and making R nullable on every aggregate (23 Nov note).
+3. Questions due in Phase 4 are in the table below (Q6, Q37–Q40, Q42, Q81, Q86–Q88, Q115–Q119).
 
 ## Open questions (ask Ikram when they matter)
 
