@@ -877,7 +877,7 @@
 - **Daily flow:** three moments, **Prepare → Grade → Close**, replacing the five ritual stages.
 - **Onboarding:** a **Getting started** card on the Dashboard (market & time zone → account → risk → model; the first-trade step is hidden until Phase 4).
 - **Unbuilt parts:** hidden until real, with no "Soon" in the live app. Calendar events, yesterday's discipline and the grading count wait for their data.
-- **To confirm (Ikram):**
+- **Kept as built (Ikram, 26 Nov, PR #40):**
   - dismissing Getting started is remembered per browser (a cookie, no migration), so it shows again in another browser until the steps are done;
   - the risk step is done once Risk per trade is set;
   - on a no-trade day, Grade counts as done once the day is closed, and Close doesn't wait for grading.
@@ -889,7 +889,7 @@
 - The lab Today page has three moments. No migration and no database writes (the dismiss is a cookie). Details in phase-3r.md under "Done in 3R-iv so far".
 
 ## Next actions, in order
-1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built), then 3R-iv (stacked on #39). **3R-iv checkpoint:** Ikram approves Today and onboarding on its preview, then it merges after #39.
+1. **3R-ii-b:** ii-b-1 core (PR #36) → ii-b-2 lab screens (PR #37, Checkpoint A approved) → ii-b-3 live: 0017 on staging (done 26 Nov), PR #38 (approved 26 Nov); next, merge #36, #37, #38 and 0017 on prod, each on his go-ahead. Merge order: #36, #37, then ii-b-3, then 3R-iii (PR #39, stacked on #38; checkpoint items kept as built 26 Nov, Q120 and Q121 built), then 3R-iv (PR #40, stacked on #39; its three choices kept as built 26 Nov). Still to do: Ikram approves Today and onboarding on the PR #40 preview, then it merges after #39.
 2. Phase 4 spec after 3R.
 3. Research an M1 price-data source and an economic-calendar source before writing the Phase 4 spec.
 

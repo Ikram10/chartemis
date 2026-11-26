@@ -298,7 +298,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
   - The live app has no notifications bell.
   - Today's page: Prepare and Close are the tabs, and Grade is a link in the day bar. Close day is secondary, with "1 trade not graded · Grade first" shown on the page, while a trade is left. The lab Dashboard banner's button opens the current step ("Grade 1 trade").
   - The setup progress read never takes down the Dashboard (on failure the card isn't shown). `challengeViews` is cached per request.
-- **To confirm (Ikram):**
+- **Kept as built (Ikram, 26 Nov):**
   1. The risk step is done once Risk per trade is set (buffers in R need it); the daily stop and drawdown rules are optional.
   2. On a no-trade day, Grade counts as done once the day is closed; Close doesn't wait for grading (Grade then stays open).
   3. Dismissing Getting started is remembered per browser (a cookie).
