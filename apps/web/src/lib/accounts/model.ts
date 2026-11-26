@@ -235,7 +235,7 @@ const pct = (n: number | null) => (n === null ? "Off" : `${signed(n)}%`);
 const dd = R.drawdown;
 export const PERSONAL_RULES = [
   { label: "Risk per trade", value: R.maxRiskPct === null ? "Off" : `≤ ${R.maxRiskPct}%`, src: SRC.maxRiskPct },
-  { label: "Discretion trades", value: R.discretionRiskPct === null ? "Off" : `≤ ${R.discretionRiskPct}%`, src: SRC.discretionRiskPct },
+  { label: "Discretionary trades", value: R.discretionRiskPct === null ? "Off" : `≤ ${R.discretionRiskPct}%`, src: SRC.discretionRiskPct },
   { label: "Daily stop", value: R.dailyStopPct === null ? "Off" : `${pct(R.dailyStopPct)} realised`, src: SRC.dailyStopPct },
   { label: "Trades per day", value: R.maxTradesPerDay === null ? "Off" : `${R.maxTradesPerDay} at most`, src: SRC.maxTradesPerDay },
   { label: "Combined open risk", value: R.maxOpenRiskPct === null ? "Off" : `≤ ${R.maxOpenRiskPct}%`, src: SRC.maxOpenRiskPct },

@@ -67,6 +67,7 @@ export function Pick<T extends string>({
   onChange,
   label,
   invalid,
+  disabled,
   "aria-describedby": describedBy,
   "aria-invalid": ariaInvalid,
   "data-warning": warning,
@@ -78,9 +79,10 @@ export function Pick<T extends string>({
   onChange: (v: T) => void;
   label?: string;
   invalid?: boolean;
+  disabled?: boolean;
 } & Describable) {
   return (
-    <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} onValueChange={(v) => v && onChange(v as T)}>
+    <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} disabled={disabled} onValueChange={(v) => v && onChange(v as T)}>
       <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} aria-required={ariaRequired} data-warning={warning} className="h-9 w-full data-[size=default]:h-9">
         <SelectValue placeholder="Choose" />
       </SelectTrigger>

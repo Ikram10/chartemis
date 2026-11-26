@@ -272,6 +272,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Settings, trading",
     description: "Forex only; breakeven threshold ±0.1R.",
   },
+  { path: "/lab/settings/risk", title: "Settings, risk", description: "Your risk rules as sentences, each with its switch (3R-ii-a)." },
+  { path: "/lab/settings/risk/empty", title: "Settings, risk, new user", description: "Every rule off until set; Start from London/NY FX." },
+  { path: "/lab/settings/sessions", title: "Settings, sessions & windows", description: "Your clock, the day's sessions on a timeline, windows inside each." },
+  { path: "/lab/settings/sessions/empty", title: "Settings, sessions, new user", description: "No sessions yet." },
+  { path: "/lab/settings/sessions/problem", title: "Settings, sessions, a problem", description: "An overlapping session: shown beside it, nothing saved." },
+  { path: "/lab/settings/news", title: "Settings, news", description: "The release list, each with its rule, and what they do to sample events." },
+  { path: "/lab/settings/instruments", title: "Settings, instruments", description: "Your instruments with pip size and pip value; add, move, archive." },
   {
     path: "/lab/settings/rules-fees",
     title: "Settings, take profit / stop loss",
