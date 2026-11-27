@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { resultOf } from "@/components/result-badge";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";

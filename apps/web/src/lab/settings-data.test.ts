@@ -53,7 +53,8 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
   });
 
   it("Used counts add up to the tags on the trades, and search filters by name and description", () => {
-    const total = TRADE_PAGES.reduce((s, p) => s + p.tags.length, 0);
+    // Model is a field of the trade, not a library tag (3R), so it has no Used row.
+    const total = TRADE_PAGES.reduce((s, p) => s + p.tags.filter((t) => t.category !== "model").length, 0);
     expect(TAG_ROWS.reduce((s, r) => s + (r.used ?? 0), 0)).toBe(total);
     expect(searchTags("sweep asia", "setups").every((r) => r.category === "setups" && r.value.includes("sweep asia"))).toBe(true);
   });

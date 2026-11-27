@@ -54,7 +54,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - `periodStats`, `expectancyR`, profit factor, average win/loss, `maxDrawdown` / `realisedPath` / `dailyDrawdowns`, `longestStreak` / `longestDayStreak`, `recoveryFactor`, `dayResult`;
   - **R is nullable in every aggregate**: a No stop trade, or one priced in another currency (Q115), is left out of R figures, never 0R (non-negotiable 2; 23 Nov note).
 - **Progress:** `journalBy` takes the limit and the zone (no "07:00"/UK defaults).
-- **Retire** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `config/rules.ts`'s `ModelId`/`Pair` once nothing reads them. The lab rebuilds the fixture screens on `models/*` and the London/NY templates.
+- **Retire** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `config/rules.ts`'s `ModelId`/`Pair` once nothing reads them. The lab rebuilds the fixture screens on `models/*` and the London/NY templates. *(4A-ii, 26 Nov: done; the verdict reads core's words, "Within the rules" for a passing review.)*
 - **Tests:** the fixture month through the new core reproduces `fixtures.md` (net +10.57R, 5W/3BE/4L, PF 3.54, Discipline 91, drawdown −1.15R); the import sample's preview (1 new / 11 skipped; first import 12 new / 6 needing an initial stop); boundary cases. rules-auditor after.
 - **Questions closed here (26 Nov, Ikram):** Q6 (excursion check widened) and Q115 (a pip value names its currency; another account currency gives no R and a flag; Add trade asks for the pip value before Save).
 
@@ -126,7 +126,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
 - **Checkpoints:** Ikram's staging test → merge → prod on his go-ahead.
 
 ## Files touched (representative)
-- **Core:** `packages/core/src/{trade/entry.ts, import/ctrader.ts, stats/*, progress/progress.ts}`; remove `config/{rubric,taxonomy,rules}.ts` and `review/verdict.ts`.
+- **Core:** `packages/core/src/{trade/entry.ts, import/ctrader.ts, stats/*, progress/progress.ts}`; remove `config/{rubric,taxonomy}.ts` and `review/verdict.ts`; `config/rules.ts` keeps only the emotions (`ModelId` / `Pair` gone).
 - **Migrations:** `supabase/migrations/0018_trades.sql` … `0021_notebook.sql`; `supabase/tests/{trades,reviews,journal,notebook}_rls.sql`.
 - **Web:** `apps/web/src/lib/{trades,reviews,journal,calendar,notebook}/*`; the real routes under `app/(app)/{trades,add-trade,import,grade,today,progress,notebook}`; `app/api/cron/economic-events/route.ts`; `vercel.json` (cron).
 - **Lab:** keeps its fixtures, rebuilt on the moved core helpers (`lab/*-data.ts` import from core instead of holding the logic).

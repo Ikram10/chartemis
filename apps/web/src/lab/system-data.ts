@@ -1,4 +1,6 @@
-import { RUBRIC_STARS, TAXONOMY, type StarNumber } from "@chartemis/core";
+import { MODEL_TEMPLATES, TAG_LIBRARY_TEMPLATE } from "@chartemis/core";
+import { sectionGrades } from "./fixture-review";
+import { LAB_SETTINGS } from "./trading-settings";
 import type { FilterCategory } from "@/components/filter-panel";
 import type { HeatMapCell } from "@/components/heat-map";
 import type { CalendarDay } from "@/components/month-calendar";
@@ -36,7 +38,7 @@ export function calendarDays(): Record<number, CalendarDay> {
 }
 
 /** Failed-star reasons as fixtures.md states them. */
-const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
+const STATED_REASONS: Record<string, Partial<Record<number, string>>> = {
   "16 Nov": { 2: "DXY swept the London high, but the M15 close back inside came at 12:45, after the 12:36 limit." },
   // Failed-star reasons from fixtures.md, approved by Ikram on 18 Nov 2026.
   "2 Nov": { 5: "Closed by hand 10 pips in profit (+1.00R gross, +0.93R net). Option 1 was logged: a fixed 2R target with no early exit." },
@@ -47,13 +49,10 @@ const STATED_REASONS: Record<string, Partial<Record<StarNumber, string>>> = {
   "11 Nov": { 5: "Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven." },
 };
 
+/** A reviewed fixture trade's section grades (the model template's graded sections), or null. */
 export function gradesFor(trade: FixtureTrade): StarGrade[] | null {
   if (!trade.reviewed) return null;
-  return RUBRIC_STARS.map(({ star }) => ({
-    star,
-    passed: !trade.failedStars.includes(star),
-    reason: STATED_REASONS[trade.day]?.[star],
-  }));
+  return sectionGrades(trade.failedStars, STATED_REASONS[trade.day]);
 }
 
 /**
@@ -73,11 +72,14 @@ export function journalHeatMap(): HeatMapCell[] {
   });
 }
 
-const tagsOf = (id: string) => TAXONOMY.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
-const setupTags = () => TAXONOMY.find((c) => c.id === "setups")?.tags ?? [];
-
-/** Model tag values shown by their model name. */
-const MODEL_NAMES: Record<string, string> = { slq: "SLQ", smc: "Traditional SMC", "smc 2.0": "SMC 2.0" };
+/** Tag values of a library category (the London/NY FX template). */
+const tagsOf = (id: string) => TAG_LIBRARY_TEMPLATE.find((c) => c.id === id)?.tags.map((t) => t.value) ?? [];
+const labelOf = (id: string) => TAG_LIBRARY_TEMPLATE.find((c) => c.id === id)?.label ?? id;
+/** Sessions that have an execution window, as their derived tags (lower case). */
+const tradedSessions = () => {
+  const traded = new Set(LAB_SETTINGS.executionWindows.map((w) => w.sessionId));
+  return LAB_SETTINGS.sessions.filter((s) => traded.has(s.id)).map((s) => s.label.toLowerCase());
+};
 
 /**
  * The filters of design-direction §2.2: TradeZella's General list (seen in 089af181 / 67fd8c80)
@@ -111,10 +113,10 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     id: "tags",
     label: "Tags",
     groups: [
-      { label: "Setups", options: setupTags().filter((t) => !t.pick).map((t) => t.value) },
-      { label: "SLQ context", options: setupTags().filter((t) => t.pick).map((t) => t.value) },
+      { label: "Setups", options: [...tagsOf("setups"), ...tagsOf("discretion")] },
+      { label: "SLQ context", options: [...tagsOf("slq-trend"), ...tagsOf("slq-context")] },
       ...["trend", "poi", "premiumDiscount", "news", "mistakes"].map((id) => ({
-        label: TAXONOMY.find((c) => c.id === id)?.label ?? id,
+        label: labelOf(id),
         options: tagsOf(id),
       })),
     ],
@@ -124,12 +126,12 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
     label: "Day & Time",
     groups: [
       { label: "Weekday", options: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] },
-      { label: "Session", options: tagsOf("session") },
-      { label: "Execution window", options: tagsOf("executionWindow") },
+      { label: "Session", options: tradedSessions() },
+      { label: "Execution window", options: LAB_SETTINGS.executionWindows.map((w) => w.label) },
     ],
   },
   // Model and strategy are one field (Ikram, 21 Nov 2026). "No model" finds discretion trades.
-  { id: "model", label: "Model", groups: [{ label: "Model", options: [...tagsOf("model").map((v) => MODEL_NAMES[v] ?? v), "No model"] }] },
+  { id: "model", label: "Model", groups: [{ label: "Model", options: [...MODEL_TEMPLATES.map((m) => m.name), "No model"] }] },
   { id: "insights", label: "Insights", groups: [{ label: "Insights", note: "Available with the insights engine (Phase 5)." }] },
 ];
 

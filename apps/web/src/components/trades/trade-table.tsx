@@ -6,7 +6,7 @@ import Link from "next/link";
 import { RValue } from "@/components/r-value";
 import { resultOf } from "@/components/result-badge";
 import { StarRating } from "@/components/star-rating";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -132,7 +132,7 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
               ) : null}
               {show.has("stars") ? (
                 <TableCell>
-                  <StarRating grades={page.grades} automaticFail={page.autoFail !== null} dataFlag={hasUnresolvedDataFlag(page)} quietUnreviewed={show.has("reviewed")} />
+                  <StarRating grades={page.grades} passMark={page.passMark} automaticFail={page.autoFail !== null} dataFlag={hasUnresolvedDataFlag(page)} quietUnreviewed={show.has("reviewed")} />
                 </TableCell>
               ) : null}
               {show.has("tags") ? (

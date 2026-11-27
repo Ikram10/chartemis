@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { tagsFor } from "../config/taxonomy";
 import { TZ_UK, zonedWallTimeToUtc } from "../time/zones";
 import { deriveSession, deriveWindow } from "./derive";
 import { checkExcursion } from "./excursion";
@@ -194,9 +193,9 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
     expect(deriveWindow(uk(2026, 11, 10, 16, 0), T)).toBeNull();
   });
 
-  it("only ever returns values that exist in the taxonomy", () => {
-    const windows = tagsFor("executionWindow").map((t) => t.value);
-    const sessions = tagsFor("session").map((t) => t.value);
+  it("only ever returns the settings' own window and session labels", () => {
+    const windows = T.executionWindows.map((w) => w.label);
+    const sessions = T.sessions.map((s) => s.label.toLowerCase());
     for (let hour = 0; hour < 24; hour++) {
       const open = uk(2026, 11, 10, hour, 30);
       const window = deriveWindow(open, T);

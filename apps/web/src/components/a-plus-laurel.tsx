@@ -1,6 +1,5 @@
 "use client";
 
-import { RATING_SCALE } from "@chartemis/core";
 import { useEffect, useRef } from "react";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 
@@ -23,7 +22,7 @@ export function APlusLaurel({ size = 16, celebrateId }: { size?: number; celebra
   }, [celebrateId]);
   return (
     <span ref={ref} className="inline-flex shrink-0 text-bronze">
-      <LaurelGlyph size={size} title={RATING_SCALE["a-plus-execution"]} />
+      <LaurelGlyph size={size} title="A+" />
     </span>
   );
 }

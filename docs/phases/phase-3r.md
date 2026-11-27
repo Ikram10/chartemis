@@ -112,7 +112,7 @@ Order: 0a → 0b → i-a → i-b → i-c → ii-a → ii-b. 3R-iii can start aft
 - **Delete in i-c:**
   - `strategy/diff.ts`, `versions.ts` and `seed.ts`;
   - `strategyProblems`, `taxonomyProblems`, `LOCKED_CATEGORIES` and `verdictForStars`;
-  - the `*_VERSION` constants (not done: `RUBRIC_VERSION` and `TAXONOMY_VERSION` stay in `config/` with the fixture trade screens until Phase 4).
+  - the `*_VERSION` constants (not done: `RUBRIC_VERSION` and `TAXONOMY_VERSION` stay in `config/` with the fixture trade screens until Phase 4; removed in 4A-ii, 26 Nov).
 - **Guard test:** app code outside `lab/` and the template path may not import `templates/`.
 - **Fixtures:**
   - a lab adapter `fixtureGrade(trade)` maps `failedStars` and `autoFail` onto the template rules, with deterministic ids;

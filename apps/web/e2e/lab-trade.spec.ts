@@ -63,6 +63,11 @@ test("16 Nov: the rubric shows 4/5, the star II reason and the automatic fail", 
   await expect(rubric).toContainText("4/5 stars");
   await expect(rubric).toContainText("Automatic fail");
   await expect(rubric).toContainText("after the 12:36 limit");
+  // The model's hard rules (its automatic fails), with the grading statuses.
+  const hard = visible(page, "section[aria-labelledby=trade-hard-rules]");
+  await expect(hard).toContainText("DXY swept and closed back inside on M15, before entry.");
+  await expect(hard).toContainText("Missed");
+  await expect(hard).toContainText("Met");
 });
 
 test("the Running P&L pane shows the fill points and the price-data note", async ({ page }) => {

@@ -9,7 +9,7 @@ import { LegacyLevelsFlag, NoStopFlag } from "@/components/flags";
 import { resultOf } from "@/components/result-badge";
 import { RichTextToolbar } from "@/components/rich-text-toolbar";
 import { StarRating } from "@/components/star-rating";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STARTING_BALANCE } from "@/lab/fixtures";
@@ -210,7 +210,7 @@ export function ReviewDocument({ trade }: { trade: TradePageData }) {
         <h3 id="review-rating" className="type-card-title">
           Rating
         </h3>
-        <StarRating grades={trade.grades} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
+        <StarRating grades={trade.grades} passMark={trade.passMark} variant="detailed" automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} />
       </section>
 
       <section aria-labelledby="review-takeaways" className="flex flex-col gap-2">
@@ -258,7 +258,7 @@ function NoteTabs({ trade }: { trade: TradePageData }) {
         <p className="type-body text-muted-foreground">
           {trade.grades ? null : "No trade note yet."}
         </p>
-        {trade.grades ? <StarRating grades={trade.grades} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} /> : null}
+        {trade.grades ? <StarRating grades={trade.grades} passMark={trade.passMark} automaticFail={trade.autoFail !== null} dataFlag={hasUnresolvedDataFlag(trade)} /> : null}
       </TabsContent>
       <TabsContent value="daily-journal">
         {journalFor(trade) ? (

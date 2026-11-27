@@ -1,7 +1,8 @@
 "use client";
 
-import { RUBRIC_STARS } from "@chartemis/core";
+
 import { Check, Circle } from "lucide-react";
+import { FIXTURE_SECTIONS } from "@/lab/fixture-review";
 import type { Route } from "next";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -129,7 +130,7 @@ export function DashboardWidgets() {
   );
   const balance = balanceIn(mode);
   const month = monthStatsIn(mode);
-  const discipline = RUBRIC_STARS.map((star, i) => ({ label: star.numeral, name: star.name, value: FIXTURE_SUMMARY.starPassRatesPct[i]! }));
+  const discipline = FIXTURE_SECTIONS.map((s, i) => ({ label: s.numeral ?? String(s.star), name: s.title, value: FIXTURE_SUMMARY.starPassRatesPct[i]! }));
 
   return (
     <>

@@ -1,5 +1,4 @@
-import type { AutomaticFailId, ExcursionIssue, StopRejection } from "@chartemis/core";
-import { AUTOMATIC_FAILS } from "@chartemis/core";
+import type { ExcursionIssue, StopRejection } from "@chartemis/core";
 import { CircleAlert, OctagonX, ShieldAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -52,11 +51,16 @@ export function RuleBreakBadge({ detail, className }: { detail?: ReactNode; clas
   return <Flag tone="crimson" Icon={ShieldAlert} label="Rule break" detail={detail} className={className} />;
 }
 
-/** Automatic fail: a separate flag beside the stars, never a star (audit_rubric §1). */
-export function AutoFailFlag({ id, className }: { id: AutomaticFailId; className?: string }) {
-  const fail = AUTOMATIC_FAILS.find((f) => f.id === id);
-  return <Flag tone="crimson" Icon={OctagonX} label="Automatic fail" detail={fail?.label} className={className} />;
+/**
+ * Automatic fail: a missed hard rule, a separate flag beside the stars, never a star (Q18). `rule` is the
+ * rule's text, shown as "Hard rule missed: …"; leave it out where the rule is printed beside the flag.
+ */
+export function AutoFailFlag({ rule, className }: { rule?: string; className?: string }) {
+  return <Flag tone="crimson" Icon={OctagonX} label="Automatic fail" detail={rule ? `${HARD_RULE_MISSED}: ${rule}` : undefined} className={className} />;
 }
+
+/** The one wording for a missed hard rule, wherever its text is shown (ui-reviewer, 26 Nov 2026). */
+export const HARD_RULE_MISSED = "Hard rule missed";
 
 const STOP_REASONS: Record<StopRejection, string> = {
   "no-stop": "This trade has no stop loss, so R cannot be calculated.",

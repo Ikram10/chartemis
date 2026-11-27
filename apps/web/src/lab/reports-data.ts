@@ -1,18 +1,7 @@
-import {
-  dailyDrawdowns as coreDailyDrawdowns,
-  dayResult as coreDayResult,
-  expectancyR,
-  longestDayStreak as coreLongestDayStreak,
-  longestStreak as coreLongestStreak,
-  maxDrawdown as coreMaxDrawdown,
-  realisedPath as coreRealisedPath,
-  recoveryFactor as coreRecoveryFactor,
-  reportStats as coreReportStats,
-  TAXONOMY,
-  type DailyDrawdown as CoreDailyDrawdown,
-} from "@chartemis/core";
+import { dailyDrawdowns as coreDailyDrawdowns, dayResult as coreDayResult, expectancyR, longestDayStreak as coreLongestDayStreak, longestStreak as coreLongestStreak, maxDrawdown as coreMaxDrawdown, realisedPath as coreRealisedPath, recoveryFactor as coreRecoveryFactor, reportStats as coreReportStats, type DailyDrawdown as CoreDailyDrawdown } from "@chartemis/core";
 import { resultOf, type TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
+import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
 import { amountOf, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { disciplineScore, labAmount, periodStats, statTradeOf, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
@@ -374,7 +363,8 @@ export interface TagReport {
 
 /** TradeZella's tab order (design-direction §2.8), with Chartemis's Model first. */
 const CATEGORY_ORDER = ["model", "trend", "setups", "executionWindow", "news", "poi", "premiumDiscount", "session", "mistakes"];
-export const TAG_CATEGORIES = [...TAXONOMY]
+/** Model first (a field, reported like a tag), then the fixture tag categories. */
+export const TAG_CATEGORIES = [{ id: "model", label: "Model" }, ...FIXTURE_TAG_CATEGORIES]
   .sort((a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id))
   .map((c) => ({ id: c.id, label: c.label }));
 
@@ -398,7 +388,7 @@ function statsFor(value: string, rows: readonly TradeRow[]): TagRowStats {
 }
 
 export function tagReport(categoryId: string, source: readonly TradeRow[] = TRADE_ROWS): TagReport | undefined {
-  const category = TAXONOMY.find((c) => c.id === categoryId);
+  const category = TAG_CATEGORIES.find((c) => c.id === categoryId);
   if (!category) return undefined;
   const values = [...new Set(source.flatMap((r) => tagsOf(r, categoryId)))];
   let rows = values.map((v) => statsFor(v, source.filter((r) => tagsOf(r, categoryId).includes(v))));

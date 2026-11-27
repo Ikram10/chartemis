@@ -1,7 +1,7 @@
 "use client";
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
-import { isAPlusExecution, reviewVerdict } from "@chartemis/core";
+import { sectionVerdict } from "@/lib/review/section-verdict";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
@@ -175,13 +175,16 @@ function FolderTree({ value, onChange, counts }: { value: FolderView; onChange: 
 function StarsSummary({ trade }: { trade: TradePageData }) {
   if (!trade.grades) return <span className="type-label text-muted-foreground">Not reviewed</span>;
   const passed = trade.grades.filter((g) => g.passed).length;
+  const total = trade.grades.length;
+  const { verdict, aPlus } = sectionVerdict({ passed, total, passMark: trade.passMark, automaticFail: trade.autoFail !== null, unresolvedDataFlag: hasUnresolvedDataFlag(trade) });
+  const ruleBreak = verdict === "rule-break";
   return (
     <span className="type-label inline-flex items-center gap-1 text-muted-foreground">
       <Star aria-hidden strokeWidth={1.5} className="size-3" />
-      <span className="tabular-nums">{passed}/5 stars</span>
-      {isAPlusExecution(passed, trade.autoFail !== null, hasUnresolvedDataFlag(trade)) ? <APlusLaurel size={16} /> : null}
+      <span className="tabular-nums">{passed}/{total} stars</span>
+      {aPlus ? <APlusLaurel size={16} /> : null}
       {/* Q18: an automatic fail makes the verdict a rule break, and the fail shows as its own flag. */}
-      {reviewVerdict(passed, trade.autoFail !== null) === "rule-break" ? <span className="text-crimson">· Rule break</span> : null}
+      {ruleBreak ? <span className="text-crimson">· Rule break</span> : null}
       {trade.autoFail ? <span className="text-crimson">· Automatic fail</span> : null}
     </span>
   );

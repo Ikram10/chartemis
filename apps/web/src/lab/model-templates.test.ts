@@ -4,13 +4,11 @@ import { fileURLToPath } from "node:url";
 import {
   activeRules,
   gradeScore,
-  isAPlusExecution,
   isAPlusGrade,
   missedRuleTags,
   MODEL_TEMPLATES,
   modelTemplate,
   TAG_LIBRARY_TEMPLATE,
-  TAXONOMY,
   verdictOf,
   type ModelTemplateKey,
   type TemplateRule,
@@ -98,9 +96,9 @@ describe("model templates are built from audit_rubric §1, word for word", () =>
     expect(hard("smc-2-0")).toEqual(["mistakes.dual-sweep-violation", "mistakes.no-dxy-confirmation", "mistakes.wrong-trigger"]);
   });
 
-  it("every template tag is a tag of the current taxonomy (none invented)", () => {
-    const known = new Set(TAXONOMY.flatMap((c) => c.tags.map((t) => t.value)));
-    for (const c of TAG_LIBRARY_TEMPLATE) for (const t of c.tags) expect(known.has(t.value), t.value).toBe(true);
+  it("every template tag is written in audit_rubric §4 or playbook §8 (none invented)", () => {
+    const docs = ["audit_rubric.md", "playbook.md"].map((f) => readFileSync(fileURLToPath(new URL(`../../../../docs/trading/${f}`, import.meta.url)), "utf8").toLowerCase()).join("\n");
+    for (const c of TAG_LIBRARY_TEMPLATE) for (const t of c.tags) expect(docs.includes("`" + t.value.toLowerCase() + "`"), t.value).toBe(true);
   });
 });
 
@@ -126,9 +124,8 @@ describe("the fixture month grades the same under the new model system", () => {
       const score = gradeScore(model, results, outcome);
       expect(score, t.day).toMatchObject({ basis: "sections", passed: t.stars, total: 5, complete: true });
       expect(verdictOf({ model, results, outcome, discretionary: false }) === "rule-break", t.day).toBe(t.ruleBreak);
-      expect(isAPlusGrade({ model, results, outcome, discretionary: false, unresolvedDataFlag: false }), t.day).toBe(
-        isAPlusExecution(t.stars!, t.autoFail !== null, false),
-      );
+      // The laurel rule (Q17): 5/5 with no automatic fail.
+      expect(isAPlusGrade({ model, results, outcome, discretionary: false, unresolvedDataFlag: false }), t.day).toBe(t.stars === 5 && t.autoFail === null);
     }
   });
 

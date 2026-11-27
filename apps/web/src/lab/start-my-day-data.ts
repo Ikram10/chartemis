@@ -1,5 +1,6 @@
-import { groupReleases, newsRestriction, RUBRIC_STARS, type CalendarItem, type NewsRestriction } from "@chartemis/core";
+import { groupReleases, newsRestriction, type CalendarItem, type NewsRestriction } from "@chartemis/core";
 import type { MoonPhase } from "@/components/glyphs/glyphs";
+import { FIXTURE_SECTIONS } from "./fixture-review";
 import { FIXTURE_RITUAL, FIXTURE_TRADES } from "./fixtures";
 import { tradingDays } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
@@ -223,7 +224,7 @@ Key Takeaways:
 - External / Psychological Factors:`;
 
 /** The star review table of design-direction §2.7 (Star, Result, Reason), one row per rubric star. */
-export const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...RUBRIC_STARS.map((s) => `${s.numeral} · ${s.name} | [Pass / Fail] | [Reason]`)].join("\n");
+export const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...FIXTURE_SECTIONS.map((s) => `${s.numeral ?? s.star} · ${s.title} | [Pass / Fail] | [Reason]`)].join("\n");
 
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   { id: "memo", name: "Pre-Market Bias Memo", source: "Audit rubric §3", folder: "day", isDefault: true, body: MEMO_TEMPLATE_BODY },

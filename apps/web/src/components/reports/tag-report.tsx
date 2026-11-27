@@ -9,7 +9,7 @@ import { resultOf } from "@/components/result-badge";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { ColumnGlyph } from "@/components/states";
-import { TagChip } from "@/components/tag-chip";
+import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";

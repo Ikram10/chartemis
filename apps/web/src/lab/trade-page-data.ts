@@ -12,21 +12,26 @@ import {
   isBreakeven,
   TZ_UK,
   zonedWallTimeToUtc,
-  type AutomaticFailId,
   type ExcursionIssue,
-  type ModelId,
   type RResult,
-  type TradeTag,
 } from "@chartemis/core";
 import type { StarGrade } from "@/components/star-rating";
 import type { Amount } from "@/lib/view-mode";
+import { passMarkOf, sectionGrades, type FixtureAutoFail } from "./fixture-review";
 import { FIXTURE_TRADES, MODEL_VERSION_ID, type FixtureModel, type FixturePair, type FixtureTrade } from "./fixtures";
 import { gradesFor } from "./system-data";
 import { LAB_PIP_SIZE, LAB_SETTINGS, labPipValue } from "./trading-settings";
 
 const PIP = LAB_PIP_SIZE;
 
-export const MODEL_ID: Record<FixtureModel, ModelId> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc 2.0" };
+/** The Model tag value of each fixture model, as fixtures.md's "Tags" table writes it. */
+export const MODEL_ID: Readonly<Record<FixtureModel, string>> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc 2.0" };
+
+/** One tag on a fixture trade, by the fixture screens' category ids (`lab/fixture-tags.ts`). */
+export interface TradeTag {
+  readonly category: string;
+  readonly value: string;
+}
 
 /** fixtures.md "Tags" table, one row per trade (approved by Ikram, 17–18 Nov 2026). */
 interface TagRow {
@@ -110,7 +115,9 @@ export interface TradePageData {
   /** MAE and MFE as prices, when known. The fixture month has none until price data (Phase 4). */
   readonly excursion: { readonly mae: number; readonly mfe: number; readonly issues: readonly ExcursionIssue[] } | null;
   readonly grades: readonly StarGrade[] | null;
-  readonly autoFail: AutomaticFailId | null;
+  /** The model's pass mark, for the verdict (templates: 4 of 5 sections). */
+  readonly passMark: number | null;
+  readonly autoFail: FixtureAutoFail | null;
   /** The model version the review was graded on; null when unreviewed (reviews keep their version). */
   readonly versionId: string | null;
   readonly ruleBreak: boolean;
@@ -232,6 +239,7 @@ function fromFixture(t: FixtureTrade): TradePageData {
     running: runningFrom(t.entry, t.direction, t.lots, pipValue, t.commission, t.time, exits),
     excursion: null,
     grades: gradesFor(t),
+    passMark: passMarkOf(t.model),
     autoFail: t.autoFail,
     versionId: t.versionId,
     ruleBreak: t.ruleBreak,
@@ -291,7 +299,8 @@ function oct12(): TradePageData {
     ],
     running: runningFrom(entry, "Long", lots, pipValue, commission, "07:17:05", [{ price: exit, lots, time: "07:30:44", label: "Exit" }]),
     excursion: { mae: 1.1189, mfe: 1.1195, issues: excursion.ok ? [] : excursion.issues },
-    grades: [1, 2, 3, 4, 5].map((star) => ({ star: star as StarGrade["star"], passed: true })),
+    grades: sectionGrades([]),
+    passMark: passMarkOf("SLQ"),
     autoFail: null,
     versionId: MODEL_VERSION_ID.SLQ,
     ruleBreak: false,

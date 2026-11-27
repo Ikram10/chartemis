@@ -33,6 +33,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "16 Nov: rubric 4/5 with the star II reason, no DXY confirmation, rule break; the review in Notes.",
   },
   {
+    path: "/lab/trade/5-nov?tab=strategy" as Route,
+    title: "Trade page, Traditional SMC strategy",
+    description: "5 Nov: 5/5 within the rules, A+; Traditional SMC's two hard rules, both met.",
+  },
+  {
     path: "/lab/trade/16-nov?tab=executions&pane=notes" as Route,
     title: "Trade page, executions and review note",
     description: "16 Nov: the fills, and the structured review in the shape of the review note.",

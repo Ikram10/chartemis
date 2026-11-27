@@ -1,5 +1,6 @@
-import { parseWallTime, periodStats as corePeriodStats, RUBRIC_STARS, TZ_UK, type StatAmount, type StatTrade } from "@chartemis/core";
+import { parseWallTime, periodStats as corePeriodStats, TZ_UK, type StatAmount, type StatTrade } from "@chartemis/core";
 import { sumAmounts, valueIn, type Amount, type ViewMode } from "@/lib/view-mode";
+import { FIXTURE_SECTIONS } from "./fixture-review";
 import { amountOf, FIXTURE_TRADES, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY } from "./system-data";
 import { slugOf, tradePage, type TradePageData } from "./trade-page-data";
@@ -158,18 +159,18 @@ export function tradingDays(): TradingDay[] {
 }
 
 export interface Discipline {
-  /** Mean of the five star pass rates, 0–100, unrounded; null with no reviewed trade. */
+  /** Mean of the graded sections' pass rates, 0–100, unrounded; null with no reviewed trade. */
   readonly score: number | null;
-  /** Pass rate per star I–V, unrounded. */
+  /** Pass rate per graded section (I–V in the templates), unrounded. */
   readonly starPassRatesPct: readonly number[];
   readonly reviewed: number;
 }
 
-/** Discipline score (master-plan §1): the rubric star pass rates over the reviewed trades. */
+/** Discipline score (master-plan §1): the graded sections' pass rates over the reviewed trades. */
 export function disciplineScore(trades: readonly FixtureTrade[]): Discipline {
   const reviewed = trades.filter((t) => t.reviewed);
   if (!reviewed.length) return { score: null, starPassRatesPct: [], reviewed: 0 };
-  const rates = RUBRIC_STARS.map(({ star }) => (reviewed.filter((t) => !t.failedStars.includes(star)).length / reviewed.length) * 100);
+  const rates = FIXTURE_SECTIONS.map(({ star }) => (reviewed.filter((t) => !t.failedStars.includes(star)).length / reviewed.length) * 100);
   return { score: rates.reduce((a, b) => a + b, 0) / rates.length, starPassRatesPct: rates, reviewed: reviewed.length };
 }
 

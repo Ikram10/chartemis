@@ -1,5 +1,6 @@
-import { RUBRIC_STARS } from "@chartemis/core";
+
 import type { ReactNode } from "react";
+import { FIXTURE_SECTIONS } from "@/lab/fixture-review";
 import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
 import { DailyRBars, DrawdownChart, TradeTimeScatter } from "@/components/charts/series-charts";
 import { BowGlyph, LaurelGlyph, MeanderBorder, MOON_PHASES, MoonPhaseGlyph, OwlGlyph } from "@/components/glyphs/glyphs";
@@ -35,11 +36,7 @@ export function KpiRowDemo() {
 }
 
 export function ChartsDemo() {
-  const discipline = RUBRIC_STARS.map((star, i) => ({
-    label: star.numeral,
-    name: star.name,
-    value: FIXTURE_SUMMARY.starPassRatesPct[i]!,
-  }));
+  const discipline = FIXTURE_SECTIONS.map((s, i) => ({ label: s.numeral ?? String(s.star), name: s.title, value: FIXTURE_SUMMARY.starPassRatesPct[i]! }));
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

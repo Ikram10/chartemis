@@ -138,9 +138,30 @@ export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
  * Mistakes tags do not block it.
  */
 export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag: boolean }): boolean {
-  if (input.discretionary || input.unresolvedDataFlag || input.overRiskCap) return false;
   const score = gradeScore(input.model, input.results, input.outcome);
-  return score.complete && score.total > 0 && score.passed === score.total && score.hardMisses.length === 0;
+  return isAPlusScore({
+    complete: score.complete,
+    passed: score.passed,
+    total: score.total,
+    hardMisses: score.hardMisses.length,
+    discretionary: input.discretionary,
+    overRiskCap: input.overRiskCap ?? false,
+    unresolvedDataFlag: input.unresolvedDataFlag,
+  });
+}
+
+/** The same A+ test on a score already taken (a stored snapshot, a review view). */
+export function isAPlusScore(s: {
+  readonly complete: boolean;
+  readonly passed: number;
+  readonly total: number;
+  readonly hardMisses: number;
+  readonly discretionary: boolean;
+  readonly overRiskCap: boolean;
+  readonly unresolvedDataFlag: boolean;
+}): boolean {
+  if (s.discretionary || s.unresolvedDataFlag || s.overRiskCap) return false;
+  return s.complete && s.total > 0 && s.passed === s.total && s.hardMisses === 0;
 }
 
 /** The Mistakes tags the missed rules add, once each, in rule order. */
