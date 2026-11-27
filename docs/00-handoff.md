@@ -1135,7 +1135,7 @@
 - **Q133:** grading sets the trade's model and Discretionary flag. **Q134:** new closes on a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade. **Q135:** once graded, the model changes only by re-grading. **Q136:** re-grading replaces the review. **Q137:** the panel's draft stays in the browser; the server is written on Save. **Q87:** realised equity in Phase 4. **Q138:** the pasted screenshot is hidden until 4E.
 
 ## Done on 27 Nov (4C-i, branch `phase-4c-grading`)
-- **Migration 0021** (not applied anywhere yet):
+- **Migration 0021** (on staging since 27 Nov, see below; prod untouched):
   - tables: `trade_reviews` (one per trade, Q136, with the trade's R, net, lots and close as graded), `trade_rule_results`, `trade_tags` (by tag id); `trading_settings.risk_cap_mistake_tag_id`;
   - `save_review`: one transaction for the panel's stop (when the trade had none; R and risk from core, SQL checks the side and R = net ÷ risk) and the review. It sets the trade's model and flag (Q133). SQL checks the payload's shape, that rules, groups and tags are yours and on the model, results one for one with the snapshot, and a missed hard rule as a rule break unless discretionary. Score, pass mark and risk cap are core's (kept in the snapshot, Q121), as `save_trade` trusts core's gross;
   - `set_risk_cap_tag` (one field, no rev, so the Risk page's saves never conflict);
@@ -1158,8 +1158,16 @@
   - action tests with a mocked client wait for the "before outside users" list.
 - **Not yet (4C-ii):** grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
 
+- **PR #50** opened for 4C-i (27 Nov).
+- **0021 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0021 was pending;
+  - `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from relationships, field order and the internal helper `review_problem`;
+  - the security advisor lists 23 user functions (the 21 before, plus `save_review` and `set_risk_cap_tag`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `review_problem` is not callable from outside.
+  - db-security-auditor re-check on staging: no blocker or major; the five deployed function bodies match the file (md5), grants, RLS and the Q135 trigger as designed. Two minor findings, to fix: a re-import whose new closes change a graded trade's stop fails the whole file (0018's `import_trades` meets the Q135 guard) without naming the position; `review_problem` trusts the snapshot's rule kinds and groups (self-only).
+
 ## Next actions, in order
-1. **0021 on staging** (Ikram's go-ahead), then the SQL checks there, `pnpm db:types`, the advisor and the db-security re-check; then Ikram's staging test of `/grade` on the 4C-i PR preview.
+1. **Ikram's staging test of `/grade`** on the PR #50 preview: grade a trade (with and without a stop), re-grade it, a discretionary trade, the risk-cap tag on Settings → Risk, and Undo refused on a graded import.
 2. **4C-ii** on top: grades shown across the app.
 3. Answer **Q124–Q127, Q131, Q132**.
 4. 4D (0022) → 4E (0023).
