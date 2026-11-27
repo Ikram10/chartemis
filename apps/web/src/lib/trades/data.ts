@@ -26,7 +26,7 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     defaultCurrency: active[0]?.currency ?? "USD",
     zoneLabel: settings.timeZone,
     backHref: "/trades",
-    importHref: "/trades",
+    importHref: "/import",
     allowDiscretionary: true,
     // Pre-chosen only when the account selector shows exactly one account; otherwise the user picks.
     selectedAccountId: selection.accounts.length === 1 && selection.accounts[0]!.status === "active" ? selection.accounts[0]!.id : null,

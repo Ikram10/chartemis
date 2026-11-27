@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { Route } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { Suspense } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
@@ -24,9 +24,14 @@ export default function TradesPage() {
           account={<AccountControl pathname="/trades" />}
           viewMode={<UnitControl pathname="/trades" />}
           actions={
-            <Link href={"/add-trade" as Route} className={buttonVariants()}>
-              <Plus aria-hidden strokeWidth={2} /> Add trade
-            </Link>
+            <div className="flex gap-2">
+              <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary" })}>
+                <Upload aria-hidden strokeWidth={1.5} /> Import
+              </Link>
+              <Link href={"/add-trade" as Route} className={buttonVariants()}>
+                <Plus aria-hidden strokeWidth={2} /> Add trade
+              </Link>
+            </div>
           }
         />
         <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>

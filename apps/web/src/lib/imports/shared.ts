@@ -1,0 +1,48 @@
+/** What the browser sees of an import: plain data, no file rows beyond what the preview lists. */
+
+export interface PreviewTrade {
+  readonly positionId: string;
+  readonly symbol: string;
+  readonly direction: "long" | "short";
+  /** Wall time in the user's zone, "YYYY-MM-DDTHH:MM:SS". */
+  readonly openWall: string;
+  readonly entry: number;
+  readonly lots: number;
+  readonly closes: number;
+  readonly net: number;
+  /** given = the file's stop; needs-initial = the stop was moved, type the initial one; none = no stop. */
+  readonly stop: { readonly kind: "given"; readonly stop: number } | { readonly kind: "needs-initial"; readonly fileStops: readonly number[] } | { readonly kind: "none" };
+  /** For a position already in the journal: how many of its closes this file adds. */
+  readonly newCloses?: number;
+  /** Its stop was set by hand in Chartemis and is kept. */
+  readonly keptStop?: boolean;
+}
+
+export interface PreviewProblem {
+  readonly line: number;
+  readonly positionId: string;
+  readonly message: string;
+}
+
+export interface ImportPreviewView {
+  readonly accountId: string;
+  readonly currency: string;
+  readonly fresh: readonly PreviewTrade[];
+  readonly additions: readonly PreviewTrade[];
+  readonly duplicates: number;
+  readonly held: number;
+  readonly problems: readonly PreviewProblem[];
+  readonly blocked: readonly string[];
+  readonly netMismatches: number;
+}
+
+export type PreviewResult = { readonly ok: true; readonly preview: ImportPreviewView } | { readonly ok: false; readonly message: string };
+export type ImportResult =
+  | { readonly ok: true; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number }
+  | { readonly ok: false; readonly message: string };
+export type UndoResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+/** A file this large is not a trade history export. */
+export const MAX_FILE_CHARS = 2_000_000;
+/** import_trades takes at most this many positions at once. */
+export const MAX_POSITIONS = 500;

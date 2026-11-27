@@ -79,10 +79,10 @@ export function NoTrades({ canAdd }: { canAdd: boolean }) {
     <div className="card-surface flex flex-col items-start gap-3 p-6">
       <h2 className="type-card-title">No trades yet</h2>
       <p className="type-body text-muted-foreground">
-        {canAdd ? "Add your first trade by hand. Importing a cTrader file comes next." : "Add an account and your instruments first, then add a trade."}
+        {canAdd ? "Import a cTrader history export, or add your first trade by hand." : "Add an account and your instruments first, then add a trade."}
       </p>
-      <Link href={(canAdd ? "/add-trade" : "/settings/accounts") as Route} className={buttonVariants()}>
-        {canAdd ? "Add trade" : "Add an account"}
+      <Link href={(canAdd ? "/import" : "/settings/accounts") as Route} className={buttonVariants()}>
+        {canAdd ? "Import trades" : "Add an account"}
       </Link>
     </div>
   );
