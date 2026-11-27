@@ -6,9 +6,9 @@
  *   close day or open day). A missed trade has no close and isn't in any period's figures.
  * - Only live trades count in the figures (missed and sample trades are filtered first, 4A note).
  * - Each trade's result uses its own account's breakeven; a day's result is its summed net R
- *   against the band the accounts share, else ±0.1R (as `kpiFigures`).
- * - A trade with no R counts in the trade count and in money only; money adds up only within one
- *   currency (Q93).
+ *   against the band the selected accounts share, else ±0.1R (as `kpiFigures` on the Dashboard).
+ * - A trade with no R counts in the trade count and in money only. Money and % follow the
+ *   selection, as the Dashboard: with accounts in different currencies there is none (Q93).
  */
 import { dateKeyIn, DEFAULT_BREAKEVEN_R, dayResult, tradeResult } from "@chartemis/core";
 import type { Currency } from "@/lib/accounts/model";
@@ -24,6 +24,10 @@ export interface PeriodAccount {
 
 export interface PeriodFigures {
   readonly trades: number;
+  /** Missed trades in the period: listed, never in the figures. */
+  readonly missed: number;
+  /** What % divides by (the accounts' summed base balance). */
+  readonly startBalance: number;
   /** Trades with an R: the base of every R and result figure. */
   readonly withR: number;
   readonly wins: number;
@@ -92,9 +96,8 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 export function periodFigures(rows: readonly TradeListRow[], accounts: readonly PeriodAccount[]): PeriodFigures {
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const live = rows.filter((t) => t.tradeType === "live" && t.net !== null);
-  const used = accounts.filter((a) => live.some((t) => t.accountId === a.id));
-  const currencies = new Set((used.length ? used : accounts).map((a) => a.currency));
-  const thresholds = new Set((used.length ? used : accounts).map((a) => a.breakevenR));
+  const currencies = new Set(accounts.map((a) => a.currency));
+  const thresholds = new Set(accounts.map((a) => a.breakevenR));
   const band = thresholds.size === 1 ? [...thresholds][0]! : DEFAULT_BREAKEVEN_R;
   const results = live.map((t) => ({ t, result: tradeResult(t.r, byId.get(t.accountId)?.breakevenR ?? DEFAULT_BREAKEVEN_R) }));
   const withR = results.filter((x) => x.result !== null);
@@ -107,6 +110,8 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
   const netR = withR.length ? sum(withR.map((x) => x.t.r!)) : null;
   return {
     trades: live.length,
+    missed: rows.filter((t) => t.tradeType === "missed").length,
+    startBalance: start,
     withR: withR.length,
     wins: rOf("win").length,
     breakevens: rOf("breakeven").length,
@@ -154,7 +159,9 @@ export function tradingDays(rows: readonly TradeListRow[], accounts: readonly Pe
       const newestFirst = [...dayRows].sort((a, b) => (a.openedAt < b.openedAt ? 1 : -1));
       const closes = dayRows.filter((t) => t.tradeType === "live" && t.closedAt && t.net !== null).sort((a, b) => (a.closedAt! < b.closedAt! ? -1 : 1));
       const firstOpen = [...closes].sort((a, b) => (a.openedAt < b.openedAt ? -1 : 1))[0];
-      const curve: CurvePoint[] = firstOpen ? [{ time: clock(firstOpen.openedAt, timeZone), label: "First entry", r: null, money: 0, pips: 0 }] : [];
+      // An overnight trade opened the day before: the curve starts at the day's midnight instead.
+      const sameDay = firstOpen && dateKeyIn(new Date(firstOpen.openedAt), timeZone) === key;
+      const curve: CurvePoint[] = firstOpen ? [{ time: sameDay ? clock(firstOpen.openedAt, timeZone) : "00:00", label: sameDay ? "First entry" : "Day start (a trade opened the day before)", r: null, money: 0, pips: 0 }] : [];
       let r: number | null = null;
       let money = 0;
       let pips = 0;
@@ -183,15 +190,16 @@ export function tradingWeeks(rows: readonly TradeListRow[], accounts: readonly P
       for (let i = 0; i < 7; i++) {
         const key = shiftKey(monday, i);
         const dayRows = weekRows.filter((t) => dayKeyOf(t, timeZone) === key);
-        // Weekends show only when they carry trades (UK trading week, design-direction §4).
-        if (i >= 5 && !dayRows.length) continue;
-        const live = dayRows.filter((t) => t.tradeType === "live");
+        const live = dayRows.filter((t) => t.tradeType === "live" && t.net !== null);
+        // Weekends show only when they carry live trades (UK trading week, design-direction §4).
+        if (i >= 5 && !live.length) continue;
         days.push({ key, label: `${SHORT[i]} ${Number(key.slice(8))}`, short: SHORT[i]!, trades: live.length, figures: live.length ? periodFigures(dayRows, accounts) : null });
       }
       const friday = shiftKey(monday, 4);
       const sameMonth = monday.slice(0, 7) === friday.slice(0, 7);
       const month = (k: string) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${k}T00:00:00Z`));
       const label = `${Number(monday.slice(8))}${sameMonth ? "" : ` ${month(monday)}`} – ${Number(friday.slice(8))} ${month(friday)} ${friday.slice(0, 4)}`;
-      return { key: monday, label, days, figures: periodFigures(weekRows, accounts), rows: [...weekRows].sort((a, b) => (a.openedAt < b.openedAt ? 1 : -1)) };
+      // Oldest first inside a week, as its tiles and bars run Monday to Friday.
+      return { key: monday, label, days, figures: periodFigures(weekRows, accounts), rows: [...weekRows].sort((a, b) => (a.openedAt < b.openedAt ? -1 : 1)) };
     });
 }

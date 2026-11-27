@@ -38,10 +38,11 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
 /** At most this many trades on one page until the table pages (4B-iii). */
 export const TRADES_PAGE = 500;
 
+/** One more than a page is read, so "more than 500" can be told from exactly 500. */
 async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]> {
   if (!accountIds.length) return [];
   const supabase = await createClient();
-  const trades = await supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE);
+  const trades = await supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE + 1);
   if (trades.error || !trades.data) throw new Error("Could not read your trades");
   // Only the models these trades use (archived ones included: a trade keeps its model).
   const ids = [...new Set(trades.data.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
@@ -56,5 +57,5 @@ export const loadTrades = cache(async (pathname: string) => {
   await requireUser(pathname);
   const { selection, accounts } = await loadSelection();
   const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
-  return { trades: data, accounts, selection, timeZone: settingsOrEmpty(await loadTradingSettings(pathname)).timeZone };
+  return { trades: data.slice(0, TRADES_PAGE), capped: data.length > TRADES_PAGE, accounts, selection, timeZone: settingsOrEmpty(await loadTradingSettings(pathname)).timeZone };
 });

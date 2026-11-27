@@ -1108,8 +1108,20 @@
 
 - **4B-iii-b-1 approved by Ikram (27 Nov)** after his staging test on the PR #47 preview. Q131 and Q132 stay as built until he answers (typed MAE/MFE ends Undo for that import, with the warning; no stop edit on the trade page yet).
 
+## Done on 27 Nov (4B-iii-b-2, branch `phase-4b-iii-b-2`, stacked on #47; no migration)
+- **Day and Week on real trades:** `/trades/day` and `/trades/week` beside the Table (`/trades`), one frame and view tabs for all three.
+  - Builder `lib/trades/periods.ts` (pure, tested on the fixture month: 12 days, weeks +3.78R, +3.03R, +3.76R, the Derived line). A trade belongs to the day it **closed** in your zone, as on the Dashboard (Q126 still open). Missed and sample trades are listed but never in the figures.
+  - Money and % follow the selected accounts, as on the Dashboard: with different currencies there are none (Q93), and the money view shows R (one `shownMode` helper, used by the switch, these views and the Dashboard KPI row). A day's breakeven band is the one the selected accounts share, else ±0.1R, as `kpiFigures`.
+  - Colour: a day by its result on summed net R; a week or all-time total by sign as displayed (Q76); money with a no-R trade in it by its own sign (Q78). A breakeven day's curve is neutral; a day with no R draws no bar, never 0R.
+  - The day curve has a point per close, from the first entry (or midnight for a trade opened the day before); no fills are read.
+  - Past 500 trades (501 read, so exactly 500 isn't capped) the oldest, possibly partial weeks are left out and the hero says so.
+  - The hero (net over all time) and the calendar come first in the page, so they sit on top below the wide breakpoint; a calendar jump opens its day card and moves focus there.
+  - Hidden until real: the week's Discipline score (4C), journal and notes (4D/4E), month paging (Phase 5).
+- **Lab:** `/lab/app-shell/trades/day` and `/week` on the fixture month.
+- **Reviews:** rules (Q93 and colour defects fixed), server-code (cap fixed, Trades error page), ui and ux findings fixed. Left as minor: the last Trades view isn't remembered; the trade table in R mode still shows Net $ beside Net R.
+
 ## Next actions, in order
-1. **4B-iii-b-2** on top of #47 (branch `phase-4b-iii-b-2`, no migration): Day and Week on `/trades` from real trades.
+1. **4B-iii-b-2:** Ikram's staging test on its PR preview (Day and Week after an import, an overnight trade, privacy).
 2. **Merge #43–#47 and 4B-iii-b-2** in order (each retargeted to `main` first), then **0018, 0019 and 0020 on prod**, each on Ikram's go-ahead. 0020 must be on prod before #47's code goes live.
 3. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
 4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.

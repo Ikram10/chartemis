@@ -18,11 +18,35 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
  * when there is none, never 0R. Colours come from the stored result, decided on R with the account's
  * own breakeven; a trade with no R keeps a neutral net (Q78). Day and Week views come with 4B-iii.
  */
-export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly TradeListRow[]; timeZone: string; currencyOf: Readonly<Record<string, string>> }) {
+/** "EURUSD" → "EUR/USD" for six-letter currency pairs; anything else as stored. */
+export const pairLabel = (symbol: string) => (/^[A-Z]{6}$/.test(symbol) ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol);
+
+export function LiveTradeTable({
+  rows,
+  timeZone,
+  currencyOf,
+  opened = "date-time",
+  bare = false,
+}: {
+  rows: readonly TradeListRow[];
+  timeZone: string;
+  currencyOf: Readonly<Record<string, string>>;
+  /** Inside a day card the date is in the heading, so the time alone; in a week card, day and time. */
+  opened?: "date-time" | "day-time" | "time";
+  /** Inside a card: no surface of its own. */
+  bare?: boolean;
+}) {
   const mode = useViewMode((s) => s.mode);
-  const when = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const when = new Intl.DateTimeFormat(
+    "en-GB",
+    opened === "time"
+      ? { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+      : opened === "day-time"
+        ? { timeZone, weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+        : { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  );
   return (
-    <div className="card-surface overflow-x-auto p-2">
+    <div className={cn("overflow-x-auto", !bare && "card-surface p-2")}>
       <Table className="text-[13px]">
         <caption className="sr-only">Your trades, newest first. Times in {timeZone}.</caption>
         <TableHeader>
@@ -46,9 +70,9 @@ export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly 
                   <Link
                     href={`/trades/${t.id}` as Route}
                     className="rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={`${t.symbol} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
+                    aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
                   >
-                    {t.symbol}
+                    {pairLabel(t.symbol)}
                   </Link>
                 </TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>

@@ -56,6 +56,28 @@ describe("period rules", () => {
     expect(f).toMatchObject({ netMoney: null, netPct: null, grossMoney: null, currency: null });
   });
 
+  it("money and the band follow the selection, as the Dashboard: a GBP account selected with no GBP trades still means no money (Q93)", () => {
+    const gbp = { ...LAB_LIST_ACCOUNT, id: "gbp", currency: "GBP" as const, startBalance: 50_000 };
+    expect(periodFigures([row({ id: "a" })], [...A, gbp])).toMatchObject({ netMoney: null, netPct: null, currency: null });
+    // Bands 0.1 and 0.3 differ, so a day uses ±0.1R: +0.25R on the 0.3 account is a breakeven trade but a winning day.
+    const wide = { ...LAB_LIST_ACCOUNT, id: "wide", breakevenR: 0.3 };
+    const f = periodFigures([row({ id: "w", accountId: "wide", r: 0.25 })], [...A, wide]);
+    expect(f).toMatchObject({ breakevens: 1, wins: 0, result: "win" });
+  });
+
+  it("an overnight trade's day curve starts at the day's midnight, never the evening before", () => {
+    const overnight = row({ id: "o", openedAt: "2026-11-18T21:00:00.000Z", closedAt: "2026-11-19T07:00:00.000Z" });
+    const day = tradingDays([overnight], A, TZ)[0]!;
+    expect(day.curve.map((p) => p.time)).toEqual(["00:00", "07:00"]);
+  });
+
+  it("a week tile counts the trades its figures use", () => {
+    const missed = row({ id: "m", tradeType: "missed", net: null, r: null, closedAt: null, openedAt: "2026-11-17T09:00:00.000Z" });
+    const week = tradingWeeks([missed, row({ id: "a", openedAt: "2026-11-17T10:00:00.000Z", closedAt: "2026-11-17T11:00:00.000Z" })], A, TZ)[0]!;
+    expect(week.days.find((d) => d.key === "2026-11-17")).toMatchObject({ trades: 1 });
+    expect(week.figures).toMatchObject({ trades: 1, missed: 1 });
+  });
+
   it("a trade belongs to the day it closed (overnight), as on the Dashboard", () => {
     const overnight = row({ id: "o", openedAt: "2026-11-18T21:00:00.000Z", closedAt: "2026-11-19T07:00:00.000Z" });
     expect(tradingDays([overnight], A, TZ)[0]!.key).toBe("2026-11-19");

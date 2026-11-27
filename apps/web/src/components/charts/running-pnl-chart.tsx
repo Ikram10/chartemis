@@ -43,7 +43,7 @@ function Tip({ active, payload, unit }: { active?: boolean; payload?: readonly {
  * close (the net). They are joined by a dashed line, never a drawn minute path. Terracotta below
  * zero, laurel above, on one area split at the zero line.
  */
-export function RunningPnlChart({ points, unit, className }: { points: readonly RunningPnlPoint[]; unit: Unit; className?: string }) {
+export function RunningPnlChart({ points, unit, className, result }: { points: readonly RunningPnlPoint[]; unit: Unit; className?: string; result?: "win" | "loss" | "breakeven" | null }) {
   const id = useId();
   const reducedMotion = useReducedMotion();
   const data = points.map((p) => ({ ...p, x: seconds(p.time) }));
@@ -54,7 +54,8 @@ export function RunningPnlChart({ points, unit, className }: { points: readonly 
   const zeroIn = (lo: number, hi: number) => (hi === lo ? (hi > 0 ? 1 : 0) : Math.min(1, Math.max(0, hi / (hi - lo))));
   const zeroAt = zeroIn(Math.min(0, ...values), Math.max(0, ...values));
   const zeroOnLine = zeroIn(Math.min(...values), Math.max(...values));
-  const flat = Math.min(...values) === Math.max(...values);
+  // A breakeven result (inside the account's band) draws neutral, like a flat line.
+  const flat = Math.min(...values) === Math.max(...values) || result === "breakeven";
   const first = data[0]!;
   const last = data.at(-1)!;
 

@@ -30,7 +30,7 @@ test("real Day view: 12 day cards newest first, net over all time, the newest is
   await expect(cards.first()).toContainText("+1.95R");
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("+10.57R");
   await expect(cards.first().getByRole("button", { name: /19 Nov/ })).toHaveAttribute("aria-expanded", "true");
-  await expect(cards.first().getByRole("table")).toContainText("EURUSD");
+  await expect(cards.first().getByRole("table")).toContainText("EUR/USD");
   // A calendar day jumps to its card.
   await page.getByRole("link", { name: /Tue, 17 Nov 2026: win/ }).click();
   await expect(page).toHaveURL(/#day-2026-11-17$/);

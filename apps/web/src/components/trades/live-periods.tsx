@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DailyRBars } from "@/components/charts/series-charts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -11,8 +11,12 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
 import { cn } from "@/lib/utils";
-import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
+import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
+
+/** Whether the trades shown span currencies: then the money view shows R (Q93). */
+const Mixed = createContext(false);
+const useMode = () => useShownMode(useContext(Mixed));
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -21,32 +25,46 @@ const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracott
 /** Money in a currency, the shape `unitFor` gives for $. */
 const moneyUnit = (symbol: string): Unit => ({ ...unitFor("currency"), name: symbol, netName: `net ${symbol}`, full: (v) => formatMoney(v, symbol), tick: (v) => formatMoney(v, symbol, { digits: 0 }) });
 
+/** Coloured by sign as displayed (Q76): a value that rounds to zero has no colour. */
+const shownTone = (v: number, digits: number) => {
+  const shown = roundTo(v, digits);
+  return shown > 0 ? "text-laurel" : shown < 0 ? "text-terracotta" : "";
+};
+
 /**
  * A period's net in the view mode. R adds up trades with an R; money and % need one currency (Q93);
- * pips are gross. Coloured by the period's result on net R; with no R, money stays neutral (Q78).
+ * pips are gross.
+ * - A day (`byResult`) is coloured by its result on summed net R, within the account's band (Q46).
+ *   Money and % take that colour only when every trade has R; otherwise their own sign (Q78).
+ * - A week or longer is coloured by sign as displayed (Q76: the band is for trades and days).
  */
-export function netOf(f: PeriodFigures, mode: ViewMode): { text: string; tone: string; why?: string } {
-  const tone = f.result ? TONE[f.result] : "";
+export function netOf(f: PeriodFigures, mode: ViewMode, byResult = false): { text: string; tone: string; why?: string } {
+  const resultTone = byResult && f.result ? TONE[f.result] : null;
+  const allR = f.withR === f.trades;
   const symbol = f.currency ? CURRENCY_SYMBOL[f.currency] : null;
   switch (mode) {
     case "currency":
-      return f.netMoney === null || !symbol ? { text: "—", tone: "text-muted-foreground", why: "accounts in different currencies" } : { text: formatMoney(f.netMoney, symbol), tone };
+      return f.netMoney === null || !symbol
+        ? { text: "—", tone: "text-muted-foreground", why: "accounts in different currencies" }
+        : { text: formatMoney(f.netMoney, symbol), tone: (allR && resultTone) || shownTone(f.netMoney, 2) };
     case "percent":
-      return f.netPct === null ? { text: "—", tone: "text-muted-foreground", why: "accounts in different currencies" } : { text: unitFor("percent").full(f.netPct), tone };
+      return f.netPct === null
+        ? { text: "—", tone: "text-muted-foreground", why: "accounts in different currencies" }
+        : { text: unitFor("percent").full(f.netPct), tone: (allR && resultTone) || shownTone(f.netPct, 2) };
     case "pips":
-      return { text: unitFor("pips").full(f.grossPips), tone: signTone(roundTo(f.grossPips, 1)) };
+      return { text: unitFor("pips").full(f.grossPips), tone: shownTone(f.grossPips, 1) };
     default:
-      return f.netR === null ? { text: "—", tone: "text-muted-foreground", why: "no trades with R" } : { text: formatR(f.netR), tone };
+      return f.netR === null ? { text: "—", tone: "text-muted-foreground", why: "no trades with R" } : { text: formatR(f.netR), tone: resultTone ?? shownTone(f.netR, 2) };
   }
 }
 
-function Net({ f, className }: { f: PeriodFigures; className?: string }) {
-  const mode = useViewMode((s) => s.mode);
-  const n = netOf(f, mode);
+function Net({ f, className, byResult = false }: { f: PeriodFigures; className?: string; byResult?: boolean }) {
+  const mode = useMode();
+  const n = netOf(f, mode, byResult);
   return (
     <span className={cn("tabular-nums", n.tone, className)}>
       {n.text}
-      {n.why ? <span className="sr-only"> ({n.why})</span> : null}
+      {n.why ? <span className="type-label ml-1.5 font-normal text-muted-foreground">{n.why}</span> : null}
     </span>
   );
 }
@@ -68,27 +86,29 @@ function Stat({ label, children, note }: { label: string; children: ReactNode; n
  * is money in R mode, never R; rates say how many trades they used; money is masked in privacy.
  */
 export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
-  const mode = useViewMode((s) => s.mode);
+  const mode = useMode();
   const lots = useLots();
   const symbol = f.currency ? CURRENCY_SYMBOL[f.currency] : null;
   const money = (v: number | null) => (v === null || !symbol ? "—" : mode === "privacy" ? MASK : formatMoney(v, symbol, { signed: false }));
   const ofR = f.withR < f.trades ? ` with R` : "";
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-      <Stat label="Total trades">{f.trades}</Stat>
+    <dl className="grid max-w-[720px] grid-cols-2 content-start gap-x-6 gap-y-3 sm:grid-cols-4">
+      <Stat label="Total trades" note={f.missed ? `+${f.missed} missed` : undefined}>
+        {f.trades}
+      </Stat>
       {mode === "pips" ? (
         <Stat label="Gross pips">
           <span className={signTone(roundTo(f.grossPips, 1))}>{unitFor("pips").full(f.grossPips)}</span>
         </Stat>
       ) : (
         <Stat label="Gross P&L">
-          {f.grossMoney === null || !symbol ? "—" : mode === "privacy" ? MASK : <span className={signTone(f.grossMoney)}>{formatMoney(f.grossMoney, symbol)}</span>}
+          {f.grossMoney === null || !symbol ? "—" : mode === "privacy" ? MASK : <span className={shownTone(f.grossMoney, 2)}>{formatMoney(f.grossMoney, symbol)}</span>}
         </Stat>
       )}
       <Stat label="Winners / losers" note={f.breakevens ? `${f.breakevens} BE` : undefined}>
         {f.wins} / {f.losses}
       </Stat>
-      <Stat label="Commissions">{money(f.commission)}</Stat>
+      <Stat label={mode === "currency" || !symbol ? "Commissions" : `Commissions (${symbol})`}>{money(f.commission)}</Stat>
       <Stat label="Win rate" note={f.winRatePct === null ? undefined : `of ${f.withR}${ofR}`}>
         {f.winRatePct === null ? <span className="text-muted-foreground">—</span> : `${Math.round(f.winRatePct)}%`}
       </Stat>
@@ -105,14 +125,15 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
           roundTo(f.profitFactor, 2).toFixed(2)
         )}
       </Stat>
-      <Stat label="Swap">{money(f.swap)}</Stat>
+      <Stat label={mode === "currency" || !symbol ? "Swap" : `Swap (${symbol})`}>{money(f.swap)}</Stat>
     </dl>
   );
 }
 
-function Disclosure({ open, onToggle, controls, children }: { open: boolean; onToggle: () => void; controls: string; children: ReactNode }) {
+function Disclosure({ ref, open, onToggle, controls, children }: { ref?: React.Ref<HTMLButtonElement>; open: boolean; onToggle: () => void; controls: string; children: ReactNode }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-expanded={open}
       aria-controls={controls}
@@ -134,37 +155,56 @@ interface TableProps {
 export function LiveDayCard({ day, defaultOpen = false, table }: { day: LiveDay; defaultOpen?: boolean; table: TableProps }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const mode = useViewMode((s) => s.mode);
+  const toggle = useRef<HTMLButtonElement>(null);
+  // A calendar jump (#day-…) opens this card and moves focus to it.
+  useEffect(() => {
+    const go = () => {
+      if (window.location.hash !== `#day-${day.key}`) return;
+      setOpen(true);
+      toggle.current?.focus();
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [day.key]);
+  const mode = useMode();
   const symbol = day.figures.currency ? CURRENCY_SYMBOL[day.figures.currency] : "";
   // The curve follows the mode; R needs trades with R, so without them it is shown in money.
   const inR = (mode === "r" || mode === "privacy") && day.figures.withR > 0;
   const unit = mode === "pips" ? unitFor("pips") : inR ? unitFor("r") : mode === "privacy" ? MONEY_HIDDEN : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
+  const noPct = mode === "percent" && day.figures.netPct === null;
   const curve = day.curve.map((p) => ({
     time: p.time,
     label: p.label,
-    value: mode === "pips" ? p.pips : inR ? (p.r ?? 0) : mode === "percent" && day.figures.netPct !== null && day.figures.netMoney ? (p.money / day.figures.netMoney) * day.figures.netPct : p.money,
+    value: mode === "pips" ? p.pips : inR ? (p.r ?? 0) : mode === "percent" ? (p.money / day.figures.startBalance) * 100 : p.money,
   }));
   return (
     <article id={`day-${day.key}`} aria-labelledby={`${id}-title`} className="card-surface flex scroll-mt-4 flex-col gap-4 p-5">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 id={`${id}-title`} className="contents">
-          <Disclosure open={open} onToggle={() => setOpen((o) => !o)} controls={`${id}-trades`}>
+          <Disclosure ref={toggle} open={open} onToggle={() => setOpen((o) => !o)} controls={`${id}-trades`}>
             {day.dateLabel}
           </Disclosure>
         </h2>
         <p className="type-label text-muted-foreground">
-          Net <Net f={day.figures} className="text-base font-semibold" />
+          Net <Net f={day.figures} byResult className="text-base font-semibold" />
         </p>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
+      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)] lg:items-center">
         <figure className="flex flex-col gap-1">
-          {curve.length > 1 ? <RunningPnlChart points={curve} unit={unit} className="h-[140px]" /> : <div className="type-label flex h-[140px] items-center text-muted-foreground">No closed trades</div>}
-          <figcaption className="type-micro text-muted-foreground">The day&apos;s result at each close</figcaption>
+          {noPct ? (
+            <div className="type-label flex h-[140px] items-center text-muted-foreground">No % with accounts in different currencies</div>
+          ) : curve.length > 1 ? (
+            <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[140px]" />
+          ) : (
+            <div className="type-label flex h-[140px] items-center text-muted-foreground">No closed trades</div>
+          )}
+          <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
         </figure>
         <PeriodStatsGrid f={day.figures} />
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} />
+        <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} opened="time" bare />
       </div>
     </article>
   );
@@ -184,16 +224,22 @@ const TILE = {
 export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week: LiveWeek; defaultOpen?: boolean; today: string; table: TableProps }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const mode = useViewMode((s) => s.mode);
+  const mode = useMode();
   const symbol = week.figures.currency ? CURRENCY_SYMBOL[week.figures.currency] : "";
   const inR = mode === "r" || mode === "privacy";
   const barUnit = mode === "pips" ? unitFor("pips") : inR ? unitFor("r") : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
-  const bars = week.days.map((d) => ({
-    day: d.short,
-    r: d.figures?.netR ?? 0,
-    trades: d.trades,
-    value: !d.figures ? 0 : mode === "pips" ? d.figures.grossPips : inR ? (d.figures.netR ?? 0) : mode === "percent" ? (d.figures.netPct ?? 0) : (d.figures.netMoney ?? 0),
-  }));
+  const bars = week.days.map((d) => {
+    const f = d.figures;
+    const value = !f ? null : mode === "pips" ? f.grossPips : inR ? f.netR : mode === "percent" ? f.netPct : f.netMoney;
+    return {
+      day: d.short,
+      r: f?.netR ?? 0,
+      trades: d.trades,
+      value: value ?? 0,
+      missing: f && value === null ? (inR ? "no trades with R" : "accounts in different currencies") : undefined,
+      result: f?.result ?? undefined,
+    };
+  });
   return (
     <article aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-5 p-5">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -208,7 +254,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
       </header>
       <ol className={cn("grid gap-2", week.days.length > 5 ? "grid-cols-3 sm:grid-cols-6 lg:grid-cols-7" : "grid-cols-5")} aria-label={`${week.label}, by day`}>
         {week.days.map((d) => {
-          const n = d.figures ? netOf(d.figures, mode) : null;
+          const n = d.figures ? netOf(d.figures, mode, true) : null;
           return (
             <li key={d.key} className={cn("flex min-h-20 flex-col items-end justify-between rounded-md p-2.5 text-right", d.figures?.result ? TILE[d.figures.result] : "ring-1 ring-inset ring-border")}>
               <span className="type-label text-muted-foreground">{d.label}</span>
@@ -224,12 +270,12 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
           );
         })}
       </ol>
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)]">
         <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[184px]" allTicks />
         <PeriodStatsGrid f={week.figures} />
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} />
+        <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} opened="day-time" bare />
       </div>
     </article>
   );
@@ -244,7 +290,7 @@ const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeve
  * to their day card. Paging between months comes with the date range (Phase 5).
  */
 export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; dayHref: string }) {
-  const mode = useViewMode((s) => s.mode);
+  const mode = useMode();
   if (!days.length) return null;
   const month = days[0]!.key.slice(0, 7);
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -294,7 +340,7 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
                         </TooltipTrigger>
                         <TooltipContent>
                           <span className="tabular-nums">
-                            {netOf(day.figures, mode).text} · {plural(day.figures.trades, "trade")}
+                            {netOf(day.figures, mode, true).text} · {plural(day.figures.trades, "trade")}
                           </span>
                         </TooltipContent>
                       </Tooltip>
@@ -308,26 +354,26 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
           ))}
         </tbody>
       </table>
+      <p className="type-micro text-muted-foreground">Earlier months: scroll the cards, or use Table.</p>
     </section>
   );
 }
 
 /** The one hero of the Day and Week views: net over the trades shown (all time, newest 500). */
 export function AllTimeHero({ f, capped }: { f: PeriodFigures; capped: boolean }) {
-  const mode = useViewMode((s) => s.mode);
+  const mode = useMode();
   const n = netOf(f, mode);
   return (
     <section aria-labelledby="period-net" className="card-surface flex flex-col gap-1 p-5">
       <h2 id="period-net" className="type-label text-muted-foreground">
-        {mode === "pips" ? "Gross pips" : "Net result"} · {capped ? "newest 500 trades" : "all time"}
+        {mode === "pips" ? "Gross pips" : "Net result"} · {capped ? "recent trades" : "all time"}
       </h2>
-      <p className={cn("type-kpi-hero tabular-nums", n.tone)}>
-        {n.text}
-        {n.why ? <span className="sr-only"> ({n.why})</span> : null}
-      </p>
+      <p className={cn("type-kpi-hero tabular-nums", n.tone)}>{n.text}</p>
+      {n.why ? <p className="type-label text-muted-foreground">No figure: {n.why}.</p> : null}
       <p className="type-label text-muted-foreground tabular-nums">
         {plural(f.trades, "trade")} · {f.wins} W · {f.breakevens} BE · {f.losses} L{f.withR < f.trades ? ` · ${f.withR} with R` : ""}
       </p>
+      {capped ? <p className="type-label text-muted-foreground">Your newest 500 trades, whole weeks only. Older trades are in the Table view.</p> : null}
     </section>
   );
 }
@@ -381,16 +427,19 @@ export function LivePeriodsView({
   dayHref: string;
 }) {
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="flex flex-col gap-4">
-        {view === "day"
-          ? days.map((d, i) => <LiveDayCard key={d.key} day={d} defaultOpen={i === 0} table={table} />)
-          : weeks.map((w, i) => <LiveWeekCard key={w.key} week={w} defaultOpen={i === 0} today={today} table={table} />)}
+    <Mixed.Provider value={total.currency === null}>
+      {/* The hero and calendar come first, so below the wide breakpoint they sit on top and keyboard users reach them first. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <aside className="grid gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
+          <AllTimeHero f={total} capped={capped} />
+          <LiveMiniCalendar days={days} dayHref={dayHref} />
+        </aside>
+        <div className="flex flex-col gap-4 xl:col-start-1 xl:row-start-1">
+          {view === "day"
+            ? days.map((d, i) => <LiveDayCard key={d.key} day={d} defaultOpen={i === 0} table={table} />)
+            : weeks.map((w, i) => <LiveWeekCard key={w.key} week={w} defaultOpen={i === 0} today={today} table={table} />)}
+        </div>
       </div>
-      <aside className="flex flex-col gap-4 xl:sticky xl:top-4">
-        <AllTimeHero f={total} capped={capped} />
-        <LiveMiniCalendar days={days} dayHref={dayHref} />
-      </aside>
-    </div>
+    </Mixed.Provider>
   );
 }

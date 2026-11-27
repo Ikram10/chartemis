@@ -163,3 +163,11 @@ export function useLots() {
   const mode = useViewMode((s) => s.mode);
   return (lots: number) => (mode === "privacy" ? MASK : roundTo(lots, 2).toFixed(2));
 }
+
+/** The mode figures follow: with accounts in different currencies the money view shows R, as the switch does (Q93). */
+export const shownMode = (mode: ViewMode, mixed: boolean): ViewMode => (mixed && mode === "currency" ? "r" : mode);
+
+/** The stored view mode, as the page shows it (`shownMode`). */
+export function useShownMode(mixed: boolean): ViewMode {
+  return shownMode(useViewMode((s) => s.mode), mixed);
+}

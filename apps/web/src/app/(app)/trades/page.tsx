@@ -15,11 +15,11 @@ export default function TradesPage() {
 }
 
 async function List() {
-  const { trades, accounts, timeZone } = await loadTrades("/trades");
+  const { trades, capped, accounts, timeZone } = await loadTrades("/trades");
   if (!trades.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
   return (
     <div className="flex flex-col gap-2">
-      {trades.length >= TRADES_PAGE ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
+      {capped ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
       <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={Object.fromEntries(accounts.map((a) => [a.id, a.currency]))} />
     </div>
   );

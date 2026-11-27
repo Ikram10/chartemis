@@ -72,7 +72,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - the lab trade components take a plain trade view and links, so the app shares them;
   - `set_trade_excursion(id, rev, mae, mfe)` (own trade, not archived, not missed, stale rev, positive or null);
   - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon").
-- **4B-iii-b-2, Day and Week (no migration):** `/trades/day` and `/trades/week` on real trades in your zone. The aside shows net over all time and the newest trade's month. The week's Discipline score (4C) and the journal icon (4D) stay hidden until real.
+- **4B-iii-b-2, Day and Week (no migration; built 27 Nov, handoff "Done on 27 Nov (4B-iii-b-2)"):** `/trades/day` and `/trades/week` on real trades in your zone. The aside shows net over all time and the newest trade's month. The week's Discipline score (4C) and the journal icon (4D) stay hidden until real.
 - **Questions at Checkpoint A:** Q128 (block Save on a typed MAE/MFE that breaks Q6, or save it with the flag) and Q129 (check against every fill, or the average exit).
 
 Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
