@@ -48,6 +48,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "12 Oct: stop equals entry (No stop, no R), MFE below the exit, note levels that differ from the trade.",
   },
   {
+    path: "/lab/trade/19-nov/excursion" as Route,
+    title: "Trade page, MAE / MFE entry",
+    description: "19 Nov: MAE and MFE typed by hand (no price data in Phase 4), checked against every fill; Save on.",
+  },
+  {
+    path: "/lab/trade/19-nov/excursion/flag" as Route,
+    title: "Trade page, MAE / MFE that breaks Q6",
+    description: "19 Nov: MFE above the exit and MAE below the entry on a short; each problem names its fill and Save stays off.",
+  },
+  {
     path: "/lab/trade/19-nov?pane=running-pnl" as Route,
     title: "Trade page, Running P&L",
     description: "19 Nov: running P&L from the fills only, until price data.",

@@ -3,9 +3,9 @@
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
-import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
@@ -16,6 +16,7 @@ import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
 import { appliesTo, FIXTURE_TAG_CATEGORIES } from "@/lab/fixture-tags";
 import { netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
+import { ExcursionField, type Excursion, type SaveExcursion } from "./excursion-field";
 import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
 /** design-direction §2.4 order; Execution Window and Session are derived, so not picked by hand. */
@@ -108,7 +109,36 @@ function TagCategories({ trade }: { trade: TradePageData }) {
  * Stats tab (design-direction §2.4): the net result is the screen's one hero, then the trade's
  * figures, the stop and target fields, risk and R, and the tag categories.
  */
-export function StatsTab({ trade }: { trade: TradePageData }) {
+export interface ExcursionOptions {
+  /** Saves to the trade; without it the lab keeps the value on the page. */
+  readonly save?: SaveExcursion;
+  /** Lab states: the form open with these typed values. */
+  readonly initialDraft?: { readonly mae: string; readonly mfe: string };
+}
+
+/** The MAE / MFE row: the stored values, and the form to add, edit or clear them. */
+function ExcursionRow({ trade, options }: { trade: TradePageData; options?: ExcursionOptions }) {
+  const [value, setValue] = useState<Excursion | null>(trade.excursion ? { mae: trade.excursion.mae, mfe: trade.excursion.mfe } : null);
+  const entries = trade.executions.filter((e) => e.gross === null).map((e) => e.price);
+  const exits = trade.executions.filter((e) => e.gross !== null).map((e) => e.price);
+  const save: SaveExcursion = async (next) => {
+    const res = options?.save ? await options.save(next) : ({ ok: true } as const);
+    if (res.ok) setValue(next);
+    return res;
+  };
+  return (
+    <ExcursionField
+      direction={trade.direction === "Long" ? "long" : "short"}
+      entries={entries}
+      exits={exits}
+      value={value}
+      onSave={save}
+      initialDraft={options?.initialDraft}
+    />
+  );
+}
+
+export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion?: ExcursionOptions }) {
   const mode = useViewMode((s) => s.mode);
   const money = useMoney();
   const lots = useLots();
@@ -188,15 +218,7 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
             </Link>
           </Row>
           <Row label="MAE / MFE">
-            {trade.excursion === null ? (
-              <span className="type-label text-muted-foreground">Needs price data</span>
-            ) : trade.excursion.issues.length ? (
-              <DataQualityFlag issues={trade.excursion.issues} />
-            ) : (
-              <Mono>
-                {formatPrice(trade.excursion.mae)} / {formatPrice(trade.excursion.mfe)}
-              </Mono>
-            )}
+            <ExcursionRow trade={trade} options={excursion} />
           </Row>
           <Row label="Running P&L">
             <RunningPnlSparkline points={running} />
