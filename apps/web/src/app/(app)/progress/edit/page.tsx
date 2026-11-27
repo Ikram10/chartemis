@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProgressRulesEditor } from "@/components/progress/progress-rules-editor";
+import { FiguresUnavailable } from "@/components/dashboard/app-dashboard";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
 import { saveProgressRule } from "@/lib/journal/actions";
 import { loadJournal } from "@/lib/journal/data";
@@ -21,5 +22,6 @@ export default function ProgressEditRoute() {
 async function Loaded() {
   const data = await loadJournal("/progress/edit");
   if (!data.settings) return <NeedsZone />;
+  if (!data.progress) return <FiguresUnavailable label="Progress rules" what="Your Progress rules" />;
   return <ProgressRulesEditor rules={data.progress.rules} backHref="/progress" save={saveProgressRule} />;
 }

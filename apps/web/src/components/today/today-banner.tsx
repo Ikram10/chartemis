@@ -8,22 +8,19 @@ const moonOf = (done: number): MoonPhase => (done >= 3 ? "full" : done === 2 ? "
 
 /**
  * The Dashboard's Today banner (4D-i, design-direction §2.2): where you are in Prepare → Grade →
- * Close, yesterday's day score, and the way into Today. Plain words; the moon is the one mythos cue.
+ * Close, and the way into Today (your past days' scores are on Progress). Plain words; the moon is the one mythos cue.
  */
 export function TodayBanner({
   prepared,
   graded,
   closed,
   ungraded,
-  yesterday,
   href,
 }: {
   prepared: boolean;
   graded: boolean;
   closed: boolean;
   ungraded: number;
-  /** Yesterday's (the last scored day before today) rules met of decided; null when nothing was decided. */
-  yesterday: { readonly met: number; readonly decided: number; readonly label: string } | null;
   href: string;
 }) {
   const steps = [
@@ -47,11 +44,6 @@ export function TodayBanner({
           </li>
         ))}
       </ol>
-      {yesterday ? (
-        <p className="type-label text-muted-foreground tabular-nums">
-          {yesterday.label}: {yesterday.met} of {yesterday.decided} rules met
-        </p>
-      ) : null}
       <Link href={href as Route} className="type-label ml-auto inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {done === 3 ? "View today" : prepared ? "Continue today" : "Start today"} <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
       </Link>

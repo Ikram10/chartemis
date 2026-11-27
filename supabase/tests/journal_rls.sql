@@ -41,7 +41,7 @@ begin
   end loop;
   if exists (
     select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
-    where ns.nspname = 'public' and pr.proname in ('journal_day_problem', 'daily_entries_first_saved_guard')
+    where ns.nspname = 'public' and pr.proname in ('journal_day_problem', 'daily_entries_first_saved_guard', 'journal_today')
       and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
   ) then
     raise exception 'FAILED: a 0022 helper can be run by users';
@@ -77,11 +77,26 @@ begin
   if (select plan_first_saved_at from public.daily_entries where user_id = a and day = today) is distinct from first_at then
     raise exception 'FAILED: clearing the plan cleared its first-saved time';
   end if;
-  -- A blank plan on a new day sets no first-saved time.
-  perform public.save_daily_entry(today - 1, entry || jsonb_build_object('plan', '   '), 0);
-  if (select plan_first_saved_at from public.daily_entries where user_id = a and day = today - 1) is not null then
-    raise exception 'FAILED: a blank plan counted as saved';
+  -- A plan written for a past day is kept as text but never counts (no first-saved time).
+  perform public.save_daily_entry(today - 1, entry, 0);
+  if (select plan_first_saved_at from public.daily_entries where user_id = a and day = today - 1) is not null
+    or (select plan from public.daily_entries where user_id = a and day = today - 1) is null then
+    raise exception 'FAILED: a past day''s plan got a first-saved time, or wasn''t kept';
   end if;
+  -- Blank plans (spaces, line breaks, no-break or zero-width spaces) set no time; a real plan then does.
+  perform set_config('role', 'postgres', true);
+  delete from public.daily_entries where user_id = a and day = today;
+  perform set_config('role', 'authenticated', true);
+  v := 0;
+  for tc in select unnest(array['   ', E'\n\t', U&'\00A0\200B', '']) blank loop
+    v := public.save_daily_entry(today, entry || jsonb_build_object('plan', tc.blank), v);
+    if (select plan_first_saved_at from public.daily_entries where user_id = a and day = today) is not null then
+      raise exception 'FAILED: a blank plan (%) counted as saved', to_jsonb(tc.blank);
+    end if;
+  end loop;
+  v := public.save_daily_entry(today, entry, v);
+  select plan_first_saved_at into first_at from public.daily_entries where user_id = a and day = today;
+  if first_at is null then raise exception 'FAILED: a real plan after blank ones set no time'; end if;
 
   -- Refusals.
   for tc in
@@ -89,6 +104,7 @@ begin
       ('mood 11', today, entry || jsonb_build_object('mood', 11), 'Mood, sleep and confidence are whole numbers from 1 to 10.'),
       ('sleep 0', today, entry || jsonb_build_object('sleep', 0), 'Mood, sleep and confidence are whole numbers from 1 to 10.'),
       ('confidence 7.5', today, entry || jsonb_build_object('confidence', 7.5), 'Mood, sleep and confidence are whole numbers from 1 to 10.'),
+      ('mood as text', today, entry || jsonb_build_object('mood', '7'), 'Mood, sleep and confidence are whole numbers from 1 to 10.'),
       ('long plan', today, entry || jsonb_build_object('plan', repeat('x', 20001)), 'A plan or note is at most 20,000 characters.'),
       ('tomorrow', today + 1, entry, 'That day hasn''t started yet.'),
       ('too old', today - 32, entry, 'Only the last 31 days can be changed.')
@@ -100,7 +116,7 @@ begin
     exception when check_violation then msg := sqlerrm; end;
     if msg is distinct from tc.message then raise exception 'FAILED: % (%)', tc.name, msg; end if;
   end loop;
-  for tc in select * from (values ('no key', entry - 'note'), ('array', '[]'::jsonb), ('plan number', entry || '{"plan": 3}')) c(name, doc) loop
+  for tc in select * from (values ('no key', entry - 'note'), ('extra key', entry || '{"x": 1}'), ('array', '[]'::jsonb), ('plan number', entry || '{"plan": 3}')) c(name, doc) loop
     ok := false;
     begin
       perform public.save_daily_entry(today, tc.doc, v);
@@ -125,11 +141,30 @@ begin
     or (select plan_first_saved_at from public.daily_entries where user_id = a and day = today) is distinct from first_at then
     raise exception 'FAILED: reopening did not reopen, or moved the first-saved time';
   end if;
-  -- Closing a day with no entry (a no-trade day) creates one.
+  -- Closing again changes nothing (same rev); a stale rev is refused.
+  v := public.set_day_closed(today, true, v);
+  if public.set_day_closed(today, true, v) <> v then raise exception 'FAILED: closing a closed day moved its rev'; end if;
+  ok := false;
+  begin
+    perform public.set_day_closed(today, false, v - 1);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale rev reopened the day'; end if;
+  v := public.set_day_closed(today, false, v);
+  -- Closing a day with no entry (a no-trade day) creates one; a past day can't be reopened.
   perform public.set_day_closed(today - 2, true, 0);
   if (select closed_at from public.daily_entries where user_id = a and day = today - 2) is null then
     raise exception 'FAILED: closing an empty day did nothing';
   end if;
+  msg := null;
+  begin
+    perform public.set_day_closed(today - 2, false, (select rev from public.daily_entries where user_id = a and day = today - 2));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Only today can be reopened: a past day keeps its results.' then raise exception 'FAILED: a past day reopened (%)', msg; end if;
+  ok := false;
+  begin
+    perform public.set_day_closed(null, true, 0);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a null day was not a bad payload'; end if;
 
   -- The first-saved time can't be moved even by the owner of the table (the trigger).
   perform set_config('role', 'postgres', true);
@@ -181,6 +216,19 @@ begin
     perform public.save_progress_rule('journal-by', true, '07:00', 1);
   exception when invalid_parameter_value then ok := true; end;
   if not ok then raise exception 'FAILED: user B reached user A''s rule'; end if;
+  -- With a zone saved, B's day is B's own row: A's same date is untouched.
+  perform set_config('role', 'postgres', true);
+  insert into public.trading_settings (user_id, time_zone) values (b, 'Europe/London');
+  perform set_config('role', 'authenticated', true);
+  perform public.save_daily_entry(today, entry || jsonb_build_object('plan', 'B''s plan'), 0);
+  perform public.set_day_closed(today, true, 1);
+  perform set_config('role', 'postgres', true);
+  if (select count(*) from public.daily_entries where day = today and user_id in (a, b)) <> 2
+    or (select plan from public.daily_entries where user_id = a and day = today) = 'B''s plan'
+    or (select closed_at from public.daily_entries where user_id = a and day = today) is not null then
+    raise exception 'FAILED: user B''s day touched user A''s';
+  end if;
+  perform set_config('role', 'authenticated', true);
   perform set_config('role', 'postgres', true);
   if (select count(*) from public.progress_rules where user_id = a) <> 5 or (select rev from public.progress_rules where user_id = a and key = 'journal-by') <> 2 then
     raise exception 'FAILED: user B changed A''s rules';

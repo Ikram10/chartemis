@@ -26,9 +26,7 @@ const fail = (error: { code?: string; message?: string } | null): JournalResult 
 };
 
 const refresh = () => {
-  revalidatePath("/today");
-  revalidatePath("/progress");
-  revalidatePath("/");
+  for (const path of ["/today", "/today/close", "/progress", "/progress/edit", "/"]) revalidatePath(path);
 };
 
 /** Save a day's plan, mood, sleep, confidence and note. The plan's first-saved time is kept by 0022 (Q72). */
@@ -67,7 +65,7 @@ const KEY: Readonly<Record<RuleId, string>> = {
 /** Turn one Progress rule on or off; Journal by also takes its time. */
 export async function saveProgressRule(id: unknown, enabled: unknown, limit: unknown, rev: unknown): Promise<JournalResult> {
   await requireUser("/progress/edit");
-  if (typeof id !== "string" || !(id in KEY) || typeof enabled !== "boolean" || !isRev(rev) || rev < 1) return { ok: false, message: UNREADABLE };
+  if (typeof id !== "string" || !Object.hasOwn(KEY, id) || typeof enabled !== "boolean" || !isRev(rev) || rev < 1) return { ok: false, message: UNREADABLE };
   const key = KEY[id as RuleId];
   if (key === "journal-by" ? typeof limit !== "string" || !TIME.test(limit) : limit !== null) return { ok: false, message: "Journal by needs a time as HH:MM." };
   const supabase = await createClient();

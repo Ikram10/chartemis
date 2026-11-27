@@ -7,7 +7,10 @@
 --   Results are never stored: core works each day out from the journal, the trades and their grades
 --   on read (Ikram, 27 Nov), so an import or a re-grade can't leave a stale result.
 -- - A day is a date in your time zone (trading_settings.time_zone): no saving a day in the future,
---   or more than 31 days back (a typo guard). A closed day is read only until it is reopened.
+--   or more than 31 days back (a typo guard). A closed day is read only until it is reopened, and
+--   only today can be reopened (a past day's results stay as decided, Q72).
+-- - The plan's first-saved time is stamped only on the day itself (your today): a plan written later
+--   for a past day is kept as text but never counts for Journal by (db-security, 27 Nov).
 --
 -- House style: tables are select-only; every write is a definer function that checks auth.uid(),
 -- takes the user's advisory lock and checks the row's rev (40001 when it changed elsewhere).
@@ -63,7 +66,7 @@ begin
   return new;
 end;
 $$;
-create trigger daily_entries_first_saved_guard before update of plan_first_saved_at on public.daily_entries
+create trigger daily_entries_first_saved_guard before update on public.daily_entries
   for each row execute function public.daily_entries_first_saved_guard();
 
 -- The caller's day check: settings saved (for the zone), and the day not in the future nor over 31 days back.
@@ -81,6 +84,9 @@ begin
   if tz is null then
     return 'Set your time zone first (Settings → Sessions & windows).';
   end if;
+  if not exists (select 1 from pg_catalog.pg_timezone_names where name = tz) then
+    return 'Set your time zone again (Settings → Sessions & windows).';
+  end if;
   today := (pg_catalog.now() at time zone tz)::date;
   if p_day is null or p_day > today then
     return 'That day hasn''t started yet.';
@@ -92,7 +98,17 @@ begin
 end;
 $$;
 
--- Save a day's journal: {plan, mood, sleep, confidence, note}, every key present (null clears).
+-- Today in the caller's zone (journal_day_problem has checked the zone first).
+create function public.journal_today(p_me uuid)
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (pg_catalog.now() at time zone s.time_zone)::date from public.trading_settings s where s.user_id = p_me;
+$$;
+
+-- Save a day's journal: {plan, mood, sleep, confidence, note}, exactly these keys (null clears).
 -- The plan's first-saved time is set on its first non-blank save (Q72). A closed day is refused.
 -- p_rev is 0 for a day not saved yet. Returns the new rev.
 create function public.save_daily_entry(p_day date, p jsonb, p_rev integer)
@@ -114,8 +130,9 @@ begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_rev is null or p_rev < 0 or pg_catalog.jsonb_typeof(p) is distinct from 'object'
+  if p_day is null or p_rev is null or p_rev < 0 or pg_catalog.jsonb_typeof(p) is distinct from 'object'
      or not (p ?& array['plan', 'mood', 'sleep', 'confidence', 'note'])
+     or exists (select 1 from pg_catalog.jsonb_object_keys(p) k where k not in ('plan', 'mood', 'sleep', 'confidence', 'note'))
      or coalesce(pg_catalog.jsonb_typeof(p -> 'plan'), '') not in ('null', 'string')
      or coalesce(pg_catalog.jsonb_typeof(p -> 'note'), '') not in ('null', 'string') then
     raise exception 'Bad payload' using errcode = '22023';
@@ -143,7 +160,9 @@ begin
   if cur.closed_at is not null then
     raise exception 'This day is closed. Reopen it to change it.' using errcode = '23514';
   end if;
-  has_plan := pg_catalog.btrim(coalesce(v_plan, '')) <> '';
+  -- A plan counts once it has a visible character (spaces, line breaks, no-break and zero-width
+  -- spaces don't), and only on the day itself: a past day's plan never counts for Journal by.
+  has_plan := coalesce(v_plan, '') ~ '[^[:space:]\u00a0\u200b\u200c\u200d\u2060\ufeff]' and p_day = public.journal_today(me);
   insert into public.daily_entries as d (user_id, day, plan, plan_first_saved_at, plan_saved_at, mood, sleep, confidence, note)
   values (me, p_day, v_plan, case when has_plan then pg_catalog.now() end, case when has_plan then pg_catalog.now() end,
           (p ->> 'mood')::smallint, (p ->> 'sleep')::smallint, (p ->> 'confidence')::smallint, v_note)
@@ -175,7 +194,7 @@ begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_rev is null or p_rev < 0 or p_closed is null then
+  if p_day is null or p_rev is null or p_rev < 0 or p_closed is null then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
   problem := public.journal_day_problem(me, p_day);
@@ -186,6 +205,13 @@ begin
   select * into cur from public.daily_entries where user_id = me and day = p_day for update;
   if coalesce(cur.rev, 0) <> p_rev then
     raise exception 'Changed elsewhere' using errcode = '40001';
+  end if;
+  if not p_closed and p_day <> public.journal_today(me) then
+    raise exception 'Only today can be reopened: a past day keeps its results.' using errcode = '23514';
+  end if;
+  -- Already as asked: nothing changes (no new rev, so another tab doesn't conflict).
+  if (cur.closed_at is not null) = p_closed and (p_closed or cur.user_id is not null) then
+    return p_rev;
   end if;
   insert into public.daily_entries as d (user_id, day, closed_at)
   values (me, p_day, case when p_closed then pg_catalog.now() end)
@@ -255,7 +281,8 @@ $$;
 
 revoke execute on function
   public.daily_entries_first_saved_guard(),
-  public.journal_day_problem(uuid, date)
+  public.journal_day_problem(uuid, date),
+  public.journal_today(uuid)
 from public, anon, authenticated;
 revoke execute on function
   public.save_daily_entry(date, jsonb, integer),

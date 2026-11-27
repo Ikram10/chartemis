@@ -7,7 +7,7 @@ import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnava
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
-import { loadJournal } from "@/lib/journal/data";
+import { loadDayStatus } from "@/lib/journal/data";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -103,25 +103,23 @@ async function Setup() {
  * The Today card leads the page before the first trade (3R-iv); once trades are in, the KPI row
  * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
  */
-/** The Today banner (4D-i): where you are in Prepare → Grade → Close, and yesterday's day score. Optional: a failed read shows nothing. */
+/** The Today banner (4D-i): where you are in Prepare → Grade → Close. A light read; a failed one shows nothing. */
 async function TodayStatus() {
-  let journal: Awaited<ReturnType<typeof loadJournal>>;
+  let day: Awaited<ReturnType<typeof loadDayStatus>>;
   try {
-    journal = await loadJournal("/");
+    day = await loadDayStatus("/");
   } catch (e) {
     unstable_rethrow(e);
     return null;
   }
-  if (!journal.settings) return null;
-  const closed = journal.entry.closedAt !== null;
-  const past = journal.progress.days.filter((d) => !d.isToday && d.score.decided > 0).at(-1);
+  if (!day.settings) return null;
+  const closed = day.entry.closedAt !== null;
   return (
     <TodayBanner
-      prepared={journal.entry.planFirstSavedAt !== null}
-      graded={journal.summary.ungraded === 0 && (journal.summary.trades > 0 || closed)}
+      prepared={day.entry.planFirstSavedAt !== null}
+      graded={day.summary.ungraded === 0 && (day.summary.trades > 0 || closed)}
       closed={closed}
-      ungraded={journal.summary.ungraded}
-      yesterday={past ? { met: past.score.met, decided: past.score.decided, label: past.label } : null}
+      ungraded={day.summary.ungraded}
       href="/today"
     />
   );

@@ -31,7 +31,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       day={data.today}
       entry={data.entry}
       summary={data.summary}
-      journal={data.progress.today.checks.find((c) => c.rule === "journal-by") ?? null}
+      journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
       timeZone={data.settings.timeZone}
       template={{ name: DAY_PLAN_TEMPLATE.name, body: DAY_PLAN_TEMPLATE.body }}
       todayCard={
