@@ -105,6 +105,9 @@ async function Setup() {
  */
 /** The Today banner (4D-i): where you are in Prepare → Grade → Close. A light read; a failed one shows nothing. */
 async function TodayStatus() {
+  // design-direction §2.2: the slim banner once trades exist (before then Getting started and the Today card lead).
+  const { trades } = await accountTrades();
+  if (![...trades.values()].some((t) => t.trades.length > 0)) return null;
   let day: Awaited<ReturnType<typeof loadDayStatus>>;
   try {
     day = await loadDayStatus("/");
@@ -121,6 +124,7 @@ async function TodayStatus() {
       closed={closed}
       ungraded={day.summary.ungraded}
       href="/today"
+      gradeHref="/grade"
     />
   );
 }

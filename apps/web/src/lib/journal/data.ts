@@ -36,6 +36,8 @@ export interface TodaySummary {
   /** Net R over today's trades with an R; null with none. */
   readonly netR: number | null;
   readonly withR: number;
+  /** Today's trades, oldest first: for Close's "Your trades". */
+  readonly rows: readonly { readonly id: string; readonly symbol: string; readonly direction: "long" | "short"; readonly openedAt: string; readonly r: number | null; readonly graded: boolean; readonly toGrade: boolean }[];
 }
 
 export type JournalData =
@@ -76,17 +78,18 @@ const toEntry = (row: { day: string; plan: string | null; plan_first_saved_at: s
  * filters as `/grade` and the Dashboard count, so every "to grade" agrees.
  */
 async function todaySummary(supabase: Client, accountIds: readonly string[], dayStart: string, now: Date): Promise<TodaySummary> {
-  if (!accountIds.length) return { trades: 0, ungraded: 0, netR: null, withR: 0 };
+  if (!accountIds.length) return { trades: 0, ungraded: 0, netR: null, withR: 0, rows: [] };
   const rows = must(
     await readAll((f, t) =>
       supabase
         .from("trades")
-        .select("id, closed_at, net, lots, r, r_status")
+        .select("id, symbol, direction, opened_at, closed_at, net, lots, r, r_status")
         .in("account_id", [...accountIds])
         .is("archived_at", null)
         .eq("trade_type", "live")
         .gte("opened_at", dayStart)
         .lte("opened_at", now.toISOString())
+        .order("opened_at")
         .order("id")
         .range(f, t),
     ),
@@ -99,7 +102,21 @@ async function todaySummary(supabase: Client, accountIds: readonly string[], day
     for (const x of r.data) graded.add(x.trade_id);
   }
   const withR = rows.filter((t) => t.r !== null);
-  return { trades: rows.length, ungraded: offered.filter((id) => !graded.has(id)).length, netR: withR.length ? withR.reduce((a, t) => a + t.r!, 0) : null, withR: withR.length };
+  return {
+    trades: rows.length,
+    ungraded: offered.filter((id) => !graded.has(id)).length,
+    netR: withR.length ? withR.reduce((a, t) => a + t.r!, 0) : null,
+    withR: withR.length,
+    rows: rows.map((t) => ({
+      id: t.id,
+      symbol: t.symbol,
+      direction: t.direction === "short" ? ("short" as const) : ("long" as const),
+      openedAt: t.opened_at,
+      r: t.r,
+      graded: graded.has(t.id),
+      toGrade: offered.includes(t.id) && !graded.has(t.id),
+    })),
+  };
 }
 
 export type DayStatus = { readonly settings: null } | { readonly settings: TradingSettings; readonly today: string; readonly entry: JournalDay; readonly summary: TodaySummary };

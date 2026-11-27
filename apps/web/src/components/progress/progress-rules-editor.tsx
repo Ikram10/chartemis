@@ -3,6 +3,7 @@
 import { ChevronLeft } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -22,8 +23,12 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
   const [rows, setRows] = useState(rules);
   const [status, setStatus] = useState<string>(save ? "Changes save as you make them." : "The lab keeps changes on this page only.");
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const router = useRouter();
 
   const change = async (id: RuleId, next: { enabled?: boolean; limit?: string }) => {
+    // One change at a time; the control keeps its focus (no disabled state while saving).
+    if (busy) return;
     const before = rows;
     const row = rows.find((r) => r.id === id)!;
     const updated: ProgressRuleRow = { ...row, ...(next.enabled === undefined ? {} : { enabled: next.enabled }), ...(next.limit === undefined ? {} : { limit: next.limit }) };
@@ -34,11 +39,14 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
     const res = await save(id, updated.enabled, id === "journal-by" ? (updated.limit ?? null) : null, row.rev ?? 1);
     setBusy(false);
     if (res.ok) {
-      setRows((now) => now.map((r) => (r.id === id ? { ...r, rev: res.rev } : r)));
-      setStatus(`${row.title} saved.`);
+      setRows((now) => now.map((r) => (r.id === id ? { ...r, rev: res.rev, ...(id === "journal-by" && updated.limit ? { title: `Journal by ${updated.limit}` } : {}) } : r)));
+      setStatus(`${id === "journal-by" && updated.limit ? `Journal by ${updated.limit}` : row.title} saved.`);
+      setRefused(false);
+      router.refresh();
     } else {
       setRows(before);
       setStatus(res.message);
+      setRefused(true);
     }
   };
 
@@ -52,7 +60,7 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
         <h2 id="progress-edit" className="type-card-title">
           Edit rules
         </h2>
-        <p role="status" aria-live="polite" className="type-label text-muted-foreground">
+        <p role="status" aria-live="polite" className={refused ? "type-label text-ochre" : "type-label text-muted-foreground"}>
           {status}
         </p>
       </div>
@@ -78,14 +86,18 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
                   <label className="flex items-center gap-2">
                     <span>Plan saved by</span>
                     <Input
+                      // Remounts on each saved or reverted value, so a refused time never stays on screen.
+                      key={`${r.rev ?? 0}-${r.limit}`}
                       type="time"
                       className="h-8 w-28"
                       defaultValue={r.limit ?? "07:00"}
-                      disabled={busy}
                       aria-label="Journal by: the time"
                       onBlur={(e) => {
                         const v = e.currentTarget.value;
                         if (/^\d{2}:\d{2}$/.test(v) && v !== r.limit) void change(r.id, { limit: v });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
                       }}
                     />
                     <span className="text-muted-foreground">, or late but before the first entry</span>
@@ -95,7 +107,13 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
                 )}
               </TableCell>
               <TableCell className="text-right">
-                <Switch checked={r.enabled} disabled={busy} onCheckedChange={(on) => void change(r.id, { enabled: on })} aria-label={`${r.title} on`} />
+                {/* Max loss per day needs your daily stop (Settings → Risk) to be scored. */}
+                <Switch
+                  checked={r.enabled}
+                  disabled={r.id === "max-loss-day" && r.condition.startsWith("Off")}
+                  onCheckedChange={(on) => void change(r.id, { enabled: on })}
+                  aria-label={`${r.title} on`}
+                />
               </TableCell>
             </TableRow>
           ))}

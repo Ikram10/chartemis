@@ -16,12 +16,14 @@ export function TodayBanner({
   closed,
   ungraded,
   href,
+  gradeHref,
 }: {
   prepared: boolean;
   graded: boolean;
   closed: boolean;
   ungraded: number;
   href: string;
+  gradeHref: string;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -29,6 +31,7 @@ export function TodayBanner({
     { label: "Close", done: closed },
   ];
   const done = steps.filter((s) => s.done).length;
+  const current = steps.findIndex((s) => !s.done);
   return (
     <section aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
@@ -36,11 +39,17 @@ export function TodayBanner({
         <p className="type-body font-medium">Today</p>
       </div>
       <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">
-        {steps.map((s) => (
-          <li key={s.label} className={cn("type-label flex items-center gap-1.5", s.done ? "text-foreground" : "text-muted-foreground")}>
-            {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
-            {s.label}
-            <span className="sr-only">{s.done ? ", done" : ", to do"}</span>
+        {steps.map((s, i) => (
+          <li key={s.label} aria-current={i === current ? "step" : undefined} className={cn("type-label flex items-center gap-1.5", s.done || i === current ? "text-foreground" : "text-muted-foreground")}>
+            {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : i === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
+            {i === 1 && ungraded > 0 ? (
+              <Link href={gradeHref as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring">
+                {s.label}
+              </Link>
+            ) : (
+              s.label
+            )}
+            <span className="sr-only">{s.done ? ", done" : i === current ? ", now" : ", to do"}</span>
           </li>
         ))}
       </ol>

@@ -7,7 +7,7 @@ import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
 import { loadJournal } from "@/lib/journal/data";
 import { DAY_PLAN_TEMPLATE } from "@/lib/models/templates";
 
-const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progress: "/progress" };
+const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progress: "/progress", trade: "/trades/" };
 
 /** Today (4D-i): Prepare and Close on your own day; Grade is the queue. The frame draws at once. */
 export function TodayRoute({ tab }: { tab: TodayTab }) {

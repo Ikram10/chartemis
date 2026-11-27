@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { BowGlyph, MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatR } from "@/lib/format";
 import type { JournalResult } from "@/lib/journal/actions";
@@ -26,7 +26,13 @@ export interface TodayLinks {
   readonly close: string;
   readonly grade: string;
   readonly progress: string;
+  /** A trade's page is this prefix plus its id (a string: it crosses from the server page). */
+  readonly trade: string;
 }
+
+/** A solid focus outline (3:1 on both themes), as the shared controls use. */
+const FOCUS = "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+const SCALE: Readonly<Record<string, string>> = { Mood: "1 low · 10 high", Sleep: "1 poor · 10 rested", Confidence: "1 low · 10 high" };
 
 /** The moon fills a third per moment (design-direction §6): new, a third, two thirds, full. */
 const moonOf = (done: number): MoonPhase => (done >= 3 ? "full" : done === 2 ? "gibbous" : done === 1 ? "crescent" : "new");
@@ -87,6 +93,7 @@ export function LiveToday({
   const current = stages.find((s) => !s.done)?.id ?? null;
 
   const save = async () => {
+    if (busy) return;
     setBusy(true);
     setStatus("Saving…");
     const res = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null });
@@ -102,6 +109,7 @@ export function LiveToday({
     }
   };
   const close = async (to: boolean) => {
+    if (busy) return;
     setBusy(true);
     setStatus(to ? "Closing the day…" : "Reopening…");
     let current = rev;
@@ -181,7 +189,7 @@ export function LiveToday({
           {stages.map((s) => (
             <li key={s.id} aria-current={s.id === current ? "step" : undefined} className="type-label flex items-center gap-1.5 text-muted-foreground">
               {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
-              <Link href={s.href as Route} className={cn("underline-offset-4 hover:text-foreground hover:underline", (s.done || s.id === current) && "text-foreground")}>
+              <Link href={s.href as Route} className={cn(FOCUS, "underline-offset-4 hover:text-foreground hover:underline", (s.done || s.id === current) && "text-foreground", s.id === current && "underline")}>
                 {s.label}
               </Link>
               {s.id === "grade" && summary.ungraded > 0 ? <span className="tabular-nums">· {summary.ungraded} to grade</span> : null}
@@ -193,8 +201,17 @@ export function LiveToday({
       </div>
 
       {tab === "prepare" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px]">
           <section aria-labelledby="today-plan" className="card-surface flex flex-col gap-3 p-5">
+            {closed ? (
+              <p role="note" className="type-label text-muted-foreground">
+                Day closed at {clockIn(entry.closedAt!, timeZone)}.{" "}
+                <Link href={links.close as Route} className={cn(FOCUS, "underline underline-offset-4")}>
+                  Reopen it on Close
+                </Link>{" "}
+                to change the plan.
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 id="today-plan" className="type-card-title">
                 Plan
@@ -218,13 +235,14 @@ export function LiveToday({
               aria-label="Today's plan"
               value={plan}
               onChange={(e) => setPlan(e.currentTarget.value)}
-              disabled={closed || busy}
+              disabled={closed}
+              aria-busy={busy}
               maxLength={20_000}
-              className="min-h-[360px] font-mono text-[13px] leading-relaxed"
+              className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
               placeholder="Your bias, the levels you'll watch and the trigger you'll wait for."
             />
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={save} disabled={closed || busy}>
+              <Button onClick={save} disabled={closed} aria-disabled={busy || undefined}>
                 Save plan
               </Button>
               {statusLine}
@@ -234,7 +252,7 @@ export function LiveToday({
           {todayCard}
         </div>
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,880px)]">
           <section aria-labelledby="today-result" className="card-surface flex flex-col gap-2 p-5">
             <h2 id="today-result" className="type-label text-muted-foreground">
               Today&apos;s result
@@ -246,19 +264,41 @@ export function LiveToday({
               {summary.trades === 0 ? "No trades today" : `${summary.trades} ${summary.trades === 1 ? "trade" : "trades"}${summary.withR < summary.trades ? ` · ${summary.withR} with R` : ""}`}
             </p>
             {summary.ungraded > 0 ? (
-              <Link href={links.grade as Route} className="type-label text-ochre underline underline-offset-4">
-                {summary.ungraded} still to grade
+              // The next step while trades wait: the screen's primary action (closing still works).
+              <Link href={links.grade as Route} className={cn(buttonVariants(), "mt-2 self-start")}>
+                Grade {summary.ungraded} {summary.ungraded === 1 ? "trade" : "trades"}
               </Link>
             ) : null}
-            <Link href={links.progress as Route} className="type-label mt-2 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            <Link href={links.progress as Route} className={cn(FOCUS, "type-label mt-2 self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline")}>
               Today&apos;s rules on Progress
             </Link>
           </section>
+          <div className="flex flex-col gap-6">
+          {summary.rows.length ? (
+            <section aria-labelledby="today-trades" className="card-surface flex flex-col gap-2 p-5">
+              <h2 id="today-trades" className="type-card-title">
+                Your trades
+              </h2>
+              <ul className="flex flex-col">
+                {summary.rows.map((t) => (
+                  <li key={t.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
+                    <Link href={`${links.trade}${t.id}` as Route} className={cn(FOCUS, "type-body underline-offset-4 hover:underline")}>
+                      {clockIn(t.openedAt, timeZone)} · {t.symbol.length === 6 ? `${t.symbol.slice(0, 3)}/${t.symbol.slice(3)}` : t.symbol} · {t.direction === "long" ? "Long" : "Short"}
+                    </Link>
+                    <span className="flex items-center gap-3">
+                      <span className={cn("tabular-nums", t.r === null ? "text-muted-foreground" : t.r > 0 ? "text-laurel" : t.r < 0 ? "text-terracotta" : "")}>{t.r === null ? "No R" : formatR(t.r)}</span>
+                      <span className="type-label text-muted-foreground">{t.graded ? "Graded" : t.toGrade ? "To grade" : "Open"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <section aria-labelledby="today-close" className="card-surface flex flex-col gap-4 p-5">
             <h2 id="today-close" className="type-card-title">
               Close the day
             </h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="flex flex-wrap gap-6">
               {(
                 [
                   ["Mood", mood, setMood],
@@ -270,9 +310,9 @@ export function LiveToday({
                   <span className="type-label text-muted-foreground">{label} (1–10)</span>
                   <select
                     value={value ?? ""}
-                    disabled={closed || busy}
+                    disabled={closed}
                     onChange={(e) => set(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
-                    className="h-9 rounded-md border border-(--control-border) bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-9 w-32 rounded-md border border-(--control-border) bg-surface px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
                   >
                     <option value="">Not set</option>
                     {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -281,6 +321,7 @@ export function LiveToday({
                       </option>
                     ))}
                   </select>
+                  <span className="type-micro text-muted-foreground">{SCALE[label]}</span>
                 </label>
               ))}
             </div>
@@ -289,7 +330,7 @@ export function LiveToday({
               <Textarea
                 value={note}
                 onChange={(e) => setNote(e.currentTarget.value)}
-                disabled={closed || busy}
+                disabled={closed}
                 maxLength={20_000}
                 className="min-h-[200px]"
                 placeholder="What went to plan, what didn't, and the one thing to change tomorrow."
@@ -299,17 +340,17 @@ export function LiveToday({
               {closed ? (
                 <>
                   <p className="type-label text-muted-foreground">Closed at {clockIn(entry.closedAt!, timeZone)}</p>
-                  <Button variant="outline" onClick={() => close(false)} disabled={busy}>
+                  <Button variant="outline" onClick={() => close(false)} aria-disabled={busy || undefined}>
                     <RotateCcw aria-hidden strokeWidth={1.5} /> Reopen
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button variant="outline" onClick={save} disabled={busy}>
+                  <Button variant="outline" onClick={save} aria-disabled={busy || undefined}>
                     Save
                   </Button>
-                  {/* Gold only once nothing is left to grade; closing still works, Grade then stays open. */}
-                  <Button variant={summary.ungraded > 0 ? "secondary" : "default"} onClick={() => close(true)} disabled={busy}>
+                  {/* Gold only once nothing is left to grade (Grade leads before then); closing still works. */}
+                  <Button variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || undefined}>
                     <Flag aria-hidden strokeWidth={1.5} /> Close day
                   </Button>
                 </>
@@ -318,6 +359,7 @@ export function LiveToday({
             </div>
             {!closed ? <p className="type-label text-muted-foreground">Close day saves what you typed; a closed day is read only until you reopen it.</p> : null}
           </section>
+          </div>
         </div>
       )}
     </div>
