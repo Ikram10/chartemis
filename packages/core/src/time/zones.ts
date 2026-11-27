@@ -104,3 +104,54 @@ export function ukDateKey(instant: Date): string {
   const w = wallTime(instant, TZ_UK);
   return `${w.year}-${pad2(w.month)}-${pad2(w.day)}`;
 }
+
+/** "YYYY-MM-DD" of `instant` in `timeZone`: the trading day key in the user's zone. */
+export function dateKeyIn(instant: Date, timeZone: string): string {
+  const w = wallTime(instant, timeZone);
+  return `${w.year}-${pad2(w.month)}-${pad2(w.day)}`;
+}
+
+/** "YYYY-MM-DDTHH:MM:SS" of `instant` in `timeZone` (zone offsets are whole minutes, so the seconds carry over). */
+export function toWallTime(instant: Date, timeZone: string): string {
+  const w = wallTime(instant, timeZone);
+  return `${w.year}-${pad2(w.month)}-${pad2(w.day)}T${pad2(w.hour)}:${pad2(w.minute)}:${pad2(instant.getUTCSeconds())}`;
+}
+
+/** "HH:MM" of `instant` in `timeZone`. */
+export function clockIn(instant: Date, timeZone: string): string {
+  const w = wallTime(instant, timeZone);
+  return `${pad2(w.hour)}:${pad2(w.minute)}`;
+}
+
+export type ParsedWallTime =
+  /** `ambiguous`: a DST fall-back repeated this time; `at` is its later occurrence. */
+  | { readonly ok: true; readonly at: Date; readonly ambiguous: boolean }
+  /** The clock never read this time in the zone: a DST jump skipped it, so the time is bad data. */
+  | { readonly ok: false; readonly reason: "skipped" | "malformed" };
+
+const WALL = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?$/;
+
+/**
+ * Read a wall time "YYYY-MM-DDTHH:MM[:SS[.fff]]" (a space in place of the T is accepted) in `timeZone`.
+ * A time inside a skipped DST hour is refused, never moved to the jump (Phase 4 spec, 23 Nov note:
+ * two closes in that hour would otherwise map to one instant and de-dupe to one). A repeated hour
+ * takes its later occurrence, as `zonedWallTimeToUtc` does, and is marked `ambiguous`.
+ */
+export function parseWallTime(text: string, timeZone: string): ParsedWallTime {
+  const m = WALL.exec(text.trim());
+  if (!m) return { ok: false, reason: "malformed" };
+  const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4], m[5], m[6] ?? "0"].map(Number) as [number, number, number, number, number, number];
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return { ok: false, reason: "malformed" };
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCMonth() !== month - 1) return { ok: false, reason: "malformed" };
+  const at = zonedWallTimeToUtc(year, month, day, hour, minute, timeZone);
+  const back = wallTime(at, timeZone);
+  if (back.year !== year || back.month !== month || back.day !== day || back.hour !== hour || back.minute !== minute) return { ok: false, reason: "skipped" };
+  const ms = m[7] ? Math.round(Number(`0.${m[7]}`) * 1000) : 0;
+  // The same wall minute an hour (or the zone's DST step) earlier means the clock read it twice.
+  const earlier = [30, 60, 120].some((step) => {
+    const w = wallTime(new Date(at.getTime() - step * 60_000), timeZone);
+    return w.year === year && w.month === month && w.day === day && w.hour === hour && w.minute === minute;
+  });
+  return { ok: true, at: new Date(at.getTime() + second * 1000 + ms), ambiguous: earlier };
+}

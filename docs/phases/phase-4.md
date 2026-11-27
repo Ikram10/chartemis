@@ -36,10 +36,11 @@ Phase 4 makes the journal real:
 ---
 
 ### 4A — Core extraction (`phase-4a-core`; no UI, no DB)
+**Split (Ikram, 26 Nov 2026):** 4A-i moves the logic below into core (`phase-4a-core`); 4A-ii retires the old config (`phase-4a-ii-retire`, stacked). Q6 and Q115 decided the same day (handoff "Decided on 26 Nov (4A plan)").
 Move the pure logic the lab proved into `packages/core`, driven by settings and never by templates or UK constants:
 - **`trade/entry.ts`** (from `lab/trade-entry.ts`):
   - fill weighting, gross and net, planned R and required fields;
-  - per-exit pip value (USD/CAD at each exit's rate), using the user's `Instrument` and the account's `breakeven_r`;
+  - per-exit pip value (USD/CAD at each exit's rate), using the user's `Instrument` and the account's `breakeven_r`. The pip value must be in the account's currency (Q115); otherwise there is no R, a flag is shown, and Save asks for the pip value;
   - window and session through `deriveWindow` / `deriveSession`, in `settings.timeZone`;
   - missed trades as planned-only.
 - **`import/ctrader.ts`** (from `lab/import-data.ts`):
@@ -51,14 +52,15 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - **flagging a time that falls in a skipped DST hour as bad data** (23 Nov note).
 - **`stats/`** (from `lab/reports-data.ts` and `trades-data.ts`):
   - `periodStats`, `expectancyR`, profit factor, average win/loss, `maxDrawdown` / `realisedPath` / `dailyDrawdowns`, `longestStreak` / `longestDayStreak`, `recoveryFactor`, `dayResult`;
-  - **R is nullable in every aggregate**: a No stop trade is left out, never 0R (non-negotiable 2; 23 Nov note).
+  - **R is nullable in every aggregate**: a No stop trade, or one priced in another currency (Q115), is left out of R figures, never 0R (non-negotiable 2; 23 Nov note).
 - **Progress:** `journalBy` takes the limit and the zone (no "07:00"/UK defaults).
 - **Retire** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts` and `config/rules.ts`'s `ModelId`/`Pair` once nothing reads them. The lab rebuilds the fixture screens on `models/*` and the London/NY templates.
 - **Tests:** the fixture month through the new core reproduces `fixtures.md` (net +10.57R, 5W/3BE/4L, PF 3.54, Discipline 91, drawdown −1.15R); the import sample's preview (1 new / 11 skipped; first import 12 new / 6 needing an initial stop); boundary cases. rules-auditor after.
-- **Questions due here:** **Q6** (widen the excursion check) and **Q115** (pip values per account currency).
+- **Questions closed here (26 Nov, Ikram):** Q6 (excursion check widened) and Q115 (a pip value names its currency; another account currency gives no R and a flag; Add trade asks for the pip value before Save).
 
 ### 4B — Trades in (`phase-4b-trades`; migration **0018**)
 - **Tables:**
+  - `instruments.pip_value_currency` (Q115; default USD, shown on Settings → Instruments);
   - `trades`: account, instrument, model (optional), discretionary, direction, `trade_type` live/missed/sample, planned stop/target, risk, gross, commission, swap, net, **`r` nullable**, result, session, window, MAE/MFE (hand-entered), `source`, `import_id`, `dedupe_key` unique per account, `rev`;
   - `trade_legs`: side, time, price, lots, commission, swap;
   - `imports`: file name, counts, created_at, undone_at.

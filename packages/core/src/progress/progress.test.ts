@@ -4,7 +4,7 @@ import { followRate, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, r
 
 describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("journal by 07:00: 07:00 meets, 07:12 misses, no time is not recorded", () => {
-    const j = (planFirstSavedAt: string | null, firstEntryAt: string | null, dayClosed: boolean, now?: string) => journalBy({ planFirstSavedAt, firstEntryAt, dayClosed, now });
+    const j = (planFirstSavedAt: string | null, firstEntryAt: string | null, dayClosed: boolean, now?: string) => journalBy({ planFirstSavedAt, firstEntryAt, dayClosed, now, limit: "07:00" });
     // Q72 (Ikram, 22 Nov 2026), lenient.
     expect(j("07:00", "08:00", true)).toEqual({ outcome: "met", late: false, due: null });
     expect(j("07:12", "08:42", false, "10:48")).toEqual({ outcome: "met", late: true, due: null });
@@ -19,7 +19,7 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(() => j(null, null, false)).toThrow(RangeError);
     expect(j("09:30", null, true)).toMatchObject({ outcome: "met", late: true });
     expect(j(null, null, true).outcome).toBe("not-applicable");
-    expect(journalBy({ planFirstSavedAt: null, firstEntryAt: null, dayClosed: true, recorded: false }).outcome).toBe("not-recorded");
+    expect(journalBy({ planFirstSavedAt: null, firstEntryAt: null, dayClosed: true, recorded: false, limit: "07:00" }).outcome).toBe("not-recorded");
     // Today with no plan and no entry yet: open, due by 07:00, then due before the first entry (never missed for lateness alone).
     expect(j(null, null, false, "06:45")).toEqual({ outcome: "open", late: false, due: "before-limit" });
     expect(j(null, null, false, "07:00").due).toBe("before-limit");

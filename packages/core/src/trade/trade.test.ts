@@ -208,13 +208,35 @@ describe("deriveWindow / deriveSession (design-direction §4, audit_rubric §4)"
   });
 });
 
-describe("checkExcursion (design-direction §3)", () => {
-  it("flags TradeZella's 12 Oct MFE of 1.1195 on a long that exited at 1.12086", () => {
+describe("checkExcursion (design-direction §3, widened by Q6)", () => {
+  it("flags TradeZella's 12 Oct MFE of 1.1195 on a long that entered at 1.12016 and exited at 1.12086", () => {
     expect(checkExcursion({ direction: "long", entry: 1.12016, exit: 1.12086, mae: 1.1189, mfe: 1.1195 })).toEqual({
       ok: false,
       flag: "data-quality",
-      issues: ["mfe-worse-than-exit"],
+      issues: ["mfe-worse-than-exit", "mfe-worse-than-entry"],
     });
+  });
+
+  it("Q6: flags a losing long whose MFE is below its entry, and whose MAE is above its exit", () => {
+    // The doc rule alone passed this: MFE 1.0995 ≥ exit 1.0990, MAE 1.0990 ≤ entry 1.1000.
+    expect(checkExcursion({ direction: "long", entry: 1.1, exit: 1.099, mae: 1.099, mfe: 1.0995 })).toMatchObject({
+      ok: false,
+      issues: ["mfe-worse-than-entry"],
+    });
+    expect(checkExcursion({ direction: "long", entry: 1.1, exit: 1.099, mae: 1.0992, mfe: 1.1 })).toMatchObject({
+      ok: false,
+      issues: ["mae-better-than-exit"],
+    });
+    // A losing short: MFE must be at or below entry, MAE at or above exit.
+    expect(checkExcursion({ direction: "short", entry: 1.1, exit: 1.101, mae: 1.1008, mfe: 1.1003 })).toMatchObject({
+      ok: false,
+      issues: ["mfe-worse-than-entry", "mae-better-than-exit"],
+    });
+  });
+
+  it("Q6: passes a losing trade whose excursion covers both entry and exit, boundaries included", () => {
+    expect(checkExcursion({ direction: "long", entry: 1.1, exit: 1.099, mae: 1.099, mfe: 1.1 })).toEqual({ ok: true });
+    expect(checkExcursion({ direction: "short", entry: 1.1, exit: 1.101, mae: 1.1012, mfe: 1.0996 })).toEqual({ ok: true });
   });
 
   it("passes a consistent long and a consistent short", () => {

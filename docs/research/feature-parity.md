@@ -125,6 +125,14 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
   - A group is not an account, so its drawdown is the deepest fall of the group's own cumulative net R, peak to trough, with no balance or %.
   - The "Trade P&L" filter is a result picker (win / breakeven / loss on net R, ±0.1R).
 
+Added by Ikram, 26 Nov 2026 (Phase 4A, core `stats/`):
+- **A trade with no R** (No stop, or a pip value in another currency than the account's, Q115):
+  - it counts in the trade count and in every money figure ($ net and gross, commission, swap, volume, $ drawdown);
+  - it is left out of every R figure and every result-based figure: W/BE/L, win rate (÷ trades with a result), profit factor, average win and loss, expectancy, streaks, the R depth of a drawdown and the day's result;
+  - a day whose trades all lack R has no result, and day streaks skip it;
+  - a figure that leaves trades out says how many it used ("of N with R").
+- **Excursion check (Q6):** price traded at both entry and exit, so for a long MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit) (reversed for shorts). Anything else is a data-quality flag. This widens design-direction §3, which checked only MFE against exit and MAE against entry.
+
 Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.
 
 ### Health score (Zella Score formula, linear interpolation inside bands)

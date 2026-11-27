@@ -39,6 +39,8 @@ export interface ProgressRuleRow {
   /** The condition, as shown. */
   readonly condition: string;
   readonly enabled: boolean;
+  /** The limit, "HH:MM" UK, for a time rule (progress_rules.limit). */
+  readonly limit?: string;
   /** Where the limit comes from. */
   readonly src: string;
 }
@@ -50,7 +52,7 @@ export const STAGES: readonly { id: ProgressStage; label: string }[] = [
 ];
 
 export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
-  { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", condition: "Plan saved by 07:00, or late but before the first entry", enabled: true, src: "master-plan §4 seed" },
+  { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", limit: "07:00", condition: "Plan saved by 07:00, or late but before the first entry", enabled: true, src: "master-plan §4 seed" },
   { id: "playbook-match", userId: LAB_USER_ID, stage: "trade", title: "Playbook match", format: "percent", condition: "100% of trades have a model", enabled: true, src: "master-plan §4 seed" },
   { id: "stop-loss-match", userId: LAB_USER_ID, stage: "trade", title: "Stop-loss match", format: "percent", condition: "100% of trades have a stop", enabled: true, src: "master-plan §4 seed; design-direction §3" },
   { id: "max-loss-trade", userId: LAB_USER_ID, stage: "trade", title: "Max loss per trade", format: "risk", condition: "Risk ≤ 1% and loss ≤ planned risk + costs", enabled: true, src: "master-plan §4 seed; Ikram, 21 Nov 2026" },
@@ -65,6 +67,9 @@ export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
     src: "risk_management.md §3 (the London/NY FX template)",
   },
 ];
+
+/** The Journal by rule's limit, from its row. */
+const JOURNAL_LIMIT = PROGRESS_RULES.find((r) => r.id === "journal-by")!.limit!;
 
 /** A `progress_checks` row: one rule on one day. */
 export interface ProgressCheckRow {
@@ -134,7 +139,7 @@ function dayChecks(dom: number): ProgressCheckRow[] {
   }));
   return [
     (() => {
-      const j = journalBy({ planFirstSavedAt: planTime, firstEntryAt: firstEntry, dayClosed: !isToday, now: isToday ? LAB_NOW_UK : undefined, recorded: isToday });
+      const j = journalBy({ planFirstSavedAt: planTime, firstEntryAt: firstEntry, dayClosed: !isToday, now: isToday ? LAB_NOW_UK : undefined, recorded: isToday, limit: JOURNAL_LIMIT });
       return { ...check("journal-by", j.outcome, planTime ? `${planTime}${j.late ? " · late" : ""}` : null), late: j.late, due: j.due };
     })(),
     check("playbook-match", playbookMatch(trades.map((t) => ({ model: t.model }))), trades.length ? `${trades.length} of ${trades.length}` : null),

@@ -30,15 +30,20 @@ const minutesOf = (time: string) => {
 };
 
 export interface JournalInput {
-  /** The plan's FIRST-saved time, UK "HH:MM:SS" (or "HH:MM"; never the last edit); null = no plan saved. */
+  /**
+   * The plan's FIRST-saved time (never the last edit), "HH:MM:SS" or "HH:MM"; null = no plan saved.
+   * Every time here is a wall time in the user's own zone (core `clockIn` / `toWallTime`), never UK
+   * by default (Phase 4A).
+   */
   readonly planFirstSavedAt: string | null;
-  /** The day's first entry (earliest trade open), UK "HH:MM:SS" (or "HH:MM"); null = no trade. */
+  /** The day's first entry (earliest trade open), same zone; null = no trade. */
   readonly firstEntryAt: string | null;
   /** The day has ended (Finish my day, or a past day). */
   readonly dayClosed: boolean;
-  /** Now, UK "HH:MM", required while the day is open. */
+  /** Now, "HH:MM" in the same zone, required while the day is open. */
   readonly now?: string;
-  readonly limit?: string;
+  /** The rule's limit, "HH:MM" in the same zone (the user's rule; Ikram's template is 07:00). */
+  readonly limit: string;
   /** False for a past day whose plan times were never recorded. */
   readonly recorded?: boolean;
 }
@@ -61,7 +66,7 @@ export interface JournalCheck {
  * Late counts as a pass for the follow rate and perfect days.
  */
 export function journalBy(input: JournalInput): JournalCheck {
-  const { planFirstSavedAt: plan, firstEntryAt: entry, dayClosed, now, limit = "07:00", recorded = true } = input;
+  const { planFirstSavedAt: plan, firstEntryAt: entry, dayClosed, now, limit, recorded = true } = input;
   if (!recorded) return { outcome: "not-recorded", late: false, due: null };
   if (!dayClosed && now === undefined) throw new RangeError("journalBy needs `now` while the day is open");
   if (plan !== null) {

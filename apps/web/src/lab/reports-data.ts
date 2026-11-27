@@ -1,9 +1,21 @@
-import { TAXONOMY } from "@chartemis/core";
+import {
+  dailyDrawdowns as coreDailyDrawdowns,
+  dayResult as coreDayResult,
+  expectancyR,
+  longestDayStreak as coreLongestDayStreak,
+  longestStreak as coreLongestStreak,
+  maxDrawdown as coreMaxDrawdown,
+  realisedPath as coreRealisedPath,
+  recoveryFactor as coreRecoveryFactor,
+  reportStats as coreReportStats,
+  TAXONOMY,
+  type DailyDrawdown as CoreDailyDrawdown,
+} from "@chartemis/core";
 import { resultOf, type TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
 import { amountOf, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
-import { disciplineScore, periodStats, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
+import { disciplineScore, labAmount, periodStats, statTradeOf, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
 
 /**
@@ -27,7 +39,8 @@ export interface ReportStats extends PeriodStats {
   readonly avgWin: Amount;
   /** Negative. */
   readonly avgLoss: Amount;
-  readonly avgTrade: Amount;
+  /** Null when no trade has an R: shown as "—", never 0R (non-negotiable 2). */
+  readonly avgTrade: Amount | null;
   /** Ikram, 23 Nov 2026 (Q74): sum(net R) ÷ closed trades with an R, breakevens and all costs included. */
   readonly expectancyR: number | null;
   /** Closed trades in the expectancy: a No stop trade has no R, so it is left out, never counted as 0R. */
@@ -51,86 +64,60 @@ export interface ReportStats extends PeriodStats {
   readonly avgRealizedR: number | null;
 }
 
-/**
- * Longest run of `want` results in order. A breakeven neither extends nor breaks the run
- * (Ikram, 19 Nov 2026, feature-parity "Streaks").
- */
-export function longestStreak(results: readonly TradeResult[], want: "win" | "loss"): number {
-  let best = 0;
-  let run = 0;
-  for (const r of results) {
-    if (r === "breakeven") continue;
-    run = r === want ? run + 1 : 0;
-    best = Math.max(best, run);
-  }
-  return best;
-}
+/** Longest run of `want` results in order (core `longestStreak`: a breakeven neither extends nor breaks it). */
+export const longestStreak = (results: readonly TradeResult[], want: "win" | "loss"): number => coreLongestStreak(results, want);
 
-const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-
-/** The sample mean of net R over closed trades (Q74). `null` is a trade with no R (No stop), which is left out. */
-export function netRMean(netRs: readonly (number | null)[]): { readonly value: number | null; readonly trades: number } {
-  const known = netRs.filter((r): r is number => r !== null);
-  return { value: mean(known), trades: known.length };
-}
+/** The sample mean of net R over closed trades (Q74; core `expectancyR`). `null` is a trade with no R, which is left out. */
+export const netRMean = (netRs: readonly (number | null)[]) => expectancyR(netRs);
 
 export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats {
   const trades = rows.map((r) => r.fixture);
+  // The Trade page's R decides whether a trade has one (12 Oct shows its stop as imported, so none).
+  const stats = trades.map((t, i) => ({ ...statTradeOf(t), r: rows[i]!.page.rResult.kind === "ok" ? t.r : null, plannedR: rows[i]!.page.plannedR }));
+  const s = coreReportStats(stats);
   const base = periodStats(trades);
-  const wins = trades.filter(isWin);
-  const losses = trades.filter(isLoss);
-  const avgWin = avgAmount(wins.map(amountOf));
-  const avgLoss = avgAmount(losses.map(amountOf));
-  const realized = netRMean(rows.map((r) => (r.page.rResult.kind === "ok" ? r.fixture.r : null)));
-  const longs = trades.filter((t) => t.direction === "Long");
-  const shorts = trades.filter((t) => t.direction === "Short");
-  const byR = [...trades].sort((a, b) => b.r - a.r);
   return {
     ...base,
-    avgWin,
-    avgLoss,
-    avgTrade: avgAmount(trades.map(amountOf)),
-    expectancyR: realized.value,
-    expectancyTrades: realized.trades,
-    avgWinLossRatio: losses.length && wins.length ? avgWin.r / Math.abs(avgLoss.r) : null,
-    largestWin: wins.length ? byR[0]! : null,
-    largestLoss: losses.length ? byR.at(-1)! : null,
-    maxConsecutiveWins: longestStreak(trades.map((t) => resultOf(t.r)), "win"),
-    maxConsecutiveLosses: longestStreak(trades.map((t) => resultOf(t.r)), "loss"),
-    longWinRatePct: longs.length ? (longs.filter(isWin).length / longs.length) * 100 : null,
-    shortWinRatePct: shorts.length ? (shorts.filter(isWin).length / shorts.length) * 100 : null,
-    longs: longs.length,
-    shorts: shorts.length,
-    avgHold: {
-      all: mean(trades.map((t) => t.durationMin)) ?? 0,
-      winners: mean(wins.map((t) => t.durationMin)),
-      losers: mean(losses.map((t) => t.durationMin)),
-      breakevens: mean(trades.filter((t) => resultOf(t.r) === "breakeven").map((t) => t.durationMin)),
-    },
-    longestHoldMin: Math.max(0, ...trades.map((t) => t.durationMin)),
+    // Results on the same nullable-R base as the averages and streaks (rules-auditor, 26 Nov 2026).
+    wins: s.wins,
+    breakevens: s.breakevens,
+    losses: s.losses,
+    winRatePct: s.winRatePct ?? 0,
+    profitFactor: s.profitFactor,
+    avgWin: s.avgWin ? labAmount(s.avgWin) : ZERO,
+    avgLoss: s.avgLoss ? labAmount(s.avgLoss) : ZERO,
+    avgTrade: s.avgTrade && s.avgTrade.r !== null ? labAmount({ ...s.avgTrade, r: s.avgTrade.r }) : null,
+    expectancyR: s.expectancyR,
+    expectancyTrades: s.expectancyTrades,
+    avgWinLossRatio: s.avgWinLossRatio,
+    largestWin: s.largestWin === null ? null : trades[s.largestWin]!,
+    largestLoss: s.largestLoss === null ? null : trades[s.largestLoss]!,
+    maxConsecutiveWins: s.maxConsecutiveWins,
+    maxConsecutiveLosses: s.maxConsecutiveLosses,
+    longWinRatePct: s.longWinRatePct,
+    shortWinRatePct: s.shortWinRatePct,
+    longs: s.longs,
+    shorts: s.shorts,
+    avgHold: { all: s.avgHold.all ?? 0, winners: s.avgHold.winners, losers: s.avgHold.losers, breakevens: s.avgHold.breakevens },
+    longestHoldMin: s.longestHoldMin,
     // No stop, no planned R (design-direction §3): such trades are left out, never counted as 0.
-    avgPlannedR: mean(rows.flatMap((r) => (r.page.plannedR === null ? [] : [r.page.plannedR]))),
-    plannedRTrades: rows.filter((r) => r.page.plannedR !== null).length,
-    avgRealizedR: realized.value,
+    avgPlannedR: s.avgPlannedR,
+    plannedRTrades: s.plannedRTrades,
+    avgRealizedR: s.expectancyR,
   };
 }
 
 /* ------------------------------------------------------------------- Day stats ------------------------------------------------------------------- */
 
 /** A day's result from its trades' net R: breakeven when the sum is within ±0.1R, boundary included (Ikram, 19 Nov 2026). */
-export const dayResult = (netRs: readonly number[]): TradeResult => resultOf(netRs.reduce((a, b) => a + b, 0));
+export const dayResult = (netRs: readonly number[]): TradeResult => coreDayResult(netRs) ?? "breakeven";
 
 /**
  * Longest run of winning or losing days over calendar days, oldest first. Each entry is that
  * day's trades' net R; an empty entry is a day with no trades, which is skipped (neither breaks
  * nor extends). A breakeven day (summed net within ±0.1R) is skipped too (Ikram, 19 Nov 2026).
  */
-export function longestDayStreak(days: readonly (readonly number[])[], want: "win" | "loss"): number {
-  return longestStreak(
-    days.filter((d) => d.length > 0).map(dayResult),
-    want,
-  );
-}
+export const longestDayStreak = (days: readonly (readonly number[])[], want: "win" | "loss"): number => coreLongestDayStreak(days, want);
 
 /** The fixture month's calendar days from the first trade to today, each with its trades' net R. */
 export function calendarDayRs(): number[][] {
@@ -216,44 +203,34 @@ export interface Drawdown {
   readonly average: { readonly amount: Amount; readonly pct: number } | null;
 }
 
+/** Every fixture trade has an R, so a null here is a bug, never a 0R. */
+function withR(r: number | null): number {
+  if (r === null) throw new Error("A lab figure has no R: every fixture trade should have one");
+  return r;
+}
+
+/** Core `maxDrawdown` over the fixture trades, each point labelled with its day. */
 export function maxDrawdown(rows: readonly TradeRow[] = TRADE_ROWS): Drawdown {
-  let cum: Amount = ZERO;
-  let peak = { cum: ZERO as Amount, balance: STARTING_BALANCE, day: "Start" };
-  let open: { from: string; trough: string; depth: Amount; pct: number } | null = null;
-  const episodes: DrawdownEpisode[] = [];
-  for (const { fixture } of rows) {
-    cum = sumAmounts([cum, amountOf(fixture)]);
-    const balance = STARTING_BALANCE + cum.usd;
-    if (balance > peak.balance) {
-      if (open) episodes.push({ ...open, to: fixture.day });
-      open = null;
-      peak = { cum, balance, day: fixture.day };
-      continue;
-    }
-    const depth = { r: cum.r - peak.cum.r, usd: cum.usd - peak.cum.usd, pips: cum.pips - peak.cum.pips };
-    const pct = ((balance - peak.balance) / peak.balance) * 100;
-    if (pct < 0 && (!open || pct < open.pct)) open = { from: peak.day, trough: fixture.day, depth, pct };
-  }
-  if (open) episodes.push({ ...open, to: null });
-  // The deepest episode by % of peak equity; its R and $ depth are reported with it.
-  const deepest = [...episodes].sort((a, b) => a.pct - b.pct)[0];
+  const d = coreMaxDrawdown(
+    rows.map(({ fixture }) => ({ label: fixture.day, amount: { r: fixture.r, money: fixture.net, pips: fixture.pips } })),
+    STARTING_BALANCE,
+  );
+  const depth = (x: { r: number | null; money: number; pips: number }): Amount => labAmount({ ...x, r: withR(x.r) });
   return {
-    max: deepest?.depth ?? ZERO,
-    maxPct: deepest?.pct ?? 0,
-    from: deepest?.from ?? "Start",
-    trough: deepest?.trough ?? "Start",
-    episodes,
-    average: episodes.length
-      ? { amount: avgAmount(episodes.map((e) => e.depth)), pct: episodes.reduce((a, e) => a + e.pct, 0) / episodes.length }
-      : null,
+    ...d,
+    max: depth(d.max),
+    episodes: d.episodes.map((e) => ({ ...e, depth: depth(e.depth) })),
+    average: d.average ? { amount: depth(d.average.amount), pct: d.average.pct } : null,
   };
 }
 
 /** Recovery factor = net profit $ ÷ max realised drawdown $ (Ikram, 19 Nov 2026, for the Health score); null with no drawdown. */
 export function recoveryFactor(rows: readonly TradeRow[] = TRADE_ROWS): number | null {
   const dd = maxDrawdown(rows);
-  if (dd.max.usd === 0) return null;
-  return rows.reduce((a, r) => a + r.fixture.net, 0) / Math.abs(dd.max.usd);
+  return coreRecoveryFactor(
+    rows.reduce((a, r) => a + r.fixture.net, 0),
+    { max: { r: dd.max.r, money: dd.max.usd, pips: dd.max.pips } },
+  );
 }
 
 export interface DailyDrawdown {
@@ -266,40 +243,29 @@ export interface DailyDrawdown {
   readonly pct: number;
 }
 
-/** Daily drawdown per trading day, from the fill points (realised only), oldest first. */
+const realisedTradeOf = ({ fixture, page }: TradeRow) => ({
+  commission: fixture.commission,
+  lots: fixture.lots,
+  fills: page.executions.map((e) => ({ lots: e.lots, gross: e.gross })),
+});
+
 /**
- * The day's cumulative realised net P&L at each fill (Ikram, 19 Nov 2026): half the round-turn
- * commission is realised at the entry fill and half with each exit's share of the lots, as cTrader
- * charges it; P&L is realised only at exit fills, and a partial exit realises only its closed lots.
- * The last point equals the day's net.
+ * The day's cumulative realised net P&L at each fill (core `realisedPath`; Ikram, 19 Nov 2026): half
+ * the round-turn commission at the entry fill and half with each exit's share of the lots. The last
+ * point equals the day's net.
  */
-export function realisedPath(rows: readonly TradeRow[]): number[] {
-  let cum = 0;
-  const points: number[] = [];
-  for (const { fixture, page } of rows) {
-    const half = fixture.commission / 2;
-    for (const e of page.executions) {
-      if (e.gross === null) cum -= half;
-      else cum += e.gross - half * (e.lots / fixture.lots);
-      points.push(cum);
-    }
-  }
-  return points;
-}
+export const realisedPath = (rows: readonly TradeRow[]): number[] => coreRealisedPath(rows.map(realisedTradeOf));
 
 export function dailyDrawdowns(): { readonly days: readonly DailyDrawdown[]; readonly max: DailyDrawdown; readonly averagePct: number; readonly dailyStopPct: number } {
-  const days = [...tradingDays()].reverse().map((d) => {
-    const first = d.rows[0]!.fixture;
-    const startBalance = first.balanceAfter - first.net;
-    const worstUsd = Math.min(0, ...realisedPath(d.rows));
-    return { day: d.day, startBalance, worstUsd, pct: (worstUsd / startBalance) * 100 };
-  });
-  return {
-    days,
-    max: [...days].sort((a, b) => a.pct - b.pct)[0]!,
-    averagePct: days.reduce((a, d) => a + d.pct, 0) / days.length,
-    dailyStopPct: LAB_SETTINGS.risk.dailyStopPct!,
-  };
+  const d = coreDailyDrawdowns(
+    [...tradingDays()].reverse().map((day) => {
+      const first = day.rows[0]!.fixture;
+      return { day: day.day, startBalance: first.balanceAfter - first.net, trades: day.rows.map(realisedTradeOf) };
+    }),
+    LAB_SETTINGS.risk.dailyStopPct,
+  );
+  const lab = (x: CoreDailyDrawdown): DailyDrawdown => ({ day: x.day, startBalance: x.startBalance, worstUsd: x.worst, pct: x.pct });
+  return { days: d.days.map(lab), max: lab(d.max!), averagePct: d.averagePct!, dailyStopPct: d.dailyStopPct! };
 }
 
 /* ----------------------------------------------------------------- Performance ----------------------------------------------------------------- */

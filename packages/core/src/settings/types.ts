@@ -93,11 +93,19 @@ export interface TradingSettings extends ClockSettings {
   readonly news: NewsSettings;
 }
 
+/**
+ * A pip value names its currency (Ikram, 26 Nov 2026, Q115). Absent means "USD", the template's
+ * currency, until migration 0018 stores it. There is no conversion: a trade on an account in another
+ * currency has no R (see `pipValueFor`).
+ */
 export type PipValueRule =
-  /** A fixed amount per pip per standard lot, in the account's currency. */
-  | { readonly kind: "fixed"; readonly amount: number }
+  /** A fixed amount per pip per standard lot. */
+  | { readonly kind: "fixed"; readonly amount: number; readonly currency?: string }
   /** This amount divided by the pair's rate (for a USD account on a USD-based pair). */
-  | { readonly kind: "quoteDivided"; readonly amount: number };
+  | { readonly kind: "quoteDivided"; readonly amount: number; readonly currency?: string };
+
+/** The currency a pip value is in (Q115). */
+export const PIP_VALUE_DEFAULT_CURRENCY = "USD";
 
 export interface Instrument {
   readonly id: string;

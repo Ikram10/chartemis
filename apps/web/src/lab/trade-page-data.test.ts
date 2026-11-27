@@ -70,7 +70,7 @@ describe("Trade page data, 12 Oct data-integrity trade", () => {
   });
 
   it("flags MFE below the exit as a data-quality issue", () => {
-    expect(t.excursion?.issues).toEqual(["mfe-worse-than-exit"]);
+    expect(t.excursion?.issues).toEqual(["mfe-worse-than-exit", "mfe-worse-than-entry"]);
   });
 
   it("keeps fixtures.md's money: gross $1,120, commission $80, net $1,040, 7.0 pips", () => {

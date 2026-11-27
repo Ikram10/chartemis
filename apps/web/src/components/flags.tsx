@@ -80,6 +80,8 @@ export function NoStopFlag({ reason = "no-stop", className }: { reason?: StopRej
 const EXCURSION_REASONS: Record<ExcursionIssue, string> = {
   "mfe-worse-than-exit": "The best price recorded (MFE) is worse than the exit price.",
   "mae-better-than-entry": "The worst price recorded (MAE) is better than the entry price.",
+  "mfe-worse-than-entry": "The best price recorded (MFE) is worse than the entry price.",
+  "mae-better-than-exit": "The worst price recorded (MAE) is better than the exit price.",
 };
 
 /** Shown in place of a number that failed a sanity check (design-direction §3). */

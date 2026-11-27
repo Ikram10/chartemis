@@ -137,7 +137,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const lots = useLots();
   const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
   const total: Amount = gross ? s.gross : s.net;
-  const avgTrade: Amount = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
+  const avgTrade: Amount | null = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
   const costs = FIXTURE_TRADES.reduce((a, t) => a + t.commission, 0);
   const netLabel = useNetLabel();
   const net = gross ? "(net)" : undefined;
@@ -178,7 +178,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
             {duration(s.avgHold.breakevens)}
           </Row>
           <Row label={gross ? "Average trade, gross" : "Average trade"}>
-            <AmountText amount={avgTrade} />
+            {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
           </Row>
           <Row label="Profit factor" note="(R, breakevens left out)">
             <PlainText>{ratio(s.profitFactor)}</PlainText>
