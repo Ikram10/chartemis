@@ -1119,12 +1119,13 @@
   - Hidden until real: the week's Discipline score (4C), journal and notes (4D/4E), month paging (Phase 5).
 - **Lab:** `/lab/app-shell/trades/day` and `/week` on the fixture month.
 - **Reviews:** rules (Q93 and colour defects fixed), server-code (cap fixed, Trades error page), ui and ux findings fixed. Left as minor: the last Trades view isn't remembered; the trade table in R mode still shows Net $ beside Net R.
+- **PR #48. 4B-iii-b-2 approved by Ikram (27 Nov)** after his staging test on the PR #48 preview. **4B is built and approved.**
 
 ## Next actions, in order
-1. **4B-iii-b-2:** Ikram's staging test on its PR preview (Day and Week after an import, an overnight trade, privacy).
-2. **Merge #43–#47 and 4B-iii-b-2** in order (each retargeted to `main` first), then **0018, 0019 and 0020 on prod**, each on Ikram's go-ahead. 0020 must be on prod before #47's code goes live.
+1. **Merge #43 → #48** in order, each retargeted to `main` first, CI green on each (Ikram's go-ahead).
+2. **0018, 0019 and 0020 on prod**, right after their PRs merge (Ikram's go-ahead; 0020 before #47's code is live).
 3. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
-4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.
+4. 4C (grading live, 0021) → 4D (0022) → 4E (0023), each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
 
