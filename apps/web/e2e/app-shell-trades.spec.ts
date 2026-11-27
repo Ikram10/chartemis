@@ -52,3 +52,12 @@ test("real Week view: each week's net as fixtures.md, Mon–Fri tiles, view tabs
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("+10.57R");
   await expect(weeks.nth(0)).not.toContainText("$220.35");
 });
+
+test("4C-ii: week cards carry the Discipline score from stored grades; the table rates each trade", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/lab/app-shell/trades/week");
+  await expect(page.getByRole("img", { name: "Discipline score, 16 – 20 Nov 2026: 93 out of 100" })).toBeVisible();
+  await expect(page.getByText("of 3 graded trades")).toBeVisible();
+  await page.goto("/lab/app-shell/trades/day");
+  await expect(page.getByText("Not graded").first()).toBeAttached();
+});
