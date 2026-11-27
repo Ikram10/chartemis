@@ -1092,13 +1092,19 @@
 - **Checkpoint A approved by Ikram (27 Nov)** on the PR #47 preview, with Q128–Q130 as built: a typed MAE/MFE that breaks Q6 blocks Save; Q6 is checked on every fill; running P&L starts at minus the full commission while the drawdown path keeps half at entry.
 
 - **0020 and the real trade page (27 Nov, on `phase-4b-iii-b`):**
-  - migration **0020** (not applied anywhere yet): `set_trade_excursion` stores both or neither, checks Q6 on every leg in SQL, refuses a stale rev, an archived trade or account and a missed trade. `undo_import` is replaced so Undo also refuses when a trade it created has MAE/MFE typed in (its only change). `trades_rls.sql` covers all of it, plus a long, a merge keeping MAE/MFE and Undo after typing on a merged trade; it passes on PGlite;
+  - migration **0020** (on staging since 27 Nov, see below): `set_trade_excursion` stores both or neither, checks Q6 on every leg in SQL, refuses a stale rev, an archived trade or account and a missed trade. `undo_import` is replaced so Undo also refuses when a trade it created has MAE/MFE typed in (its only change). `trades_rls.sql` covers all of it, plus a long, a merge keeping MAE/MFE and Undo after typing on a merged trade; it passes on PGlite;
   - `/trades/[id]`: Stats (the hero in every view mode, neutral without R, Q78; the reason under it), Executions with each close's gross, Running P&L from fills (or the reason it can't be drawn), hand MAE/MFE, previous/next by open time ("Older" / "Newer"), the view-mode switch, and error and not-found pages. Below the wide breakpoint Executions is a tab; on wide screens it sits under the chart. Stop and target are plain rows. Strategy, Notes, Attachments and the chart wait for 4C / 4E / prices;
   - the Trades table's pair links to the page; its No stop reason now comes from one helper shared with the page;
   - lab: `/lab/app-shell/trade/19-nov` and `/12-oct` show the real page on fixtures;
   - reviews: db-security (no blocker), server-code (no high), ui and ux findings fixed. Left as minor: the shell and header redraw on prev/next (no `[id]` layout yet); no Net ROI row (needs the balance before each trade); no lab capture of the live trade table; the whole row isn't clickable (the pair is the link);
   - accepted, as on the Dashboard and the trade table: privacy masks money in the browser. Before outside users, mask it on the server (Q112 list).
 - **Questions for Ikram:** Q131, Q132.
+- **0020 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0020 was pending;
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` regenerated with no diff from the hand-written entry;
+  - the security advisor lists 21 user functions (the 20 before, plus `set_trade_excursion`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
+  - db-security-auditor re-check on staging: no blocker, major or minor; the deployed `set_trade_excursion` and `undo_import` match the file, both definer with `search_path=''` and signed-in execute only; `trades`, `trade_legs` and `imports` stay select-only.
 
 ## Next actions, in order
 1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
