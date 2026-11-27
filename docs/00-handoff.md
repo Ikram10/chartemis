@@ -1106,10 +1106,12 @@
   - the security advisor lists 21 user functions (the 20 before, plus `set_trade_excursion`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
   - db-security-auditor re-check on staging: no blocker, major or minor; the deployed `set_trade_excursion` and `undo_import` match the file, both definer with `search_path=''` and signed-in execute only; `trades`, `trade_legs` and `imports` stay select-only.
 
+- **4B-iii-b-1 approved by Ikram (27 Nov)** after his staging test on the PR #47 preview. Q131 and Q132 stay as built until he answers (typed MAE/MFE ends Undo for that import, with the warning; no stop edit on the trade page yet).
+
 ## Next actions, in order
-1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
-2. **Merge #43, #44, #45, #46 and 4B-iii-b** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
-3. Answer **Q124–Q127** (applied choices hold until then).
+1. **4B-iii-b-2** on top of #47 (branch `phase-4b-iii-b-2`, no migration): Day and Week on `/trades` from real trades.
+2. **Merge #43–#47 and 4B-iii-b-2** in order (each retargeted to `main` first), then **0018, 0019 and 0020 on prod**, each on Ikram's go-ahead. 0020 must be on prod before #47's code goes live.
+3. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
 4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
