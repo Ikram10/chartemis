@@ -1168,6 +1168,81 @@ export type Database = {
           },
         ]
       }
+      daily_entries: {
+        Row: {
+          closed_at: string | null
+          confidence: number | null
+          created_at: string
+          day: string
+          mood: number | null
+          note: string | null
+          plan: string | null
+          plan_first_saved_at: string | null
+          plan_saved_at: string | null
+          rev: number
+          sleep: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          confidence?: number | null
+          created_at?: string
+          day: string
+          mood?: number | null
+          note?: string | null
+          plan?: string | null
+          plan_first_saved_at?: string | null
+          plan_saved_at?: string | null
+          rev?: number
+          sleep?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          closed_at?: string | null
+          confidence?: number | null
+          created_at?: string
+          day?: string
+          mood?: number | null
+          note?: string | null
+          plan?: string | null
+          plan_first_saved_at?: string | null
+          plan_saved_at?: string | null
+          rev?: number
+          sleep?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      progress_rules: {
+        Row: {
+          enabled: boolean
+          key: string
+          limit_time: string | null
+          rev: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          enabled?: boolean
+          key: string
+          limit_time?: string | null
+          rev?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          limit_time?: string | null
+          rev?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1291,6 +1366,19 @@ export type Database = {
         Returns: number
       }
       set_risk_cap_tag: { Args: { p_tag: string }; Returns: undefined }
+      ensure_progress_rules: { Args: never; Returns: undefined }
+      save_daily_entry: {
+        Args: { p: Json; p_day: string; p_rev: number }
+        Returns: number
+      }
+      save_progress_rule: {
+        Args: { p_enabled: boolean; p_key: string; p_limit_time: string | null; p_rev: number }
+        Returns: number
+      }
+      set_day_closed: {
+        Args: { p_closed: boolean; p_day: string; p_rev: number }
+        Returns: number
+      }
       set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number

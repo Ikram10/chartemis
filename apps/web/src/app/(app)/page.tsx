@@ -1,5 +1,4 @@
-import { unstable_rethrow } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
@@ -7,7 +6,6 @@ import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnava
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayCard } from "@/components/dashboard/today-card";
-import { challengeView } from "@/lib/accounts/challenge";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
 import { dismissGettingStarted } from "@/lib/onboarding/actions";
@@ -16,7 +14,7 @@ import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { countToGrade } from "@/lib/grading/count";
 import { kpiFigures } from "@/lib/trades/kpis";
-import { loadAccountTrades } from "@/lib/trades/ledger";
+import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -76,42 +74,9 @@ async function Notice() {
 }
 
 /** The selected accounts' ledgers and closed live trades (Q81, Q86). None before settings are saved: no trade can exist yet. */
-const accountTrades = cache(async () => {
-  const [{ selection }, saved] = await Promise.all([data(), loadTradingSettings("/")]);
-  const now = new Date();
-  // A failed read must not take the whole Dashboard down: the cards fall back to the base balance
-  // and the KPI row says the figures couldn't be read.
-  let trades: Awaited<ReturnType<typeof loadAccountTrades>> = new Map();
-  let failed = false;
-  if (saved.settings) {
-    try {
-      trades = await loadAccountTrades(selection.accounts, saved.settings.timeZone, now);
-    } catch (e) {
-      unstable_rethrow(e);
-      failed = true;
-    }
-  }
-  return { selection, saved, now, trades, failed };
-});
-
-/** Each selected account's firm limits as of now: one calculation for the Today card and the challenge cards. */
-const challengeViews = cache(async () => {
-  const { selection, saved, now, trades, failed } = await accountTrades();
-  if (failed) return null;
-  // Your Risk per trade, for what can still be lost today in R (D3); null when off.
-  const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
-  return selection.accounts
-    .map((account) => {
-      const ledger = trades.get(account.id)?.ledger;
-      // Q94, Q96: before any trade the account is measured from its base balance. Equity is the
-      // realised balance until open positions are tracked (no price data in Phase 4).
-      const view = ledger
-        ? challengeView({ account, balance: ledger.balance, equity: ledger.balance, dayStartBalance: ledger.dayStartBalance, highestBalance: ledger.peak, tradingDays: ledger.tradingDays, now, maxRiskPct })
-        : challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now, maxRiskPct });
-      return { account, view, noTrades: !ledger || ledger.trades === 0 };
-    })
-    .filter((c) => !c.view.empty);
-});
+// The selected accounts' ledgers and per-account views, shared with Today (lib/dashboard/views).
+const accountTrades = () => accountTradesFor("/");
+const challengeViews = () => challengeViewsFor("/");
 
 async function Kpis() {
   const { selection, trades, failed } = await accountTrades();
