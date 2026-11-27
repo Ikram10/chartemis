@@ -109,6 +109,21 @@ describe("groupTrades and previewImport", () => {
   });
 });
 
+describe("rules-auditor fixes (27 Nov 2026)", () => {
+  it("a take profit that differs between closes was moved, so it is no target", () => {
+    const a = row({ id: "9", volume: "5", open: "2026-11-19T10:42:00", close: "2026-11-19T11:00:00", target: "1.08225" });
+    const b = row({ id: "9", volume: "5", open: "2026-11-19T10:42:00", close: "2026-11-19T11:57:00", target: "1.08000" });
+    expect(groupTrades(parseExport(file(a, b), opts).rows).trades[0]!.target).toBeNull();
+    expect(groupTrades(parseExport(file(a), opts).rows).trades[0]!.target).toBe(1.08225);
+  });
+
+  it("a positive commission blocks its position", () => {
+    const p = previewImport(file(row({ id: "9", volume: "10", open: "2026-11-19T10:42:00", close: "2026-11-19T11:57:00", commission: "5.00" })), new Set(), opts);
+    expect(p.problems.map((x) => x.kind)).toEqual(["bad-number"]);
+    expect(p.blocked).toEqual(["9"]);
+  });
+});
+
 describe("rules-auditor fixes (26 Nov 2026)", () => {
   const close = (over: Partial<Parameters<typeof row>[0]> = {}) => row({ id: "9", volume: "5", open: "2026-11-19T10:42:00", close: "2026-11-19T11:57:00", ...over });
 

@@ -37,7 +37,8 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   const [account, saved] = await Promise.all([loadAccount(accountId), loadTradingSettings(PATH)]);
   if (!account || account.status !== "active") return "Pick one of your active accounts.";
   if (!saved.settings) return "Set your time zone and sessions first (Settings → Sessions & windows), so the file's times are shown in your time.";
-  const instruments = saved.instruments.filter((i) => !i.archived);
+  // Archived pairs too: a new close of a trade on one still joins it (0018 keeps an archived instrument on its trade).
+  const instruments = saved.instruments;
   // Only the file's positions matter: a de-dupe key starts with its Position ID.
   const ids = [...new Set(parseExport(text, { userZone: saved.settings.timeZone, instruments }).rows.map((r) => r.positionId))];
   const supabase = await createClient();
@@ -99,6 +100,7 @@ const view = (t: ImportTrade, ctx: Context, newCloses?: number): PreviewTrade =>
   stop: t.stop,
   ...(newCloses === undefined ? {} : { newCloses }),
   ...(ctx.existing.get(t.positionId)?.handEdited ? { keptStop: true } : {}),
+  ...(newCloses !== undefined ? { currentStop: ctx.existing.get(t.positionId)?.stop ?? null } : {}),
 });
 
 /** What importing this file into this account would do. Reads only. */
@@ -127,7 +129,6 @@ export async function previewImportFile(text: unknown, accountId: unknown): Prom
     fresh: p.fresh.map((t) => view(t, ctx)),
     additions: p.additions.map((a) => view(a.trade, ctx, a.newCloses)),
     duplicates: p.duplicates.length,
-    held: p.held.length,
     problems: p.problems.map((x) => ({ line: x.line, positionId: x.positionId, message: x.message })),
     blocked: p.blocked,
     netMismatches: p.netMismatches.length,
@@ -177,7 +178,9 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       stop = t.stop.stop;
     } else if (t.stop.kind === "needs-initial") {
       const v = Object.hasOwn(typed, t.positionId) ? typed[t.positionId] : undefined;
-      if (v === null || v === undefined || v === "") stop = null;
+      // A trade already in keeps the initial stop it has (typed on an earlier import) unless a new one is typed.
+      if ((v === null || v === undefined || v === "") && kept?.stop != null) stop = kept.stop;
+      else if (v === null || v === undefined || v === "") stop = null;
       else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) stop = v;
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;

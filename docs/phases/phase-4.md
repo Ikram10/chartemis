@@ -94,7 +94,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - PGlite drift for the save checks;
   - e2e: import → re-import adds 0, Undo; 10 hand-checked trades.
 
-### 4C — Grading live (`phase-4c-grading`; migration **0019**)
+### 4C — Grading live (`phase-4c-grading`; migration **0020**, since 0019 became "imported trades wait for their model", 4B-ii)
 - **Tables:**
   - `trade_reviews`: model_id, `snapshot jsonb` (`GradeSnapshot` schema 1 with `riskPct` / `r` / `riskCapPct`), score, verdict, A+ flag, emotion, graded_at;
   - `trade_rule_results` (rule_id, result, reason);
@@ -108,7 +108,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - the Today card shows the grading count.
 - **Question due here:** **Q87** (is the drawdown risk cut on realised or floating equity?), because `riskCapPct`'s `reducedRisk` now comes from real equity.
 
-### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0020**)
+### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0021**)
 - **Tables:**
   - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);
   - `daily_entries` (date, account, plan, recap, mood, sleep, confidence, stage times, **plan_first_saved_at, never overwritten** (Q72), closed_at);
@@ -121,7 +121,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - the Today card on the Dashboard gains events and yesterday's discipline.
 - **Questions due here:** **Q37**, **Q38**, **Q39**, **Q40**, **Q42**, **Q116** (the news-rule edge cases) and **Q88**.
 
-### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0021**)
+### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0022**)
 - **Tables:** `note_folders` (system kinds day/recap/trade/free, plus custom), `notes` (rich text as JSON, trade_id or date), `templates` (default per folder; the memo for day notes), `attachments` (owner trade/day/note, storage path, size, type).
 - **Storage:** a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
 - **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. The Sessions Recap folder is filled by Close day.

@@ -1010,8 +1010,40 @@
 
 - **PR #45** opened (stacked on #44). **4B-i approved by Ikram (27 Nov)** after his staging test on the PR #45 preview.
 
+## Done on 27 Nov (4B-ii so far, branch `phase-4b-trades`, on top of 4B-i; Ikram chose to keep stacking)
+- **Ikram's real export checked** (read locally; no rows in the repo):
+  - times look like `2026-11-19T09:54:37`, which the parser reads;
+  - 29 rows give 25 trades, 3 with partial closes; 20 have their stop and 5 need the initial stop;
+  - no problems and no net mismatches;
+  - all 25 positions make valid saves.
+- **Staging timing:** a 500-position import (1,500 fills) runs in 1.5 s, and the same file again in 0.8 s (the 8 s statement timeout is far off). The test rolled back.
+- **Core `import/payload.ts`** (`importPayload`):
+  - the file's P&L, with commission and swap as positive costs on the closes;
+  - R from the file's stop, a typed initial stop, or none;
+  - risk at the entry rate's pip value, Q115 no-pip-value, session and window.
+  The fixture month comes out exactly through it (rules-auditor). A take profit that differs between closes is no target. A positive commission blocks its position.
+- **Migration 0019** (not applied yet): an imported trade (source ctrader, with its position) may wait for its model until grading. A typed trade still needs a model or the Discretionary flag. 0018 is on staging, so this is its own migration, and later Phase 4 migrations shift by one (4C 0020, 4D 0021, 4E 0022).
+- **Web:**
+  - `lib/imports` holds `previewImportFile`, `importFile` and `undoImport`. The file is read on the server against the user's account, instruments and zone, and de-duped against that file's positions only. Typed stops are checked. On a merge a hand-set stop, or a trade's existing initial stop, is kept.
+  - `/import`: account, Choose file, How to export, then the preview (new trades, trades gaining closes, skipped, positions left out with their reasons, net mismatches, initial stops), Import, and Done with Undo behind a confirm.
+  - Settings → Import history is live, with Undo on the newest.
+  - Trades has Import beside Add trade.
+  - The file cap is 900 KB, under Next's 1 MB action limit.
+- **Reviews:**
+  - db-security on 0019: no blocker, minors fixed.
+  - server-code: findings fixed.
+  - rules: findings fixed (a typed initial stop kept on a merge, a moved take profit dropped, a positive commission blocked).
+- **For later phases:**
+  - **4C:** an imported trade has no model, so grading must offer a model picker. Decide what a merge onto a graded trade does (re-grade, or refuse). Decide whether `save_trade` may clear an imported trade's model.
+  - **4D:** Playbook match must not read "missed" for a trade still waiting for grading. Give it an open state, separate from discretionary (Q113).
+  - **Phase 5:** a trade opened outside every execution window has no window and no session tag. Tag reports must show that bucket.
+  - **Before outside users:** action tests with a mocked client (signed out, another user's account, a bad stop, oversized text).
+  - Privacy: the import preview shows the file's net, masked only in the browser. Accepted, since it is the user's own file being uploaded.
+- **Question for Ikram:** Q123.
+
 ## Next actions, in order
-1. **Merge #43, #44 and #45** in order (each retargeted to `main` first), then **0018 on prod**, each on Ikram's go-ahead. Or keep stacking: 4B-ii on top of #45.
+1. **0019 on staging** (Ikram's go-ahead), the SQL checks, then Ikram's import test on the PR #45 preview (import the real export, import it again and see 0 added, then Undo).
+2. **Merge #43, #44 and #45** in order (each retargeted to `main` first), then **0018 on prod**, each on Ikram's go-ahead. Or keep stacking: 4B-ii on top of #45.
 2. 4B-ii (cTrader import; time a 500-position import on staging first), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
 ## Open questions (ask Ikram when they matter)
@@ -1050,6 +1082,7 @@
 | 120 | *(closed 26 Nov: never blocks Save; a warning, and the verdict is Rule break, Discretionary kept on discretionary trades; the linked Mistakes tag is added)* Should a risk above the cap block Save? | — |
 | 121 | *(closed 26 Nov: yes, `riskPct` and `r` in the snapshot beside `riskCapPct`)* Keep the trade's risk % and R in the snapshot? | — |
 | 122 | Add trade has Commission and Fee but no Swap, as TradeZella's form. An overnight trade typed by hand leaves out its swap unless it is typed as a fee, and a swap credit can't be entered. Add a signed Swap column, or keep overnight trades import-only? | 4B-iii |
+| 123 | A history export lists closed deals only, so a position still partly open comes in with its closed lots, and its later closes join it on the next import. The 19 Nov decision was to hold such a position until fully closed, which needs cTrader's open-positions list. Accept the merge-later behaviour, add an optional "open positions" upload to Import, or wait for the cTrader API (V2)? | 4B-ii staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

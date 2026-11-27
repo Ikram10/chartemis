@@ -65,8 +65,10 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
     });
     if (!result) return;
     if (!result.preview.ok) return setError(result.preview.message);
-    setStops({});
-    setStage({ kind: "preview", text: result.text, fileName: file.name, preview: result.preview.preview });
+    // A trade already in starts from the initial stop it has.
+    const pv = result.preview.preview;
+    setStops(Object.fromEntries(pv.additions.flatMap((t) => (t.stop.kind === "needs-initial" && t.currentStop != null ? [[t.positionId, String(t.currentStop)]] : []))));
+    setStage({ kind: "preview", text: result.text, fileName: file.name, preview: pv });
   };
 
   const doImport = async () => {
@@ -184,7 +186,11 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
                         onChange={(e) => setStops((s) => ({ ...s, [t.positionId]: e.target.value }))}
                       />
                       <span className={cn("type-label", badStop(t) ? "text-ochre" : "text-muted-foreground")}>
-                        {badStop(t) ? "On the loss side of the entry" : `Moved in the file (${t.stop.fileStops.join(", ")}). Leave empty for No stop.`}
+                        {badStop(t)
+                          ? "On the loss side of the entry"
+                          : t.currentStop != null
+                            ? `Moved in the file (${t.stop.fileStops.join(", ")}). Your initial stop is kept unless you change it.`
+                            : `Moved in the file (${t.stop.fileStops.join(", ")}). Leave empty for No stop.`}
                       </span>
                     </div>
                   )}
@@ -201,12 +207,11 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
           <h2 id={`${id}-summary`} className="type-card-title">
             {stage.fileName}
           </h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             {[
               ["New trades", p.fresh.length],
               ["Trades gaining closes", p.additions.length],
               ["Already in (skipped)", p.duplicates],
-              ["Still open (held)", p.held],
             ].map(([label, n]) => (
               <div key={label} className="flex flex-col">
                 <dt className="type-label text-muted-foreground">{label}</dt>
@@ -286,6 +291,7 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
           ))}
         </ol>
         <p className="type-label text-muted-foreground">Re-importing a file adds only closes that aren&rsquo;t in yet.</p>
+        <p className="type-label text-muted-foreground">A history export lists closed deals only: a position still partly open comes in with its closed lots, and its later closes join it when you import again.</p>
       </aside>
     </div>
   );

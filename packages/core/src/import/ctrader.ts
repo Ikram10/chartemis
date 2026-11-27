@@ -223,6 +223,8 @@ export function parseExport(text: string, options: CtraderOptions): ParsedExport
     };
     const bad = Object.entries(values).find(([, v]) => v === undefined);
     if (bad) return problem("bad-number", `${bad[0]} is not a usable number`);
+    // cTrader writes a charge as negative; a positive commission (a rebate) would be read as a cost.
+    if ((values.commission ?? 0) > 0) return problem("bad-number", "Commission is positive; cTrader writes a charge as a negative number");
     // A zero stop or target is cTrader's "none".
     const opt = (v: number | null | undefined) => (v === null || v === undefined || v === 0 ? null : v);
 
@@ -329,7 +331,9 @@ export function groupTrades(rows: readonly ExportRow[], options: GroupOptions = 
       commission: 0 - closes.reduce((a, r) => a + r.commission, 0),
       swap: 0 - closes.reduce((a, r) => a + r.swap, 0),
       net: closes.reduce((a, r) => a + r.profit + r.commission + r.swap, 0),
-      target: first.target,
+      // Like "Stop loss", "Take profit" is the value at each close: one that differs was moved, so
+      // it isn't the planned target (rules-auditor, 27 Nov).
+      target: closes.every((c) => c.target === first.target) ? first.target : null,
       stop,
       keys: closes.map((r) => r.key),
       openLots: opened !== undefined && opened - lots > 1e-9 ? opened - lots : 0,

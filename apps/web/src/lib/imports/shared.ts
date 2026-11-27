@@ -16,6 +16,8 @@ export interface PreviewTrade {
   readonly newCloses?: number;
   /** Its stop was set by hand in Chartemis and is kept. */
   readonly keptStop?: boolean;
+  /** For a position already in the journal: the stop it has now (kept unless another is typed). */
+  readonly currentStop?: number | null;
 }
 
 export interface PreviewProblem {
@@ -30,7 +32,6 @@ export interface ImportPreviewView {
   readonly fresh: readonly PreviewTrade[];
   readonly additions: readonly PreviewTrade[];
   readonly duplicates: number;
-  readonly held: number;
   readonly problems: readonly PreviewProblem[];
   readonly blocked: readonly string[];
   readonly netMismatches: number;
