@@ -103,7 +103,8 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   // 3R-iv (ux-review U1): unbuilt screens and controls are hidden until they work. Trades and Add trade are live from 4B-i.
   await expect(nav.getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
   await expect(nav.getByRole("link", { name: "Add trade" })).toHaveAttribute("href", "/add-trade");
-  await expect(nav.getByRole("link")).toHaveCount(5);
+  await expect(nav.getByRole("link", { name: "Grade" })).toHaveAttribute("href", "/grade");
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await expect(page.getByRole("main")).not.toContainText("Soon");
   await expect(nav).not.toContainText("Soon");
   await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);

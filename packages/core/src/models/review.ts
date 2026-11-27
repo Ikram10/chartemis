@@ -9,7 +9,6 @@
  * - With a model, the snapshot is the record (rules as graded, score, verdict, risk cap); a
  *   discretionary trade with no model keeps no snapshot, only its verdict and tags.
  */
-import { RULES, type Emotion } from "../config/rules";
 import { LINE_BREAK } from "./types";
 import type { RuleResult, Verdict } from "./grade";
 import type { GradeSnapshot } from "./snapshot";
@@ -32,7 +31,10 @@ export interface ReviewPayload {
 
 export const REVIEW_LIMITS = { reason: 500, tags: 50, seconds: 86_400 } as const;
 
-const EMOTIONS: readonly string[] = Object.values(RULES.emotions.value).flat();
+/** The twelve emotions (master-plan §1; 0021 lists the same). A test keeps them equal to `RULES.emotions`. */
+export const REVIEW_EMOTIONS = ["Calm", "Focused", "Confident", "Patient", "Anxious", "Frustrated", "Impatient", "FOMO", "Overconfident", "Fearful", "Tired", "Bored"] as const;
+const EMOTIONS: readonly string[] = REVIEW_EMOTIONS;
+type Emotion = (typeof REVIEW_EMOTIONS)[number];
 const VERDICTS: readonly Verdict[] = ["ok", "rule-break", "discretionary", "open"];
 const RESULTS: readonly RuleResult[] = ["met", "missed", "na"];
 

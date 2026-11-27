@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MODEL_TEMPLATES } from "../templates";
 import { allMet } from "./grade-input";
 import { verdictOf } from "./grade";
-import { reviewPayload, reviewProblems } from "./review";
+import { RULES } from "../config/rules";
+import { REVIEW_EMOTIONS, reviewPayload, reviewProblems } from "./review";
 import { snapshotOf } from "./snapshot";
 
 const model = MODEL_TEMPLATES[0]!;
@@ -45,4 +46,8 @@ describe("reviewProblems refuses what 0021 refuses", () => {
       expect(reviewProblems({ ...good, ...change } as never)).toContain(message);
     });
   }
+});
+
+it("the review's emotions are the twelve of RULES.emotions", () => {
+  expect([...REVIEW_EMOTIONS].sort()).toEqual(Object.values(RULES.emotions.value).flat().sort());
 });

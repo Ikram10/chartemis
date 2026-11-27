@@ -204,7 +204,7 @@ begin
   -- The risk-cap tag: needs settings, a Mistakes tag; it can be cleared.
   msg := null;
   begin
-    perform public.set_risk_cap_tag(mt, 1);
+    perform public.set_risk_cap_tag(mt);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'Save your Risk settings first.' then raise exception 'FAILED: a cap tag without settings (%)', msg; end if;
   perform set_config('role', 'postgres', true);
@@ -213,12 +213,15 @@ begin
   select rev into v from public.trading_settings where user_id = a;
   msg := null;
   begin
-    perform public.set_risk_cap_tag(st, v);
+    perform public.set_risk_cap_tag(st);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'Pick a tag from your Mistakes category.' then raise exception 'FAILED: a setup tag became the cap tag (%)', msg; end if;
-  v := public.set_risk_cap_tag(mt, v);
-  if (select risk_cap_mistake_tag_id from public.trading_settings where user_id = a) is distinct from mt then raise exception 'FAILED: the cap tag was not stored'; end if;
-  v := public.set_risk_cap_tag(null, v);
+  perform public.set_risk_cap_tag(mt);
+  if (select risk_cap_mistake_tag_id from public.trading_settings where user_id = a) is distinct from mt
+    or (select rev from public.trading_settings where user_id = a) <> v then
+    raise exception 'FAILED: the cap tag was not stored, or it moved the settings rev';
+  end if;
+  perform public.set_risk_cap_tag(null);
 
   -- Q134 and Undo: a graded import keeps its grade when new closes join (marked), and its Undo refuses.
   imp := public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'p1.csv', 'blocked', 0, 'trades', jsonb_build_array(

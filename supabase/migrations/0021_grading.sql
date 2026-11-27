@@ -358,31 +358,23 @@ begin
 end;
 $$;
 
--- The Mistakes tag a risk above your cap adds (Q120), or none. Returns the settings' new rev.
-create function public.set_risk_cap_tag(p_tag uuid, p_rev integer)
-returns integer
+-- The Mistakes tag a risk above your cap adds (Q120), or none. One field of its own: it leaves the
+-- settings' rev alone, so the Risk page's other saves never read it as a change elsewhere.
+create function public.set_risk_cap_tag(p_tag uuid)
+returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   me uuid := auth.uid();
-  s public.trading_settings;
   problem text;
-  v_rev integer;
 begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_rev is null then
-    raise exception 'Bad payload' using errcode = '22023';
-  end if;
-  select * into s from public.trading_settings where user_id = me for update;
-  if not found then
+  if not exists (select 1 from public.trading_settings where user_id = me) then
     raise exception 'Save your Risk settings first.' using errcode = '23514';
-  end if;
-  if s.rev <> p_rev then
-    raise exception 'Changed elsewhere' using errcode = '40001';
   end if;
   if p_tag is not null then
     -- A Mistakes tag of yours, not archived; its model scope is checked when a trade is graded.
@@ -395,11 +387,7 @@ begin
       raise exception '%', problem using errcode = '23514';
     end if;
   end if;
-  if s.risk_cap_mistake_tag_id is not distinct from p_tag then
-    return s.rev;
-  end if;
-  update public.trading_settings set risk_cap_mistake_tag_id = p_tag, rev = rev + 1 where user_id = me returning rev into v_rev;
-  return v_rev;
+  update public.trading_settings set risk_cap_mistake_tag_id = p_tag where user_id = me;
 end;
 $$;
 
@@ -508,12 +496,12 @@ from public, anon, authenticated;
 revoke execute on function
   public.save_review(jsonb, integer),
   public.set_trade_stop(uuid, numeric, numeric, numeric, numeric, integer),
-  public.set_risk_cap_tag(uuid, integer),
+  public.set_risk_cap_tag(uuid),
   public.undo_import(uuid)
 from public, anon;
 grant execute on function
   public.save_review(jsonb, integer),
   public.set_trade_stop(uuid, numeric, numeric, numeric, numeric, integer),
-  public.set_risk_cap_tag(uuid, integer),
+  public.set_risk_cap_tag(uuid),
   public.undo_import(uuid)
 to authenticated;

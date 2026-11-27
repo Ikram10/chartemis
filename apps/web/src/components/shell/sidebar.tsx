@@ -1,17 +1,6 @@
 "use client";
 
-import {
-  CalendarDays,
-  ChartColumn,
-  ChartLine,
-  CircleHelp,
-  LayoutDashboard,
-  NotebookPen,
-  Plus,
-  Target,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ShellVariant } from "./app-shell";
 
-export type NavId = "dashboard" | "trades" | "notebook" | "reports" | "strategies" | "accounts" | "progress" | "help";
+export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "accounts" | "progress" | "help";
 
 interface NavItem {
   readonly id: NavId;
@@ -36,6 +25,7 @@ interface NavItem {
 const MAIN: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
+  { id: "grade", label: "Grade", icon: ClipboardCheck, href: "/lab/grade" },
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
   { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
@@ -45,7 +35,7 @@ const MAIN: readonly NavItem[] = [
  * Real screens built so far. The app's sidebar lists only these (3R-iv, ux-review U1: unbuilt items
  * are hidden until they work); the lab still shows every screen.
  */
-const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", trades: "/trades" as Route, strategies: "/models", accounts: "/settings/accounts" };
+const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", trades: "/trades" as Route, grade: "/grade" as Route, strategies: "/models", accounts: "/settings/accounts" };
 
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
 

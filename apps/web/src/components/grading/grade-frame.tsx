@@ -26,7 +26,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   const practice = useGrading((s) => s.practice);
   const left = queue.filter((s) => !(s in saved)).length;
   return (
-    <AppShell active="trades" variant={shell.variant} now={shell.now} collapsed>
+    <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
       <div className="flex flex-col gap-5">
         <nav aria-label="Trades to grade" className="flex flex-wrap items-center gap-2">
           <span className="type-label mr-1 text-muted-foreground tabular-nums">{left ? `${left} to grade` : "All graded"}</span>

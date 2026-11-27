@@ -253,7 +253,7 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
           ? "rule-break"
           : "open";
   const ruleIds = model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : [];
-  const ruleOf = (tagId: string) => model?.groups.flatMap((g) => g.rules).find((x) => x.mistakeTagId === tagId && d.results[x.id] === "missed")?.text ?? "";
+  const ruleOf = (mistakeTag: string) => model?.groups.flatMap((g) => g.rules).find((x) => x.mistakeTagId === mistakeTag && d.results[x.id] === "missed")?.text ?? "";
   // The linked tag is added only where the trade may carry it, so it can never block Save (Q120).
   const capTagWanted = overCap && capTagId !== null && !ruleIds.includes(capTagId);
   const capTagInScope = capTagWanted && tagsForTrade(src.library, model?.id ?? null).some((c) => c.tags.some((t) => t.id === capTagId));

@@ -1230,10 +1230,7 @@ export type Database = {
         Args: { p: Json; p_rev: number }
         Returns: number
       }
-      set_risk_cap_tag: {
-        Args: { p_rev: number; p_tag: string }
-        Returns: number
-      }
+      set_risk_cap_tag: { Args: { p_tag: string }; Returns: undefined }
       set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
