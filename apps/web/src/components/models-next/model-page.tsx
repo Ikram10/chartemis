@@ -99,7 +99,7 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
             {stats ? (
               <>
                 <span>
-                  Net <AmountText amount={stats.net} muted={muted} />
+                  Net <AmountText amount={stats.net} muted={muted} rOnly={figures.rOnly} />
                 </span>
                 <span className={cn(discipline.graded < 10 && "text-muted-foreground")}>
                   Discipline {pct(discipline.score)} · {discipline.graded} graded
@@ -122,7 +122,7 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
               <div className="col-span-2 flex flex-col gap-1">
                 <dt className="type-label text-muted-foreground">Net result · {plural(stats.trades, "trade")}</dt>
                 <dd>
-                  <AmountText amount={stats.net} muted={muted} className="type-kpi-hero" />
+                  <AmountText amount={stats.net} muted={muted} className="type-kpi-hero" rOnly={figures.rOnly} />
                 </dd>
               </div>
               <Figure label="Win rate" muted={muted}>

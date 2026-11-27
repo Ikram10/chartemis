@@ -80,6 +80,8 @@ export interface ModelsBackend {
 export interface ModelFigures {
   /** Shown beside figures that come from the lab's fixture month; null in the app. */
   readonly sampleNote: string | null;
+  /** Show figures in R (and pips) only: money and % need the accounts' currency (the app's Models, 4C-ii). */
+  readonly rOnly?: boolean;
   model(entry: ModelEntry): { readonly stats: FigureStats; readonly discipline: { readonly score: number | null; readonly graded: number } } | null;
   rules(entry: ModelEntry): ReadonlyMap<string, RuleFigure>;
   section(entry: ModelEntry, groupId: string): { readonly passed: number; readonly decided: number };

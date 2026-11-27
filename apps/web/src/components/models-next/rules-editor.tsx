@@ -838,8 +838,15 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
             {archivedRules.map(({ r, g }) => (
               <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2 last:border-b-0">
                 <span className="min-w-0">
-                  {r.text} <span className="type-label text-muted-foreground">· {g.title}</span>
+                  {r.text} <span className="type-label text-muted-foreground">· {g.title} · no longer in the model</span>
                 </span>
+                {/* Its history on past grades, read from their snapshots (Q-D). */}
+                {stats.get(r.id)?.applied ? (
+                  <span className="flex shrink-0 items-center gap-3">
+                    <KeptCell stats={stats.get(r.id)} kind={r.kind} />
+                    <CostCell stats={stats.get(r.id)} />
+                  </span>
+                ) : null}
                 <Button variant="secondary" size="sm" onClick={() => edit({ op: "rule.restore", id: r.id }, "Rule restored.")}>
                   Restore
                 </Button>

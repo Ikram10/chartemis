@@ -18,8 +18,9 @@ const SIGN_TONES = { "1": "text-laurel", "-1": "text-terracotta", "0": "text-mut
  * An amount in the view mode, coloured by net R (sign always shown). `muted` greys it for a low
  * sample (design-direction §4): no win/loss colour, the sign stays.
  */
-export function AmountText({ amount, className, signed = true, muted = false }: { amount: Amount; className?: string; signed?: boolean; muted?: boolean }) {
-  const mode = useViewMode((s) => s.mode);
+export function AmountText({ amount, className, signed = true, muted = false, rOnly = false }: { amount: Amount; className?: string; signed?: boolean; muted?: boolean; /** Money and % aren't known here: show R in their place (pips and privacy stay). */ rOnly?: boolean }) {
+  const stored = useViewMode((s) => s.mode);
+  const mode = rOnly && (stored === "currency" || stored === "percent") ? "r" : stored;
   const unit = unitFor(mode, { signed });
   return (
     <span className={cn("tabular-nums", unit.masked ? undefined : muted ? "text-muted-foreground" : TONE(amount.r), className)}>{unit.full(inMode(amount, mode))}</span>
