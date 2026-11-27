@@ -60,6 +60,10 @@ export interface DailyPoint {
   readonly trades: number;
   /** The amount in the unit shown; defaults to `r`. */
   readonly value?: number;
+  /** No figure in the unit shown (no trades with R, say): the slot stays, with no bar and no 0. */
+  readonly missing?: string;
+  /** The day's result decided on its account's band; defaults to ±0.1R on `r`. */
+  readonly result?: "win" | "loss" | "breakeven";
 }
 
 function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
@@ -74,7 +78,11 @@ function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
   }
   return (
     <TooltipCard eyebrow={p.day}>
-      <p className={`type-card-title tabular-nums ${TONE_CLASS[resultOf(p.r)]}`}>{unit.full(p.value ?? p.r)}</p>
+      {p.missing ? (
+        <p className="type-card-title tabular-nums text-muted-foreground">— {p.missing}</p>
+      ) : (
+        <p className={`type-card-title tabular-nums ${TONE_CLASS[p.result ?? resultOf(p.r)]}`}>{unit.full(p.value ?? p.r)}</p>
+      )}
       <p className="type-label text-muted-foreground tabular-nums">
         {p.trades} {p.trades === 1 ? "trade" : "trades"}
       </p>
@@ -97,7 +105,7 @@ export function DailyRBars({
 }) {
   const reducedMotion = useReducedMotion();
   // A day without trades keeps its slot on the axis but draws no bar.
-  const points = data.map((p) => ({ ...p, plotted: p.trades === 0 ? null : (p.value ?? p.r) }));
+  const points = data.map((p) => ({ ...p, plotted: p.trades === 0 || p.missing ? null : (p.value ?? p.r) }));
   const yAxis = axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted])));
   return (
     <div
@@ -140,7 +148,7 @@ export function DailyRBars({
             animationDuration={chartTheme.drawInMs}
           >
             {points.map((p) => (
-              <Cell key={p.day} fill={TONE[resultOf(p.r)]} />
+              <Cell key={p.day} fill={TONE[p.result ?? resultOf(p.r)]} />
             ))}
           </Bar>
         </BarChart>

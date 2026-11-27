@@ -7,7 +7,7 @@ import { StatWidget } from "@/components/stat-widget";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatR } from "@/lib/format";
-import { formatMoney, unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
+import { formatMoney, unitFor, useShownMode, type ViewMode } from "@/lib/view-mode";
 
 /** The Dashboard's first row on real trades, already worked out on the server (core stats, nullable R). */
 export interface KpiFigures {
@@ -112,7 +112,8 @@ export function EmptyKpiRow() {
  * it is "—", never 0.
  */
 export function LiveKpis({ k }: { k: KpiFigures }) {
-  const mode = useViewMode((s) => s.mode);
+  // With accounts in different currencies the money view shows R, as the switch does (Q93).
+  const mode = useShownMode(k.currency === null);
   const r = useMemo(() => unitFor("r"), []);
   const pct = useMemo(() => unitFor("percent"), []);
   const pips = useMemo(() => unitFor("pips"), []);

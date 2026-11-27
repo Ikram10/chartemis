@@ -22,6 +22,13 @@ export interface TradeListRow {
   readonly source: "manual" | "ctrader";
   readonly stop: number | null;
   readonly entry: number;
+  /** ISO instant; null on a missed trade. */
+  readonly closedAt: string | null;
+  readonly gross: number | null;
+  readonly commission: number;
+  readonly swap: number;
+  readonly lots: number | null;
+  readonly pips: number | null;
 }
 
 /** Why a trade has no usable stop, for the No stop flag; one helper for the table and the trade page. */
@@ -50,5 +57,11 @@ export function tradeFromRow(row: TradeDbRow, modelName: string | null): TradeLi
     source: row.source === "ctrader" ? "ctrader" : "manual",
     stop: row.stop,
     entry: row.entry,
+    closedAt: row.closed_at,
+    gross: row.gross,
+    commission: row.commission,
+    swap: row.swap,
+    lots: row.lots,
+    pips: row.pips,
   };
 }

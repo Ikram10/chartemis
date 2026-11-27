@@ -73,6 +73,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "19 Nov: running P&L from the fills only, until price data.",
   },
   {
+    path: "/lab/app-shell/trades/day" as Route,
+    title: "Real Trades, Day view",
+    description: "4B-iii-b-2: day cards on the fixture month through the app's builder (close day, your zone), net over all time and the newest month's calendar.",
+  },
+  {
+    path: "/lab/app-shell/trades/week" as Route,
+    title: "Real Trades, Week view",
+    description: "4B-iii-b-2: Monday-start week cards on the fixture month; the Discipline score joins with grading (4C).",
+  },
+  {
     path: "/lab/trades/day",
     title: "Trades, Day view",
     description: "Day cards newest first, 19 Nov opened to its trades; running result and stats per day.",

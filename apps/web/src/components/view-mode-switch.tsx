@@ -3,7 +3,7 @@
 import { EyeOff } from "lucide-react";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { mixedReason } from "@/lib/accounts/selection";
-import { useViewMode, type ViewMode } from "@/lib/view-mode";
+import { useViewMode, type ViewMode, shownMode } from "@/lib/view-mode";
 import { SegmentedControl, type SegmentOption } from "./segmented-control";
 
 export { DEFAULT_VIEW_MODE, VIEW_MODES, type ViewMode } from "@/lib/view-mode";
@@ -33,7 +33,7 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
   const mixed = currency === "mixed";
-  const mode = value ?? (mixed && stored === "currency" ? "r" : stored);
+  const mode = value ?? shownMode(stored, mixed);
   // Money can't be added across currencies: the page shows R instead, and the stored choice is kept
   // for when a single currency is selected again.
   const options = OPTIONS.map((o) =>
