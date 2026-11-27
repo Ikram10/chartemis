@@ -1,0 +1,29 @@
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
+import type { SessionNow } from "@/components/shell/session-indicator";
+import type { GradingSource, GradingStore } from "@/lib/grading/engine";
+
+/** What the grading queue and panel run on: the lab's fixtures, or your own trades (/grade). */
+export interface GradingContextValue {
+  readonly src: GradingSource;
+  readonly useGrading: GradingStore;
+  readonly shell: { readonly variant: "lab" | "app"; readonly now?: SessionNow };
+  /** Where "All graded" leads back to, and its words. */
+  readonly homeHref: string;
+  readonly homeLabel: string;
+  /** A line under "All graded", such as the lab's "kept in this tab only". */
+  readonly note?: string;
+}
+
+const GradingContext = createContext<GradingContextValue | null>(null);
+
+export function GradingProvider({ value, children }: { value: GradingContextValue; children: ReactNode }) {
+  return <GradingContext.Provider value={value}>{children}</GradingContext.Provider>;
+}
+
+export function useGradingContext(): GradingContextValue {
+  const v = useContext(GradingContext);
+  if (!v) throw new Error("The grading panel needs a GradingProvider");
+  return v;
+}

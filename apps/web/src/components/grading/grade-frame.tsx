@@ -9,28 +9,33 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { nextInQueue, PRACTICE_QUEUE, tradeFor, useGrading } from "@/lab/grading-lab";
+import { nextInQueue } from "@/lib/grading/engine";
 import { cn } from "@/lib/utils";
-import { GRADE_PATH, GradePanel } from "./grade-panel";
+import { GradePanel } from "./grade-panel";
+import { useGradingContext } from "./grading-context";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
   const router = useRouter();
+  const { src, useGrading, shell } = useGradingContext();
+  const GRADE_PATH = src.basePath;
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
   const left = queue.filter((s) => !(s in saved)).length;
   return (
-    <AppShell active="trades" now={LAB_NOW} collapsed>
+    <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
       <div className="flex flex-col gap-5">
         <nav aria-label="Trades to grade" className="flex flex-wrap items-center gap-2">
-          <span className="type-label mr-1 text-muted-foreground tabular-nums">{left ? `${left} to grade` : "All graded"}</span>
-          <ol className="flex flex-wrap gap-1.5">
+          <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums">
+            {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
+          </span>
+          <ol className={cn("flex gap-1.5", src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap")}>
             {queue.map((slug) => {
-              const t = tradeFor(slug)!;
+              const t = src.trades[slug];
+              if (!t) return null;
               const done = saved[slug];
               return (
                 <li key={slug}>
@@ -38,12 +43,12 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
-                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 ring-1 ring-inset tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap ring-1 ring-inset tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       slug === current ? "bg-raised font-medium text-foreground ring-foreground/40" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
                     )}
                   >
                     {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
-                    {t.day}
+                    {t.chipLabel}
                     {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
                     <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
                   </Link>
@@ -51,7 +56,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
               );
             })}
           </ol>
-          {practice ? (
+          {!src.practiceQueue ? null : practice ? (
             <span className="type-label ml-auto text-muted-foreground">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
           ) : (
             <Button
@@ -61,7 +66,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
               onClick={() => {
                 if (Object.keys(saved).length && !window.confirm("Practice starts a new set and clears this session's grades. Go on?")) return;
                 useGrading.getState().startPractice();
-                router.push(`${GRADE_PATH}/${PRACTICE_QUEUE[0]}` as Route);
+                router.push(`${GRADE_PATH}/${src.practiceQueue![0]}` as Route);
               }}
             >
               Practice on the month
@@ -76,6 +81,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
 
 /** /lab/grade: the next trade still to grade, or the empty queue. */
 export function GradeHome() {
+  const { useGrading } = useGradingContext();
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const next = nextInQueue(queue, saved);
@@ -89,6 +95,7 @@ const VERDICT_SHORT = { ok: "Within the rules", "rule-break": "Rule break", disc
  * the screen capture does) with nothing graded, it grades the queue as a labelled sample.
  */
 export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }) {
+  const { src, useGrading, homeHref, homeLabel, note } = useGradingContext();
   const saved = useGrading((s) => s.saved);
   const sample = useGrading((s) => s.sample);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -96,7 +103,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
     if (sampleIfEmpty) useGrading.getState().gradeSample(Date.now());
     // Arriving after the last save: focus lands on what happened.
     heading.current?.focus();
-  }, [sampleIfEmpty]);
+  }, [sampleIfEmpty, useGrading]);
   const entries = Object.entries(saved);
   const times = entries.map(([, s]) => s.seconds).filter((x): x is number => x !== null);
   const average = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
@@ -114,12 +121,12 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
             : "Nothing is waiting to be graded."
         }
       />
-      <p className="type-label text-muted-foreground">In the lab, grades are kept in this tab only.</p>
+      {note ? <p className="type-label text-muted-foreground">{note}</p> : null}
       {entries.length ? (
         <ul className="type-label flex w-full flex-col gap-1 text-left">
           {entries.map(([slug, s]) => (
             <li key={slug} className="flex justify-between gap-3 tabular-nums">
-              <span>{tradeFor(slug)!.dateLabel}</span>
+              <span>{src.trades[slug]?.dateLabel ?? slug}</span>
               <span className="text-muted-foreground">
                 {VERDICT_SHORT[s.verdict]}
                 {s.seconds !== null ? ` · ${s.seconds} s` : ""}
@@ -128,8 +135,8 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
           ))}
         </ul>
       ) : null}
-      <Link href="/lab/dashboard" className="type-body font-medium underline underline-offset-4">
-        Back to the Dashboard
+      <Link href={homeHref as Route} className="type-body font-medium underline underline-offset-4">
+        {homeLabel}
       </Link>
     </section>
   );

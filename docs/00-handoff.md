@@ -1130,10 +1130,53 @@
 - The CLI is linked back to staging.
 - **Phase 4A and 4B are complete.**
 
+## Decided on 27 Nov (4C plan, phase-4.md)
+- **4C is two stacked PRs:** 4C-i (0021, saving grades, the real `/grade`, the risk-cap tag setting), then 4C-ii (grades shown on the trade page, trade tables, Models, week cards and Today).
+- **Q133:** grading sets the trade's model and Discretionary flag. **Q134:** new closes on a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade. **Q135:** once graded, the model changes only by re-grading. **Q136:** re-grading replaces the review. **Q137:** the panel's draft stays in the browser; the server is written on Save. **Q87:** realised equity in Phase 4. **Q138:** the pasted screenshot is hidden until 4E.
+
+## Done on 27 Nov (4C-i, branch `phase-4c-grading`)
+- **Migration 0021** (on staging since 27 Nov, see below; prod untouched):
+  - tables: `trade_reviews` (one per trade, Q136, with the trade's R, net, lots and close as graded), `trade_rule_results`, `trade_tags` (by tag id); `trading_settings.risk_cap_mistake_tag_id`;
+  - `save_review`: one transaction for the panel's stop (when the trade had none; R and risk from core, SQL checks the side and R = net ÷ risk) and the review. It sets the trade's model and flag (Q133). SQL checks the payload's shape, that rules, groups and tags are yours and on the model, results one for one with the snapshot, and a missed hard rule as a rule break unless discretionary. Score, pass mark and risk cap are core's (kept in the snapshot, Q121), as `save_trade` trusts core's gross;
+  - `set_risk_cap_tag` (one field, no rev, so the Risk page's saves never conflict);
+  - a graded trade's model changes only by grading it again (Q135), and it stays live with its stop;
+  - Undo import refuses when a trade it created was graded;
+  - a re-import keeps a graded trade's stop and target (`import_trades` replaced), and SQL checks the snapshot's rule kinds and groups against the model.
+  - `supabase/tests/reviews_rls.sql` passes on PGlite (with the four other checks).
+- **Core:** `models/review.ts` (`reviewPayload`, `reviewProblems`, the same words as SQL).
+- **Web:**
+  - the grading panel runs on any source (`lib/grading/engine.ts`); the lab keeps its fixtures (`lab/grading-lab.ts`) and its tests unchanged;
+  - real `/grade`, `/grade/[id]`, `/grade/done`: your ungraded live trades newest first (50 shown, "of N"), recent graded ones to re-grade (the panel starts from the saved grade and says saving replaces it; "the trade changed since" when R, net, lots or close differ, Q134); Grade in the sidebar;
+  - each trade's own account breakeven, the drawdown cut on realised equity when it opened (Q87, `lib/grading/equity.ts`), the Discretionary flag it was logged with, its pip value at the entry rate;
+  - drafts kept in this browser per user until saved (Q137), restored after hydration, Discard draft; the pasted screenshot hidden until 4E (Q138);
+  - the save: only the draft is sent; the server reads that one trade, works the grade out again through the engine and core, and returns the new rev; a refusal shows beside Save, with Reload on a conflict;
+  - gates: settings first, a model first, no trades yet (with Import and Add trade); an error page;
+  - Settings → Risk: the tag for a risk above your cap (Q120).
+- **Reviews:** db-security (no blocker), server-code, rules and ux/ui findings fixed. Left as minor, to note:
+  - only the newest 500 live trades feed the queue;
+  - drafts aren't cleared on sign-out (they're keyed by user);
+  - privacy masks money in the browser, as on the Dashboard;
+  - action tests with a mocked client wait for the "before outside users" list.
+- **Not yet (4C-ii):** grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
+
+- **PR #50** opened for 4C-i (27 Nov).
+- **0021 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0021 was pending;
+  - `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from relationships, field order and the internal helper `review_problem`;
+  - the security advisor lists 23 user functions (the 21 before, plus `save_review` and `set_risk_cap_tag`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `review_problem` is not callable from outside.
+  - db-security-auditor re-check on staging: no blocker or major; the five deployed function bodies match the file (md5), grants, RLS and the Q135 trigger as designed. Two minor findings, **fixed in 0021 (Ikram, 27 Nov)**:
+    - a graded trade keeps its stop and target on a merge, as a hand-set stop: 0021 replaces 0018's `import_trades` (one line), and the import action sends the graded stop back. New closes showing another stop used to fail the whole file on the Q135 guard; now that one position is refused by its Position ID;
+    - `review_problem` checks each snapshot rule's kind and group against the model, so a hard rule can't be sent as Info to skip the rule-break check;
+    - `reviews_rls.sql` covers both. The two functions were re-created on staging from the file in one transaction (bodies match the file by md5, grants unchanged), and the five SQL checks and 33 allowlist checks pass again.
+
+- **4C-i approved by Ikram (27 Nov)** after his staging test on the PR #50 preview.
+
 ## Next actions, in order
-1. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
-2. **4C, grading live (0021):** the 3R-iii grading queue and panel on real trades, per-trade snapshots, trade tags; decide the 4B-ii notes first (model picker for imported trades, a merge onto a graded trade, whether `save_trade` may clear an imported trade's model). Q87 is due.
-3. 4D (0022) → 4E (0023), each with Ikram's staging test, then prod on his go-ahead.
+1. **4C-ii** on top of #50: grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
+2. **Merge #50 and the 4C-ii PR**, then **0021 on prod**, each on Ikram's go-ahead.
+3. Answer **Q124–Q127, Q131, Q132**.
+4. 4D (0022) → 4E (0023).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1158,7 +1201,7 @@
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 | 81 | *(closed 26 Nov: payouts lower the balance, a reset restarts it at initial, fees never change it, Ikram)* Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
 | 86 | *(closed 26 Nov: yes, a payout lowers the peak by the same amount, Ikram)* Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
-| 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
+| 87 | *(closed 27 Nov: realised equity in Phase 4, no prices; revisit with price data, Ikram)* Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |

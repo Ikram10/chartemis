@@ -783,6 +783,153 @@ export type Database = {
           },
         ]
       }
+      trade_reviews: {
+        Row: {
+          a_plus: boolean
+          discretionary: boolean
+          emotion: string | null
+          graded_at: string
+          graded_closed_at: string | null
+          graded_lots: number | null
+          graded_net: number | null
+          graded_r: number | null
+          model_id: string | null
+          score_basis: string | null
+          score_passed: number | null
+          score_total: number | null
+          seconds: number | null
+          snapshot: Json | null
+          trade_id: string
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          a_plus?: boolean
+          discretionary?: boolean
+          emotion?: string | null
+          graded_at?: string
+          graded_closed_at?: string | null
+          graded_lots?: number | null
+          graded_net?: number | null
+          graded_r?: number | null
+          model_id?: string | null
+          score_basis?: string | null
+          score_passed?: number | null
+          score_total?: number | null
+          seconds?: number | null
+          snapshot?: Json | null
+          trade_id: string
+          user_id?: string
+          verdict: string
+        }
+        Update: {
+          a_plus?: boolean
+          discretionary?: boolean
+          emotion?: string | null
+          graded_at?: string
+          graded_closed_at?: string | null
+          graded_lots?: number | null
+          graded_net?: number | null
+          graded_r?: number | null
+          model_id?: string | null
+          score_basis?: string | null
+          score_passed?: number | null
+          score_total?: number | null
+          seconds?: number | null
+          snapshot?: Json | null
+          trade_id?: string
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_reviews_model_id_user_id_fkey"
+            columns: ["model_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "models"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_reviews_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      trade_rule_results: {
+        Row: {
+          reason: string | null
+          result: string
+          rule_id: string
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          reason?: string | null
+          result: string
+          rule_id: string
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          reason?: string | null
+          result?: string
+          rule_id?: string
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_rule_results_rule_id_user_id_fkey"
+            columns: ["rule_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_rule_results_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trade_reviews"
+            referencedColumns: ["trade_id", "user_id"]
+          },
+        ]
+      }
+      trade_tags: {
+        Row: {
+          tag_id: string
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          tag_id: string
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          tag_id?: string
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_tags_tag_id_user_id_fkey"
+            columns: ["tag_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_tags_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       trades: {
         Row: {
           account_id: string
@@ -957,6 +1104,7 @@ export type Database = {
           news: Json
           order_type: string
           rev: number
+          risk_cap_mistake_tag_id: string | null
           sessions: Json
           stop_never_widened: boolean
           template_key: string | null
@@ -979,6 +1127,7 @@ export type Database = {
           news?: Json
           order_type?: string
           rev?: number
+          risk_cap_mistake_tag_id?: string | null
           sessions?: Json
           stop_never_widened?: boolean
           template_key?: string | null
@@ -1001,6 +1150,7 @@ export type Database = {
           news?: Json
           order_type?: string
           rev?: number
+          risk_cap_mistake_tag_id?: string | null
           sessions?: Json
           stop_never_widened?: boolean
           template_key?: string | null
@@ -1008,7 +1158,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "trading_settings_risk_cap_tag_fk"
+            columns: ["risk_cap_mistake_tag_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1110,6 +1268,7 @@ export type Database = {
         Returns: undefined
       }
       reorder_models: { Args: { p_ids: string[] }; Returns: undefined }
+      review_problem: { Args: { p: Json; p_me: string }; Returns: string }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string
@@ -1120,6 +1279,7 @@ export type Database = {
         Args: { p_rev: number; p_rows: Json }
         Returns: number
       }
+      save_review: { Args: { p: Json; p_rev: number }; Returns: number }
       save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
@@ -1130,6 +1290,7 @@ export type Database = {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
+      set_risk_cap_tag: { Args: { p_tag: string }; Returns: undefined }
       set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number

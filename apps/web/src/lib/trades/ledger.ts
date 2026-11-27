@@ -21,7 +21,7 @@ const MAX_ROWS = 5000;
 const PAGE = 1000;
 
 /** Every row of a query, page by page in its stable order; null on a failed read or past `MAX_ROWS`. */
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
   const rows: T[] = [];
   for (let from = 0; from <= MAX_ROWS; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);

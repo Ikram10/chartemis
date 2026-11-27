@@ -1,0 +1,77 @@
+import type { Route } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { LiveGradingProvider } from "@/components/grading/live-grading-provider";
+import { AppShell } from "@/components/shell/app-shell";
+import { EmptyState } from "@/components/states";
+import { buttonVariants } from "@/components/ui/button";
+import { loadGradingData } from "@/lib/grading/data";
+
+/**
+ * /grade (Phase 4C-i): the grading queue and panel on your own trades. The source is read once and
+ * kept while you move from trade to trade, so the queue and this session's grades stay put.
+ */
+export default function GradeLayout({ children }: LayoutProps<"/grade">) {
+  return (
+    <Suspense
+      fallback={
+        <AppShell active="grade" variant="app" collapsed>
+          <div aria-busy className="flex flex-col gap-5">
+            <span className="sr-only">Loading your trades to grade</span>
+            <div aria-hidden className="h-7 w-72 rounded-md bg-raised" />
+            <div aria-hidden className="card-surface h-[560px]" />
+          </div>
+        </AppShell>
+      }
+    >
+      <Loaded>{children}</Loaded>
+    </Suspense>
+  );
+}
+
+/** A screen with no grading yet: a heading and one next step. */
+function Gate({ title, description, href, action, secondary }: { title: string; description: string; href: string; action: string; secondary?: { href: string; label: string } }) {
+  return (
+    <AppShell active="grade" variant="app" collapsed>
+      <h1 className="sr-only">Grade</h1>
+      <EmptyState
+        title={title}
+        description={description}
+        action={
+          <div className="flex gap-2">
+            <Link href={href as Route} className={buttonVariants()}>
+              {action}
+            </Link>
+            {secondary ? (
+              <Link href={secondary.href as Route} className={buttonVariants({ variant: "outline" })}>
+                {secondary.label}
+              </Link>
+            ) : null}
+          </div>
+        }
+      />
+    </AppShell>
+  );
+}
+
+async function Loaded({ children }: { children: React.ReactNode }) {
+  const data = await loadGradingData();
+  if (!data.hasSettings) {
+    return <Gate title="Set your time zone and risk first" description="Grading reads your trades in your time zone and checks their risk against your cap." href="/settings/sessions" action="Go to Settings" />;
+  }
+  if (!data.models.length) {
+    return <Gate title="Add a model to grade against" description="Grading checks each trade against your model's rules." href="/models" action="Go to Models" />;
+  }
+  if (!data.queue.length && !data.graded.length) {
+    return (
+      <Gate
+        title="No trades to grade yet"
+        description={data.needPipValue ? `${data.needPipValue} ${data.needPipValue === 1 ? "trade waits" : "trades wait"} for a pip value in its account's currency (Settings → Instruments).` : "Import a file or add a trade, then grade it here."}
+        href="/import"
+        action="Import trades"
+        secondary={{ href: "/add-trade", label: "Add trade" }}
+      />
+    );
+  }
+  return <LiveGradingProvider data={data}>{children}</LiveGradingProvider>;
+}
