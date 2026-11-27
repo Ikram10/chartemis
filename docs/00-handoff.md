@@ -1201,10 +1201,20 @@
 
 - **PR #51. 4C-ii approved by Ikram (27 Nov)** after his staging test on the PR #51 preview. **4C is built and approved.**
 
+## Phase 4C live (27 Nov)
+- **PRs #50 and #51 merged** into `main` in order with merge commits, on Ikram's go-ahead: #50 (`90a4882`), then #51 (`da5edaf`), retargeted to `main` first. CI was green on each, and `main`'s files match the tested #51 head (`b3ac303`).
+- **0021 on prod**, applied after #50 merged:
+  - pre-flight (read-only): 1 user, no trades, accounts or models; only 0021 pending;
+  - the file on `main` equals the one applied to staging (apart from line endings);
+  - on prod, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 reviews), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 23 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4C is complete.**
+
 ## Next actions, in order
-1. **Merge #50, then #51** (retargeted to `main` first), then **0021 on prod**, each on Ikram's go-ahead.
-3. Answer **Q124–Q127, Q131, Q132**.
-4. 4D (0022) → 4E (0023).
+1. **4D** (0022): Today (Prepare → Grade → Close), the official calendar job (Vercel Cron, `economic_events`) and the Progress Tracker on real data. Plan first, from phase-4.md.
+2. Answer **Q124–Q127, Q131, Q132**.
+3. 4E (0023): Notebook and attachments.
 
 ## Open questions (ask Ikram when they matter)
 
