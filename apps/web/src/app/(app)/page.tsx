@@ -39,10 +39,15 @@ export default function HomePage() {
       }
       today={
         <Suspense fallback={<div aria-hidden className="card-surface h-40" />}>
-          <Today />
+          <Today place="top" />
         </Suspense>
       }
-      dateRange="All time"
+      todayBelow={
+        <Suspense fallback={null}>
+          <Today place="below" />
+        </Suspense>
+      }
+      period="All time"
       kpis={
         <Suspense fallback={<EmptyKpis />}>
           <Kpis />
@@ -110,7 +115,7 @@ const challengeViews = cache(async () => {
 async function Kpis() {
   const { selection, trades, failed } = await accountTrades();
   if (failed) return <FiguresUnavailable />;
-  const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, trades: trades.get(a.id)?.trades ?? [] }));
+  const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance, trades: trades.get(a.id)?.trades ?? [] }));
   if (!accounts.some((a) => a.trades.length)) return <EmptyKpis />;
   return <LiveKpis k={kpiFigures(accounts)} />;
 }
@@ -120,8 +125,14 @@ async function Setup() {
   return progress && showGettingStarted(progress.steps, progress.dismissed) ? <GettingStarted steps={progress.steps} setupHref="/models" onDismiss={dismissGettingStarted} /> : null;
 }
 
-async function Today() {
-  const [saved, views] = await Promise.all([loadTradingSettings("/"), challengeViews()]);
+/**
+ * The Today card leads the page before the first trade (3R-iv); once trades are in, the KPI row
+ * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
+ */
+async function Today({ place }: { place: "top" | "below" }) {
+  const [saved, views, { trades }] = await Promise.all([loadTradingSettings("/"), challengeViews(), accountTrades()]);
+  const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
+  if (hasTrades !== (place === "below")) return null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   return (
     <TodayCard

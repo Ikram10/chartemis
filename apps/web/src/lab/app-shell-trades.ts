@@ -33,7 +33,12 @@ export const LAB_LEDGER = accountLedger({
 });
 
 export const LAB_KPIS = kpiFigures([
-  { currency: FTMO_ACCOUNT.currency, breakevenR: FTMO_ACCOUNT.breakevenR, trades: closed.map((t) => ({ r: t.r, net: t.net, day: t.openedAt.slice(0, 10) })) },
+  {
+    currency: FTMO_ACCOUNT.currency,
+    breakevenR: FTMO_ACCOUNT.breakevenR,
+    startBalance: FTMO_ACCOUNT.baseBalance,
+    trades: closed.map((t) => ({ r: t.r, net: t.net, pips: t.pips, day: t.openedAt.slice(0, 10) })),
+  },
 ]);
 
 export const LAB_TRADED_ACCOUNT: TodayAccount = {

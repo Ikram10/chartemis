@@ -24,8 +24,8 @@ export default function LabAppShellWithTrades() {
       now={LAB_NOW}
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
-      dateRange="All time"
-      today={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} />}
+      period="All time"
+      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} />}
       kpis={<LiveKpis k={LAB_KPIS} />}
       cards={
         <ChallengeGrid>

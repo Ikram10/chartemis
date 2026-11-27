@@ -255,25 +255,25 @@ export function AddTrade({
                   <TableBody>
                     {rows.map((f, i) => (
                       <TableRow key={f.key}>
-                        <TableCell className="min-w-52">
+                        <TableCell className="min-w-48">
                           <Input id={`${id}-fill-${f.key}-time`} type="datetime-local" step={1} aria-label={`Fill ${i + 1} time`} aria-required className="h-9" value={f.time} onChange={(e) => setFill(f.key, { time: e.target.value })} />
                         </TableCell>
-                        <TableCell className="min-w-24">
+                        <TableCell className="min-w-20">
                           <Pick label={`Fill ${i + 1} side`} value={f.side} items={["Buy", "Sell"] as const} onChange={(side) => setFill(f.key, { side })} placeholder="Side" />
                         </TableCell>
-                        <TableCell className="min-w-28">
+                        <TableCell className="min-w-24">
                           <Input aria-label={`Fill ${i + 1} price`} aria-required inputMode="decimal" className={priceInput} value={f.price ?? ""} onChange={(e) => setFill(f.key, { price: num(e.target.value) })} />
                         </TableCell>
-                        <TableCell className="min-w-20">
+                        <TableCell className="min-w-16">
                           <Input aria-label={`Fill ${i + 1} lots`} aria-required inputMode="decimal" type={hidden} className={priceInput} value={f.lots ?? ""} onChange={(e) => setFill(f.key, { lots: num(e.target.value) })} />
                         </TableCell>
-                        <TableCell className="min-w-24">
+                        <TableCell className="min-w-16">
                           <Input aria-label={`Fill ${i + 1} commission`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.commission} onChange={(e) => setFill(f.key, { commission: num(e.target.value) ?? 0 })} />
                         </TableCell>
-                        <TableCell className="min-w-20">
+                        <TableCell className="min-w-16">
                           <Input aria-label={`Fill ${i + 1} fee`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.fee} onChange={(e) => setFill(f.key, { fee: num(e.target.value) ?? 0 })} />
                         </TableCell>
-                        <TableCell className="min-w-20">
+                        <TableCell className="min-w-16">
                           <Input
                             aria-label={`Fill ${i + 1} swap (a charge positive, a credit negative)`}
                             title="A charge positive, a credit negative"
@@ -297,6 +297,7 @@ export function AddTrade({
               <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>
+              <p className="type-label text-muted-foreground">Swap: a charge positive, a credit negative.</p>
             </div>
           )}
 
@@ -413,14 +414,14 @@ export function AddTrade({
                 </dd>
                 <dt className="text-muted-foreground">Net after costs</dt>
                 <dd className={cn("text-right tabular-nums", mode !== "privacy" && d.net !== null && signed(d.net))}>{d.net === null ? "—" : mode === "privacy" ? MASK : formatUsd(d.net)}</dd>
+                <dt className="text-muted-foreground">Commission and fees</dt>
+                <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${formatUsd(d.commission + d.fees, { signed: false })}` : formatUsd(0, { signed: false })}</dd>
                 {d.swap !== 0 ? (
                   <>
                     <dt className="text-muted-foreground">Swap</dt>
                     <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.swap > 0 ? `−${formatUsd(d.swap, { signed: false })}` : `+${formatUsd(-d.swap, { signed: false })}`}</dd>
                   </>
                 ) : null}
-                <dt className="text-muted-foreground">Commission and fees</dt>
-                <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${formatUsd(d.commission + d.fees, { signed: false })}` : formatUsd(0, { signed: false })}</dd>
                 <dt className="text-muted-foreground">Lots</dt>
                 <dd className="text-right font-mono tabular-nums">{mode === "privacy" ? MASK : formatRatio(d.lots)}</dd>
               </dl>

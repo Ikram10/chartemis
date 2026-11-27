@@ -78,7 +78,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 - **Running P&L:** area chart, red below zero and green above, minute-by-minute, with entry and exit markers. Computed from fills (see section 3).
 
 ### 2.5 Add trade and Import (seen)
-- **Add trade:** asset-type tabs (Chartemis V1: forex only, so no tabs), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds stop, target, model, setup and an optional "missed trade" toggle.
+- **Add trade:** asset-type tabs (Chartemis V1: forex only, so no tabs), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds a signed **Swap** column (a charge positive, a credit negative; Q122, 27 Nov 2026), stop, target, model, setup and an optional "missed trade" toggle.
 - **Import:** timezone (Europe/London) and file currency selectors (Chartemis default: the account's currency, USD for the FTMO account), then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
 - Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the $80 comes from the import).
 

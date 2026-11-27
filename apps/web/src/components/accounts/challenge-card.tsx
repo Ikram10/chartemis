@@ -142,7 +142,7 @@ export function ChallengeCard({
         ) : riskPct !== undefined && [daily?.state, maxLoss?.state].includes("needs-equity") ? (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
-            <dd className="type-body text-muted-foreground">Needs live equity, which comes with imported trades.</dd>
+            <dd className="type-body text-muted-foreground">Needs live equity (open-position prices), not tracked yet.</dd>
           </div>
         ) : null}
         <div className={cn("flex flex-col gap-1.5 sm:col-span-2", !hideToday && (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>

@@ -82,7 +82,7 @@ export function TodayCard({
                   return (
                     <li key={b.id} className="flex max-w-64 flex-col gap-1">
                       {accountLink(b.id, b.name)}
-                      <span className="type-body text-muted-foreground">Needs live equity, which comes with imported trades.</span>
+                      <span className="type-body text-muted-foreground">Needs live equity (open-position prices), not tracked yet.</span>
                     </li>
                   );
                 const money = hidden ? MASK : formatMoney(b.money, CURRENCY_SYMBOL[b.currency], { signed: false });

@@ -20,6 +20,8 @@ export interface PageHeaderProps {
   /** Opens the Filters panel on load (the lab's `?filters=open`). */
   readonly filtersOpen?: boolean;
   readonly dateRange: string;
+  /** While Filters and Date range are hidden: the period the figures cover, as plain text (no picker). */
+  readonly period?: string;
   readonly account: ReactNode;
   /** Replaces the default unit switch, e.g. one that knows the selection's currency. */
   readonly viewMode?: ReactNode;
@@ -32,7 +34,7 @@ export interface PageHeaderProps {
  * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
  * as removable chips under the header.
  */
-export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], soon = false, filtersOpen, dateRange, account, viewMode, actions }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions }: PageHeaderProps) {
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -47,6 +49,11 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
+          {soon && period ? (
+            <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
+              <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> {period}
+            </span>
+          ) : null}
           {soon ? null : (
             <>
           <span className="inline-flex h-8 items-center rounded-md bg-secondary">

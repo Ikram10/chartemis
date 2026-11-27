@@ -19,16 +19,23 @@ const T: { r: number | null; net: number; day: string; hour: number }[] = [
   { r: -1.05, net: -1050, day: "2026-11-10", hour: 10 },
   { r: 0.5, net: 500, day: "2026-11-10", hour: 11 },
 ];
-const trades = T.map(({ r, net, day }) => ({ r, net, day }));
+// Gross pips are net ÷ 100 here, just to check they add up.
+const trades = T.map(({ r, net, day }) => ({ r, net, day, pips: net / 100 }));
 
 describe("Dashboard figures on 10 hand-worked trades", () => {
   it("KPI row", () => {
-    const k = kpiFigures([{ currency: "USD", breakevenR: 0.1, trades }]);
+    const k = kpiFigures([{ currency: "USD", breakevenR: 0.1, startBalance: 100_000, trades }]);
     // 10 trades, 9 with R. Wins 2.00 + 3.00 + 1.50 + 0.50 = 7.00R (4); losses 3 × −1.05 = −3.15R (3); breakevens 2.
     expect(k).toMatchObject({ trades: 10, withR: 9, wins: 4, breakevens: 2, losses: 3, currency: "USD", days: 7 });
     // Net R = 7.00 − 3.15 + 0.05 − 0.08 = 3.82R. Net $ = 2000 − 1050 + 50 − 1050 + 300 + 3000 − 80 + 1500 − 1050 + 500 = 4,120.
     expect(k.netR).toBeCloseTo(3.82, 10);
     expect(k.netMoney).toBeCloseTo(4120, 10);
+    // % = 4,120 ÷ 100,000 = 4.12%. Gross pips = 4,120 ÷ 100 = 41.2.
+    expect(k.netPct).toBeCloseTo(4.12, 10);
+    expect(k.grossPips).toBeCloseTo(41.2, 10);
+    // Profit factor's caption: +7.00R won, 3.15R lost.
+    expect(k.grossWinR).toBeCloseTo(7, 10);
+    expect(k.grossLossR).toBeCloseTo(3.15, 10);
     // Win rate 4 of 9 = 44.44%. Profit factor 7.00 ÷ 3.15 = 2.2222.
     expect(k.winRatePct).toBeCloseTo((4 / 9) * 100, 10);
     expect(k.profitFactor).toBeCloseTo(7 / 3.15, 10);
@@ -38,6 +45,7 @@ describe("Dashboard figures on 10 hand-worked trades", () => {
     // Days: 2 Nov +0.95 W · 3 Nov +0.05 BE · 4 Nov −1.05 L (no-stop trade left out) · 5 Nov W · 6 Nov −0.08 BE · 9 Nov W · 10 Nov −0.55 L.
     // 3 winning days of 7 = 42.86%.
     expect(k.dayWinPct).toBeCloseTo((3 / 7) * 100, 10);
+    expect(k).toMatchObject({ dayWins: 3, dayBreakevens: 2, dayLosses: 2 });
   });
 
   it("ledger: balance, peak, day start and trading days (Q81, Q86)", () => {
@@ -60,16 +68,17 @@ describe("Dashboard figures on 10 hand-worked trades", () => {
 
   it("no money across currencies (Q93); a set with no R says so, never 0R", () => {
     const mixed = kpiFigures([
-      { currency: "USD", breakevenR: 0.1, trades },
-      { currency: "GBP", breakevenR: 0.1, trades: [{ r: 1, net: 800, day: "2026-11-02" }] },
+      { currency: "USD", breakevenR: 0.1, startBalance: 100_000, trades },
+      { currency: "GBP", breakevenR: 0.1, startBalance: 50_000, trades: [{ r: 1, net: 800, day: "2026-11-02", pips: 10 }] },
     ]);
-    expect(mixed).toMatchObject({ netMoney: null, currency: null, trades: 11, withR: 10 });
-    const noR = kpiFigures([{ currency: "USD", breakevenR: 0.1, trades: [{ r: null, net: 300, day: "2026-11-04" }] }]);
+    expect(mixed).toMatchObject({ netMoney: null, netPct: null, currency: null, trades: 11, withR: 10 });
+    expect(mixed.grossPips).toBeCloseTo(51.2, 10);
+    const noR = kpiFigures([{ currency: "USD", breakevenR: 0.1, startBalance: 100_000, trades: [{ r: null, net: 300, day: "2026-11-04", pips: 3 }] }]);
     expect(noR).toMatchObject({ netR: null, winRatePct: null, profitFactor: null, dayWinPct: null, avgWinR: null, avgLossR: null, netMoney: 300 });
   });
 
   it("each trade's result uses its own account's breakeven threshold", () => {
-    const k = kpiFigures([{ currency: "USD", breakevenR: 0.0, trades: [{ r: 0.05, net: 50, day: "2026-11-03" }] }]);
+    const k = kpiFigures([{ currency: "USD", breakevenR: 0.0, startBalance: 100_000, trades: [{ r: 0.05, net: 50, day: "2026-11-03", pips: 0.5 }] }]);
     expect(k).toMatchObject({ wins: 1, breakevens: 0 });
   });
 });
