@@ -301,8 +301,8 @@ begin
   -- An imported trade keeps its closes.
   msg := null;
   begin
-    perform public.save_trade((select to_jsonb(x) from (select 1) x) || (file -> 'trades' -> 0) || jsonb_build_object('id', (select id from public.trades where position_id = '7000001'),
-      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, (file -> 'trades' -> 0 -> 'legs' -> 1) - 'dedupeKey')) - 'positionId' - '?column?',
+    perform public.save_trade(((file -> 'trades' -> 0) || jsonb_build_object('id', (select id from public.trades where position_id = '7000001'),
+      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, (file -> 'trades' -> 0 -> 'legs' -> 1) - 'dedupeKey'))) - 'positionId',
       (select rev from public.trades where position_id = '7000001'));
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'An imported trade keeps the closes from its file.' then
@@ -386,6 +386,19 @@ begin
       jsonb_build_object('side', 'buy', 'at', '2026-11-18T09:30:00Z', 'price', 1.08225, 'lots', 1, 'commission', 0, 'swap', 0, 'dedupeKey', '7000001|x|1'))));
   exception when check_violation then msg := sqlerrm; when invalid_parameter_value then msg := 'bad'; end;
   if msg is null then raise exception 'FAILED: a merge dropped a stop set by hand'; end if;
+
+  -- An imported trade may wait for its model (0019); a typed trade can't claim to be an import.
+  perform public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'nomodel.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000001', 'modelId', null, 'discretionary', false,
+      'legs', jsonb_build_array((file -> 'trades' -> 0 -> 'legs' -> 0), jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"8000001|k|10"'))))));
+  if (select model_id is null and not discretionary from public.trades where position_id = '8000001') is not true then
+    raise exception 'FAILED: an imported trade with no model was not saved as one';
+  end if;
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'modelId', null, 'positionId', '8000002'), 0);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a typed trade could claim to be an import'; end if;
 
   -- A model trades use can't be deleted.
   perform set_config('role', 'postgres', true);

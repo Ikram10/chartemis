@@ -100,6 +100,7 @@ const DRIFT: [string, TradePayload][] = [
   ["negative risk", { ...GOOD, risk: -1000 }],
   ["missed with a risk", { ...MISSED, risk: 1000 }],
   ["missed with pips", { ...MISSED, pips: 20 }],
+  ["imported, no model yet", { ...GOOD, modelId: null, positionId: "7000001" }],
   ["long", { ...GOOD, direction: "long", stop: 1.08325, target: 1.08525, legs: [{ ...GOOD.legs[0]!, side: "buy" }, { ...GOOD.legs[1]!, side: "sell" }] }],
 ];
 

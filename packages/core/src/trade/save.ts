@@ -126,7 +126,8 @@ export function tradeProblems(p: TradePayload): string[] {
   const missed = p.tradeType === "missed";
   const sign = p.direction === "long" ? 1 : -1;
   const openSide = p.direction === "long" ? "buy" : "sell";
-  if (p.modelId === null && !p.discretionary) problems.push("Pick a model, or mark the trade discretionary.");
+  // An imported trade (it carries its position) may wait for its model until it is graded (0019).
+  if (p.modelId === null && !p.discretionary && p.positionId === undefined) problems.push("Pick a model, or mark the trade discretionary.");
   let entry: number | null = null;
   if (missed) {
     if (p.legs.length > 0) return [...problems, "A missed trade has no fills."];
