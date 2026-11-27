@@ -22,11 +22,18 @@ export interface KpiFigures {
   readonly profitFactor: number | null;
   readonly dayWinPct: number | null;
   readonly days: number;
+  /** The breakeven band a day's summed net R was judged against. */
+  readonly dayBreakevenR: number;
   readonly avgWinR: number | null;
   readonly avgLossR: number | null;
 }
 
-const tone = (v: number | null) => (v === null ? "text-muted-foreground" : v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
+/** Coloured by the sign as displayed (Q76): +0.004R shows "+0.00R" and has no colour. */
+const tone = (v: number | null, digits = 2) => {
+  if (v === null) return "text-muted-foreground";
+  const shown = Number(v.toFixed(digits));
+  return shown > 0 ? "text-laurel" : shown < 0 ? "text-terracotta" : "";
+};
 
 function Dash({ why }: { why: string }) {
   return (
@@ -55,6 +62,8 @@ function Kpi({ label, info, children, note }: { label: string; info: string; chi
  */
 export function LiveKpis({ k }: { k: KpiFigures }) {
   const mode = useViewMode((s) => s.mode);
+  // A figure that leaves trades with no R out says how many it used (feature-parity, nullable R).
+  const ofR = k.withR < k.trades ? `of ${k.withR} with R` : undefined;
   const money = mode === "currency" && k.netMoney !== null && k.currency;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -69,16 +78,16 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           <span className={cn("tabular-nums", tone(k.netR))}>{formatR(k.netR)}</span>
         )}
       </Kpi>
-      <Kpi label="Trade win %" info="Wins over trades with a result, breakevens counted (±your breakeven threshold)." note={k.winRatePct === null ? undefined : `${k.wins} W · ${k.breakevens} BE · ${k.losses} L`}>
+      <Kpi label="Trade win %" info="Wins over trades with a result, breakevens counted (±your breakeven threshold)." note={k.winRatePct === null ? undefined : [`${k.wins} W · ${k.breakevens} BE · ${k.losses} L`, ofR].filter(Boolean).join(" · ")}>
         {k.winRatePct === null ? <Dash why="no trades with R" /> : <span className="tabular-nums">{Math.round(k.winRatePct)}%</span>}
       </Kpi>
-      <Kpi label="Profit factor" info="Net R of the wins ÷ net R of the losses; breakevens left out.">
+      <Kpi label="Profit factor" info="Net R of the wins ÷ net R of the losses; breakevens left out." note={k.profitFactor === null ? undefined : ofR}>
         {k.profitFactor === null ? <Dash why={k.withR ? "no losing trade yet" : "no trades with R"} /> : <span className="tabular-nums">{formatRatio(k.profitFactor)}</span>}
       </Kpi>
-      <Kpi label="Day win %" info="Winning days over days with a result; a day's result is its summed net R (±0.1R breakeven)." note={k.days ? `of ${k.days} ${k.days === 1 ? "day" : "days"}` : undefined}>
+      <Kpi label="Day win %" info={`Winning days over days with a result; a day's result is its summed net R (breakeven within ±${k.dayBreakevenR}R). Trades with no R are left out.`} note={k.days ? `of ${k.days} ${k.days === 1 ? "day" : "days"} with R` : undefined}>
         {k.dayWinPct === null ? <Dash why="no days with R" /> : <span className="tabular-nums">{Math.round(k.dayWinPct)}%</span>}
       </Kpi>
-      <Kpi label="Avg win / avg loss" info="Average winning trade and average losing trade, in R.">
+      <Kpi label="Avg win / avg loss" info="Average winning trade and average losing trade, in R." note={k.avgWinR === null && k.avgLossR === null ? undefined : ofR}>
         {k.avgWinR === null && k.avgLossR === null ? (
           <Dash why="no wins or losses yet" />
         ) : (

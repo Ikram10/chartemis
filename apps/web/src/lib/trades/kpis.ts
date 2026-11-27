@@ -46,6 +46,7 @@ export function kpiFigures(accounts: readonly KpiAccount[]): KpiFigures {
     profitFactor: lost === 0 ? null : wins.reduce((a, b) => a + b, 0) / lost,
     dayWinPct: days.length ? (days.filter((d) => d === "win").length / days.length) * 100 : null,
     days: days.length,
+    dayBreakevenR: dayThreshold,
     avgWinR: mean(wins),
     avgLossR: mean(losses),
   };

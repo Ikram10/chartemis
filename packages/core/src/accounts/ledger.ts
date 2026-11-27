@@ -88,7 +88,8 @@ export function accountLedger(input: LedgerInput): Ledger {
     if (x.kind === "payout") {
       if (!(Number.isFinite(x.amount) && x.amount > 0)) throw new RangeError("A payout must be above 0");
       events.push({ kind: "payout", at, order: 0, amount: x.amount });
-    } else if (x.kind === "reset") events.push({ kind: "reset", at, order: 0 });
+      // On the same date a payout counts before a reset: it is taken from the account the reset ends.
+    } else if (x.kind === "reset") events.push({ kind: "reset", at, order: 0.5 });
     // Fees never change the balance (Q81).
   }
   events.sort((a, b) => a.at - b.at || a.order - b.order);
@@ -102,14 +103,18 @@ export function accountLedger(input: LedgerInput): Ledger {
   let trades = 0;
   for (const e of events) {
     // The balance at the firm's day start is the balance before the first event at or after it.
-    if (dayStart === null && e.at >= todayStart) dayStart = balance;
+    // A payout or reset today is not a day loss: it moves the day start with it (Q81, Q86).
+    const today = e.at >= todayStart;
+    if (dayStart === null && today) dayStart = balance;
     if (e.kind === "reset") {
+      if (today) dayStart = input.start;
       balance = input.start;
       peak = input.start;
       days = new Set();
       trades = 0;
       sinceReset = new Date(e.at);
     } else if (e.kind === "payout") {
+      if (today && dayStart !== null) dayStart -= e.amount;
       balance -= e.amount;
       peak -= e.amount;
     } else {

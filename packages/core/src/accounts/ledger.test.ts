@@ -59,6 +59,26 @@ describe("accountLedger (Q81, Q86)", () => {
     expect(accountLedger({ ...base, trades: [live("2026-11-18T10:00:00Z", 400)], transactions: [] }).dayStartBalance).toBe(100_400);
   });
 
+  it("a payout or reset dated today moves the day start with it, so it never reads as a day loss", () => {
+    const payout = accountLedger({ ...base, trades: [live("2026-11-18T10:00:00Z", 8000)], transactions: [{ kind: "payout", amount: 6000, date: "2026-11-20" }] });
+    expect(payout).toMatchObject({ balance: 102_000, dayStartBalance: 102_000, peak: 102_000 });
+    const reset = accountLedger({ ...base, trades: [live("2026-11-18T10:00:00Z", -9000)], transactions: [{ kind: "reset", amount: 0, date: "2026-11-20" }] });
+    expect(reset).toMatchObject({ balance: 100_000, dayStartBalance: 100_000 });
+    // A trade before the user's midnight but inside the firm's day (Prague), then a payout dated today.
+    const prague = accountLedger({ ...base, dayReset: { time: "00:00", zone: "Europe/Prague" }, trades: [live("2026-11-19T23:30:00Z", 500)], transactions: [{ kind: "payout", amount: 1000, date: "2026-11-20" }] });
+    expect(prague).toMatchObject({ balance: 99_500, dayStartBalance: 99_000 });
+  });
+
+  it("on one date a payout counts before a reset, whatever order they were recorded in", () => {
+    const tx = [
+      { kind: "reset" as const, amount: 0, date: "2026-11-15" },
+      { kind: "payout" as const, amount: 2000, date: "2026-11-15" },
+    ];
+    const l = accountLedger({ ...base, trades: [live("2026-11-10T10:00:00Z", 5000)], transactions: tx });
+    expect(l.balance).toBe(100_000);
+    expect(accountLedger({ ...base, trades: [live("2026-11-10T10:00:00Z", 5000)], transactions: [...tx].reverse() }).balance).toBe(100_000);
+  });
+
   it("refuses a start of 0, a bad date and a non-positive payout", () => {
     expect(() => accountLedger({ ...base, start: 0, trades: [], transactions: [] })).toThrow(RangeError);
     expect(() => accountLedger({ ...base, trades: [], transactions: [{ kind: "payout", amount: 1, date: "15/11/2026" }] })).toThrow(RangeError);

@@ -3,7 +3,7 @@ import { cache, Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
-import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, KpisUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -90,7 +90,8 @@ const accountTrades = cache(async () => {
 
 /** Each selected account's firm limits as of now: one calculation for the Today card and the challenge cards. */
 const challengeViews = cache(async () => {
-  const { selection, saved, now, trades } = await accountTrades();
+  const { selection, saved, now, trades, failed } = await accountTrades();
+  if (failed) return null;
   // Your Risk per trade, for what can still be lost today in R (D3); null when off.
   const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
   return selection.accounts
@@ -108,7 +109,7 @@ const challengeViews = cache(async () => {
 
 async function Kpis() {
   const { selection, trades, failed } = await accountTrades();
-  if (failed) return <KpisUnavailable />;
+  if (failed) return <FiguresUnavailable />;
   const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, trades: trades.get(a.id)?.trades ?? [] }));
   if (!accounts.some((a) => a.trades.length)) return <EmptyKpis />;
   return <LiveKpis k={kpiFigures(accounts)} />;
@@ -121,6 +122,7 @@ async function Setup() {
 
 async function Today() {
   const [saved, views] = await Promise.all([loadTradingSettings("/"), challengeViews()]);
+  if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   return (
     <TodayCard
       settings={saved.settings}
@@ -132,6 +134,7 @@ async function Today() {
 
 async function Cards() {
   const [{ selection }, saved, types, cards] = await Promise.all([data(), loadTradingSettings("/"), loadForUser("/", loadAccountTypes).then((r) => r.data), challengeViews()]);
+  if (!cards) return <FiguresUnavailable label="Challenge" what="Your accounts' balances and limits" />;
   const typeName = (id: string) => types.find((t) => t.id === id)?.name;
   const hint = <DashboardHint cards={cards.length} accounts={selection.accounts.length > 0} />;
   if (!cards.length) return hint;

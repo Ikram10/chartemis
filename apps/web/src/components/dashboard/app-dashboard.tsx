@@ -39,11 +39,14 @@ export function EmptyKpis() {
   );
 }
 
-/** The KPI row when the trades couldn't be read: one plain line, never figures that might be wrong. */
-export function KpisUnavailable() {
+/**
+ * A part of the Dashboard whose trades couldn't be read: one plain line, never figures that might
+ * be wrong (a card on the base balance would show a hit limit as clear).
+ */
+export function FiguresUnavailable({ label = "Figures", what = "Your figures" }: { label?: string; what?: string }) {
   return (
-    <section aria-label="Figures" className="card-surface p-5">
-      <p className="type-body text-muted-foreground">Your figures couldn&apos;t be read just now. Reload the page to try again.</p>
+    <section aria-label={label} className="card-surface p-5">
+      <p className="type-body text-muted-foreground">{what} couldn&apos;t be read just now. Reload the page to try again.</p>
     </section>
   );
 }
