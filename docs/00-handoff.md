@@ -1089,6 +1089,7 @@
 - **Lab (Checkpoint A):** the Stats tab's MAE / MFE row is entered by hand: "Not recorded" + Add; MAE and MFE price inputs; problems once a field is left, one per field, naming the fill; Save off while a problem stands (Q128); Cancel and Escape discard the draft; Clear asks first (Q27); a far-off price warns of a typo. Routes `/lab/trade/19-nov/excursion` and `/excursion/flag`. A stored value that breaks Q6 still shows the Data quality flag, now naming its fills (12 Oct).
 - **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed. For the live page: refresh after a save, so the laurel and flags read the stored value (Q80); show a stale-rev conflict with Reload; pass commission and fees as the entry costs.
 - **Questions for Ikram:** Q128–Q130.
+- **Checkpoint A approved by Ikram (27 Nov)** on the PR #47 preview, with Q128–Q130 as built: a typed MAE/MFE that breaks Q6 blocks Save; Q6 is checked on every fill; running P&L starts at minus the full commission while the drawdown path keeps half at entry.
 
 ## Next actions, in order
 1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
@@ -1137,9 +1138,9 @@
 | 125 | A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
 | 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
 | 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
-| 128 | A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
-| 129 | Check MAE/MFE against **every fill** (built, recommended: an average exit may never have traded), or against the average exit? | 4B-iii-b Checkpoint A |
-| 130 | Running P&L starts at minus the **full** commission (money spent), while the realised drawdown path takes half at entry and half at the exits (Q47). Keep both, or start running P&L at half? | 4B-iii-b Checkpoint A |
+| 128 | *(closed 27 Nov: block Save, Ikram)* A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
+| 129 | *(closed 27 Nov: every fill, Ikram)* Check MAE/MFE against **every fill** (built, recommended: an average exit may never have traded), or against the average exit? | 4B-iii-b Checkpoint A |
+| 130 | *(closed 27 Nov: keep both, Ikram)* Running P&L starts at minus the **full** commission (money spent), while the realised drawdown path takes half at entry and half at the exits (Q47). Keep both, or start running P&L at half? | 4B-iii-b Checkpoint A |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
