@@ -121,6 +121,18 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - the Today card shows the grading count.
 - **Question due here:** **Q87** (is the drawdown risk cut on realised or floating equity?), because `riskCapPct`'s `reducedRisk` now comes from real equity.
 
+**4C plan (approved by Ikram, 27 Nov): two stacked PRs.**
+- **4C-i:** 0021 (`trade_reviews`: one per trade, model, discretionary, snapshot, score, verdict, A+, emotion, seconds taken; `trade_rule_results`; `trade_tags` by tag id; `trading_settings.risk_cap_mistake_tag_id`; `save_review`), the real `/grade` queue and `/grade/[tradeId]` panel (the approved 3R-iii panel), Settings → Risk's risk-cap Mistakes tag.
+- **4C-ii:** the trade page's Strategy tab, tags and A+ laurel, rubric stars in the trade tables, the Models Trades tab and rule cost, the week Discipline score and Today's grading count, all from stored reviews.
+- **Decided (Ikram, 27 Nov):**
+  - **Q133:** grading sets the trade's model and Discretionary flag (an import gets its model this way);
+  - **Q134:** new closes merged onto a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade; never deleted silently;
+  - **Q135:** once graded, a trade's model changes only by re-grading (`save_trade` can't clear it);
+  - **Q136:** re-grading replaces the review (one per trade in V1; the snapshot keeps what it was graded on);
+  - **Q137:** the panel's draft stays in the browser (per trade, through a reload); the server is written once, on Save;
+  - **Q87:** the drawdown risk cut is on realised equity in Phase 4 (no prices); revisit with price data;
+  - **Q138:** the panel's pasted screenshot is hidden in the live app until attachments (4E).
+
 ### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0022**)
 - **Tables:**
   - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);

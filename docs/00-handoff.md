@@ -1130,6 +1130,10 @@
 - The CLI is linked back to staging.
 - **Phase 4A and 4B are complete.**
 
+## Decided on 27 Nov (4C plan, phase-4.md)
+- **4C is two stacked PRs:** 4C-i (0021, saving grades, the real `/grade`, the risk-cap tag setting), then 4C-ii (grades shown on the trade page, trade tables, Models, week cards and Today).
+- **Q133:** grading sets the trade's model and Discretionary flag. **Q134:** new closes on a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade. **Q135:** once graded, the model changes only by re-grading. **Q136:** re-grading replaces the review. **Q137:** the panel's draft stays in the browser; the server is written on Save. **Q87:** realised equity in Phase 4. **Q138:** the pasted screenshot is hidden until 4E.
+
 ## Next actions, in order
 1. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
 2. **4C, grading live (0021):** the 3R-iii grading queue and panel on real trades, per-trade snapshots, trade tags; decide the 4B-ii notes first (model picker for imported trades, a merge onto a graded trade, whether `save_trade` may clear an imported trade's model). Q87 is due.
@@ -1158,7 +1162,7 @@
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 | 81 | *(closed 26 Nov: payouts lower the balance, a reset restarts it at initial, fees never change it, Ikram)* Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
 | 86 | *(closed 26 Nov: yes, a payout lowers the peak by the same amount, Ikram)* Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
-| 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
+| 87 | *(closed 27 Nov: realised equity in Phase 4, no prices; revisit with price data, Ikram)* Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
