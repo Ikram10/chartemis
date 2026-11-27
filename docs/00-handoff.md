@@ -1199,9 +1199,10 @@
   - **Q141:** A+ needs the risk **checked** against a cap: a cap in force and the trade's risk % known. No Risk per trade, or no balance before the trade, withholds A+ (design-direction §6). Built into core `isAPlusScore` (`riskChecked`) and the grading panel. Grades saved before keep the A+ they were saved with (non-negotiable 3).
 - **Not done:** a sidebar badge for the grading count (the layout doesn't reload between pages, so it would go stale); a lab grade for 12 Oct (outside the graded month).
 
+- **PR #51. 4C-ii approved by Ikram (27 Nov)** after his staging test on the PR #51 preview. **4C is built and approved.**
+
 ## Next actions, in order
-1. **Ikram's staging test of 4C-ii** on its PR preview: grade a trade, then see it on the trade page, the table, the week card, the model page and the Today count; re-import with new closes and see the changed-since note. Q139–Q141 answered (27 Nov).
-2. **Merge #50 and the 4C-ii PR**, then **0021 on prod**, each on Ikram's go-ahead.
+1. **Merge #50, then #51** (retargeted to `main` first), then **0021 on prod**, each on Ikram's go-ahead.
 3. Answer **Q124–Q127, Q131, Q132**.
 4. 4D (0022) → 4E (0023).
 
