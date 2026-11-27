@@ -82,17 +82,22 @@ export function sectionRate(graded: readonly GradedItem[], groupId: string): { p
 }
 
 /**
- * Discipline over graded trades (18 Nov definition, generalised): the mean of each graded section's
- * pass rate (passed ÷ decided), in %; a section with nothing decided is left out. Sections are
- * per model (by id), so a set mixing models takes each model's sections as they are. Null when no
- * graded section was decided (a model on the rules basis has none).
+ * Discipline over graded trades (18 Nov: the five star pass rates over the reviewed trades, pooled):
+ * every graded section of every graded trade counts once, so the score is sections passed ÷ sections
+ * decided, in %. With five sections decided on every trade it equals the mean of the five pass rates
+ * (fixture month: 91). A section no rule applied to, or one left open, is left out. Models with
+ * different sections pool the same way. Null when no graded section was decided (a model on the
+ * rules basis has none).
  */
 export function disciplineOf(graded: readonly GradedItem[]): { score: number | null; graded: number } {
   if (!graded.length) return { score: null, graded: 0 };
-  const sectionIds = [...new Set(graded.flatMap((g) => g.snapshot.groups.filter((x) => x.graded).map((x) => x.id)))];
-  const rates = sectionIds
-    .map((id) => sectionRate(graded, id))
-    .filter((r) => r.decided > 0)
-    .map((r) => r.passed / r.decided);
-  return { score: rates.length ? (rates.reduce((a, b) => a + b, 0) / rates.length) * 100 : null, graded: graded.length };
+  let passed = 0;
+  let decided = 0;
+  for (const g of graded)
+    for (const x of g.snapshot.groups) {
+      const s = sectionIn(g.snapshot, x.id);
+      if (s === "passed") passed++;
+      if (s === "passed" || s === "failed") decided++;
+    }
+  return { score: decided ? (passed / decided) * 100 : null, graded: graded.length };
 }
