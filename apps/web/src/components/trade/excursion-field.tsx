@@ -6,7 +6,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { DataQualityFlag } from "@/components/flags";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "./trade-format";
+import { formatPrice } from "./price-format";
 
 export interface Excursion {
   readonly mae: number;

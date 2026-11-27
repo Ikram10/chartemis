@@ -42,7 +42,15 @@ export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly 
             return (
               <TableRow key={t.id} className="h-10">
                 <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
-                <TableCell className="font-medium">{t.symbol}</TableCell>
+                <TableCell className="font-medium">
+                  <Link
+                    href={`/trades/${t.id}` as Route}
+                    className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`${t.symbol} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
+                  >
+                    {t.symbol}
+                  </Link>
+                </TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
                 <TableCell>
                   {t.modelName ?? <span className="text-muted-foreground">No model</span>}

@@ -58,6 +58,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "19 Nov: MFE above the exit and MAE below the entry on a short; each problem names its fill and Save stays off.",
   },
   {
+    path: "/lab/app-shell/trade/19-nov" as Route,
+    title: "Real trade page",
+    description: "The signed-in trade page (4B-iii-b) on 19 Nov: Stats with MAE / MFE entry, Executions, Running P&L. Grading, notes and attachments come later.",
+  },
+  {
+    path: "/lab/app-shell/trade/12-oct" as Route,
+    title: "Real trade page, no R",
+    description: "12 Oct on the real trade page: stop at entry (No stop, money shown), a stored MAE / MFE that breaks Q6.",
+  },
+  {
     path: "/lab/trade/19-nov?pane=running-pnl" as Route,
     title: "Trade page, Running P&L",
     description: "19 Nov: running P&L from the fills only, until price data.",
