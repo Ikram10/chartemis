@@ -1046,8 +1046,10 @@
   - the security advisor is unchanged from 0018;
   - no function signature changed, so the types stay as they are.
 
+- **4B-ii approved by Ikram (27 Nov)** after his import test on the PR #45 preview (import, re-import adds 0, Undo).
+
 ## Next actions, in order
-1. **Ikram's import test** on the PR #45 preview: import the real export (type the 5 initial stops), import it again and see 0 added, then Undo.
+1. **4B-iii** on top of #45: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills), Day and Week views, and the Dashboard, challenge and Today cards on real trades (Q81, Q86). Questions due: Q122, Q123.
 2. **Merge #43, #44 and #45** in order (each retargeted to `main` first), then **0018 on prod**, each on Ikram's go-ahead. Or keep stacking: 4B-ii on top of #45.
 2. 4B-ii (cTrader import; time a 500-position import on staging first), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
