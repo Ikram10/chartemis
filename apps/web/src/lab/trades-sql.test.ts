@@ -94,6 +94,12 @@ const DRIFT: [string, TradePayload][] = [
   ["missed with fills", { ...MISSED, legs: GOOD.legs }],
   ["missed without time", { ...MISSED, openedAt: null }],
   ["missed with money", { ...MISSED, net: 10 }],
+  ["valid stop marked no-stop", { ...GOOD, risk: null, r: null, rStatus: "no-stop" }],
+  ["invalid-stop status", { ...GOOD, risk: null, r: null, rStatus: "invalid-stop" }],
+  ["no-stop with a risk", { ...GOOD, noStop: true, stop: null, r: null, rStatus: "no-stop" }],
+  ["negative risk", { ...GOOD, risk: -1000 }],
+  ["missed with a risk", { ...MISSED, risk: 1000 }],
+  ["missed with pips", { ...MISSED, pips: 20 }],
   ["long", { ...GOOD, direction: "long", stop: 1.08325, target: 1.08525, legs: [{ ...GOOD.legs[0]!, side: "buy" }, { ...GOOD.legs[1]!, side: "sell" }] }],
 ];
 

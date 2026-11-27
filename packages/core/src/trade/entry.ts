@@ -177,7 +177,11 @@ export function deriveEntry(form: EntryForm, ctx: EntryContext): EntryDerived {
   if (malformedTimes.length) missing.push("A date and time as YYYY-MM-DD HH:MM");
   // Without a pip value in the account's currency the fills can't be priced, so there is no P&L
   // either: a typed trade can't be saved until one exists (Q115; rules-auditor, 26 Nov 2026).
-  if (pipValueNeeded) missing.push(`A pip value in ${pipValueNeeded.currency} for this pair (Settings → Instruments)`);
+  // A missed trade is never priced, so it needs no pip value.
+  if (pipValueNeeded && !form.missed) missing.push(`A pip value in ${pipValueNeeded.currency} for this pair (Settings → Instruments)`);
+  // cTrader writes commission as a negative number: a cost typed that way must not be read as 0 (R would rise).
+  if (!form.missed && form.fills.some((f) => (Number.isFinite(f.commission) && f.commission < 0) || (Number.isFinite(f.fee) && f.fee < 0)))
+    missing.push("Commission and fees as positive amounts");
   if (!form.noStop && stop === null) missing.push("Stop (or tick No stop)");
   if (!form.noStop && stop !== null && stopCheck && !stopCheck.ok) missing.push("A stop on the loss side of entry (or tick No stop)");
   if (target !== null && entry !== null && !targetOk) missing.push("A target on the profit side of entry");

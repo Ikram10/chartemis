@@ -967,9 +967,46 @@
   - the Trade page's Strategy tab card **"Automatic fails" is now "Hard rules"**: the model's own hard rules in its order, each Met / Missed (with the Automatic fail flag) / Not checked, as the grading panel says them. Traditional SMC shows two (no dual sweep row marked "Not applicable"); SLQ lists dual sweep before DXY. New capture: `/lab/trade/5-nov?tab=strategy`.
   - still to settle: the Strategy tab's label "graded on version 1 · rubric v3.4" while the rows show the v3.6 template wording (lab pin; real grades keep their own snapshot in 4C).
 
+- **PR #44** opened for 4A-ii (26 Nov), stacked on #43.
+
+## Decided on 26 Nov (4B plan)
+- **Q81:** balance = initial + net of trades − payouts. A **reset** starts the account again at its initial balance: trades before it stay in the journal but no longer count toward limits, buffers or the challenge's trading days. **Fees never change the balance.** (Built in 4B-iii.)
+- **Q86:** a payout lowers the equity peak by the same amount, so it never reads as a drawdown or cuts risk. (Built in 4B-iii.)
+- **4B is three stacked PRs:**
+  - 4B-i: 0018, Add trade and the trade list;
+  - 4B-ii: the real cTrader import, Undo and Import history;
+  - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
+  Migration numbers stay 0018–0021.
+
+## Done on 27 Nov (4B-i so far, branch `phase-4b-trades`, stacked on #44)
+- **Migration 0018** (not applied anywhere yet):
+  - tables `trades` (R nullable, the result decided on net ÷ risk with the account's breakeven), `trade_legs` (de-dupe key unique per account) and `imports` (Undo of the newest only, with a `restore` snapshot for merged positions);
+  - `instruments.pip_value_currency` (Q115, USD by default);
+  - `save_trade` (idempotent on the id; a retried first save is recognised by its payload hash), `set_trade_archived`, `import_trades` (at most 500 positions, close-by-close de-dupe, new closes join their position), `undo_import`;
+  - `delete_model` refuses a model that trades use;
+  - a trigger re-decides an account's results when its breakeven changes.
+- **`supabase/tests/trades_rls.sql`** passes on PGlite with every migration, as do the other three checks (a vitest runs all four).
+- **Core `trade/save.ts`:** `tradePayload` and `tradeProblems`, in 0018's words and order; a drift test runs 27 cases against SQL.
+- **Web:**
+  - Add trade is one component for the lab and the app (`components/entry/entry-context.ts`). The app adds Account, Discretionary (Q101) and the Q115 pip-value message. The lab form is unchanged.
+  - Add trade needs saved settings, so typed times are never read as UTC by guess.
+  - `lib/trades` holds `parseTradeForm`, `loadEntryContext`, `loadTrades` and `saveTrade`. Save works the trade out again on the server through core.
+  - `/add-trade` and `/trades` (Table view, newest 500, colours from the stored result). The app sidebar shows Trades and Add trade.
+  - Hand-written database types for 0018; run `pnpm db:types` after staging and diff.
+- **Reviews:**
+  - db-security: no cross-user leak. Its blocker (a NULL shape check let a trade with no model through) and the majors are fixed: capped numbers, ISO finite times, no account moves, no caller import ids, exact Undo, archived accounts and instruments.
+  - server-code: findings fixed.
+  - rules: findings fixed. A negative commission or fee is now a form problem, never read as 0; the R status must match the stop; results follow the account's breakeven.
+- **Accepted, to note:**
+  - SQL can't check gross, risk or pips without the pip value, so a signed-in user calling `save_trade` directly can only misstate their own trades. Before outside users (Q112), store the pip value used and check gross in SQL.
+  - Time a full 500-position import on staging: Supabase stops a statement at 8 s; PGlite doesn't.
+  - MAE and MFE have columns but no write path until 4B-iii.
+  - Add trade's Setup field is not saved yet; tags arrive with grading (4C).
+- **Question for Ikram:** Q122.
+
 ## Next actions, in order
-1. **4A-ii:** reviews done (rules-auditor, ui-reviewer, docs-sync; findings fixed); open the PR stacked on #43, then Ikram's look at the changed lab screens.
-2. 4B → 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
+1. **4B-i:** 0018 on staging (on Ikram's go-ahead), the four SQL checks there, `pnpm db:types`, then the PR stacked on #44 and Ikram's staging test (add a few trades by hand).
+2. 4B-ii (cTrader import), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -992,8 +1029,8 @@
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
-| 81 | Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
-| 86 | Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
+| 81 | *(closed 26 Nov: payouts lower the balance, a reset restarts it at initial, fees never change it, Ikram)* Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
+| 86 | *(closed 26 Nov: yes, a payout lowers the peak by the same amount, Ikram)* Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
 | 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
@@ -1006,6 +1043,7 @@
 | 119 | Promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded? | 3R-ii-b-3 staging test |
 | 120 | *(closed 26 Nov: never blocks Save; a warning, and the verdict is Rule break, Discretionary kept on discretionary trades; the linked Mistakes tag is added)* Should a risk above the cap block Save? | — |
 | 121 | *(closed 26 Nov: yes, `riskPct` and `r` in the snapshot beside `riskCapPct`)* Keep the trade's risk % and R in the snapshot? | — |
+| 122 | Add trade has Commission and Fee but no Swap, as TradeZella's form. An overnight trade typed by hand leaves out its swap unless it is typed as a fee, and a swap credit can't be entered. Add a signed Swap column, or keep overnight trades import-only? | 4B-iii |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

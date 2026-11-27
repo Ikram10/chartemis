@@ -3,9 +3,9 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { NoStopFlag } from "@/components/flags";
-import { RValue } from "@/components/r-value";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import type { TradeListRow } from "@/lib/trades/mapping";
@@ -15,7 +15,8 @@ const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
 /**
  * The Trades table on real trades (design-direction §2.3, Trade view; Phase 4B-i): newest first, net
  * in the account's currency (masked in privacy), R net of costs, and a No stop flag in place of R
- * when there is none, never 0R. Day and Week views come with 4B-iii.
+ * when there is none, never 0R. Colours come from the stored result, decided on R with the account's
+ * own breakeven; a trade with no R keeps a neutral net (Q78). Day and Week views come with 4B-iii.
  */
 export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly TradeListRow[]; timeZone: string; currencyOf: Readonly<Record<string, string>> }) {
   const mode = useViewMode((s) => s.mode);
@@ -49,12 +50,12 @@ export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly 
                   {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{t.window ?? "—"}</TableCell>
-                <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && t.net !== null && (t.net > 0 ? "text-laurel" : t.net < 0 ? "text-terracotta" : ""))}>
+                <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && (t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : ""))}>
                   {t.net === null ? "—" : mode === "privacy" ? MASK : formatMoney(t.net, symbol)}
                 </TableCell>
                 <TableCell className="text-right">
                   {t.r !== null ? (
-                    <RValue value={t.r} />
+                    <span className={cn("font-medium tabular-nums", t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "text-muted-foreground")}>{formatR(t.r)}</span>
                   ) : t.rStatus === "missed" ? (
                     <span className="text-muted-foreground">—</span>
                   ) : t.rStatus === "no-pip-value" ? (

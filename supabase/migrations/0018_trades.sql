@@ -313,10 +313,13 @@ begin
     return 'The target must be on the profit side of the entry.';
   end if;
   if missed then
-    if gross is not null or net is not null or r is not null or p ->> 'rStatus' <> 'missed' then
+    if gross is not null or net is not null or r is not null or risk is not null or public.settings_num(p -> 'pips') is not null or p ->> 'rStatus' <> 'missed' then
       return 'A missed trade has no result.';
     end if;
     return null;
+  end if;
+  if (p -> 'noStop')::boolean <> (p ->> 'rStatus' = 'no-stop') or p ->> 'rStatus' in ('invalid-stop', 'missed') then
+    return 'The R status must match the stop.';
   end if;
   select coalesce(sum((e.value ->> 'commission')::numeric + (e.value ->> 'swap')::numeric), 0) into costs
   from pg_catalog.jsonb_array_elements(p -> 'legs') e;
@@ -324,10 +327,10 @@ begin
     return 'Net must equal gross minus commission and swap.';
   end if;
   if p ->> 'rStatus' = 'ok' then
-    if (p -> 'noStop')::boolean or risk is null or risk <= 0 or r is null or abs(r - net / risk) > 1e-6 then
+    if risk is null or risk <= 0 or r is null or abs(r - net / risk) > 1e-6 then
       return 'R must equal net ÷ risk.';
     end if;
-  elsif r is not null or p ->> 'rStatus' = 'missed' then
+  elsif r is not null or risk is not null then
     return 'A trade with no usable stop has no R.';
   end if;
   return null;
@@ -354,7 +357,8 @@ declare
   v_comm numeric;
   v_swap numeric;
   v_be numeric;
-  v_r numeric := public.settings_num(p -> 'r');
+  -- R worked out here (net ÷ risk), so the result is decided on it, not on the payload's rounding.
+  v_r numeric := case when p ->> 'rStatus' = 'ok' then public.settings_num(p -> 'net') / public.settings_num(p -> 'risk') end;
   v_symbol text;
 begin
   select symbol into v_symbol from public.instruments where id = (p ->> 'instrumentId')::uuid and user_id = me;
@@ -785,6 +789,27 @@ begin
   update public.imports set undone_at = now() where id = imp.id;
 end;
 $$;
+
+-- A trade's result follows its account's breakeven threshold: when save_breakevens (0009) changes
+-- it, every trade with an R in that account is decided again (old trades follow the new threshold;
+-- graded rules keep their snapshots, but the threshold is an account setting, not a rule).
+create function public.trades_rebreak()
+returns trigger
+language plpgsql
+-- Users can't write trades; the trigger touches only the changed account's own rows.
+security definer
+set search_path = ''
+as $$
+begin
+  update public.trades t set
+    result = case when abs(t.r) <= new.breakeven_r + 1e-9 then 'breakeven' when t.r > 0 then 'win' else 'loss' end
+  where t.account_id = new.id and t.user_id = new.user_id and t.r is not null;
+  return new;
+end;
+$$;
+revoke execute on function public.trades_rebreak() from public, anon, authenticated;
+create trigger accounts_breakeven_results after update of breakeven_r on public.accounts
+  for each row when (old.breakeven_r is distinct from new.breakeven_r) execute function public.trades_rebreak();
 
 -- delete_model (0015) now refuses a model that trades use, in plain words, before the foreign key does.
 create or replace function public.delete_model(p_id uuid)

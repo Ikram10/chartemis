@@ -127,6 +127,14 @@ begin
   perform public.save_trade(good || jsonb_build_object('id', t3, 'gross', 150, 'net', 100, 'r', 0.1), 0);
   if (select result from public.trades where id = t3) <> 'breakeven' then raise exception 'FAILED: +0.1R is not breakeven'; end if;
 
+  -- Changing the account's breakeven re-decides its results: +0.1R is a win at ±0.05R, breakeven again at ±0.1R.
+  perform set_config('role', 'postgres', true);
+  update public.accounts set breakeven_r = 0.05 where id = acc;
+  if (select result from public.trades where id = t3) <> 'win' then raise exception 'FAILED: a breakeven change left a stale result'; end if;
+  update public.accounts set breakeven_r = 0.1 where id = acc;
+  if (select result from public.trades where id = t3) <> 'breakeven' then raise exception 'FAILED: the breakeven change back left a stale result'; end if;
+  perform set_config('role', 'authenticated', true);
+
   -- A missed trade: no fills, no money.
   perform public.save_trade(missed, 0);
   if (select trade_type || ':' || coalesce(result, '-') || ':' || (closed_at is null)::text from public.trades where id = t2) <> 'missed:-:true' then
@@ -147,6 +155,7 @@ begin
       ('net', good || jsonb_build_object('id', gen_random_uuid(), 'net', 2000), 'Net must equal gross minus commission and swap.'),
       ('r', good || jsonb_build_object('id', gen_random_uuid(), 'r', 2), 'R must equal net ÷ risk.'),
       ('no-stop r', good || jsonb_build_object('id', gen_random_uuid(), 'noStop', true, 'rStatus', 'no-stop'), 'A trade with no usable stop has no R.'),
+      ('status vs stop', good || jsonb_build_object('id', gen_random_uuid(), 'risk', null, 'r', null, 'rStatus', 'no-stop'), 'The R status must match the stop.'),
       ('missed fills', missed || jsonb_build_object('id', gen_random_uuid(), 'legs', good -> 'legs'), 'A missed trade has no fills.'),
       ('missed time', missed || jsonb_build_object('id', gen_random_uuid(), 'openedAt', null), 'A missed trade needs its planned entry and time.'),
       ('missed money', missed || jsonb_build_object('id', gen_random_uuid(), 'net', 10), 'A missed trade has no result.')

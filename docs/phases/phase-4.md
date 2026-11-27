@@ -59,6 +59,12 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
 - **Questions closed here (26 Nov, Ikram):** Q6 (excursion check widened) and Q115 (a pip value names its currency; another account currency gives no R and a flag; Add trade asks for the pip value before Save).
 
 ### 4B — Trades in (`phase-4b-trades`; migration **0018**)
+**Split (Ikram, 26 Nov 2026):**
+- 4B-i: 0018, Add trade and the trade list;
+- 4B-ii: the real cTrader import, Undo and Import history;
+- 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
+
+Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 - **Tables:**
   - `instruments.pip_value_currency` (Q115; default USD, shown on Settings → Instruments);
   - `trades`: account, instrument, model (optional), discretionary, direction, `trade_type` live/missed/sample, planned stop/target, risk, gross, commission, swap, net, **`r` nullable**, result, session, window, MAE/MFE (hand-entered), `source`, `import_id`, `dedupe_key` unique per account, `rev`;
@@ -80,7 +86,9 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - The Dashboard KPIs, calendar and challenge cards read real trades: balance, day-start balance and trading days from trades.
   - Today's "Can still lose today" uses real equity.
 - **Lab first only for new screens:** the MAE/MFE entry and a missed-trade row.
-- **Questions due here:** **Q81** and **Q86** (do payouts or resets change the balance or the peak?).
+- **Questions closed here (26 Nov, Ikram):**
+  - Q81: payouts lower the balance, a reset restarts it at initial, fees never change it;
+  - Q86: a payout lowers the equity peak by the same amount.
 - **Tests:**
   - `trades_rls.sql`;
   - PGlite drift for the save checks;

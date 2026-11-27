@@ -74,7 +74,9 @@ export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, m
   if (derived.r?.kind === "ok") return "ok";
   if (derived.r?.kind === "no-stop") return "no-stop";
   if (derived.r?.kind === "invalid-stop") return "invalid-stop";
-  return derived.pipValueNeeded ? "no-pip-value" : "no-stop";
+  if (derived.pipValueNeeded) return "no-pip-value";
+  // With nothing missing a trade has an R or one of the reasons above; anything else is a bug.
+  throw new RangeError("The trade has no R and no reason for it");
 }
 
 /** The save payload for a typed trade whose form has nothing missing (`derived.missing` empty). */
@@ -146,13 +148,14 @@ export function tradeProblems(p: TradePayload): string[] {
   }
   if (p.target !== null && (p.target - entry) * sign <= 1e-9) return [...problems, "The target must be on the profit side of the entry."];
   if (missed) {
-    if (p.gross !== null || p.net !== null || p.r !== null || p.rStatus !== "missed") problems.push("A missed trade has no result.");
+    if (p.gross !== null || p.net !== null || p.r !== null || p.risk !== null || p.pips !== null || p.rStatus !== "missed") problems.push("A missed trade has no result.");
     return problems;
   }
+  if (p.noStop !== (p.rStatus === "no-stop") || p.rStatus === "invalid-stop" || p.rStatus === "missed") return [...problems, "The R status must match the stop."];
   const costs = p.legs.reduce((a, l) => a + l.commission + l.swap, 0);
   if (p.gross === null || p.net === null || Math.abs(p.net - (p.gross - costs)) > 0.005) return [...problems, "Net must equal gross minus commission and swap."];
   if (p.rStatus === "ok") {
-    if (p.noStop || p.risk === null || p.r === null || Math.abs(p.r - p.net / p.risk) > 1e-6) problems.push("R must equal net ÷ risk.");
-  } else if (p.r !== null || p.rStatus === "missed") problems.push("A trade with no usable stop has no R.");
+    if (p.risk === null || !(p.risk > 0) || p.r === null || Math.abs(p.r - p.net / p.risk) > 1e-6) problems.push("R must equal net ÷ risk.");
+  } else if (p.r !== null || p.risk !== null) problems.push("A trade with no usable stop has no R.");
   return problems;
 }
