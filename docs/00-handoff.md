@@ -1121,11 +1121,19 @@
 - **Reviews:** rules (Q93 and colour defects fixed), server-code (cap fixed, Trades error page), ui and ux findings fixed. Left as minor: the last Trades view isn't remembered; the trade table in R mode still shows Net $ beside Net R.
 - **PR #48. 4B-iii-b-2 approved by Ikram (27 Nov)** after his staging test on the PR #48 preview. **4B is built and approved.**
 
+## Phase 4A and 4B live (27 Nov)
+- **PRs #43–#48 merged** into `main` in order with merge commits, on Ikram's go-ahead: #43 (`8d65098`), #44 (`67fcd5a`), #45 (`35a0cdf`), #46 (`412b427`), #47 (`6366f02`), #48 (`28eb875`). Each stacked PR was retargeted to `main` first, CI was green on each, and after every merge `main`'s files matched the tested head.
+- **0018, 0019 and 0020 on prod**, applied before #45 merged (the CLI pushes every pending migration at once; 0020 only adds a function and tightens Undo, so it was safe ahead of its code):
+  - pre-flight (read-only): 1 user, no accounts, no instruments, no `trades` table; only 0018–0020 pending;
+  - on prod, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 21 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4A and 4B are complete.**
+
 ## Next actions, in order
-1. **Merge #43 → #48** in order, each retargeted to `main` first, CI green on each (Ikram's go-ahead).
-2. **0018, 0019 and 0020 on prod**, right after their PRs merge (Ikram's go-ahead; 0020 before #47's code is live).
-3. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
-4. 4C (grading live, 0021) → 4D (0022) → 4E (0023), each with Ikram's staging test, then prod on his go-ahead.
+1. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
+2. **4C, grading live (0021):** the 3R-iii grading queue and panel on real trades, per-trade snapshots, trade tags; decide the 4B-ii notes first (model picker for imported trades, a merge onto a graded trade, whether `save_trade` may clear an imported trade's model). Q87 is due.
+3. 4D (0022) → 4E (0023), each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
 
