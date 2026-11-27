@@ -38,6 +38,8 @@ export interface JournalTrade {
   readonly discretionary: boolean;
   /** Imported and still waiting for its model (graded in 4C sets it). */
   readonly awaitingModel: boolean;
+  /** The trade's R status (0018): "no-pip-value" has a stop but no risk in the account's currency yet. */
+  readonly rStatus: "ok" | "no-stop" | "invalid-stop" | "no-pip-value" | "missed";
 }
 
 export interface JournalAccount {
@@ -82,7 +84,7 @@ export function ruleRows(rules: readonly (ProgressRuleSetting & { readonly rev?:
       stage: "trade",
       title: "Max loss per day",
       format: "percent",
-      condition: dailyStopPct === null ? "Off: no daily stop in your risk settings" : `Realised loss within ${dailyStopPct}% of the day's start`,
+      condition: dailyStopPct === null ? "Off: no daily stop in your risk settings" : `Realised loss within ${Math.abs(dailyStopPct)}% of the day's start`,
       src: "Your daily stop (Settings → Risk)",
     },
   };
@@ -128,6 +130,8 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       const before = Date.parse(t.openedAt);
       const balance = account ? equityPath(account.start, account.events, before).at(-1)! : null;
       const reduced = account && input.risk.drawdown ? reducedRiskAt(account.start, account.events, before, input.risk.drawdown) : false;
+      // Q60/Q115: a stop with no pip value yet, or no known balance, can't be checked: open, never 0%.
+      const riskUnchecked = t.rStatus === "no-pip-value" || (t.risk !== null && !(balance !== null && balance > 0));
       return {
         openedAt: clock(t.openedAt, tz),
         model: t.modelId,
@@ -137,10 +141,12 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
         entry: t.entry,
         stop: t.stop,
         net: t.net ?? 0,
-        risk: t.risk,
         commission: t.commission,
-        swap: Math.max(0, t.swap),
-        riskPct: t.risk !== null && balance ? (t.risk / balance) * 100 : t.risk === null ? null : 0,
+        // Signed (Q122): a credit is negative and shrinks the allowance by what it added to net.
+        swap: t.swap,
+        risk: riskUnchecked ? null : t.risk,
+        riskPct: riskUnchecked || t.risk === null ? null : (t.risk / balance!) * 100,
+        riskUnchecked,
         capPct: riskCapPct({ discretion: t.discretionary, reducedRisk: reduced }, input.risk),
       };
     });
@@ -161,9 +167,12 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       worst = worst === null ? pct : Math.min(worst, pct);
     }
     const nowClock = toWallTime(input.now, tz).slice(11, 16);
+    // D1: the plan's first save counts only on the day itself; one dated later (a backfill) is read as
+    // after the limit and after every entry, never "on time" (0022 stamps only today's anyway).
+    const firstSaved = entry?.planFirstSavedAt ? (dayOf(entry.planFirstSavedAt) === day ? clock(entry.planFirstSavedAt, tz) : "23:59:59") : null;
     const result = dayChecks({
       rules: input.rules,
-      planFirstSavedAt: entry?.planFirstSavedAt ? clock(entry.planFirstSavedAt, tz) : null,
+      planFirstSavedAt: firstSaved,
       closed,
       ...(closed ? {} : { now: nowClock }),
       trades: dayTrades,
@@ -177,7 +186,7 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
         return { ...base, value: entry?.planFirstSavedAt ? `${clock(entry.planFirstSavedAt, tz).slice(0, 5)}${result.journal?.late ? " · late" : ""}` : null, late: result.journal?.late ?? false, due: result.journal?.due ?? null };
       if (key === "max-loss-per-day") return { ...base, value: null, ...(worst === null ? {} : { pctOfBalance: worst }) };
       if (key === "playbook-match") return { ...base, value: n ? `${dayTrades.filter((t) => t.model && !t.discretionary).length} of ${n}` : null };
-      if (key === "stop-loss-match") return { ...base, value: n ? `${dayTrades.filter((t) => t.risk !== null).length} of ${n}` : null };
+      if (key === "stop-loss-match") return { ...base, value: n ? `${trades.filter((t) => t.rStatus === "ok" || t.rStatus === "no-pip-value").length} of ${n}` : null };
       return { ...base, value: n ? `${n} ${n === 1 ? "trade" : "trades"}` : null };
     });
     days.push({

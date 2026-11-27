@@ -164,7 +164,8 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
   const from = minusDays(today, DAYS_SCORED - 1);
   // A day's trades are read from the day before `from` (UTC), so a zone ahead of UTC loses none.
   const fromInstant = `${minusDays(from, 1)}T00:00:00Z`;
-  const accounts = await loadAccounts();
+  // D8: the same accounts as today's count (active ones): an archived account's trades leave Progress.
+  const accounts = (await loadAccounts()).filter((a) => a.status === "active");
   const accountIds = accounts.map((a) => a.id);
   const [entries, trades, closed, txs] = await Promise.all([
     readAll((f, t) => supabase.from("daily_entries").select("day, plan_first_saved_at, closed_at").gte("day", from).order("day").range(f, t)).then(must),
@@ -172,7 +173,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
       ? readAll((f, t) =>
           supabase
             .from("trades")
-            .select("id, account_id, opened_at, closed_at, direction, entry, stop, net, r, risk, commission, swap, model_id, discretionary, source")
+            .select("id, account_id, opened_at, closed_at, direction, entry, stop, net, r, risk, commission, swap, model_id, discretionary, source, r_status")
             .in("account_id", accountIds)
             .is("archived_at", null)
             .eq("trade_type", "live")
@@ -206,11 +207,17 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     discretionary: t.discretionary,
     // An import waits for its model until it is graded (0019); a typed trade always has one or the flag.
     awaitingModel: t.model_id === null && !t.discretionary && t.source === "ctrader",
+    rStatus: (["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"] as const).find((x) => x === t.r_status) ?? "no-stop",
   }));
   const events = new Map<string, EquityEvent[]>();
   const push = (id: string, e: EquityEvent) => events.set(id, [...(events.get(id) ?? []), e]);
   for (const t of closed) if (t.closed_at && t.net !== null) push(t.account_id, { at: Date.parse(t.closed_at), kind: "trade", amount: t.net });
-  for (const x of txs) push(x.account_id, { at: Date.parse(`${x.occurred_on}T00:00:00Z`), kind: x.kind === "payout" || x.kind === "reset" ? x.kind : "fee", amount: x.amount });
+  // D6: a transaction counts at the start of its date in your zone, as the ledger.
+  const midnight = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+    return zonedWallTimeToUtc(y, m, d, 0, 0, tz).getTime();
+  };
+  for (const x of txs) push(x.account_id, { at: midnight(x.occurred_on), kind: x.kind === "payout" || x.kind === "reset" ? x.kind : "fee", amount: x.amount });
 
   const days = progressDays({
     timeZone: tz,
@@ -233,14 +240,18 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     const m = Math.round(planTimes.map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))).reduce((a, b) => a + b, 0) / planTimes.length);
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} (${planTimes.length} ${planTimes.length === 1 ? "day" : "days"})`;
   })();
+  // D9: the averages read the scored days' trades only; a trade still waiting for its model isn't counted for Playbook match.
+  const scored = new Set(days.map((d) => d.date));
+  const inPeriod = journalTrades.filter((t) => scored.has(dateKeyIn(new Date(t.openedAt), tz)));
+  const decidedModel = inPeriod.filter((t) => !t.awaitingModel);
   const share = (ok: number, n: number) => (n ? `${Math.round((ok / n) * 100)}% of ${n} ${n === 1 ? "trade" : "trades"}` : "No trades");
-  const losses = journalTrades.filter((t) => t.net !== null && t.risk !== null && t.net < 0);
-  const lossR = trades.filter((t) => t.r !== null && t.r < 0).map((t) => t.r!);
+  const losses = inPeriod.filter((t) => t.net !== null && t.risk !== null && t.net < 0);
+  const lossR = trades.filter((t) => t.r !== null && t.r < 0 && inPeriod.some((x) => x.id === t.id)).map((t) => t.r!);
   const dips = days.flatMap((d) => d.checks.filter((c) => c.rule === "max-loss-day" && c.pctOfBalance !== undefined).map((c) => c.pctOfBalance!));
   const averages: Record<RuleId, RuleSummary["average"]> = {
     "journal-by": { kind: "text", text: avgTime },
-    "playbook-match": { kind: "text", text: share(journalTrades.filter((t) => t.modelId && !t.discretionary).length, journalTrades.length) },
-    "stop-loss-match": { kind: "text", text: share(journalTrades.filter((t) => t.risk !== null).length, journalTrades.length) },
+    "playbook-match": { kind: "text", text: share(decidedModel.filter((t) => t.modelId && !t.discretionary).length, decidedModel.length) },
+    "stop-loss-match": { kind: "text", text: share(inPeriod.filter((t) => t.rStatus === "ok" || t.rStatus === "no-pip-value").length, inPeriod.length) },
     "max-loss-trade": lossR.length
       ? { kind: "text", text: `avg loss ${(lossR.reduce((a, b) => a + b, 0) / lossR.length).toFixed(2).replace("-", "−")}R (${lossR.length} ${lossR.length === 1 ? "trade" : "trades"})` }
       : { kind: "text", text: losses.length ? "No losses with R" : "No losses" },

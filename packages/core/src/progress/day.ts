@@ -27,6 +27,11 @@ export interface DayTrade extends StopInput, TradeLossInput {
   readonly discretionary: boolean;
   /** An imported trade still waiting for its model (graded in 4C sets it): Playbook match stays open. */
   readonly awaitingModel: boolean;
+  /**
+   * The risk can't be checked yet: a stop but no pip value in the account's currency (Q115), or no
+   * known balance before the trade. Max loss per trade stays open for the day, never passed at 0%.
+   */
+  readonly riskUnchecked?: boolean;
 }
 
 export interface DayInput {
@@ -41,7 +46,7 @@ export interface DayInput {
   readonly trades: readonly DayTrade[];
   /** The day's worst realised result, % of its starting balance (negative for a loss); null with no trade. */
   readonly worstRealisedPct: number | null;
-  /** Your daily stop as a % (positive, e.g. 2), or null when off. */
+  /** Your daily stop, % of the day's start, negative as settings store it (−2 for Ikram's), or null when off. */
   readonly dailyStopPct: number | null;
 }
 
@@ -77,10 +82,15 @@ export function dayChecks(input: DayInput): DayChecks {
   }
   if (on.has("playbook-match")) outcomes["playbook-match"] = playbookMatchDay(input.trades);
   if (on.has("stop-loss-match")) outcomes["stop-loss-match"] = stopLossMatch(input.trades);
-  if (on.has("max-loss-per-trade")) outcomes["max-loss-per-trade"] = maxLossPerTrade(input.trades);
-  if (on.has("max-loss-per-day")) {
-    // The daily stop as a negative limit (−2% for Ikram's 2%); Q61: open for the whole unfinished day.
-    outcomes["max-loss-per-day"] = maxLossPerDay(input.worstRealisedPct, input.closed, input.dailyStopPct === null ? null : -input.dailyStopPct);
+  if (on.has("max-loss-per-trade")) {
+    const checked = maxLossPerTrade(input.trades.filter((t) => !t.riskUnchecked));
+    outcomes["max-loss-per-trade"] = checked !== "missed" && input.trades.some((t) => t.riskUnchecked) ? "open" : checked;
   }
-  return { outcomes, journal, score: scoreDay(Object.values(outcomes)) };
+  if (on.has("max-loss-per-day")) {
+    // The stop is stored negative (settings: −2); Q61: open for the whole unfinished day.
+    outcomes["max-loss-per-day"] = maxLossPerDay(input.worstRealisedPct, input.closed, input.dailyStopPct === null ? null : -Math.abs(input.dailyStopPct));
+  }
+  const score = scoreDay(Object.values(outcomes));
+  // Q61/Q62: an unfinished day neither extends nor breaks a streak, even with no rule left open.
+  return { outcomes, journal, score: input.closed ? score : { ...score, perfect: null } };
 }

@@ -96,7 +96,9 @@ export function ruleSummaries(rules: readonly ProgressRuleRow[], days: readonly 
   return rules.map((rule) => {
     const outcomes = days.flatMap((d) => d.checks.filter((c) => c.rule === rule.id).map((c) => c.outcome));
     const fr = followRate(outcomes);
-    const runs = streaks(outcomes.map((o) => (o === "met" ? true : o === "missed" ? false : null)));
+    // Like the perfect-day streak, a rule's streak runs Mon–Fri; a weekend day still counts in its follow rate.
+    const weekdays = days.filter((d) => d.weekday).flatMap((d) => d.checks.filter((c) => c.rule === rule.id).map((c) => c.outcome));
+    const runs = streaks(weekdays.map((o) => (o === "met" ? true : o === "missed" ? false : null)));
     return { rule, today: today.checks.find((c) => c.rule === rule.id) ?? null, met: fr.met, decided: fr.decided, rate: fr.rate, streak: runs.current, average: averages[rule.id] };
   });
 }

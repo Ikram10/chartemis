@@ -1,5 +1,5 @@
 import "server-only";
-import { checkExcursionFills, pipValueFor, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
+import { checkExcursionFills, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
 import { loadSelection } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL, type AccountForm } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
@@ -145,8 +145,9 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   for (const x of closed) if (x.closed_at && x.net !== null) push(x.account_id, { at: new Date(x.closed_at).getTime(), kind: "trade", amount: x.net });
   for (const x of txs) {
     const kind = x.kind === "payout" || x.kind === "reset" ? x.kind : "fee";
-    // A transaction counts at the start of its date (the ledger reads it in your zone; UTC midnight is close enough to order it before that day's trades).
-    push(x.account_id, { at: Date.parse(`${x.occurred_on}T00:00:00Z`), kind, amount: x.amount });
+    // A transaction counts at the start of its date in your zone, as the ledger (Q81).
+    const [y, m, d] = x.occurred_on.split("-").map(Number) as [number, number, number];
+    push(x.account_id, { at: zonedWallTimeToUtc(y, m, d, 0, 0, tz).getTime(), kind, amount: x.amount });
   }
 
   const trades: Record<string, GradeTrade> = {};

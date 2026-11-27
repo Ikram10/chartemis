@@ -107,7 +107,7 @@ export interface TradeLossInput {
   readonly net: number;
   /** Planned risk in account currency (stop distance × lots × pip value). null when the trade has no usable stop. */
   readonly risk: number | null;
-  /** Costs as positive amounts. */
+  /** Commission as a positive amount; swap signed (a charge positive, a credit negative, Q122). */
   readonly commission: number;
   readonly swap: number;
   /** Planned risk as % of the balance before the trade; null when the trade has no usable stop. */
@@ -140,8 +140,9 @@ const EPS = 1e-9;
  * and Stop-loss match (Q60). A trade with a risk must also carry its risk %.
  */
 export function tradeWithinMaxLoss(t: TradeLossInput): boolean | null {
-  // Costs are positive charges (as in computeR); a signed cTrader value must be converted first.
-  if (t.commission < 0 || t.swap < 0) throw new RangeError("commission and swap must be positive costs");
+  // Commission is a positive charge (as in computeR). Swap is signed (Q122): a credit is negative, so
+  // the allowance shrinks by it, exactly as the trade's net grew by it.
+  if (t.commission < 0) throw new RangeError("commission must be a positive cost");
   if (t.risk === null) return null;
   if (t.riskPct === null) throw new RangeError("a trade with a planned risk needs its risk % to check the cap");
   if (t.capPct !== null && t.riskPct > t.capPct + EPS) return false;

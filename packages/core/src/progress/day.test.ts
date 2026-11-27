@@ -18,7 +18,7 @@ const T19: DayTrade = {
   riskPct: 0.92,
   capPct: 1,
 };
-const DAY: DayInput = { rules: RULES, planFirstSavedAt: "07:12:00", closed: false, now: "10:48", trades: [T19], worstRealisedPct: 0, dailyStopPct: 2 };
+const DAY: DayInput = { rules: RULES, planFirstSavedAt: "07:12:00", closed: false, now: "10:48", trades: [T19], worstRealisedPct: 0, dailyStopPct: -2 };
 
 describe("dayChecks (4D-i: a day's Progress results, worked out on read)", () => {
   it("19 Nov (fixtures.md, Q65 after Q72): 4 met of 4 decided, 1 open; the plan is met, late", () => {
@@ -56,6 +56,20 @@ describe("dayChecks (4D-i: a day's Progress results, worked out on read)", () =>
     const d = dayChecks({ ...DAY, rules: RULES.map((r) => (r.key === "journal-by" ? { ...r, enabled: false } : r)), dailyStopPct: null });
     expect(d.outcomes["journal-by"]).toBeUndefined();
     expect(d.outcomes["max-loss-per-day"]).toBe("not-applicable");
-    expect(d.score).toMatchObject({ met: 3, decided: 3, open: 0, perfect: true });
+    // Q61/Q62: today is unfinished, so it is never perfect yet, even with nothing open.
+    expect(d.score).toMatchObject({ met: 3, decided: 3, open: 0, perfect: null });
+  });
+
+  it("D3/D4: a trade whose risk can't be checked keeps Max loss per trade open; a miss still decides it", () => {
+    expect(dayChecks({ ...DAY, trades: [{ ...T19, risk: null, riskPct: null, riskUnchecked: true }] }).outcomes["max-loss-per-trade"]).toBe("open");
+    const over = { ...T19, riskPct: 1.5 };
+    expect(dayChecks({ ...DAY, trades: [over, { ...T19, risk: null, riskPct: null, riskUnchecked: true }] }).outcomes["max-loss-per-trade"]).toBe("missed");
+  });
+
+  it("D5: a swap credit (negative) shrinks the allowance by what it added to net", () => {
+    const loss = { ...T19, net: -1060, risk: 1000, commission: 50, swap: -20, riskPct: 1 };
+    // Allowed: risk + commission + swap = 1,030; a net of −1,060 is past it.
+    expect(dayChecks({ ...DAY, trades: [loss] }).outcomes["max-loss-per-trade"]).toBe("missed");
+    expect(dayChecks({ ...DAY, trades: [{ ...loss, net: -1030 }] }).outcomes["max-loss-per-trade"]).toBe("met");
   });
 });
