@@ -1170,9 +1170,11 @@
     - `review_problem` checks each snapshot rule's kind and group against the model, so a hard rule can't be sent as Info to skip the rule-break check;
     - `reviews_rls.sql` covers both. The two functions were re-created on staging from the file in one transaction (bodies match the file by md5, grants unchanged), and the five SQL checks and 33 allowlist checks pass again.
 
+- **4C-i approved by Ikram (27 Nov)** after his staging test on the PR #50 preview.
+
 ## Next actions, in order
-1. **Ikram's staging test of `/grade`** on the PR #50 preview: grade a trade (with and without a stop), re-grade it, a discretionary trade, the risk-cap tag on Settings → Risk, and Undo refused on a graded import.
-2. **4C-ii** on top: grades shown across the app.
+1. **4C-ii** on top of #50: grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
+2. **Merge #50 and the 4C-ii PR**, then **0021 on prod**, each on Ikram's go-ahead.
 3. Answer **Q124–Q127, Q131, Q132**.
 4. 4D (0022) → 4E (0023).
 
