@@ -25,13 +25,15 @@ export default function AddTradePage() {
 }
 
 async function Form() {
-  const { selectedAccountId, ...context } = await loadEntryContext("/add-trade");
+  const { selectedAccountId, hasSettings, ...context } = await loadEntryContext("/add-trade");
   // One next step when something the form needs is missing.
   const missing = !context.accounts.length
     ? { text: "Add an account first: every trade belongs to one.", href: "/settings/accounts/add", action: "Add an account" }
     : !context.instruments.length
       ? { text: "Add the pairs you trade first, with their pip size and value.", href: "/settings/instruments", action: "Add instruments" }
-      : null;
+      : !hasSettings
+        ? { text: "Set your time zone and sessions first, so the times you type are read right.", href: "/settings/sessions", action: "Set up sessions" }
+        : null;
   if (missing) {
     return (
       <div className="card-surface flex flex-col items-start gap-3 p-6">

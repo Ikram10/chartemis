@@ -23,6 +23,7 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
   const parsed = parseTradeForm(form);
   if (!parsed || !isUuid(id) || !parsed.accountId || !parsed.pair) return { ok: false, message: UNREADABLE };
   const ctx = await loadEntryContext("/add-trade");
+  if (!ctx.hasSettings) return { ok: false, message: "Set your time zone and sessions first (Settings → Sessions & windows), so your times are read right." };
   // The form may name only what the user has: their active accounts, instruments and models.
   if (!ctx.accounts.some((a) => a.id === parsed.accountId) || !ctx.instruments.some((i) => i.id === parsed.pair) || (parsed.model !== null && !ctx.models.some((m) => m.id === parsed.model))) {
     return { ok: false, message: "That account, pair or model is no longer available. Reload the page." };

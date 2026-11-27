@@ -8,7 +8,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { LiveTradeTable, NoTrades } from "@/components/trades/live-trade-table";
 import { buttonVariants } from "@/components/ui/button";
-import { loadTrades } from "@/lib/trades/data";
+import { loadTrades, TRADES_PAGE } from "@/lib/trades/data";
 
 /** Trades (Phase 4B-i): the Table view on real trades. Day and Week views come with 4B-iii. */
 export const metadata: Metadata = { title: "Trades" };
@@ -40,5 +40,10 @@ export default function TradesPage() {
 async function List() {
   const { trades, accounts, timeZone } = await loadTrades("/trades");
   if (!trades.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
-  return <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={Object.fromEntries(accounts.map((a) => [a.id, a.currency]))} />;
+  return (
+    <div className="flex flex-col gap-2">
+      {trades.length >= TRADES_PAGE ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
+      <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={Object.fromEntries(accounts.map((a) => [a.id, a.currency]))} />
+    </div>
+  );
 }

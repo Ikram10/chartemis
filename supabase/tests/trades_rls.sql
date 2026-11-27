@@ -31,6 +31,9 @@ declare
   ok boolean;
   msg text;
   tc record;
+  acc2 uuid := gen_random_uuid();
+  imp3 uuid;
+  t_imp uuid;
 begin
   insert into auth.users (id, email) values
     (a, 'rls-check-a-' || a || '@example.invalid'),
@@ -56,6 +59,9 @@ begin
       and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
   ) then
     raise exception 'FAILED: a trade helper can be run by users';
+  end if;
+  if has_sequence_privilege('authenticated', 'public.imports_seq_seq', 'usage') or has_sequence_privilege('anon', 'public.imports_seq_seq', 'usage') then
+    raise exception 'FAILED: the imports sequence is open to users';
   end if;
   if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
       where ns.nspname = 'public' and pr.proname in ('save_trade', 'set_trade_archived', 'import_trades', 'undo_import', 'delete_model')
@@ -162,7 +168,15 @@ begin
       ('b instrument', good || jsonb_build_object('id', gen_random_uuid(), 'instrumentId', inst_b)),
       ('typed key', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(good -> 'legs' -> 0, (good -> 'legs' -> 1) || '{"dedupeKey": "x"}'))),
       ('51 fills', good || jsonb_build_object('id', gen_random_uuid(), 'legs', (select jsonb_agg(good -> 'legs' -> 0) from generate_series(1, 51)))),
-      ('bad time', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(jsonb_set(good -> 'legs' -> 0, '{at}', '"19/11/2026"'), good -> 'legs' -> 1)))
+      ('bad time', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(jsonb_set(good -> 'legs' -> 0, '{at}', '"19/11/2026"'), good -> 'legs' -> 1))),
+      ('no modelId key', (good - 'modelId') || jsonb_build_object('id', gen_random_uuid())),
+      ('no legs key', (good - 'legs') || jsonb_build_object('id', gen_random_uuid())),
+      ('leg with no price', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array((good -> 'legs' -> 0) - 'price', good -> 'legs' -> 1))),
+      ('huge stop', good || jsonb_build_object('id', gen_random_uuid(), 'stop', '1e100000'::jsonb)),
+      ('risk 0', good || jsonb_build_object('id', gen_random_uuid(), 'risk', 0)),
+      ('infinity', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(jsonb_set(good -> 'legs' -> 0, '{at}', '"infinity"'), good -> 'legs' -> 1))),
+      ('no zone', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array(jsonb_set(good -> 'legs' -> 0, '{at}', '"2026-11-19T08:42:00"'), good -> 'legs' -> 1))),
+      ('importId in a leg', good || jsonb_build_object('id', gen_random_uuid(), 'legs', jsonb_build_array((good -> 'legs' -> 0) || jsonb_build_object('importId', gen_random_uuid()), good -> 'legs' -> 1)))
     ) c(name, doc)
   loop
     ok := false;
@@ -171,6 +185,53 @@ begin
     exception when invalid_parameter_value then ok := true; end;
     if not ok then raise exception 'FAILED: % was not a bad payload', tc.name; end if;
   end loop;
+
+  -- A different first save under an id already used is a conflict, never dropped silently.
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('target', 1.08025), 0);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a different first save under a used id was accepted'; end if;
+  -- A trade stays in its account; a typed trade never gains a de-dupe key.
+  perform set_config('role', 'postgres', true);
+  insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
+    values (acc2, a, ta, 'A second', 'GBP', 100000, 100000, '2026-11-01');
+  perform set_config('role', 'authenticated', true);
+  for tc in
+    select * from (values
+      ('moved account', good || jsonb_build_object('accountId', acc2, 'target', 1.08125, 'plannedR', 3)),
+      ('typed key', good || jsonb_build_object('target', 1.08125, 'plannedR', 3, 'legs', jsonb_build_array(good -> 'legs' -> 0, (good -> 'legs' -> 1) || '{"dedupeKey": "x"}')))
+    ) c(name, doc)
+  loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 2);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: % was not a bad payload', tc.name; end if;
+  end loop;
+  -- No R for a pip value in another currency only when the currencies really differ (Q115).
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'risk', null, 'r', null, 'rStatus', 'no-pip-value'), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This pair''s pip value is in the account''s currency, so the trade has an R.' then
+    raise exception 'FAILED: no-pip-value on a same-currency account (%)', msg;
+  end if;
+  perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'risk', null, 'r', null, 'rStatus', 'no-pip-value'), 0);
+  -- An archived instrument takes no new trade.
+  perform set_config('role', 'postgres', true);
+  update public.instruments set archived_at = now() where id = inst;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid()), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This pair is archived. Restore it in Settings → Instruments, or pick another.' then
+    raise exception 'FAILED: an archived instrument took a trade (%)', msg;
+  end if;
+  perform set_config('role', 'postgres', true);
+  update public.instruments set archived_at = null where id = inst;
+  perform set_config('role', 'authenticated', true);
 
   -- Archive and restore.
   v := public.set_trade_archived(t3, true, 1);
@@ -267,6 +328,56 @@ begin
   perform public.undo_import(imp1);
   if exists (select 1 from public.trades where source = 'ctrader') then raise exception 'FAILED: undo left imported trades'; end if;
 
+  -- More import refusals: a repeated close in the file, over 500 positions, an archived account.
+  ok := false;
+  begin
+    perform public.import_trades(jsonb_set(file, '{trades,1,legs,2,dedupeKey}', file -> 'trades' -> 1 -> 'legs' -> 1 -> 'dedupeKey'));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a file with a repeated close was accepted'; end if;
+  ok := false;
+  begin
+    perform public.import_trades(jsonb_set(file, '{trades}', (select jsonb_agg((file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', 'p' || g)) from generate_series(1, 501) g)));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: an import over 500 positions was accepted'; end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'archived' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.import_trades(file);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This account is archived. Restore it to add or change its trades.' then raise exception 'FAILED: an archived account took an import (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'active' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  -- An import whose trade was then changed by hand can't be undone; nor one on an archived account.
+  imp3 := public.import_trades(file);
+  select id into t_imp from public.trades where position_id = '7000001';
+  perform public.save_trade(((file -> 'trades' -> 0) - 'positionId') || jsonb_build_object('id', t_imp, 'target', 1.08025, 'plannedR', 4), 1);
+  msg := null;
+  begin
+    perform public.undo_import(imp3);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A trade from this import was changed since. Undo isn''t possible.' then raise exception 'FAILED: undo removed a trade changed by hand (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'archived' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.undo_import(imp3);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This account is archived. Restore it to add or change its trades.' then raise exception 'FAILED: undo ran on an archived account (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'active' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  -- A new close keeps a stop set by hand only when the file sends it back.
+  msg := null;
+  begin
+    perform public.import_trades(jsonb_set(file, '{trades,0,legs}', (file -> 'trades' -> 0 -> 'legs') || jsonb_build_array(
+      jsonb_build_object('side', 'buy', 'at', '2026-11-18T09:30:00Z', 'price', 1.08225, 'lots', 1, 'commission', 0, 'swap', 0, 'dedupeKey', '7000001|x|1'))));
+  exception when check_violation then msg := sqlerrm; when invalid_parameter_value then msg := 'bad'; end;
+  if msg is null then raise exception 'FAILED: a merge dropped a stop set by hand'; end if;
+
   -- A model trades use can't be deleted.
   perform set_config('role', 'postgres', true);
   update public.models set archived_at = now() where id = mdl;
@@ -294,6 +405,21 @@ begin
     perform public.set_trade_archived(t1, true, 2);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B could archive A''s trade'; end if;
+  ok := false;
+  begin
+    perform public.import_trades(file);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B could import into A''s account'; end if;
+  ok := false;
+  begin
+    perform public.undo_import(imp3);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B could undo A''s import'; end if;
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_b, 'instrumentId', inst_b), 0);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B could save a trade on A''s model'; end if;
 
   -- Not signed in.
   perform set_config('role', 'anon', true);

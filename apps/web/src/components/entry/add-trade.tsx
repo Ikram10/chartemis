@@ -153,10 +153,16 @@ export function AddTrade({
     if (!onSave) return setSaved(true);
     setSaving(true);
     setError(null);
-    const result = await onSave(full);
-    setSaving(false);
-    if (result.ok) window.location.assign(result.href);
-    else setError(result.message);
+    try {
+      const result = await onSave(full);
+      if (result.ok) return window.location.assign(result.href);
+      setError(result.message);
+    } catch {
+      // A network failure or a server error: the same trade id makes a retry safe.
+      setError("That didn't save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

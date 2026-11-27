@@ -765,6 +765,7 @@ export type Database = {
           entry: number
           exit: number | null
           gross: number | null
+          hand_edited: boolean
           id: string
           import_id: string | null
           instrument_id: string
@@ -782,6 +783,7 @@ export type Database = {
           r_status: string
           result: string | null
           rev: number
+          save_hash: string | null
           risk: number | null
           session: string | null
           source: string
@@ -805,6 +807,7 @@ export type Database = {
           entry: number
           exit?: number | null
           gross?: number | null
+          hand_edited?: boolean
           id?: string
           import_id?: string | null
           instrument_id: string
@@ -822,6 +825,7 @@ export type Database = {
           r_status: string
           result?: string | null
           rev?: number
+          save_hash?: string | null
           risk?: number | null
           session?: string | null
           source?: string
@@ -845,6 +849,7 @@ export type Database = {
           entry?: number
           exit?: number | null
           gross?: number | null
+          hand_edited?: boolean
           id?: string
           import_id?: string | null
           instrument_id?: string
@@ -862,6 +867,7 @@ export type Database = {
           r_status?: string
           result?: string | null
           rev?: number
+          save_hash?: string | null
           risk?: number | null
           session?: string | null
           source?: string

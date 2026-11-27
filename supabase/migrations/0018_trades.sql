@@ -32,7 +32,7 @@ create table public.imports (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   account_id uuid not null,
   source text not null check (source in ('ctrader')),
-  file_name text not null check (char_length(file_name) between 1 and 200 and file_name !~ '[\r\n\v\f\u0085  ]'),
+  file_name text not null check (char_length(file_name) between 1 and 200 and file_name !~ '[\r\n\v\f\u0085\u2028\u2029]'),
   trades_added integer not null default 0 check (trades_added >= 0),
   closes_added integer not null default 0 check (closes_added >= 0),
   skipped integer not null default 0 check (skipped >= 0),
@@ -40,13 +40,14 @@ create table public.imports (
   -- Trades this import added closes to, as they were before it (to_jsonb of the row), for Undo.
   restore jsonb not null default '[]' check (pg_catalog.jsonb_typeof(restore) = 'array'),
   created_at timestamptz not null default now(),
-  -- The order imports were made in (two can share a created_at), for "newest".
+  -- The order imports were made in (two can share a created_at), for "newest". Not for users.
   seq bigint generated always as identity,
   undone_at timestamptz,
   unique (id, user_id),
   foreign key (account_id, user_id) references public.accounts (id, user_id) on delete cascade
 );
 create index imports_user_idx on public.imports (user_id, seq desc);
+revoke all on sequence public.imports_seq_seq from anon, authenticated;
 
 create table public.trades (
   id uuid primary key default gen_random_uuid(),
@@ -77,13 +78,18 @@ create table public.trades (
   result text check (result in ('win', 'breakeven', 'loss')),
   pips numeric check (pips is null or pips <> 'NaN'),
   planned_r numeric check (planned_r is null or (planned_r <> 'NaN' and planned_r > 0)),
-  session text check (session is null or (char_length(session) <= 40 and session !~ '[\r\n\v\f\u0085  ]')),
-  "window" text check ("window" is null or (char_length("window") <= 40 and "window" !~ '[\r\n\v\f\u0085  ]')),
+  session text check (session is null or (char_length(session) <= 40 and session !~ '[\r\n\v\f\u0085\u2028\u2029]')),
+  "window" text check ("window" is null or (char_length("window") <= 40 and "window" !~ '[\r\n\v\f\u0085\u2028\u2029]')),
   -- Entered by hand (no price data in Phase 4); checked against entry and exit in the app (Q6).
   mae numeric check (mae is null or (mae <> 'NaN' and mae > 0)),
   mfe numeric check (mfe is null or (mfe <> 'NaN' and mfe > 0)),
   source text not null default 'manual' check (source in ('manual', 'ctrader')),
   import_id uuid,
+  -- Changed by hand through save_trade (an imported trade's stop typed in, say): Undo then refuses to
+  -- remove it, and a later import keeps its stop and target.
+  hand_edited boolean not null default false,
+  -- The payload a typed trade was first saved with, so a retried first save is recognised (save_trade).
+  save_hash text check (save_hash is null or save_hash ~ '^[0-9a-f]{32}$'),
   position_id text check (position_id is null or position_id ~ '^[A-Za-z0-9_-]{1,40}$'),
   archived_at timestamptz,
   rev integer not null default 1,
@@ -98,6 +104,10 @@ create table public.trades (
   foreign key (import_id, user_id) references public.imports (id, user_id) on delete set null (import_id),
   -- No R means no result; an R always has one.
   check ((r is null) = (result is null)),
+  -- Only a discretionary trade may name no model (Q101).
+  check (model_id is not null or discretionary),
+  -- No stop ticked means no R for that reason (a missed trade has none anyway).
+  check (trade_type = 'missed' or no_stop = (r_status = 'no-stop')),
   check ((r is null) = (r_status <> 'ok')),
   -- A missed trade was never taken: no fills, no money.
   check (trade_type <> 'missed' or (closed_at is null and gross is null and net is null and r_status = 'missed')),
@@ -119,7 +129,7 @@ create table public.trade_legs (
   -- Positive charges; a swap credit is negative.
   commission numeric not null default 0 check (commission <> 'NaN' and commission >= 0),
   swap numeric not null default 0 check (swap <> 'NaN'),
-  dedupe_key text check (dedupe_key is null or (char_length(dedupe_key) <= 200 and dedupe_key !~ '[\r\n\v\f\u0085  ]')),
+  dedupe_key text check (dedupe_key is null or (char_length(dedupe_key) <= 200 and dedupe_key !~ '[\r\n\v\f\u0085\u2028\u2029]')),
   import_id uuid,
   sort integer not null default 0,
   foreign key (trade_id, user_id) references public.trades (id, user_id) on delete cascade,
@@ -142,21 +152,36 @@ create policy "Users read their own imports" on public.imports for select to aut
 
 -- 2. Helpers (not callable by users) --------------------------------------------------------------
 
--- An ISO instant, or null when it isn't one.
+-- An ISO instant with its offset ("2026-11-19T08:42:00.000Z"), finite, or null when it isn't one.
+-- Text like 'now', 'infinity' or a time with no zone is refused.
 create function public.trade_ts(p jsonb)
 returns timestamptz
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
+declare
+  v timestamptz;
 begin
-  if p is null or pg_catalog.jsonb_typeof(p) <> 'string' or char_length(p #>> '{}') > 40 then
+  if p is null or pg_catalog.jsonb_typeof(p) <> 'string'
+    or (p #>> '{}') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$' then
     return null;
   end if;
-  return (p #>> '{}')::timestamptz;
+  v := (p #>> '{}')::timestamptz;
+  return case when pg_catalog.isfinite(v) then v else null end;
 exception when others then
   return null;
 end;
+$$;
+
+-- A number below 1e12 in size, or null (or the key left out).
+create function public.trade_num_ok(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p is null or pg_catalog.jsonb_typeof(p) = 'null' or (pg_catalog.jsonb_typeof(p) = 'number' and abs((p #>> '{}')::numeric) < 1e12)
 $$;
 
 -- A positive number (a price or lots), or null.
@@ -169,14 +194,16 @@ as $$
   select pg_catalog.jsonb_typeof(p) = 'number' and (p #>> '{}')::numeric > 0 and (p #>> '{}')::numeric < 1e12
 $$;
 
--- One fill's shape: {side, at, price, lots, commission, swap, dedupeKey?}.
+-- One fill's shape: {side, at, price, lots, commission, swap, dedupeKey?}. Never null: a missing key
+-- is false.
 create function public.trade_leg_shape_ok(p jsonb)
 returns boolean
 language sql
-immutable
+stable
 set search_path = ''
 as $$
-  select pg_catalog.jsonb_typeof(p) = 'object'
+  select coalesce(pg_catalog.jsonb_typeof(p) = 'object'
+    and p ?& array['side', 'at', 'price', 'lots', 'commission', 'swap']
     and coalesce(p ->> 'side', '') in ('buy', 'sell')
     and public.trade_ts(p -> 'at') is not null
     and public.trade_pos(p -> 'price') and public.trade_pos(p -> 'lots')
@@ -184,18 +211,20 @@ as $$
     and pg_catalog.jsonb_typeof(p -> 'swap') = 'number' and abs((p ->> 'swap')::numeric) < 1e12
     and (not p ? 'dedupeKey' or pg_catalog.jsonb_typeof(p -> 'dedupeKey') = 'null'
          or (pg_catalog.jsonb_typeof(p -> 'dedupeKey') = 'string' and char_length(p ->> 'dedupeKey') between 1 and 200
-             and (p ->> 'dedupeKey') !~ '[\r\n\v\f\u0085  ]'))
+             and (p ->> 'dedupeKey') !~ '[\r\n\v\f\u0085\u2028\u2029]')), false)
 $$;
 
--- A trade's shape (core TradePayload). A wrong type is a bad payload (22023), never a "problem":
--- the app only sends what it has parsed.
+-- A trade's shape (core TradePayload). A wrong type or a missing key is a bad payload (22023), never a
+-- "problem": the app only sends what it has parsed. Never null: anything unknown is false.
 create function public.trade_shape_ok(p jsonb)
 returns boolean
 language sql
-immutable
+stable
 set search_path = ''
 as $$
-  select pg_catalog.jsonb_typeof(p) = 'object'
+  select coalesce(pg_catalog.jsonb_typeof(p) = 'object'
+    and p ?& array['id', 'accountId', 'instrumentId', 'modelId', 'discretionary', 'direction', 'tradeType', 'noStop', 'stop', 'target',
+                   'entry', 'openedAt', 'gross', 'net', 'risk', 'r', 'rStatus', 'plannedR', 'pips', 'session', 'window', 'legs']
     and coalesce(p ->> 'id', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and coalesce(p ->> 'accountId', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and coalesce(p ->> 'instrumentId', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -205,19 +234,16 @@ as $$
     and coalesce(p ->> 'direction', '') in ('long', 'short')
     and coalesce(p ->> 'tradeType', '') in ('live', 'missed', 'sample')
     and coalesce(p ->> 'rStatus', '') in ('ok', 'no-stop', 'invalid-stop', 'no-pip-value', 'missed')
-    and public.settings_is_num(p -> 'stop') and public.settings_is_num(p -> 'target')
-    and public.settings_is_num(p -> 'entry') and public.settings_is_num(p -> 'gross') and public.settings_is_num(p -> 'net')
-    and public.settings_is_num(p -> 'risk') and public.settings_is_num(p -> 'r') and public.settings_is_num(p -> 'plannedR')
-    and public.settings_is_num(p -> 'pips')
+    and public.trade_num_ok(p -> 'stop') and public.trade_num_ok(p -> 'target')
+    and public.trade_num_ok(p -> 'entry') and public.trade_num_ok(p -> 'gross') and public.trade_num_ok(p -> 'net')
+    and public.trade_num_ok(p -> 'risk') and public.trade_num_ok(p -> 'r') and public.trade_num_ok(p -> 'plannedR')
+    and public.trade_num_ok(p -> 'pips')
+    and coalesce((p ->> 'plannedR')::numeric > 0, true) and coalesce((p ->> 'risk')::numeric > 0, true)
     and (pg_catalog.jsonb_typeof(p -> 'openedAt') = 'null' or public.trade_ts(p -> 'openedAt') is not null)
-    and (pg_catalog.jsonb_typeof(p -> 'session') = 'null' or (pg_catalog.jsonb_typeof(p -> 'session') = 'string' and char_length(p ->> 'session') <= 40 and (p ->> 'session') !~ '[
-
-  ]'))
-    and (pg_catalog.jsonb_typeof(p -> 'window') = 'null' or (pg_catalog.jsonb_typeof(p -> 'window') = 'string' and char_length(p ->> 'window') <= 40 and (p ->> 'window') !~ '[
-
-  ]'))
+    and (pg_catalog.jsonb_typeof(p -> 'session') = 'null' or (pg_catalog.jsonb_typeof(p -> 'session') = 'string' and char_length(p ->> 'session') <= 40 and (p ->> 'session') !~ '[\r\n\v\f\u0085\u2028\u2029]'))
+    and (pg_catalog.jsonb_typeof(p -> 'window') = 'null' or (pg_catalog.jsonb_typeof(p -> 'window') = 'string' and char_length(p ->> 'window') <= 40 and (p ->> 'window') !~ '[\r\n\v\f\u0085\u2028\u2029]'))
     and pg_catalog.jsonb_typeof(p -> 'legs') = 'array' and pg_catalog.jsonb_array_length(p -> 'legs') <= 50
-    and not exists (select 1 from pg_catalog.jsonb_array_elements(p -> 'legs') e where not public.trade_leg_shape_ok(e.value))
+    and not exists (select 1 from pg_catalog.jsonb_array_elements(p -> 'legs') e where not public.trade_leg_shape_ok(e.value)), false)
 $$;
 
 -- The first problem core tradeProblems would list; null = fine. Keep the words and the order in
@@ -225,7 +251,7 @@ $$;
 create function public.trade_problem(p jsonb)
 returns text
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 declare
@@ -298,7 +324,7 @@ begin
     return 'Net must equal gross minus commission and swap.';
   end if;
   if p ->> 'rStatus' = 'ok' then
-    if (p -> 'noStop')::boolean or risk is null or r is null or abs(r - net / risk) > 1e-6 then
+    if (p -> 'noStop')::boolean or risk is null or risk <= 0 or r is null or abs(r - net / risk) > 1e-6 then
       return 'R must equal net ÷ risk.';
     end if;
   elsif r is not null or p ->> 'rStatus' = 'missed' then
@@ -310,7 +336,7 @@ $$;
 
 -- Write one trade and its fills (insert or replace). The fills decide the times, the weighted entry
 -- and exit, the lots and the costs. Called only after the shape, ownership and problems are checked.
-create function public.trade_write(me uuid, p jsonb, p_source text, p_import uuid, p_position text)
+create function public.trade_write(me uuid, p jsonb, p_source text, p_import uuid, p_position text, p_leg_imports jsonb, p_hash text)
 returns void
 language plpgsql
 set search_path = ''
@@ -353,7 +379,7 @@ begin
   insert into public.trades as t (
     id, user_id, account_id, instrument_id, symbol, model_id, discretionary, direction, trade_type,
     opened_at, closed_at, entry, exit, lots, stop, target, no_stop, risk, gross, commission, swap, net, r, r_status,
-    result, pips, planned_r, session, "window", source, import_id, position_id
+    result, pips, planned_r, session, "window", source, import_id, position_id, save_hash
   ) values (
     v_id, me, v_account, (p ->> 'instrumentId')::uuid, v_symbol, (p ->> 'modelId')::uuid, (p -> 'discretionary')::boolean,
     p ->> 'direction', p ->> 'tradeType', v_open, v_close, v_entry, v_exit, v_lots,
@@ -362,7 +388,7 @@ begin
     public.settings_num(p -> 'net'), v_r, p ->> 'rStatus',
     case when v_r is null then null when abs(v_r) <= v_be + 1e-9 then 'breakeven' when v_r > 0 then 'win' else 'loss' end,
     public.settings_num(p -> 'pips'), public.settings_num(p -> 'plannedR'), p ->> 'session', p ->> 'window',
-    p_source, p_import, p_position
+    p_source, p_import, p_position, p_hash
   )
   on conflict (id) do update set
     account_id = excluded.account_id, instrument_id = excluded.instrument_id, symbol = excluded.symbol,
@@ -379,14 +405,16 @@ begin
   insert into public.trade_legs (user_id, trade_id, account_id, side, at, price, lots, commission, swap, dedupe_key, import_id, sort)
   select me, v_id, v_account, e.value ->> 'side', public.trade_ts(e.value -> 'at'), (e.value ->> 'price')::numeric,
          (e.value ->> 'lots')::numeric, (e.value ->> 'commission')::numeric, (e.value ->> 'swap')::numeric,
-         nullif(e.value ->> 'dedupeKey', ''), coalesce((e.value ->> 'importId')::uuid, p_import), e.ordinality
+         nullif(e.value ->> 'dedupeKey', ''),
+         -- A close already in keeps the import that brought it; a new one carries this import.
+         coalesce((p_leg_imports ->> (e.value ->> 'dedupeKey'))::uuid, p_import), e.ordinality
   from pg_catalog.jsonb_array_elements(p -> 'legs') with ordinality e;
 end;
 $$;
 
 -- The account, instrument and model a trade names are the caller's (a bad payload otherwise); the
 -- account is active and the model not archived (problems, in core's words).
-create function public.trade_owner_problem(me uuid, p jsonb, p_existing_model uuid)
+create function public.trade_owner_problem(me uuid, p jsonb, p_existing_model uuid, p_existing_instrument uuid)
 returns text
 language plpgsql
 stable
@@ -394,14 +422,28 @@ set search_path = ''
 as $$
 declare
   v_status text;
+  v_currency text;
   v_model_archived timestamptz;
+  i public.instruments;
 begin
-  select status into v_status from public.accounts where id = (p ->> 'accountId')::uuid and user_id = me;
-  if not found or not exists (select 1 from public.instruments where id = (p ->> 'instrumentId')::uuid and user_id = me) then
+  select status, currency into v_status, v_currency from public.accounts where id = (p ->> 'accountId')::uuid and user_id = me;
+  if not found then
+    raise exception 'Bad payload' using errcode = '22023';
+  end if;
+  select * into i from public.instruments where id = (p ->> 'instrumentId')::uuid and user_id = me;
+  if not found then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
   if v_status <> 'active' then
     return 'This account is archived. Restore it to add or change its trades.';
+  end if;
+  -- A trade may keep the archived instrument it was saved with; it can't be moved to one.
+  if i.archived_at is not null and i.id is distinct from p_existing_instrument then
+    return 'This pair is archived. Restore it in Settings → Instruments, or pick another.';
+  end if;
+  -- No R for a pip value in another currency (Q115) only when the currencies really differ.
+  if p ->> 'rStatus' = 'no-pip-value' and i.pip_value_currency = v_currency then
+    return 'This pair''s pip value is in the account''s currency, so the trade has an R.';
   end if;
   if pg_catalog.jsonb_typeof(p -> 'modelId') = 'string' then
     select archived_at into v_model_archived from public.models where id = (p ->> 'modelId')::uuid and user_id = me;
@@ -423,8 +465,9 @@ revoke execute on function
   public.trade_leg_shape_ok(jsonb),
   public.trade_shape_ok(jsonb),
   public.trade_problem(jsonb),
-  public.trade_write(uuid, jsonb, text, uuid, text),
-  public.trade_owner_problem(uuid, jsonb, uuid)
+  public.trade_write(uuid, jsonb, text, uuid, text, jsonb, text),
+  public.trade_owner_problem(uuid, jsonb, uuid, uuid),
+  public.trade_num_ok(jsonb)
 from public, anon, authenticated;
 
 -- 3. Functions for signed-in users -----------------------------------------------------------------
@@ -443,13 +486,17 @@ declare
   t public.trades;
   problem text;
   v_rev integer;
+  v_hash text;
+  v_leg_imports jsonb := '{}';
 begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_rev is null or p_rev < 0 or not public.trade_shape_ok(p_trade) then
+  if p_rev is null or p_rev < 0 or public.trade_shape_ok(p_trade) is not true
+    or exists (select 1 from pg_catalog.jsonb_array_elements(p_trade -> 'legs') e where e.value ? 'importId') then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
+  v_hash := pg_catalog.md5(p_trade::text);
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
   select * into t from public.trades where id = (p_trade ->> 'id')::uuid;
   if found and t.user_id <> me then
@@ -459,8 +506,9 @@ begin
     raise exception 'Changed elsewhere' using errcode = '40001';
   end if;
   if found then
-    -- The same new trade sent twice: nothing more to do.
-    if p_rev = 0 and t.rev = 1 and t.created_at = t.updated_at then
+    -- The same new trade sent twice (a retry after a lost answer): nothing more to do. A different
+    -- first save under the same id is a conflict, never silently dropped.
+    if p_rev = 0 and t.rev = 1 and t.save_hash = v_hash then
       return t.rev;
     end if;
     if t.rev <> p_rev then
@@ -468,6 +516,10 @@ begin
     end if;
     if t.archived_at is not null then
       raise exception 'This trade is archived. Restore it to change it.' using errcode = '23514';
+    end if;
+    -- A trade stays in its account: moving one would break its account's de-dupe keys and guards.
+    if (p_trade ->> 'accountId')::uuid <> t.account_id then
+      raise exception 'Bad payload' using errcode = '22023';
     end if;
     -- An imported trade keeps its closes: their de-dupe keys stop a re-import adding them again.
     if t.source = 'ctrader' and (
@@ -478,18 +530,26 @@ begin
     ) then
       raise exception 'An imported trade keeps the closes from its file.' using errcode = '23514';
     end if;
-  elsif pg_catalog.jsonb_path_exists(p_trade, '$.legs[*].dedupeKey ? (@ != null)') then
-    -- Keys come only with an import.
+  end if;
+  -- Keys come only with an import: a typed trade never carries one.
+  if coalesce(t.source, 'manual') = 'manual' and pg_catalog.jsonb_path_exists(p_trade, '$.legs[*].dedupeKey ? (@ != null)') then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
-  problem := public.trade_owner_problem(me, p_trade, t.model_id);
+  -- An imported trade's closes keep the import that brought each one.
+  select coalesce(pg_catalog.jsonb_object_agg(k.dedupe_key, k.import_id), '{}') into v_leg_imports
+  from public.trade_legs k where k.trade_id = t.id and k.dedupe_key is not null and k.import_id is not null;
+  problem := public.trade_owner_problem(me, p_trade, t.model_id, t.instrument_id);
   if problem is null then
     problem := public.trade_problem(p_trade);
   end if;
   if problem is not null then
     raise exception '%', problem using errcode = '23514';
   end if;
-  perform public.trade_write(me, p_trade, coalesce(t.source, 'manual'), t.import_id, t.position_id);
+  perform public.trade_write(me, p_trade, coalesce(t.source, 'manual'), t.import_id, t.position_id, v_leg_imports,
+                            case when t.id is null then v_hash else t.save_hash end);
+  if t.id is not null then
+    update public.trades set hand_edited = true where id = t.id;
+  end if;
   select rev into v_rev from public.trades where id = (p_trade ->> 'id')::uuid;
   return v_rev;
 end;
@@ -561,6 +621,8 @@ declare
   n_skipped integer := 0;
   v_restore jsonb := '[]';
   v_legs jsonb;
+  v_status text;
+  v_leg_imports jsonb;
 begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
@@ -568,20 +630,32 @@ begin
   if pg_catalog.jsonb_typeof(p_import) <> 'object'
     or coalesce(p_import ->> 'accountId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     or pg_catalog.jsonb_typeof(p_import -> 'fileName') <> 'string'
-    or pg_catalog.jsonb_typeof(p_import -> 'blocked') <> 'number' or (p_import ->> 'blocked')::numeric < 0
-    or pg_catalog.jsonb_typeof(p_import -> 'trades') <> 'array' or pg_catalog.jsonb_array_length(p_import -> 'trades') > 2000
+    or char_length(public.settings_trim(p_import ->> 'fileName')) not between 1 and 200 or (p_import ->> 'fileName') ~ '[\r\n\v\f\u0085\u2028\u2029]'
+    or pg_catalog.jsonb_typeof(p_import -> 'blocked') <> 'number' or (p_import ->> 'blocked') !~ '^\d{1,6}$'
+    or pg_catalog.jsonb_typeof(p_import -> 'trades') <> 'array' or pg_catalog.jsonb_array_length(p_import -> 'trades') > 500
     or exists (
       select 1 from pg_catalog.jsonb_array_elements(p_import -> 'trades') e
-      where not public.trade_shape_ok(e.value) or e.value ->> 'accountId' <> p_import ->> 'accountId'
+      where public.trade_shape_ok(e.value) is not true or e.value ->> 'accountId' <> p_import ->> 'accountId'
+        or exists (select 1 from pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ? 'importId')
         or coalesce(e.value ->> 'positionId', '') !~ '^[A-Za-z0-9_-]{1,40}$'
         or e.value ->> 'tradeType' = 'missed'
         or exists (select 1 from pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ->> 'side' <> case when e.value ->> 'direction' = 'long' then 'buy' else 'sell' end and coalesce(l.value ->> 'dedupeKey', '') = '')
     )
-    or (select count(distinct e.value ->> 'positionId') from pg_catalog.jsonb_array_elements(p_import -> 'trades') e) <> pg_catalog.jsonb_array_length(p_import -> 'trades') then
+    or (select count(distinct e.value ->> 'positionId') from pg_catalog.jsonb_array_elements(p_import -> 'trades') e) <> pg_catalog.jsonb_array_length(p_import -> 'trades')
+    -- A close appears once in the file.
+    or (select count(*) <> count(distinct l.value ->> 'dedupeKey') from pg_catalog.jsonb_array_elements(p_import -> 'trades') e,
+          pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ->> 'dedupeKey' is not null) then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
   v_account := (p_import ->> 'accountId')::uuid;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
+  select status into v_status from public.accounts where id = v_account and user_id = me;
+  if not found then
+    raise exception 'Bad payload' using errcode = '22023';
+  end if;
+  if v_status <> 'active' then
+    raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
+  end if;
   insert into public.imports (id, user_id, account_id, source, file_name)
   values (v_import, me, v_account, 'ctrader', left(public.settings_trim(p_import ->> 'fileName'), 200));
 
@@ -605,16 +679,20 @@ begin
                  and not exists (select 1 from pg_catalog.jsonb_array_elements(x.v -> 'legs') l where l.value ->> 'dedupeKey' = k.dedupe_key)) then
         raise exception 'Position % already has closes this file doesn''t list.', x.v ->> 'positionId' using errcode = '23514';
       end if;
+      -- A position is the same trade: its pair, side and type never change with a new close.
+      if (x.v ->> 'instrumentId')::uuid <> existing.instrument_id or x.v ->> 'direction' <> existing.direction or x.v ->> 'tradeType' <> existing.trade_type then
+        raise exception 'Bad payload' using errcode = '22023';
+      end if;
+      -- A stop set by hand (an initial stop the file didn't have) is kept: the caller sends it back.
+      if existing.hand_edited and ((x.v -> 'noStop')::boolean, public.settings_num(x.v -> 'stop'), public.settings_num(x.v -> 'target'))
+                             is distinct from (existing.no_stop, existing.stop, existing.target) then
+        raise exception 'Position %: keep the stop and target set on it.', x.v ->> 'positionId' using errcode = '23514';
+      end if;
       v_restore := v_restore || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
         'trade', pg_catalog.to_jsonb(existing),
         'legs', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(k) order by k.sort), '[]') from public.trade_legs k where k.trade_id = existing.id)));
-      -- Keep the existing trade's id, model and review fields; the closes already in keep their import.
-      select coalesce(pg_catalog.jsonb_agg(
-               case when exists (select 1 from public.trade_legs k where k.trade_id = existing.id and k.dedupe_key = l.value ->> 'dedupeKey')
-                    then l.value || pg_catalog.jsonb_build_object('importId', (select k.import_id from public.trade_legs k where k.trade_id = existing.id and k.dedupe_key = l.value ->> 'dedupeKey'))
-                    else l.value end order by l.ordinality), '[]')
-      into v_legs from pg_catalog.jsonb_array_elements(x.v -> 'legs') with ordinality l;
-      x.v := x.v || pg_catalog.jsonb_build_object('id', existing.id, 'modelId', existing.model_id, 'discretionary', existing.discretionary, 'legs', v_legs);
+      -- Keep the existing trade's id, model and discretionary flag; the closes already in keep their import.
+      x.v := x.v || pg_catalog.jsonb_build_object('id', existing.id, 'modelId', existing.model_id, 'discretionary', existing.discretionary);
       n_closes := n_closes + n_new_legs;
     else
       if exists (select 1 from public.trades where id = (x.v ->> 'id')::uuid) then
@@ -622,15 +700,17 @@ begin
       end if;
       n_added := n_added + 1;
     end if;
-    problem := public.trade_owner_problem(me, x.v, existing.model_id);
+    problem := public.trade_owner_problem(me, x.v, existing.model_id, existing.instrument_id);
     if problem is null then
       problem := public.trade_problem(x.v);
     end if;
     if problem is not null then
       raise exception 'Position %: %', x.v ->> 'positionId', problem using errcode = '23514';
     end if;
-    -- New closes carry this import; the trade keeps the import that first brought it in.
-    perform public.trade_write(me, x.v, 'ctrader', v_import, x.v ->> 'positionId');
+    -- New closes carry this import; the closes already in, and the trade, keep theirs.
+    select coalesce(pg_catalog.jsonb_object_agg(k.dedupe_key, k.import_id), '{}') into v_leg_imports
+    from public.trade_legs k where k.trade_id = existing.id and k.dedupe_key is not null and k.import_id is not null;
+    perform public.trade_write(me, x.v, 'ctrader', v_import, x.v ->> 'positionId', v_leg_imports, null);
   end loop;
 
   update public.imports set trades_added = n_added, closes_added = n_closes, skipped = n_skipped,
@@ -668,6 +748,14 @@ begin
   if exists (select 1 from public.imports where user_id = me and undone_at is null and seq > imp.seq) then
     raise exception 'Only the newest import can be undone.' using errcode = '23514';
   end if;
+  if not exists (select 1 from public.accounts where id = imp.account_id and user_id = me and status = 'active') then
+    raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
+  end if;
+  -- A trade the import created and you changed since (a stop typed in, say) would be lost.
+  if exists (select 1 from public.trades where import_id = imp.id and user_id = me and hand_edited
+             and id not in (select (e.value -> 'trade' ->> 'id')::uuid from pg_catalog.jsonb_array_elements(imp.restore) e)) then
+    raise exception 'A trade from this import was changed since. Undo isn''t possible.' using errcode = '23514';
+  end if;
   for x in select value v from pg_catalog.jsonb_array_elements(imp.restore) loop
     prev := pg_catalog.jsonb_populate_record(null::public.trades, x.v -> 'trade');
     if (select rev from public.trades where id = prev.id) is distinct from prev.rev + 1 then
@@ -682,6 +770,8 @@ begin
     prev := pg_catalog.jsonb_populate_record(null::public.trades, x.v -> 'trade');
     delete from public.trade_legs where trade_id = prev.id and user_id = me;
     update public.trades t set
+      instrument_id = prev.instrument_id, symbol = prev.symbol, model_id = prev.model_id, discretionary = prev.discretionary,
+      direction = prev.direction, trade_type = prev.trade_type,
       opened_at = prev.opened_at, closed_at = prev.closed_at, entry = prev.entry, exit = prev.exit, lots = prev.lots,
       stop = prev.stop, target = prev.target, no_stop = prev.no_stop, risk = prev.risk, gross = prev.gross,
       commission = prev.commission, swap = prev.swap, net = prev.net, r = prev.r, r_status = prev.r_status,

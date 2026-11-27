@@ -3,14 +3,16 @@ import { tagsForTrade } from "@chartemis/core";
 import { cache } from "react";
 import type { EntryContext } from "@/components/entry/entry-context";
 import { loadSelection } from "@/lib/accounts/data";
-import { loadForUser } from "@/lib/auth/user";
+import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 
 /** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
-export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null }> => {
+export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
+  // The sign-in check first, so no read (or the library's first-visit seed) can beat its redirect.
+  await requireUser(pathname);
   const [saved, library, { accounts, selection }] = await Promise.all([loadTradingSettings(pathname), loadLibrary(pathname), loadSelection()]);
   const active = accounts.filter((a) => a.status === "active");
   const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
@@ -26,8 +28,10 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     backHref: "/trades",
     importHref: "/trades",
     allowDiscretionary: true,
-    // The account selector's single account, when one is chosen.
-    selectedAccountId: selection.accounts.length === 1 ? (selection.accounts[0]!.id ?? null) : (active[0]?.id ?? null),
+    // Pre-chosen only when the account selector shows exactly one account; otherwise the user picks.
+    selectedAccountId: selection.accounts.length === 1 && selection.accounts[0]!.status === "active" ? selection.accounts[0]!.id : null,
+    // Typed times are read in the user's time zone: without saved settings there is none, never a UTC guess.
+    hasSettings: saved.settings !== null,
   };
 });
 
@@ -37,17 +41,19 @@ export const TRADES_PAGE = 500;
 async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]> {
   if (!accountIds.length) return [];
   const supabase = await createClient();
-  const [trades, models] = await Promise.all([
-    supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE),
-    supabase.from("models").select("id, name").limit(1000),
-  ]);
-  if (trades.error || !trades.data || models.error || !models.data) throw new Error("Could not read your trades");
+  const trades = await supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE);
+  if (trades.error || !trades.data) throw new Error("Could not read your trades");
+  // Only the models these trades use (archived ones included: a trade keeps its model).
+  const ids = [...new Set(trades.data.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
+  const models = ids.length ? await supabase.from("models").select("id, name").in("id", ids) : { data: [], error: null };
+  if (models.error || !models.data) throw new Error("Could not read your trades");
   const names = new Map(models.data.map((m) => [m.id, m.name]));
   return trades.data.map((row) => tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null));
 }
 
 /** The selected accounts' trades, newest first. Reads only. */
 export const loadTrades = cache(async (pathname: string) => {
+  await requireUser(pathname);
   const { selection, accounts } = await loadSelection();
   const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
   return { trades: data, accounts, selection, timeZone: settingsOrEmpty(await loadTradingSettings(pathname)).timeZone };
