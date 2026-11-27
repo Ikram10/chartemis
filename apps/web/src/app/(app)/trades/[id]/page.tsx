@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-page";
 import { saveExcursion } from "@/lib/trades/actions";
@@ -28,5 +29,5 @@ export default function TradePageRoute({ params }: PageProps<"/trades/[id]">) {
 async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }) {
   const trade = await loadLiveTrade((await params).id);
   if (!trade) notFound();
-  return <LiveTradeBody trade={trade} saveExcursion={saveExcursion} />;
+  return <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={<UnitControl pathname={`/trades/${trade.id}`} />} />;
 }

@@ -508,6 +508,64 @@ begin
   v := public.set_trade_excursion(t_x, null, null, v);
   perform public.undo_import(imp4);
   if exists (select 1 from public.trades where id = t_x) then raise exception 'FAILED: undo kept a trade with nothing typed in'; end if;
+  -- NaN and the cap.
+  select rev into v from public.trades where id = t1;
+  for tc in select * from (values ('NaN'::numeric), (1000000000::numeric)) c(p) loop
+    msg := null;
+    begin
+      perform public.set_trade_excursion(t1, tc.p, 1.08190, v);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from 'MAE and MFE must be prices above zero.' then raise exception 'FAILED: MAE % was stored (%)', tc.p, msg; end if;
+  end loop;
+  -- An archived account's trade can't change.
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'archived' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.set_trade_excursion(t1, 1.08460, 1.08190, v);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This account is archived. Restore it to add or change its trades.' then raise exception 'FAILED: an archived account''s trade took MAE and MFE (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  update public.accounts set status = 'active' where id = acc;
+  perform set_config('role', 'authenticated', true);
+  -- A long: MFE at or above the highest fill, MAE at or below the lowest; exactly on a fill is fine.
+  t_x := gen_random_uuid();
+  perform public.save_trade(good || jsonb_build_object('id', t_x, 'modelId', null, 'discretionary', true, 'direction', 'long', 'stop', 1.08125, 'target', 1.08425,
+    'legs', jsonb_build_array(
+      jsonb_build_object('side', 'buy', 'at', '2026-11-19T08:42:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0),
+      jsonb_build_object('side', 'sell', 'at', '2026-11-19T09:57:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0))), 0);
+  v := public.set_trade_excursion(t_x, 1.08225, 1.08425, (select rev from public.trades where id = t_x));
+  for tc in select * from (values ('mfe', 1.08200::numeric, 1.08420::numeric), ('mae', 1.08230::numeric, 1.08500::numeric)) c(name, mae, mfe) loop
+    msg := null;
+    begin
+      perform public.set_trade_excursion(t_x, tc.mae, tc.mfe, v);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is null or msg not like 'MAE and MFE must reach every fill:%' then raise exception 'FAILED: a long''s % that breaks Q6 was stored (%)', tc.name, msg; end if;
+  end loop;
+  -- A merge keeps typed MAE and MFE; typed after the merge, they make Undo of the merging import refuse.
+  imp4 := public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'part1.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9000002', 'modelId', null, 'discretionary', false, 'gross', 1000, 'net', 975, 'risk', 500,
+      'legs', jsonb_build_array(
+        jsonb_build_object('side', 'sell', 'at', '2026-11-18T12:00:00Z', 'price', 1.08425, 'lots', 5, 'commission', 12.5, 'swap', 0),
+        jsonb_build_object('side', 'buy', 'at', '2026-11-18T12:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9000002|a|5'))))));
+  select id, rev into t_x, v from public.trades where position_id = '9000002';
+  v := public.set_trade_excursion(t_x, 1.08460, 1.08190, v);
+  imp4 := public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'part2.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9000002', 'modelId', null, 'discretionary', false, 'gross', 2000, 'net', 1950,
+      'legs', jsonb_build_array(
+        jsonb_build_object('side', 'sell', 'at', '2026-11-18T12:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+        jsonb_build_object('side', 'buy', 'at', '2026-11-18T12:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9000002|a|5'),
+        jsonb_build_object('side', 'buy', 'at', '2026-11-18T13:00:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9000002|b|5'))))));
+  if (select lots || '/' || mae || '/' || mfe from public.trades where id = t_x) <> '10/1.08460/1.08190' then
+    raise exception 'FAILED: a merge lost the typed MAE and MFE';
+  end if;
+  v := public.set_trade_excursion(t_x, 1.08470, 1.08190, (select rev from public.trades where id = t_x));
+  msg := null;
+  begin
+    perform public.undo_import(imp4);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A trade this import added closes to was changed since. Undo isn''t possible.' then raise exception 'FAILED: undo rolled back a merged trade with MAE and MFE typed since (%)', msg; end if;
 
   -- User B sees none of A's rows and can't touch them.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);

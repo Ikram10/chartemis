@@ -13,7 +13,7 @@ export interface Excursion {
   readonly mfe: number;
 }
 
-export type SaveExcursion = (value: Excursion | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+export type SaveExcursion = (value: Excursion | null) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string; readonly conflict?: boolean }>;
 
 export interface ExcursionFieldProps {
   readonly direction: "long" | "short";
@@ -32,6 +32,10 @@ export interface ExcursionFieldProps {
   readonly initialDraft?: { readonly mae: string; readonly mfe: string };
   /** Told when the form opens and closes, so the row can line its label up with the inputs. */
   readonly onEditingChange?: (editing: boolean) => void;
+  /** After a conflict (the trade changed elsewhere), reads the trade again. */
+  readonly onReload?: () => void;
+  /** A line shown above Save, such as what saving ends. */
+  readonly note?: string;
 }
 
 interface FillPrices {
@@ -44,20 +48,20 @@ interface FillPrices {
 }
 
 /** Each Q6 issue in words, with the fill price it is measured against. */
-function reason(issue: ExcursionIssue, long: boolean, p: FillPrices) {
+function reason(issue: ExcursionIssue, long: boolean, p: FillPrices, fmt: (n: number) => string) {
   const atOr = (favourable: boolean) => (favourable === long ? "at or above" : "at or below");
   const exit = (which: "best" | "worst") => (p.oneExit ? "the exit" : `the ${which} exit`);
   // With scale-in fills, name which entry: the highest or the lowest, by direction.
   const entry = (favourable: boolean) => (p.oneEntry ? "the entry" : favourable === long ? "the highest entry" : "the lowest entry");
   switch (issue) {
     case "mfe-worse-than-exit":
-      return `MFE must be ${atOr(true)} ${exit("best")}, ${formatPrice(p.bestExit)}.`;
+      return `MFE must be ${atOr(true)} ${exit("best")}, ${fmt(p.bestExit)}.`;
     case "mfe-worse-than-entry":
-      return `MFE must be ${atOr(true)} ${entry(true)}, ${formatPrice(p.bestEntry)}.`;
+      return `MFE must be ${atOr(true)} ${entry(true)}, ${fmt(p.bestEntry)}.`;
     case "mae-better-than-entry":
-      return `MAE must be ${atOr(false)} ${entry(false)}, ${formatPrice(p.worstEntry)}.`;
+      return `MAE must be ${atOr(false)} ${entry(false)}, ${fmt(p.worstEntry)}.`;
     case "mae-better-than-exit":
-      return `MAE must be ${atOr(false)} ${exit("worst")}, ${formatPrice(p.worstExit)}.`;
+      return `MAE must be ${atOr(false)} ${exit("worst")}, ${fmt(p.worstExit)}.`;
   }
 }
 
@@ -94,17 +98,18 @@ const parsePrice = (s: string, digits: number): number | null => {
  * that breaks it can't be saved and says why (Q128); a stored value that breaks it shows the
  * data-quality flag in place of the numbers (design-direction §3).
  */
-export function ExcursionField({ direction, entries, exits, stop = null, digits = 5, value, onSave, initialDraft, onEditingChange }: ExcursionFieldProps) {
+export function ExcursionField({ direction, entries, exits, stop = null, digits = 5, value, onSave, initialDraft, onEditingChange, onReload, note }: ExcursionFieldProps) {
   const id = useId();
+  const fmt = (n: number) => formatPrice(n, digits);
   const long = direction === "long";
-  const stored = (v: Excursion | null, key: keyof Excursion) => (v ? formatPrice(v[key]) : "");
+  const stored = (v: Excursion | null, key: keyof Excursion) => (v ? fmt(v[key]) : "");
   const [editing, setEditingState] = useState(Boolean(initialDraft));
   const [mae, setMae] = useState(initialDraft?.mae ?? stored(value, "mae"));
   const [mfe, setMfe] = useState(initialDraft?.mfe ?? stored(value, "mfe"));
   // A malformed price is pointed out once the field is left (or Save is tried), never mid-typing.
   const [touched, setTouched] = useState({ mae: Boolean(initialDraft), mfe: Boolean(initialDraft) });
   const [confirmClear, setConfirmClear] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; conflict: boolean } | null>(null);
   const [status, setStatus] = useState("");
   const [pending, start] = useTransition();
   const editRef = useRef<HTMLButtonElement>(null);
@@ -136,6 +141,13 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
     requestAnimationFrame(() => editRef.current?.focus());
   };
 
+  // One status region in both states, so "saved" is announced (a region added with its text often isn't).
+  const statusRegion = (
+    <span role="status" className="sr-only">
+      {status}
+    </span>
+  );
+
   if (!editing) {
     // A stored value the check can't read is shown as a data-quality problem, never a crash.
     let check: ReturnType<typeof checkExcursionFills> | null = null;
@@ -148,9 +160,7 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
     }
     return (
       <span className="flex flex-wrap items-center gap-2">
-        <span role="status" className="sr-only">
-          {status}
-        </span>
+        {statusRegion}
         {value === null ? (
           <span className="type-label text-muted-foreground">Not recorded</span>
         ) : check && !check.ok ? (
@@ -161,17 +171,17 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
                 {[...check.issues]
                   .sort((a, b) => ISSUE_ORDER.indexOf(a) - ISSUE_ORDER.indexOf(b))
                   .map((issue) => (
-                    <li key={issue}>{reason(issue, long, prices)}</li>
+                    <li key={issue}>{reason(issue, long, prices, fmt)}</li>
                   ))}
                 <li>
-                  Recorded: {formatPrice(value.mae)} / {formatPrice(value.mfe)}
+                  Recorded: {fmt(value.mae)} / {fmt(value.mfe)}
                 </li>
               </ul>
             }
           />
         ) : (
           <span className="font-mono text-[13px] tabular-nums">
-            {formatPrice(value.mae)} / {formatPrice(value.mfe)}
+            {fmt(value.mae)} / {fmt(value.mfe)}
           </span>
         )}
         {onSave ? (
@@ -187,7 +197,7 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
   const maeN = parsePrice(mae, digits);
   const mfeN = parsePrice(mfe, digits);
   const typed = { mae: mae.trim() !== "", mfe: mfe.trim() !== "" };
-  const shapeMsg = (field: "MAE" | "MFE") => `${field} must be a price with up to ${digits} decimals, such as ${formatPrice(prices.worstEntry)}.`;
+  const shapeMsg = (field: "MAE" | "MFE") => `${field} must be a price with up to ${digits} decimals, such as ${fmt(prices.worstEntry)}.`;
   const maeShape = typed.mae && touched.mae && maeN === null;
   const mfeShape = typed.mfe && touched.mfe && mfeN === null;
   const check = maeN !== null && mfeN !== null ? checkExcursionFills({ direction, entries, exits, mae: maeN, mfe: mfeN }) : null;
@@ -195,17 +205,17 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
   // Each field says its one binding problem, once it has been left (or Save tried).
   const maeIssue = touched.mae ? binding(issues, "mae", long, prices) : null;
   const mfeIssue = touched.mfe ? binding(issues, "mfe", long, prices) : null;
-  const problems = [maeShape ? shapeMsg("MAE") : null, maeIssue ? reason(maeIssue, long, prices) : null, mfeShape ? shapeMsg("MFE") : null, mfeIssue ? reason(mfeIssue, long, prices) : null].filter(
+  const problems = [maeShape ? shapeMsg("MAE") : null, maeIssue ? reason(maeIssue, long, prices, fmt) : null, mfeShape ? shapeMsg("MFE") : null, mfeIssue ? reason(mfeIssue, long, prices, fmt) : null].filter(
     (m): m is string => m !== null,
   );
   // A price far beyond the trade's own range is probably a typo: said, never blocked.
   const span = Math.max(stop !== null ? Math.abs(stop - prices.worstEntry) : 0, ...[...entries, ...exits].map((p) => Math.abs(p - prices.worstEntry)));
   const far = (n: number | null) => n !== null && span > 0 && Math.abs(n - prices.worstEntry) > 10 * span;
-  const warnings = [far(maeN) ? `MAE is far from the entry (${formatPrice(maeN!)}). Check for a typo.` : null, far(mfeN) ? `MFE is far from the entry (${formatPrice(mfeN!)}). Check for a typo.` : null].filter(
+  const warnings = [far(maeN) ? `MAE is far from the entry (${fmt(maeN!)}). Check for a typo.` : null, far(mfeN) ? `MFE is far from the entry (${fmt(mfeN!)}). Check for a typo.` : null].filter(
     (w): w is string => w !== null,
   );
   const hint = typed.mae !== typed.mfe ? "Add both MAE and MFE to save." : null;
-  const canSave = check?.ok === true && !pending;
+  const canSave = check?.ok === true && !pending && !error?.conflict;
   const maeBad = maeShape || maeIssue !== null;
   const mfeBad = mfeShape || mfeIssue !== null;
 
@@ -219,7 +229,7 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
         setConfirmClear(false);
         setError(null);
         requestAnimationFrame(() => editRef.current?.focus());
-      } else setError(res.message);
+      } else setError({ message: res.message, conflict: Boolean(res.conflict) });
     });
 
   return (
@@ -291,8 +301,10 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
           </p>
         ))}
         {hint && !problems.length ? <p className="text-muted-foreground">{hint}</p> : null}
-        {error ? <p className="text-ochre">{error}</p> : null}
+        {error ? <p className="text-ochre">{error.message}</p> : null}
       </div>
+      {statusRegion}
+      {note ? <p className="type-label text-muted-foreground">{note}</p> : null}
       {confirmClear ? (
         <div role="group" aria-label="Clear MAE and MFE?" className="flex flex-wrap items-center gap-2">
           <span className="type-label">Clear MAE and MFE?</span>
@@ -311,6 +323,19 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
           <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={close}>
             Cancel
           </Button>
+          {error?.conflict && onReload ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onReload();
+                close();
+              }}
+            >
+              Reload
+            </Button>
+          ) : null}
           {value !== null ? (
             <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={pending} onClick={() => setConfirmClear(true)}>
               <Trash2 aria-hidden data-icon="inline-start" strokeWidth={1.5} /> Clear

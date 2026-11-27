@@ -20,6 +20,14 @@ export interface TradeListRow {
   readonly rStatus: "ok" | "no-stop" | "invalid-stop" | "no-pip-value" | "missed";
   readonly result: "win" | "breakeven" | "loss" | null;
   readonly source: "manual" | "ctrader";
+  readonly stop: number | null;
+  readonly entry: number;
+}
+
+/** Why a trade has no usable stop, for the No stop flag; one helper for the table and the trade page. */
+export function noStopReason(rStatus: TradeListRow["rStatus"], stop: number | null, entry: number | null): "no-stop" | "stop-equals-entry" | "stop-on-profit-side" {
+  if (rStatus !== "invalid-stop") return "no-stop";
+  return stop !== null && entry !== null && Math.abs(stop - entry) < 1e-9 ? "stop-equals-entry" : "stop-on-profit-side";
 }
 
 const one = <T extends string>(v: string, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -40,5 +48,7 @@ export function tradeFromRow(row: TradeDbRow, modelName: string | null): TradeLi
     rStatus: one(row.r_status, ["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"], "no-stop"),
     result: row.result === "win" || row.result === "breakeven" || row.result === "loss" ? row.result : null,
     source: row.source === "ctrader" ? "ctrader" : "manual",
+    stop: row.stop,
+    entry: row.entry,
   };
 }

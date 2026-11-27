@@ -22,6 +22,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     direction,
     tradeType: "live",
     accountName: FTMO_ACCOUNT.name,
+    accountActive: true,
     currency: FTMO_ACCOUNT.currency,
     baseBalance: FTMO_ACCOUNT.baseBalance,
     breakevenR: FTMO_ACCOUNT.breakevenR,
@@ -32,6 +33,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     dateLabel: t.dateLabel,
     openTime: t.openTime.length === 5 ? `${t.openTime}:00` : t.openTime,
     closeTime: t.closeTime.length === 5 ? `${t.closeTime}:00` : t.closeTime,
+    held: null,
     entry: t.entry,
     exit: t.avgExit,
     lots: t.lots,
@@ -47,6 +49,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     net: t.net,
     pips: t.pips,
     session: t.session,
+    sessionLabel: t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : null,
     window: t.window,
     mae: t.excursion?.mae ?? null,
     mfe: t.excursion?.mfe ?? null,
@@ -59,8 +62,13 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
       commission: (t.commission * e.lots) / (2 * t.lots),
       swap: 0,
       opening: (e.side === "Buy" ? "buy" : "sell") === opening,
+      gross: e.gross,
     })),
     pipValuePerLot: t.pipValuePerLot,
+    priceDigits: 5,
+    noRunning: null,
+    closeImports: 1,
+    undoableImport: i === TRADE_PAGES.length - 1 ? "history.csv" : null,
     running: runningPoints({
       direction,
       entry: t.entry,
@@ -76,6 +84,12 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     nextId: i < TRADE_PAGES.length - 1 ? UUID(i + 2) : null,
   };
 }
+
+/** The lab's links: prev / next stay in the lab. */
+export const LAB_TRADE_LINKS = {
+  trade: (id: string) => `/lab/app-shell/trade/${TRADE_PAGES[Number(id.slice(-12)) - 1]?.slug ?? ""}`,
+  all: "/lab/app-shell/with-trades",
+};
 
 /** The lab's real-page trades by fixture slug ("19-nov", "12-oct"). */
 export function labLiveTrade(slug: string): LiveTrade | null {

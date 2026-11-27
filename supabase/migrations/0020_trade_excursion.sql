@@ -8,8 +8,9 @@
 --
 -- An import's Undo deleted the trades it created unless one was changed by hand. Typed MAE and MFE
 -- are hand data too, so undo_import is replaced to refuse in that case as well. Merging new closes
--- (import_trades) and save_trade never write mae or mfe, so typed values survive them; a new close
--- can make a stored value break Q6, and the page then shows the Data quality flag.
+-- (import_trades) and save_trade never write mae or mfe, so typed values survive them. A new close,
+-- or a fill price edited through save_trade, can leave a stored value breaking Q6; the database
+-- doesn't refuse that edit, and the trade page shows the Data quality flag until it is fixed.
 
 create function public.set_trade_excursion(p_id uuid, p_mae numeric, p_mfe numeric, p_rev integer)
 returns integer
@@ -32,7 +33,7 @@ begin
   if p_id is null or p_rev is null or ((p_mae is null) <> (p_mfe is null)) then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
-  if p_mae is not null and (p_mae = 'NaN' or p_mfe = 'NaN' or p_mae <= 0 or p_mfe <= 0 or p_mae > 1000000000 or p_mfe > 1000000000) then
+  if p_mae is not null and (p_mae = 'NaN' or p_mfe = 'NaN' or p_mae <= 0 or p_mfe <= 0 or p_mae >= 1000000000 or p_mfe >= 1000000000) then
     raise exception 'MAE and MFE must be prices above zero.' using errcode = '23514';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
@@ -52,9 +53,6 @@ begin
   if not exists (select 1 from public.accounts where id = t.account_id and user_id = me and status = 'active') then
     raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
   end if;
-  if (t.mae, t.mfe) is not distinct from (p_mae, p_mfe) then
-    return t.rev;
-  end if;
   if p_mae is not null then
     select pg_catalog.max(price), pg_catalog.min(price) into v_hi, v_lo from public.trade_legs where trade_id = t.id and user_id = me;
     if v_hi is null then
@@ -66,6 +64,10 @@ begin
     if t.direction = 'short' and (p_mfe > v_lo + same or p_mae < v_hi - same) then
       raise exception 'MAE and MFE must reach every fill: MFE at or below %, MAE at or above %.', v_lo, v_hi using errcode = '23514';
     end if;
+  end if;
+  -- After the check, so the same values sent again after a new close still say when they break Q6.
+  if (t.mae, t.mfe) is not distinct from (p_mae, p_mfe) then
+    return t.rev;
   end if;
   update public.trades set mae = p_mae, mfe = p_mfe, rev = rev + 1, updated_at = now()
   where id = t.id returning rev into v_rev;

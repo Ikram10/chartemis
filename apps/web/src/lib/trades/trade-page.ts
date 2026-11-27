@@ -6,6 +6,7 @@ import type { Currency } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
+import { priceDigitsOf } from "@/components/trade/price-format";
 import { isUuid } from "./input";
 
 /** One fill as the Executions tab shows it, in the user's zone. */
@@ -20,7 +21,12 @@ export interface LiveFill {
   readonly swap: number;
   /** An opening fill: the trade's own side. */
   readonly opening: boolean;
+  /** A close's gross money at the entry rate's pip value; null on an opening fill or with no pip value. */
+  readonly gross: number | null;
 }
+
+/** Why running P&L can't be drawn, in words the page can say. */
+export type NoRunning = "missed" | "lots-mismatch" | "no-instrument" | "no-pip-value";
 
 /** The real trade page's data (Phase 4B-iii-b), read on the server for one of the user's trades. */
 export interface LiveTrade {
@@ -30,6 +36,8 @@ export interface LiveTrade {
   readonly direction: "long" | "short";
   readonly tradeType: "live" | "missed" | "sample";
   readonly accountName: string;
+  /** An archived account's trades can't be changed (0020). */
+  readonly accountActive: boolean;
   readonly currency: Currency;
   /** What the % view divides by: the account's base balance (the Dashboard's starting balance). */
   readonly baseBalance: number;
@@ -41,7 +49,10 @@ export interface LiveTrade {
   /** "Thu, 19 Nov 2026" in the user's zone. */
   readonly dateLabel: string;
   readonly openTime: string;
+  /** The close's clock time, with its date when it closed on another day. */
   readonly closeTime: string | null;
+  /** "1h 15m" from open to close. */
+  readonly held: string | null;
   readonly entry: number;
   readonly exit: number | null;
   readonly lots: number | null;
@@ -57,14 +68,23 @@ export interface LiveTrade {
   readonly net: number | null;
   readonly pips: number | null;
   readonly session: string | null;
+  /** The session as your settings name it ("London"), for prose. */
+  readonly sessionLabel: string | null;
   readonly window: string | null;
   readonly mae: number | null;
   readonly mfe: number | null;
   readonly fills: readonly LiveFill[];
   /** Money per pip per lot at entry, when known. */
   readonly pipValuePerLot: number | null;
-  /** Null when the fills can't be valued (a missed trade, or closes that don't match the lots). */
+  /** Decimals the instrument's prices are quoted to. */
+  readonly priceDigits: number;
+  /** Null when the fills can't be valued; `noRunning` says why. */
   readonly running: readonly RunningPoint[] | null;
+  readonly noRunning: NoRunning | null;
+  /** How many imports this trade's closes came from (2 or more: a position that gained closes later, Q123). */
+  readonly closeImports: number;
+  /** The newest import's file when this trade came from it and it can still be undone: typing MAE / MFE ends that Undo. */
+  readonly undoableImport: string | null;
   readonly prevId: string | null;
   readonly nextId: string | null;
 }
@@ -74,6 +94,13 @@ const one = <T extends string>(v: string, allowed: readonly T[], fallback: T): T
 
 const dateLabel = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone }).format(at);
 const clock = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(at);
+const dayOf = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(at);
+const heldFor = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return [d ? `${d}d` : "", h ? `${h}h` : "", `${m % 60}m`].filter(Boolean).join(" ");
+};
 const when = (at: Date, timeZone: string) => `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(at)}, ${clock(at, timeZone)}`;
 
 /**
@@ -88,11 +115,12 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
   const supabase = await createClient();
   const [t, legs, saved, { selection, accounts }] = await Promise.all([
     supabase.from("trades").select("*").eq("id", id).is("archived_at", null).maybeSingle(),
-    supabase.from("trade_legs").select("side, at, price, lots, commission, swap, sort").eq("trade_id", id).order("sort").order("at"),
+    // 1000 is PostgREST's cap; a typed trade has at most 50 fills, and a full page is refused below.
+    supabase.from("trade_legs").select("side, at, price, lots, commission, swap, sort, import_id").eq("trade_id", id).order("sort").order("at").limit(1000),
     loadTradingSettings(`/trades/${id}`),
     loadSelection(),
   ]);
-  if (t.error || legs.error) throw new Error("Could not read this trade");
+  if (t.error || legs.error || (legs.data?.length ?? 0) >= 1000) throw new Error("Could not read this trade");
   const row = t.data;
   if (!row) return null;
   const account = accounts.find((a) => a.id === row.account_id);
@@ -112,17 +140,25 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
       .order("id", { ascending: !older })
       .limit(1)
       .maybeSingle();
-  const [prev, next, model] = await Promise.all([
+  const [prev, next, model, newest] = await Promise.all([
     neighbour(true),
     neighbour(false),
     row.model_id ? supabase.from("models").select("name").eq("id", row.model_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // Only the newest import that isn't undone can be undone (0018).
+    supabase.from("imports").select("id, file_name").is("undone_at", null).order("seq", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (prev.error || next.error || model.error) throw new Error("Could not read this trade");
+  if (prev.error || next.error || model.error || newest.error) throw new Error("Could not read this trade");
 
   const direction = row.direction === "short" ? "short" : "long";
   const openingSide = direction === "long" ? "buy" : "sell";
+  const instrument = saved.instruments.find((i) => i.id === row.instrument_id) ?? null;
+  // The pip value the stored gross implies, when there are pips; else the instrument's at entry.
+  const implied = row.gross !== null && row.pips && row.lots ? row.gross / (row.pips * row.lots) : null;
+  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry) : null);
+  const sign = direction === "long" ? 1 : -1;
   const fills: LiveFill[] = (legs.data ?? []).map((l) => {
     const at = new Date(l.at);
+    const opening = l.side === openingSide;
     return {
       side: l.side === "sell" ? "sell" : "buy",
       when: when(at, timeZone),
@@ -131,19 +167,20 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
       lots: l.lots,
       commission: l.commission,
       swap: l.swap,
-      opening: l.side === openingSide,
+      opening,
+      gross: opening || !instrument || pipValuePerLot === null ? null : Math.round(((sign * (l.price - row.entry)) / instrument.pipSize) * l.lots * pipValuePerLot * 100) / 100,
     };
   });
 
-  const instrument = saved.instruments.find((i) => i.id === row.instrument_id) ?? null;
-  // The pip value the stored gross implies, when there are pips; else the instrument's at entry.
-  const implied = row.gross !== null && row.pips && row.lots ? row.gross / (row.pips * row.lots) : null;
-  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry) : null);
-
   let running: RunningPoint[] | null = null;
+  let noRunning: NoRunning | null = null;
   const entries = fills.filter((f) => f.opening);
   const exits = fills.filter((f) => !f.opening);
-  if (row.trade_type !== "missed" && instrument && pipValuePerLot !== null && row.net !== null && row.lots && entries.length && exits.length) {
+  if (row.trade_type === "missed") noRunning = "missed";
+  else if (!instrument) noRunning = "no-instrument";
+  else if (pipValuePerLot === null) noRunning = "no-pip-value";
+  else if (row.net === null || !row.lots || !entries.length || !exits.length) noRunning = "lots-mismatch";
+  else {
     try {
       const costs = fills.reduce((s, f) => s + f.commission, 0);
       running = runningPoints({
@@ -160,8 +197,13 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     } catch {
       // Closes that don't add up to the position (a part still open, Q123) can't be valued.
       running = null;
+      noRunning = "lots-mismatch";
     }
   }
+  const closed = row.closed_at ? new Date(row.closed_at) : null;
+  const sessionDef = row.session ? settingsOrEmpty(saved).sessions.find((x) => x.id === row.session || x.label?.toLowerCase() === row.session) : null;
+  const legImports = new Set((legs.data ?? []).flatMap((l) => (l.import_id ? [l.import_id] : [])));
+  const fromNewest = newest.data && (row.import_id === newest.data.id || legImports.has(newest.data.id)) ? newest.data.file_name : null;
 
   const opened = new Date(row.opened_at);
   return {
@@ -171,6 +213,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     direction,
     tradeType: one(row.trade_type, ["live", "missed", "sample"] as const, "live"),
     accountName: account.name,
+    accountActive: account.status === "active",
     currency: account.currency,
     baseBalance: account.baseBalance,
     breakevenR: account.breakevenR,
@@ -180,7 +223,8 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     timeZone,
     dateLabel: dateLabel(opened, timeZone),
     openTime: clock(opened, timeZone),
-    closeTime: row.closed_at ? clock(new Date(row.closed_at), timeZone) : null,
+    closeTime: closed ? (dayOf(closed, timeZone) === dayOf(opened, timeZone) ? clock(closed, timeZone) : when(closed, timeZone)) : null,
+    held: closed ? heldFor(closed.getTime() - opened.getTime()) : null,
     entry: row.entry,
     exit: row.exit,
     lots: row.lots,
@@ -196,12 +240,17 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     net: row.net,
     pips: row.pips,
     session: row.session,
+    sessionLabel: row.session ? (sessionDef?.label ?? row.session.replace(/\b\w/g, (c) => c.toUpperCase())) : null,
     window: row.window,
     mae: row.mae,
     mfe: row.mfe,
     fills,
     pipValuePerLot,
+    priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
     running,
+    noRunning,
+    closeImports: legImports.size,
+    undoableImport: fromNewest,
     prevId: prev.data?.id ?? null,
     nextId: next.data?.id ?? null,
   };
