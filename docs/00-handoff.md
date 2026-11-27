@@ -1211,7 +1211,7 @@
 - The CLI is linked back to staging.
 - **Phase 4C is complete.**
 
-## Done on 27 Nov (4D-i, branch `phase-4d-today`; migration 0022 not applied yet)
+## Done on 27 Nov (4D-i, branch `phase-4d-today`; 0022 on staging, prod untouched)
 - **Plan approved by Ikram (27 Nov):** two stacked PRs (4D-i your day, 4D-ii the calendar); one journal per day across accounts; Progress results worked out on read.
 - **Migration 0022:** `daily_entries` (plan, first-saved time, mood, sleep, confidence, note, closed) and `progress_rules` (the five rules, Journal by's time), with `save_daily_entry`, `set_day_closed`, `ensure_progress_rules`, `save_progress_rule`. The plan's first-saved time is set once and **only on the day itself** (a plan written later for a past day is kept but never counts, Q72); only today can be reopened; a trigger guards the time. `supabase/tests/journal_rls.sql` passes on PGlite with every migration.
 - **Core:** `progress/day.ts` (`dayChecks`): a day's results through the existing evaluators. An unfinished day is never perfect (Q61/Q62); an imported trade waiting for its model keeps Playbook match open (4C note); a trade whose risk can't be checked (no pip value, or no known balance) keeps Max loss per trade open, never 0%; a swap credit shrinks the allowance (Q122). The memo template moved to core `templates/memo.ts`.
@@ -1224,9 +1224,15 @@
 - **Reviews:** db-security (two majors fixed: a backfilled plan counted as on time; reopening changed decided days), server-code (the banner's cost, seeding only when missing, one to-grade definition, no lock-out on a long history), rules (D1–D11 fixed; the daily stop's sign was negated twice, found by the fixture-month test) and ui (Close's primary action and trades list, focus kept while saving, solid focus outlines, Inter for the plan, ultrawide caps, the Progress editor) findings fixed.
 - **Not done (minor):** the date and tabs on their own row under the title; the Marble moon's crescent merges with the card (a shared glyph, earlier); the banner has no loading placeholder.
 - **Questions for Ikram:** Q142–Q148.
+- **PR #53** opened (27 Nov).
+- **0022 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0022 was pending;
+  - `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 day entries), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order; the one change is that function arguments are typed non-null, so `save_progress_rule`'s null time is cast (0022 accepts it);
+  - the security advisor lists 27 user functions (the 23 before, plus `save_daily_entry`, `set_day_closed`, `ensure_progress_rules` and `save_progress_rule`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `journal_day_problem`, `journal_today` and the guard are not callable from outside.
 
 ## Next actions, in order
-1. **0022 on staging** (Ikram's go-ahead), the SQL checks there, `pnpm db:types` and the advisor; then the 4D-i PR and **Ikram's staging test** of Today and Progress.
+1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
 2. **4D-ii** (0023): the economic calendar job and events on Today. Questions due: Q37–Q42, Q116.
 3. Answer **Q124–Q127, Q131, Q132, Q142–Q148**.
 4. 4E (0024): Notebook and attachments.

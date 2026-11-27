@@ -69,7 +69,8 @@ export async function saveProgressRule(id: unknown, enabled: unknown, limit: unk
   const key = KEY[id as RuleId];
   if (key === "journal-by" ? typeof limit !== "string" || !TIME.test(limit) : limit !== null) return { ok: false, message: "Journal by needs a time as HH:MM." };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_progress_rule", { p_key: key, p_enabled: enabled, p_limit_time: limit as string | null, p_rev: rev });
+  const { data, error } = await supabase.rpc("save_progress_rule", { p_key: key, p_enabled: enabled, // Generated types mark every function argument non-null; 0022 takes null for the rules with no time.
+    p_limit_time: limit as string, p_rev: rev });
   if (error || typeof data !== "number") return fail(error);
   refresh();
   return { ok: true, rev: data };
