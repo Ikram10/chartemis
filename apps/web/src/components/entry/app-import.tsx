@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -52,15 +53,20 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
     }
   };
 
-  const choose = async (file: File | undefined) => {
+  const choose = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    // Cleared at once, so choosing the same file again (after a fix, say) still fires.
+    input.value = "";
     if (!file || !accountId) return;
-    if (file.size > MAX_FILE_CHARS) return setError("That file is too large for a trade history export.");
-    const text = await file.text();
-    const result = await run(() => previewImportFile(text, accountId));
+    if (file.size > MAX_FILE_CHARS) return setError("That file is too large for a trade history export. Export a shorter date range.");
+    const result = await run(async () => {
+      const text = await file.text();
+      return { text, preview: await previewImportFile(text, accountId) };
+    });
     if (!result) return;
-    if (!result.ok) return setError(result.message);
+    if (!result.preview.ok) return setError(result.preview.message);
     setStops({});
-    setStage({ kind: "preview", text, fileName: file.name, preview: result.preview });
+    setStage({ kind: "preview", text: result.text, fileName: file.name, preview: result.preview.preview });
   };
 
   const doImport = async () => {
@@ -103,9 +109,23 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
             View trades
           </Link>
           {stage.undone ? null : (
-            <Button variant="outline" onClick={undo} disabled={busy}>
-              <Undo2 aria-hidden strokeWidth={1.5} /> Undo import
-            </Button>
+            <Dialog>
+              <DialogTrigger render={<Button variant="outline" disabled={busy} />}>
+                <Undo2 aria-hidden strokeWidth={1.5} /> Undo import
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Undo this import?</DialogTitle>
+                  <DialogDescription>The trades it added are removed, and trades it added closes to go back to how they were. You can import the file again.</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose render={<Button variant="secondary" />}>Keep it</DialogClose>
+                  <DialogClose render={<Button variant="outline" onClick={undo} />}>
+                    <Undo2 aria-hidden strokeWidth={1.5} /> Undo import
+                  </DialogClose>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           )}
         </div>
         {errorLine}
@@ -250,7 +270,7 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
           </Select>
         </div>
         <p className="type-label text-muted-foreground">The file&rsquo;s times are cTrader server time; they&rsquo;re shown in your time zone ({zone}). Commission and swap come from the file.</p>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="cTrader history export (CSV)" onChange={(e) => choose(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="cTrader history export (CSV)" onChange={(e) => choose(e.currentTarget)} />
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => fileRef.current?.click()} disabled={!accountId || busy}>
             <FileUp aria-hidden strokeWidth={1.5} /> {busy ? "Reading…" : "Choose file"}

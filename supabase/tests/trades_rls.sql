@@ -399,6 +399,34 @@ begin
     perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'modelId', null, 'positionId', '8000002'), 0);
   exception when invalid_parameter_value then ok := true; end;
   if not ok then raise exception 'FAILED: a typed trade could claim to be an import'; end if;
+  -- An imported trade with no model can be saved as one (its stop typed in, say), and is then marked changed by hand.
+  select id, rev into t_imp, v from public.trades where position_id = '8000001';
+  v := public.save_trade(((file -> 'trades' -> 0) - 'positionId') || jsonb_build_object('id', t_imp, 'modelId', null, 'discretionary', false, 'target', 1.08025, 'plannedR', 4,
+    'legs', jsonb_build_array((file -> 'trades' -> 0 -> 'legs' -> 0), jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"8000001|k|10"'))), v);
+  if (select hand_edited and model_id is null from public.trades where id = t_imp) is not true then
+    raise exception 'FAILED: an imported trade with no model could not be saved';
+  end if;
+  -- ... but not while claiming a position of its own.
+  ok := false;
+  begin
+    perform public.save_trade(((file -> 'trades' -> 0) - 'positionId') || jsonb_build_object('id', t_imp, 'modelId', null, 'discretionary', false, 'positionId', 'x',
+      'legs', jsonb_build_array((file -> 'trades' -> 0 -> 'legs' -> 0), jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"8000001|k|10"'))), v);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a saved import could carry its own position id'; end if;
+  -- A typed trade still needs a model or the flag.
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('modelId', null), (select rev from public.trades where id = t1));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Pick a model, or mark the trade discretionary.' then raise exception 'FAILED: a typed trade lost its model (%)', msg; end if;
+  -- The table says the same, whatever writes to it.
+  perform set_config('role', 'postgres', true);
+  ok := false;
+  begin
+    update public.trades set model_id = null, discretionary = false where id = t1;
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: the table let a typed trade have no model'; end if;
+  perform set_config('role', 'authenticated', true);
 
   -- A model trades use can't be deleted.
   perform set_config('role', 'postgres', true);

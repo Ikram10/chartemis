@@ -6,7 +6,7 @@
  * then calls 0018's `import_trades` / `undo_import`. Nothing the browser says about the trades is
  * trusted: Import parses the file again, and typed initial stops are checked with core `validateStop`.
  */
-import { importPayload, LINE_BREAK, previewImport, validateStop, type ImportTrade, type Instrument } from "@chartemis/core";
+import { importPayload, LINE_BREAK, parseExport, previewImport, validateStop, type ImportTrade, type Instrument } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/user";
 import { loadAccount } from "@/lib/accounts/data";
@@ -30,36 +30,53 @@ interface Context {
   readonly existing: ReadonlyMap<string, { readonly handEdited: boolean; readonly stop: number | null; readonly target: number | null }>;
 }
 
-async function contextFor(accountId: unknown): Promise<Context | string> {
+const READ_FAILED = "Your trades couldn't be read just now. Try again.";
+
+async function contextFor(accountId: unknown, text: string): Promise<Context | string> {
   if (!isUuid(accountId)) return UNREADABLE;
   const [account, saved] = await Promise.all([loadAccount(accountId), loadTradingSettings(PATH)]);
   if (!account || account.status !== "active") return "Pick one of your active accounts.";
   if (!saved.settings) return "Set your time zone and sessions first (Settings → Sessions & windows), so the file's times are shown in your time.";
+  const instruments = saved.instruments.filter((i) => !i.archived);
+  // Only the file's positions matter: a de-dupe key starts with its Position ID.
+  const ids = [...new Set(parseExport(text, { userZone: saved.settings.timeZone, instruments }).rows.map((r) => r.positionId))];
   const supabase = await createClient();
-  // Every close already in the account, for close-by-close de-dupe (read in pages; PostgREST stops at 1000).
   const keys = new Set<string>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from("trade_legs").select("dedupe_key").eq("account_id", accountId).not("dedupe_key", "is", null).range(from, from + 999);
-    if (error || !data) throw new Error("Could not read your imported trades");
-    for (const r of data) if (r.dedupe_key) keys.add(r.dedupe_key);
-    if (data.length < 1000) break;
-  }
   const existing = new Map<string, { handEdited: boolean; stop: number | null; target: number | null }>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from("trades").select("position_id, hand_edited, stop, target").eq("account_id", accountId).not("position_id", "is", null).range(from, from + 999);
-    if (error || !data) throw new Error("Could not read your imported trades");
-    for (const r of data) if (r.position_id) existing.set(r.position_id, { handEdited: r.hand_edited, stop: r.stop, target: r.target });
-    if (data.length < 1000) break;
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const trades = await supabase.from("trades").select("id, position_id, hand_edited, stop, target").eq("account_id", accountId).in("position_id", chunk).order("id");
+    if (trades.error || !trades.data) return READ_FAILED;
+    for (const r of trades.data) if (r.position_id) existing.set(r.position_id, { handEdited: r.hand_edited, stop: r.stop, target: r.target });
+    const tradeIds = trades.data.map((r) => r.id);
+    // A position's closes are at most a few dozen, so 200 positions stay well under PostgREST's 1000 rows; paged anyway.
+    for (let from = 0; tradeIds.length; from += 1000) {
+      const legs = await supabase.from("trade_legs").select("dedupe_key").in("trade_id", tradeIds).not("dedupe_key", "is", null).order("id").range(from, from + 999);
+      if (legs.error || !legs.data) return READ_FAILED;
+      for (const r of legs.data) if (r.dedupe_key) keys.add(r.dedupe_key);
+      if (legs.data.length < 1000) break;
+    }
   }
   return {
     accountId,
     currency: account.currency,
     timeZone: saved.settings.timeZone,
     settings: saved.settings,
-    instruments: saved.instruments.filter((i) => !i.archived),
+    instruments,
     keys,
     existing,
   };
+}
+
+/** A file that can't be read at all names its own problem (a missing column); anything else is generic. */
+const unreadable = (e: unknown) =>
+  e instanceof Error && /^Missing columns|^The file is empty/.test(e.message) ? `${e.message}. Export your history from cTrader as CSV.` : "That file couldn't be read as a cTrader history export.";
+
+/** Our own refusals in plain words, without the settings pages' "Reload" suffix (nothing on this page is stale). */
+function importRefusal(error: { code?: string; message?: string }): string {
+  const m = (error.message ?? "").trim();
+  if (error.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m)) return m.endsWith(".") ? m : `${m}.`;
+  return refused(error).message;
 }
 
 function readText(text: unknown): string | null {
@@ -89,14 +106,19 @@ export async function previewImportFile(text: unknown, accountId: unknown): Prom
   await requireUser(PATH);
   const file = readText(text);
   if (!file) return { ok: false, message: "Choose a cTrader history export (a .csv file under 2 MB)." };
-  const ctx = await contextFor(accountId);
+  let ctx;
+  try {
+    ctx = await contextFor(accountId, file);
+  } catch (e) {
+    return { ok: false, message: unreadable(e) };
+  }
   if (typeof ctx === "string") return { ok: false, message: ctx };
   let p;
   try {
     p = previewFor(file, ctx);
   } catch (e) {
     // Only a file that can't be read at all throws (a missing column names itself).
-    return { ok: false, message: e instanceof Error && /^Missing columns|^The file is empty/.test(e.message) ? `${e.message}. Export your history from cTrader as CSV.` : "That file couldn't be read as a cTrader history export." };
+    return { ok: false, message: unreadable(e) };
   }
   if (p.fresh.length + p.additions.length > MAX_POSITIONS) return { ok: false, message: `This file has more than ${MAX_POSITIONS} new positions. Export a shorter date range and import it in parts.` };
   const preview: ImportPreviewView = {
@@ -120,7 +142,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   const name = typeof fileName === "string" ? fileName.trim().slice(0, 200) : "";
   if (!file || !name || LINE_BREAK.test(name) || !stops || typeof stops !== "object" || Array.isArray(stops)) return { ok: false, message: UNREADABLE };
   const typed = stops as Record<string, unknown>;
-  const ctx = await contextFor(accountId);
+  if (Object.keys(typed).length > MAX_POSITIONS) return { ok: false, message: UNREADABLE };
+  let ctx;
+  try {
+    ctx = await contextFor(accountId, file);
+  } catch (e) {
+    return { ok: false, message: unreadable(e) };
+  }
   if (typeof ctx === "string") return { ok: false, message: ctx };
   let p;
   try {
@@ -131,6 +159,9 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   const trades = [...p.fresh, ...p.additions.map((a) => a.trade)];
   if (!trades.length) return { ok: false, message: "Nothing new in this file: every close is already in the journal." };
   if (trades.length > MAX_POSITIONS) return { ok: false, message: `This file has more than ${MAX_POSITIONS} new positions. Import it in parts.` };
+  // A trade holds at most 50 fills (an entry and 49 closes).
+  const long = trades.find((t) => t.closes.length > 49);
+  if (long) return { ok: false, message: `Position ${long.positionId} has ${long.closes.length} closes; at most 49 can be imported on one trade.` };
   const payloads = [];
   for (const t of trades) {
     const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
@@ -145,7 +176,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
     } else if (t.stop.kind === "given") {
       stop = t.stop.stop;
     } else if (t.stop.kind === "needs-initial") {
-      const v = typed[t.positionId];
+      const v = Object.hasOwn(typed, t.positionId) ? typed[t.positionId] : undefined;
       if (v === null || v === undefined || v === "") stop = null;
       else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) stop = v;
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
@@ -156,7 +187,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   const { data, error } = await supabase.rpc("import_trades", {
     p_import: { accountId: ctx.accountId, fileName: name, blocked: p.blocked.length, trades: payloads } as unknown as Json,
   });
-  if (error || typeof data !== "string") return { ok: false, message: refused(error ?? {}).message };
+  if (error || typeof data !== "string") return { ok: false, message: importRefusal(error ?? {}) };
   const { data: row } = await supabase.from("imports").select("trades_added, closes_added, skipped").eq("id", data).maybeSingle();
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");
@@ -170,7 +201,7 @@ export async function undoImport(importId: unknown): Promise<UndoResult> {
   if (!isUuid(importId)) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
   const { error } = await supabase.rpc("undo_import", { p_import_id: importId });
-  if (error) return { ok: false, message: refused(error).message };
+  if (error) return { ok: false, message: importRefusal(error) };
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");
   revalidatePath("/");

@@ -71,7 +71,7 @@ function UndoButton({ row }: { row: ImportRow }) {
     }
   };
   return (
-    <Dialog>
+    <Dialog onOpenChange={(open) => open && setError(null)}>
       <DialogTrigger render={<Button variant="outline" size="sm" aria-label={`Undo ${row.fileName}`} />}>
         <Undo2 aria-hidden strokeWidth={1.5} />
         Undo

@@ -42,7 +42,10 @@ export type ImportResult =
   | { readonly ok: false; readonly message: string };
 export type UndoResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
-/** A file this large is not a trade history export. */
-export const MAX_FILE_CHARS = 2_000_000;
+/**
+ * A file this large is not a trade history export (500 positions are about 50 KB). Kept under Next's
+ * 1 MB server-action body limit, so the cap the page checks is the one the server accepts.
+ */
+export const MAX_FILE_CHARS = 900_000;
 /** import_trades takes at most this many positions at once. */
 export const MAX_POSITIONS = 500;

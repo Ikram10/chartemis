@@ -9,21 +9,22 @@
 
 do $c$
 declare
-  v_name text;
+  v_names text[];
 begin
-  select c.conname into v_name
+  select pg_catalog.array_agg(c.conname) into v_names
   from pg_catalog.pg_constraint c
   where c.conrelid = 'public.trades'::regclass and c.contype = 'c'
+    and c.conname <> 'trades_model_or_discretionary_or_imported'
     and pg_catalog.pg_get_constraintdef(c.oid) ilike '%model_id IS NOT NULL%discretionary%';
-  if v_name is null then
-    raise exception '0019: the 0018 model check was not found';
+  if coalesce(pg_catalog.array_length(v_names, 1), 0) <> 1 then
+    raise exception '0019: expected exactly one 0018 model check, found %', coalesce(pg_catalog.array_length(v_names, 1), 0);
   end if;
-  execute pg_catalog.format('alter table public.trades drop constraint %I', v_name);
+  execute pg_catalog.format('alter table public.trades drop constraint %I', v_names[1]);
 end;
 $c$;
 
 alter table public.trades
-  add constraint trades_model_or_discretionary_or_imported check (model_id is not null or discretionary or source = 'ctrader');
+  add constraint trades_model_or_discretionary_or_imported check (model_id is not null or discretionary or (source = 'ctrader' and position_id is not null));
 
 create or replace function public.trade_problem(p jsonb)
 returns text
