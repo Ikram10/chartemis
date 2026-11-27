@@ -1140,7 +1140,8 @@
   - `save_review`: one transaction for the panel's stop (when the trade had none; R and risk from core, SQL checks the side and R = net ÷ risk) and the review. It sets the trade's model and flag (Q133). SQL checks the payload's shape, that rules, groups and tags are yours and on the model, results one for one with the snapshot, and a missed hard rule as a rule break unless discretionary. Score, pass mark and risk cap are core's (kept in the snapshot, Q121), as `save_trade` trusts core's gross;
   - `set_risk_cap_tag` (one field, no rev, so the Risk page's saves never conflict);
   - a graded trade's model changes only by grading it again (Q135), and it stays live with its stop;
-  - Undo import refuses when a trade it created was graded.
+  - Undo import refuses when a trade it created was graded;
+  - a re-import keeps a graded trade's stop and target (`import_trades` replaced), and SQL checks the snapshot's rule kinds and groups against the model.
   - `supabase/tests/reviews_rls.sql` passes on PGlite (with the four other checks).
 - **Core:** `models/review.ts` (`reviewPayload`, `reviewProblems`, the same words as SQL).
 - **Web:**
@@ -1164,7 +1165,10 @@
   - `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
   - `database.types.ts` is regenerated and matches the hand-written version, apart from relationships, field order and the internal helper `review_problem`;
   - the security advisor lists 23 user functions (the 21 before, plus `save_review` and `set_risk_cap_tag`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `review_problem` is not callable from outside.
-  - db-security-auditor re-check on staging: no blocker or major; the five deployed function bodies match the file (md5), grants, RLS and the Q135 trigger as designed. Two minor findings, to fix: a re-import whose new closes change a graded trade's stop fails the whole file (0018's `import_trades` meets the Q135 guard) without naming the position; `review_problem` trusts the snapshot's rule kinds and groups (self-only).
+  - db-security-auditor re-check on staging: no blocker or major; the five deployed function bodies match the file (md5), grants, RLS and the Q135 trigger as designed. Two minor findings, **fixed in 0021 (Ikram, 27 Nov)**:
+    - a graded trade keeps its stop and target on a merge, as a hand-set stop: 0021 replaces 0018's `import_trades` (one line), and the import action sends the graded stop back. New closes showing another stop used to fail the whole file on the Q135 guard; now that one position is refused by its Position ID;
+    - `review_problem` checks each snapshot rule's kind and group against the model, so a hard rule can't be sent as Info to skip the rule-break check;
+    - `reviews_rls.sql` covers both. The two functions were re-created on staging from the file in one transaction (bodies match the file by md5, grants unchanged), and the five SQL checks and 33 allowlist checks pass again.
 
 ## Next actions, in order
 1. **Ikram's staging test of `/grade`** on the PR #50 preview: grade a trade (with and without a stop), re-grade it, a discretionary trade, the risk-cap tag on Settings → Risk, and Undo refused on a graded import.

@@ -27,7 +27,7 @@ interface Context {
   readonly instruments: readonly (Instrument & { readonly id: string })[];
   readonly keys: ReadonlySet<string>;
   /** Positions already in the account, with what a merge must keep. */
-  readonly existing: ReadonlyMap<string, { readonly handEdited: boolean; readonly stop: number | null; readonly target: number | null }>;
+  readonly existing: ReadonlyMap<string, { readonly keepStop: boolean; readonly stop: number | null; readonly target: number | null }>;
 }
 
 const READ_FAILED = "Your trades couldn't be read just now. Try again.";
@@ -43,13 +43,20 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   const ids = [...new Set(parseExport(text, { userZone: saved.settings.timeZone, instruments }).rows.map((r) => r.positionId))];
   const supabase = await createClient();
   const keys = new Set<string>();
-  const existing = new Map<string, { handEdited: boolean; stop: number | null; target: number | null }>();
+  const existing = new Map<string, { keepStop: boolean; stop: number | null; target: number | null }>();
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200);
     const trades = await supabase.from("trades").select("id, position_id, hand_edited, stop, target").eq("account_id", accountId).in("position_id", chunk).order("id");
     if (trades.error || !trades.data) return READ_FAILED;
-    for (const r of trades.data) if (r.position_id) existing.set(r.position_id, { handEdited: r.hand_edited, stop: r.stop, target: r.target });
     const tradeIds = trades.data.map((r) => r.id);
+    // A graded trade keeps the stop and target it was graded on, as a hand-set stop (0021, Q135).
+    const graded = new Set<string>();
+    if (tradeIds.length) {
+      const reviews = await supabase.from("trade_reviews").select("trade_id").in("trade_id", tradeIds);
+      if (reviews.error || !reviews.data) return READ_FAILED;
+      for (const r of reviews.data) graded.add(r.trade_id);
+    }
+    for (const r of trades.data) if (r.position_id) existing.set(r.position_id, { keepStop: r.hand_edited || graded.has(r.id), stop: r.stop, target: r.target });
     // A position's closes are at most a few dozen, so 200 positions stay well under PostgREST's 1000 rows; paged anyway.
     for (let from = 0; tradeIds.length; from += 1000) {
       const legs = await supabase.from("trade_legs").select("dedupe_key").in("trade_id", tradeIds).not("dedupe_key", "is", null).order("id").range(from, from + 999);
@@ -99,7 +106,7 @@ const view = (t: ImportTrade, ctx: Context, newCloses?: number): PreviewTrade =>
   net: t.net,
   stop: t.stop,
   ...(newCloses === undefined ? {} : { newCloses }),
-  ...(ctx.existing.get(t.positionId)?.handEdited ? { keptStop: true } : {}),
+  ...(ctx.existing.get(t.positionId)?.keepStop ? { keptStop: true } : {}),
   ...(newCloses !== undefined ? { currentStop: ctx.existing.get(t.positionId)?.stop ?? null } : {}),
 });
 
@@ -170,8 +177,8 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
     const kept = ctx.existing.get(t.positionId);
     let stop: number | null;
     let target = t.target;
-    if (kept?.handEdited) {
-      // A stop set by hand in Chartemis is kept on a merge (0018 refuses otherwise).
+    if (kept?.keepStop) {
+      // A stop set by hand in Chartemis, or one the trade was graded on, is kept on a merge (0018/0021 refuse otherwise).
       stop = kept.stop;
       target = kept.target;
     } else if (t.stop.kind === "given") {

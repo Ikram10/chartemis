@@ -14,7 +14,7 @@ export interface PreviewTrade {
   readonly stop: { readonly kind: "given"; readonly stop: number } | { readonly kind: "needs-initial"; readonly fileStops: readonly number[] } | { readonly kind: "none" };
   /** For a position already in the journal: how many of its closes this file adds. */
   readonly newCloses?: number;
-  /** Its stop was set by hand in Chartemis and is kept. */
+  /** Its stop was set by hand in Chartemis, or graded on, and is kept. */
   readonly keptStop?: boolean;
   /** For a position already in the journal: the stop it has now (kept unless another is typed). */
   readonly currentStop?: number | null;

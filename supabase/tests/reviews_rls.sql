@@ -18,6 +18,7 @@ declare
   mdl2 uuid := gen_random_uuid();
   g1 uuid := gen_random_uuid();
   g2 uuid := gen_random_uuid();
+  g1b uuid := gen_random_uuid();
   r1 uuid := gen_random_uuid();
   r2 uuid := gen_random_uuid();
   r_other uuid := gen_random_uuid();
@@ -78,7 +79,7 @@ begin
   insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
     values (inst, a, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);
   insert into public.models (id, user_id, name, slug) values (mdl, a, 'SLQ', 'slq'), (mdl2, a, 'SMC', 'smc');
-  insert into public.rule_groups (id, user_id, model_id, title, graded) values (g1, a, mdl, 'I', true), (g2, a, mdl2, 'I', true);
+  insert into public.rule_groups (id, user_id, model_id, title, graded) values (g1, a, mdl, 'I', true), (g1b, a, mdl, 'II', true), (g2, a, mdl2, 'I', true);
   insert into public.tag_categories (id, user_id, label, kind) values (cat_m, a, 'Mistakes', 'mistakes'), (cat_s, a, 'Setups', 'setups');
   insert into public.tags (id, user_id, category_id, value) values (mt, a, cat_m, 'no dxy confirmation'), (st, a, cat_s, 'slq london'), (st2, a, cat_s, 'smc only');
   insert into public.tag_models (user_id, tag_id, model_id) values (a, st2, mdl2);
@@ -143,6 +144,12 @@ begin
         'snapshot', jsonb_set(snap, '{groups,0,rules,1,result}', '"missed"'),
         'results', jsonb_build_array(jsonb_build_object('ruleId', r1, 'result', 'met', 'reason', null), jsonb_build_object('ruleId', r2, 'result', 'missed', 'reason', 'Skipped DXY')),
         'tagIds', jsonb_build_array(st, mt)), 'A missed hard rule makes the verdict Rule break.'),
+      -- A hard rule sent as Info (no result needed, no rule-break check), or a rule listed under
+      -- another of the model's groups: the snapshot must match the model.
+      ('hard rule sent as Info', review || jsonb_build_object(
+        'snapshot', jsonb_set(jsonb_set(snap, '{groups,0,rules,1,kind}', '"info"'), '{groups,0,rules,1,result}', '"missed"'),
+        'results', jsonb_build_array(jsonb_build_object('ruleId', r1, 'result', 'met', 'reason', null))), 'The snapshot names a rule this model doesn''t have.'),
+      ('rule under another group', review || jsonb_build_object('snapshot', jsonb_set(snap, '{groups,0,id}', to_jsonb(g1b))), 'The snapshot names a rule this model doesn''t have.'),
       ('a result left out', review || jsonb_build_object('results', jsonb_build_array(jsonb_build_object('ruleId', r1, 'result', 'met', 'reason', null))), 'A rule''s result differs from the snapshot''s.')
     ) c(name, doc, message)
   loop
@@ -275,6 +282,26 @@ begin
     or (select graded_lots from public.trade_reviews where trade_id = t_x) <> 5
     or (select lots from public.trades where id = t_x) <> 10 then
     raise exception 'FAILED: new closes lost the grade, or its figures as graded';
+  end if;
+  -- A graded trade keeps its stop and target on a merge, as a hand-set stop: new closes that show
+  -- another stop refuse that one position by its Position ID (the app sends the kept stop back),
+  -- never the whole file on the graded-trade guard; sent back, they join.
+  msg := null;
+  begin
+    perform public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'p3.csv', 'blocked', 0, 'trades', jsonb_build_array(
+      good || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9200001', 'modelId', mdl, 'stop', null, 'noStop', true,
+        'risk', null, 'r', null, 'rStatus', 'no-stop', 'plannedR', null,
+        'legs', jsonb_build_array(
+          jsonb_build_object('side', 'sell', 'at', '2026-11-18T12:00:00Z', 'price', 1.08425, 'lots', 15, 'commission', 37.5, 'swap', 0),
+          jsonb_build_object('side', 'buy', 'at', '2026-11-18T12:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|a|5'),
+          jsonb_build_object('side', 'buy', 'at', '2026-11-18T13:00:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|b|5'),
+          jsonb_build_object('side', 'buy', 'at', '2026-11-18T13:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|c|5'))))));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 9200001: keep the stop and target set on it.' then
+    raise exception 'FAILED: a merge dropped a graded trade''s stop, or refused it without its position (%)', msg;
+  end if;
+  if (select count(*) from public.trade_legs where trade_id = t_x) <> 3 or (select stop from public.trades where id = t_x) <> 1.08525 then
+    raise exception 'FAILED: a refused merge changed the graded trade';
   end if;
 
   -- User B sees none of A's grades and can't write them.

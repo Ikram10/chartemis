@@ -17,6 +17,7 @@
 -- - Once graded, a trade's model and flag change only by grading it again (Q135), and it stays a
 --   live trade with its stop.
 -- - Undo import refuses when a trade it created has been graded (its grade would be lost).
+-- - Import keeps a graded trade's stop and target on a merge, as a hand-set stop (import_trades).
 -- - SQL checks the verdict against the hard rules (a missed one is a rule break unless discretionary)
 --   and the results against the snapshot one for one. The score, the pass mark and the risk cap stay
 --   core's (the snapshot keeps them, Q121), as save_trade trusts core's gross: a caller can only
@@ -181,11 +182,14 @@ begin
                      or not exists (select 1 from public.rule_groups rg where rg.id = (g.value ->> 'id')::uuid and rg.model_id = v_model and rg.user_id = p_me)) then
       return 'The snapshot names a rule this model doesn''t have.';
     end if;
+    -- Each rule is the model's, in the group the snapshot lists it under, with its own kind (a hard
+    -- rule can't be sent as Info to skip the rule-break check below).
     for x in
-      select r.value as rule from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r
+      select g.value as grp, r.value as rule from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r
     loop
       if coalesce(x.rule ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-         or not exists (select 1 from public.rules where id = (x.rule ->> 'id')::uuid and model_id = v_model and user_id = p_me) then
+         or not exists (select 1 from public.rules where id = (x.rule ->> 'id')::uuid and model_id = v_model and user_id = p_me
+                        and group_id = (x.grp ->> 'id')::uuid and kind = x.rule ->> 'kind') then
         return 'The snapshot names a rule this model doesn''t have.';
       end if;
     end loop;
@@ -526,6 +530,137 @@ begin
 end;
 $$;
 
+-- import_trades (0018), unchanged but for one line: a graded trade keeps its stop and target on a
+-- merge, as a hand-set stop does, so new closes that show another stop refuse that one position by
+-- its Position ID (the caller sends the kept stop back) instead of failing the whole file on the
+-- graded-trade guard.
+-- Import a parsed cTrader file into one account, in one transaction:
+-- {accountId, fileName, blocked, trades: [TradePayload + positionId, legs with dedupeKey]}.
+-- - A position not in the journal is a new trade.
+-- - A position already in the journal gets the closes it lacks, and its figures become the
+--   payload's (core recomputes them from all its closes); it is kept as it was for Undo.
+-- - A close whose key is already in the account is skipped; a position whose closes are all in is
+--   skipped whole. Returns the import's id.
+create or replace function public.import_trades(p_import jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  v_account uuid;
+  v_import uuid := gen_random_uuid();
+  x record;
+  existing public.trades;
+  is_known boolean;
+  problem text;
+  n_new_legs integer;
+  n_added integer := 0;
+  n_closes integer := 0;
+  n_skipped integer := 0;
+  v_restore jsonb := '[]';
+  v_legs jsonb;
+  v_status text;
+  v_leg_imports jsonb;
+begin
+  if me is null then
+    raise exception 'Not signed in' using errcode = '28000';
+  end if;
+  if pg_catalog.jsonb_typeof(p_import) <> 'object'
+    or coalesce(p_import ->> 'accountId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    or pg_catalog.jsonb_typeof(p_import -> 'fileName') <> 'string'
+    or char_length(public.settings_trim(p_import ->> 'fileName')) not between 1 and 200 or (p_import ->> 'fileName') ~ '[\r\n\v\f\u0085\u2028\u2029]'
+    or pg_catalog.jsonb_typeof(p_import -> 'blocked') <> 'number' or (p_import ->> 'blocked') !~ '^\d{1,6}$'
+    or pg_catalog.jsonb_typeof(p_import -> 'trades') <> 'array' or pg_catalog.jsonb_array_length(p_import -> 'trades') > 500
+    or exists (
+      select 1 from pg_catalog.jsonb_array_elements(p_import -> 'trades') e
+      where public.trade_shape_ok(e.value) is not true or e.value ->> 'accountId' <> p_import ->> 'accountId'
+        or exists (select 1 from pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ? 'importId')
+        or coalesce(e.value ->> 'positionId', '') !~ '^[A-Za-z0-9_-]{1,40}$'
+        or e.value ->> 'tradeType' = 'missed'
+        or exists (select 1 from pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ->> 'side' <> case when e.value ->> 'direction' = 'long' then 'buy' else 'sell' end and coalesce(l.value ->> 'dedupeKey', '') = '')
+    )
+    or (select count(distinct e.value ->> 'positionId') from pg_catalog.jsonb_array_elements(p_import -> 'trades') e) <> pg_catalog.jsonb_array_length(p_import -> 'trades')
+    -- A close appears once in the file.
+    or (select count(*) <> count(distinct l.value ->> 'dedupeKey') from pg_catalog.jsonb_array_elements(p_import -> 'trades') e,
+          pg_catalog.jsonb_array_elements(e.value -> 'legs') l where l.value ->> 'dedupeKey' is not null) then
+    raise exception 'Bad payload' using errcode = '22023';
+  end if;
+  v_account := (p_import ->> 'accountId')::uuid;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
+  select status into v_status from public.accounts where id = v_account and user_id = me;
+  if not found then
+    raise exception 'Bad payload' using errcode = '22023';
+  end if;
+  if v_status <> 'active' then
+    raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
+  end if;
+  insert into public.imports (id, user_id, account_id, source, file_name)
+  values (v_import, me, v_account, 'ctrader', left(public.settings_trim(p_import ->> 'fileName'), 200));
+
+  for x in select value v from pg_catalog.jsonb_array_elements(p_import -> 'trades') loop
+    select * into existing from public.trades where account_id = v_account and position_id = x.v ->> 'positionId' and user_id = me;
+    is_known := found;
+    -- The closes this file adds (an entry fill carries no key and comes with every close set).
+    select count(*) into n_new_legs from pg_catalog.jsonb_array_elements(x.v -> 'legs') l
+    where l.value ->> 'dedupeKey' is not null
+      and not exists (select 1 from public.trade_legs k where k.account_id = v_account and k.dedupe_key = l.value ->> 'dedupeKey');
+    if n_new_legs = 0 then
+      n_skipped := n_skipped + 1;
+      continue;
+    end if;
+    if is_known then
+      if existing.archived_at is not null then
+        raise exception 'This trade is archived. Restore it to change it.' using errcode = '23514';
+      end if;
+      -- Every close already in the journal must be in the file too (a history export lists them all).
+      if exists (select 1 from public.trade_legs k where k.trade_id = existing.id and k.dedupe_key is not null
+                 and not exists (select 1 from pg_catalog.jsonb_array_elements(x.v -> 'legs') l where l.value ->> 'dedupeKey' = k.dedupe_key)) then
+        raise exception 'Position % already has closes this file doesn''t list.', x.v ->> 'positionId' using errcode = '23514';
+      end if;
+      -- A position is the same trade: its pair, side and type never change with a new close.
+      if (x.v ->> 'instrumentId')::uuid <> existing.instrument_id or x.v ->> 'direction' <> existing.direction or x.v ->> 'tradeType' <> existing.trade_type then
+        raise exception 'Bad payload' using errcode = '22023';
+      end if;
+      -- A stop set by hand (an initial stop the file didn't have), or the stop a trade was graded on
+      -- (0021: a graded trade keeps its stop, Q135), is kept: the caller sends it back.
+      if (existing.hand_edited or exists (select 1 from public.trade_reviews rv where rv.trade_id = existing.id and rv.user_id = me)) and ((x.v -> 'noStop')::boolean, public.settings_num(x.v -> 'stop'), public.settings_num(x.v -> 'target'))
+                             is distinct from (existing.no_stop, existing.stop, existing.target) then
+        raise exception 'Position %: keep the stop and target set on it.', x.v ->> 'positionId' using errcode = '23514';
+      end if;
+      v_restore := v_restore || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+        'trade', pg_catalog.to_jsonb(existing),
+        'legs', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(k) order by k.sort), '[]') from public.trade_legs k where k.trade_id = existing.id)));
+      -- Keep the existing trade's id, model and discretionary flag; the closes already in keep their import.
+      x.v := x.v || pg_catalog.jsonb_build_object('id', existing.id, 'modelId', existing.model_id, 'discretionary', existing.discretionary);
+      n_closes := n_closes + n_new_legs;
+    else
+      if exists (select 1 from public.trades where id = (x.v ->> 'id')::uuid) then
+        raise exception 'Bad payload' using errcode = '22023';
+      end if;
+      n_added := n_added + 1;
+    end if;
+    problem := public.trade_owner_problem(me, x.v, existing.model_id, existing.instrument_id);
+    if problem is null then
+      problem := public.trade_problem(x.v);
+    end if;
+    if problem is not null then
+      raise exception 'Position %: %', x.v ->> 'positionId', problem using errcode = '23514';
+    end if;
+    -- New closes carry this import; the closes already in, and the trade, keep theirs.
+    select coalesce(pg_catalog.jsonb_object_agg(k.dedupe_key, k.import_id), '{}') into v_leg_imports
+    from public.trade_legs k where k.trade_id = existing.id and k.dedupe_key is not null and k.import_id is not null;
+    perform public.trade_write(me, x.v, 'ctrader', v_import, x.v ->> 'positionId', v_leg_imports, null);
+  end loop;
+
+  update public.imports set trades_added = n_added, closes_added = n_closes, skipped = n_skipped,
+    blocked = (p_import ->> 'blocked')::integer, restore = v_restore
+  where id = v_import;
+  return v_import;
+end;
+$$;
+
 revoke execute on function
   public.review_problem(uuid, jsonb),
   public.trades_graded_model_guard()
@@ -533,10 +668,12 @@ from public, anon, authenticated;
 revoke execute on function
   public.save_review(jsonb, integer),
   public.set_risk_cap_tag(uuid),
-  public.undo_import(uuid)
+  public.undo_import(uuid),
+  public.import_trades(jsonb)
 from public, anon;
 grant execute on function
   public.save_review(jsonb, integer),
   public.set_risk_cap_tag(uuid),
-  public.undo_import(uuid)
+  public.undo_import(uuid),
+  public.import_trades(jsonb)
 to authenticated;
