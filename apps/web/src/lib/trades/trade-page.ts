@@ -8,7 +8,7 @@ import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { priceDigitsOf } from "@/components/trade/price-format";
 import { isUuid } from "./input";
-import { loadReviews } from "@/lib/grading/reviews";
+import { tryLoadReviews } from "@/lib/grading/reviews";
 import { changedSince, type StoredReview } from "@/lib/grading/stored";
 import { gradeView, type GradeView } from "@/lib/grading/view";
 
@@ -49,6 +49,8 @@ export interface LiveTrade {
   readonly modelSlug: string | null;
   /** The stored grade, drawn from its snapshot (4C-ii); null when not graded yet. */
   readonly grade: LiveGrade | null;
+  /** The grade couldn't be read just now (the rest of the page still shows). */
+  readonly gradeUnread?: boolean;
   readonly discretionary: boolean;
   readonly source: "manual" | "ctrader";
   readonly timeZone: string;
@@ -178,7 +180,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     row.model_id ? supabase.from("models").select("name, slug").eq("id", row.model_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // Only the newest import that isn't undone can be undone (0018).
     supabase.from("imports").select("id, file_name").is("undone_at", null).order("seq", { ascending: false }).limit(1).maybeSingle(),
-    loadReviews([row.id]),
+    tryLoadReviews([row.id]),
   ]);
   if (prev.error || next.error || model.error || newest.error) throw new Error("Could not read this trade");
 
@@ -252,7 +254,8 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     breakevenR: account.breakevenR,
     modelName: model.data?.name ?? null,
     modelSlug: model.data?.slug ?? null,
-    grade: gradeOf(reviews.get(row.id), { r: row.r, net: row.net, lots: row.lots, closedAt: row.closed_at }),
+    grade: reviews ? gradeOf(reviews.get(row.id), { r: row.r, net: row.net, lots: row.lots, closedAt: row.closed_at }) : null,
+    gradeUnread: reviews === null,
     discretionary: row.discretionary,
     source: row.source === "ctrader" ? "ctrader" : "manual",
     timeZone,

@@ -277,16 +277,20 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
         <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[184px]" allTicks />
         <div className="flex flex-col gap-5">
           <PeriodStatsGrid f={week.figures} />
-          {discipline.score === null ? null : (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4">
-              <p className="type-label text-muted-foreground">Discipline score</p>
-              <p className="text-sm font-semibold tabular-nums">
-                {Math.round(discipline.score)}
-                <span className="type-label ml-1.5 font-normal text-muted-foreground">of {plural(discipline.graded, "graded trade")}</span>
-              </p>
-              <ScoreBar value={Math.round(discipline.score)} label={`Discipline score, ${week.label}`} ticks={false} className="max-w-72 flex-1" />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4">
+            <p className="type-label text-muted-foreground">Discipline score</p>
+            {discipline.score === null ? (
+              <p className="type-label text-muted-foreground">No graded trades</p>
+            ) : (
+              <>
+                <p className="text-sm font-semibold tabular-nums">
+                  {Math.round(discipline.score)}
+                  <span className="type-label ml-1.5 font-normal text-muted-foreground">of {plural(discipline.graded, "graded trade")}</span>
+                </p>
+                <ScoreBar value={Math.round(discipline.score)} label={`Discipline score, ${week.label}`} ticks={false} className="max-w-72 flex-1" />
+              </>
+            )}
+          </div>
         </div>
       </div>
       <div id={`${id}-trades`} hidden={!open}>

@@ -73,6 +73,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "An A+ grade read from its snapshot, with Grade again (4C-ii).",
   },
   {
+    path: "/lab/app-shell/trade/13-nov/strategy" as Route,
+    title: "Real trade page, Strategy, 13 Nov",
+    description: "A grade made before new closes joined the trade: the Q134 warning above the stars (4C-ii).",
+  },
+  {
     path: "/lab/app-shell/trade/19-nov/strategy" as Route,
     title: "Real trade page, Strategy, 19 Nov",
     description: "Not graded yet: one next step, Grade (4C-ii).",

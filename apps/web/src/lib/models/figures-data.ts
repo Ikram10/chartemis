@@ -4,6 +4,9 @@
  */
 import type { FigureStats, RuleFigure, TradeFigure } from "@/components/models-next/store";
 
+/** A model's Trades tab lists its newest graded trades, up to this many. */
+export const MODEL_TRADES_SHOWN = 100;
+
 export interface ModelFiguresData {
   readonly stats: FigureStats;
   readonly discipline: { readonly score: number | null; readonly graded: number };

@@ -131,11 +131,15 @@ async function Setup() {
  * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
  */
 async function Today({ place }: { place: "top" | "below" }) {
-  const [saved, views, { trades, selection }] = await Promise.all([loadTradingSettings("/"), challengeViews(), accountTrades()]);
+  // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
+  const [saved, views, { trades }, waiting] = await Promise.all([
+    loadTradingSettings("/"),
+    challengeViews(),
+    accountTrades(),
+    data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
+  ]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
-  // Trades waiting to be graded on the selected accounts (4C-ii); optional, so a failed count shows nothing.
-  const waiting = hasTrades ? await countToGrade(selection.accounts.map((a) => a.id)) : null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   return (
     <TodayCard

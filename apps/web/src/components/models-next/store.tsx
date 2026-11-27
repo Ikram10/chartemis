@@ -112,7 +112,8 @@ export interface TradeFigure {
   readonly href: string;
   readonly pair: string;
   readonly direction: string;
-  readonly r: number;
+  /** Null with no R as graded: shown as a dash, never 0R. */
+  readonly r: number | null;
   readonly passed: number;
   readonly total: number;
   readonly verdict: Verdict;

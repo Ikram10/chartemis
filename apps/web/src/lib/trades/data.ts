@@ -7,7 +7,7 @@ import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
-import { loadReviews } from "@/lib/grading/reviews";
+import { tryLoadReviews } from "@/lib/grading/reviews";
 import { gradeView, ratingOf } from "@/lib/grading/view";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 
@@ -52,10 +52,13 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
   if (models.error || !models.data) throw new Error("Could not read your trades");
   const names = new Map(models.data.map((m) => [m.id, m.name]));
   // The stored grades of the live trades listed (4C-ii): only each one's rating reaches the page.
-  const reviews = await loadReviews(trades.data.filter((t) => t.trade_type === "live").map((t) => t.id));
+  // Grades are one column: if they can't be read, the list still shows, its ratings left unread (undefined).
+  const reviews = await tryLoadReviews(trades.data.filter((t) => t.trade_type === "live").map((t) => t.id));
   return trades.data.map((row) => {
+    const base = tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null);
+    if (!reviews) return base;
     const review = reviews.get(row.id);
-    return { ...tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null), graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot)) : null };
+    return { ...base, graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot)) : null };
   });
 }
 

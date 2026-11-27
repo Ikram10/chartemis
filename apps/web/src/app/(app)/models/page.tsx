@@ -6,7 +6,7 @@ import { NextModelsList } from "@/components/models-next/models-list";
 import { NewModelChooser } from "@/components/models-next/new-model";
 import { ModelsListSkeleton } from "@/components/models-next/skeletons";
 import { loadLibrary } from "@/lib/models/data";
-import { loadModelFigures } from "@/lib/models/figures";
+import { listFigures, tryLoadModelFigures } from "@/lib/models/figures";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { STARTER_SETUPS, STARTER_TEMPLATES } from "@/lib/models/templates";
 
@@ -26,7 +26,8 @@ export default function ModelsRoute() {
 async function List() {
   const data = await loadLibrary("/models");
   // After the sign-in check in loadLibrary: the figures from your graded trades (4C-ii).
-  const figures = data.entries.length ? await loadModelFigures(settingsOrEmpty(await loadTradingSettings("/models")).timeZone) : {};
+  const all = data.entries.length ? await tryLoadModelFigures(settingsOrEmpty(await loadTradingSettings("/models")).timeZone) : {};
+  const figures = all ? listFigures(all) : undefined;
   return (
     <AppModelsProvider init={{ ...data, templates: STARTER_TEMPLATES, setups: STARTER_SETUPS }} figures={figures}>
       {data.entries.length ? <NextModelsList /> : <NewModelChooser mode="empty" />}

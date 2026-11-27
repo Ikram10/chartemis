@@ -1,11 +1,13 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
+import { cache } from "react";
 import { reportStats, type StatTrade } from "@chartemis/core";
 import { loadSelection } from "@/lib/accounts/data";
 import { disciplineOf, ruleStats, sectionRate } from "@/lib/grading/figures";
 import { loadReviews } from "@/lib/grading/reviews";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
-import type { ModelFiguresData } from "./figures-data";
+import { MODEL_TRADES_SHOWN, type ModelFiguresData } from "./figures-data";
 
 /**
  * Each model's figures from real trades (4C-ii), on the selected accounts, for the Models pages:
@@ -13,9 +15,11 @@ import type { ModelFiguresData } from "./figures-data";
  *   waits for a view-mode switch on Models, so Q93 can't be broken here);
  * - Discipline, rule figures with rule cost, section rates and the Trades tab over the trades
  *   graded against it, each read from its own snapshot (non-negotiable 3).
- * Reads only; the caller has checked the user. Paged past PostgREST's 1000 rows.
+ * Reads only; the caller has checked the user. Paged past PostgREST's 1000 rows; cached per request.
+ * The Trades tab lists the newest MODEL_TRADES_SHOWN; Discipline counts every graded trade. A failed
+ * read throws: pages call `tryLoadModelFigures`.
  */
-export async function loadModelFigures(timeZone: string): Promise<Readonly<Record<string, ModelFiguresData>>> {
+export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly<Record<string, ModelFiguresData>>> => {
   const { selection } = await loadSelection();
   const accountIds = selection.accounts.map((a) => a.id);
   if (!accountIds.length) return {};
@@ -80,13 +84,15 @@ export async function loadModelFigures(timeZone: string): Promise<Readonly<Recor
       sections: Object.fromEntries(sectionIds.map((id) => [id, sectionRate(graded, id)])),
       trades: [...graded]
         .sort((a, b) => (a.t.opened_at < b.t.opened_at ? 1 : -1))
+        .slice(0, MODEL_TRADES_SHOWN)
         .map(({ t, review, snapshot }) => ({
           key: t.id,
           day: dayLabel.format(new Date(t.closed_at!)),
           href: `/trades/${t.id}`,
           pair: t.symbol.length === 6 ? `${t.symbol.slice(0, 3)}/${t.symbol.slice(3)}` : t.symbol,
           direction: t.direction === "short" ? "Short" : "Long",
-          r: snapshot.r ?? 0,
+          // No R as graded is "—", never 0R (non-negotiable 2).
+          r: snapshot.r,
           passed: snapshot.score.passed,
           total: snapshot.score.total,
           verdict: review.verdict,
@@ -95,4 +101,18 @@ export async function loadModelFigures(timeZone: string): Promise<Readonly<Recor
     };
   }
   return out;
+});
+
+/** Null when the figures couldn't be read: Models still shows your models and rules. */
+export async function tryLoadModelFigures(timeZone: string): Promise<Readonly<Record<string, ModelFiguresData>> | null> {
+  try {
+    return await loadModelFigures(timeZone);
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
 }
+
+/** The list draws only each model's headline figures: its trades stay on the server. */
+export const listFigures = (all: Readonly<Record<string, ModelFiguresData>>): Readonly<Record<string, ModelFiguresData>> =>
+  Object.fromEntries(Object.entries(all).map(([id, f]) => [id, { ...f, trades: [] }]));

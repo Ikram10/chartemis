@@ -223,8 +223,15 @@ export function LiveTradeBody({
                         />
                       ) : trade.grade ? (
                         <span>Discretionary</span>
+                      ) : trade.gradeUnread ? (
+                        <span className="text-muted-foreground">Couldn&apos;t be read</span>
                       ) : (
-                        <span className="text-muted-foreground">Not graded</span>
+                        <span className="flex items-center gap-3">
+                          <span className="text-muted-foreground">Not graded</span>
+                          <Link href={links.grade(trade.id) as Route} className="type-label rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            Grade
+                          </Link>
+                        </span>
                       )}
                     </Row>
                   )}

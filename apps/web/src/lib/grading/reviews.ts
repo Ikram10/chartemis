@@ -1,10 +1,11 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
 import { isVerdict, snapshotFrom, type StoredReview, type StoredTag } from "./stored";
 
-/** Ids per request: 200 uuids keep the query string near 7.5 KB, as the import reads do. */
-const CHUNK = 200;
+/** Ids per request: 100 uuids keep the query string near 4 KB, well under proxies' 8 KB request line. */
+const CHUNK = 100;
 
 const must = async <T,>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> => {
   const rows = await readAll(page);
@@ -15,18 +16,17 @@ const must = async <T,>(page: (from: number, to: number) => PromiseLike<{ data: 
 /**
  * The stored grades of these trades (4C-ii), by trade id; a trade with no grade has no entry. Reads
  * only, scoped by RLS to the signed-in user; the caller has checked the user and read the trades.
- * Each read is paged past PostgREST's 1000 rows; a failed read throws, never a partial map.
+ * Each read is paged past PostgREST's 1000 rows; a failed read throws, never a partial map. Grades
+ * are for display, so pages call `tryLoadReviews` and show the rest of the page without them.
  */
 export async function loadReviews(tradeIds: readonly string[]): Promise<ReadonlyMap<string, StoredReview>> {
   const out = new Map<string, StoredReview>();
   if (!tradeIds.length) return out;
   const supabase = await createClient();
-  const reviews = [];
-  const results = [];
-  const tagRows = [];
-  for (let i = 0; i < tradeIds.length; i += CHUNK) {
-    const ids = tradeIds.slice(i, i + CHUNK);
-    const [r, x, t] = await Promise.all([
+  const chunks: string[][] = [];
+  for (let i = 0; i < tradeIds.length; i += CHUNK) chunks.push(tradeIds.slice(i, i + CHUNK));
+  // Every chunk at once (each is three paged reads), so a long list costs one round of trips, not one per chunk.
+  const parts = await Promise.all(chunks.map(async (ids) => Promise.all([
       must((f, to) =>
         supabase
           .from("trade_reviews")
@@ -37,11 +37,10 @@ export async function loadReviews(tradeIds: readonly string[]): Promise<Readonly
       ),
       must((f, to) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").in("trade_id", ids).not("reason", "is", null).order("trade_id").order("rule_id").range(f, to)),
       must((f, to) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", ids).order("trade_id").order("tag_id").range(f, to)),
-    ]);
-    reviews.push(...r);
-    results.push(...x);
-    tagRows.push(...t);
-  }
+    ])));
+  const reviews = parts.flatMap((p) => p[0]);
+  const results = parts.flatMap((p) => p[1]);
+  const tagRows = parts.flatMap((p) => p[2]);
   // The tags named, with their category, read once (archived ones too: a past grade keeps its tags).
   const tagIds = [...new Set(tagRows.map((t) => t.tag_id))];
   const tagOf = new Map<string, StoredTag>();
@@ -83,4 +82,14 @@ export async function loadReviews(tradeIds: readonly string[]): Promise<Readonly
     });
   }
   return out;
+}
+
+/** For pages where grades are one part: null when they couldn't be read (the page says so and shows the rest). */
+export async function tryLoadReviews(tradeIds: readonly string[]): Promise<ReadonlyMap<string, StoredReview> | null> {
+  try {
+    return await loadReviews(tradeIds);
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
 }

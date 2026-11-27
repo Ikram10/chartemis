@@ -8,6 +8,7 @@
  * an archived rule keeps its figures (Q-D). A rule added later has no history yet.
  */
 import {
+  activeGroups,
   activeRules,
   isBreakeven,
   modelTemplate,
@@ -23,6 +24,7 @@ import {
 import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 import type { ModelSlug } from "./models-data";
 import { disciplineOf as sharedDisciplineOf, resultIn, ruleStats as sharedRuleStats, sectionIn, sectionRate as sharedSectionRate, type RuleStats as SharedRuleStats } from "@/lib/grading/figures";
+import { STATED_REASONS } from "./system-data";
 
 /** Template key ↔ the lab's model slug (icons and the existing stats). */
 export const SLUG_OF_TEMPLATE: Readonly<Record<ModelTemplateKey, ModelSlug>> = { slq: "slq", smc: "traditional-smc", "smc-2-0": "smc-2-0" };
@@ -62,6 +64,18 @@ export interface GradedTrade {
   readonly snapshot: GradeSnapshot;
 }
 
+/** The fixtures.md failed-star reasons, on the first missed rule of each failed section. */
+function fixtureReasons(t: FixtureTrade, model: TradingModel): Record<string, string> {
+  const results = fixtureGrade(t, model);
+  const sections = activeGroups(model).filter((g) => g.graded);
+  const out: Record<string, string> = {};
+  for (const [star, text] of Object.entries(STATED_REASONS[t.day] ?? {})) {
+    const missed = sections[Number(star) - 1]?.rules.find((r) => results[r.id] === "missed");
+    if (missed && text) out[missed.id] = text;
+  }
+  return out;
+}
+
 /** The fixture month, graded once per trade against its unedited template (computed on first use). */
 const SNAPSHOTS = new Map<ModelTemplateKey, readonly GradedTrade[]>();
 function snapshotsFor(key: ModelTemplateKey): readonly GradedTrade[] {
@@ -73,6 +87,7 @@ function snapshotsFor(key: ModelTemplateKey): readonly GradedTrade[] {
     snapshot: snapshotOf({
       model,
       results: fixtureGrade(trade, model),
+      reasons: fixtureReasons(trade, model),
       outcome: outcomeOf(trade.r),
       discretionary: false,
       gradedAt: trade.closedAt,

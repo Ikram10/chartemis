@@ -24,7 +24,8 @@ function gradeOf(t: TradePageData): LiveGrade | null {
     emotion: null,
     // The fixture snapshot keeps the close's clock time only; the page shows a date, so give it one (UK, November = UTC).
     gradedAt: `${graded.trade.openedAt.slice(0, 10)}T${graded.trade.closedAt}:00Z`,
-    changedSince: false,
+    // 13 Nov shows the Q134 note: new closes joined after it was graded (a lab state).
+    changedSince: t.day === "13 Nov",
   };
 }
 

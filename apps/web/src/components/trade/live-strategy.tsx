@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { checkExcursionFills } from "@chartemis/core";
+import { AlertTriangle, ChevronDown } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
@@ -49,8 +50,8 @@ const gradedOn = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-
  */
 export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTrade; gradeHref: string; modelHref: string | null }) {
   const grade = trade.grade;
-  const action = (label: string) => (
-    <Link href={gradeHref as Route} className={buttonVariants({ variant: "outline" })}>
+  const action = (label: string, primary = false) => (
+    <Link href={gradeHref as Route} className={buttonVariants({ variant: primary ? "default" : "outline" })}>
       {label}
     </Link>
   );
@@ -63,7 +64,7 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
         <p className="type-body text-muted-foreground">
           {trade.rStatus === "ok" ? "Grade it against your model's rules, with a reason for each hard rule you missed." : "Set its stop when you grade it: without one it has no R, so no result."}
         </p>
-        {action("Grade")}
+        {action("Grade", true)}
       </section>
     );
   }
@@ -84,7 +85,10 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
           {action("Grade again")}
         </div>
         {grade.changedSince ? (
-          <p className="type-label rounded-md bg-raised px-3 py-2 text-foreground">Graded before new closes joined this trade. Grade it again to grade the whole position.</p>
+          <p role="status" className="type-label flex items-center gap-2 rounded-md bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-3 py-2 text-foreground">
+            <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
+            New closes joined this trade after it was graded.
+          </p>
         ) : null}
         {view ? (
           <StarRating
@@ -102,19 +106,38 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
         )}
       </section>
 
-      {view?.sections.map((s) => (
-        <section key={s.id} aria-label={s.title} className="card-surface flex flex-col gap-2 p-5">
-          <h3 className="type-card-title">
-            {s.numeral ? `${s.numeral} · ` : ""}
-            {s.title}
+      {view?.sections.length ? (
+        <section aria-labelledby="trade-sections" className="card-surface flex flex-col gap-1 p-5">
+          <h3 id="trade-sections" className="type-card-title">
+            Rules by section
           </h3>
-          <ul className="flex flex-col">
-            {s.rules.map((r) => (
-              <RuleRow key={r.id} rule={r} />
-            ))}
-          </ul>
+          <p className="type-label text-muted-foreground">Hard rules are listed below. A section that failed is open.</p>
+          {view.sections.map((s) => {
+            const failed = s.rules.some((r) => r.result === "missed");
+            const rules = s.rules.filter((r) => r.kind !== "hard");
+            return (
+              <details key={s.id} open={failed} className="group border-t border-border py-2">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="type-body font-medium">
+                    {s.numeral ? `${s.numeral} · ` : ""}
+                    {s.title}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className={cn("type-label", failed ? "font-semibold text-foreground" : "text-muted-foreground")}>{failed ? "Failed" : "Passed"}</span>
+                    <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </span>
+                </summary>
+                <ul className="mt-1 flex flex-col">
+                  {rules.map((r) => (
+                    <RuleRow key={r.id} rule={r} />
+                  ))}
+                  {rules.length === 0 ? <li className="type-label border-t border-border py-2 text-muted-foreground">Only hard rules: see below.</li> : null}
+                </ul>
+              </details>
+            );
+          })}
         </section>
-      ))}
+      ) : null}
 
       {view && view.hardRules.length ? (
         <section aria-labelledby="trade-hard-rules" className="card-surface flex flex-col gap-2 p-5">

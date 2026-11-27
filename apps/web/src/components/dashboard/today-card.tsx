@@ -75,7 +75,7 @@ export function TodayCard({
         view.nextOpen || toGrade?.count ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {toGrade?.count ? (
-              <Link href={toGrade.href as Route} className="type-label font-medium tabular-nums underline-offset-4 hover:underline">
+              <Link href={toGrade.href as Route} className="type-label rounded-sm font-medium tabular-nums underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {toGrade.count} {toGrade.count === 1 ? "trade" : "trades"} to grade
               </Link>
             ) : null}
