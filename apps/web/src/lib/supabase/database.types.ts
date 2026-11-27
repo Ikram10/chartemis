@@ -279,7 +279,7 @@ export type Database = {
           file_name: string
           id?: string
           restore?: Json
-          seq?: number
+          seq?: never
           skipped?: number
           source: string
           trades_added?: number
@@ -294,14 +294,22 @@ export type Database = {
           file_name?: string
           id?: string
           restore?: Json
-          seq?: number
+          seq?: never
           skipped?: number
           source?: string
           trades_added?: number
           undone_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "imports_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       instruments: {
         Row: {
@@ -751,7 +759,29 @@ export type Database = {
           trade_id?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "trade_legs_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_legs_import_id_user_id_fkey"
+            columns: ["import_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "imports"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_legs_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       trades: {
         Row: {
@@ -783,8 +813,8 @@ export type Database = {
           r_status: string
           result: string | null
           rev: number
-          save_hash: string | null
           risk: number | null
+          save_hash: string | null
           session: string | null
           source: string
           stop: number | null
@@ -825,8 +855,8 @@ export type Database = {
           r_status: string
           result?: string | null
           rev?: number
-          save_hash?: string | null
           risk?: number | null
+          save_hash?: string | null
           session?: string | null
           source?: string
           stop?: number | null
@@ -867,8 +897,8 @@ export type Database = {
           r_status?: string
           result?: string | null
           rev?: number
-          save_hash?: string | null
           risk?: number | null
+          save_hash?: string | null
           session?: string | null
           source?: string
           stop?: number | null
@@ -880,7 +910,36 @@ export type Database = {
           user_id?: string
           window?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "trades_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_import_id_user_id_fkey"
+            columns: ["import_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "imports"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_instrument_id_user_id_fkey"
+            columns: ["instrument_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "instruments"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_model_id_user_id_fkey"
+            columns: ["model_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "models"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       trading_settings: {
         Row: {
@@ -1103,6 +1162,33 @@ export type Database = {
         Returns: number
       }
       settings_zone_ok: { Args: { z: string }; Returns: boolean }
+      trade_leg_shape_ok: { Args: { p: Json }; Returns: boolean }
+      trade_num_ok: { Args: { p: Json }; Returns: boolean }
+      trade_owner_problem: {
+        Args: {
+          me: string
+          p: Json
+          p_existing_instrument: string
+          p_existing_model: string
+        }
+        Returns: string
+      }
+      trade_pos: { Args: { p: Json }; Returns: boolean }
+      trade_problem: { Args: { p: Json }; Returns: string }
+      trade_shape_ok: { Args: { p: Json }; Returns: boolean }
+      trade_ts: { Args: { p: Json }; Returns: string }
+      trade_write: {
+        Args: {
+          me: string
+          p: Json
+          p_hash: string
+          p_import: string
+          p_leg_imports: Json
+          p_position: string
+          p_source: string
+        }
+        Returns: undefined
+      }
       undo_import: { Args: { p_import_id: string }; Returns: undefined }
     }
     Enums: {

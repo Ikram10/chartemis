@@ -1003,9 +1003,13 @@
   - MAE and MFE have columns but no write path until 4B-iii.
   - Add trade's Setup field is not saved yet; tags arrive with grading (4C).
 - **Question for Ikram:** Q122.
+- **0018 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships, the internal helpers and `seq` (not writable);
+  - the security advisor lists 20 user functions (the 16 before, plus `save_trade`, `set_trade_archived`, `import_trades` and `undo_import`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
 
 ## Next actions, in order
-1. **4B-i:** 0018 on staging (on Ikram's go-ahead), the four SQL checks there, `pnpm db:types`, then the PR stacked on #44 and Ikram's staging test (add a few trades by hand).
+1. **4B-i:** the PR stacked on #44, then Ikram's staging test (set sessions if none, then add a few trades by hand, one missed and one discretionary).
 2. 4B-ii (cTrader import), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
 ## Open questions (ask Ikram when they matter)
