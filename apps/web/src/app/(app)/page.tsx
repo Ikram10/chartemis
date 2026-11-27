@@ -14,6 +14,7 @@ import { dismissGettingStarted } from "@/lib/onboarding/actions";
 import { loadSetupProgress } from "@/lib/onboarding/data";
 import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
+import { countToGrade } from "@/lib/grading/count";
 import { kpiFigures } from "@/lib/trades/kpis";
 import { loadAccountTrades } from "@/lib/trades/ledger";
 
@@ -130,15 +131,18 @@ async function Setup() {
  * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
  */
 async function Today({ place }: { place: "top" | "below" }) {
-  const [saved, views, { trades }] = await Promise.all([loadTradingSettings("/"), challengeViews(), accountTrades()]);
+  const [saved, views, { trades, selection }] = await Promise.all([loadTradingSettings("/"), challengeViews(), accountTrades()]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
+  // Trades waiting to be graded on the selected accounts (4C-ii); optional, so a failed count shows nothing.
+  const waiting = hasTrades ? await countToGrade(selection.accounts.map((a) => a.id)) : null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   return (
     <TodayCard
       settings={saved.settings}
       accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
       links={{ accounts: "/settings/accounts" }}
+      toGrade={waiting ? { count: waiting, href: "/grade" } : null}
     />
   );
 }

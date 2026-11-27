@@ -9,6 +9,7 @@ import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
 
 /**
  * The real signed-in Dashboard once trades are in (4B-iii-a): the fixture month through the same
@@ -25,7 +26,7 @@ export default function LabAppShellWithTrades() {
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
       period="All time"
-      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} />}
+      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={<LiveKpis k={LAB_KPIS} />}
       cards={
         <ChallengeGrid>
