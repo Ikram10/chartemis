@@ -56,6 +56,8 @@ export interface ProgressInput {
   readonly now: Date;
   /** First day scored. */
   readonly from: string;
+  /** Your journal start (Q142): the first day you saved an entry; Journal by is "not recorded" before it. Null = today. */
+  readonly journalStart: string | null;
   readonly rules: readonly ProgressRuleSetting[];
   readonly risk: Pick<RiskSettings, "maxRiskPct" | "discretionRiskPct" | "drawdown" | "dailyStopPct">;
   readonly entries: readonly JournalEntry[];
@@ -173,6 +175,7 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
     const result = dayChecks({
       rules: input.rules,
       planFirstSavedAt: firstSaved,
+      journalRecorded: day >= (input.journalStart ?? input.today),
       closed,
       ...(closed ? {} : { now: nowClock }),
       trades: dayTrades,

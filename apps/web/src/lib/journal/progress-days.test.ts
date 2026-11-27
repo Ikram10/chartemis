@@ -31,6 +31,7 @@ const BASE: ProgressInput = {
   today: "2026-11-19",
   now: new Date("2026-11-19T10:48:00Z"),
   from: "2026-11-16",
+  journalStart: "2026-11-16",
   rules: RULES,
   risk: RISK,
   entries: [{ day: "2026-11-19", planFirstSavedAt: "2026-11-19T07:12:00Z", closedAt: null }],
@@ -87,6 +88,14 @@ describe("progressDays (4D-i: your Progress, worked out on read)", () => {
     expect(days.some((d) => d.date === "2026-11-22")).toBe(true); // today is always scored
   });
 
+  it("Q142: before your journal start a trade day's Journal by is not recorded, not missed", () => {
+    const at = (start: string | null) =>
+      progressDays({ ...BASE, today: "2026-11-20", now: new Date("2026-11-20T12:00:00Z"), entries: [], journalStart: start }).find((d) => d.date === "2026-11-19")!.checks.find((c) => c.rule === "journal-by")!.outcome;
+    expect(at(null)).toBe("not-recorded");
+    expect(at("2026-11-20")).toBe("not-recorded");
+    expect(at("2026-11-17")).toBe("missed");
+  });
+
   it("a rule turned off is not scored; the rows say so", () => {
     const off = RULES.map((r) => (r.key === "playbook-match" ? { ...r, enabled: false } : r));
     expect(progressDays({ ...BASE, rules: off }).at(-1)!.checks.some((c) => c.rule === "playbook-match")).toBe(false);
@@ -126,6 +135,7 @@ describe("the fixture month through the live path (rules-auditor D11)", () => {
     today: "2026-11-19",
     now: new Date("2026-11-19T10:48:00Z"),
     from: "2026-11-02",
+    journalStart: null,
     rules,
     risk: LAB_SETTINGS.risk,
     entries: [],

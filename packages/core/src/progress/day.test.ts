@@ -72,4 +72,10 @@ describe("dayChecks (4D-i: a day's Progress results, worked out on read)", () =>
     expect(dayChecks({ ...DAY, trades: [loss] }).outcomes["max-loss-per-trade"]).toBe("missed");
     expect(dayChecks({ ...DAY, trades: [{ ...loss, net: -1030 }] }).outcomes["max-loss-per-trade"]).toBe("met");
   });
+
+  it("Q142: before your journal start, Journal by is not recorded and left out of the score", () => {
+    const d = dayChecks({ ...DAY, closed: true, planFirstSavedAt: null, journalRecorded: false });
+    expect(d.outcomes["journal-by"]).toBe("not-recorded");
+    expect(d.score).toMatchObject({ met: 4, decided: 4, perfect: true });
+  });
 });

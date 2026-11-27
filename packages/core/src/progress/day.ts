@@ -38,6 +38,11 @@ export interface DayInput {
   readonly rules: readonly ProgressRuleSetting[];
   /** The plan's first-saved time, "HH:MM:SS" in the user's zone, or null. */
   readonly planFirstSavedAt: string | null;
+  /**
+   * False before the user's journal start (Q142, Ikram 27 Nov): Journal by is "not recorded" and
+   * left out of the day's score, so a new account doesn't start with weeks of missed plans.
+   */
+  readonly journalRecorded?: boolean;
   /** Closed by the user, or a past day. */
   readonly closed: boolean;
   /** Now, "HH:MM" in the user's zone, while the day is open (today). */
@@ -77,6 +82,7 @@ export function dayChecks(input: DayInput): DayChecks {
       dayClosed: input.closed,
       ...(input.closed ? {} : { now: input.now }),
       limit: journalRule.limitTime,
+      ...(input.journalRecorded === false ? { recorded: false } : {}),
     });
     outcomes["journal-by"] = journal.outcome;
   }

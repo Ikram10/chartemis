@@ -2,7 +2,7 @@ import "server-only";
 import { dateKeyIn, PROGRESS_RULE_KEYS, zonedWallTimeToUtc, type ProgressRuleKey, type ProgressRuleSetting, type TradingSettings } from "@chartemis/core";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
-import { loadAccounts } from "@/lib/accounts/data";
+import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { requireUser } from "@/lib/auth/user";
 import type { EquityEvent } from "@/lib/grading/equity";
 import { progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
@@ -66,6 +66,16 @@ const must = <T,>(rows: T[] | null): T[] => {
 
 
 type Client = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * The accounts Today and Progress read: active, and not backtest (Q145, Ikram 27 Nov: a backtest
+ * session's many trades must not break the daily caps or the daily stop). The caller has checked the user.
+ */
+async function journalAccounts() {
+  const [accounts, types] = await Promise.all([loadAccounts(), loadAccountTypes()]);
+  const backtest = new Set(types.filter((t) => t.isBacktest || t.category === "backtest").map((t) => t.id));
+  return accounts.filter((a) => a.status === "active" && !backtest.has(a.typeId));
+}
 
 const toEntry = (row: { day: string; plan: string | null; plan_first_saved_at: string | null; plan_saved_at: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null; closed_at: string | null; rev: number } | null | undefined, today: string): JournalDay =>
   row
@@ -132,10 +142,10 @@ export const loadDayStatus = cache(async (pathname: string): Promise<DayStatus> 
   const [y, m, d] = today.split("-").map(Number) as [number, number, number];
   const dayStart = zonedWallTimeToUtc(y, m, d, 0, 0, tz).toISOString();
   const supabase = await createClient();
-  const accounts = await loadAccounts();
+  const accounts = await journalAccounts();
   const [entry, summary] = await Promise.all([
     supabase.from("daily_entries").select("*").eq("day", today).maybeSingle(),
-    todaySummary(supabase, accounts.filter((a) => a.status === "active").map((a) => a.id), dayStart, now),
+    todaySummary(supabase, accounts.map((a) => a.id), dayStart, now),
   ]);
   if (entry.error) throw new Error("Could not read your journal");
   return { settings: saved.settings, today, entry: toEntry(entry.data, today), summary };
@@ -181,9 +191,12 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
   const from = minusDays(today, DAYS_SCORED - 1);
   // A day's trades are read from the day before `from` (UTC), so a zone ahead of UTC loses none.
   const fromInstant = `${minusDays(from, 1)}T00:00:00Z`;
-  // D8: the same accounts as today's count (active ones): an archived account's trades leave Progress.
-  const accounts = (await loadAccounts()).filter((a) => a.status === "active");
+  // D8, Q145: the same accounts as today's count: active and not backtest.
+  const accounts = await journalAccounts();
   const accountIds = accounts.map((a) => a.id);
+  // Q142: your journal start is the first day you saved an entry (before it, Journal by is "not recorded").
+  const first = await supabase.from("daily_entries").select("day").order("day").limit(1).maybeSingle();
+  if (first.error) throw new Error("Could not read your journal");
   const [entries, trades, closed, txs] = await Promise.all([
     readAll((f, t) => supabase.from("daily_entries").select("day, plan_first_saved_at, closed_at").gte("day", from).order("day").range(f, t)).then(must),
     accountIds.length
@@ -241,6 +254,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     today,
     now,
     from,
+    journalStart: first.data?.day ?? null,
     rules,
     risk: settings.risk,
     entries: entries.map((e) => ({ day: e.day, planFirstSavedAt: e.plan_first_saved_at, closedAt: e.closed_at })),
