@@ -71,10 +71,10 @@ export interface LiveTradeLinks {
 
 const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, model: (slug) => `/models/${slug}` };
 
-export function LiveTradePage({ trade, saveExcursion, viewMode, links }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks }) {
+export function LiveTradePage({ trade, saveExcursion, viewMode, links, defaultTab }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks; defaultTab?: "stats" | "strategy" }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} />
     </AppShell>
   );
 }
@@ -107,7 +107,20 @@ export function LiveTradeSkeleton() {
  * Strategy shows the stored grade (4C-ii). Attachments and Notes (4E) and the price chart (Phase 5
  * or V2) come with their data and aren't shown before then.
  */
-export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINKS }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks }) {
+export function LiveTradeBody({
+  trade,
+  saveExcursion,
+  viewMode,
+  links = APP_LINKS,
+  defaultTab = "stats",
+}: {
+  trade: LiveTrade;
+  saveExcursion: SaveAction;
+  viewMode: ReactNode;
+  links?: LiveTradeLinks;
+  /** The tab it opens on (the lab captures Strategy). */
+  defaultTab?: "stats" | "strategy";
+}) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
   const lots = useLots();
@@ -150,7 +163,7 @@ export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINK
     <div className="flex flex-col gap-5">
       <Header trade={trade} viewMode={viewMode} links={links} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
-        <Tabs defaultValue="stats" className="gap-4">
+        <Tabs defaultValue={defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>

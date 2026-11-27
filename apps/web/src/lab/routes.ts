@@ -63,6 +63,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The signed-in trade page (4B-iii-b) on 19 Nov: Stats with MAE / MFE entry, Executions, Running P&L. Grading, notes and attachments come later.",
   },
   {
+    path: "/lab/app-shell/trade/16-nov/strategy" as Route,
+    title: "Real trade page, Strategy, 16 Nov",
+    description: "The stored grade from its snapshot: 4/5, a missed hard rule (rule break), each section's rules with reasons, the hard rules and tags (4C-ii).",
+  },
+  {
+    path: "/lab/app-shell/trade/12-nov/strategy" as Route,
+    title: "Real trade page, Strategy, 12 Nov",
+    description: "An A+ grade read from its snapshot, with Grade again (4C-ii).",
+  },
+  {
+    path: "/lab/app-shell/trade/19-nov/strategy" as Route,
+    title: "Real trade page, Strategy, 19 Nov",
+    description: "Not graded yet: one next step, Grade (4C-ii).",
+  },
+  {
     path: "/lab/app-shell/trade/12-oct" as Route,
     title: "Real trade page, no R",
     description: "12 Oct on the real trade page: stop at entry (No stop, money shown), a stored MAE / MFE that breaks Q6.",
