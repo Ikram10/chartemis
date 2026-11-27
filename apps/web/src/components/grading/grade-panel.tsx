@@ -26,30 +26,27 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { RValue } from "@/components/r-value";
-import { useMoney } from "@/components/trade/trade-format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   applyPreset,
   gradeView,
-  GRADING_LIBRARY,
-  GRADING_MODELS,
   keyedRules,
   nextInQueue,
   RISK_CAP_TAG_SOURCE,
   riskPctText,
   startingModel,
-  tagValue,
-  useGrading,
+  tagValueIn,
   type GradePreset,
-} from "@/lab/grading-lab";
+} from "@/lib/grading/engine";
+import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
+import { useGradingContext } from "./grading-context";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ScoreRing, scoreText } from "./score-ring";
 import { GRADE_KEYS, isTypingTarget } from "./keys";
 
-export const GRADE_PATH = "/lab/grade";
 
 /** The lab timer's clock, read in handlers and effects only. */
 const clock = () => Date.now();
@@ -302,14 +299,18 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
 
 export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; preset?: GradePreset; keysOpen?: boolean }) {
   const router = useRouter();
-  const money = useMoney();
+  const { src, useGrading } = useGradingContext();
+  const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
+  const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
   const store = useGrading.getState;
-  const v = useMemo(() => gradeView(slug, draft), [slug, draft]);
+  const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
   const t = v.trade;
+  // Money in the trade's own currency, hidden in privacy.
+  const money = (value: number, options?: { signed?: boolean }) => (viewMode === "privacy" ? MASK : formatMoney(value, t.moneySymbol, options));
   const [current, setCurrent] = useState(0);
   const [showKeys, setShowKeys] = useState(keysOpen);
   /** A refusal to save, shown beside the button; `said` is for screen readers only. */
@@ -330,7 +331,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   const cur = navigable.includes(current) ? current : (navigable[0] ?? 0);
   const stopInput = useRef<HTMLInputElement>(null);
   const modelGroup = useRef<HTMLDivElement>(null);
-  const categories = useMemo(() => (v.model ? tagsForTrade(GRADING_LIBRARY, v.model.id) : []), [v.model]);
+  const categories = useMemo(() => (v.model ? tagsForTrade(src.library, v.model.id) : []), [v.model, src.library]);
   const auto = useMemo(() => new Map(v.autoTags.map((a) => [a.id, a.rule])), [v.autoTags]);
   // Discretionary is the toggle (Q101), so its old tag category isn't offered here.
   const offered = categories.filter((c) => c.id !== "discretion");
@@ -348,14 +349,15 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
   const position = queue.indexOf(slug);
-  const modelSource = startingModel(slug, saved).id === draft.modelId ? startingModel(slug, saved).source : "picked";
+  const starting = startingModel(src, slug, saved);
+  const modelSource = starting.id === draft.modelId ? starting.source : "picked";
 
   // Opening the trade starts the lab timer, and a state route applies its sample once.
   useEffect(() => {
     store().open(slug, clock());
-    if (preset && !(slug in store().drafts)) store().change(slug, (d) => applyPreset(slug, d, preset));
+    if (preset && !(slug in store().drafts)) store().change(slug, (d) => applyPreset(src, slug, d, preset));
     root.current?.focus({ preventScroll: true });
-  }, [slug, preset, store]);
+  }, [slug, preset, store, src]);
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
@@ -376,17 +378,30 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     if (category.pickOne) backToPanel();
   };
 
-  const saveAndNext = () => {
-    const problems = store().save(slug, clock());
-    if (problems.length) {
-      const first = problems[0]!;
+  const [saving, setSaving] = useState(false);
+  const saveAndNext = async () => {
+    if (saving) return;
+    const prepared = store().prepare(slug, clock());
+    if (prepared.problems.length || !prepared.grade) {
+      const first = prepared.problems[0]!;
       setProblem(first);
       goTo(first);
       return;
     }
+    if (src.persist) {
+      setSaving(true);
+      const res = await src.persist(slug, { trade: t, view: prepared.view, draft: prepared.draft, snapshot: prepared.grade.snapshot, seconds: prepared.grade.seconds });
+      setSaving(false);
+      if (!res.ok) {
+        setProblem(res.message);
+        say(res.message);
+        return;
+      }
+    }
+    store().commit(slug, prepared.grade);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
     const next = nextInQueue(store().queue, store().saved, slug);
-    router.push((next ? `${GRADE_PATH}/${next}` : `${GRADE_PATH}/done`) as Route);
+    router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);
   };
 
   /** Focus and show what a save refusal names: the reason, the stop, a needed tag, or the rules left. */
@@ -548,7 +563,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,46rem)]">
         {/* Left: the screenshot and the trade's numbers. */}
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <Screenshot />
+          {src.screenshots ? <Screenshot /> : null}
           <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
               {(
@@ -566,11 +581,11 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                       "—"
                     ),
                   ],
-                  ["Target", <span key="tg" className="font-mono">{t.targetField.toFixed(5)}</span>],
+                  ["Target", t.targetField === null ? "—" : <span key="tg" className="font-mono">{t.targetField.toFixed(5)}</span>],
                   ["Opened", t.openTime.slice(0, 5)],
                   ["Closed", t.closeTime.slice(0, 5)],
                   ["Session", t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : "—"],
-                  ["Window", t.window],
+                  ["Window", t.window ?? "—"],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex flex-col">
@@ -583,7 +598,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             <div className="flex flex-wrap gap-2">
               {t.rResult.kind !== "ok" && !stopSet ? <NoStopFlag reason={t.rResult.kind === "invalid-stop" ? t.rResult.reason : "no-stop"} /> : null}
               {stopSet ? <span className="type-label text-muted-foreground">Stop set here; R is now net of costs.</span> : null}
-              {t.excursion?.issues.length ? <DataQualityFlag issues={t.excursion.issues} /> : null}
+              {t.excursionIssues.length ? <DataQualityFlag issues={t.excursionIssues} /> : null}
             </div>
             {t.rResult.kind !== "ok" ? (
               <div className="flex flex-col gap-1">
@@ -639,7 +654,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                   buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
                 }}
               >
-                {GRADING_MODELS.map((m) => (
+                {src.models.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -873,7 +888,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         </div>
         {Object.keys(saved).length ? (
           <p className="type-label mt-1 text-muted-foreground">
-            <Link href={`${GRADE_PATH}/done` as Route} className="underline underline-offset-4">
+            <Link href={`${src.basePath}/done` as Route} className="underline underline-offset-4">
               {Object.keys(saved).length} graded this session
             </Link>
           </p>

@@ -783,6 +783,99 @@ export type Database = {
           },
         ]
       }
+      trade_reviews: {
+        Row: {
+          a_plus: boolean
+          closes_changed: boolean
+          discretionary: boolean
+          emotion: string | null
+          graded_at: string
+          model_id: string | null
+          score_basis: string | null
+          score_passed: number | null
+          score_total: number | null
+          seconds: number | null
+          snapshot: Json | null
+          trade_id: string
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          a_plus?: boolean
+          closes_changed?: boolean
+          discretionary?: boolean
+          emotion?: string | null
+          graded_at?: string
+          model_id?: string | null
+          score_basis?: string | null
+          score_passed?: number | null
+          score_total?: number | null
+          seconds?: number | null
+          snapshot?: Json | null
+          trade_id: string
+          user_id?: string
+          verdict: string
+        }
+        Update: {
+          a_plus?: boolean
+          closes_changed?: boolean
+          discretionary?: boolean
+          emotion?: string | null
+          graded_at?: string
+          model_id?: string | null
+          score_basis?: string | null
+          score_passed?: number | null
+          score_total?: number | null
+          seconds?: number | null
+          snapshot?: Json | null
+          trade_id?: string
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: []
+      }
+      trade_rule_results: {
+        Row: {
+          reason: string | null
+          result: string
+          rule_id: string
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          reason?: string | null
+          result: string
+          rule_id: string
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          reason?: string | null
+          result?: string
+          rule_id?: string
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_tags: {
+        Row: {
+          tag_id: string
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          tag_id: string
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          tag_id?: string
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       trades: {
         Row: {
           account_id: string
@@ -951,6 +1044,7 @@ export type Database = {
           drawdown_trigger_pct: number | null
           execution_windows: Json
           instruments_rev: number
+          risk_cap_mistake_tag_id: string | null
           max_open_risk_pct: number | null
           max_risk_pct: number | null
           max_trades_per_day: number | null
@@ -973,6 +1067,7 @@ export type Database = {
           drawdown_trigger_pct?: number | null
           execution_windows?: Json
           instruments_rev?: number
+          risk_cap_mistake_tag_id?: string | null
           max_open_risk_pct?: number | null
           max_risk_pct?: number | null
           max_trades_per_day?: number | null
@@ -995,6 +1090,7 @@ export type Database = {
           drawdown_trigger_pct?: number | null
           execution_windows?: Json
           instruments_rev?: number
+          risk_cap_mistake_tag_id?: string | null
           max_open_risk_pct?: number | null
           max_risk_pct?: number | null
           max_trades_per_day?: number | null
@@ -1130,12 +1226,24 @@ export type Database = {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
+      save_review: {
+        Args: { p: Json; p_rev: number }
+        Returns: number
+      }
+      set_risk_cap_tag: {
+        Args: { p_rev: number; p_tag: string }
+        Returns: number
+      }
       set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
       set_trade_excursion: {
         Args: { p_id: string; p_mae: number; p_mfe: number; p_rev: number }
+        Returns: number
+      }
+      set_trade_stop: {
+        Args: { p_id: string; p_planned_r: number; p_r: number; p_rev: number; p_risk: number; p_stop: number }
         Returns: number
       }
       settings_inside: {

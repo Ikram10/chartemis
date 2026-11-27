@@ -1,0 +1,434 @@
+/**
+ * The grading panel's state and view (3R-iii, live in 4C), on any source of trades: the lab's
+ * fixtures (`lab/grading-lab.ts`) or the user's own trades (`/grade`). Every figure comes from core:
+ * `gradeScore`, `verdictOf`, `isAPlusGrade`, `missedRuleTags`, `saveProblems`, `checkTags`,
+ * `snapshotOf`, `riskCapPct`, `computeR`, `suggestModel`.
+ *
+ * A trade with no usable stop has no R and so no outcome: rules scoped to a result wait until the
+ * stop is typed (G4). Nothing is assumed for them.
+ */
+import {
+  allMet,
+  checkTags,
+  computeR,
+  cycleResult,
+  gradeScore,
+  isAPlusGrade,
+  isBreakeven,
+  isOverRiskCap,
+  keyableRules,
+  missedRuleTags,
+  NO_OUTCOME,
+  riskCapPct,
+  riskPctOf,
+  saveProblems,
+  snapshotOf,
+  suggestModel,
+  tagsForTrade,
+  verdictOf,
+  type Emotion,
+  type ExcursionIssue,
+  type GradeScore,
+  type GradeSnapshot,
+  type ModelRule,
+  type Outcome,
+  type RResult,
+  type RiskSettings,
+  type RuleResult,
+  type TagLibrary,
+  type TradingModel,
+  type Verdict,
+} from "@chartemis/core";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { roundTo } from "@/lib/format";
+
+/** One trade as the panel grades it. */
+export interface GradeTrade {
+  /** The route key: a fixture slug in the lab, the trade id in the app. */
+  readonly slug: string;
+  /** The queue chip: "19 Nov" in the lab, "19 Nov · EURUSD" in the app. */
+  readonly chipLabel: string;
+  readonly pair: string;
+  readonly direction: "Long" | "Short";
+  readonly dateLabel: string;
+  readonly openTime: string;
+  readonly closeTime: string;
+  readonly session: string | null;
+  readonly window: string | null;
+  readonly entry: number;
+  readonly stopField: number | null;
+  readonly targetField: number | null;
+  readonly net: number;
+  readonly gross: number;
+  readonly commission: number;
+  readonly swap: number;
+  readonly lots: number;
+  readonly pipSize: number;
+  /** Money per pip per lot at entry; null when unknown (another currency, Q115): no stop can be typed then. */
+  readonly pipValuePerLot: number | null;
+  readonly rResult: RResult;
+  readonly balanceBefore: number | null;
+  readonly excursionIssues: readonly ExcursionIssue[];
+  /** The model logged on the trade (typed with it); null for an import (Q133: grading sets it). */
+  readonly loggedModelId: string | null;
+  /** The account's currency symbol. */
+  readonly moneySymbol: string;
+  /** The trade's rev, for the save (the app); 0 in the lab. */
+  readonly rev: number;
+  /** Lab only: the stop the "All graded" sample types for a trade with none. */
+  readonly sampleStop?: number | null;
+}
+
+export interface PersistInput {
+  readonly trade: GradeTrade;
+  readonly view: GradeView;
+  readonly draft: GradeDraft;
+  readonly snapshot: GradeSnapshot | null;
+  readonly seconds: number | null;
+}
+
+export type PersistResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+/** Where the panel's trades, models, tags and settings come from, and where a grade goes. */
+export interface GradingSource {
+  readonly trades: Readonly<Record<string, GradeTrade>>;
+  readonly models: readonly TradingModel[];
+  readonly library: TagLibrary;
+  readonly risk: RiskSettings;
+  /** The Mistakes tag a risk above the cap adds (Q120), or none. */
+  readonly capMistakeTagId: string | null;
+  /** Graded trades the model suggestion reads (newest last). */
+  readonly history: readonly { readonly pair: string; readonly session: string | null; readonly modelId: string | null; readonly gradedAt: string }[];
+  readonly queue: readonly string[];
+  readonly practiceQueue?: readonly string[];
+  /** "/lab/grade" or "/grade". */
+  readonly basePath: string;
+  /** The pasted screenshot is shown (the lab); hidden in the app until attachments (Q138). */
+  readonly screenshots: boolean;
+  /** Saves a grade to the server (the app); the lab keeps it in the tab. */
+  readonly persist?: (slug: string, input: PersistInput) => Promise<PersistResult>;
+}
+
+/** What has been entered on one trade. */
+export interface GradeDraft {
+  readonly modelId: string | null;
+  readonly discretionary: boolean;
+  readonly results: Readonly<Record<string, RuleResult>>;
+  readonly reasons: Readonly<Record<string, string>>;
+  /** Tags picked by hand; the Mistakes tags of missed rules are added on top. */
+  readonly tagIds: readonly string[];
+  readonly emotion: Emotion | null;
+  /** The stop typed for a trade that has none (as text, so half-typed input never throws). */
+  readonly stopText: string;
+}
+
+export interface SavedGrade {
+  readonly snapshot: GradeSnapshot | null;
+  readonly verdict: Verdict;
+  readonly tagIds: readonly string[];
+  readonly emotion: Emotion | null;
+  /** Seconds from opening the trade to saving it. */
+  readonly seconds: number | null;
+  readonly gradedAt: string;
+}
+
+const tradeOf = (src: GradingSource, slug: string): GradeTrade => {
+  const t = src.trades[slug];
+  if (!t) throw new Error(`No trade "${slug}" to grade`);
+  return t;
+};
+
+export const tagValueIn = (library: TagLibrary) => {
+  const map = new Map(library.flatMap((c) => c.tags.map((t) => [t.id, t.value] as const)));
+  return (id: string) => map.get(id) ?? id;
+};
+
+/**
+ * Where the panel's starting model comes from: the model logged on the trade when there is one;
+ * else a suggestion from your last graded trade on the same pair and session (an import has none).
+ */
+export function startingModel(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}): { readonly id: string | null; readonly source: "logged" | "suggested" | "none" } {
+  const t = tradeOf(src, slug);
+  if (t.loggedModelId && src.models.some((m) => m.id === t.loggedModelId)) return { id: t.loggedModelId, source: "logged" };
+  const mine = Object.entries(saved).flatMap(([s, g]) => (src.trades[s] ? [{ pair: src.trades[s]!.pair, session: src.trades[s]!.session, modelId: g.snapshot?.model.id ?? null, gradedAt: g.gradedAt }] : []));
+  const suggested = suggestModel([...src.history, ...mine], { pair: t.pair, session: t.session });
+  return { id: suggested && src.models.some((m) => m.id === suggested) ? suggested : null, source: suggested ? "suggested" : "none" };
+}
+
+export function newDraft(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}): GradeDraft {
+  return { modelId: startingModel(src, slug, saved).id, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
+}
+
+export const parsePrice = (s: string): number | null => {
+  const v = Number(s.trim());
+  return s.trim() && Number.isFinite(v) && v > 0 ? v : null;
+};
+
+/** R from the trade, or from the stop typed in the panel when it has none. */
+export function rNow(t: GradeTrade, stopText: string): RResult {
+  if (t.rResult.kind === "ok") return t.rResult;
+  const stop = parsePrice(stopText);
+  if (stop === null || t.pipValuePerLot === null) return t.rResult;
+  return computeR({
+    direction: t.direction === "Long" ? "long" : "short",
+    entry: t.entry,
+    stop,
+    lots: t.lots,
+    pipSize: t.pipSize,
+    pipValuePerLot: t.pipValuePerLot,
+    grossPnl: t.gross,
+    commission: t.commission,
+    swap: t.swap,
+  });
+}
+
+/**
+ * A risk % for display (half away from zero, the one rounding rule). When the risk is over the cap
+ * but would show as the cap itself (1.004% → "1.00%"), more decimals are shown so it visibly isn't.
+ */
+export function riskPctText(riskPct: number, capPct: number | null): string {
+  for (const digits of [2, 3, 4]) {
+    const shown = roundTo(riskPct, digits);
+    if (capPct === null || !isOverRiskCap(riskPct, capPct) || shown > capPct) return `${shown.toFixed(digits)}%`;
+  }
+  return `${riskPct.toFixed(6)}%`;
+}
+
+/** How the panel names the source of the risk cap's Mistakes tag ("Added by …"). */
+export const RISK_CAP_TAG_SOURCE = "Risk above your risk cap";
+
+const outcomeFrom = (r: RResult): Outcome | null => (r.kind !== "ok" ? null : isBreakeven(r.r) ? "breakeven" : r.r > 0 ? "winner" : "loser");
+
+/** Everything the panel shows for one trade, derived from its draft. */
+export interface GradeView {
+  readonly trade: GradeTrade;
+  readonly model: TradingModel | null;
+  readonly r: RResult;
+  readonly outcome: Outcome | null;
+  /** The score so far, on the rules that can be graded now; null with no model. */
+  readonly score: GradeScore | null;
+  readonly verdict: Verdict;
+  readonly aPlus: boolean;
+  /** Mistakes tags the missed rules add, each with the rule that adds it. */
+  readonly autoTags: readonly { readonly id: string; readonly rule: string }[];
+  readonly tagIds: readonly string[];
+  readonly problems: readonly string[];
+  /** The risk cap for this trade (the discretion cap when discretionary), and the trade's risk %. */
+  readonly capPct: number | null;
+  readonly riskPct: number | null;
+  readonly overCap: boolean;
+  /** The cap applies but the risk % is unknown (no balance before the trade): can't be checked, so no A+. */
+  readonly capUnchecked: boolean;
+  /** The risk cap's linked Mistakes tag doesn't apply to this trade's model, so it wasn't added. */
+  readonly capTagOutOfScope: boolean;
+  readonly dataFlag: boolean;
+}
+
+export function gradeView(src: GradingSource, slug: string, d: GradeDraft): GradeView {
+  const trade = tradeOf(src, slug);
+  const capTagId = src.capMistakeTagId;
+  const model = src.models.find((m) => m.id === d.modelId) ?? null;
+  const r = rNow(trade, d.stopText);
+  const outcome = outcomeFrom(r);
+  // Until the result is known, the score counts the rules that don't depend on it.
+  const scoreOutcome: Outcome = outcome ?? "winner";
+  const pendingIds = model && !outcome ? new Set(model.groups.flatMap((g) => g.rules).filter((x) => x.kind !== "info" && x.appliesTo !== "always").map((x) => x.id)) : new Set<string>();
+  const scored = model && pendingIds.size ? { ...model, groups: model.groups.map((g) => ({ ...g, rules: g.rules.filter((x) => !pendingIds.has(x.id)) })) } : model;
+  const score = scored ? gradeScore(scored, d.results, scoreOutcome) : null;
+  // The drawdown cut needs the balance history: realised equity in Phase 4 (Q87), not modelled here.
+  const capPct = riskCapPct({ discretion: d.discretionary, reducedRisk: false }, src.risk);
+  const riskPct = riskPctOf(r.kind === "ok" ? r.risk : null, trade.balanceBefore);
+  // Q120: a risk above the cap never blocks Save; it is a rule break (discretionary keeps its verdict).
+  const overCap = isOverRiskCap(riskPct, capPct);
+  // With no R the verdict waits, unless a hard rule is already missed or the trade is discretionary.
+  const capUnchecked = capPct !== null && r.kind === "ok" && riskPct === null;
+  const verdict: Verdict = d.discretionary
+    ? "discretionary"
+    : !scored
+      ? "open"
+      : outcome
+        ? verdictOf({ model: scored, results: d.results, outcome, discretionary: false, overRiskCap: overCap })
+        : score?.hardMisses.length
+          ? "rule-break"
+          : "open";
+  const ruleIds = model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : [];
+  const ruleOf = (tagId: string) => model?.groups.flatMap((g) => g.rules).find((x) => x.mistakeTagId === tagId && d.results[x.id] === "missed")?.text ?? "";
+  // The linked tag is added only where the trade may carry it, so it can never block Save (Q120).
+  const capTagWanted = overCap && capTagId !== null && !ruleIds.includes(capTagId);
+  const capTagInScope = capTagWanted && tagsForTrade(src.library, model?.id ?? null).some((c) => c.tags.some((t) => t.id === capTagId));
+  const capTagOutOfScope = capTagWanted && !capTagInScope;
+  const autoTags = [...ruleIds.map((id) => ({ id, rule: ruleOf(id) })), ...(capTagInScope ? [{ id: capTagId!, rule: RISK_CAP_TAG_SOURCE }] : [])];
+  const tagIds = [...new Set([...d.tagIds, ...autoTags.map((a) => a.id)])];
+  const dataFlag = r.kind !== "ok" || trade.excursionIssues.length > 0;
+  const aPlus =
+    !!model && !!outcome && !capUnchecked && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag, overRiskCap: overCap });
+  const problems = [
+    ...(!model && !d.discretionary ? ["Pick a model, or turn on Discretionary."] : []),
+    // No R, no result to keep: never saved, with a model or without (CLAUDE.md non-negotiable 2).
+    ...(model
+      ? saveProblems({ model, results: d.results, reasons: d.reasons, outcome, tagProblems: checkTags(src.library, model.id, tagIds) })
+      : [...(outcome === null ? [NO_OUTCOME] : []), ...(d.discretionary ? checkTags(src.library, null, tagIds) : [])]),
+  ];
+  return { trade, model, r, outcome, score, verdict, aPlus, autoTags, tagIds, problems, capPct, riskPct, overCap, capUnchecked, capTagOutOfScope, dataFlag };
+}
+
+/** The rules keys 1–9 change in a group: only those graded now, the same list the numbers show. */
+export const keyedRules = (rules: readonly ModelRule[], outcome: Outcome | null, results: Readonly<Record<string, RuleResult>>) =>
+  keyableRules(rules, outcome, results).slice(0, 9);
+
+/** A grade ready to keep: what the store records, and what the app sends to the server. */
+export interface Prepared {
+  readonly problems: readonly string[];
+  readonly view: GradeView;
+  readonly draft: GradeDraft;
+  readonly grade: SavedGrade | null;
+}
+
+export interface GradingState {
+  readonly queue: readonly string[];
+  readonly practice: boolean;
+  readonly drafts: Readonly<Record<string, GradeDraft>>;
+  readonly undo: Readonly<Record<string, readonly GradeDraft[]>>;
+  readonly saved: Readonly<Record<string, SavedGrade>>;
+  /** When each trade was first opened (ms), for the timer. */
+  readonly opened: Readonly<Record<string, number>>;
+  readonly sample: boolean;
+  draft(slug: string): GradeDraft;
+  open(slug: string, now: number): void;
+  change(slug: string, recipe: (d: GradeDraft) => GradeDraft): void;
+  cycle(slug: string, rule: ModelRule): void;
+  markAllMet(slug: string): void;
+  undoLast(slug: string): boolean;
+  /** Works out the grade without keeping it; its problems when it can't be saved. */
+  prepare(slug: string, now: number): Prepared;
+  /** Keeps a prepared grade (after the server took it, in the app). */
+  commit(slug: string, grade: SavedGrade): void;
+  /** prepare + commit, for the lab; returns the problems. */
+  save(slug: string, now: number): readonly string[];
+  startPractice(): void;
+  /** The "All graded" capture: the queue graded as a sample. */
+  gradeSample(now: number): void;
+  reset(): void;
+}
+
+export type GradingStore = UseBoundStore<StoreApi<GradingState>>;
+
+/** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
+export function createGrading(src: GradingSource, opts: { readonly persistKey?: string } = {}): GradingStore {
+  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {} };
+  const tagValue = tagValueIn(src.library);
+  const sampleDraft = (slug: string): GradeDraft => {
+    const d = newDraft(src, slug);
+    const model = src.models.find((m) => m.id === d.modelId)!;
+    const stop = tradeOf(src, slug).sampleStop;
+    const stopText = stop ? String(stop) : "";
+    const outcome = gradeView(src, slug, { ...d, stopText }).outcome;
+    const needed = tagsForTrade(src.library, model.id).filter((c) => c.required).map((c) => c.tags[0]!.id);
+    return { ...d, stopText, results: allMet(model, {}, outcome), tagIds: needed };
+  };
+  const body = (set: StoreApi<GradingState>["setState"], get: StoreApi<GradingState>["getState"]): GradingState => ({
+    ...initial,
+    draft(slug) {
+      return get().drafts[slug] ?? newDraft(src, slug, get().saved);
+    },
+    open(slug, now) {
+      if (get().opened[slug] === undefined) set((s) => ({ opened: { ...s.opened, [slug]: now } }));
+    },
+    change(slug, recipe) {
+      const before = get().draft(slug);
+      const after = recipe(before);
+      if (after === before) return;
+      set((s) => ({ drafts: { ...s.drafts, [slug]: after }, undo: { ...s.undo, [slug]: [...(s.undo[slug] ?? []), before].slice(-50) } }));
+    },
+    cycle(slug, rule) {
+      get().change(slug, (d) => {
+        const next = cycleResult(rule, d.results[rule.id]);
+        return next === null ? d : { ...d, results: { ...d.results, [rule.id]: next } };
+      });
+    },
+    markAllMet(slug) {
+      get().change(slug, (d) => {
+        const model = src.models.find((m) => m.id === d.modelId);
+        if (!model) return d;
+        const results = allMet(model, d.results, gradeView(src, slug, d).outcome);
+        return Object.keys(results).length === Object.keys(d.results).length ? d : { ...d, results };
+      });
+    },
+    undoLast(slug) {
+      const stack = get().undo[slug] ?? [];
+      const prev = stack.at(-1);
+      if (!prev) return false;
+      set((s) => ({ drafts: { ...s.drafts, [slug]: prev }, undo: { ...s.undo, [slug]: stack.slice(0, -1) } }));
+      return true;
+    },
+    prepare(slug, now) {
+      const d = get().draft(slug);
+      const v = gradeView(src, slug, d);
+      if (v.problems.length) return { problems: v.problems, view: v, draft: d, grade: null };
+      const gradedAt = new Date(now).toISOString();
+      const snapshot = v.model
+        ? snapshotOf({ model: v.model, results: d.results, reasons: d.reasons, outcome: v.outcome!, discretionary: d.discretionary, gradedAt, riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
+        : null;
+      const opened = get().opened[slug];
+      const grade: SavedGrade = { snapshot, verdict: v.verdict, tagIds: v.tagIds, emotion: d.emotion, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
+      return { problems: [], view: v, draft: d, grade };
+    },
+    commit(slug, grade) {
+      set((s) => {
+        if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade } };
+        // In the app the draft is kept in the browser until saved; once saved it goes.
+        const drafts = { ...s.drafts };
+        delete drafts[slug];
+        return { saved: { ...s.saved, [slug]: grade }, drafts };
+      });
+    },
+    save(slug, now) {
+      const p = get().prepare(slug, now);
+      if (p.problems.length || !p.grade) return p.problems;
+      get().commit(slug, p.grade);
+      return [];
+    },
+    gradeSample(now) {
+      if (Object.keys(get().saved).length) return;
+      for (const slug of get().queue) {
+        get().change(slug, () => sampleDraft(slug));
+        get().save(slug, now);
+      }
+      set({ sample: true });
+    },
+    startPractice() {
+      set({ ...initial, queue: src.practiceQueue ?? src.queue, practice: true });
+    },
+    reset() {
+      set(initial);
+    },
+  });
+  if (!opts.persistKey) return create<GradingState>()((set, get) => body(set, get));
+  // Only the drafts are kept in this browser; saved grades come back from the server.
+  return create<GradingState>()(
+    persist((set, get) => body(set, get), {
+      name: opts.persistKey,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ drafts: s.drafts }) as unknown as GradingState,
+    }),
+  );
+}
+
+/** The next trade still to grade after this one, or null when the queue is done. */
+export function nextInQueue(queue: readonly string[], saved: Readonly<Record<string, unknown>>, after?: string): string | null {
+  const start = after ? queue.indexOf(after) + 1 : 0;
+  return [...queue.slice(start), ...queue.slice(0, start)].find((s) => !(s in saved) && s !== after) ?? null;
+}
+
+/** Lab presets for the state routes, applied once on a fresh trade (capture and review only). */
+export type GradePreset = "rule-break" | "discretionary";
+export function applyPreset(src: GradingSource, slug: string, d: GradeDraft, preset: GradePreset): GradeDraft {
+  const model = src.models.find((m) => m.id === d.modelId);
+  if (!model) return d;
+  const v = gradeView(src, slug, d);
+  const results = { ...allMet(model, d.results, v.outcome) };
+  const hard = model.groups.flatMap((g) => g.rules).find((x) => x.kind === "hard" && results[x.id] === "met");
+  if (preset === "rule-break" && hard) return { ...d, results: { ...results, [hard.id]: "missed" }, reasons: { ...d.reasons, [hard.id]: "Sample reason, as typed in the panel." } };
+  return { ...d, results, discretionary: true };
+}
