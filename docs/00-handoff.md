@@ -1078,11 +1078,12 @@
 - **docs-sync** findings fixed: migrations renumbered (4B-iii-b 0020, 4C 0021, 4D 0022, 4E 0023); ledger and Swap lines in feature-parity, master-plan and design-direction §2.5.
 - **Accepted:** privacy hides Dashboard money in the browser, as the live trade table already does (the view mode is a browser setting).
 - **Questions for Ikram:** Q124–Q127.
+- **PR #46** opened (stacked on #45). **4B-iii-a approved by Ikram (27 Nov)** on the PR #46 preview. Q124–Q127 are still open; the ledger keeps the applied choices until he answers.
 
 ## Next actions, in order
-1. **4B-iii-a:** Ikram's staging test on its PR preview (Dashboard after an import; a payout keeps the drawdown clear; a reset restarts the trading days; an overnight trade with swap). Questions due: Q124–Q127.
-2. **4B-iii-b** on top: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
-3. **Merge #43, #44, #45 and the 4B-iii PRs** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
+1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
+2. **Merge #43, #44, #45, #46 and 4B-iii-b** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
+3. Answer **Q124–Q127** (applied choices hold until then).
 4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
