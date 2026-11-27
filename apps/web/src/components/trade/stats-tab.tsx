@@ -26,10 +26,11 @@ const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracott
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children, alignStart = false }: { label: string; children: ReactNode; alignStart?: boolean }) {
   return (
-    <div className="grid grid-cols-[164px_1fr] items-center gap-3 py-1.5">
-      <dt className="type-label text-muted-foreground">{label}</dt>
+    <div className={cn("grid grid-cols-[164px_1fr] gap-3 py-1.5", alignStart ? "items-start" : "items-center")}>
+      {/* Lined up with the inputs under their 12px labels when a form is open. */}
+      <dt className={cn("type-label text-muted-foreground", alignStart && "pt-8")}>{label}</dt>
       <dd className="type-body min-w-0 tabular-nums">{children}</dd>
     </div>
   );
@@ -119,6 +120,7 @@ export interface ExcursionOptions {
 /** The MAE / MFE row: the stored values, and the form to add, edit or clear them. */
 function ExcursionRow({ trade, options }: { trade: TradePageData; options?: ExcursionOptions }) {
   const [value, setValue] = useState<Excursion | null>(trade.excursion ? { mae: trade.excursion.mae, mfe: trade.excursion.mfe } : null);
+  const [editing, setEditing] = useState(Boolean(options?.initialDraft));
   const entries = trade.executions.filter((e) => e.gross === null).map((e) => e.price);
   const exits = trade.executions.filter((e) => e.gross !== null).map((e) => e.price);
   const save: SaveExcursion = async (next) => {
@@ -127,14 +129,18 @@ function ExcursionRow({ trade, options }: { trade: TradePageData; options?: Excu
     return res;
   };
   return (
-    <ExcursionField
-      direction={trade.direction === "Long" ? "long" : "short"}
-      entries={entries}
-      exits={exits}
-      value={value}
-      onSave={save}
-      initialDraft={options?.initialDraft}
-    />
+    <Row label="MAE / MFE" alignStart={editing}>
+      <ExcursionField
+        direction={trade.direction === "Long" ? "long" : "short"}
+        entries={entries}
+        exits={exits}
+        stop={trade.stopField}
+        value={value}
+        onSave={save}
+        initialDraft={options?.initialDraft}
+        onEditingChange={setEditing}
+      />
+    </Row>
   );
 }
 
@@ -217,9 +223,8 @@ export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion
               {trade.model}
             </Link>
           </Row>
-          <Row label="MAE / MFE">
-            <ExcursionRow trade={trade} options={excursion} />
-          </Row>
+          {/* Keyed by trade, so prev / next never carries a draft or saved value across. */}
+          <ExcursionRow key={trade.slug} trade={trade} options={excursion} />
           <Row label="Running P&L">
             <RunningPnlSparkline points={running} />
           </Row>

@@ -66,3 +66,64 @@ describe("checkExcursionFills (Q6 on every fill, Q129)", () => {
     expect(() => checkExcursionFills({ direction: "long", entries: [1.1], exits: [1.101], mae: 0, mfe: 1.102 })).toThrow(RangeError);
   });
 });
+
+describe("runningPoints refuses a fill list it can't value (rules-auditor, 27 Nov)", () => {
+  const base = { direction: "long" as const, entry: 1.1, entryTime: "08:00:00", lots: 10, pipSize: 0.0001, pipValuePerLot: 10, net: 0 };
+  const exit = (lots: number, price = 1.101) => ({ time: "09:00:00", label: "Exit", price, lots });
+
+  it("exits that over- or under-close the position", () => {
+    expect(() => runningPoints({ ...base, costs: 50, exits: [exit(12)] })).toThrow(RangeError);
+    expect(() => runningPoints({ ...base, costs: 50, exits: [exit(4)] })).toThrow(RangeError);
+  });
+
+  it("non-finite or negative inputs", () => {
+    expect(() => runningPoints({ ...base, costs: 50, net: Number.NaN, exits: [exit(10)] })).toThrow(RangeError);
+    expect(() => runningPoints({ ...base, costs: -50, exits: [exit(10)] })).toThrow(RangeError);
+    expect(() => runningPoints({ ...base, costs: 50, exits: [exit(10, Number.NaN)] })).toThrow(RangeError);
+  });
+
+  it("costs include fees: the entry point is minus commission and fees", () => {
+    const p = runningPoints({ ...base, costs: 50 + 12.5, exits: [exit(10)], net: 937.5 });
+    expect(p[0]!.money).toBe(-62.5);
+  });
+
+  it("a short with partials; swap shows only as the last point's step to net", () => {
+    // Short 10 lots from 1.1000: 5 at 1.0990 (+10 pips), 5 at 1.0970 (+30 pips). Gross $2,000.
+    // Net after $50 commission and a $40 swap charge = $1,910, so the last point steps from the fills' $1,950.
+    const p = runningPoints({
+      ...base,
+      direction: "short",
+      costs: 50,
+      exits: [
+        { time: "08:30:00", label: "Partial", price: 1.099, lots: 5 },
+        { time: "09:00:00", label: "Exit", price: 1.097, lots: 5 },
+      ],
+      net: 1910,
+    });
+    expect(p[1]!.money).toBe(950);
+    expect(p[1]!.pips).toBeCloseTo(10, 9);
+    expect(p[2]!.money).toBe(1910);
+    expect(p[2]!.pips).toBeCloseTo(20, 9);
+  });
+});
+
+describe("checkExcursionFills: scale-ins and bad input", () => {
+  it("two entries: MFE must reach the highest entry, MAE the lowest (long)", () => {
+    // Entries 1.1000 and 1.1010, exit 1.0990 (a loss). MFE 1.1005 is below the higher entry.
+    const r = checkExcursionFills({ direction: "long", entries: [1.1, 1.101], exits: [1.099], mae: 1.098, mfe: 1.1005 });
+    expect(r).toEqual({ ok: false, flag: "data-quality", issues: ["mfe-worse-than-entry"] });
+    // MAE 1.0995 is above the exit 1.0990.
+    const m = checkExcursionFills({ direction: "long", entries: [1.1, 1.101], exits: [1.099], mae: 1.0995, mfe: 1.102 });
+    expect(m).toEqual({ ok: false, flag: "data-quality", issues: ["mae-better-than-exit"] });
+  });
+
+  it("a short whose MFE misses the best exit", () => {
+    const r = checkExcursionFills({ direction: "short", entries: [1.1], exits: [1.099, 1.097], mae: 1.101, mfe: 1.098 });
+    expect(r).toEqual({ ok: false, flag: "data-quality", issues: ["mfe-worse-than-exit"] });
+  });
+
+  it("refuses empty fills and non-positive fill prices", () => {
+    expect(() => checkExcursionFills({ direction: "long", entries: [], exits: [1.1], mae: 1.09, mfe: 1.11 })).toThrow(RangeError);
+    expect(() => checkExcursionFills({ direction: "long", entries: [-1], exits: [1.1], mae: 1.09, mfe: 1.11 })).toThrow(RangeError);
+  });
+});

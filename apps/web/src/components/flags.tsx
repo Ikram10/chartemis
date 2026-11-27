@@ -82,21 +82,21 @@ export function NoStopFlag({ reason = "no-stop", className }: { reason?: StopRej
 }
 
 const EXCURSION_REASONS: Record<ExcursionIssue, string> = {
-  "mfe-worse-than-exit": "The best price recorded (MFE) is worse than the exit price.",
+  "mfe-worse-than-exit": "The best price recorded (MFE) is worse than the best exit.",
   "mae-better-than-entry": "The worst price recorded (MAE) is better than the entry price.",
   "mfe-worse-than-entry": "The best price recorded (MFE) is worse than the entry price.",
-  "mae-better-than-exit": "The worst price recorded (MAE) is better than the exit price.",
+  "mae-better-than-exit": "The worst price recorded (MAE) is better than the worst exit.",
 };
 
 /** Shown in place of a number that failed a sanity check (design-direction §3). */
-export function DataQualityFlag({ issues, className }: { issues: readonly ExcursionIssue[]; className?: string }) {
+export function DataQualityFlag({ issues, detail, className }: { issues: readonly ExcursionIssue[]; detail?: ReactNode; className?: string }) {
   return (
     <Flag
       tone="ochre"
       Icon={CircleAlert}
       label="Data quality"
       detail={
-        <ul className="flex flex-col gap-1">
+        detail ?? <ul className="flex flex-col gap-1">
           {issues.map((issue) => (
             <li key={issue}>{EXCURSION_REASONS[issue]}</li>
           ))}

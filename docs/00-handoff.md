@@ -1080,6 +1080,16 @@
 - **Questions for Ikram:** Q124–Q127.
 - **PR #46** opened (stacked on #45). **4B-iii-a approved by Ikram (27 Nov)** on the PR #46 preview. Q124–Q127 are still open; the ledger keeps the applied choices until he answers.
 
+## Done on 27 Nov (4B-iii-b-1 so far, branch `phase-4b-iii-b`, stacked on #46; lab only, no migration yet)
+- **Plan approved by Ikram (27 Nov):** two stacked PRs, the trade page with MAE/MFE (0020), then Day and Week (phase-4.md).
+- **Core:**
+  - `trade/running.ts` (`runningPoints`): running P&L from the fills. The first point is minus commission and fees, the last is the stored net. It refuses exits that don't close the position, and any non-finite input.
+  - `checkExcursionFills`: Q6 on every fill (Q129).
+  - The lab's running P&L goes through core; all 13 trade pages are unchanged (rules-auditor).
+- **Lab (Checkpoint A):** the Stats tab's MAE / MFE row is entered by hand: "Not recorded" + Add; MAE and MFE price inputs; problems once a field is left, one per field, naming the fill; Save off while a problem stands (Q128); Cancel and Escape discard the draft; Clear asks first (Q27); a far-off price warns of a typo. Routes `/lab/trade/19-nov/excursion` and `/excursion/flag`. A stored value that breaks Q6 still shows the Data quality flag, now naming its fills (12 Oct).
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed. For the live page: refresh after a save, so the laurel and flags read the stored value (Q80); show a stale-rev conflict with Reload; pass commission and fees as the entry costs.
+- **Questions for Ikram:** Q128–Q130.
+
 ## Next actions, in order
 1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
 2. **Merge #43, #44, #45, #46 and 4B-iii-b** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
@@ -1127,6 +1137,9 @@
 | 125 | A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
 | 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
 | 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
+| 128 | A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
+| 129 | Check MAE/MFE against **every fill** (built, recommended: an average exit may never have traded), or against the average exit? | 4B-iii-b Checkpoint A |
+| 130 | Running P&L starts at minus the **full** commission (money spent), while the realised drawdown path takes half at entry and half at the exits (Q47). Keep both, or start running P&L at half? | 4B-iii-b Checkpoint A |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

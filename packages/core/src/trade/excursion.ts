@@ -68,7 +68,7 @@ export function checkExcursionFills({ direction, entries, exits, mae, mfe }: Exc
   for (const [name, value] of Object.entries({ mae, mfe })) {
     if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${name} must be a positive price`);
   }
-  for (const p of [...entries, ...exits]) if (!Number.isFinite(p)) throw new RangeError("fill prices must be finite");
+  for (const p of [...entries, ...exits]) if (!Number.isFinite(p) || p <= 0) throw new RangeError("fill prices must be positive");
   const best = direction === "long" ? Math.max : Math.min;
   const worst = direction === "long" ? Math.min : Math.max;
   const sign = direction === "long" ? 1 : -1;
