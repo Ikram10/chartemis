@@ -55,8 +55,8 @@ export interface EntryContext {
 export const EMPTY_FORM: TradeForm = {
   pair: null,
   fills: [
-    { time: "", side: "Buy", price: null, lots: null, commission: 0, fee: 0 },
-    { time: "", side: "Sell", price: null, lots: null, commission: 0, fee: 0 },
+    { time: "", side: "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0 },
+    { time: "", side: "Sell", price: null, lots: null, commission: 0, fee: 0, swap: 0 },
   ],
   stop: null,
   target: null,

@@ -1,0 +1,123 @@
+/**
+ * An account's realised balance from its trades and prop transactions (Phase 4B-iii-a; Ikram, 26 Nov
+ * 2026, Q81 and Q86):
+ * - balance = start + net of closed trades − payouts;
+ * - a reset starts the account again at its start balance: trades before it no longer count toward
+ *   the balance, the peak, the day start or the trading days (they stay in the journal);
+ * - fees never change the balance;
+ * - a payout lowers the equity peak by the same amount, so a withdrawal never reads as a drawdown.
+ *
+ * The start is the account's base balance (Q94, Q96: it equals the initial balance unless a scaling
+ * plan raised it). A transaction is a date with no time: it counts at the start of that day in the
+ * user's zone, before that day's trades. Missed and sample trades are left out here, once.
+ */
+
+import { dateKeyIn, zonedWallTimeToUtc } from "../time/zones";
+import { tradingDay } from "./limits";
+
+export interface LedgerTrade {
+  readonly tradeType: "live" | "missed" | "sample";
+  /** Null for a missed trade. */
+  readonly closedAt: Date | null;
+  /** Net P&L in the account's currency; null for a missed trade. */
+  readonly net: number | null;
+}
+
+export interface LedgerTransaction {
+  readonly kind: "fee" | "reset" | "payout";
+  readonly amount: number;
+  /** "YYYY-MM-DD", the day it happened. */
+  readonly date: string;
+}
+
+export interface LedgerInput {
+  readonly start: number;
+  readonly trades: readonly LedgerTrade[];
+  readonly transactions: readonly LedgerTransaction[];
+  readonly now: Date;
+  /** The user's time zone: transaction dates are read in it, and so is the day without a firm reset. */
+  readonly timeZone: string;
+  /** The firm's daily reset (the account's daily-loss reset time and zone); null = midnight in the user's zone. */
+  readonly dayReset: { readonly time: string; readonly zone: string } | null;
+}
+
+export interface Ledger {
+  /** The realised balance now. */
+  readonly balance: number;
+  /** The highest balance since the last reset (the start counts), lowered by each payout since. */
+  readonly peak: number;
+  /** The balance at the start of the firm's current day. */
+  readonly dayStartBalance: number;
+  /** Distinct firm days with a closed trade since the last reset. */
+  readonly tradingDays: number;
+  /** When the last reset counted from (the start of its day), or null. */
+  readonly sinceReset: Date | null;
+  /** Closed live trades counted (since the last reset). */
+  readonly trades: number;
+}
+
+type Event = { readonly at: number; readonly order: number } & (
+  | { readonly kind: "trade"; readonly net: number; readonly day: string }
+  | { readonly kind: "payout"; readonly amount: number }
+  | { readonly kind: "reset" }
+);
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function accountLedger(input: LedgerInput): Ledger {
+  if (!(Number.isFinite(input.start) && input.start > 0)) throw new RangeError("The start balance must be above 0");
+  const dayOf = (at: Date) => (input.dayReset ? tradingDay(at, input.dayReset.time, input.dayReset.zone).key : dateKeyIn(at, input.timeZone));
+  const dayStartOf = (at: Date): number => {
+    if (input.dayReset) return tradingDay(at, input.dayReset.time, input.dayReset.zone).startsAt.getTime();
+    const [y, m, d] = dateKeyIn(at, input.timeZone).split("-").map(Number) as [number, number, number];
+    return zonedWallTimeToUtc(y, m, d, 0, 0, input.timeZone).getTime();
+  };
+  const events: Event[] = [];
+  for (const t of input.trades) {
+    if (t.tradeType !== "live" || t.closedAt === null || t.net === null) continue;
+    if (!Number.isFinite(t.net)) throw new RangeError("A trade's net must be a finite number");
+    if (t.closedAt.getTime() > input.now.getTime()) continue;
+    events.push({ kind: "trade", at: t.closedAt.getTime(), order: 1, net: t.net, day: dayOf(t.closedAt) });
+  }
+  for (const x of input.transactions) {
+    const m = DATE.exec(x.date);
+    if (!m) throw new RangeError(`A transaction date must be YYYY-MM-DD, got "${x.date}"`);
+    // The start of that day in the user's zone, before any trade that day.
+    const at = zonedWallTimeToUtc(Number(m[1]), Number(m[2]), Number(m[3]), 0, 0, input.timeZone).getTime();
+    if (at > input.now.getTime()) continue;
+    if (x.kind === "payout") {
+      if (!(Number.isFinite(x.amount) && x.amount > 0)) throw new RangeError("A payout must be above 0");
+      events.push({ kind: "payout", at, order: 0, amount: x.amount });
+    } else if (x.kind === "reset") events.push({ kind: "reset", at, order: 0 });
+    // Fees never change the balance (Q81).
+  }
+  events.sort((a, b) => a.at - b.at || a.order - b.order);
+
+  const todayStart = dayStartOf(input.now);
+  let balance = input.start;
+  let peak = input.start;
+  let dayStart: number | null = null;
+  let sinceReset: Date | null = null;
+  let days = new Set<string>();
+  let trades = 0;
+  for (const e of events) {
+    // The balance at the firm's day start is the balance before the first event at or after it.
+    if (dayStart === null && e.at >= todayStart) dayStart = balance;
+    if (e.kind === "reset") {
+      balance = input.start;
+      peak = input.start;
+      days = new Set();
+      trades = 0;
+      sinceReset = new Date(e.at);
+    } else if (e.kind === "payout") {
+      balance -= e.amount;
+      peak -= e.amount;
+    } else {
+      balance += e.net;
+      peak = Math.max(peak, balance);
+      days.add(e.day);
+      trades++;
+    }
+  }
+  return { balance, peak, dayStartBalance: dayStart ?? balance, tradingDays: days.size, sinceReset, trades };
+}

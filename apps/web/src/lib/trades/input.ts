@@ -35,8 +35,10 @@ export function parseTradeForm(input: unknown): TradeForm | null {
     const lots = numOrNull(x?.lots);
     const commission = numOrNull(x?.commission);
     const fee = numOrNull(x?.fee);
-    if (!x || time === undefined || !s || price === undefined || lots === undefined || commission == null || fee == null) return null;
-    fills.push({ time, side: s, price, lots, commission, fee });
+    // Swap is signed (Q122); a fill without it has none.
+    const swap = x?.swap === undefined ? 0 : numOrNull(x.swap);
+    if (!x || time === undefined || !s || price === undefined || lots === undefined || commission == null || fee == null || swap == null) return null;
+    fills.push({ time, side: s, price, lots, commission, fee, swap });
   }
   const accountId = uuidOrNull(f.accountId ?? null);
   const pair = uuidOrNull(f.pair);

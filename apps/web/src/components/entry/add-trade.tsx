@@ -138,7 +138,7 @@ export function AddTrade({
   };
   const addFill = () => {
     const key = nextKey.current++;
-    setRows((rs) => [...rs, { time: "", side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, key }]);
+    setRows((rs) => [...rs, { time: "", side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0, key }]);
     setFocusKey(key);
   };
   const removeFill = (key: number) => {
@@ -248,6 +248,7 @@ export function AddTrade({
                       <TableHead className="type-micro text-muted-foreground">Lots</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Commission $</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Fee $</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">Swap $</TableHead>
                       <TableHead className="sr-only">Remove</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -271,6 +272,17 @@ export function AddTrade({
                         </TableCell>
                         <TableCell className="min-w-20">
                           <Input aria-label={`Fill ${i + 1} fee`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.fee} onChange={(e) => setFill(f.key, { fee: num(e.target.value) ?? 0 })} />
+                        </TableCell>
+                        <TableCell className="min-w-20">
+                          <Input
+                            aria-label={`Fill ${i + 1} swap (a charge positive, a credit negative)`}
+                            title="A charge positive, a credit negative"
+                            inputMode="decimal"
+                            type={hidden}
+                            className="h-9 tabular-nums"
+                            value={f.swap ?? 0}
+                            onChange={(e) => setFill(f.key, { swap: num(e.target.value) ?? 0 })}
+                          />
                         </TableCell>
                         <TableCell>
                           <Button variant="ghost" size="icon-sm" aria-label={`Remove fill ${i + 1}`} disabled={rows.length <= 2} onClick={() => removeFill(f.key)}>
@@ -401,6 +413,12 @@ export function AddTrade({
                 </dd>
                 <dt className="text-muted-foreground">Net after costs</dt>
                 <dd className={cn("text-right tabular-nums", mode !== "privacy" && d.net !== null && signed(d.net))}>{d.net === null ? "—" : mode === "privacy" ? MASK : formatUsd(d.net)}</dd>
+                {d.swap !== 0 ? (
+                  <>
+                    <dt className="text-muted-foreground">Swap</dt>
+                    <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.swap > 0 ? `−${formatUsd(d.swap, { signed: false })}` : `+${formatUsd(-d.swap, { signed: false })}`}</dd>
+                  </>
+                ) : null}
                 <dt className="text-muted-foreground">Commission and fees</dt>
                 <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${formatUsd(d.commission + d.fees, { signed: false })}` : formatUsd(0, { signed: false })}</dd>
                 <dt className="text-muted-foreground">Lots</dt>
