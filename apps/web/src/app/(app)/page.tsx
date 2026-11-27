@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
@@ -5,6 +6,8 @@ import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/compon
 import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
+import { TodayBanner } from "@/components/today/today-banner";
+import { loadJournal } from "@/lib/journal/data";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -37,9 +40,14 @@ export default function HomePage() {
         </Suspense>
       }
       today={
-        <Suspense fallback={<div aria-hidden className="card-surface h-40" />}>
-          <Today place="top" />
-        </Suspense>
+        <>
+          <Suspense fallback={null}>
+            <TodayStatus />
+          </Suspense>
+          <Suspense fallback={<div aria-hidden className="card-surface h-40" />}>
+            <Today place="top" />
+          </Suspense>
+        </>
       }
       todayBelow={
         <Suspense fallback={null}>
@@ -95,6 +103,30 @@ async function Setup() {
  * The Today card leads the page before the first trade (3R-iv); once trades are in, the KPI row
  * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
  */
+/** The Today banner (4D-i): where you are in Prepare → Grade → Close, and yesterday's day score. Optional: a failed read shows nothing. */
+async function TodayStatus() {
+  let journal: Awaited<ReturnType<typeof loadJournal>>;
+  try {
+    journal = await loadJournal("/");
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+  if (!journal.settings) return null;
+  const closed = journal.entry.closedAt !== null;
+  const past = journal.progress.days.filter((d) => !d.isToday && d.score.decided > 0).at(-1);
+  return (
+    <TodayBanner
+      prepared={journal.entry.planFirstSavedAt !== null}
+      graded={journal.summary.ungraded === 0 && (journal.summary.trades > 0 || closed)}
+      closed={closed}
+      ungraded={journal.summary.ungraded}
+      yesterday={past ? { met: past.score.met, decided: past.score.decided, label: past.label } : null}
+      href="/today"
+    />
+  );
+}
+
 async function Today({ place }: { place: "top" | "below" }) {
   // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
   const [saved, views, { trades }, waiting] = await Promise.all([

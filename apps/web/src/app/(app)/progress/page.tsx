@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ProgressTracker } from "@/components/progress/progress-tracker";
+import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
+import { loadJournal } from "@/lib/journal/data";
+
+export const metadata: Metadata = { title: "Progress Tracker" };
+
+/** Progress (4D-i): your journal and trades over the last 13 weeks, scored on read. */
+export default function ProgressRoute() {
+  return (
+    <JournalFrame active="progress" title="Progress Tracker">
+      <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your progress</span></div>}>
+        <Loaded />
+      </Suspense>
+    </JournalFrame>
+  );
+}
+
+async function Loaded() {
+  const data = await loadJournal("/progress");
+  if (!data.settings) return <NeedsZone />;
+  return <ProgressTracker view={data.progress} />;
+}
