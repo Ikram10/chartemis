@@ -220,6 +220,7 @@ export function LiveTradeBody({
                           discretionary={trade.grade.view.discretionary}
                           overRiskCap={trade.grade.view.overRiskCap}
                           dataFlag={gradeDataFlag(trade)}
+                          stored={trade.grade.view.stored}
                         />
                       ) : trade.grade ? (
                         <span>Discretionary</span>

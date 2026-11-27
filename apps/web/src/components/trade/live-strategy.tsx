@@ -100,6 +100,7 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
             discretionary={view.discretionary}
             overRiskCap={view.overRiskCap}
             dataFlag={gradeDataFlag(trade)}
+            stored={view.stored}
           />
         ) : (
           <p className="type-body text-muted-foreground">Discretionary, with no model: no rules to grade against.</p>

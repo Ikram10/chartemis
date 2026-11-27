@@ -17,7 +17,7 @@ function gradeOf(t: TradePageData): LiveGrade | null {
   const graded = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((g) => g.trade.day === t.day);
   if (!graded) return null;
   return {
-    view: gradeView(graded.snapshot),
+    view: gradeView(graded.snapshot, { verdict: graded.snapshot.verdict === "open" ? "ok" : graded.snapshot.verdict, aPlus: isAPlusSnapshot(graded.snapshot) }),
     verdict: graded.snapshot.verdict === "open" ? "ok" : graded.snapshot.verdict,
     aPlus: isAPlusSnapshot(graded.snapshot),
     tags: t.tags.map((tag, i) => ({ id: `tag-${i}`, value: tag.value, category: tag.category, description: null })),

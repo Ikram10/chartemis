@@ -17,6 +17,8 @@ export async function countToGrade(accountIds: readonly string[]): Promise<numbe
       .is("archived_at", null)
       .eq("trade_type", "live")
       .not("closed_at", "is", null)
+      .not("net", "is", null)
+      .not("lots", "is", null)
       .neq("r_status", "no-pip-value"),
     supabase
       .from("trade_reviews")
@@ -25,6 +27,8 @@ export async function countToGrade(accountIds: readonly string[]): Promise<numbe
       .is("trades.archived_at", null)
       .eq("trades.trade_type", "live")
       .not("trades.closed_at", "is", null)
+      .not("trades.net", "is", null)
+      .not("trades.lots", "is", null)
       .neq("trades.r_status", "no-pip-value"),
   ]);
   if (all.error || graded.error || all.count === null || graded.count === null) return null;

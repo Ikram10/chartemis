@@ -1,9 +1,9 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
-import { reportStats, type StatTrade } from "@chartemis/core";
 import { loadSelection } from "@/lib/accounts/data";
 import { disciplineOf, ruleStats, sectionRate } from "@/lib/grading/figures";
+import { excursionBreaks } from "@/lib/grading/data-flag";
 import { loadReviews } from "@/lib/grading/reviews";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
@@ -27,57 +27,47 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
   const rows = await readAll((f, t) =>
     supabase
       .from("trades")
-      .select("id, account_id, model_id, symbol, direction, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, planned_r")
+      .select("id, account_id, model_id, symbol, direction, opened_at, closed_at, net, r, r_status, result, pips, mae, mfe")
       .in("account_id", accountIds)
       .is("archived_at", null)
       .eq("trade_type", "live")
       .not("closed_at", "is", null)
       .not("model_id", "is", null)
+      // Discretionary trades are shown apart from the model's rule-following ones by default (Q101).
+      .eq("discretionary", false)
       .order("closed_at")
       .order("id")
       .range(f, t),
   );
   if (!rows) throw new Error("Could not read your trades");
   const reviews = await loadReviews(rows.map((r) => r.id));
+  const broken = await excursionBreaks(rows.filter((r) => reviews.has(r.id)));
   const dayLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone });
-  // Each trade's result against the band the accounts share, else ±0.1R (as the Dashboard's days).
-  const thresholds = new Set(selection.accounts.map((a) => a.breakevenR));
-  const breakevenR = thresholds.size === 1 ? [...thresholds][0]! : 0.1;
 
   const byModel = new Map<string, typeof rows>();
   for (const r of rows) byModel.set(r.model_id!, [...(byModel.get(r.model_id!) ?? []), r]);
   const out: Record<string, ModelFiguresData> = {};
   for (const [modelId, trades] of byModel) {
-    const stat: StatTrade[] = trades.map((t) => ({
-      r: t.r,
-      risk: t.risk,
-      net: t.net ?? 0,
-      gross: t.gross ?? 0,
-      commission: t.commission,
-      swap: t.swap,
-      lots: t.lots ?? 0,
-      pips: t.pips ?? 0,
-      direction: t.direction === "short" ? "short" : "long",
-      openedAt: new Date(t.opened_at),
-      closedAt: new Date(t.closed_at!),
-      plannedR: t.planned_r,
-    }));
-    const s = reportStats(stat, breakevenR);
+    // Each trade's result is the stored one, decided on its own account's band (as the trade table).
+    const withR = trades.filter((t) => t.r !== null && t.result !== null);
+    const sumR = (want: string) => withR.filter((t) => t.result === want).reduce((n, t) => n + t.r!, 0);
+    const wins = withR.filter((t) => t.result === "win").length;
+    const lost = Math.abs(sumR("loss"));
     // Graded against this model: its own snapshot names the model (a re-grade to another model moves it).
     const graded = trades.flatMap((t) => {
       const review = reviews.get(t.id);
-      return review?.snapshot && review.snapshot.model.id === modelId ? [{ t, review, snapshot: review.snapshot }] : [];
+      return review?.snapshot && review.snapshot.model.id === modelId && !review.discretionary ? [{ t, review, snapshot: review.snapshot }] : [];
     });
     const sectionIds = [...new Set(graded.flatMap((g) => g.snapshot.groups.filter((x) => x.graded).map((x) => x.id)))];
     out[modelId] = {
       stats: {
-        trades: s.trades,
-        net: { r: s.net.r, usd: 0, pips: s.net.pips },
-        winRatePct: s.winRatePct,
-        profitFactor: s.profitFactor,
-        wins: s.wins,
-        breakevens: s.breakevens,
-        losses: s.losses,
+        trades: trades.length,
+        net: { r: withR.reduce((n, t) => n + t.r!, 0), usd: 0, pips: trades.reduce((n, t) => n + (t.pips ?? 0), 0) },
+        winRatePct: withR.length ? (wins / withR.length) * 100 : null,
+        profitFactor: lost === 0 ? null : sumR("win") / lost,
+        wins,
+        breakevens: withR.filter((t) => t.result === "breakeven").length,
+        losses: withR.filter((t) => t.result === "loss").length,
       },
       discipline: disciplineOf(graded),
       rules: [...ruleStats(graded)].map(([id, f]) => [id, f] as const),
@@ -96,7 +86,8 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
           passed: snapshot.score.passed,
           total: snapshot.score.total,
           verdict: review.verdict,
-          aPlus: review.aPlus,
+          // Q80: as the trade page, no laurel while a data flag is unresolved.
+          aPlus: review.aPlus && t.r_status === "ok" && !broken.has(t.id),
         })),
     };
   }

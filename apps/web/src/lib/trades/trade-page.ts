@@ -113,7 +113,7 @@ export interface LiveGrade {
 const gradeOf = (review: StoredReview | undefined, trade: Parameters<typeof changedSince>[1]): LiveGrade | null =>
   review
     ? {
-        view: review.snapshot ? gradeView(review.snapshot) : null,
+        view: review.snapshot ? gradeView(review.snapshot, review) : null,
         verdict: review.verdict,
         aPlus: review.aPlus,
         tags: review.tags,

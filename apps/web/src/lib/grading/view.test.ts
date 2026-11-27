@@ -27,3 +27,25 @@ describe("a stored grade drawn from its snapshot (fixture month)", () => {
     expect(disciplineOfRatings(all.map((g) => ratingOf(gradeView(g.snapshot))))).toEqual({ score: disciplineOf(all).score, graded: 11 });
   });
 });
+
+describe("rules-audit cases (4C-ii)", () => {
+  const base = all[0]!.snapshot;
+  it("D1: a model graded on rules keeps its stored verdict and score; nothing is worked out again", () => {
+    const rules = { ...base, groups: base.groups.map((g) => ({ ...g, graded: false })), score: { basis: "rules" as const, passed: 1, total: 3 }, verdict: "rule-break" as const };
+    const v = gradeView(rules, { verdict: "rule-break", aPlus: false });
+    expect(v.grades).toEqual([]);
+    expect(v.stored).toEqual({ verdict: "rule-break", aPlus: false, basis: "rules", passed: 1, total: 3 });
+    expect(ratingOf(v).stored.verdict).toBe("rule-break");
+  });
+
+  it("D2: a risk on the cap after float rounding is within it (core's tolerance, Q120)", () => {
+    expect(gradeView({ ...base, riskPct: 1.0000000000001, riskCapPct: 1 }).overRiskCap).toBe(false);
+    expect(gradeView({ ...base, riskPct: 1.01, riskCapPct: 1 }).overRiskCap).toBe(true);
+  });
+
+  it("D4: discretionary grades stay out of Discipline (Q101)", () => {
+    const disc = all.map((g) => ({ snapshot: { ...g.snapshot, discretionary: true } }));
+    expect(disciplineOf(disc).score).toBeNull();
+    expect(disciplineOfRatings(disc.map((g) => ratingOf(gradeView(g.snapshot))))).toEqual({ score: null, graded: 0 });
+  });
+});

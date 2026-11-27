@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { gradeView, ratingOf } from "@/lib/grading/view";
 import { tradeFromRow, type TradeListRow } from "./mapping";
+import { excursionBreaks } from "@/lib/grading/data-flag";
 
 /** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
 export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
@@ -53,12 +54,16 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
   const names = new Map(models.data.map((m) => [m.id, m.name]));
   // The stored grades of the live trades listed (4C-ii): only each one's rating reaches the page.
   // Grades are one column: if they can't be read, the list still shows, its ratings left unread (undefined).
-  const reviews = await tryLoadReviews(trades.data.filter((t) => t.trade_type === "live").map((t) => t.id));
+  const live = trades.data.filter((t) => t.trade_type === "live");
+  const reviews = await tryLoadReviews(live.map((t) => t.id));
+  // Q80: the laurel waits for a usable R and an MAE / MFE that keeps Q6, as on the trade page.
+  const broken = reviews ? await excursionBreaks(live.filter((t) => reviews.has(t.id))).catch(() => null) : null;
   return trades.data.map((row) => {
     const base = tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null);
     if (!reviews) return base;
     const review = reviews.get(row.id);
-    return { ...base, graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot)) : null };
+    const dataFlag = row.r_status !== "ok" || row.r === null || broken === null || broken.has(row.id);
+    return { ...base, graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag) : null };
   });
 }
 

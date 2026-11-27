@@ -93,7 +93,8 @@ export function disciplineOf(graded: readonly GradedItem[]): { score: number | n
   if (!graded.length) return { score: null, graded: 0 };
   let passed = 0;
   let decided = 0;
-  for (const g of graded)
+  // Discretionary trades are shown apart from rule-following ones (Q101): they never move Discipline.
+  for (const g of graded.filter((x) => !x.snapshot.discretionary))
     for (const x of g.snapshot.groups) {
       const s = sectionIn(g.snapshot, x.id);
       if (s === "passed") passed++;

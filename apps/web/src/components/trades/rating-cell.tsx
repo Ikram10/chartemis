@@ -16,7 +16,8 @@ export function RatingCell({ t }: { t: Pick<TradeListRow, "tradeType" | "rating"
         automaticFail={t.rating.automaticFail}
         discretionary={t.rating.discretionary}
         overRiskCap={t.rating.overRiskCap}
-        dataFlag={t.rStatus !== "ok"}
+        dataFlag={t.rating.dataFlag}
+        stored={t.rating.stored}
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;

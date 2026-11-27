@@ -10,6 +10,7 @@ import type { Tables } from "@/lib/supabase/database.types";
 import { readAll } from "@/lib/trades/ledger";
 import type { GradeTrade, PreviousGrade } from "./engine";
 import { reducedRiskAt, type EquityEvent } from "./equity";
+import { changedSince } from "./stored";
 
 /** Ungraded trades in the queue at most; recent graded ones kept for re-grading (Q136). */
 export const GRADE_QUEUE_MAX = 50;
@@ -177,7 +178,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
           tagIds: tagRows.filter((x) => x.trade_id === t.id).map((x) => x.tag_id),
           emotion: (review.emotion as PreviousGrade["emotion"]) ?? null,
           gradedOn: day(new Date(review.graded_at), tz),
-          changedSince: review.graded_r !== t.r || review.graded_net !== t.net || review.graded_lots !== t.lots || (review.graded_closed_at !== null && t.closed_at !== null && new Date(review.graded_closed_at).getTime() !== new Date(t.closed_at).getTime()),
+          // Q134: the same check as the trade page (lib/grading/stored).
+          changedSince: changedSince({ gradedAs: { r: review.graded_r, net: review.graded_net, lots: review.graded_lots, closedAt: review.graded_closed_at } }, { r: t.r, net: t.net, lots: t.lots, closedAt: t.closed_at }),
         }
       : null;
     trades[t.id] = {

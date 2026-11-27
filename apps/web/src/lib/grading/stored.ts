@@ -14,7 +14,8 @@ export interface StoredTag {
 export interface StoredReview {
   /** Null for a discretionary trade graded with no model. */
   readonly snapshot: GradeSnapshot | null;
-  readonly verdict: Verdict;
+  /** A saved grade always has a verdict ("open" is the panel's state before one). */
+  readonly verdict: SavedVerdict;
   readonly aPlus: boolean;
   readonly score: { readonly basis: string; readonly passed: number; readonly total: number } | null;
   readonly discretionary: boolean;
@@ -28,8 +29,9 @@ export interface StoredReview {
   readonly gradedAs: { readonly r: number | null; readonly net: number | null; readonly lots: number | null; readonly closedAt: string | null };
 }
 
-const VERDICTS: readonly Verdict[] = ["ok", "rule-break", "discretionary"];
-export const isVerdict = (v: string): v is Verdict => (VERDICTS as readonly string[]).includes(v);
+export type SavedVerdict = Exclude<Verdict, "open">;
+const VERDICTS: readonly SavedVerdict[] = ["ok", "rule-break", "discretionary"];
+export const isVerdict = (v: string): v is SavedVerdict => (VERDICTS as readonly string[]).includes(v);
 
 /** A stored snapshot, read back; null when it isn't schema 1 (never trusted blindly). */
 export function snapshotFrom(json: unknown): GradeSnapshot | null {

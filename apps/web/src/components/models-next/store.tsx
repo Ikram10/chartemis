@@ -105,6 +105,8 @@ export interface RuleFigure {
   readonly missedAvgR: number | null;
   /** Rule cost (feature-parity "Rule cost"): (missed average − kept average) × misses, in R. */
   readonly costR: number | null;
+  /** The rule's text as last graded, for one no longer in the model (Q-D). */
+  readonly lastText?: string;
 }
 export interface TradeFigure {
   readonly key: string;
