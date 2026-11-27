@@ -10,6 +10,7 @@ import {
   deriveSession,
   deriveWindow,
   isBreakeven,
+  runningPoints,
   TZ_UK,
   zonedWallTimeToUtc,
   type ExcursionIssue,
@@ -155,28 +156,19 @@ function tagsFor(day: string, model: FixtureModel, setup: string, window: string
   return tags;
 }
 
-/** Fills → running points: at each fill the price is known, so the whole position can be valued. */
-function runningFrom(entry: number, direction: "Long" | "Short", lots: number, pipValue: number, commission: number, open: string, exits: readonly { price: number; lots: number; time: string; label: string }[]): RunningPoint[] {
-  const sign = direction === "Long" ? 1 : -1;
-  const points: RunningPoint[] = [{ time: open, label: "Entry", usd: -commission, pips: 0 }];
-  let realisedUsd = 0;
-  let realisedPipLots = 0;
-  let remaining = lots;
-  for (const e of exits) {
-    const move = (sign * (e.price - entry)) / PIP;
-    realisedUsd += move * e.lots * pipValue;
-    realisedPipLots += move * e.lots;
-    remaining = cents(remaining - e.lots);
-    // The lots still open are valued at this fill's price.
-    const openUsd = move * remaining * pipValue;
-    points.push({
-      time: e.time,
-      label: e.label,
-      usd: cents(realisedUsd + openUsd - commission),
-      pips: (realisedPipLots + move * remaining) / lots,
-    });
-  }
-  return points;
+/** Fills → running points, through core `runningPoints` (the real trade page uses the same). */
+function runningFrom(entry: number, direction: "Long" | "Short", lots: number, pipValue: number, commission: number, open: string, exits: readonly { price: number; lots: number; time: string; label: string }[], net: number): RunningPoint[] {
+  return runningPoints({
+    direction: direction === "Long" ? "long" : "short",
+    entry,
+    entryTime: open,
+    lots,
+    pipSize: PIP,
+    pipValuePerLot: pipValue,
+    costs: commission,
+    exits,
+    net,
+  }).map(({ time, label, money, pips }) => ({ time, label, usd: money, pips }));
 }
 
 function fromFixture(t: FixtureTrade): TradePageData {
@@ -236,7 +228,7 @@ function fromFixture(t: FixtureTrade): TradePageData {
         label: e.kind,
       })),
     ] as Execution[],
-    running: runningFrom(t.entry, t.direction, t.lots, pipValue, t.commission, t.time, exits),
+    running: runningFrom(t.entry, t.direction, t.lots, pipValue, t.commission, t.time, exits, t.net),
     excursion: null,
     grades: gradesFor(t),
     passMark: passMarkOf(t.model),
@@ -297,7 +289,7 @@ function oct12(): TradePageData {
       { time: "07:17:05", side: "Buy", price: entry, lots, gross: null, label: "Entry" },
       { time: "07:30:44", side: "Sell", price: exit, lots, gross, label: "Exit" },
     ],
-    running: runningFrom(entry, "Long", lots, pipValue, commission, "07:17:05", [{ price: exit, lots, time: "07:30:44", label: "Exit" }]),
+    running: runningFrom(entry, "Long", lots, pipValue, commission, "07:17:05", [{ price: exit, lots, time: "07:30:44", label: "Exit" }], net),
     excursion: { mae: 1.1189, mfe: 1.1195, issues: excursion.ok ? [] : excursion.issues },
     grades: sectionGrades([]),
     passMark: passMarkOf("SLQ"),

@@ -47,3 +47,35 @@ export function checkExcursion({ direction, entry, exit, mae, mfe }: ExcursionIn
   if ((exit - mae) * sign < -SAME_PRICE) issues.push("mae-better-than-exit");
   return issues.length === 0 ? { ok: true } : { ok: false, flag: "data-quality", issues };
 }
+
+export interface ExcursionFillsInput {
+  readonly direction: Direction;
+  /** Every opening fill's price (one for a single entry). */
+  readonly entries: readonly number[];
+  /** Every closing fill's price: price traded at each of them. */
+  readonly exits: readonly number[];
+  readonly mae: number;
+  readonly mfe: number;
+}
+
+/**
+ * Q6 checked against every fill (Q129, recommended 27 Nov 2026, to confirm): price traded at each
+ * entry and each exit, so for a long MFE ≥ the highest fill and MAE ≤ the lowest fill (reverse for
+ * shorts). With one entry and one exit it is exactly `checkExcursion`.
+ */
+export function checkExcursionFills({ direction, entries, exits, mae, mfe }: ExcursionFillsInput): ExcursionCheck {
+  if (!entries.length || !exits.length) throw new RangeError("a trade needs at least one entry and one exit fill");
+  for (const [name, value] of Object.entries({ mae, mfe })) {
+    if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${name} must be a positive price`);
+  }
+  for (const p of [...entries, ...exits]) if (!Number.isFinite(p)) throw new RangeError("fill prices must be finite");
+  const best = direction === "long" ? Math.max : Math.min;
+  const worst = direction === "long" ? Math.min : Math.max;
+  const sign = direction === "long" ? 1 : -1;
+  const issues: ExcursionIssue[] = [];
+  if ((mfe - best(...exits)) * sign < -SAME_PRICE) issues.push("mfe-worse-than-exit");
+  if ((worst(...entries) - mae) * sign < -SAME_PRICE) issues.push("mae-better-than-entry");
+  if ((mfe - best(...entries)) * sign < -SAME_PRICE) issues.push("mfe-worse-than-entry");
+  if ((worst(...exits) - mae) * sign < -SAME_PRICE) issues.push("mae-better-than-exit");
+  return issues.length === 0 ? { ok: true } : { ok: false, flag: "data-quality", issues };
+}

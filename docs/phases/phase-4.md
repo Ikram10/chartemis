@@ -64,6 +64,17 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
 - 4B-ii: the real cTrader import, Undo and Import history;
 - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades. Split again (Ikram, 27 Nov): **4B-iii-a** the Dashboard, challenge and Today cards on real trades, core `accountLedger` (Q81, Q86) and Swap on Add trade (Q122), no migration; **4B-iii-b** the trade page with MAE/MFE (lab capture first, then `set_trade_excursion` in 0020; later Phase 4 migrations shift by one) and the Day and Week views.
 
+**4B-iii-b plan (approved by Ikram, 27 Nov): two stacked PRs.**
+- **4B-iii-b-1, the trade page and MAE/MFE (0020):**
+  - lab first, for Checkpoint A: `/lab/trade/19-nov/excursion` (the MAE/MFE entry) and `/excursion/flag` (a value that breaks Q6);
+  - core `trade/running.ts`: running P&L from the fills, first point minus commission and fees, last point the stored net;
+  - core Q6 on every fill (`checkExcursionFills`; Q129);
+  - the lab trade components take a plain trade view and links, so the app shares them;
+  - `set_trade_excursion(id, rev, mae, mfe)` (own trade, not archived, not missed, stale rev, positive or null);
+  - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon").
+- **4B-iii-b-2, Day and Week (no migration):** `/trades/day` and `/trades/week` on real trades in your zone. The aside shows net over all time and the newest trade's month. The week's Discipline score (4C) and the journal icon (4D) stay hidden until real.
+- **Questions at Checkpoint A:** Q128 (block Save on a typed MAE/MFE that breaks Q6, or save it with the flag) and Q129 (check against every fill, or the average exit).
+
 Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 
 **4B-iii-a built (27 Nov; details in the handoff "Done on 27 Nov (4B-iii-a so far)"):** core `accountLedger` (balance from the **base** balance, Q94/Q96; a payout counts before a reset on the same date; a payout or reset dated today moves the day start), the Dashboard KPI row, challenge and Today cards on real trades, Swap on Add trade (Q122), reads paged up to 5000 rows, and "couldn't be read" on a failed read. Due at its staging test: **Q124–Q127**.
