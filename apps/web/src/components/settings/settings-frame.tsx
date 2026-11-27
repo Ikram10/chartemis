@@ -56,7 +56,7 @@ const GROUPS: readonly (readonly Item[])[] = [
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },
     { id: "notebook", label: "Notebook", icon: NotebookPen },
     { id: "tags", label: "Content", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
-    { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history" },
+    { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history", appHref: "/settings/import-history" as Route },
   ],
   [{ id: "connections", label: "Connections", icon: Plug }],
 ];

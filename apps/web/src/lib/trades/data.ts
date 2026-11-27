@@ -1,0 +1,60 @@
+import "server-only";
+import { tagsForTrade } from "@chartemis/core";
+import { cache } from "react";
+import type { EntryContext } from "@/components/entry/entry-context";
+import { loadSelection } from "@/lib/accounts/data";
+import { loadForUser, requireUser } from "@/lib/auth/user";
+import { loadLibrary } from "@/lib/models/data";
+import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
+import { createClient } from "@/lib/supabase/server";
+import { tradeFromRow, type TradeListRow } from "./mapping";
+
+/** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
+export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
+  // The sign-in check first, so no read (or the library's first-visit seed) can beat its redirect.
+  await requireUser(pathname);
+  const [saved, library, { accounts, selection }] = await Promise.all([loadTradingSettings(pathname), loadLibrary(pathname), loadSelection()]);
+  const active = accounts.filter((a) => a.status === "active");
+  const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
+  const settings = settingsOrEmpty(saved);
+  return {
+    accounts: active.map((a) => ({ id: a.id, label: a.name, currency: a.currency })),
+    instruments: saved.instruments.filter((i) => !i.archived).map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue })),
+    models: models.map((m) => ({ id: m.id, label: m.name })),
+    setups: Object.fromEntries(models.map((m) => [m.id, tagsForTrade(library.library, m.id).find((c) => c.kind === "setups")?.tags.map((t) => t.value) ?? []])),
+    settings: { timeZone: settings.timeZone, anchorZone: settings.anchorZone, sessions: settings.sessions, executionWindows: settings.executionWindows },
+    defaultCurrency: active[0]?.currency ?? "USD",
+    zoneLabel: settings.timeZone,
+    backHref: "/trades",
+    importHref: "/import",
+    allowDiscretionary: true,
+    // Pre-chosen only when the account selector shows exactly one account; otherwise the user picks.
+    selectedAccountId: selection.accounts.length === 1 && selection.accounts[0]!.status === "active" ? selection.accounts[0]!.id : null,
+    // Typed times are read in the user's time zone: without saved settings there is none, never a UTC guess.
+    hasSettings: saved.settings !== null,
+  };
+});
+
+/** At most this many trades on one page until the table pages (4B-iii). */
+export const TRADES_PAGE = 500;
+
+async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]> {
+  if (!accountIds.length) return [];
+  const supabase = await createClient();
+  const trades = await supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE);
+  if (trades.error || !trades.data) throw new Error("Could not read your trades");
+  // Only the models these trades use (archived ones included: a trade keeps its model).
+  const ids = [...new Set(trades.data.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
+  const models = ids.length ? await supabase.from("models").select("id, name").in("id", ids) : { data: [], error: null };
+  if (models.error || !models.data) throw new Error("Could not read your trades");
+  const names = new Map(models.data.map((m) => [m.id, m.name]));
+  return trades.data.map((row) => tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null));
+}
+
+/** The selected accounts' trades, newest first. Reads only. */
+export const loadTrades = cache(async (pathname: string) => {
+  await requireUser(pathname);
+  const { selection, accounts } = await loadSelection();
+  const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
+  return { trades: data, accounts, selection, timeZone: settingsOrEmpty(await loadTradingSettings(pathname)).timeZone };
+});

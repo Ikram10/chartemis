@@ -1,4 +1,5 @@
-import { deriveEntry, TAG_LIBRARY_TEMPLATE, type EntryDerived, type EntryFill } from "@chartemis/core";
+import { TAG_LIBRARY_TEMPLATE, type EntryFill } from "@chartemis/core";
+import { deriveTradeForm, EMPTY_FORM as SHARED_EMPTY, type Derived, type EntryContext, type TradeForm as SharedTradeForm } from "@/components/entry/entry-context";
 import type { FixtureModel, FixturePair } from "./fixtures";
 import { TEMPLATE_KEY_OF } from "./fixture-review";
 import { LAB_PIP_SIZE, LAB_SETTINGS, labInstrument } from "./trading-settings";
@@ -16,34 +17,10 @@ export const MODELS: readonly FixtureModel[] = ["SLQ", "Traditional SMC", "SMC 2
 /** A fill as typed: UK time (the lab's zone), $ costs. */
 export type Fill = EntryFill;
 
-export interface TradeForm {
-  readonly pair: FixturePair | null;
-  readonly fills: readonly Fill[];
-  readonly stop: number | null;
-  readonly target: number | null;
-  readonly model: FixtureModel | null;
-  readonly setup: string | null;
-  /** Saved with the No stop flag (and no R) instead of a stop. */
-  readonly noStop: boolean;
-  /** A trade not taken: planned entry, stop and target, no fills; excluded from reports by default. */
-  readonly missed: boolean;
-  readonly planned: { readonly time: string; readonly side: "Buy" | "Sell"; readonly entry: number | null };
-}
+/** The lab form: `pair` is the pair's label and `model` the model's name. */
+export type TradeForm = SharedTradeForm;
 
-export const EMPTY_FORM: TradeForm = {
-  pair: null,
-  fills: [
-    { time: "", side: "Buy", price: null, lots: null, commission: 0, fee: 0 },
-    { time: "", side: "Sell", price: null, lots: null, commission: 0, fee: 0 },
-  ],
-  stop: null,
-  target: null,
-  model: null,
-  setup: null,
-  noStop: false,
-  missed: false,
-  planned: { time: "", side: "Buy", entry: null },
-};
+export const EMPTY_FORM: TradeForm = SHARED_EMPTY;
 
 /** The 19 Nov fixture trade, as it would be typed in (fixtures.md: entry 1.08425, SL 1.08525, TP 1.08225, 10 lots, $50). */
 export const FORM_19_NOV: TradeForm = {
@@ -74,31 +51,21 @@ export const FORM_MISSED: TradeForm = {
   planned: { time: "2026-11-19T08:20", side: "Sell", entry: 1.08425 },
 };
 
-/** Core's derived values for the form, plus the setups offered for its model. */
-export interface Derived extends EntryDerived {
-  /** Setups offered for the model (the model's own setup tags; playbook §8). */
-  readonly setups: readonly string[];
-}
+export type { Derived } from "@/components/entry/entry-context";
 
-/** The lab's account is the FTMO account, in USD (16 Nov 2026). */
-const LAB_ACCOUNT_CURRENCY = "USD";
-
-export function deriveForm(form: TradeForm): Derived {
-  const derived = deriveEntry(
-    {
-      instrument: form.pair ? labInstrument(form.pair) : null,
-      fills: form.fills,
-      stop: form.stop,
-      target: form.target,
-      hasModel: form.model !== null,
-      noStop: form.noStop,
-      missed: form.missed,
-      planned: form.planned,
-    },
-    { accountCurrency: LAB_ACCOUNT_CURRENCY, settings: LAB_SETTINGS },
-  );
-  const key = form.model ? TEMPLATE_KEY_OF[form.model] : null;
+/** The lab's account is the FTMO account, in USD (16 Nov 2026), times in UK time. */
+export const LAB_ENTRY_CONTEXT: EntryContext = {
+  accounts: [],
+  instruments: PAIRS.map((pair) => ({ ...labInstrument(pair), id: pair, label: pair })),
+  models: MODELS.map((m) => ({ id: m, label: m })),
   // The library's Setups scoped to the model; SLQ's picks (pro / counter trend, pd swept) are their own categories, picked on review.
-  const setups = key ? TAG_LIBRARY_TEMPLATE.find((c) => c.id === "setups")!.tags.filter((t) => t.models.includes(key)).map((t) => t.value) : [];
-  return { ...derived, setups };
-}
+  setups: Object.fromEntries(MODELS.map((m) => [m, TAG_LIBRARY_TEMPLATE.find((c) => c.id === "setups")!.tags.filter((t) => t.models.includes(TEMPLATE_KEY_OF[m])).map((t) => t.value)])),
+  settings: LAB_SETTINGS,
+  defaultCurrency: "USD",
+  zoneLabel: "UK time (Europe/London)",
+  backHref: "/lab/trades/table",
+  importHref: "/lab/import",
+  allowDiscretionary: false,
+};
+
+export const deriveForm = (form: TradeForm): Derived => deriveTradeForm(form, LAB_ENTRY_CONTEXT);

@@ -3,7 +3,7 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
-import type { TradeForm } from "@/lab/trade-entry";
+import { LAB_ENTRY_CONTEXT, type TradeForm } from "@/lab/trade-entry";
 import { AddTrade } from "./add-trade";
 import { ImportDone, ImportPreview, ImportUpload } from "./import-flow";
 
@@ -28,7 +28,7 @@ export function EntryPage({ view, form }: { view: "add" | "upload" | "preview" |
           </div>
         </div>
         {view === "add" ? (
-          <AddTrade initial={form!} />
+          <AddTrade initial={form!} context={LAB_ENTRY_CONTEXT} note="Times in UK time (Europe/London). Forex only." />
         ) : view === "upload" ? (
           <ImportUpload />
         ) : view === "done" || view === "first-done" ? (

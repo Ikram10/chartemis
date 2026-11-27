@@ -2,6 +2,7 @@
 
 import type { StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, Plus, Trash2, Upload } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
@@ -16,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
-import { deriveForm, MODELS, PAIRS, type Fill, type TradeForm } from "@/lab/trade-entry";
+import { deriveTradeForm, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
 
 /** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
 const STOP_WORDS: Record<StopRejection, string> = {
@@ -49,6 +50,7 @@ function Pick<T extends string>({
   disabled,
   required,
   label,
+  labels,
 }: {
   id?: string;
   value: T | null;
@@ -58,16 +60,19 @@ function Pick<T extends string>({
   disabled?: boolean;
   required?: boolean;
   label?: string;
+  /** Shown text per value, when it isn't the value itself (an id). */
+  labels?: Readonly<Record<string, string>>;
 }) {
+  const text = (i: T) => labels?.[i] ?? i;
   return (
-    <Select items={items.map((i) => ({ value: i, label: i }))} value={value} onValueChange={(v) => v && onChange(v as T)} disabled={disabled}>
+    <Select items={items.map((i) => ({ value: i, label: text(i) }))} value={value} onValueChange={(v) => v && onChange(v as T)} disabled={disabled}>
       <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} className="h-9 w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {items.map((i) => (
           <SelectItem key={i} value={i}>
-            {i}
+            {text(i)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -85,17 +90,37 @@ type Row = Fill & { readonly key: number };
  * target, model, setup, "Missed trade" and a live preview from core (Ikram, 19 Nov 2026).
  * Required: pair, an entry and an exit fill, a stop (or "No stop") and the model.
  */
-export function AddTrade({ initial }: { initial: TradeForm }) {
+/** What a save returns: the saved trade's page, or why it wasn't saved. */
+export type SaveTradeResult = { readonly ok: true; readonly href: string } | { readonly ok: false; readonly message: string };
+
+const ids = (options: readonly Option[]) => options.map((o) => o.id);
+const labelsOf = (options: readonly Option[]) => Object.fromEntries(options.map((o) => [o.id, o.label]));
+
+export function AddTrade({
+  initial,
+  context,
+  note,
+  onSave,
+}: {
+  initial: TradeForm;
+  context: EntryContext;
+  /** The line under "Trade details" (times, markets). */
+  note: string;
+  /** Saves the form (the app); without it the lab says nothing is saved. */
+  onSave?: (form: TradeForm) => Promise<SaveTradeResult>;
+}) {
   const id = useId();
   const mode = useViewMode((s) => s.mode);
   const nextKey = useRef(initial.fills.length);
   const [rows, setRows] = useState<Row[]>(initial.fills.map((f, i) => ({ ...f, key: i })));
   const [form, setForm] = useState<Omit<TradeForm, "fills">>(initial);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<number | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const full: TradeForm = { ...form, fills: rows };
-  const d = deriveForm(full);
+  const d = deriveTradeForm(full, context);
 
   useEffect(() => {
     if (focusKey !== null) document.getElementById(`${id}-fill-${focusKey}-time`)?.focus();
@@ -103,10 +128,12 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
 
   const set = (patch: Partial<TradeForm>) => {
     setSaved(false);
+    setError(null);
     setForm((f) => ({ ...f, ...patch }));
   };
   const setFill = (key: number, patch: Partial<Fill>) => {
     setSaved(false);
+    setError(null);
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   };
   const addFill = () => {
@@ -122,10 +149,25 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
   const signed = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
   const stopInvalid = !form.noStop && d.stopCheck !== null && !d.stopCheck.ok && d.stopCheck.reason !== "no-stop";
   const hidden = mode === "privacy" ? "password" : "text";
+  const save = async () => {
+    if (!onSave) return setSaved(true);
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await onSave(full);
+      if (result.ok) return window.location.assign(result.href);
+      setError(result.message);
+    } catch {
+      // A network failure or a server error: the same trade id makes a retry safe.
+      setError("That didn't save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/lab/trades/table" className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href={context.backHref as Route} className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> Back
       </Link>
 
@@ -136,24 +178,42 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
               <h2 id={`${id}-details`} className="type-card-title">
                 Trade details
               </h2>
-              <p className="type-label text-muted-foreground">Times in UK time (Europe/London). Forex only.</p>
+              <p className="type-label text-muted-foreground">{note}</p>
             </div>
-            <Link href="/lab/import" className={buttonVariants({ variant: "secondary" })}>
+            <Link href={context.importHref as Route} className={buttonVariants({ variant: "secondary" })}>
               <Upload aria-hidden strokeWidth={1.5} /> Upload CSV
             </Link>
           </div>
 
+          {context.accounts.length ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field id={`${id}-account`} label="Account" required>
+                <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => set({ accountId })} placeholder="Choose account" required />
+              </Field>
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id={`${id}-pair`} label="Pair" required>
-              <Pick id={`${id}-pair`} value={form.pair} items={PAIRS} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
+              <Pick id={`${id}-pair`} value={form.pair} items={ids(context.instruments)} labels={labelsOf(context.instruments)} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
-            <Field id={`${id}-model`} label="Model" required>
-              <Pick id={`${id}-model`} value={form.model} items={MODELS} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" required />
+            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
+              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" required={!(context.allowDiscretionary && form.discretionary)} />
             </Field>
             <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
               <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
             </Field>
           </div>
+
+          {context.allowDiscretionary ? (
+            <label className="flex items-center gap-3 self-start">
+              <Switch checked={form.discretionary ?? false} onCheckedChange={(discretionary) => set({ discretionary })} aria-describedby={`${id}-discretionary`} />
+              <span className="text-sm">Discretionary</span>
+              <span id={`${id}-discretionary`} className="type-label text-muted-foreground">
+                Partly outside your model&rsquo;s rules; graded against it, never a rule break.
+              </span>
+            </label>
+          ) : null}
 
           <label className="flex items-center gap-3 self-start">
             <Switch checked={form.missed} onCheckedChange={(missed) => set({ missed })} aria-describedby={`${id}-missed`} />
@@ -165,7 +225,7 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
 
           {form.missed ? (
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field id={`${id}-ptime`} label="Planned time (UK)" required>
+              <Field id={`${id}-ptime`} label={context.allowDiscretionary ? "Planned time" : "Planned time (UK)"} required>
                 <Input id={`${id}-ptime`} type="datetime-local" aria-required className="h-9" value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
               </Field>
               <Field id={`${id}-pside`} label="Side" required>
@@ -182,7 +242,7 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
                   <caption className="sr-only">Executions: at least one entry and one exit fill are required</caption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="type-micro text-muted-foreground">Date &amp; time (UK)</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">{context.allowDiscretionary ? "Date & time" : "Date & time (UK)"}</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Side</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Price</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Lots</TableHead>
@@ -276,11 +336,16 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
                 Lab only: nothing is saved.
               </p>
             ) : null}
-            <Link href="/lab/trades/table" className={buttonVariants({ variant: "secondary" })}>
+            {error ? (
+              <p role="alert" className="type-label inline-flex items-center gap-1 text-ochre">
+                <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {error}
+              </p>
+            ) : null}
+            <Link href={context.backHref as Route} className={buttonVariants({ variant: "secondary" })}>
               Cancel
             </Link>
-            <Button disabled={d.missing.length > 0} onClick={() => setSaved(true)} aria-describedby={d.missing.length ? `${id}-missing` : undefined}>
-              Save trade
+            <Button disabled={d.missing.length > 0 || saving} onClick={save} aria-describedby={d.missing.length ? `${id}-missing` : undefined}>
+              {saving ? "Saving…" : "Save trade"}
             </Button>
           </div>
           {d.missing.length ? (
@@ -297,6 +362,11 @@ export function AddTrade({ initial }: { initial: TradeForm }) {
           {form.missed ? (
             <p className="type-label text-muted-foreground">
               A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : `${formatRatio(d.plannedR)}R`}.
+            </p>
+          ) : d.pipValueNeeded ? (
+            <p className="type-label inline-flex items-start gap-1 text-ochre">
+              <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
+              This pair&rsquo;s pip value is in {d.pipValueNeeded.instrumentCurrency}, and the account is in {d.pipValueNeeded.currency}. Add a pip value in {d.pipValueNeeded.currency} to work out the result.
             </p>
           ) : d.r === null ? (
             <p className="type-label text-muted-foreground">

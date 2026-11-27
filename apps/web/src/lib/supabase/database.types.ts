@@ -255,6 +255,62 @@ export type Database = {
         }
         Relationships: []
       }
+      imports: {
+        Row: {
+          account_id: string
+          blocked: number
+          closes_added: number
+          created_at: string
+          file_name: string
+          id: string
+          restore: Json
+          seq: number
+          skipped: number
+          source: string
+          trades_added: number
+          undone_at: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          blocked?: number
+          closes_added?: number
+          created_at?: string
+          file_name: string
+          id?: string
+          restore?: Json
+          seq?: never
+          skipped?: number
+          source: string
+          trades_added?: number
+          undone_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          blocked?: number
+          closes_added?: number
+          created_at?: string
+          file_name?: string
+          id?: string
+          restore?: Json
+          seq?: never
+          skipped?: number
+          source?: string
+          trades_added?: number
+          undone_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "imports_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       instruments: {
         Row: {
           archived_at: string | null
@@ -264,6 +320,7 @@ export type Database = {
           label: string
           pip_size: number
           pip_value_amount: number
+          pip_value_currency: string
           pip_value_kind: string
           rev: number
           sort: number
@@ -278,6 +335,7 @@ export type Database = {
           label: string
           pip_size: number
           pip_value_amount: number
+          pip_value_currency?: string
           pip_value_kind: string
           rev?: number
           sort?: number
@@ -292,6 +350,7 @@ export type Database = {
           label?: string
           pip_size?: number
           pip_value_amount?: number
+          pip_value_currency?: string
           pip_value_kind?: string
           rev?: number
           sort?: number
@@ -654,6 +713,234 @@ export type Database = {
           },
         ]
       }
+      trade_legs: {
+        Row: {
+          account_id: string
+          at: string
+          commission: number
+          dedupe_key: string | null
+          id: string
+          import_id: string | null
+          lots: number
+          price: number
+          side: string
+          sort: number
+          swap: number
+          trade_id: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          at: string
+          commission?: number
+          dedupe_key?: string | null
+          id?: string
+          import_id?: string | null
+          lots: number
+          price: number
+          side: string
+          sort?: number
+          swap?: number
+          trade_id: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          at?: string
+          commission?: number
+          dedupe_key?: string | null
+          id?: string
+          import_id?: string | null
+          lots?: number
+          price?: number
+          side?: string
+          sort?: number
+          swap?: number
+          trade_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_legs_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_legs_import_id_user_id_fkey"
+            columns: ["import_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "imports"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trade_legs_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      trades: {
+        Row: {
+          account_id: string
+          archived_at: string | null
+          closed_at: string | null
+          commission: number
+          created_at: string
+          direction: string
+          discretionary: boolean
+          entry: number
+          exit: number | null
+          gross: number | null
+          hand_edited: boolean
+          id: string
+          import_id: string | null
+          instrument_id: string
+          lots: number | null
+          mae: number | null
+          mfe: number | null
+          model_id: string | null
+          net: number | null
+          no_stop: boolean
+          opened_at: string
+          pips: number | null
+          planned_r: number | null
+          position_id: string | null
+          r: number | null
+          r_status: string
+          result: string | null
+          rev: number
+          risk: number | null
+          save_hash: string | null
+          session: string | null
+          source: string
+          stop: number | null
+          swap: number
+          symbol: string
+          target: number | null
+          trade_type: string
+          updated_at: string
+          user_id: string
+          window: string | null
+        }
+        Insert: {
+          account_id: string
+          archived_at?: string | null
+          closed_at?: string | null
+          commission?: number
+          created_at?: string
+          direction: string
+          discretionary?: boolean
+          entry: number
+          exit?: number | null
+          gross?: number | null
+          hand_edited?: boolean
+          id?: string
+          import_id?: string | null
+          instrument_id: string
+          lots?: number | null
+          mae?: number | null
+          mfe?: number | null
+          model_id?: string | null
+          net?: number | null
+          no_stop?: boolean
+          opened_at: string
+          pips?: number | null
+          planned_r?: number | null
+          position_id?: string | null
+          r?: number | null
+          r_status: string
+          result?: string | null
+          rev?: number
+          risk?: number | null
+          save_hash?: string | null
+          session?: string | null
+          source?: string
+          stop?: number | null
+          swap?: number
+          symbol: string
+          target?: number | null
+          trade_type?: string
+          updated_at?: string
+          user_id?: string
+          window?: string | null
+        }
+        Update: {
+          account_id?: string
+          archived_at?: string | null
+          closed_at?: string | null
+          commission?: number
+          created_at?: string
+          direction?: string
+          discretionary?: boolean
+          entry?: number
+          exit?: number | null
+          gross?: number | null
+          hand_edited?: boolean
+          id?: string
+          import_id?: string | null
+          instrument_id?: string
+          lots?: number | null
+          mae?: number | null
+          mfe?: number | null
+          model_id?: string | null
+          net?: number | null
+          no_stop?: boolean
+          opened_at?: string
+          pips?: number | null
+          planned_r?: number | null
+          position_id?: string | null
+          r?: number | null
+          r_status?: string
+          result?: string | null
+          rev?: number
+          risk?: number | null
+          save_hash?: string | null
+          session?: string | null
+          source?: string
+          stop?: number | null
+          swap?: number
+          symbol?: string
+          target?: number | null
+          trade_type?: string
+          updated_at?: string
+          user_id?: string
+          window?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trades_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_import_id_user_id_fkey"
+            columns: ["import_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "imports"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_instrument_id_user_id_fkey"
+            columns: ["instrument_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "instruments"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "trades_model_id_user_id_fkey"
+            columns: ["model_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "models"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       trading_settings: {
         Row: {
           anchor_zone: string | null
@@ -754,6 +1041,7 @@ export type Database = {
       }
       ensure_user_defaults: { Args: never; Returns: undefined }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      import_trades: { Args: { p_import: Json }; Returns: string }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
       instrument_shape_ok: {
         Args: { p: Json; p_need_id: boolean }
@@ -832,12 +1120,17 @@ export type Database = {
         Args: { p_rev: number; p_rows: Json }
         Returns: number
       }
+      save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
         Returns: number
       }
       seed_account_types: { Args: never; Returns: undefined }
       set_model_archived: {
+        Args: { p_archived: boolean; p_id: string; p_rev: number }
+        Returns: number
+      }
+      set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
@@ -869,6 +1162,34 @@ export type Database = {
         Returns: number
       }
       settings_zone_ok: { Args: { z: string }; Returns: boolean }
+      trade_leg_shape_ok: { Args: { p: Json }; Returns: boolean }
+      trade_num_ok: { Args: { p: Json }; Returns: boolean }
+      trade_owner_problem: {
+        Args: {
+          me: string
+          p: Json
+          p_existing_instrument: string
+          p_existing_model: string
+        }
+        Returns: string
+      }
+      trade_pos: { Args: { p: Json }; Returns: boolean }
+      trade_problem: { Args: { p: Json }; Returns: string }
+      trade_shape_ok: { Args: { p: Json }; Returns: boolean }
+      trade_ts: { Args: { p: Json }; Returns: string }
+      trade_write: {
+        Args: {
+          me: string
+          p: Json
+          p_hash: string
+          p_import: string
+          p_leg_imports: Json
+          p_position: string
+          p_source: string
+        }
+        Returns: undefined
+      }
+      undo_import: { Args: { p_import_id: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

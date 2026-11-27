@@ -1,0 +1,47 @@
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { UnitControl } from "@/components/accounts/header-controls";
+import { AppImport } from "@/components/entry/app-import";
+import { AppShell } from "@/components/shell/app-shell";
+import { PageHeader } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { loadEntryContext } from "@/lib/trades/data";
+
+/** Import (Phase 4B-ii): a cTrader history export into one of the user's accounts. */
+export const metadata: Metadata = { title: "Import trades" };
+
+export default function ImportPage() {
+  return (
+    <AppShell active={null} variant="app">
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Import trades" soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
+        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+          <Body />
+        </Suspense>
+      </div>
+    </AppShell>
+  );
+}
+
+async function Body() {
+  const { accounts, instruments, hasSettings, settings, selectedAccountId } = await loadEntryContext("/import");
+  const missing = !accounts.length
+    ? { text: "Add an account first: every trade belongs to one.", href: "/settings/accounts/add", action: "Add an account" }
+    : !instruments.length
+      ? { text: "Add the pairs you trade first, so the file's symbols can be matched.", href: "/settings/instruments", action: "Add instruments" }
+      : !hasSettings
+        ? { text: "Set your time zone and sessions first, so the file's times are shown in your time.", href: "/settings/sessions", action: "Set up sessions" }
+        : null;
+  if (missing) {
+    return (
+      <div className="card-surface flex flex-col items-start gap-3 p-6">
+        <p className="type-body text-muted-foreground">{missing.text}</p>
+        <Link href={missing.href as Route} className={buttonVariants()}>
+          {missing.action}
+        </Link>
+      </div>
+    );
+  }
+  return <AppImport accounts={accounts.map((a) => ({ id: a.id, label: a.label }))} accountId={selectedAccountId} zone={settings.timeZone} />;
+}

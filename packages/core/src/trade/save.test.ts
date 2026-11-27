@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { templateInstrument, TRADING_TEMPLATE_LONDON_NY } from "../templates/trading";
+import { deriveEntry, type EntryForm } from "./entry";
+import { tradePayload, tradeProblems } from "./save";
+
+const ctx = { accountCurrency: "USD", settings: TRADING_TEMPLATE_LONDON_NY };
+const ID = "00000000-0000-4000-8000-000000000001";
+const FORM: EntryForm = {
+  instrument: templateInstrument("EURUSD"),
+  fills: [
+    { time: "2026-11-19T08:42", side: "Sell", price: 1.08425, lots: 10, commission: 25, fee: 0 },
+    { time: "2026-11-19T09:57", side: "Buy", price: 1.08225, lots: 10, commission: 20, fee: 5 },
+  ],
+  stop: 1.08525,
+  target: 1.08225,
+  hasModel: true,
+  noStop: false,
+  missed: false,
+  planned: { time: "", side: "Buy", entry: null },
+};
+const payloadOf = (form: EntryForm, extra: { modelId?: string | null; discretionary?: boolean } = {}) =>
+  tradePayload({
+    id: ID,
+    accountId: ID,
+    instrumentId: ID,
+    modelId: extra.modelId === undefined ? ID : extra.modelId,
+    discretionary: extra.discretionary ?? false,
+    tradeType: "live",
+    form,
+    derived: deriveEntry(form, { ...ctx, requireModel: extra.modelId !== null }),
+    timeZone: TRADING_TEMPLATE_LONDON_NY.timeZone,
+  });
+
+describe("tradePayload (Add trade → save_trade)", () => {
+  it("the 19 Nov trade: UK times as instants, fees with commission, +1.95R, and nothing to refuse", () => {
+    const p = payloadOf(FORM);
+    expect(p).toMatchObject({ direction: "short", tradeType: "live", rStatus: "ok", risk: expect.closeTo(1000, 6), r: expect.closeTo(1.95, 9), gross: expect.closeTo(2000, 6), net: expect.closeTo(1950, 6), session: "london", window: "8 - 9am", entry: null, openedAt: null });
+    expect(p.legs).toEqual([
+      { side: "sell", at: "2026-11-19T08:42:00.000Z", price: 1.08425, lots: 10, commission: 25, swap: 0 },
+      { side: "buy", at: "2026-11-19T09:57:00.000Z", price: 1.08225, lots: 10, commission: 25, swap: 0 },
+    ]);
+    expect(tradeProblems(p)).toEqual([]);
+  });
+
+  it("No stop: no R, no risk, and still nothing to refuse", () => {
+    const p = payloadOf({ ...FORM, noStop: true, stop: 1.08525 });
+    expect(p).toMatchObject({ stop: null, noStop: true, risk: null, r: null, rStatus: "no-stop" });
+    expect(tradeProblems(p)).toEqual([]);
+  });
+
+  it("a missed trade: planned entry and time, no fills, no money", () => {
+    const p = payloadOf({ ...FORM, missed: true, planned: { time: "2026-11-19T08:20", side: "Sell", entry: 1.08425 } });
+    expect(p).toMatchObject({ tradeType: "missed", entry: 1.08425, openedAt: "2026-11-19T08:20:00.000Z", legs: [], gross: null, net: null, r: null, rStatus: "missed", pips: null });
+    expect(tradeProblems(p)).toEqual([]);
+  });
+
+  it("a discretionary trade may have no model (Q101); a rule-following one may not", () => {
+    expect(tradeProblems(payloadOf(FORM, { modelId: null, discretionary: true }))).toEqual([]);
+    expect(tradeProblems({ ...payloadOf(FORM), modelId: null })).toEqual(["Pick a model, or mark the trade discretionary."]);
+  });
+
+  it("refuses a form that still has something missing", () => {
+    expect(() => payloadOf({ ...FORM, stop: null })).toThrow(/isn't ready to save/);
+  });
+});

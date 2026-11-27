@@ -123,6 +123,16 @@ describe("deriveEntry (Phase 4A, from the lab's Add trade)", () => {
     expect(d.missing).toContain("A date and time as YYYY-MM-DD HH:MM");
   });
 
+  it("a commission or fee typed negative (as cTrader writes it) is a problem, never read as 0", () => {
+    const fills = [{ ...NOV_19.fills[0]!, commission: -25 }, { ...NOV_19.fills[1]!, fee: -1 }];
+    expect(deriveEntry({ ...NOV_19, fills }, ctx).missing).toEqual(["Commission and fees as positive amounts"]);
+  });
+
+  it("a missed trade needs no pip value in the account's currency: it is never priced (Q115)", () => {
+    const missed = { ...NOV_19, missed: true, planned: { time: "2026-11-19T08:20", side: "Sell" as const, entry: 1.08425 } };
+    expect(deriveEntry(missed, { ...ctx, accountCurrency: "GBP" }).missing).toEqual([]);
+  });
+
   it("half-typed input never throws", () => {
     const fills = [{ ...NOV_19.fills[0]!, price: Number.NaN }, { ...NOV_19.fills[1]!, lots: -1, time: "2026-11-1" }];
     expect(() => deriveEntry({ ...NOV_19, fills, stop: 0, target: Number.NaN }, ctx)).not.toThrow();

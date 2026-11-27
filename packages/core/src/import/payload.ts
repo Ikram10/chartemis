@@ -1,0 +1,96 @@
+/**
+ * A parsed cTrader position as `import_trades` saves it (Phase 4B-ii). The figures come from the
+ * file (each close's profit, commission and swap) and R from the stop through `computeR`, as for a
+ * typed trade:
+ * - risk uses the pip value at entry; profit is the file's (cTrader already converts each close);
+ * - a pip value in another currency than the account's gives no R (Q115), and the file's P&L is kept;
+ * - the stop is the file's when given, the one typed on the preview when the file's was moved, or
+ *   none (No stop, no R);
+ * - commission and swap ride on the closes (the file signs a charge negative; here a charge is
+ *   positive); the entry fill carries none.
+ */
+
+import type { Instrument, TradingSettings } from "../settings/types";
+import { deriveSession, deriveWindow } from "../trade/derive";
+import { pipValueCurrency, pipValueFor } from "../trade/pip";
+import { computeR } from "../trade/r";
+import type { LegPayload, TradePayload } from "../trade/save";
+import type { ImportTrade } from "./ctrader";
+
+export interface ImportPayloadInput {
+  readonly id: string;
+  readonly accountId: string;
+  readonly accountCurrency: string;
+  readonly instrument: Pick<Instrument, "id" | "symbol" | "pipSize" | "pipValue">;
+  readonly settings: Pick<TradingSettings, "timeZone" | "anchorZone" | "sessions" | "executionWindows">;
+  readonly trade: ImportTrade;
+  /** The stop to save: the file's, the typed initial stop, or null for none (No stop). */
+  readonly stop: number | null;
+  /** The target to save (the file's take profit, or a hand-set one kept on a merge). */
+  readonly target: number | null;
+}
+
+export type ImportTradePayload = TradePayload & { readonly positionId: string };
+
+const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+
+export function importPayload(input: ImportPayloadInput): ImportTradePayload {
+  const { trade, instrument } = input;
+  const sign = trade.direction === "long" ? 1 : -1;
+  const closeSide = trade.direction === "long" ? "sell" : "buy";
+  const legs: LegPayload[] = [
+    { side: trade.direction === "long" ? "buy" : "sell", at: trade.openAt.toISOString(), price: trade.entry, lots: round(trade.lots, 8), commission: 0, swap: 0 },
+    ...trade.closes.map((c) => ({
+      side: closeSide,
+      at: c.closeAt.toISOString(),
+      price: c.closePrice,
+      lots: c.volume,
+      // The file signs a charge negative; a commission is never a credit.
+      commission: round(Math.max(0, -c.commission), 2),
+      swap: round(-c.swap, 2),
+      dedupeKey: c.key,
+    }) as const),
+  ];
+  const commission = legs.reduce((a, l) => a + l.commission, 0);
+  const swap = legs.reduce((a, l) => a + l.swap, 0);
+  const gross = round(trade.gross, 2);
+  const net = round(gross - commission - swap, 2);
+  const sameCurrency = pipValueCurrency(instrument) === input.accountCurrency.trim().toUpperCase();
+  const quoteDivided = instrument.pipValue.kind === "quoteDivided";
+  const pipValue = sameCurrency ? pipValueFor(instrument, input.accountCurrency, quoteDivided ? trade.entry : undefined) : null;
+  const r =
+    input.stop !== null && pipValue !== null
+      ? computeR({ direction: trade.direction, entry: trade.entry, stop: input.stop, lots: trade.lots, pipSize: instrument.pipSize, pipValuePerLot: pipValue, grossPnl: gross, commission, swap })
+      : null;
+  const ok = r?.kind === "ok" ? r : null;
+  const noStop = input.stop === null;
+  const target = input.target !== null && (input.target - trade.entry) * sign > 0 ? input.target : null;
+  const plannedR = target !== null && input.stop !== null && (trade.entry - input.stop) * sign > 0 ? Math.abs(target - trade.entry) / Math.abs(trade.entry - input.stop) : null;
+  const pips = trade.closes.reduce((a, c) => a + ((sign * (c.closePrice - trade.entry)) / instrument.pipSize) * c.volume, 0) / trade.lots;
+  return {
+    id: input.id,
+    accountId: input.accountId,
+    instrumentId: instrument.id,
+    // A file names no model: it waits for grading (4C; migration 0019).
+    modelId: null,
+    discretionary: false,
+    direction: trade.direction,
+    tradeType: "live",
+    noStop,
+    stop: input.stop,
+    target,
+    entry: null,
+    openedAt: null,
+    gross,
+    net,
+    risk: ok ? ok.risk : null,
+    r: ok ? net / ok.risk : null,
+    rStatus: noStop ? "no-stop" : ok ? "ok" : !sameCurrency ? "no-pip-value" : "invalid-stop",
+    plannedR,
+    pips,
+    session: deriveSession(trade.openAt, input.settings),
+    window: deriveWindow(trade.openAt, input.settings),
+    legs,
+    positionId: trade.positionId,
+  };
+}

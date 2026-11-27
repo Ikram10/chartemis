@@ -45,7 +45,7 @@ const MAIN: readonly NavItem[] = [
  * Real screens built so far. The app's sidebar lists only these (3R-iv, ux-review U1: unbuilt items
  * are hidden until they work); the lab still shows every screen.
  */
-const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", strategies: "/models", accounts: "/settings/accounts" };
+const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", trades: "/trades" as Route, strategies: "/models", accounts: "/settings/accounts" };
 
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
 
@@ -86,6 +86,7 @@ function NavLink({ item, active, collapsed, variant }: { item: NavItem; active: 
 export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId | null; collapsed: boolean; variant?: ShellVariant }) {
   const shown = (items: readonly NavItem[]) => (variant === "app" ? items.filter((i) => APP_HREFS[i.id]) : items);
   const secondary = shown(SECONDARY);
+  const addHref = (variant === "app" ? "/add-trade" : "/lab/add-trade") as Route;
   return (
     <nav
       aria-label="Main"
@@ -94,16 +95,16 @@ export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId 
         collapsed ? "w-[60px] items-center px-2" : "w-60",
       )}
     >
-      {/* The app adds trades from Phase 4: until then there is no Add trade button at all. */}
-      {variant === "app" ? null : collapsed ? (
+      {/* Add trade: the lab's form, or the app's from Phase 4B. */}
+      {collapsed ? (
         <Tooltip>
-          <TooltipTrigger render={<Link href="/lab/add-trade" className={cn(buttonVariants({ size: "icon" }), "mb-3")} aria-label="Add trade" />}>
+          <TooltipTrigger render={<Link href={addHref} className={cn(buttonVariants({ size: "icon" }), "mb-3")} aria-label="Add trade" />}>
             <Plus aria-hidden strokeWidth={2} />
           </TooltipTrigger>
           <TooltipContent side="right">Add trade</TooltipContent>
         </Tooltip>
       ) : (
-        <Link href="/lab/add-trade" className={cn(buttonVariants({ size: "lg" }), "mb-3 w-full justify-center")}>
+        <Link href={addHref} className={cn(buttonVariants({ size: "lg" }), "mb-3 w-full justify-center")}>
           <Plus aria-hidden strokeWidth={2} /> Add trade
         </Link>
       )}
