@@ -716,7 +716,8 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
   const groups = activeGroups(model);
   const graded = groups.filter((g) => g.graded);
   const numerals = graded.length === 5;
-  const archivedRules = model.groups.flatMap((g) => g.rules.filter((r) => r.archived).map((r) => ({ r, g })));
+  // A rule archived itself, or inside an archived group: either way no longer in the model (Q-D).
+  const archivedRules = model.groups.flatMap((g) => g.rules.filter((r) => r.archived || g.archived).map((r) => ({ r, g })));
   const archivedGroups = model.groups.filter((g) => g.archived);
   // The lab's failed state marks a rule as the change that didn't save.
   const failedRuleId = local && status === "failed" ? (groups[0]?.rules.find((r) => !r.archived)?.id ?? null) : null;
@@ -838,11 +839,21 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
             {archivedRules.map(({ r, g }) => (
               <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2 last:border-b-0">
                 <span className="min-w-0">
-                  {r.text} <span className="type-label text-muted-foreground">· {g.title}</span>
+                  {stats.get(r.id)?.lastText ?? r.text} <span className="type-label text-muted-foreground">· {g.title} · no longer in the model</span>
                 </span>
-                <Button variant="secondary" size="sm" onClick={() => edit({ op: "rule.restore", id: r.id }, "Rule restored.")}>
-                  Restore
-                </Button>
+                {/* Its history on past grades, read from their snapshots (Q-D). */}
+                {stats.get(r.id)?.applied ? (
+                  <span className="flex shrink-0 items-center gap-3">
+                    <KeptCell stats={stats.get(r.id)} kind={r.kind} />
+                    <CostCell stats={stats.get(r.id)} />
+                  </span>
+                ) : null}
+                {/* A rule in an archived group comes back with its group. */}
+                {g.archived ? null : (
+                  <Button variant="secondary" size="sm" onClick={() => edit({ op: "rule.restore", id: r.id }, "Rule restored.")}>
+                    Restore
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

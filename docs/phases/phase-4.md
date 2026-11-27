@@ -123,7 +123,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 
 **4C plan (approved by Ikram, 27 Nov): two stacked PRs.**
 - **4C-i:** 0021 (`trade_reviews`: one per trade, model, discretionary, snapshot, score, verdict, A+, emotion, seconds taken; `trade_rule_results`; `trade_tags` by tag id; `trading_settings.risk_cap_mistake_tag_id`; `save_review`), the real `/grade` queue and `/grade/[tradeId]` panel (the approved 3R-iii panel), Settings → Risk's risk-cap Mistakes tag.
-- **4C-ii:** the trade page's Strategy tab, tags and A+ laurel, rubric stars in the trade tables, the Models Trades tab and rule cost, the week Discipline score and Today's grading count, all from stored reviews.
+- **4C-ii:** the trade page's Strategy tab, tags and A+ laurel, rubric stars in the trade tables, the Models Trades tab and rule cost, the week Discipline score and Today's grading count, all from stored reviews. Built 27 Nov (no migration; handoff "Done on 27 Nov (4C-ii)"): screens show the saved verdict, A+ and score basis; Discipline pooled (Q139); discretionary trades apart (Q140); the grading count on the Today card (no sidebar badge).
 - **Decided (Ikram, 27 Nov):**
   - **Q133:** grading sets the trade's model and Discretionary flag (an import gets its model this way);
   - **Q134:** new closes merged onto a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade; never deleted silently;

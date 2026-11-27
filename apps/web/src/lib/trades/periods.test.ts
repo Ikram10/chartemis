@@ -4,6 +4,8 @@ import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "../../lab/app-shell-trades-list
 import { FIXTURE_SUMMARY } from "../../lab/fixtures";
 import type { TradeListRow } from "./mapping";
 import { periodFigures, tradingDays, tradingWeeks } from "./periods";
+import { disciplineOfRatings } from "@/lib/grading/view";
+import { tradingWeeks as labWeeks } from "@/lab/trades-data";
 
 const A = [LAB_LIST_ACCOUNT];
 const TZ = "Europe/London";
@@ -28,6 +30,17 @@ describe("Day and Week on the fixture month reproduce fixtures.md", () => {
     expect(weeks[0]!.days.map((d) => d.short)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri"]);
     // Friday 20 Nov has no trades yet.
     expect(weeks[0]!.days[4]!.figures).toBeNull();
+  });
+
+  it("4C-ii: each week's Discipline from its stored grades equals the approved lab week's", () => {
+    const weeks = tradingWeeks(LAB_LIST_ROWS, A, TZ);
+    const lab = labWeeks();
+    for (const w of weeks) {
+      const live = disciplineOfRatings(w.rows.map((t) => t.rating));
+      const approved = lab.find((x) => x.label === w.label)!.discipline;
+      expect(live.graded, w.label).toBe(approved.reviewed);
+      expect(live.score, w.label).toBeCloseTo(approved.score!, 9);
+    }
   });
 
   it("a day's curve runs from 0 at the first entry to the day's net at the last close", () => {

@@ -101,7 +101,8 @@ function Row({
   const setArchived = useModels((s) => s.setArchived);
   const start = useStart();
   const { basePath } = useModelsBackend();
-  const f = useFigures().model(m);
+  const figures = useFigures();
+  const f = figures.model(m);
   const rules = activeRules(m.model).filter(({ rule }) => rule.kind !== "info").length;
   const muted = f ? isSmallSample(f.stats.trades) : false;
   return (
@@ -138,7 +139,7 @@ function Row({
       </Link>
       <span className="text-right tabular-nums">{rules}</span>
       <span className="text-right tabular-nums">{f ? f.stats.trades : "—"}</span>
-      <span className="text-right">{f ? <AmountText amount={f.stats.net} muted={muted} /> : "—"}</span>
+      <span className="text-right">{f ? <AmountText amount={f.stats.net} muted={muted} rOnly={figures.rOnly} /> : "—"}</span>
       <span className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>{f ? ratio(f.stats.profitFactor) : "—"}</span>
       <span className={cn("text-right tabular-nums", f && isSmallSample(f.discipline.graded) && "text-muted-foreground")}>{f ? pct(f.discipline.score) : "—"}</span>
       <DropdownMenu>

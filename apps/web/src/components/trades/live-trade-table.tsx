@@ -9,6 +9,7 @@ import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { noStopReason, type TradeListRow } from "@/lib/trades/mapping";
+import { RatingCell } from "./rating-cell";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 
 
@@ -56,6 +57,7 @@ export function LiveTradeTable({
             <TableHead className="type-micro text-muted-foreground">Side</TableHead>
             <TableHead className="type-micro text-muted-foreground">Model</TableHead>
             <TableHead className="type-micro text-muted-foreground">Window</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Rating</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
           </TableRow>
@@ -82,6 +84,9 @@ export function LiveTradeTable({
                   {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{t.window ?? "—"}</TableCell>
+                <TableCell>
+                  <RatingCell t={t} />
+                </TableCell>
                 <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && (t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : ""))}>
                   {t.net === null ? "—" : mode === "privacy" ? MASK : formatMoney(t.net, symbol)}
                 </TableCell>

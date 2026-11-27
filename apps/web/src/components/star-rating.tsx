@@ -39,6 +39,11 @@ export interface StarRatingProps {
   readonly dataFlag?: boolean;
   /** Hide the "Not reviewed" words (still read aloud) where a Reviewed column already says it. */
   readonly quietUnreviewed?: boolean;
+  /**
+   * A stored grade (4C-ii): its saved verdict, A+ and score, shown as saved rather than worked out
+   * again from the sections (a model graded on rules has none). The data flag still withholds A+ (Q80).
+   */
+  readonly stored?: { readonly verdict: ShownVerdict; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number };
   /** The trade's id: its A+ laurel gives its one brief gold shimmer here (design-direction §6). Trade page only. */
   readonly celebrateId?: string;
   readonly className?: string;
@@ -104,9 +109,30 @@ export function StarRating({
   overRiskCap = false,
   dataFlag = false,
   quietUnreviewed = false,
+  stored,
   celebrateId,
   className,
 }: StarRatingProps) {
+  // A model graded on rules (no graded sections): "N of M rules followed" and the saved verdict (Q-B).
+  if (stored && stored.basis === "rules") {
+    const aPlus = stored.aPlus && !dataFlag;
+    const text = `${stored.passed} of ${stored.total} rules followed`;
+    const laurel = aPlus ? <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} /> : null;
+    return variant === "compact" ? (
+      <span className={cn("type-label inline-flex items-center gap-1.5 tabular-nums", className)}>
+        {text}
+        {laurel}
+        <CompactFlag verdict={stored.verdict} automaticFail={automaticFail} />
+      </span>
+    ) : (
+      <div className={cn("flex items-baseline justify-between gap-4", className)}>
+        <p className="type-card-title inline-flex items-center gap-1.5 tabular-nums">
+          {text} {laurel}
+        </p>
+        <Verdict verdict={stored.verdict} automaticFail={automaticFail} aPlus={aPlus} />
+      </div>
+    );
+  }
   if (!grades) {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
@@ -124,7 +150,9 @@ export function StarRating({
   const passed = sections.filter((g) => g.passed).length;
   const total = sections.length;
   const summary = `${passed}/${total}`;
-  const { verdict, aPlus } = sectionVerdict({ passed, total, passMark, automaticFail, discretionary, overRiskCap, unresolvedDataFlag: dataFlag });
+  const worked = sectionVerdict({ passed, total, passMark, automaticFail, discretionary, overRiskCap, unresolvedDataFlag: dataFlag });
+  const verdict = stored ? stored.verdict : worked.verdict;
+  const aPlus = stored ? stored.aPlus && !dataFlag : worked.aPlus;
   const name = (g: StarGrade) => (g.numeral ? `${g.numeral} · ${g.title}` : g.title);
   const laurel = aPlus ? (
     <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} />

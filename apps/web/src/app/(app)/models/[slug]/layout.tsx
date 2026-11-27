@@ -5,6 +5,8 @@ import { AppModelsProvider } from "@/components/models-next/app-provider";
 import { NextModelsFrame } from "@/components/models-next/frame";
 import { ModelPageSkeleton } from "@/components/models-next/skeletons";
 import { loadLibrary } from "@/lib/models/data";
+import { tryLoadModelFigures } from "@/lib/models/figures";
+import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 
 /**
  * A model's page, drawn once for all its tabs: the tab comes from the URL, so switching tabs keeps
@@ -26,8 +28,10 @@ async function Model({ params }: { params: LayoutProps<"/models/[slug]">["params
   const { slug } = await params;
   const data = await loadLibrary(`/models/${slug}`);
   if (!data.entries.some((e) => e.slug === slug)) notFound();
+  // After the sign-in check in loadLibrary: the figures from your graded trades (4C-ii).
+  const figures = (await tryLoadModelFigures(settingsOrEmpty(await loadTradingSettings(`/models/${slug}`)).timeZone)) ?? undefined;
   return (
-    <AppModelsProvider init={{ ...data, templates: [], setups: [] }}>
+    <AppModelsProvider init={{ ...data, templates: [], setups: [] }} figures={figures}>
       <AppModelPage slug={slug} />
     </AppModelsProvider>
   );

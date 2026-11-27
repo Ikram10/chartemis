@@ -13,6 +13,8 @@ import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
+import { ScoreBar } from "@/components/charts/score-radar";
+import { disciplineOfRatings } from "@/lib/grading/view";
 
 /** Whether the trades shown span currencies: then the money view shows R (Q93). */
 const Mixed = createContext(false);
@@ -218,8 +220,8 @@ const TILE = {
 
 /**
  * A week card (design-direction §2.3) on real trades: Monday-to-Friday tiles (a weekend day only
- * when it has trades), daily bars and the week's stats; expanded, its trades. The week's Discipline
- * score joins once trades are graded (4C).
+ * when it has trades), daily bars and the week's stats, and its Discipline score from the week's
+ * stored grades (4C-ii; shown once a trade in it is graded); expanded, its trades.
  */
 export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week: LiveWeek; defaultOpen?: boolean; today: string; table: TableProps }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -227,6 +229,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
   const mode = useMode();
   const symbol = week.figures.currency ? CURRENCY_SYMBOL[week.figures.currency] : "";
   const inR = mode === "r" || mode === "privacy";
+  const discipline = disciplineOfRatings(week.rows.filter((t) => t.tradeType === "live").map((t) => t.rating));
   const barUnit = mode === "pips" ? unitFor("pips") : inR ? unitFor("r") : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
   const bars = week.days.map((d) => {
     const f = d.figures;
@@ -272,7 +275,23 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
       </ol>
       <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)]">
         <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[184px]" allTicks />
-        <PeriodStatsGrid f={week.figures} />
+        <div className="flex flex-col gap-5">
+          <PeriodStatsGrid f={week.figures} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4">
+            <p className="type-label text-muted-foreground">Discipline score</p>
+            {discipline.score === null ? (
+              <p className="type-label text-muted-foreground">No graded trades</p>
+            ) : (
+              <>
+                <p className="text-sm font-semibold tabular-nums">
+                  {Math.round(discipline.score)}
+                  <span className="type-label ml-1.5 font-normal text-muted-foreground">of {plural(discipline.graded, "graded trade")}</span>
+                </p>
+                <ScoreBar value={Math.round(discipline.score)} label={`Discipline score, ${week.label}`} ticks={false} className="max-w-72 flex-1" />
+              </>
+            )}
+          </div>
+        </div>
       </div>
       <div id={`${id}-trades`} hidden={!open}>
         <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} opened="day-time" bare />

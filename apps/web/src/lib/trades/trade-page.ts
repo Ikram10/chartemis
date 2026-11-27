@@ -8,6 +8,9 @@ import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { priceDigitsOf } from "@/components/trade/price-format";
 import { isUuid } from "./input";
+import { tryLoadReviews } from "@/lib/grading/reviews";
+import { changedSince, type StoredReview } from "@/lib/grading/stored";
+import { gradeView, type GradeView } from "@/lib/grading/view";
 
 /** One fill as the Executions tab shows it, in the user's zone. */
 export interface LiveFill {
@@ -43,6 +46,11 @@ export interface LiveTrade {
   readonly baseBalance: number;
   readonly breakevenR: number;
   readonly modelName: string | null;
+  readonly modelSlug: string | null;
+  /** The stored grade, drawn from its snapshot (4C-ii); null when not graded yet. */
+  readonly grade: LiveGrade | null;
+  /** The grade couldn't be read just now (the rest of the page still shows). */
+  readonly gradeUnread?: boolean;
   readonly discretionary: boolean;
   readonly source: "manual" | "ctrader";
   readonly timeZone: string;
@@ -88,6 +96,32 @@ export interface LiveTrade {
   readonly prevId: string | null;
   readonly nextId: string | null;
 }
+
+export interface LiveGrade {
+  /** Null for a discretionary trade graded with no model. */
+  readonly view: GradeView | null;
+  readonly verdict: StoredReview["verdict"];
+  readonly aPlus: boolean;
+  readonly tags: StoredReview["tags"];
+  readonly emotion: string | null;
+  /** "27 Nov 2026" in the user's zone is formatted by the page from this ISO instant. */
+  readonly gradedAt: string;
+  /** Q134: new closes joined (or the trade was edited) since it was graded. */
+  readonly changedSince: boolean;
+}
+
+const gradeOf = (review: StoredReview | undefined, trade: Parameters<typeof changedSince>[1]): LiveGrade | null =>
+  review
+    ? {
+        view: review.snapshot ? gradeView(review.snapshot, review) : null,
+        verdict: review.verdict,
+        aPlus: review.aPlus,
+        tags: review.tags,
+        emotion: review.emotion,
+        gradedAt: review.gradedAt,
+        changedSince: changedSince(review, trade),
+      }
+    : null;
 
 const RSTATUS = ["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"] as const;
 const one = <T extends string>(v: string, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -140,12 +174,13 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
       .order("id", { ascending: !older })
       .limit(1)
       .maybeSingle();
-  const [prev, next, model, newest] = await Promise.all([
+  const [prev, next, model, newest, reviews] = await Promise.all([
     neighbour(true),
     neighbour(false),
-    row.model_id ? supabase.from("models").select("name").eq("id", row.model_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    row.model_id ? supabase.from("models").select("name, slug").eq("id", row.model_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // Only the newest import that isn't undone can be undone (0018).
     supabase.from("imports").select("id, file_name").is("undone_at", null).order("seq", { ascending: false }).limit(1).maybeSingle(),
+    tryLoadReviews([row.id]),
   ]);
   if (prev.error || next.error || model.error || newest.error) throw new Error("Could not read this trade");
 
@@ -218,6 +253,9 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     baseBalance: account.baseBalance,
     breakevenR: account.breakevenR,
     modelName: model.data?.name ?? null,
+    modelSlug: model.data?.slug ?? null,
+    grade: reviews ? gradeOf(reviews.get(row.id), { r: row.r, net: row.net, lots: row.lots, closedAt: row.closed_at }) : null,
+    gradeUnread: reviews === null,
     discretionary: row.discretionary,
     source: row.source === "ctrader" ? "ctrader" : "manual",
     timeZone,

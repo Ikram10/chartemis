@@ -35,6 +35,7 @@ export function TodayCard({
   accounts,
   now,
   links,
+  toGrade = null,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -42,6 +43,8 @@ export function TodayCard({
   now?: SessionNow;
   /** Where accounts live ("/settings/accounts" or the lab's). A string, so a server page can pass it. */
   links: { readonly accounts: string };
+  /** Closed live trades waiting to be graded, and where the queue is (4C-ii); none = nothing shown. */
+  toGrade?: { readonly count: number; readonly href: string } | null;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -68,7 +71,18 @@ export function TodayCard({
       title={`Today · ${view.date}`}
       definitionLabel="What is Today?"
       definition="What you can still lose today on each account before its firm's loss limit, your risk per trade and the rules you have set. R left is rounded down; 1R is your risk per trade on the account's balance."
-      aside={view.nextOpen ? <p className="type-label tabular-nums text-muted-foreground">{view.nextOpen}</p> : null}
+      aside={
+        view.nextOpen || toGrade?.count ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {toGrade?.count ? (
+              <Link href={toGrade.href as Route} className="type-label rounded-sm font-medium tabular-nums underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {toGrade.count} {toGrade.count === 1 ? "trade" : "trades"} to grade
+              </Link>
+            ) : null}
+            {view.nextOpen ? <p className="type-label tabular-nums text-muted-foreground">{view.nextOpen}</p> : null}
+          </div>
+        ) : null
+      }
     >
       <div className="flex flex-wrap gap-x-12 gap-y-6">
         {view.buffers.length ? (

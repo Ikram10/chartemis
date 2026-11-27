@@ -68,3 +68,18 @@ test("real trade page: below the wide breakpoint the fills are a tab", async ({ 
   await page.getByRole("tab", { name: "Executions" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("1.08225");
 });
+
+test("4C-ii: a graded trade's Strategy tab reads its stored grade; an ungraded one offers Grade", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/16-nov");
+  await page.getByRole("tab", { name: "Strategy" }).click();
+  const grade = page.locator("section[aria-labelledby=trade-rubric]");
+  await expect(grade).toContainText("4/5 stars");
+  await expect(grade).toContainText("Rule break");
+  await expect(grade.getByRole("link", { name: "Grade again" })).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=trade-hard-rules]")).toContainText("Missed");
+
+  await open(page, "/lab/app-shell/trade/19-nov");
+  await page.getByRole("tab", { name: "Strategy" }).click();
+  await expect(page.locator("section[aria-labelledby=trade-rubric]")).toContainText("Not graded yet");
+  await expect(page.locator("section[aria-labelledby=trade-rubric]").getByRole("link", { name: "Grade", exact: true })).toBeVisible();
+});

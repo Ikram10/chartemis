@@ -296,7 +296,8 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
   const tagIds = [...new Set([...d.tagIds, ...autoTags.map((a) => a.id)])];
   const dataFlag = r.kind !== "ok" || trade.excursionIssues.length > 0;
   const aPlus =
-    !!model && !!outcome && !capUnchecked && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag, overRiskCap: overCap });
+    // Q141: A+ needs the risk checked against a cap (one in force, and the risk % known).
+    !!model && !!outcome && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag, overRiskCap: overCap, riskChecked: capPct !== null && riskPct !== null });
   const problems = [
     ...(!model && !d.discretionary ? ["Pick a model, or turn on Discretionary."] : []),
     // No R, no result to keep: never saved, with a model or without (CLAUDE.md non-negotiable 2).
