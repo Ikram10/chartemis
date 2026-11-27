@@ -5,7 +5,6 @@
  */
 
 import {
-  followRate,
   journalBy,
   maxLossPerDay,
   maxLossPerTrade,
@@ -13,12 +12,24 @@ import {
   riskCapPct,
   scoreDay,
   stopLossMatch,
-  streaks,
   tradeWithinMaxLoss,
-  type DayScore,
   type RuleOutcome,
 } from "@chartemis/core";
 import type { HeatMapCell } from "@/components/heat-map";
+import {
+  progressHeatMap,
+  progressSummary as sharedSummary,
+  ruleSummaries as sharedSummaries,
+  STAGES,
+  type ProgressCheckRow as SharedCheck,
+  type ProgressDay as SharedDay,
+  type ProgressRuleRow as SharedRule,
+  type ProgressStage,
+  type ProgressSummary,
+  type ProgressView,
+  type RuleId,
+  type RuleSummary,
+} from "@/lib/progress/view";
 import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 import { DAILY_ENTRIES, LAB_USER_ID } from "./notebook-data";
 import { dailyDrawdowns } from "./reports-data";
@@ -26,30 +37,13 @@ import { LAB_NOW_UK } from "./start-my-day-data";
 import { FIXTURE_TODAY } from "./system-data";
 import { LAB_SETTINGS } from "./trading-settings";
 
-export type ProgressStage = "prepare" | "trade" | "reflect";
-export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day";
+export { STAGES };
+export type { ProgressStage, ProgressSummary, RuleId, RuleSummary };
 
-/** A `progress_rules` row: the master-plan §4 seeds. */
-export interface ProgressRuleRow {
-  readonly id: RuleId;
+/** A `progress_rules` row: the master-plan §4 seeds (the shared row, plus the lab user's id). */
+export interface ProgressRuleRow extends SharedRule {
   readonly userId: string;
-  readonly stage: ProgressStage;
-  readonly title: string;
-  readonly format: "time" | "percent" | "risk";
-  /** The condition, as shown. */
-  readonly condition: string;
-  readonly enabled: boolean;
-  /** The limit, "HH:MM" UK, for a time rule (progress_rules.limit). */
-  readonly limit?: string;
-  /** Where the limit comes from. */
-  readonly src: string;
 }
-
-export const STAGES: readonly { id: ProgressStage; label: string }[] = [
-  { id: "prepare", label: "Prepare" },
-  { id: "trade", label: "Trade" },
-  { id: "reflect", label: "Reflect" },
-];
 
 export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
   { id: "journal-by", userId: LAB_USER_ID, stage: "prepare", title: "Journal by 07:00", format: "time", limit: "07:00", condition: "Plan saved by 07:00, or late but before the first entry", enabled: true, src: "master-plan §4 seed" },
@@ -71,31 +65,14 @@ export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
 /** The Journal by rule's limit, from its row. */
 const JOURNAL_LIMIT = PROGRESS_RULES.find((r) => r.id === "journal-by")!.limit!;
 
-/** A `progress_checks` row: one rule on one day. */
-export interface ProgressCheckRow {
+/** One rule on one day (the shared row, plus the lab user's id). */
+export interface ProgressCheckRow extends SharedCheck {
   readonly userId: string;
-  readonly date: string;
-  readonly rule: RuleId;
-  readonly outcome: RuleOutcome;
-  /** The measured value behind the outcome, as shown ("07:12", "1 of 1"); null when nothing was measured or when it is money (see `pctOfBalance`). */
-  readonly value: string | null;
-  /** Max loss per day: the worst realised dip as % of the day's start. A % of balance, so it is masked in privacy (Q49). */
-  readonly pctOfBalance?: number;
-  /** Journal by 07:00: a pass with the plan first saved after 07:00 but before the first entry (Q72). */
-  readonly late?: boolean;
-  /** Journal by 07:00 while open: what it is due by. */
-  readonly due?: "before-limit" | "before-first-entry" | null;
 }
 
-export interface ProgressDay {
-  readonly date: string;
+export interface ProgressDay extends SharedDay {
   readonly dayOfMonth: number;
-  readonly label: string;
   readonly checks: readonly ProgressCheckRow[];
-  readonly score: DayScore;
-  readonly isToday: boolean;
-  /** Mon–Fri: only these days count toward the streak. */
-  readonly weekday: boolean;
 }
 
 const iso = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;
@@ -168,18 +145,6 @@ export const PROGRESS_DAYS: readonly ProgressDay[] = SCORED_DAYS.map((dom) => {
 
 export const today = () => PROGRESS_DAYS.find((d) => d.isToday)!;
 
-export interface RuleSummary {
-  readonly rule: ProgressRuleRow;
-  readonly today: ProgressCheckRow;
-  readonly met: number;
-  readonly decided: number;
-  readonly rate: number | null;
-  /** Current run of met days for this rule (days where it was not decided are skipped). */
-  readonly streak: number;
-  /** TradeZella's "average performance": the rule's measured value over the period. */
-  readonly average: { readonly kind: "text"; readonly text: string } | { readonly kind: "pct-of-balance"; readonly pct: number; readonly suffix: string };
-}
-
 const loss = (t: FixtureTrade) => t.r < -0.1;
 
 function averageOf(id: RuleId): RuleSummary["average"] {
@@ -210,50 +175,30 @@ function averageOf(id: RuleId): RuleSummary["average"] {
   }
 }
 
-export function ruleSummaries(): RuleSummary[] {
-  return PROGRESS_RULES.map((rule) => {
-    const outcomes = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === rule.id)!.outcome);
-    const fr = followRate(outcomes);
-    const runs = streaks(outcomes.map((o) => (o === "met" ? true : o === "missed" ? false : null)));
-    return { rule, today: today().checks.find((c) => c.rule === rule.id)!, met: fr.met, decided: fr.decided, rate: fr.rate, streak: runs.current, average: averageOf(rule.id) };
-  });
-}
+const AVERAGES = (): Record<RuleId, RuleSummary["average"]> => ({
+  "journal-by": averageOf("journal-by"),
+  "playbook-match": averageOf("playbook-match"),
+  "stop-loss-match": averageOf("stop-loss-match"),
+  "max-loss-trade": averageOf("max-loss-trade"),
+  "max-loss-day": averageOf("max-loss-day"),
+});
 
-export interface ProgressSummary {
-  readonly streak: { readonly current: number; readonly best: number };
-  readonly perfectDays: number;
-  /** Finished days with at least one rule decided (today is left out until it ends, Q62). */
-  readonly scoredDays: number;
-  /** Met ÷ decided over the period, 0–1. */
-  readonly periodScore: number | null;
-  readonly met: number;
-  readonly decided: number;
-}
+export const ruleSummaries = (): RuleSummary[] => sharedSummaries(PROGRESS_RULES, PROGRESS_DAYS, today(), AVERAGES());
 
-export function progressSummary(): ProgressSummary {
-  const all = PROGRESS_DAYS.flatMap((d) => d.checks.map((c) => c.outcome));
-  const period = scoreDay(all);
-  return {
-    streak: streaks(PROGRESS_DAYS.filter((d) => d.weekday).map((d) => d.score.perfect)),
-    perfectDays: PROGRESS_DAYS.filter((d) => d.score.perfect === true).length,
-    scoredDays: PROGRESS_DAYS.filter((d) => d.score.perfect !== null).length,
-    periodScore: period.score,
-    met: period.met,
-    decided: period.decided,
-  };
-}
+export const progressSummary = (): ProgressSummary => sharedSummary(PROGRESS_DAYS);
 
 /** Heat map from 31 Aug to today, valued by day score; days with nothing decided are empty (null). */
-export function progressScoreHeatMap(): HeatMapCell[] {
-  const byDate = new Map(PROGRESS_DAYS.map((d) => [d.date, d]));
-  const cells: HeatMapCell[] = [];
-  for (let d = new Date(Date.UTC(2026, 7, 31)); d <= new Date(Date.UTC(2026, 10, FIXTURE_TODAY)); d.setUTCDate(d.getUTCDate() + 1)) {
-    const date = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-    const day = byDate.get(date);
-    if (date < "2026-11-02") cells.push({ date, value: null, label: `${label}: before the account start` });
-    else if (!day || day.score.score === null) cells.push({ date, value: null, label: `${label}: no rules scored` });
-    else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} rules met${day.score.open ? `, ${day.score.open} open` : ""}` });
-  }
-  return cells;
-}
+export const progressScoreHeatMap = (): HeatMapCell[] => progressHeatMap(PROGRESS_DAYS, "2026-08-31", iso(FIXTURE_TODAY), "2026-11-02", "before the account start");
+
+/** The lab's Progress screen: the fixture month through the shared builders. */
+export const labProgressView = (): ProgressView => ({
+  rules: PROGRESS_RULES,
+  days: PROGRESS_DAYS,
+  today: today(),
+  summaries: ruleSummaries(),
+  summary: progressSummary(),
+  heatMap: progressScoreHeatMap(),
+  periodLabel: "Nov 2026",
+  editHref: "/lab/progress/edit",
+  footnote: "Journal by 07:00 has no recorded plan times before today, so only today counts.",
+});
