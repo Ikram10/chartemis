@@ -32,6 +32,8 @@ export interface EntryFill {
   readonly commission: number;
   /** Positive. */
   readonly fee: number;
+  /** Swap on this fill, signed: a charge is positive, a credit negative (Q122). Absent = 0. */
+  readonly swap?: number;
 }
 
 export interface EntryForm {
@@ -66,6 +68,8 @@ export interface EntryDerived {
   readonly gross: number | null;
   readonly commission: number;
   readonly fees: number;
+  /** Swap, signed: a charge is positive, a credit negative (Q122). */
+  readonly swap: number;
   readonly net: number | null;
   /** Null until there are enough fills to compute, and when the pip value is in another currency. */
   readonly r: RResult | null;
@@ -148,13 +152,15 @@ export function deriveEntry(form: EntryForm, ctx: EntryContext): EntryDerived {
       : null;
   const commission = timed.reduce((a, f) => a + cost(f.fill.commission), 0);
   const fees = timed.reduce((a, f) => a + cost(f.fill.fee), 0);
-  const net = gross !== null ? gross - commission - fees : null;
+  // Swap is signed and never zeroed: a credit lowers the costs (Q122; R is after all costs).
+  const swap = timed.reduce((a, f) => a + (Number.isFinite(f.fill.swap ?? 0) ? (f.fill.swap ?? 0) : 0), 0);
+  const net = gross !== null ? gross - commission - fees - swap : null;
   // "No stop" ignores any stop still in the field.
   const stop = form.noStop ? null : positive(form.stop);
   const stopCheck = direction && entry !== null ? validateStop(direction, entry, stop) : null;
   const r =
     !form.missed && direction && entry !== null && gross !== null && pipValue !== null && pipSize && lotsMatch
-      ? computeR({ direction, entry, stop, lots, pipSize, pipValuePerLot: pipValue, grossPnl: gross, commission: commission + fees, swap: 0 })
+      ? computeR({ direction, entry, stop, lots, pipSize, pipValuePerLot: pipValue, grossPnl: gross, commission: commission + fees, swap })
       : null;
   const target = positive(form.target);
   const targetOk = target !== null && entry !== null && direction !== null && (direction === "long" ? target > entry : target < entry);
@@ -197,6 +203,7 @@ export function deriveEntry(form: EntryForm, ctx: EntryContext): EntryDerived {
     gross,
     commission,
     fees,
+    swap,
     net,
     r,
     pipValueNeeded,

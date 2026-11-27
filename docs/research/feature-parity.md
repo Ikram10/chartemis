@@ -131,6 +131,10 @@ Added by Ikram, 26 Nov 2026 (Phase 4A, core `stats/`):
   - it is left out of every R figure and every result-based figure: W/BE/L, win rate (÷ trades with a result), profit factor, average win and loss, expectancy, streaks, the R depth of a drawdown and the day's result;
   - a day whose trades all lack R has no result, and day streaks skip it;
   - a figure that leaves trades out says how many it used ("of N with R").
+Added by Ikram, 26–27 Nov 2026 (Phase 4B-iii-a, core `accounts/ledger.ts`):
+- **Account balance and peak (Q81, Q86):** balance = base balance + net of closed live trades − payouts. A reset restarts at the base balance (Q124 open: initial or base); trades before it stay in the journal but leave the balance, peak, day start and trading days. Fees never change the balance. A payout lowers the peak by the same amount, so it never reads as a drawdown. A transaction counts at the start of its date in your zone; on one date a payout counts before a reset (Q127). Trading days are counted on the firm day a trade closed (Q126 open). In Phase 4 equity is the realised balance (no prices).
+- **Swap (Q122):** Add trade takes a signed swap per fill (a charge positive, a credit negative); net = gross − commission − fees − swap.
+
 - **Excursion check (Q6):** price traded at both entry and exit, so for a long MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit) (reversed for shorts). Anything else is a data-quality flag. This widens design-direction §3, which checked only MFE against exit and MAE against entry.
 
 Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.

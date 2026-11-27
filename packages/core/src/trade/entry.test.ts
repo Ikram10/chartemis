@@ -123,6 +123,15 @@ describe("deriveEntry (Phase 4A, from the lab's Add trade)", () => {
     expect(d.missing).toContain("A date and time as YYYY-MM-DD HH:MM");
   });
 
+  it("Q122: swap is signed, in net and R: a charge lowers R, a credit raises it", () => {
+    const charge = deriveEntry({ ...NOV_19, fills: [NOV_19.fills[0]!, { ...NOV_19.fills[1]!, swap: 18 }] }, ctx);
+    expect(charge.swap).toBe(18);
+    expect(charge.net).toBeCloseTo(1932, 6);
+    expect(charge.r).toMatchObject({ kind: "ok", r: expect.closeTo(1.932, 9) });
+    const credit = deriveEntry({ ...NOV_19, fills: [NOV_19.fills[0]!, { ...NOV_19.fills[1]!, swap: -6 }] }, ctx);
+    expect(credit.net).toBeCloseTo(1956, 6);
+  });
+
   it("a commission or fee typed negative (as cTrader writes it) is a problem, never read as 0", () => {
     const fills = [{ ...NOV_19.fills[0]!, commission: -25 }, { ...NOV_19.fills[1]!, fee: -1 }];
     expect(deriveEntry({ ...NOV_19, fills }, ctx).missing).toEqual(["Commission and fees as positive amounts"]);

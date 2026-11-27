@@ -477,7 +477,7 @@
 ## Decided on 24 Nov (2C)
 - **Q93:** with accounts in different currencies selected, the money view is off and says why. R and pips still work, and money is never added across currencies.
 - **Q94 and Q96:** before any trade, the challenge widget measures from the **base balance**: target, floors and 0 of N trading days. Equity-based floors show "Needs live equity".
-- **Q95:** fees, resets and payouts: a total for each, plus "Net from the firm" = payouts − fees − resets. They don't change balances or limits (Q81 stays open).
+- **Q95:** fees, resets and payouts: a total for each, plus "Net from the firm" = payouts − fees − resets. They don't change balances or limits (Q81 stays open). *(Q81 closed 26 Nov: payouts and resets change the balance; fees never do.)*
 - **Q97:** the challenge card says when the firm's trading day began, with its reset time and zone.
 
 ## Done on 24 Nov (2C, branch `phase-2c-accounts-selector`)
@@ -908,7 +908,7 @@
   - 4A core extraction (entry, cTrader import, stats with nullable R);
   - 4B trades in (0018);
   - 4C grading live (0019);
-  - 4D Today, calendar and Progress (0020);
+  - 4D Today, calendar and Progress (0020; renumbered 27 Nov, see phase-4.md);
   - 4E Notebook and attachments (0021, the first Storage bucket).
 - **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
 - **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table.
@@ -970,13 +970,13 @@
 - **PR #44** opened for 4A-ii (26 Nov), stacked on #43.
 
 ## Decided on 26 Nov (4B plan)
-- **Q81:** balance = initial + net of trades − payouts. A **reset** starts the account again at its initial balance: trades before it stay in the journal but no longer count toward limits, buffers or the challenge's trading days. **Fees never change the balance.** (Built in 4B-iii.)
+- **Q81:** balance = initial + net of trades − payouts. A **reset** starts the account again at its initial balance: trades before it stay in the journal but no longer count toward limits, buffers or the challenge's trading days. **Fees never change the balance.** (Built in 4B-iii-a from the **base** balance, Q94/Q96; Q124 asks whether a reset should use initial.)
 - **Q86:** a payout lowers the equity peak by the same amount, so it never reads as a drawdown or cuts risk. (Built in 4B-iii.)
 - **4B is three stacked PRs:**
   - 4B-i: 0018, Add trade and the trade list;
   - 4B-ii: the real cTrader import, Undo and Import history;
   - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
-  Migration numbers stay 0018–0021.
+  Migration numbers stay 0018–0021 *(superseded: 0018–0023, see phase-4.md)*.
 
 ## Done on 27 Nov (4B-i so far, branch `phase-4b-trades`, stacked on #44)
 - **Migration 0018** (not applied anywhere yet):
@@ -1048,10 +1048,43 @@
 
 - **4B-ii approved by Ikram (27 Nov)** after his import test on the PR #45 preview (import, re-import adds 0, Undo).
 
+## Decided on 27 Nov (4B-iii plan)
+- **Q122:** Add trade gets a signed **Swap** column (a charge positive, a credit negative); R stays after all costs.
+- **Q123:** a position still partly open **joins later**: its later closes merge in on the next import. Holding it properly waits for the cTrader API (V2).
+- **4B-iii is two stacked PRs:** 4B-iii-a (real numbers on the Dashboard, no migration), then 4B-iii-b (trade page with MAE/MFE, lab capture first; Day and Week).
+- **Migrations renumbered:** 4B-iii-b adds 0020 (`set_trade_excursion`), so 4C is 0021, 4D 0022 and 4E 0023 (phase-4.md).
+
+## Done on 27 Nov (4B-iii-a so far, branch `phase-4b-iii-a`, stacked on #45; no migration)
+- **Core `accounts/ledger.ts`** (`accountLedger`): balance = base balance + net of closed live trades − payouts; a reset restarts at the base balance and drops earlier trades from the balance, peak, day start and trading days (they stay in the journal); fees never change the balance (Q81); a payout lowers the peak by the same amount (Q86). A transaction counts at the start of its date in your zone; on one date a payout counts before a reset. A payout or reset dated today moves the day start with it, so it never reads as a day loss.
+- **Swap (Q122):** core `EntryFill.swap` (signed), net = gross − commission − fees − swap, the swap on its leg in `tradePayload`; Add trade has a "Swap $" column and a Swap row in the preview.
+- **Dashboard:**
+  - the KPI row on real trades (`lib/trades/kpis.ts`, `components/dashboard/live-kpis.tsx`): net (R, or money in $ mode when the accounts share a currency, Q93), trade win %, profit factor, day win %, average win / average loss. A trade with no R counts in the trade count and money only; each figure that leaves one out says "of N with R". Each trade's result uses its own account's breakeven; a day's uses the band the accounts share, else ±0.1R;
+  - the challenge and Today cards use each account's ledger (balance, peak, day start, trading days; equity = the realised balance, since Phase 4 has no prices);
+  - the header's date range reads "All time"; the next-step card hides once trades exist;
+  - a failed read shows "couldn't be read" on the KPI row and the cards, never base-balance figures that could show a hit limit as clear.
+- **Getting started:** a sixth step, "Your first trade", in the app (the lab keeps five).
+- **Reads:** `lib/trades/ledger.ts` reads trades and prop transactions page by page (PostgREST returns at most 1000 rows), up to 5000.
+- **Lab:** `/lab/app-shell/with-trades`, the fixture month through the live ledger and KPI maths.
+- **Tests:** the 10-trade hand calculation (`kpis.test.ts`, the Phase 4 exit), the fixture month reproducing the Derived line and end balance (`app-shell-trades.test.ts`), ledger cases for today's payouts and resets.
+- **Reviews:** server-code (1000-row cap, failed read, no-op cache) and rules (today's payout and reset, failed read, same-date order, KPI notes and colour) findings fixed.
+- **ui-reviewer** findings fixed:
+  - the live KPI row is built like `/lab/dashboard`: Net is the hero, with the W/BE/L gauges, the profit ring (won / lost R) and the average two-bar, plus % (net ÷ base balance) and gross pips modes;
+  - the header shows "All time" as plain text (Filters and the date picker aren't built yet);
+  - once trades exist the Today card sits under the KPI row;
+  - a single challenge card fills its row;
+  - the empty KPI cards keep their (i) definitions;
+  - Add trade's Swap column fits at 1440 px, with the sign rule in visible text and Swap after Commission and fees in the preview;
+  - "Needs live equity" now says open-position prices aren't tracked yet.
+- **docs-sync** findings fixed: migrations renumbered (4B-iii-b 0020, 4C 0021, 4D 0022, 4E 0023); ledger and Swap lines in feature-parity, master-plan and design-direction §2.5.
+- **Accepted:** privacy hides Dashboard money in the browser, as the live trade table already does (the view mode is a browser setting).
+- **Questions for Ikram:** Q124–Q127.
+- **PR #46** opened (stacked on #45). **4B-iii-a approved by Ikram (27 Nov)** on the PR #46 preview. Q124–Q127 are still open; the ledger keeps the applied choices until he answers.
+
 ## Next actions, in order
-1. **4B-iii** on top of #45: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills), Day and Week views, and the Dashboard, challenge and Today cards on real trades (Q81, Q86). Questions due: Q122, Q123.
-2. **Merge #43, #44 and #45** in order (each retargeted to `main` first), then **0018 on prod**, each on Ikram's go-ahead. Or keep stacking: 4B-ii on top of #45.
-2. 4B-ii (cTrader import; time a 500-position import on staging first), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
+1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
+2. **Merge #43, #44, #45, #46 and 4B-iii-b** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
+3. Answer **Q124–Q127** (applied choices hold until then).
+4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1088,8 +1121,12 @@
 | 119 | Promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded? | 3R-ii-b-3 staging test |
 | 120 | *(closed 26 Nov: never blocks Save; a warning, and the verdict is Rule break, Discretionary kept on discretionary trades; the linked Mistakes tag is added)* Should a risk above the cap block Save? | — |
 | 121 | *(closed 26 Nov: yes, `riskPct` and `r` in the snapshot beside `riskCapPct`)* Keep the trade's risk % and R in the snapshot? | — |
-| 122 | Add trade has Commission and Fee but no Swap, as TradeZella's form. An overnight trade typed by hand leaves out its swap unless it is typed as a fee, and a swap credit can't be entered. Add a signed Swap column, or keep overnight trades import-only? | 4B-iii |
-| 123 | A history export lists closed deals only, so a position still partly open comes in with its closed lots, and its later closes join it on the next import. The 19 Nov decision was to hold such a position until fully closed, which needs cTrader's open-positions list. Accept the merge-later behaviour, add an optional "open positions" upload to Import, or wait for the cTrader API (V2)? | 4B-ii staging test |
+| 122 | *(closed 27 Nov: a signed Swap column, Ikram)* Add trade has Commission and Fee but no Swap, as TradeZella's form. An overnight trade typed by hand leaves out its swap unless it is typed as a fee, and a swap credit can't be entered. Add a signed Swap column, or keep overnight trades import-only? | 4B-iii |
+| 123 | *(closed 27 Nov: accept joins-later; holding waits for the cTrader API, Ikram)* A history export lists closed deals only, so a position still partly open comes in with its closed lots, and its later closes join it on the next import. The 19 Nov decision was to hold such a position until fully closed, which needs cTrader's open-positions list. Accept the merge-later behaviour, add an optional "open positions" upload to Import, or wait for the cTrader API (V2)? | 4B-ii staging test |
+| 124 | Q81 says a reset returns to the **initial** balance; the ledger starts from the **base** balance (Q94/Q96), which a scaling plan can raise. Which one? | 4B-iii-a staging test |
+| 125 | A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
+| 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
+| 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

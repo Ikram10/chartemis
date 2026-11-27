@@ -8,6 +8,14 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { GETTING_STARTED_COOKIE, setupSteps, type SetupStep } from "./steps";
 
+/** Trades not archived, counted without reading them. */
+async function countTrades(): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase.from("trades").select("id", { count: "exact", head: true }).is("archived_at", null);
+  if (error || count === null) throw new Error("Could not read your trades");
+  return count;
+}
+
 /** Active models, counted without reading them (and without `loadLibrary`'s first-use write). */
 async function countModels(): Promise<number> {
   const supabase = await createClient();
@@ -31,8 +39,9 @@ export interface SetupProgress {
 export const loadSetupProgress = cache(async (pathname: string): Promise<SetupProgress | null> => {
   try {
     // `loadSelection`'s `accounts` is every account; its `selection` is the chosen set, not used here.
-    const [{ user, data: models }, saved, { data: { accounts } }, store] = await Promise.all([
+    const [{ user, data: models }, { data: trades }, saved, { data: { accounts } }, store] = await Promise.all([
       loadForUser(pathname, countModels),
+      loadForUser(pathname, countTrades),
       loadTradingSettings(pathname),
       loadForUser(pathname, loadSelection),
       cookies(),
@@ -45,6 +54,7 @@ export const loadSetupProgress = cache(async (pathname: string): Promise<SetupPr
       accounts: accounts.length,
       riskSet: settings?.risk.maxRiskPct != null,
       models,
+      trades,
     });
     return { steps, dismissed: store.get(GETTING_STARTED_COOKIE)?.value === user.id };
   } catch (e) {

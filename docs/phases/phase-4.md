@@ -62,9 +62,11 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
 **Split (Ikram, 26 Nov 2026):**
 - 4B-i: 0018, Add trade and the trade list;
 - 4B-ii: the real cTrader import, Undo and Import history;
-- 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
+- 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades. Split again (Ikram, 27 Nov): **4B-iii-a** the Dashboard, challenge and Today cards on real trades, core `accountLedger` (Q81, Q86) and Swap on Add trade (Q122), no migration; **4B-iii-b** the trade page with MAE/MFE (lab capture first, then `set_trade_excursion` in 0020; later Phase 4 migrations shift by one) and the Day and Week views.
 
 Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
+
+**4B-iii-a built (27 Nov; details in the handoff "Done on 27 Nov (4B-iii-a so far)"):** core `accountLedger` (balance from the **base** balance, Q94/Q96; a payout counts before a reset on the same date; a payout or reset dated today moves the day start), the Dashboard KPI row, challenge and Today cards on real trades, Swap on Add trade (Q122), reads paged up to 5000 rows, and "couldn't be read" on a failed read. Due at its staging test: **Q124–Q127**.
 - **Tables:**
   - `instruments.pip_value_currency` (Q115; default USD, shown on Settings → Instruments);
   - `trades`: account, instrument, model (optional), discretionary, direction, `trade_type` live/missed/sample, planned stop/target, risk, gross, commission, swap, net, **`r` nullable**, result, session, window, MAE/MFE (hand-entered), `source`, `import_id`, `dedupe_key` unique per account, `rev`;
@@ -77,24 +79,24 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - `set_trade_archived` (no hard delete while reviewed).
 - **Guards:** **`delete_model` refuses a model that trades or reviews use** (the 0015 note). Archived accounts are refused.
 - **Pages:**
-  - `/trades` (Day · Week · Table on the approved components, fed by `lib/trades`);
+  - `/trades` (Table in 4B-i; Day and Week in 4B-iii-b; on the approved components, fed by `lib/trades`);
   - `/trades/[id]` (Stats, Executions, the hand-entered MAE/MFE with the excursion flag, the running P&L from fills);
   - `/add-trade` (incl. missed);
-  - `/import` (upload, preview, initial stops, done, undo);
+  - `/import` (upload, preview, initial stops, done, undo; a position still partly open joins later, and holding it waits for the cTrader API, V2, Q123);
   - Settings → Import history becomes real.
   - The sidebar shows Trades and Add trade.
   - The Dashboard KPIs, calendar and challenge cards read real trades: balance, day-start balance and trading days from trades.
-  - Today's "Can still lose today" uses real equity.
+  - Today's "Can still lose today" uses the realised balance as equity (no prices in Phase 4).
 - **Lab first only for new screens:** the MAE/MFE entry and a missed-trade row.
 - **Questions closed here (26 Nov, Ikram):**
-  - Q81: payouts lower the balance, a reset restarts it at initial, fees never change it;
+  - Q81: payouts lower the balance, a reset restarts it at initial, fees never change it (built from the base balance, Q94/Q96; Q124 asks whether a reset should use initial);
   - Q86: a payout lowers the equity peak by the same amount.
 - **Tests:**
   - `trades_rls.sql`;
   - PGlite drift for the save checks;
   - e2e: import → re-import adds 0, Undo; 10 hand-checked trades.
 
-### 4C — Grading live (`phase-4c-grading`; migration **0020**, since 0019 became "imported trades wait for their model", 4B-ii)
+### 4C — Grading live (`phase-4c-grading`; migration **0021**, since 0019 became "imported trades wait for their model" (4B-ii) and 0020 `set_trade_excursion` (4B-iii-b))
 - **Tables:**
   - `trade_reviews`: model_id, `snapshot jsonb` (`GradeSnapshot` schema 1 with `riskPct` / `r` / `riskCapPct`), score, verdict, A+ flag, emotion, graded_at;
   - `trade_rule_results` (rule_id, result, reason);
@@ -108,7 +110,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - the Today card shows the grading count.
 - **Question due here:** **Q87** (is the drawdown risk cut on realised or floating equity?), because `riskCapPct`'s `reducedRisk` now comes from real equity.
 
-### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0021**)
+### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0022**)
 - **Tables:**
   - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);
   - `daily_entries` (date, account, plan, recap, mood, sleep, confidence, stage times, **plan_first_saved_at, never overwritten** (Q72), closed_at);
@@ -121,7 +123,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - the Today card on the Dashboard gains events and yesterday's discipline.
 - **Questions due here:** **Q37**, **Q38**, **Q39**, **Q40**, **Q42**, **Q116** (the news-rule edge cases) and **Q88**.
 
-### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0022**)
+### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0023**)
 - **Tables:** `note_folders` (system kinds day/recap/trade/free, plus custom), `notes` (rich text as JSON, trade_id or date), `templates` (default per folder; the memo for day notes), `attachments` (owner trade/day/note, storage path, size, type).
 - **Storage:** a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
 - **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. The Sessions Recap folder is filled by Close day.
@@ -135,7 +137,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 
 ## Files touched (representative)
 - **Core:** `packages/core/src/{trade/entry.ts, import/ctrader.ts, stats/*, progress/progress.ts}`; remove `config/{rubric,taxonomy}.ts` and `review/verdict.ts`; `config/rules.ts` keeps only the emotions (`ModelId` / `Pair` gone).
-- **Migrations:** `supabase/migrations/0018_trades.sql` … `0021_notebook.sql`; `supabase/tests/{trades,reviews,journal,notebook}_rls.sql`.
+- **Migrations:** `supabase/migrations/0018_trades.sql` … `0023_notebook.sql`; `supabase/tests/{trades,reviews,journal,notebook}_rls.sql`.
 - **Web:** `apps/web/src/lib/{trades,reviews,journal,calendar,notebook}/*`; the real routes under `app/(app)/{trades,add-trade,import,grade,today,progress,notebook}`; `app/api/cron/economic-events/route.ts`; `vercel.json` (cron).
 - **Lab:** keeps its fixtures, rebuilt on the moved core helpers (`lab/*-data.ts` import from core instead of holding the logic).
 - **Docs:**

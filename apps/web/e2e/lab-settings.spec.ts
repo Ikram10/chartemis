@@ -107,7 +107,7 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   await expect(page.getByRole("main")).not.toContainText("Soon");
   await expect(nav).not.toContainText("Soon");
   await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);
-  for (const kpi of ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
+  for (const kpi of ["Net R", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
 
   await open(page, "/lab/app-shell/accounts");
   await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();

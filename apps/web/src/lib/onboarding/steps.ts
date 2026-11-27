@@ -3,14 +3,14 @@
  * from their own saved data. Pure, so the lab and the app share it.
  *
  * - Time zone & sessions, instruments, first account, risk per trade, first model. Each step's link
- *   opens the page that completes it. A first-trade step is hidden until Phase 4 builds adding and
- *   importing trades (Ikram, 26 Nov: hide until real).
+ *   opens the page that completes it. The first-trade step shows where adding trades is built (the
+ *   app since 4B; the lab keeps its approved five steps).
  * - The London/NY FX setup (on Models) fills every step but the account in one go, so the card
  *   offers it first while any of those steps is left (`SETUP_COVERS`).
  */
 import type { Route } from "next";
 
-export type SetupStepId = "sessions" | "instruments" | "account" | "risk" | "model";
+export type SetupStepId = "sessions" | "instruments" | "account" | "risk" | "model" | "trade";
 
 export interface SetupStep {
   readonly id: SetupStepId;
@@ -32,6 +32,8 @@ export interface SetupInput {
   readonly riskSet: boolean;
   /** Active models. */
   readonly models: number;
+  /** Trades of any type, archived ones left out. */
+  readonly trades?: number;
 }
 
 export interface SetupPaths {
@@ -40,6 +42,8 @@ export interface SetupPaths {
   readonly addAccount: Route;
   readonly risk: Route;
   readonly models: Route;
+  /** Add trade; without it the first-trade step is not shown. */
+  readonly trade?: Route;
 }
 
 export const APP_SETUP_PATHS: SetupPaths = {
@@ -48,6 +52,7 @@ export const APP_SETUP_PATHS: SetupPaths = {
   addAccount: "/settings/accounts/add",
   risk: "/settings/risk",
   models: "/models",
+  trade: "/add-trade",
 };
 
 export function setupSteps(input: SetupInput, paths: SetupPaths = APP_SETUP_PATHS): readonly SetupStep[] {
@@ -87,6 +92,9 @@ export function setupSteps(input: SetupInput, paths: SetupPaths = APP_SETUP_PATH
       done: input.models > 0,
       href: paths.models,
     },
+    ...(paths.trade
+      ? [{ id: "trade" as const, title: "Your first trade", detail: "Add one by hand, or import your cTrader history.", done: (input.trades ?? 0) > 0, href: paths.trade }]
+      : []),
   ];
 }
 

@@ -19,7 +19,12 @@ const FORM = {
 
 describe("parseTradeForm (Add trade's input, rebuilt on the server)", () => {
   it("reads a well-formed form back as it was", () => {
-    expect(parseTradeForm(JSON.parse(JSON.stringify(FORM)))).toEqual(FORM);
+    expect(parseTradeForm(JSON.parse(JSON.stringify(FORM)))).toEqual({ ...FORM, fills: FORM.fills.map((f) => ({ ...f, swap: 0 })) });
+    const swapped = { ...FORM, fills: [FORM.fills[0], { ...FORM.fills[1], swap: -6 }] };
+    expect(parseTradeForm(swapped)?.fills[1]).toMatchObject({ swap: -6 });
+    expect(parseTradeForm({ ...FORM, fills: [{ ...FORM.fills[0], swap: "1" }] })).toBeNull();
+    expect(parseTradeForm({ ...FORM, fills: [{ ...FORM.fills[0], swap: null }] })).toBeNull();
+    expect(parseTradeForm({ ...FORM, fills: [{ ...FORM.fills[0], swap: 1e12 }] })).toBeNull();
   });
 
   it("keeps half-typed numbers as null and an empty model for a discretionary trade", () => {

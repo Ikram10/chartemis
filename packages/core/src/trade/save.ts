@@ -91,7 +91,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
         const at = f.time ? parseWallTime(f.time, input.timeZone) : null;
         if (!at?.ok || !(f.price && f.price > 0) || !(f.lots && f.lots > 0)) return [];
         const cost = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
-        return [{ side: f.side === "Buy" ? "buy" : "sell", at: at.at.toISOString(), price: f.price, lots: f.lots, commission: cost(f.commission) + cost(f.fee), swap: 0 } as const];
+        return [{ side: f.side === "Buy" ? "buy" : "sell", at: at.at.toISOString(), price: f.price, lots: f.lots, commission: cost(f.commission) + cost(f.fee), swap: Number.isFinite(f.swap ?? 0) ? (f.swap ?? 0) : 0 } as const];
       });
   const ok = derived.r?.kind === "ok" ? derived.r : null;
   return {

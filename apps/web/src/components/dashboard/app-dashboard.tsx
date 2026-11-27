@@ -7,19 +7,24 @@ import { AppShell } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
 import { InfoTip } from "@/components/info-tip";
+import { EmptyKpiRow } from "@/components/dashboard/live-kpis";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { mixedReason } from "@/lib/accounts/selection";
 import type { Currency } from "@/lib/accounts/model";
 
-const KPIS = ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"] as const;
+/** The KPI row before any trade: every figure "—", never 0, with its definition. */
+export const EmptyKpis = EmptyKpiRow;
 
-/** "—" with words for screen readers: an empty figure is not a zero result. */
-function NoData() {
+/**
+ * A part of the Dashboard whose trades couldn't be read: one plain line, never figures that might
+ * be wrong (a card on the base balance would show a hit limit as clear).
+ */
+export function FiguresUnavailable({ label = "Figures", what = "Your figures" }: { label?: string; what?: string }) {
   return (
-    <span className="tabular-nums text-muted-foreground">
-      —<span className="sr-only"> no data yet</span>
-    </span>
+    <section aria-label={label} className="card-surface p-5">
+      <p className="type-body text-muted-foreground">{what} couldn&apos;t be read just now. Reload the page to try again.</p>
+    </section>
   );
 }
 
@@ -33,13 +38,17 @@ export function DashboardNextStep({
   totalAccounts,
   accountsPath,
   guided = false,
+  hasTrades = false,
 }: {
   activeAccounts: number;
   totalAccounts: number;
   accountsPath: string;
   /** Getting started is on the page and leads. */
   guided?: boolean;
+  /** Trades are in: the dashboard has filled in, so there is no next step to show. */
+  hasTrades?: boolean;
 }) {
+  if (hasTrades) return null;
   if (totalAccounts === 0 && !guided) {
     return (
       <EmptyState
@@ -82,7 +91,11 @@ export function AppDashboard({
   notice,
   gettingStarted,
   today,
+  todayBelow,
   cards,
+  kpis,
+  dateRange = "This month",
+  period,
   nextStep,
 }: {
   /** The lab's fixed clock; the real page uses the live UK time. */
@@ -95,28 +108,28 @@ export function AppDashboard({
   gettingStarted?: ReactNode;
   /** The Today card, when there is something real to show. */
   today?: ReactNode;
+  /** The Today card once trades are in: under the KPI row, so the figures lead. */
+  todayBelow?: ReactNode;
   /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
+  /** The KPI row on real trades; without it, the "—" row before any trade. */
+  kpis?: ReactNode;
+  /** The period the figures cover, shown in the header. */
+  dateRange?: string;
+  /** The period the figures cover, as plain text while Filters and Date range aren't built. */
+  period?: string;
   nextStep: ReactNode;
 }) {
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" soon dateRange="This month" account={account} viewMode={viewMode} actions={notice} />
+        <PageHeader title="Dashboard" soon dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} />
         {gettingStarted}
         {today}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {KPIS.map((k) => (
-            <section key={k} aria-label={k} className="card-surface flex flex-col gap-2 p-5">
-              <p className="type-label text-muted-foreground">{k}</p>
-              <p className="type-kpi">
-                <NoData />
-              </p>
-            </section>
-          ))}
-        </div>
+        {kpis ?? <EmptyKpis />}
+        {todayBelow}
         {cards}
-        <section aria-label="Next step" className="card-surface">
+        <section aria-label="Next step" className="card-surface empty:hidden">
           {nextStep}
         </section>
       </div>
@@ -136,6 +149,6 @@ export function MixedNotice({ currencies }: { currencies: readonly Currency[] })
 
 /** The challenge cards' grid. */
 export function ChallengeGrid({ children }: { children: ReactNode }) {
-  // As many cards across as fit, so an ultrawide screen shows three or four, not two stretched ones.
-  return <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fill,minmax(26rem,1fr))]">{children}</div>;
+  // As many cards across as fit; with fewer cards than tracks they stretch to fill the row (auto-fit).
+  return <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))]">{children}</div>;
 }

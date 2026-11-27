@@ -42,6 +42,13 @@ describe("tradePayload (Add trade → save_trade)", () => {
     expect(tradeProblems(p)).toEqual([]);
   });
 
+  it("Q122: a typed swap rides on its fill, signed, and the save still adds up", () => {
+    const p = payloadOf({ ...FORM, fills: [FORM.fills[0]!, { ...FORM.fills[1]!, swap: -6 }] });
+    expect(p.legs[1]!.swap).toBe(-6);
+    expect(p.net).toBeCloseTo(1956, 6);
+    expect(tradeProblems(p)).toEqual([]);
+  });
+
   it("No stop: no R, no risk, and still nothing to refuse", () => {
     const p = payloadOf({ ...FORM, noStop: true, stop: 1.08525 });
     expect(p).toMatchObject({ stop: null, noStop: true, risk: null, r: null, rStatus: "no-stop" });

@@ -94,7 +94,7 @@ export function GettingStarted({
         </div>
       ) : null}
       <p className="type-label text-muted-foreground">{setupFirst ? "Or set up each part yourself:" : "Next, finish setting up:"}</p>
-      <ol className="grid grid-cols-1 gap-3 md:grid-cols-3 2xl:grid-cols-5">
+      <ol className={cn("grid grid-cols-1 gap-3 md:grid-cols-3", steps.length > 5 ? "2xl:grid-cols-6" : "2xl:grid-cols-5")}>
         {steps.map((step, i) => {
           const isNext = step === next;
           const covered = setupFirst && SETUP_COVERS.includes(step.id) && !step.done;

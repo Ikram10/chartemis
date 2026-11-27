@@ -1,0 +1,215 @@
+"use client";
+
+import { Info } from "lucide-react";
+import { useMemo } from "react";
+import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
+import { StatWidget } from "@/components/stat-widget";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
+import { formatR } from "@/lib/format";
+import { formatMoney, unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
+
+/** The Dashboard's first row on real trades, already worked out on the server (core stats, nullable R). */
+export interface KpiFigures {
+  readonly trades: number;
+  /** Trades with an R: the base of every R and result figure. */
+  readonly withR: number;
+  readonly netR: number | null;
+  /** Null when the accounts use different currencies (Q93): money is never added across them. */
+  readonly netMoney: number | null;
+  /** Net money ÷ the accounts' base balance, in %; null when money is. */
+  readonly netPct: number | null;
+  /** Gross pips over every trade (before costs). */
+  readonly grossPips: number | null;
+  readonly currency: Currency | null;
+  readonly winRatePct: number | null;
+  readonly wins: number;
+  readonly breakevens: number;
+  readonly losses: number;
+  readonly profitFactor: number | null;
+  /** The wins' summed net R and the losses' (positive), for the profit factor's ring. */
+  readonly grossWinR: number;
+  readonly grossLossR: number;
+  readonly dayWinPct: number | null;
+  readonly days: number;
+  readonly dayWins: number;
+  readonly dayBreakevens: number;
+  readonly dayLosses: number;
+  /** The breakeven band a day's summed net R was judged against. */
+  readonly dayBreakevenR: number;
+  readonly avgWinR: number | null;
+  readonly avgLossR: number | null;
+}
+
+/** The five cards' labels and definitions, shared by the row before any trade and the live row. */
+export const KPI_DEFS = {
+  net: "Net of commission, fees and swap. R adds up trades with an R; a trade with no stop counts in money only.",
+  winRate: "Wins over trades with a result. A trade inside the account's breakeven band (±0.1R by default) is not a win.",
+  profitFactor: "Net R of the wins ÷ net R of the losses, from unrounded R. Breakevens are left out.",
+  dayWin: "Winning days over days with a result; a day's result is its summed net R. Trades with no R are left out.",
+  avg: "Average winning trade ÷ average losing trade, in R after costs.",
+} as const;
+
+export const KPI_LABELS = ["Net R", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"] as const;
+
+const NET_LABEL: Record<ViewMode, string> = {
+  r: "Net R",
+  currency: "Net P&L",
+  percent: "Net return",
+  pips: "Gross pips",
+  privacy: "Net R",
+};
+
+/** A card with no figure yet, shaped like `StatWidget` so the row doesn't shift when figures arrive. */
+export function EmptyStat({ label, definition, why, detail }: { label: string; definition: string; why: string; detail?: string }) {
+  return (
+    <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5">
+      <header className="col-span-2 flex items-center gap-1.5">
+        <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
+        <Tooltip>
+          <TooltipTrigger
+            aria-label={`What is ${label}?`}
+            className="rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+          </TooltipTrigger>
+          <TooltipContent>{definition}</TooltipContent>
+        </Tooltip>
+      </header>
+      <p className="type-kpi col-start-1 row-start-2 tabular-nums text-muted-foreground">
+        —<span className="sr-only"> {why}</span>
+      </p>
+      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground">{detail}</p>
+    </section>
+  );
+}
+
+/** Coloured by the sign as displayed (Q76): +0.004R shows "+0.00R" and has no colour. */
+const resultBySign = (v: number, digits: number): "win" | "loss" | undefined => {
+  const shown = Number(v.toFixed(digits));
+  return shown > 0 ? "win" : shown < 0 ? "loss" : undefined;
+};
+
+const GRID = "grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))]";
+
+/** The row before any trade: every figure "—", never 0, each with its definition (3B). */
+export function EmptyKpiRow() {
+  const defs = [KPI_DEFS.net, KPI_DEFS.winRate, KPI_DEFS.profitFactor, KPI_DEFS.dayWin, KPI_DEFS.avg];
+  return (
+    <div className={GRID}>
+      {KPI_LABELS.map((label, i) => (
+        <EmptyStat key={label} label={label} definition={defs[i]!} why="no data yet" />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The five KPI cards on real trades (design-direction §2.2, Phase 4B-iii-a), built like the lab's
+ * `KpiRow`: the net figure is the screen's hero; win rates carry the W/BE/L gauge, profit factor
+ * its ring and the averages their two bars. The net follows the view mode: money and % only when
+ * the accounts share a currency (Q93), pips gross; ratios stay in R. A figure with no trades behind
+ * it is "—", never 0.
+ */
+export function LiveKpis({ k }: { k: KpiFigures }) {
+  const mode = useViewMode((s) => s.mode);
+  const r = useMemo(() => unitFor("r"), []);
+  const pct = useMemo(() => unitFor("percent"), []);
+  const pips = useMemo(() => unitFor("pips"), []);
+  const money = useMemo(() => (k.currency ? (v: number) => formatMoney(v, CURRENCY_SYMBOL[k.currency!]) : null), [k.currency]);
+  // A figure that leaves trades with no R out says how many it used (feature-parity, nullable R).
+  const ofR = k.withR < k.trades ? `of ${k.withR} with R` : undefined;
+  const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+  // The net in the mode chosen; a mode that can't be shown (mixed currencies) says why.
+  const net: { value: number | null; format: (v: number) => string; digits: number; why: string } =
+    mode === "currency"
+      ? { value: money ? k.netMoney : null, format: money ?? r.full, digits: 2, why: "accounts in different currencies" }
+      : mode === "percent"
+        ? { value: k.netPct, format: pct.full, digits: 2, why: "accounts in different currencies" }
+        : mode === "pips"
+          ? { value: k.grossPips, format: pips.full, digits: 1, why: "no trades" }
+          : { value: k.netR, format: r.full, digits: 2, why: "no trades with R" };
+  const netDetail = [plural(k.trades, "trade"), mode !== "currency" && mode !== "percent" && mode !== "pips" && k.withR < k.trades ? `${k.withR} with R` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const ratio = k.avgWinR !== null && k.avgLossR !== null && k.avgLossR !== 0 ? k.avgWinR / Math.abs(k.avgLossR) : null;
+
+  return (
+    <div className={GRID}>
+      {net.value === null ? (
+        <EmptyStat label={NET_LABEL[mode]} definition={KPI_DEFS.net} why={net.why} detail={netDetail} />
+      ) : (
+        <StatWidget
+          label={NET_LABEL[mode]}
+          value={net.value}
+          format={net.format}
+          hero
+          result={resultBySign(net.value, net.digits)}
+          definition={mode === "pips" ? "Sum of every trade's price move, in pips, before costs. Not net: R and money include commission, fees and swap." : KPI_DEFS.net}
+          detail={netDetail}
+        />
+      )}
+      {k.winRatePct === null ? (
+        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" />
+      ) : (
+        <StatWidget
+          label="Trade win %"
+          value={Math.round(k.winRatePct)}
+          format="percent"
+          definition={KPI_DEFS.winRate}
+          detail={ofR}
+          visual={<WinGauge wins={k.wins} breakevens={k.breakevens} losses={k.losses} />}
+        />
+      )}
+      {k.profitFactor === null ? (
+        <EmptyStat label="Profit factor" definition={KPI_DEFS.profitFactor} why={k.withR ? "no losing trade yet" : "no trades with R"} detail={k.withR ? `${r.full(k.grossWinR)} · no losses` : undefined} />
+      ) : (
+        <StatWidget
+          label="Profit factor"
+          value={k.profitFactor}
+          format="ratio"
+          definition={KPI_DEFS.profitFactor}
+          detail={[`${r.full(k.grossWinR)} / ${r.full(-k.grossLossR)}`, ofR].filter(Boolean).join(" · ")}
+          visual={<ProfitRing grossProfit={k.grossWinR} grossLoss={k.grossLossR} label={`Wins ${r.full(k.grossWinR)}, losses ${r.full(-k.grossLossR)}`} />}
+        />
+      )}
+      {k.dayWinPct === null ? (
+        <EmptyStat label="Day win %" definition={KPI_DEFS.dayWin} why="no days with R" />
+      ) : (
+        <DayWin k={k} />
+      )}
+      {ratio === null ? (
+        <EmptyStat
+          label="Avg win / avg loss"
+          definition={KPI_DEFS.avg}
+          why={k.avgWinR === null && k.avgLossR === null ? "no wins or losses yet" : k.avgWinR === null ? "no wins yet" : "no losses yet"}
+          detail={k.avgWinR !== null ? `avg win ${formatR(k.avgWinR)}` : k.avgLossR !== null ? `avg loss ${formatR(k.avgLossR)}` : undefined}
+        />
+      ) : (
+        <StatWidget
+          label="Avg win / avg loss"
+          value={ratio}
+          format="ratio"
+          definition={KPI_DEFS.avg}
+          detail={ofR}
+          visual={<TwoBar win={k.avgWinR!} loss={Math.abs(k.avgLossR!)} winLabel={r.full(k.avgWinR!)} lossLabel={r.full(k.avgLossR!)} className="max-w-24" />}
+        />
+      )}
+    </div>
+  );
+}
+
+function DayWin({ k }: { k: KpiFigures }) {
+  const days = `${k.days} ${k.days === 1 ? "day" : "days"}`;
+  return (
+    <StatWidget
+      label="Day win %"
+      value={Math.round(k.dayWinPct!)}
+      format="percent"
+      definition={`${KPI_DEFS.dayWin} Breakeven within ±${k.dayBreakevenR}R.`}
+      detail={k.withR === k.trades ? days : `of ${days} with R`}
+      visual={<WinGauge wins={k.dayWins} breakevens={k.dayBreakevens} losses={k.dayLosses} unit="days" />}
+    />
+  );
+}
