@@ -23,6 +23,22 @@ function NoData() {
   );
 }
 
+/** The KPI row before any trade: every figure "—", never 0. */
+export function EmptyKpis() {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {KPIS.map((k) => (
+        <section key={k} aria-label={k} className="card-surface flex flex-col gap-2 p-5">
+          <p className="type-label text-muted-foreground">{k}</p>
+          <p className="type-kpi">
+            <NoData />
+          </p>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The next step under the KPI row: one plain message (Q20, Q92: no slogan on an empty state).
  * While Getting started shows, it carries the setup steps, so this only says the dashboard waits
@@ -83,6 +99,8 @@ export function AppDashboard({
   gettingStarted,
   today,
   cards,
+  kpis,
+  dateRange = "This month",
   nextStep,
 }: {
   /** The lab's fixed clock; the real page uses the live UK time. */
@@ -97,24 +115,19 @@ export function AppDashboard({
   today?: ReactNode;
   /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
+  /** The KPI row on real trades; without it, the "—" row before any trade. */
+  kpis?: ReactNode;
+  /** The period the figures cover, shown in the header. */
+  dateRange?: string;
   nextStep: ReactNode;
 }) {
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" soon dateRange="This month" account={account} viewMode={viewMode} actions={notice} />
+        <PageHeader title="Dashboard" soon dateRange={dateRange} account={account} viewMode={viewMode} actions={notice} />
         {gettingStarted}
         {today}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {KPIS.map((k) => (
-            <section key={k} aria-label={k} className="card-surface flex flex-col gap-2 p-5">
-              <p className="type-label text-muted-foreground">{k}</p>
-              <p className="type-kpi">
-                <NoData />
-              </p>
-            </section>
-          ))}
-        </div>
+        {kpis ?? <EmptyKpis />}
         {cards}
         <section aria-label="Next step" className="card-surface">
           {nextStep}

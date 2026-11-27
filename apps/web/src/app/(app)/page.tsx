@@ -2,7 +2,8 @@ import { cache, Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
-import { AppDashboard, ChallengeGrid, DashboardNextStep, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { challengeView } from "@/lib/accounts/challenge";
@@ -12,6 +13,8 @@ import { dismissGettingStarted } from "@/lib/onboarding/actions";
 import { loadSetupProgress } from "@/lib/onboarding/data";
 import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
+import { kpiFigures } from "@/lib/trades/kpis";
+import { loadAccountTrades } from "@/lib/trades/ledger";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -38,6 +41,12 @@ export default function HomePage() {
           <Today />
         </Suspense>
       }
+      dateRange="All time"
+      kpis={
+        <Suspense fallback={<EmptyKpis />}>
+          <Kpis />
+        </Suspense>
+      }
       cards={
         <Suspense fallback={<ChallengeCardSkeleton />}>
           <Cards />
@@ -59,20 +68,38 @@ async function Notice() {
   return selection.currency === "mixed" ? <MixedNotice currencies={currenciesOf(selection.accounts)} /> : null;
 }
 
-/** Each selected account's firm limits as of now: one calculation for the Today card and the challenge cards. */
-const challengeViews = cache(async () => {
+/** The selected accounts' ledgers and closed live trades (Q81, Q86). None before settings are saved: no trade can exist yet. */
+const accountTrades = cache(async () => {
   const [{ selection }, saved] = await Promise.all([data(), loadTradingSettings("/")]);
   const now = new Date();
+  const trades = saved.settings ? await loadAccountTrades(selection.accounts, saved.settings.timeZone, now) : new Map();
+  return { selection, saved, now, trades };
+});
+
+/** Each selected account's firm limits as of now: one calculation for the Today card and the challenge cards. */
+const challengeViews = cache(async () => {
+  const { selection, saved, now, trades } = await accountTrades();
   // Your Risk per trade, for what can still be lost today in R (D3); null when off.
   const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
   return selection.accounts
-    .map((account) => ({
-      account,
-      // Q94, Q96: no trades yet, so today's balance is the base balance and no day has been traded.
-      view: challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now, maxRiskPct }),
-    }))
+    .map((account) => {
+      const ledger = trades.get(account.id)?.ledger;
+      // Q94, Q96: before any trade the account is measured from its base balance. Equity is the
+      // realised balance until open positions are tracked (no price data in Phase 4).
+      const view = ledger
+        ? challengeView({ account, balance: ledger.balance, equity: ledger.balance, dayStartBalance: ledger.dayStartBalance, highestBalance: ledger.peak, tradingDays: ledger.tradingDays, now, maxRiskPct })
+        : challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now, maxRiskPct });
+      return { account, view, noTrades: !ledger || ledger.trades === 0 };
+    })
     .filter((c) => !c.view.empty);
 });
+
+async function Kpis() {
+  const { selection, trades } = await accountTrades();
+  const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, trades: trades.get(a.id)?.trades ?? [] }));
+  if (!accounts.some((a) => a.trades.length)) return <EmptyKpis />;
+  return <LiveKpis k={kpiFigures(accounts)} />;
+}
 
 async function Setup() {
   const progress = await loadSetupProgress("/");
@@ -98,7 +125,7 @@ async function Cards() {
   return (
     <ChallengeGrid>
       {hint}
-      {cards.map(({ account, view }) => (
+      {cards.map(({ account, view, noTrades }) => (
         <ChallengeCard
           key={account.id}
           name={account.name}
@@ -109,7 +136,7 @@ async function Cards() {
           riskNotSet={saved.settings === null}
           currency={account.currency}
           view={view}
-          noTrades
+          noTrades={noTrades}
           hideToday
         />
       ))}
