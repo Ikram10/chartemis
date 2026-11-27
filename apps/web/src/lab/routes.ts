@@ -345,6 +345,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows buffers in money and R, risk per trade, the next session and your rules.",
   },
   {
+    path: "/lab/app-shell/with-trades" as Route,
+    title: "Signed-in app, with trades",
+    description: "The fixture month through the live ledger and KPI maths: the KPI row, the challenge card and the Today card on real balances, buffers and trading days (4B-iii-a).",
+  },
+  {
     path: "/lab/app-shell/all-archived" as Route,
     title: "Signed-in app, every account archived",
     description: "The real Dashboard when no account is active.",

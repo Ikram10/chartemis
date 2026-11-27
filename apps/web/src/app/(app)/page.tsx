@@ -1,8 +1,9 @@
+import { unstable_rethrow } from "next/navigation";
 import { cache, Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
-import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, KpisUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -72,8 +73,19 @@ async function Notice() {
 const accountTrades = cache(async () => {
   const [{ selection }, saved] = await Promise.all([data(), loadTradingSettings("/")]);
   const now = new Date();
-  const trades = saved.settings ? await loadAccountTrades(selection.accounts, saved.settings.timeZone, now) : new Map();
-  return { selection, saved, now, trades };
+  // A failed read must not take the whole Dashboard down: the cards fall back to the base balance
+  // and the KPI row says the figures couldn't be read.
+  let trades: Awaited<ReturnType<typeof loadAccountTrades>> = new Map();
+  let failed = false;
+  if (saved.settings) {
+    try {
+      trades = await loadAccountTrades(selection.accounts, saved.settings.timeZone, now);
+    } catch (e) {
+      unstable_rethrow(e);
+      failed = true;
+    }
+  }
+  return { selection, saved, now, trades, failed };
 });
 
 /** Each selected account's firm limits as of now: one calculation for the Today card and the challenge cards. */
@@ -95,7 +107,8 @@ const challengeViews = cache(async () => {
 });
 
 async function Kpis() {
-  const { selection, trades } = await accountTrades();
+  const { selection, trades, failed } = await accountTrades();
+  if (failed) return <KpisUnavailable />;
   const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, trades: trades.get(a.id)?.trades ?? [] }));
   if (!accounts.some((a) => a.trades.length)) return <EmptyKpis />;
   return <LiveKpis k={kpiFigures(accounts)} />;
@@ -145,13 +158,14 @@ async function Cards() {
 }
 
 async function NextStep() {
-  const [{ accounts }, progress] = await Promise.all([data(), loadSetupProgress("/")]);
+  const [{ accounts }, progress, { trades }] = await Promise.all([data(), loadSetupProgress("/"), accountTrades()]);
   return (
     <DashboardNextStep
       activeAccounts={accounts.filter((a) => a.status === "active").length}
       totalAccounts={accounts.length}
       accountsPath="/settings/accounts"
       guided={progress ? showGettingStarted(progress.steps, progress.dismissed) : false}
+      hasTrades={[...trades.values()].some((t) => t.trades.length > 0)}
     />
   );
 }

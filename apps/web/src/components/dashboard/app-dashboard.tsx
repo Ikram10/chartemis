@@ -39,6 +39,15 @@ export function EmptyKpis() {
   );
 }
 
+/** The KPI row when the trades couldn't be read: one plain line, never figures that might be wrong. */
+export function KpisUnavailable() {
+  return (
+    <section aria-label="Figures" className="card-surface p-5">
+      <p className="type-body text-muted-foreground">Your figures couldn&apos;t be read just now. Reload the page to try again.</p>
+    </section>
+  );
+}
+
 /**
  * The next step under the KPI row: one plain message (Q20, Q92: no slogan on an empty state).
  * While Getting started shows, it carries the setup steps, so this only says the dashboard waits
@@ -49,13 +58,17 @@ export function DashboardNextStep({
   totalAccounts,
   accountsPath,
   guided = false,
+  hasTrades = false,
 }: {
   activeAccounts: number;
   totalAccounts: number;
   accountsPath: string;
   /** Getting started is on the page and leads. */
   guided?: boolean;
+  /** Trades are in: the dashboard has filled in, so there is no next step to show. */
+  hasTrades?: boolean;
 }) {
+  if (hasTrades) return null;
   if (totalAccounts === 0 && !guided) {
     return (
       <EmptyState
@@ -129,7 +142,7 @@ export function AppDashboard({
         {today}
         {kpis ?? <EmptyKpis />}
         {cards}
-        <section aria-label="Next step" className="card-surface">
+        <section aria-label="Next step" className="card-surface empty:hidden">
           {nextStep}
         </section>
       </div>
