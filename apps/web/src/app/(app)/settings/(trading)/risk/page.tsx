@@ -4,7 +4,7 @@ import { SettingsFrame } from "@/components/settings/settings-frame";
 import { AppSettings } from "@/components/trading-settings/app-settings";
 import { AppSettingsSkeleton } from "@/components/trading-settings/skeleton";
 import { RiskSettingsPage } from "@/components/trading-settings/risk-page";
-import { RiskCapTagCard } from "@/components/trading-settings/risk-cap-tag-card";
+import { RiskCapTagCard, RiskCapTagSkeleton } from "@/components/trading-settings/risk-cap-tag-card";
 
 export const metadata: Metadata = { title: "Risk · Settings" };
 
@@ -16,7 +16,7 @@ export default function RiskSettingsRoute() {
           <RiskSettingsPage />
         </AppSettings>
       </Suspense>
-      <Suspense fallback={null}>
+      <Suspense fallback={<RiskCapTagSkeleton />}>
         <RiskCapTagCard />
       </Suspense>
     </SettingsFrame>

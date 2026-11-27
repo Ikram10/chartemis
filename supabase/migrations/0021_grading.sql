@@ -5,15 +5,22 @@
 -- `snapshotOf`), the verdict, the A+ mark, each rule's result and reason, the trade's tags (by tag id,
 -- never by value), an optional emotion and the seconds the grade took. Core `reviewPayload` builds
 -- what `save_review` receives and `reviewProblems` refuses the same shapes in the same words; a
--- drift test runs both.
+-- reviews_rls.sql checks SQL's refusals in core's words.
 --
 -- Also here:
--- - `set_trade_stop`: the grading panel's stop for a trade with no R. Core `computeR` works out the
---   risk and R (SQL has no pip value); SQL checks the stop's side and that R = net ÷ risk, as save_trade.
+-- - The grading panel's stop for a trade with no R travels with the review (`p.stop`) and is saved in
+--   the same transaction. Core `computeR` works out the risk and R (SQL has no pip value); SQL checks
+--   the stop's side and that R = net ÷ risk, as save_trade.
 -- - `set_risk_cap_tag`: the Mistakes tag a risk above your cap adds (Q120), on Settings → Risk.
--- - New closes on a graded trade keep its review, marked `closes_changed` (Q134).
--- - Once graded, a trade's model and flag change only by grading it again (Q135).
+-- - A review keeps the trade's R, net, lots and close as graded, so the page can say when the trade
+--   changed since (new closes joined, Q134, or an edit); the grade is never removed for it.
+-- - Once graded, a trade's model and flag change only by grading it again (Q135), and it stays a
+--   live trade with its stop.
 -- - Undo import refuses when a trade it created has been graded (its grade would be lost).
+-- - SQL checks the verdict against the hard rules (a missed one is a rule break unless discretionary)
+--   and the results against the snapshot one for one. The score, the pass mark and the risk cap stay
+--   core's (the snapshot keeps them, Q121), as save_trade trusts core's gross: a caller can only
+--   misstate their own grade.
 
 create table public.trade_reviews (
   trade_id uuid primary key,
@@ -29,17 +36,23 @@ create table public.trade_reviews (
   emotion text check (emotion is null or emotion in ('Calm', 'Focused', 'Confident', 'Patient', 'Anxious', 'Frustrated', 'Impatient', 'FOMO', 'Overconfident', 'Fearful', 'Tired', 'Bored')),
   seconds integer check (seconds is null or seconds between 0 and 86400),
   graded_at timestamptz not null default now(),
-  -- New closes joined the trade after it was graded (Q134): the grade stays, with a nudge to re-grade.
-  closes_changed boolean not null default false,
+  -- The trade as graded (Q134): when it changes later (new closes, an edit), the page says so and
+  -- nudges a re-grade; the grade itself stays.
+  graded_r numeric,
+  graded_net numeric,
+  graded_lots numeric,
+  graded_closed_at timestamptz,
   unique (trade_id, user_id),
   foreign key (trade_id, user_id) references public.trades (id, user_id) on delete cascade,
   foreign key (model_id, user_id) references public.models (id, user_id) on delete no action,
   check (model_id is not null or discretionary),
   check ((model_id is null) = (snapshot is null)),
   check (not a_plus or verdict = 'ok'),
-  check (discretionary = (verdict = 'discretionary'))
+  check (discretionary = (verdict = 'discretionary')),
+  check (score_passed is null or score_total is null or score_passed <= score_total)
 );
 create index trade_reviews_user_idx on public.trade_reviews (user_id, graded_at desc);
+create index trade_reviews_model_idx on public.trade_reviews (model_id, user_id);
 
 create table public.trade_rule_results (
   trade_id uuid not null,
@@ -93,12 +106,15 @@ declare
   y record;
   v_ids uuid[] := '{}';
 begin
-  if pg_catalog.jsonb_typeof(p) <> 'object'
-     or pg_catalog.jsonb_typeof(p -> 'discretionary') <> 'boolean' or pg_catalog.jsonb_typeof(p -> 'aPlus') <> 'boolean'
-     or pg_catalog.jsonb_typeof(p -> 'results') <> 'array' or pg_catalog.jsonb_typeof(p -> 'tagIds') <> 'array'
-     or pg_catalog.jsonb_typeof(p -> 'verdict') <> 'string' or not (p ? 'snapshot') or not (p ? 'modelId') or not (p ? 'emotion') or not (p ? 'seconds')
-     or (p ->> 'tradeId') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-     or (pg_catalog.jsonb_typeof(p -> 'modelId') <> 'null' and (p ->> 'modelId') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') then
+  -- `is distinct from`: a missing key is a NULL type, which must fail the check, never skip it.
+  if pg_catalog.jsonb_typeof(p) is distinct from 'object'
+     or pg_catalog.jsonb_typeof(p -> 'discretionary') is distinct from 'boolean' or pg_catalog.jsonb_typeof(p -> 'aPlus') is distinct from 'boolean'
+     or pg_catalog.jsonb_typeof(p -> 'results') is distinct from 'array' or pg_catalog.jsonb_typeof(p -> 'tagIds') is distinct from 'array'
+     or pg_catalog.jsonb_typeof(p -> 'verdict') is distinct from 'string' or not (p ? 'snapshot') or not (p ? 'modelId') or not (p ? 'emotion') or not (p ? 'seconds')
+     or coalesce(p ->> 'tradeId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     or pg_catalog.jsonb_typeof(p -> 'modelId') not in ('null', 'string')
+     or (pg_catalog.jsonb_typeof(p -> 'modelId') = 'string' and (p ->> 'modelId') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+     or pg_catalog.jsonb_array_length(p -> 'results') > 500 then
     return 'Bad payload';
   end if;
   v_disc := (p -> 'discretionary')::boolean;
@@ -133,8 +149,15 @@ begin
     return 'A review on a model keeps its snapshot.';
   end if;
   if v_snap is not null and (v_model is null or (v_snap ->> 'schema') is distinct from '1' or (v_snap -> 'model' ->> 'id') is distinct from v_model::text
-     or pg_catalog.jsonb_typeof(v_snap -> 'groups') <> 'array') then
+     or pg_catalog.jsonb_typeof(v_snap -> 'groups') is distinct from 'array') then
     return 'The snapshot names another model.';
+  end if;
+  -- The score as core wrote it: whole numbers, passed no more than total, a known basis.
+  if v_snap is not null and (pg_catalog.jsonb_typeof(v_snap -> 'score' -> 'passed') is distinct from 'number' or pg_catalog.jsonb_typeof(v_snap -> 'score' -> 'total') is distinct from 'number'
+     or (v_snap -> 'score' ->> 'passed') !~ '^[0-9]{1,4}$' or (v_snap -> 'score' ->> 'total') !~ '^[0-9]{1,4}$'
+     or (v_snap -> 'score' ->> 'passed')::integer > (v_snap -> 'score' ->> 'total')::integer
+     or (v_snap -> 'score' ->> 'basis') is distinct from 'sections' and (v_snap -> 'score' ->> 'basis') is distinct from 'rules') then
+    return 'Bad payload';
   end if;
   if v_verdict not in ('ok', 'rule-break', 'discretionary') then
     return 'A saved review has a verdict.';
@@ -151,19 +174,30 @@ begin
 
   -- Every rule the snapshot names is one of the model's own.
   if v_snap is not null then
+    if (select pg_catalog.count(*) from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r) > 500
+       or exists (select 1 from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g
+                  where pg_catalog.jsonb_typeof(g.value -> 'rules') is distinct from 'array'
+                     or coalesce(g.value ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                     or not exists (select 1 from public.rule_groups rg where rg.id = (g.value ->> 'id')::uuid and rg.model_id = v_model and rg.user_id = p_me)) then
+      return 'The snapshot names a rule this model doesn''t have.';
+    end if;
     for x in
       select r.value as rule from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r
     loop
-      if (x.rule ->> 'id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      if coalesce(x.rule ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          or not exists (select 1 from public.rules where id = (x.rule ->> 'id')::uuid and model_id = v_model and user_id = p_me) then
         return 'The snapshot names a rule this model doesn''t have.';
       end if;
     end loop;
+    if (select pg_catalog.count(distinct r.value ->> 'id') from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r)
+       <> (select pg_catalog.count(*) from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r) then
+      return 'The snapshot names a rule this model doesn''t have.';
+    end if;
   end if;
 
   -- Each result matches the snapshot; reasons are one short line; each rule once.
   for x in select value v from pg_catalog.jsonb_array_elements(p -> 'results') loop
-    if pg_catalog.jsonb_typeof(x.v) <> 'object' or (x.v ->> 'ruleId') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    if pg_catalog.jsonb_typeof(x.v) is distinct from 'object' or coalesce(x.v ->> 'ruleId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
       return 'Bad payload';
     end if;
     if (x.v ->> 'ruleId')::uuid = any (v_ids) then
@@ -173,14 +207,28 @@ begin
     select r.value as rule into y
     from pg_catalog.jsonb_array_elements(coalesce(v_snap -> 'groups', '[]')) g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r
     where r.value ->> 'id' = x.v ->> 'ruleId';
-    if not found or (x.v ->> 'result') not in ('met', 'missed', 'na') or (y.rule ->> 'result') is distinct from (x.v ->> 'result') then
+    if not found or coalesce(x.v ->> 'result', '') not in ('met', 'missed', 'na') or (y.rule ->> 'result') is distinct from (x.v ->> 'result') then
       return 'A rule''s result differs from the snapshot''s.';
     end if;
-    if pg_catalog.jsonb_typeof(x.v -> 'reason') not in ('null', 'string')
+    if coalesce(pg_catalog.jsonb_typeof(x.v -> 'reason'), '') not in ('null', 'string')
        or (pg_catalog.jsonb_typeof(x.v -> 'reason') = 'string' and (pg_catalog.char_length(x.v ->> 'reason') not between 1 and 500 or (x.v ->> 'reason') ~ '[\r\n\v\f\u0085\u2028\u2029]')) then
       return 'A reason is one line of up to 500 characters.';
     end if;
   end loop;
+
+  -- Every rule the snapshot graded has its one result here (an Info rule or one left undecided has none).
+  if v_snap is not null and (select pg_catalog.count(*) from pg_catalog.jsonb_array_elements(v_snap -> 'groups') g, pg_catalog.jsonb_array_elements(g.value -> 'rules') r
+                             where r.value ->> 'result' in ('met', 'missed', 'na') and r.value ->> 'kind' is distinct from 'info')
+                            <> pg_catalog.jsonb_array_length(p -> 'results') then
+    return 'A rule''s result differs from the snapshot''s.';
+  end if;
+  -- A missed hard rule is a rule break whatever the score (Q18), unless the trade is discretionary (Q101).
+  if v_verdict = 'ok' and exists (
+       select 1 from pg_catalog.jsonb_array_elements(p -> 'results') e
+       join public.rules r on r.id = (e.value ->> 'ruleId')::uuid and r.user_id = p_me
+       where e.value ->> 'result' = 'missed' and r.kind = 'hard') then
+    return 'A missed hard rule makes the verdict Rule break.';
+  end if;
 
   -- Tags: your own, live, each once, on this trade's model (or allowed with no model).
   if pg_catalog.jsonb_array_length(p -> 'tagIds') > 50
@@ -206,21 +254,22 @@ begin
   end loop;
   -- A missed rule's Mistakes tag is on the trade (core adds it by itself).
   for x in
-    select r.mistake_tag_id, tg.value from pg_catalog.jsonb_array_elements(p -> 'results') e
-    join public.rules r on r.id = (e.value ->> 'ruleId')::uuid and r.user_id = p_me
-    join public.tags tg on tg.id = r.mistake_tag_id and tg.user_id = p_me and tg.archived_at is null
-    where e.value ->> 'result' = 'missed' and r.mistake_tag_id is not null
+    select tg.id as mistake_tag_id, tg.value
+    from pg_catalog.jsonb_array_elements(coalesce(v_snap -> 'groups', '[]')) g, pg_catalog.jsonb_array_elements(g.value -> 'rules') sr
+    join public.tags tg on tg.id::text = sr.value -> 'mistakeTag' ->> 'id' and tg.user_id = p_me and tg.archived_at is null
+    join public.tag_categories c on c.id = tg.category_id and c.user_id = p_me and c.archived_at is null
+    where sr.value ->> 'result' = 'missed'
   loop
     if not (p -> 'tagIds') ? x.mistake_tag_id::text then
       return pg_catalog.format('A missed rule adds the Mistakes tag "%s".', x.value);
     end if;
   end loop;
 
-  if pg_catalog.jsonb_typeof(p -> 'emotion') not in ('null', 'string')
+  if coalesce(pg_catalog.jsonb_typeof(p -> 'emotion'), '') not in ('null', 'string')
      or (pg_catalog.jsonb_typeof(p -> 'emotion') = 'string' and (p ->> 'emotion') not in ('Calm', 'Focused', 'Confident', 'Patient', 'Anxious', 'Frustrated', 'Impatient', 'FOMO', 'Overconfident', 'Fearful', 'Tired', 'Bored')) then
     return 'That emotion isn''t one of the twelve.';
   end if;
-  if pg_catalog.jsonb_typeof(p -> 'seconds') not in ('null', 'number')
+  if coalesce(pg_catalog.jsonb_typeof(p -> 'seconds'), '') not in ('null', 'number')
      or (pg_catalog.jsonb_typeof(p -> 'seconds') = 'number' and ((p ->> 'seconds')::numeric <> pg_catalog.trunc((p ->> 'seconds')::numeric) or (p ->> 'seconds')::numeric not between 0 and 86400)) then
     return 'The time taken is out of range.';
   end if;
@@ -229,7 +278,8 @@ end;
 $$;
 
 -- Save a review in one transaction, replacing any earlier one (Q136). p_rev is the trade's rev.
--- Returns the trade's new rev.
+-- `p.stop` (optional) is the panel's stop for a trade with no R: {stop, risk, r, plannedR}, R and risk
+-- worked out by core; it is saved first, so the review sees the trade's R. Returns the trade's new rev.
 create function public.save_review(p jsonb, p_rev integer)
 returns integer
 language plpgsql
@@ -244,20 +294,74 @@ declare
   v_model uuid;
   v_snap jsonb;
   v_rev integer;
+  v_be numeric;
+  st jsonb;
+  v_stop numeric;
+  v_risk numeric;
+  v_r numeric;
+  v_planned numeric;
 begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p is null or p_rev is null or pg_catalog.jsonb_typeof(p) <> 'object' then
+  if p is null or p_rev is null or pg_catalog.jsonb_typeof(p) is distinct from 'object' or coalesce(p ->> 'tradeId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
-  if (p ->> 'tradeId') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-    select * into t from public.trades where id = (p ->> 'tradeId')::uuid and user_id = me for update;
-    if found and t.rev <> p_rev then
-      raise exception 'Changed elsewhere' using errcode = '40001';
-    end if;
+  select * into t from public.trades where id = (p ->> 'tradeId')::uuid and user_id = me for update;
+  if not found then
+    raise exception 'Trade not found' using errcode = 'P0002';
   end if;
+  if t.rev <> p_rev then
+    raise exception 'Changed elsewhere' using errcode = '40001';
+  end if;
+
+  -- The panel's stop, when the trade had none.
+  st := p -> 'stop';
+  if st is not null and pg_catalog.jsonb_typeof(st) <> 'null' then
+    if pg_catalog.jsonb_typeof(st) is distinct from 'object'
+       or pg_catalog.jsonb_typeof(st -> 'stop') is distinct from 'number' or pg_catalog.jsonb_typeof(st -> 'risk') is distinct from 'number'
+       or pg_catalog.jsonb_typeof(st -> 'r') is distinct from 'number' or coalesce(pg_catalog.jsonb_typeof(st -> 'plannedR'), '') not in ('null', 'number') then
+      raise exception 'Bad payload' using errcode = '22023';
+    end if;
+    v_stop := (st ->> 'stop')::numeric;
+    v_risk := (st ->> 'risk')::numeric;
+    v_r := (st ->> 'r')::numeric;
+    v_planned := case when pg_catalog.jsonb_typeof(st -> 'plannedR') = 'number' then (st ->> 'plannedR')::numeric end;
+    if v_stop <= 0 or v_risk <= 0 or v_stop >= 1000000000 or v_risk >= 1000000000 or pg_catalog.abs(v_r) >= 1000000
+       or (v_planned is not null and (v_planned <= 0 or v_planned >= 1000000)) then
+      raise exception 'Bad payload' using errcode = '22023';
+    end if;
+    if t.archived_at is not null then
+      raise exception 'This trade is archived. Restore it to grade it.' using errcode = '23514';
+    end if;
+    if t.trade_type <> 'live' or t.net is null then
+      raise exception 'Only a live trade is graded.' using errcode = '23514';
+    end if;
+    if t.r_status not in ('no-stop', 'invalid-stop') then
+      raise exception 'This trade already has its stop.' using errcode = '23514';
+    end if;
+    select breakeven_r into v_be from public.accounts where id = t.account_id and user_id = me and status = 'active';
+    if not found then
+      raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
+    end if;
+    if (t.direction = 'long' and v_stop >= t.entry) or (t.direction = 'short' and v_stop <= t.entry) then
+      raise exception 'The stop must be on the loss side of the entry.' using errcode = '23514';
+    end if;
+    if pg_catalog.abs(v_r - t.net / v_risk) > 0.000001 * greatest(1, pg_catalog.abs(v_r)) then
+      raise exception 'R must equal net ÷ risk.' using errcode = '23514';
+    end if;
+    if v_planned is not null and (t.target is null or (t.direction = 'long' and t.target <= t.entry) or (t.direction = 'short' and t.target >= t.entry)) then
+      raise exception 'Planned R needs a target on the profit side.' using errcode = '23514';
+    end if;
+    update public.trades set
+      stop = v_stop, no_stop = false, risk = v_risk, r = v_r, r_status = 'ok', planned_r = v_planned,
+      result = case when pg_catalog.abs(v_r) <= v_be + 1e-9 then 'breakeven' when v_r > 0 then 'win' else 'loss' end,
+      hand_edited = true, updated_at = now()
+    where id = t.id;
+    select * into t from public.trades where id = t.id;
+  end if;
+
   problem := public.review_problem(me, p);
   if problem = 'Bad payload' then
     raise exception 'Bad payload' using errcode = '22023';
@@ -267,8 +371,8 @@ begin
     raise exception '%', problem using errcode = '23514';
   end if;
   v_trade := t.id;
-  v_model := case when pg_catalog.jsonb_typeof(p -> 'modelId') = 'null' then null else (p ->> 'modelId')::uuid end;
-  v_snap := case when pg_catalog.jsonb_typeof(p -> 'snapshot') = 'object' then p -> 'snapshot' else null end;
+  v_model := case when pg_catalog.jsonb_typeof(p -> 'modelId') = 'string' then (p ->> 'modelId')::uuid end;
+  v_snap := case when pg_catalog.jsonb_typeof(p -> 'snapshot') = 'object' then p -> 'snapshot' end;
 
   -- The model and flag graded on become the trade's (Q133); the guard below lets only this through.
   perform pg_catalog.set_config('chartemis.grading', 'on', true);
@@ -277,13 +381,15 @@ begin
   perform pg_catalog.set_config('chartemis.grading', 'off', true);
 
   delete from public.trade_reviews where trade_id = v_trade and user_id = me;
-  insert into public.trade_reviews (trade_id, user_id, model_id, discretionary, snapshot, score_passed, score_total, score_basis, verdict, a_plus, emotion, seconds)
+  insert into public.trade_reviews (trade_id, user_id, model_id, discretionary, snapshot, score_passed, score_total, score_basis, verdict, a_plus, emotion, seconds,
+                                    graded_r, graded_net, graded_lots, graded_closed_at)
   values (
     v_trade, me, v_model, (p -> 'discretionary')::boolean, v_snap,
     (v_snap -> 'score' ->> 'passed')::integer, (v_snap -> 'score' ->> 'total')::integer, v_snap -> 'score' ->> 'basis',
     p ->> 'verdict', (p -> 'aPlus')::boolean,
     case when pg_catalog.jsonb_typeof(p -> 'emotion') = 'string' then p ->> 'emotion' end,
-    case when pg_catalog.jsonb_typeof(p -> 'seconds') = 'number' then (p ->> 'seconds')::integer end
+    case when pg_catalog.jsonb_typeof(p -> 'seconds') = 'number' then (p ->> 'seconds')::integer end,
+    t.r, t.net, t.lots, t.closed_at
   );
   insert into public.trade_rule_results (trade_id, user_id, rule_id, result, reason)
   select v_trade, me, (e.value ->> 'ruleId')::uuid, e.value ->> 'result',
@@ -296,67 +402,6 @@ begin
 end;
 $$;
 
--- The grading panel's stop for a trade with no R. Returns the trade's new rev.
-create function public.set_trade_stop(p_id uuid, p_stop numeric, p_risk numeric, p_r numeric, p_planned_r numeric, p_rev integer)
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  me uuid := auth.uid();
-  t public.trades;
-  v_be numeric;
-  v_rev integer;
-begin
-  if me is null then
-    raise exception 'Not signed in' using errcode = '28000';
-  end if;
-  if p_id is null or p_rev is null or p_stop is null or p_risk is null or p_r is null then
-    raise exception 'Bad payload' using errcode = '22023';
-  end if;
-  if p_stop = 'NaN' or p_risk = 'NaN' or p_r = 'NaN' or p_planned_r = 'NaN' or p_stop <= 0 or p_risk <= 0 or p_stop >= 1000000000 or p_risk >= 1000000000
-     or pg_catalog.abs(p_r) >= 1000000 or (p_planned_r is not null and (p_planned_r <= 0 or p_planned_r >= 1000000)) then
-    raise exception 'Bad payload' using errcode = '22023';
-  end if;
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
-  select * into t from public.trades where id = p_id and user_id = me for update;
-  if not found then
-    raise exception 'Trade not found' using errcode = 'P0002';
-  end if;
-  if t.rev <> p_rev then
-    raise exception 'Changed elsewhere' using errcode = '40001';
-  end if;
-  if t.archived_at is not null then
-    raise exception 'This trade is archived. Restore it to change it.' using errcode = '23514';
-  end if;
-  if t.trade_type <> 'live' or t.net is null then
-    raise exception 'Only a live trade takes a stop here.' using errcode = '23514';
-  end if;
-  if t.r_status not in ('no-stop', 'invalid-stop') then
-    raise exception 'This trade already has its stop.' using errcode = '23514';
-  end if;
-  select breakeven_r into v_be from public.accounts where id = t.account_id and user_id = me and status = 'active';
-  if not found then
-    raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
-  end if;
-  if (t.direction = 'long' and p_stop >= t.entry) or (t.direction = 'short' and p_stop <= t.entry) then
-    raise exception 'The stop must be on the loss side of the entry.' using errcode = '23514';
-  end if;
-  if pg_catalog.abs(p_r - t.net / p_risk) > 0.000001 * greatest(1, pg_catalog.abs(p_r)) then
-    raise exception 'R must equal net ÷ risk.' using errcode = '23514';
-  end if;
-  if p_planned_r is not null and t.target is null then
-    raise exception 'Planned R needs a target.' using errcode = '23514';
-  end if;
-  update public.trades set
-    stop = p_stop, no_stop = false, risk = p_risk, r = p_r, r_status = 'ok', planned_r = p_planned_r,
-    result = case when pg_catalog.abs(p_r) <= v_be + 1e-9 then 'breakeven' when p_r > 0 then 'win' else 'loss' end,
-    hand_edited = true, rev = rev + 1, updated_at = now()
-  where id = t.id returning rev into v_rev;
-  return v_rev;
-end;
-$$;
 
 -- The Mistakes tag a risk above your cap adds (Q120), or none. One field of its own: it leaves the
 -- settings' rev alone, so the Risk page's other saves never read it as a change elsewhere.
@@ -381,7 +426,8 @@ begin
     select case
       when not exists (select 1 from public.tags tg join public.tag_categories c on c.id = tg.category_id and c.user_id = me
                        where tg.id = p_tag and tg.user_id = me and c.kind = 'mistakes') then 'Pick a tag from your Mistakes category.'
-      when exists (select 1 from public.tags where id = p_tag and user_id = me and archived_at is not null) then 'That tag is archived.'
+      when exists (select 1 from public.tags tg join public.tag_categories c on c.id = tg.category_id and c.user_id = me
+                   where tg.id = p_tag and tg.user_id = me and (tg.archived_at is not null or c.archived_at is not null)) then 'That tag is archived.'
     end into problem;
     if problem is not null then
       raise exception '%', problem using errcode = '23514';
@@ -391,37 +437,29 @@ begin
 end;
 $$;
 
--- Q134: new closes on a graded trade keep its review, marked so the page can nudge a re-grade.
-create function public.trade_reviews_closes_changed()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  update public.trade_reviews set closes_changed = true where trade_id = new.trade_id and user_id = new.user_id and not closes_changed;
-  return null;
-end;
-$$;
-create trigger trade_legs_closes_changed after insert on public.trade_legs
-  for each row execute function public.trade_reviews_closes_changed();
 
--- Q135: once graded, a trade's model and flag change only through save_review.
+-- Q135: once graded, a trade's model and flag change only through save_review, and it stays a live
+-- trade with its R (a grade keeps the trade's result).
 create function public.trades_graded_model_guard()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
+  if not exists (select 1 from public.trade_reviews r where r.trade_id = old.id) then
+    return new;
+  end if;
   if (old.model_id is distinct from new.model_id or old.discretionary is distinct from new.discretionary)
-     and pg_catalog.current_setting('chartemis.grading', true) is distinct from 'on'
-     and exists (select 1 from public.trade_reviews r where r.trade_id = old.id) then
+     and pg_catalog.current_setting('chartemis.grading', true) is distinct from 'on' then
     raise exception 'This trade is graded: change its model by grading it again.' using errcode = '23514';
+  end if;
+  if new.trade_type <> 'live' or new.r_status <> 'ok' then
+    raise exception 'This trade is graded: it stays a live trade with its stop.' using errcode = '23514';
   end if;
   return new;
 end;
 $$;
-create trigger trades_graded_model_guard before update of model_id, discretionary on public.trades
+create trigger trades_graded_model_guard before update of model_id, discretionary, trade_type, r_status on public.trades
   for each row execute function public.trades_graded_model_guard();
 
 create or replace function public.undo_import(p_import_id uuid)
@@ -490,18 +528,15 @@ $$;
 
 revoke execute on function
   public.review_problem(uuid, jsonb),
-  public.trade_reviews_closes_changed(),
   public.trades_graded_model_guard()
 from public, anon, authenticated;
 revoke execute on function
   public.save_review(jsonb, integer),
-  public.set_trade_stop(uuid, numeric, numeric, numeric, numeric, integer),
   public.set_risk_cap_tag(uuid),
   public.undo_import(uuid)
 from public, anon;
 grant execute on function
   public.save_review(jsonb, integer),
-  public.set_trade_stop(uuid, numeric, numeric, numeric, numeric, integer),
   public.set_risk_cap_tag(uuid),
   public.undo_import(uuid)
 to authenticated;

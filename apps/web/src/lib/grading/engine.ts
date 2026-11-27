@@ -76,8 +76,29 @@ export interface GradeTrade {
   readonly moneySymbol: string;
   /** The trade's rev, for the save (the app); 0 in the lab. */
   readonly rev: number;
+  /** The account's breakeven band, ±R: decides win, loss or breakeven, as the trade's stored result. */
+  readonly breakevenR: number;
+  /** The drawdown rule had cut risk when the trade opened (Q87: realised equity): the reduced cap applies. */
+  readonly reducedRisk: boolean;
+  /** Logged as Discretionary (Q101): the grade starts so. */
+  readonly loggedDiscretionary: boolean;
+  /** The grade already saved, for a re-grade (Q136): the panel starts from it and says saving replaces it. */
+  readonly previous: PreviousGrade | null;
   /** Lab only: the stop the "All graded" sample types for a trade with none. */
   readonly sampleStop?: number | null;
+}
+
+export interface PreviousGrade {
+  readonly modelId: string | null;
+  readonly discretionary: boolean;
+  readonly results: Readonly<Record<string, RuleResult>>;
+  readonly reasons: Readonly<Record<string, string>>;
+  readonly tagIds: readonly string[];
+  readonly emotion: Emotion | null;
+  /** "27 Nov 2026" */
+  readonly gradedOn: string;
+  /** The trade's R, net, lots or close changed since (new closes joined, Q134, or an edit). */
+  readonly changedSince: boolean;
 }
 
 export interface PersistInput {
@@ -86,9 +107,12 @@ export interface PersistInput {
   readonly draft: GradeDraft;
   readonly snapshot: GradeSnapshot | null;
   readonly seconds: number | null;
+  /** The trade's rev now (raised by earlier saves this session). */
+  readonly rev: number;
 }
 
-export type PersistResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+/** A save's answer: the trade's new rev on success; on a conflict the page offers Reload. */
+export type PersistResult = { readonly ok: true; readonly rev?: number } | { readonly ok: false; readonly message: string; readonly conflict?: boolean };
 
 /** Where the panel's trades, models, tags and settings come from, and where a grade goes. */
 export interface GradingSource {
@@ -101,6 +125,8 @@ export interface GradingSource {
   /** Graded trades the model suggestion reads (newest last). */
   readonly history: readonly { readonly pair: string; readonly session: string | null; readonly modelId: string | null; readonly gradedAt: string }[];
   readonly queue: readonly string[];
+  /** Every trade waiting, when the queue shows only the first of them (the app). */
+  readonly queueTotal?: number;
   readonly practiceQueue?: readonly string[];
   /** "/lab/grade" or "/grade". */
   readonly basePath: string;
@@ -157,7 +183,12 @@ export function startingModel(src: GradingSource, slug: string, saved: Readonly<
 }
 
 export function newDraft(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}): GradeDraft {
-  return { modelId: startingModel(src, slug, saved).id, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
+  const t = tradeOf(src, slug);
+  // A re-grade starts from the grade saved (Q136); a first grade from what was logged on the trade.
+  const p = t.previous;
+  if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)))
+    return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, stopText: "" };
+  return { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
 }
 
 export const parsePrice = (s: string): number | null => {
@@ -198,7 +229,8 @@ export function riskPctText(riskPct: number, capPct: number | null): string {
 /** How the panel names the source of the risk cap's Mistakes tag ("Added by …"). */
 export const RISK_CAP_TAG_SOURCE = "Risk above your risk cap";
 
-const outcomeFrom = (r: RResult): Outcome | null => (r.kind !== "ok" ? null : isBreakeven(r.r) ? "breakeven" : r.r > 0 ? "winner" : "loser");
+/** Win, loss or breakeven on the account's own band, as the trade's stored result. */
+const outcomeFrom = (r: RResult, breakevenR: number): Outcome | null => (r.kind !== "ok" ? null : isBreakeven(r.r, breakevenR) ? "breakeven" : r.r > 0 ? "winner" : "loser");
 
 /** Everything the panel shows for one trade, derived from its draft. */
 export interface GradeView {
@@ -230,14 +262,14 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
   const capTagId = src.capMistakeTagId;
   const model = src.models.find((m) => m.id === d.modelId) ?? null;
   const r = rNow(trade, d.stopText);
-  const outcome = outcomeFrom(r);
+  const outcome = outcomeFrom(r, trade.breakevenR);
   // Until the result is known, the score counts the rules that don't depend on it.
   const scoreOutcome: Outcome = outcome ?? "winner";
   const pendingIds = model && !outcome ? new Set(model.groups.flatMap((g) => g.rules).filter((x) => x.kind !== "info" && x.appliesTo !== "always").map((x) => x.id)) : new Set<string>();
   const scored = model && pendingIds.size ? { ...model, groups: model.groups.map((g) => ({ ...g, rules: g.rules.filter((x) => !pendingIds.has(x.id)) })) } : model;
   const score = scored ? gradeScore(scored, d.results, scoreOutcome) : null;
-  // The drawdown cut needs the balance history: realised equity in Phase 4 (Q87), not modelled here.
-  const capPct = riskCapPct({ discretion: d.discretionary, reducedRisk: false }, src.risk);
+  // The drawdown cut on realised equity when the trade opened (Q87), worked out with the trade.
+  const capPct = riskCapPct({ discretion: d.discretionary, reducedRisk: trade.reducedRisk }, src.risk);
   const riskPct = riskPctOf(r.kind === "ok" ? r.risk : null, trade.balanceBefore);
   // Q120: a risk above the cap never blocks Save; it is a rule break (discretionary keeps its verdict).
   const overCap = isOverRiskCap(riskPct, capPct);
@@ -252,7 +284,9 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
         : score?.hardMisses.length
           ? "rule-break"
           : "open";
-  const ruleIds = model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : [];
+  // A missed rule's Mistakes tag is added unless it (or its category) is archived, as 0021 skips it.
+  const live = new Set(src.library.filter((c) => !c.archived).flatMap((c) => c.tags.filter((x) => !x.archived).map((x) => x.id)));
+  const ruleIds = (model && outcome ? missedRuleTags(model, d.results, outcome) : scored ? missedRuleTags(scored, d.results, scoreOutcome) : []).filter((id) => live.has(id));
   const ruleOf = (mistakeTag: string) => model?.groups.flatMap((g) => g.rules).find((x) => x.mistakeTagId === mistakeTag && d.results[x.id] === "missed")?.text ?? "";
   // The linked tag is added only where the trade may carry it, so it can never block Save (Q120).
   const capTagWanted = overCap && capTagId !== null && !ruleIds.includes(capTagId);
@@ -293,6 +327,8 @@ export interface GradingState {
   readonly saved: Readonly<Record<string, SavedGrade>>;
   /** When each trade was first opened (ms), for the timer. */
   readonly opened: Readonly<Record<string, number>>;
+  /** Each trade's rev after a save this session (the source keeps the rev it was read with). */
+  readonly revs: Readonly<Record<string, number>>;
   readonly sample: boolean;
   draft(slug: string): GradeDraft;
   open(slug: string, now: number): void;
@@ -302,8 +338,10 @@ export interface GradingState {
   undoLast(slug: string): boolean;
   /** Works out the grade without keeping it; its problems when it can't be saved. */
   prepare(slug: string, now: number): Prepared;
-  /** Keeps a prepared grade (after the server took it, in the app). */
-  commit(slug: string, grade: SavedGrade): void;
+  /** Keeps a prepared grade (after the server took it, in the app), with the trade's new rev. */
+  commit(slug: string, grade: SavedGrade, rev?: number): void;
+  /** Throws away this trade's draft and its undo steps. */
+  discard(slug: string): void;
   /** prepare + commit, for the lab; returns the problems. */
   save(slug: string, now: number): readonly string[];
   startPractice(): void;
@@ -312,11 +350,11 @@ export interface GradingState {
   reset(): void;
 }
 
-export type GradingStore = UseBoundStore<StoreApi<GradingState>>;
+export type GradingStore = UseBoundStore<StoreApi<GradingState>> & { readonly persist?: { readonly rehydrate: () => Promise<void> | void } };
 
 /** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
 export function createGrading(src: GradingSource, opts: { readonly persistKey?: string } = {}): GradingStore {
-  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {} };
+  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {}, revs: {} };
   const tagValue = tagValueIn(src.library);
   const sampleDraft = (slug: string): GradeDraft => {
     const d = newDraft(src, slug);
@@ -374,13 +412,23 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       const grade: SavedGrade = { snapshot, verdict: v.verdict, tagIds: v.tagIds, emotion: d.emotion, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
       return { problems: [], view: v, draft: d, grade };
     },
-    commit(slug, grade) {
+    commit(slug, grade, rev) {
       set((s) => {
-        if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade } };
+        const revs = rev === undefined ? s.revs : { ...s.revs, [slug]: rev };
+        if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade }, revs };
         // In the app the draft is kept in the browser until saved; once saved it goes.
         const drafts = { ...s.drafts };
         delete drafts[slug];
-        return { saved: { ...s.saved, [slug]: grade }, drafts };
+        return { saved: { ...s.saved, [slug]: grade }, drafts, revs };
+      });
+    },
+    discard(slug) {
+      set((s) => {
+        const drafts = { ...s.drafts };
+        const undo = { ...s.undo };
+        delete drafts[slug];
+        delete undo[slug];
+        return { drafts, undo };
       });
     },
     save(slug, now) {
@@ -405,12 +453,20 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
     },
   });
   if (!opts.persistKey) return create<GradingState>()((set, get) => body(set, get));
-  // Only the drafts are kept in this browser; saved grades come back from the server.
+  // Only the drafts are kept in this browser; saved grades come back from the server. Restored after
+  // the page hydrates (the provider calls rehydrate), so the server's HTML and the first render match;
+  // drafts for trades no longer to grade are dropped.
   return create<GradingState>()(
     persist((set, get) => body(set, get), {
       name: opts.persistKey,
+      version: 1,
       storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
       partialize: (s) => ({ drafts: s.drafts }) as unknown as GradingState,
+      merge: (persisted, current) => {
+        const kept = Object.fromEntries(Object.entries((persisted as { drafts?: Record<string, GradeDraft> } | undefined)?.drafts ?? {}).filter(([slug]) => slug in src.trades));
+        return { ...current, drafts: kept };
+      },
     }),
   );
 }

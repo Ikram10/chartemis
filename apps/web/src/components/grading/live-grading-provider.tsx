@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { saveReview } from "@/lib/grading/actions";
 import type { LiveGradingData } from "@/lib/grading/data";
 import { createGrading, type GradingSource } from "@/lib/grading/engine";
@@ -18,7 +18,7 @@ export function LiveGradingProvider({ data, children }: { data: LiveGradingData;
       basePath: "/grade",
       screenshots: false,
       persist: (slug, input) =>
-        saveReview(slug, input.trade.rev, {
+        saveReview(slug, input.rev, {
           modelId: input.draft.modelId,
           discretionary: input.draft.discretionary,
           results: input.draft.results,
@@ -29,7 +29,11 @@ export function LiveGradingProvider({ data, children }: { data: LiveGradingData;
           seconds: input.seconds,
         }),
     };
-    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: "/trades" };
+    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: "/trades", homeLabel: "Back to Trades" };
   });
+  // Drafts kept in this browser come back once the page has hydrated (Q137).
+  useEffect(() => {
+    void value.useGrading.persist?.rehydrate();
+  }, [value]);
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }

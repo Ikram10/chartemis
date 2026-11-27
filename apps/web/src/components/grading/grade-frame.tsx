@@ -29,8 +29,10 @@ export function GradeFrame({ current, children }: { current?: string; children: 
     <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
       <div className="flex flex-col gap-5">
         <nav aria-label="Trades to grade" className="flex flex-wrap items-center gap-2">
-          <span className="type-label mr-1 text-muted-foreground tabular-nums">{left ? `${left} to grade` : "All graded"}</span>
-          <ol className="flex flex-wrap gap-1.5">
+          <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums">
+            {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
+          </span>
+          <ol className={cn("flex gap-1.5", src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap")}>
             {queue.map((slug) => {
               const t = src.trades[slug];
               if (!t) return null;
@@ -41,7 +43,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
-                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 ring-1 ring-inset tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap ring-1 ring-inset tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       slug === current ? "bg-raised font-medium text-foreground ring-foreground/40" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
                     )}
                   >
@@ -93,7 +95,7 @@ const VERDICT_SHORT = { ok: "Within the rules", "rule-break": "Rule break", disc
  * the screen capture does) with nothing graded, it grades the queue as a labelled sample.
  */
 export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }) {
-  const { src, useGrading, homeHref, note } = useGradingContext();
+  const { src, useGrading, homeHref, homeLabel, note } = useGradingContext();
   const saved = useGrading((s) => s.saved);
   const sample = useGrading((s) => s.sample);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -134,7 +136,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
         </ul>
       ) : null}
       <Link href={homeHref as Route} className="type-body font-medium underline underline-offset-4">
-        Back to the Dashboard
+        {homeLabel}
       </Link>
     </section>
   );

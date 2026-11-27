@@ -1,7 +1,7 @@
 /**
  * A saved review (Phase 4C, migration 0021): what `save_review` receives, built from the grading
- * panel's work, and its checks in plain words. SQL refuses the same shapes in the same words
- * (`review_problem`), and a drift test runs the cases on both.
+ * panel's work, and its checks in plain words. SQL's `review_problem` refuses the same shapes in the
+ * same words (supabase/tests/reviews_rls.sql checks SQL's side; review.test.ts this side).
  *
  * - One review per trade; saving again replaces it (Q136).
  * - The review sets the trade's model and Discretionary flag (Q133).
@@ -27,6 +27,8 @@ export interface ReviewPayload {
   readonly emotion: Emotion | null;
   /** Seconds from opening the trade in the panel to saving it; null when not timed. */
   readonly seconds: number | null;
+  /** The stop typed in the panel for a trade that had none: saved with the review, in one transaction. */
+  readonly stop?: { readonly stop: number; readonly risk: number; readonly r: number; readonly plannedR: number | null } | null;
 }
 
 export const REVIEW_LIMITS = { reason: 500, tags: 50, seconds: 86_400 } as const;
@@ -48,6 +50,7 @@ export function reviewPayload(input: {
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
   readonly seconds: number | null;
+  readonly stop?: ReviewPayload["stop"];
 }): ReviewPayload {
   const results = (input.snapshot?.groups ?? []).flatMap((g) =>
     g.rules.flatMap((r) => (r.result === "undecided" || r.kind === "info" ? [] : [{ ruleId: r.id, result: r.result, reason: r.reason?.trim() ? r.reason.trim() : null }])),
@@ -63,6 +66,7 @@ export function reviewPayload(input: {
     tagIds: [...new Set(input.tagIds)],
     emotion: input.emotion,
     seconds: input.seconds === null ? null : Math.max(0, Math.round(input.seconds)),
+    stop: input.stop ?? null,
   };
 }
 
@@ -86,10 +90,13 @@ export function reviewProblems(p: ReviewPayload): string[] {
     seen.add(r.ruleId);
     const s = snapshotRules.get(r.ruleId);
     if (!s || !RESULTS.includes(r.result) || s.result !== r.result) out.push("A rule's result differs from the snapshot's.");
-    if (r.reason !== null && (r.reason.length > REVIEW_LIMITS.reason || LINE_BREAK.test(r.reason))) out.push(`A reason is one line of up to ${REVIEW_LIMITS.reason} characters.`);
+    if (r.reason !== null && (r.reason.length < 1 || r.reason.length > REVIEW_LIMITS.reason || LINE_BREAK.test(r.reason))) out.push(`A reason is one line of up to ${REVIEW_LIMITS.reason} characters.`);
   }
   if (new Set(p.tagIds).size !== p.tagIds.length || p.tagIds.length > REVIEW_LIMITS.tags) out.push(`Up to ${REVIEW_LIMITS.tags} tags, each once.`);
   if (p.emotion !== null && !EMOTIONS.includes(p.emotion)) out.push("That emotion isn't one of the twelve.");
   if (p.seconds !== null && (!Number.isInteger(p.seconds) || p.seconds < 0 || p.seconds > REVIEW_LIMITS.seconds)) out.push("The time taken is out of range.");
+  // A missed hard rule is a rule break unless the trade is discretionary (Q18, Q101); 0021 refuses it too.
+  if (p.verdict === "ok" && (p.snapshot?.groups ?? []).some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed")))
+    out.push("A missed hard rule makes the verdict Rule break.");
   return [...new Set(out)];
 }

@@ -4,7 +4,7 @@
  * Saving a grade (Phase 4C-i). The browser sends only the draft (model, flag, results, reasons,
  * tags, emotion, a typed stop) and the seconds taken. The server reads the trade again, works the
  * grade out again through the same engine and core (`gradeView`, `snapshotOf`, `reviewPayload`,
- * `reviewProblems`), saves a typed stop first (`set_trade_stop`), then the review (`save_review`).
+ * `reviewProblems`), then saves the stop (if typed) and the review in one transaction (`save_review`).
  * A refusal comes back in plain words.
  */
 import { LINE_BREAK, reviewPayload, reviewProblems, snapshotOf, type Emotion, type RuleResult } from "@chartemis/core";
@@ -17,7 +17,7 @@ import { isUuid } from "@/lib/trades/input";
 import { loadGradingData } from "./data";
 import { gradeView, parsePrice, tagValueIn, type GradeDraft, type GradingSource } from "./engine";
 
-export type SaveReviewResult = { readonly ok: true } | { readonly ok: false; readonly message: string; readonly conflict?: boolean };
+export type SaveReviewResult = { readonly ok: true; readonly rev?: number } | { readonly ok: false; readonly message: string; readonly conflict?: boolean };
 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const RESULTS: readonly RuleResult[] = ["met", "missed", "na"];
@@ -51,27 +51,25 @@ export async function saveReview(tradeId: unknown, rev: unknown, input: unknown)
   await requireUser("/grade");
   const draft = parseDraft(input);
   if (!isUuid(tradeId) || typeof rev !== "number" || !Number.isInteger(rev) || !draft) return { ok: false, message: UNREADABLE };
-  const data = await loadGradingData();
+  // Just this trade, on any of your accounts (the grade's window doesn't matter here).
+  const data = await loadGradingData(tradeId);
   const trade = data.trades[tradeId];
-  if (!trade) return { ok: false, message: "This trade isn't waiting to be graded any more. Reload the page.", conflict: true };
+  if (!trade) return { ok: false, message: "This trade can't be graded: it may be archived, missed, or waiting for a pip value. Reload the page.", conflict: true };
   if (trade.rev !== rev) return { ok: false, message: "This trade was changed in another tab or window. Reload to see the latest.", conflict: true };
   const src: GradingSource = { ...data, basePath: "/grade", screenshots: false };
   const v = gradeView(src, tradeId, draft);
   if (v.problems.length) return { ok: false, message: v.problems[0]! };
 
-  const supabase = await createClient();
-  let tradeRev = rev;
-  // A stop typed in the panel for a trade with no R: saved first, with R from core (risk and R net of costs).
+  // A stop typed in the panel for a trade with no R: R and risk from core (net of costs), saved with the grade.
+  let stop: { stop: number; risk: number; r: number; plannedR: number | null } | null = null;
   if (trade.rResult.kind !== "ok" && v.r.kind === "ok") {
-    const stop = parsePrice(draft.stopText);
-    if (stop === null) return { ok: false, message: UNREADABLE };
-    const plannedR = trade.targetField === null ? null : Math.abs(trade.targetField - trade.entry) / Math.abs(trade.entry - stop);
-    const { data: next, error } = await supabase.rpc("set_trade_stop", { p_id: tradeId, p_stop: stop, p_risk: v.r.risk, p_r: v.r.r, p_planned_r: plannedR as number, p_rev: tradeRev });
-    if (error || typeof next !== "number") {
-      const r = refused(error ?? {});
-      return { ok: false, message: r.message, conflict: error?.code === "40001" || error?.code === "P0002" };
-    }
-    tradeRev = next;
+    const price = parsePrice(draft.stopText);
+    if (price === null) return { ok: false, message: UNREADABLE };
+    const long = trade.direction === "Long";
+    const target = trade.targetField;
+    // Planned R only for a target on the profit side, as Add trade and Import work it out.
+    const plannedR = target !== null && (long ? target > trade.entry : target < trade.entry) ? Math.abs(target - trade.entry) / Math.abs(trade.entry - price) : null;
+    stop = { stop: price, risk: v.r.risk, r: v.r.r, plannedR };
   }
 
   const snapshot = v.model
@@ -88,19 +86,21 @@ export async function saveReview(tradeId: unknown, rev: unknown, input: unknown)
         tagValue: tagValueIn(src.library),
       })
     : null;
-  const payload = reviewPayload({ tradeId, discretionary: draft.discretionary, snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: draft.emotion, seconds: draft.seconds });
+  const payload = reviewPayload({ tradeId, discretionary: draft.discretionary, snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: draft.emotion, seconds: draft.seconds, stop });
   const problem = reviewProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
-  const { data: saved, error } = await supabase.rpc("save_review", { p: payload as unknown as Json, p_rev: tradeRev });
+  const supabase = await createClient();
+  // One transaction: the stop (if typed), then the review.
+  const { data: saved, error } = await supabase.rpc("save_review", { p: payload as unknown as Json, p_rev: rev });
   if (error || typeof saved !== "number") {
     const r = refused(error ?? {});
     return { ok: false, message: r.message, conflict: error?.code === "40001" || error?.code === "P0002" };
   }
-  revalidatePath("/grade", "layout");
+  // The /grade queue is the browser's own this session; the other pages read the grade again.
   revalidatePath(`/trades/${tradeId}`);
   revalidatePath("/trades");
   revalidatePath("/");
-  return { ok: true };
+  return { ok: true, rev: saved };
 }
 
 /** The Mistakes tag a risk above your cap adds (Q120), or none. */
@@ -111,6 +111,5 @@ export async function setRiskCapTag(chosen: unknown): Promise<SaveReviewResult> 
   const { error } = await supabase.rpc("set_risk_cap_tag", { p_tag: chosen as string });
   if (error) return { ok: false, message: refused(error).message };
   revalidatePath("/settings/risk");
-  revalidatePath("/grade", "layout");
   return { ok: true };
 }

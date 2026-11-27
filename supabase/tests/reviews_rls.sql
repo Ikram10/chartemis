@@ -1,5 +1,5 @@
--- Checks for migration 0021 (grading: reviews, rule results, trade tags, the panel's stop, the
--- risk-cap tag). One DO block: it creates two throwaway users, runs every check, then ALWAYS raises
+-- Checks for migration 0021 (grading: reviews, rule results, trade tags, the panel's stop inside
+-- save_review, the risk-cap tag). One DO block: it creates two throwaway users, runs every check, then ALWAYS raises
 -- an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -59,16 +59,16 @@ begin
   end loop;
   if exists (
     select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
-    where ns.nspname = 'public' and pr.proname in ('review_problem', 'trade_reviews_closes_changed', 'trades_graded_model_guard')
+    where ns.nspname = 'public' and pr.proname in ('review_problem', 'trades_graded_model_guard')
       and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
   ) then
     raise exception 'FAILED: a 0021 helper can be run by users';
   end if;
   if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
-      where ns.nspname = 'public' and pr.proname in ('save_review', 'set_trade_stop', 'set_risk_cap_tag')
+      where ns.nspname = 'public' and pr.proname in ('save_review', 'set_risk_cap_tag')
         and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')
-        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 3 then
-    raise exception 'FAILED: the 3 RPCs are not definer functions open to signed-in users only';
+        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 2 then
+    raise exception 'FAILED: the 2 RPCs are not definer functions open to signed-in users only';
   end if;
 
   -- A's account, instrument, two models, a Mistakes tag and a setup tag scoped to the second model.
@@ -138,7 +138,12 @@ begin
         'A missed rule adds the Mistakes tag "no dxy confirmation".'),
       ('emotion', review || jsonb_build_object('emotion', 'Happy'), 'That emotion isn''t one of the twelve.'),
       ('seconds', review || jsonb_build_object('seconds', -1), 'The time taken is out of range.'),
-      ('no R', review || jsonb_build_object('tradeId', t_ns), 'Set the stop to save: without it the trade has no R, so no result.')
+      ('no R', review || jsonb_build_object('tradeId', t_ns), 'Set the stop to save: without it the trade has no R, so no result.'),
+      ('ok with a missed hard rule', review || jsonb_build_object(
+        'snapshot', jsonb_set(snap, '{groups,0,rules,1,result}', '"missed"'),
+        'results', jsonb_build_array(jsonb_build_object('ruleId', r1, 'result', 'met', 'reason', null), jsonb_build_object('ruleId', r2, 'result', 'missed', 'reason', 'Skipped DXY')),
+        'tagIds', jsonb_build_array(st, mt)), 'A missed hard rule makes the verdict Rule break.'),
+      ('a result left out', review || jsonb_build_object('results', jsonb_build_array(jsonb_build_object('ruleId', r1, 'result', 'met', 'reason', null))), 'A rule''s result differs from the snapshot''s.')
     ) c(name, doc, message)
   loop
     msg := null;
@@ -152,13 +157,22 @@ begin
     perform public.save_review(review, v - 1);
   exception when serialization_failure then ok := true; end;
   if not ok then raise exception 'FAILED: a stale rev saved a review'; end if;
+  -- A missing key is a bad payload, never a check skipped (no tags, no results, no flags).
+  for tc in select * from (values ('tagIds'), ('results'), ('discretionary'), ('aPlus'), ('verdict')) c(k) loop
+    ok := false;
+    begin
+      perform public.save_review(review - tc.k, v);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: a review without % was not a bad payload', tc.k; end if;
+  end loop;
 
   -- A good save: the review, its results and tags; the trade takes the model (Q133) and a new rev.
   v := public.save_review(review, v);
   if (select verdict || '/' || a_plus || '/' || emotion || '/' || seconds || '/' || score_passed || '/' || score_total from public.trade_reviews where trade_id = t1) <> 'ok/true/Calm/21/1/1'
     or (select count(*) from public.trade_rule_results where trade_id = t1) <> 2
     or (select count(*) from public.trade_tags where trade_id = t1) <> 1
-    or (select rev from public.trades where id = t1) <> v then
+    or (select rev from public.trades where id = t1) <> v
+    or not exists (select 1 from public.trade_reviews where trade_id = t1 and graded_r = 1.95 and graded_net = 1950 and graded_lots = 10) then
     raise exception 'FAILED: the review was not stored';
   end if;
   -- Re-grading replaces it (Q136): a missed hard rule with its reason and Mistakes tag.
@@ -179,25 +193,39 @@ begin
     perform public.save_trade(good || jsonb_build_object('modelId', mdl2), v);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'This trade is graded: change its model by grading it again.' then raise exception 'FAILED: a graded trade''s model changed (%)', msg; end if;
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('stop', null, 'noStop', true, 'risk', null, 'r', null, 'rStatus', 'no-stop', 'plannedR', null), v);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This trade is graded: it stays a live trade with its stop.' then raise exception 'FAILED: a graded trade lost its stop (%)', msg; end if;
 
-  -- The panel's stop: wrong side, R that isn't net ÷ risk, then a good one; then it already has one.
+  -- The panel's stop travels with the review: wrong side, R that isn't net ÷ risk, then a good one
+  -- saved with the grade in one transaction; a refused review leaves no stop behind.
   select rev into v from public.trades where id = t_ns;
   for tc in select * from (values
       ('wrong side', 1.08300::numeric, 1000::numeric, 1.95::numeric, 'The stop must be on the loss side of the entry.'),
       ('R mismatch', 1.08525::numeric, 1000::numeric, 2.5::numeric, 'R must equal net ÷ risk.')) c(name, stop, risk, r, message) loop
     msg := null;
     begin
-      perform public.set_trade_stop(t_ns, tc.stop, tc.risk, tc.r, null, v);
+      perform public.save_review(review || jsonb_build_object('tradeId', t_ns, 'stop', jsonb_build_object('stop', tc.stop, 'risk', tc.risk, 'r', tc.r, 'plannedR', null)), v);
     exception when check_violation then msg := sqlerrm; end;
     if msg is distinct from tc.message then raise exception 'FAILED: stop %, (%)', tc.name, msg; end if;
   end loop;
-  v := public.set_trade_stop(t_ns, 1.08525, 1000, 1.95, 2, v);
-  if (select r_status || '/' || result || '/' || r || '/' || hand_edited from public.trades where id = t_ns) <> 'ok/win/1.95/true' then
-    raise exception 'FAILED: the stop was not stored';
+  msg := null;
+  begin
+    perform public.save_review(review || jsonb_build_object('tradeId', t_ns, 'emotion', 'Happy', 'stop', jsonb_build_object('stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', 2)), v);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'That emotion isn''t one of the twelve.' or (select r_status from public.trades where id = t_ns) <> 'no-stop' then
+    raise exception 'FAILED: a refused review kept its stop (%)', msg;
+  end if;
+  v := public.save_review(review || jsonb_build_object('tradeId', t_ns, 'stop', jsonb_build_object('stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', 2)), v);
+  if (select r_status || '/' || result || '/' || r || '/' || hand_edited from public.trades where id = t_ns) <> 'ok/win/1.95/true'
+    or not exists (select 1 from public.trade_reviews where trade_id = t_ns) then
+    raise exception 'FAILED: the stop and its grade were not stored together';
   end if;
   msg := null;
   begin
-    perform public.set_trade_stop(t_ns, 1.08525, 1000, 1.95, 2, v);
+    perform public.save_review(review || jsonb_build_object('tradeId', t_ns, 'stop', jsonb_build_object('stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', 2)), v);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'This trade already has its stop.' then raise exception 'FAILED: a stop was set twice (%)', msg; end if;
 
@@ -243,7 +271,11 @@ begin
         jsonb_build_object('side', 'sell', 'at', '2026-11-18T12:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
         jsonb_build_object('side', 'buy', 'at', '2026-11-18T12:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|a|5'),
         jsonb_build_object('side', 'buy', 'at', '2026-11-18T13:00:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|b|5'))))));
-  if (select closes_changed from public.trade_reviews where trade_id = t_x) is not true then raise exception 'FAILED: new closes did not mark the grade'; end if;
+  if not exists (select 1 from public.trade_reviews where trade_id = t_x)
+    or (select graded_lots from public.trade_reviews where trade_id = t_x) <> 5
+    or (select lots from public.trades where id = t_x) <> 10 then
+    raise exception 'FAILED: new closes lost the grade, or its figures as graded';
+  end if;
 
   -- User B sees none of A's grades and can't write them.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
@@ -255,11 +287,7 @@ begin
     perform public.save_review(review, 1);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B could grade A''s trade'; end if;
-  ok := false;
-  begin
-    perform public.set_trade_stop(t_ns, 1.08525, 1000, 1.95, null, 1);
-  exception when no_data_found then ok := true; end;
-  if not ok then raise exception 'FAILED: B could set A''s stop'; end if;
+
 
   -- Not signed in.
   perform set_config('role', 'anon', true);
@@ -278,7 +306,8 @@ begin
   -- Removing a user takes their grades with them.
   perform set_config('role', 'postgres', true);
   delete from auth.users where id in (a, b);
-  if exists (select 1 from public.trade_reviews where user_id in (a, b)) or exists (select 1 from public.trade_tags where user_id in (a, b)) then
+  if exists (select 1 from public.trade_reviews where user_id in (a, b)) or exists (select 1 from public.trade_tags where user_id in (a, b))
+    or exists (select 1 from public.trade_rule_results where user_id in (a, b)) then
     raise exception 'FAILED: grades survived their user';
   end if;
 

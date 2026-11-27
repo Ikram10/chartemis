@@ -1,7 +1,7 @@
 import { reviewPayload, reviewProblems } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUEUE, LAB_SOURCE, PRACTICE_QUEUE } from "../../lab/grading-lab";
-import { createGrading } from "./engine";
+import { createGrading, gradeView, newDraft, type GradingSource } from "./engine";
 
 const NOW = Date.UTC(2026, 10, 27, 12);
 
@@ -34,5 +34,43 @@ describe("the engine's grade makes a review save_review accepts (core reviewProb
     g.getState().markAllMet("19-nov");
     g.getState().prepare("19-nov", NOW);
     expect(g.getState().saved["19-nov"]).toBeUndefined();
+  });
+});
+
+describe("the trade's own settings reach the grade (rules-auditor, 27 Nov)", () => {
+  const t19 = LAB_SOURCE.trades["19-nov"]!;
+  const withTrade = (over: Partial<typeof t19>): GradingSource => ({ ...LAB_SOURCE, trades: { ...LAB_SOURCE.trades, "19-nov": { ...t19, ...over } } });
+
+  it("win, loss or breakeven on the account's band: +1.95R is breakeven on a ±2R account", () => {
+    const src = withTrade({ breakevenR: 2 });
+    expect(gradeView(src, "19-nov", newDraft(src, "19-nov")).outcome).toBe("breakeven");
+    expect(gradeView(LAB_SOURCE, "19-nov", newDraft(LAB_SOURCE, "19-nov")).outcome).toBe("winner");
+  });
+
+  it("the drawdown cut lowers the cap (Q87): 1% risk is over a 0.5% cut cap", () => {
+    const src = withTrade({ reducedRisk: true });
+    const v = gradeView(src, "19-nov", newDraft(src, "19-nov"));
+    expect(v.capPct).toBe(LAB_SOURCE.risk.drawdown?.reducedRiskPct ?? null);
+    expect(v.overCap).toBe(true);
+  });
+
+  it("a trade logged as Discretionary starts so (Q101)", () => {
+    const src = withTrade({ loggedDiscretionary: true });
+    expect(newDraft(src, "19-nov").discretionary).toBe(true);
+  });
+
+  it("a re-grade starts from the grade saved (Q136)", () => {
+    const src = withTrade({ previous: { modelId: "slq", discretionary: false, results: { x: "met" }, reasons: {}, tagIds: ["t"], emotion: "Calm", gradedOn: "27 Nov 2026", changedSince: false } });
+    expect(newDraft(src, "19-nov")).toMatchObject({ modelId: "slq", results: { x: "met" }, tagIds: ["t"], emotion: "Calm" });
+  });
+
+  it("an archived Mistakes tag is never added by a missed rule (0021 skips it too)", () => {
+    const model = LAB_SOURCE.models.find((m) => m.id === "slq")!;
+    const hard = model.groups.flatMap((g) => g.rules).find((r) => r.kind === "hard" && r.mistakeTagId)!;
+    const library = LAB_SOURCE.library.map((c) => ({ ...c, tags: c.tags.map((tg) => (tg.id === hard.mistakeTagId ? { ...tg, archived: true } : tg)) }));
+    const src = { ...LAB_SOURCE, library };
+    const d = { ...newDraft(src, "19-nov"), results: { [hard.id]: "missed" as const } };
+    expect(gradeView(src, "19-nov", d).tagIds).not.toContain(hard.mistakeTagId);
+    expect(gradeView(LAB_SOURCE, "19-nov", d).tagIds).toContain(hard.mistakeTagId);
   });
 });

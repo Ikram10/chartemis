@@ -64,6 +64,11 @@ export function labGradeTrade(t: TradePageData): GradeTrade {
     rev: 0,
     // 12 Oct has no stop: the sample uses the stop its review note gives (a legacy level, flagged elsewhere).
     sampleStop: t.noteLevels?.stop ?? null,
+    breakevenR: 0.1,
+    // The lab has no balance history to cut risk with; the fixture month stays at 1% (tested).
+    reducedRisk: false,
+    loggedDiscretionary: false,
+    previous: null,
   };
 }
 

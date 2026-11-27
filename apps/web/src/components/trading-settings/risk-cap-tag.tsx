@@ -15,11 +15,14 @@ export function RiskCapTagPicker({
   options,
   current,
   hasSettings,
+  capOn,
   save,
 }: {
   options: readonly { readonly id: string; readonly label: string }[];
   current: string | null;
   hasSettings: boolean;
+  /** Risk per trade is set: without a cap there is nothing to be above. */
+  capOn: boolean;
   save: (chosen: string | null) => Promise<SaveReviewResult>;
 }) {
   const id = useId();
@@ -39,6 +42,8 @@ export function RiskCapTagPicker({
       </div>
       {!hasSettings ? (
         <p className="type-label text-muted-foreground">Save your risk rules above first.</p>
+      ) : !capOn ? (
+        <p className="type-label text-muted-foreground">Set Risk per trade above first: without a cap there is nothing to be above.</p>
       ) : !options.length ? (
         <p className="type-label text-muted-foreground">Your Mistakes category has no tags yet. Add one in Settings → Tags.</p>
       ) : (

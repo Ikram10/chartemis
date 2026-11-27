@@ -786,10 +786,13 @@ export type Database = {
       trade_reviews: {
         Row: {
           a_plus: boolean
-          closes_changed: boolean
           discretionary: boolean
           emotion: string | null
           graded_at: string
+          graded_closed_at: string | null
+          graded_lots: number | null
+          graded_net: number | null
+          graded_r: number | null
           model_id: string | null
           score_basis: string | null
           score_passed: number | null
@@ -802,10 +805,13 @@ export type Database = {
         }
         Insert: {
           a_plus?: boolean
-          closes_changed?: boolean
           discretionary?: boolean
           emotion?: string | null
           graded_at?: string
+          graded_closed_at?: string | null
+          graded_lots?: number | null
+          graded_net?: number | null
+          graded_r?: number | null
           model_id?: string | null
           score_basis?: string | null
           score_passed?: number | null
@@ -818,10 +824,13 @@ export type Database = {
         }
         Update: {
           a_plus?: boolean
-          closes_changed?: boolean
           discretionary?: boolean
           emotion?: string | null
           graded_at?: string
+          graded_closed_at?: string | null
+          graded_lots?: number | null
+          graded_net?: number | null
+          graded_r?: number | null
           model_id?: string | null
           score_basis?: string | null
           score_passed?: number | null
@@ -1237,10 +1246,6 @@ export type Database = {
       }
       set_trade_excursion: {
         Args: { p_id: string; p_mae: number; p_mfe: number; p_rev: number }
-        Returns: number
-      }
-      set_trade_stop: {
-        Args: { p_id: string; p_planned_r: number; p_r: number; p_rev: number; p_risk: number; p_stop: number }
         Returns: number
       }
       settings_inside: {

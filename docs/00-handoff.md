@@ -1134,10 +1134,35 @@
 - **4C is two stacked PRs:** 4C-i (0021, saving grades, the real `/grade`, the risk-cap tag setting), then 4C-ii (grades shown on the trade page, trade tables, Models, week cards and Today).
 - **Q133:** grading sets the trade's model and Discretionary flag. **Q134:** new closes on a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade. **Q135:** once graded, the model changes only by re-grading. **Q136:** re-grading replaces the review. **Q137:** the panel's draft stays in the browser; the server is written on Save. **Q87:** realised equity in Phase 4. **Q138:** the pasted screenshot is hidden until 4E.
 
+## Done on 27 Nov (4C-i, branch `phase-4c-grading`)
+- **Migration 0021** (not applied anywhere yet):
+  - tables: `trade_reviews` (one per trade, Q136, with the trade's R, net, lots and close as graded), `trade_rule_results`, `trade_tags` (by tag id); `trading_settings.risk_cap_mistake_tag_id`;
+  - `save_review`: one transaction for the panel's stop (when the trade had none; R and risk from core, SQL checks the side and R = net ÷ risk) and the review. It sets the trade's model and flag (Q133). SQL checks the payload's shape, that rules, groups and tags are yours and on the model, results one for one with the snapshot, and a missed hard rule as a rule break unless discretionary. Score, pass mark and risk cap are core's (kept in the snapshot, Q121), as `save_trade` trusts core's gross;
+  - `set_risk_cap_tag` (one field, no rev, so the Risk page's saves never conflict);
+  - a graded trade's model changes only by grading it again (Q135), and it stays live with its stop;
+  - Undo import refuses when a trade it created was graded.
+  - `supabase/tests/reviews_rls.sql` passes on PGlite (with the four other checks).
+- **Core:** `models/review.ts` (`reviewPayload`, `reviewProblems`, the same words as SQL).
+- **Web:**
+  - the grading panel runs on any source (`lib/grading/engine.ts`); the lab keeps its fixtures (`lab/grading-lab.ts`) and its tests unchanged;
+  - real `/grade`, `/grade/[id]`, `/grade/done`: your ungraded live trades newest first (50 shown, "of N"), recent graded ones to re-grade (the panel starts from the saved grade and says saving replaces it; "the trade changed since" when R, net, lots or close differ, Q134); Grade in the sidebar;
+  - each trade's own account breakeven, the drawdown cut on realised equity when it opened (Q87, `lib/grading/equity.ts`), the Discretionary flag it was logged with, its pip value at the entry rate;
+  - drafts kept in this browser per user until saved (Q137), restored after hydration, Discard draft; the pasted screenshot hidden until 4E (Q138);
+  - the save: only the draft is sent; the server reads that one trade, works the grade out again through the engine and core, and returns the new rev; a refusal shows beside Save, with Reload on a conflict;
+  - gates: settings first, a model first, no trades yet (with Import and Add trade); an error page;
+  - Settings → Risk: the tag for a risk above your cap (Q120).
+- **Reviews:** db-security (no blocker), server-code, rules and ux/ui findings fixed. Left as minor, to note:
+  - only the newest 500 live trades feed the queue;
+  - drafts aren't cleared on sign-out (they're keyed by user);
+  - privacy masks money in the browser, as on the Dashboard;
+  - action tests with a mocked client wait for the "before outside users" list.
+- **Not yet (4C-ii):** grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
+
 ## Next actions, in order
-1. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
-2. **4C, grading live (0021):** the 3R-iii grading queue and panel on real trades, per-trade snapshots, trade tags; decide the 4B-ii notes first (model picker for imported trades, a merge onto a graded trade, whether `save_trade` may clear an imported trade's model). Q87 is due.
-3. 4D (0022) → 4E (0023), each with Ikram's staging test, then prod on his go-ahead.
+1. **0021 on staging** (Ikram's go-ahead), then the SQL checks there, `pnpm db:types`, the advisor and the db-security re-check; then Ikram's staging test of `/grade` on the 4C-i PR preview.
+2. **4C-ii** on top: grades shown across the app.
+3. Answer **Q124–Q127, Q131, Q132**.
+4. 4D (0022) → 4E (0023).
 
 ## Open questions (ask Ikram when they matter)
 

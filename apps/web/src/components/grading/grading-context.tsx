@@ -9,8 +9,9 @@ export interface GradingContextValue {
   readonly src: GradingSource;
   readonly useGrading: GradingStore;
   readonly shell: { readonly variant: "lab" | "app"; readonly now?: SessionNow };
-  /** Where "All graded" leads back to. */
+  /** Where "All graded" leads back to, and its words. */
   readonly homeHref: string;
+  readonly homeLabel: string;
   /** A line under "All graded", such as the lab's "kept in this tab only". */
   readonly note?: string;
 }
