@@ -1080,10 +1080,38 @@
 - **Questions for Ikram:** Q124–Q127.
 - **PR #46** opened (stacked on #45). **4B-iii-a approved by Ikram (27 Nov)** on the PR #46 preview. Q124–Q127 are still open; the ledger keeps the applied choices until he answers.
 
+## Done on 27 Nov (4B-iii-b-1 so far, branch `phase-4b-iii-b`, stacked on #46; lab only, no migration yet)
+- **Plan approved by Ikram (27 Nov):** two stacked PRs, the trade page with MAE/MFE (0020), then Day and Week (phase-4.md).
+- **Core:**
+  - `trade/running.ts` (`runningPoints`): running P&L from the fills. The first point is minus commission and fees, the last is the stored net. It refuses exits that don't close the position, and any non-finite input.
+  - `checkExcursionFills`: Q6 on every fill (Q129).
+  - The lab's running P&L goes through core; all 13 trade pages are unchanged (rules-auditor).
+- **Lab (Checkpoint A):** the Stats tab's MAE / MFE row is entered by hand: "Not recorded" + Add; MAE and MFE price inputs; problems once a field is left, one per field, naming the fill; Save off while a problem stands (Q128); Cancel and Escape discard the draft; Clear asks first (Q27); a far-off price warns of a typo. Routes `/lab/trade/19-nov/excursion` and `/excursion/flag`. A stored value that breaks Q6 still shows the Data quality flag, now naming its fills (12 Oct).
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed. For the live page: refresh after a save, so the laurel and flags read the stored value (Q80); show a stale-rev conflict with Reload; pass commission and fees as the entry costs.
+- **Questions for Ikram:** Q128–Q130.
+- **Checkpoint A approved by Ikram (27 Nov)** on the PR #47 preview, with Q128–Q130 as built: a typed MAE/MFE that breaks Q6 blocks Save; Q6 is checked on every fill; running P&L starts at minus the full commission while the drawdown path keeps half at entry.
+
+- **0020 and the real trade page (27 Nov, on `phase-4b-iii-b`):**
+  - migration **0020** (on staging since 27 Nov, see below): `set_trade_excursion` stores both or neither, checks Q6 on every leg in SQL, refuses a stale rev, an archived trade or account and a missed trade. `undo_import` is replaced so Undo also refuses when a trade it created has MAE/MFE typed in (its only change). `trades_rls.sql` covers all of it, plus a long, a merge keeping MAE/MFE and Undo after typing on a merged trade; it passes on PGlite;
+  - `/trades/[id]`: Stats (the hero in every view mode, neutral without R, Q78; the reason under it), Executions with each close's gross, Running P&L from fills (or the reason it can't be drawn), hand MAE/MFE, previous/next by open time ("Older" / "Newer"), the view-mode switch, and error and not-found pages. Below the wide breakpoint Executions is a tab; on wide screens it sits under the chart. Stop and target are plain rows. Strategy, Notes, Attachments and the chart wait for 4C / 4E / prices;
+  - the Trades table's pair links to the page; its No stop reason now comes from one helper shared with the page;
+  - lab: `/lab/app-shell/trade/19-nov` and `/12-oct` show the real page on fixtures;
+  - reviews: db-security (no blocker), server-code (no high), ui and ux findings fixed. Left as minor: the shell and header redraw on prev/next (no `[id]` layout yet); no Net ROI row (needs the balance before each trade); no lab capture of the live trade table; the whole row isn't clickable (the pair is the link);
+  - accepted, as on the Dashboard and the trade table: privacy masks money in the browser. Before outside users, mask it on the server (Q112 list).
+- **Questions for Ikram:** Q131, Q132.
+- **0020 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0020 was pending;
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` regenerated with no diff from the hand-written entry;
+  - the security advisor lists 21 user functions (the 20 before, plus `set_trade_excursion`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
+  - db-security-auditor re-check on staging: no blocker, major or minor; the deployed `set_trade_excursion` and `undo_import` match the file, both definer with `search_path=''` and signed-in execute only; `trades`, `trade_legs` and `imports` stay select-only.
+
+- **4B-iii-b-1 approved by Ikram (27 Nov)** after his staging test on the PR #47 preview. Q131 and Q132 stay as built until he answers (typed MAE/MFE ends Undo for that import, with the warning; no stop edit on the trade page yet).
+
 ## Next actions, in order
-1. **4B-iii-b** on top of #46: the trade page (Stats, Executions, MAE/MFE entry with the Q6 flag, running P&L from fills; lab capture first, then 0020), and the Day and Week views.
-2. **Merge #43, #44, #45, #46 and 4B-iii-b** in order (each retargeted to `main` first), then **0018 and 0019 on prod**, each on Ikram's go-ahead.
-3. Answer **Q124–Q127** (applied choices hold until then).
+1. **4B-iii-b-2** on top of #47 (branch `phase-4b-iii-b-2`, no migration): Day and Week on `/trades` from real trades.
+2. **Merge #43–#47 and 4B-iii-b-2** in order (each retargeted to `main` first), then **0018, 0019 and 0020 on prod**, each on Ikram's go-ahead. 0020 must be on prod before #47's code goes live.
+3. Answer **Q124–Q127, Q131, Q132** (applied choices hold until then).
 4. 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead.
 
 ## Open questions (ask Ikram when they matter)
@@ -1127,6 +1155,11 @@
 | 125 | A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
 | 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
 | 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
+| 128 | *(closed 27 Nov: block Save, Ikram)* A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
+| 129 | *(closed 27 Nov: every fill, Ikram)* Check MAE/MFE against **every fill** (built, recommended: an average exit may never have traded), or against the average exit? | 4B-iii-b Checkpoint A |
+| 130 | *(closed 27 Nov: keep both, Ikram)* Running P&L starts at minus the **full** commission (money spent), while the realised drawdown path takes half at entry and half at the exits (Q47). Keep both, or start running P&L at half? | 4B-iii-b Checkpoint A |
+| 131 | Typing MAE/MFE on a trade from the newest import ends Undo for that import, as a typed stop already does (the form now says so before Save). Keep that, or let Undo go ahead and delete the typed values with the trade (with a warning in Undo's confirm)? | 4B-iii-b staging test |
+| 132 | A trade with no usable stop (No stop flag) can't be given its stop on the trade page; the stop is typed at import or on Add trade only. Add a "Set initial stop" edit to the trade page now, or with grading in 4C? | 4B-iii-b staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

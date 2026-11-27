@@ -3,9 +3,9 @@
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
-import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
@@ -16,6 +16,8 @@ import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
 import { appliesTo, FIXTURE_TAG_CATEGORIES } from "@/lab/fixture-tags";
 import { netRoiPct, riskOf, type TradePageData } from "@/lab/trade-page-data";
+import { LevelField, Mono, Row } from "./stat-rows";
+import { ExcursionField, type Excursion, type SaveExcursion } from "./excursion-field";
 import { formatPips, formatPrice, netIn, useMoney } from "./trade-format";
 
 /** design-direction §2.4 order; Execution Window and Session are derived, so not picked by hand. */
@@ -24,35 +26,6 @@ const DERIVED = new Set(["executionWindow", "session"]);
 const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[164px_1fr] items-center gap-3 py-1.5">
-      <dt className="type-label text-muted-foreground">{label}</dt>
-      <dd className="type-body min-w-0 tabular-nums">{children}</dd>
-    </div>
-  );
-}
-
-const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular-nums">{children}</span>;
-
-/** A read-only price + lots field, the shape of TradeZella's Profit target / Stop loss inputs. */
-function LevelField({ label, price, lots, flag }: { label: string; price: number | null; lots: string; flag?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p className="type-label text-muted-foreground">{label}</p>
-      <div className="grid grid-cols-[1fr_88px] gap-2">
-        <div className={cn("flex h-9 items-center rounded-md border bg-surface px-3", flag ? "border-ochre" : "border-input")}>
-          {price === null ? <span className="type-label text-muted-foreground">Not set</span> : <Mono>{formatPrice(price)}</Mono>}
-        </div>
-        <div className="flex h-9 items-center justify-end rounded-md border border-input bg-surface px-3">
-          <Mono>{lots}</Mono>
-        </div>
-      </div>
-      {flag}
-    </div>
-  );
-}
 
 /** Tag categories for the trade's model: Trend, POI and Premium/Discount are SMC only (playbook §3). */
 function TagCategories({ trade }: { trade: TradePageData }) {
@@ -108,7 +81,41 @@ function TagCategories({ trade }: { trade: TradePageData }) {
  * Stats tab (design-direction §2.4): the net result is the screen's one hero, then the trade's
  * figures, the stop and target fields, risk and R, and the tag categories.
  */
-export function StatsTab({ trade }: { trade: TradePageData }) {
+export interface ExcursionOptions {
+  /** Saves to the trade; without it the lab keeps the value on the page. */
+  readonly save?: SaveExcursion;
+  /** Lab states: the form open with these typed values. */
+  readonly initialDraft?: { readonly mae: string; readonly mfe: string };
+}
+
+/** The MAE / MFE row: the stored values, and the form to add, edit or clear them. */
+function ExcursionRow({ trade, options }: { trade: TradePageData; options?: ExcursionOptions }) {
+  const [value, setValue] = useState<Excursion | null>(trade.excursion ? { mae: trade.excursion.mae, mfe: trade.excursion.mfe } : null);
+  const [editing, setEditing] = useState(Boolean(options?.initialDraft));
+  const entries = trade.executions.filter((e) => e.gross === null).map((e) => e.price);
+  const exits = trade.executions.filter((e) => e.gross !== null).map((e) => e.price);
+  const save: SaveExcursion = async (next) => {
+    const res = options?.save ? await options.save(next) : ({ ok: true } as const);
+    if (res.ok) setValue(next);
+    return res;
+  };
+  return (
+    <Row label="MAE / MFE" alignStart={editing}>
+      <ExcursionField
+        direction={trade.direction === "Long" ? "long" : "short"}
+        entries={entries}
+        exits={exits}
+        stop={trade.stopField}
+        value={value}
+        onSave={save}
+        initialDraft={options?.initialDraft}
+        onEditingChange={setEditing}
+      />
+    </Row>
+  );
+}
+
+export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion?: ExcursionOptions }) {
   const mode = useViewMode((s) => s.mode);
   const money = useMoney();
   const lots = useLots();
@@ -187,17 +194,8 @@ export function StatsTab({ trade }: { trade: TradePageData }) {
               {trade.model}
             </Link>
           </Row>
-          <Row label="MAE / MFE">
-            {trade.excursion === null ? (
-              <span className="type-label text-muted-foreground">Needs price data</span>
-            ) : trade.excursion.issues.length ? (
-              <DataQualityFlag issues={trade.excursion.issues} />
-            ) : (
-              <Mono>
-                {formatPrice(trade.excursion.mae)} / {formatPrice(trade.excursion.mfe)}
-              </Mono>
-            )}
-          </Row>
+          {/* Keyed by trade, so prev / next never carries a draft or saved value across. */}
+          <ExcursionRow key={trade.slug} trade={trade} options={excursion} />
           <Row label="Running P&L">
             <RunningPnlSparkline points={running} />
           </Row>

@@ -1134,6 +1134,10 @@ export type Database = {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
       }
+      set_trade_excursion: {
+        Args: { p_id: string; p_mae: number; p_mfe: number; p_rev: number }
+        Returns: number
+      }
       settings_inside: {
         Args: { ei: number; eo: number; si: number; so: number }
         Returns: boolean

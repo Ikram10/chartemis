@@ -8,9 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
-import type { TradeListRow } from "@/lib/trades/mapping";
+import { noStopReason, type TradeListRow } from "@/lib/trades/mapping";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 
-const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
 
 /**
  * The Trades table on real trades (design-direction §2.3, Trade view; Phase 4B-i): newest first, net
@@ -38,11 +38,19 @@ export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly 
         </TableHeader>
         <TableBody>
           {rows.map((t) => {
-            const symbol = SYMBOL[currencyOf[t.accountId] ?? "USD"] ?? "";
+            const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
             return (
               <TableRow key={t.id} className="h-10">
                 <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
-                <TableCell className="font-medium">{t.symbol}</TableCell>
+                <TableCell className="font-medium">
+                  <Link
+                    href={`/trades/${t.id}` as Route}
+                    className="rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`${t.symbol} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
+                  >
+                    {t.symbol}
+                  </Link>
+                </TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
                 <TableCell>
                   {t.modelName ?? <span className="text-muted-foreground">No model</span>}
@@ -61,7 +69,7 @@ export function LiveTradeTable({ rows, timeZone, currencyOf }: { rows: readonly 
                   ) : t.rStatus === "no-pip-value" ? (
                     <span className="type-label text-ochre">Needs a pip value</span>
                   ) : (
-                    <NoStopFlag reason={t.rStatus === "invalid-stop" ? "stop-on-profit-side" : "no-stop"} />
+                    <NoStopFlag reason={noStopReason(t.rStatus, t.stop, t.entry)} />
                   )}
                 </TableCell>
               </TableRow>

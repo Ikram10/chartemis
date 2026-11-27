@@ -3,7 +3,7 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { AttachmentsTab, ExecutionsTab, StrategyTab } from "./other-tabs";
-import { StatsTab } from "./stats-tab";
+import { StatsTab, type ExcursionOptions } from "./stats-tab";
 import { TradeHeader } from "./trade-header";
 import { TradePane, type PaneId } from "./trade-pane";
 
@@ -13,6 +13,7 @@ export interface TradePageProps {
   readonly trade: TradePageData;
   readonly tab?: TabId;
   readonly pane?: PaneId;
+  readonly excursion?: ExcursionOptions;
 }
 
 /**
@@ -20,7 +21,7 @@ export interface TradePageProps {
  * Executions · Attachments, and a right pane with Chart · Notes · Running P&L. The sidebar opens
  * collapsed here (§2.1).
  */
-export function TradePage({ trade, tab = "stats", pane = "chart" }: TradePageProps) {
+export function TradePage({ trade, tab = "stats", pane = "chart", excursion }: TradePageProps) {
   return (
     <AppShell active="trades" now={LAB_NOW} collapsed>
       <div className="flex flex-col gap-5">
@@ -34,7 +35,7 @@ export function TradePage({ trade, tab = "stats", pane = "chart" }: TradePagePro
               <TabsTrigger value="attachments">Attachments</TabsTrigger>
             </TabsList>
             <TabsContent value="stats">
-              <StatsTab trade={trade} />
+              <StatsTab trade={trade} excursion={excursion} />
             </TabsContent>
             <TabsContent value="strategy">
               <StrategyTab trade={trade} />

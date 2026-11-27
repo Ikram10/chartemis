@@ -1,19 +1,10 @@
 
-import { roundTo } from "@/lib/format";
 import { FIXTURE_SECTIONS } from "@/lab/fixture-review";
 import { formatUsd, MASK, useViewMode, valueIn, unitFor, type ViewMode } from "@/lib/view-mode";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { amountsOf, type TradePageData } from "@/lab/trade-page-data";
 
-/** Forex prices: plain, five decimals, in mono; never with "$" (design-direction §3). */
-export const formatPrice = (price: number) => price.toFixed(5);
-
-export const formatLots = (lots: number) => lots.toFixed(2);
-
-export const formatPips = (pips: number, signed = true) => {
-  const shown = roundTo(pips, 1);
-  return `${shown < 0 ? "−" : signed && shown > 0 ? "+" : ""}${Math.abs(shown).toFixed(1)}`;
-};
+export { formatLots, formatPips, formatPrice } from "./price-format";
 
 /**
  * The trade's net result in the view mode. R needs a usable stop and % needs the account's

@@ -8,6 +8,8 @@ const ROUTES = [
   "/lab/trade/16-nov?tab=executions&pane=notes",
   "/lab/trade/12-oct",
   "/lab/trade/19-nov?pane=running-pnl",
+  "/lab/trade/19-nov/excursion",
+  "/lab/trade/19-nov/excursion/flag",
 ] as const;
 
 async function openTrade(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -104,4 +106,50 @@ test("privacy on the Executions tab hides lots and commission; prices stay", asy
   const html = await tab.innerHTML();
   expect(html).not.toContain("10.00");
   expect(html).not.toContain("$50.00");
+});
+
+test("MAE / MFE: a value that breaks Q6 names its fill and can't be saved (Q128, Q129)", async ({ page }) => {
+  await openTrade(page, "/lab/trade/19-nov/excursion/flag");
+  const form = page.getByRole("form", { name: "MAE and MFE" });
+  await expect(form).toContainText("MFE must be at or below the exit, 1.08225.");
+  await expect(form).toContainText("MAE must be at or above the entry, 1.08425.");
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(form.getByLabel("MFE")).toHaveAttribute("aria-invalid", "true");
+  // Fixing the MFE leaves only the MAE problem.
+  await form.getByLabel("MFE").fill("1.08190");
+  await expect(form).not.toContainText("MFE must be");
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await form.getByLabel("MAE").fill("1.08460");
+  await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+test("MAE / MFE: add, save, edit and clear; Escape cancels", async ({ page }) => {
+  await openTrade(page, "/lab/trade/19-nov");
+  await page.getByRole("button", { name: "Add MAE and MFE" }).filter({ visible: true }).click();
+  const form = page.getByRole("form", { name: "MAE and MFE" });
+  await expect(form.getByLabel("MAE")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Add MAE and MFE" }).filter({ visible: true })).toBeFocused();
+  await page.getByRole("button", { name: "Add MAE and MFE" }).filter({ visible: true }).click();
+  await form.getByLabel("MAE").fill("1.08460");
+  await form.getByLabel("MFE").fill("1.08190");
+  await form.getByLabel("MFE").press("Enter");
+  await expect(visible(page, "dl").first()).toContainText("1.08460 / 1.08190");
+  await expect(page.getByRole("status").filter({ hasText: "MAE and MFE saved." })).toBeAttached();
+  // An abandoned edit never comes back: Escape, then Edit shows the stored prices.
+  await page.getByRole("button", { name: "Edit MAE and MFE" }).filter({ visible: true }).click();
+  await form.getByLabel("MAE").fill("1.09999");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Edit MAE and MFE" }).filter({ visible: true }).click();
+  await expect(form.getByLabel("MAE")).toHaveValue("1.08460");
+  // Clear asks first (Q27); Keep goes back, Clear removes.
+  await form.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("group", { name: "Clear MAE and MFE?" }).getByRole("button", { name: "Keep" }).click();
+  await form.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("group", { name: "Clear MAE and MFE?" }).getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("button", { name: "Add MAE and MFE" }).filter({ visible: true })).toBeVisible();
+  await expect(visible(page, "dl").first()).toContainText("Not recorded");
+  // Add after Clear starts empty.
+  await page.getByRole("button", { name: "Add MAE and MFE" }).filter({ visible: true }).click();
+  await expect(form.getByLabel("MAE")).toHaveValue("");
 });
