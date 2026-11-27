@@ -54,6 +54,18 @@ describe("the trade's own settings reach the grade (rules-auditor, 27 Nov)", () 
     expect(v.overCap).toBe(true);
   });
 
+  it("Q141: A+ needs the risk checked: no Risk per trade (no cap) or no balance before the trade withholds it", () => {
+    const g = createGrading(LAB_SOURCE);
+    g.getState().markAllMet("19-nov");
+    const d = g.getState().draft("19-nov");
+    expect(gradeView(LAB_SOURCE, "19-nov", d).aPlus).toBe(true);
+    const noCap: GradingSource = { ...LAB_SOURCE, risk: { ...LAB_SOURCE.risk, maxRiskPct: null } };
+    expect(gradeView(noCap, "19-nov", d).capPct).toBeNull();
+    expect(gradeView(noCap, "19-nov", d).aPlus).toBe(false);
+    const noBalance = withTrade({ balanceBefore: null });
+    expect(gradeView(noBalance, "19-nov", d).aPlus).toBe(false);
+  });
+
   it("a trade logged as Discretionary starts so (Q101)", () => {
     const src = withTrade({ loggedDiscretionary: true });
     expect(newDraft(src, "19-nov").discretionary).toBe(true);

@@ -1193,14 +1193,14 @@
 - **Lab:** `/lab/app-shell/trade/<16-nov | 12-nov | 13-nov | 19-nov>/strategy`. 13 Nov shows the Q134 note. The fixture snapshots carry the fixtures.md failed-star reasons. The list rows and trade pages carry the fixture grades.
 - **Failure:** a failed grade read never takes a page down. The trade list shows without ratings, the trade page says its grade couldn't be read, and Models shows your models and rules without figures.
 - **Reviews:** server-code, ui and rules findings fixed. The rules audit's main one (D1, a rules-basis model shown as within the rules) was fixed by carrying the saved verdict.
-- **Applied, to confirm (Ikram):**
+- **Decided (Ikram, 27 Nov):**
   - **Q139:** Discipline is **pooled**: sections passed ÷ sections decided over the graded trades. With every section decided it equals the mean of the section pass rates (fixture month 91, each week as the lab). They differ when sections apply only to winners or losers, and in a week that mixes models;
-  - **Q140:** discretionary trades are left out of a model's figures and of Discipline (Q101 "shown apart"), with no toggle yet;
-  - **Q141:** A+ is given when the risk wasn't checked (no Risk per trade, or the balance unknown), as core `isAPlusScore` does now.
+  - **Q140:** discretionary trades are left out of a model's figures and of Discipline (Q101 "shown apart"). A toggle to include them can come with the Phase 5 filters;
+  - **Q141:** A+ needs the risk **checked** against a cap: a cap in force and the trade's risk % known. No Risk per trade, or no balance before the trade, withholds A+ (design-direction §6). Built into core `isAPlusScore` (`riskChecked`) and the grading panel. Grades saved before keep the A+ they were saved with (non-negotiable 3).
 - **Not done:** a sidebar badge for the grading count (the layout doesn't reload between pages, so it would go stale); a lab grade for 12 Oct (outside the graded month).
 
 ## Next actions, in order
-1. **Ikram's staging test of 4C-ii** on its PR preview: grade a trade, then see it on the trade page, the table, the week card, the model page and the Today count; re-import with new closes and see the changed-since note. Questions due: Q139–Q141.
+1. **Ikram's staging test of 4C-ii** on its PR preview: grade a trade, then see it on the trade page, the table, the week card, the model page and the Today count; re-import with new closes and see the changed-since note. Q139–Q141 answered (27 Nov).
 2. **Merge #50 and the 4C-ii PR**, then **0021 on prod**, each on Ikram's go-ahead.
 3. Answer **Q124–Q127, Q131, Q132**.
 4. 4D (0022) → 4E (0023).
@@ -1251,9 +1251,9 @@
 | 130 | *(closed 27 Nov: keep both, Ikram)* Running P&L starts at minus the **full** commission (money spent), while the realised drawdown path takes half at entry and half at the exits (Q47). Keep both, or start running P&L at half? | 4B-iii-b Checkpoint A |
 | 131 | Typing MAE/MFE on a trade from the newest import ends Undo for that import, as a typed stop already does (the form now says so before Save). Keep that, or let Undo go ahead and delete the typed values with the trade (with a warning in Undo's confirm)? | 4B-iii-b staging test |
 | 132 | A trade with no usable stop (No stop flag) can't be given its stop on the trade page; the stop is typed at import or on Add trade only. Add a "Set initial stop" edit to the trade page now, or with grading in 4C? | 4B-iii-b staging test |
-| 139 | Discipline is **pooled** (sections passed ÷ sections decided over graded trades). It equals the mean of the section pass rates when every section is decided (fixture month 91), but differs with sections that apply to winners or losers only, and weights models by their section count in a mixed week. Keep pooled, or the mean of per-section rates (and per model, or across all sections)? | 4C-ii staging test |
-| 140 | Discretionary trades graded against a model are left out of its figures and of Discipline (Q101 "shown apart"). Keep, and add a toggle later? | 4C-ii staging test |
-| 141 | A+ is given when the risk couldn't be checked (no Risk per trade, or the balance unknown). design-direction §6 says A+ needs the risk checked and within the cap. Withhold A+ when unchecked? | 4C-ii staging test |
+| 139 | *(closed 27 Nov: pooled, Ikram)* Discipline is **pooled** (sections passed ÷ sections decided over graded trades). It equals the mean of the section pass rates when every section is decided (fixture month 91), but differs with sections that apply to winners or losers only, and weights models by their section count in a mixed week. Keep pooled, or the mean of per-section rates (and per model, or across all sections)? | 4C-ii staging test |
+| 140 | *(closed 27 Nov: kept apart; a toggle later, Ikram)* Discretionary trades graded against a model are left out of its figures and of Discipline (Q101 "shown apart"). Keep, and add a toggle later? | 4C-ii staging test |
+| 141 | *(closed 27 Nov: withhold A+ when unchecked, Ikram)* A+ is given when the risk couldn't be checked (no Risk per trade, or the balance unknown). design-direction §6 says A+ needs the risk checked and within the cap. Withhold A+ when unchecked? | 4C-ii staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

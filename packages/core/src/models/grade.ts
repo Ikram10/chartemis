@@ -134,10 +134,11 @@ export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
 
 /**
  * An A+ execution (Q17, Q79, Q80): every applicable section or rule met, no hard rule missed, not
- * discretionary, risk within the cap (Q120), and no unresolved No stop or Data quality flag.
+ * discretionary, risk checked (Q141) and within the cap (Q120), and no unresolved No stop or Data
+ * quality flag.
  * Mistakes tags do not block it.
  */
-export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag: boolean }): boolean {
+export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag: boolean; readonly riskChecked?: boolean }): boolean {
   const score = gradeScore(input.model, input.results, input.outcome);
   return isAPlusScore({
     complete: score.complete,
@@ -147,6 +148,7 @@ export function isAPlusGrade(input: VerdictInput & { readonly unresolvedDataFlag
     discretionary: input.discretionary,
     overRiskCap: input.overRiskCap ?? false,
     unresolvedDataFlag: input.unresolvedDataFlag,
+    ...(input.riskChecked === undefined ? {} : { riskChecked: input.riskChecked }),
   });
 }
 
@@ -159,8 +161,14 @@ export function isAPlusScore(s: {
   readonly discretionary: boolean;
   readonly overRiskCap: boolean;
   readonly unresolvedDataFlag: boolean;
+  /**
+   * The risk was checked against a cap (Q141, Ikram 27 Nov 2026): a cap in force and the trade's
+   * risk % known. False withholds A+ ("risk checked and within the cap", design-direction §6).
+   * Left out where the caller has no risk to check (the fixture screens, already checked at 1%).
+   */
+  readonly riskChecked?: boolean;
 }): boolean {
-  if (s.discretionary || s.unresolvedDataFlag || s.overRiskCap) return false;
+  if (s.discretionary || s.unresolvedDataFlag || s.overRiskCap || s.riskChecked === false) return false;
   return s.complete && s.total > 0 && s.passed === s.total && s.hardMisses === 0;
 }
 

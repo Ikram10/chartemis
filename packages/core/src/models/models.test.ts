@@ -3,6 +3,7 @@ import { MODEL_TEMPLATES, TAG_LIBRARY_TEMPLATE, modelTemplate, tagId } from "../
 import {
   applyOp,
   applyOps,
+  isAPlusScore,
   checkTags,
   gradeScore,
   invertOp,
@@ -350,3 +351,12 @@ describe("risk cap (Q120)", () => {
 });
 
 const LIB_VALUE = new Map(TAG_LIBRARY_TEMPLATE.flatMap((c) => c.tags.map((t) => [t.id, t.value] as const)));
+
+describe("isAPlusScore: Q141, the risk must be checked", () => {
+  const full = { complete: true, passed: 5, total: 5, hardMisses: 0, discretionary: false, overRiskCap: false, unresolvedDataFlag: false };
+  it("checked and within the cap: A+; not checked: no A+; not stated (fixture screens): A+", () => {
+    expect(isAPlusScore({ ...full, riskChecked: true })).toBe(true);
+    expect(isAPlusScore({ ...full, riskChecked: false })).toBe(false);
+    expect(isAPlusScore(full)).toBe(true);
+  });
+});
