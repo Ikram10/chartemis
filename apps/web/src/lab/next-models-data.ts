@@ -22,6 +22,7 @@ import {
 } from "@chartemis/core";
 import { FIXTURE_TRADES, type FixtureTrade } from "./fixtures";
 import type { ModelSlug } from "./models-data";
+import { disciplineOf as sharedDisciplineOf, resultIn, ruleStats as sharedRuleStats, sectionIn, sectionRate as sharedSectionRate, type RuleStats as SharedRuleStats } from "@/lib/grading/figures";
 
 /** Template key ↔ the lab's model slug (icons and the existing stats). */
 export const SLUG_OF_TEMPLATE: Readonly<Record<ModelTemplateKey, ModelSlug>> = { slq: "slq", smc: "traditional-smc", "smc-2-0": "smc-2-0" };
@@ -88,84 +89,17 @@ function snapshotsFor(key: ModelTemplateKey): readonly GradedTrade[] {
 /** The graded trades of a model created from a template (its own fixture trades), else none. */
 export const gradedTrades = (templateKey: ModelTemplateKey | null): readonly GradedTrade[] => (templateKey ? snapshotsFor(templateKey) : []);
 
-/** A snapshot's result for one rule, by id: "met", "missed", "na" or "undecided"; undefined when the rule wasn't in it. */
-export function resultIn(snapshot: GradeSnapshot, ruleId: string) {
-  for (const g of snapshot.groups) for (const r of g.rules) if (r.id === ruleId) return r.result;
-  return undefined;
-}
-
-/** A graded section's status in a snapshot: passed, failed, open, or none (no rule applied). */
-export function sectionIn(snapshot: GradeSnapshot, groupId: string): "passed" | "failed" | "open" | "none" | undefined {
-  const g = snapshot.groups.find((x) => x.id === groupId);
-  if (!g || !g.graded) return undefined;
-  const applicable = g.rules.filter((r) => r.result !== "na");
-  if (!applicable.length) return "none";
-  if (applicable.some((r) => r.result === "missed")) return "failed";
-  if (applicable.some((r) => r.result === "undecided")) return "open";
-  return "passed";
-}
-
+export { resultIn, sectionIn };
 /** A+ from a snapshot (Q17, Q79, Q80): every applicable section met, verdict ok. The fixture month has no data flag. */
 export const isAPlusSnapshot = (s: GradeSnapshot) => s.verdict === "ok" && s.score.total > 0 && s.score.passed === s.score.total;
 
-export interface RuleStats {
-  /** Graded trades the rule was decided on (kept + missed). */
-  readonly applied: number;
-  readonly kept: number;
-  readonly missed: number;
-  /** Average net R of the trades that kept it, and of those that missed it. */
-  readonly keptAvgR: number | null;
-  readonly missedAvgR: number | null;
-  /**
-   * Rule cost: (missed average − kept average) × misses, in R. The rule's own kept trades are the
-   * baseline (ux-review L3 "cost vs when kept"; feature-parity "Rule cost"). Null when either side is empty.
-   */
-  readonly costR: number | null;
-}
+export type RuleStats = SharedRuleStats;
 
-const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+/** Per-rule figures from the fixture snapshots (lib/grading/figures, shared with the app). */
+export const ruleStats = (templateKey: ModelTemplateKey | null): ReadonlyMap<string, RuleStats> => sharedRuleStats(gradedTrades(templateKey));
 
-/** Per-rule figures from the snapshots, by rule id (archived rules keep theirs; new rules have none). */
-export function ruleStats(templateKey: ModelTemplateKey | null): ReadonlyMap<string, RuleStats> {
-  const graded = gradedTrades(templateKey);
-  const ids = new Set(graded.flatMap((g) => g.snapshot.groups.flatMap((x) => x.rules.map((r) => r.id))));
-  const out = new Map<string, RuleStats>();
-  for (const id of ids) {
-    const keptR = graded.filter((g) => resultIn(g.snapshot, id) === "met").map((g) => g.trade.r);
-    const missedR = graded.filter((g) => resultIn(g.snapshot, id) === "missed").map((g) => g.trade.r);
-    const keptAvgR = avg(keptR);
-    const missedAvgR = avg(missedR);
-    out.set(id, {
-      applied: keptR.length + missedR.length,
-      kept: keptR.length,
-      missed: missedR.length,
-      keptAvgR,
-      missedAvgR,
-      costR: keptAvgR !== null && missedAvgR !== null ? (missedAvgR - keptAvgR) * missedR.length : null,
-    });
-  }
-  return out;
-}
+/** One graded section's pass rate over the fixture snapshots. */
+export const sectionRate = (templateKey: ModelTemplateKey | null, groupId: string) => sharedSectionRate(gradedTrades(templateKey), groupId);
 
-/** One graded section's pass rate: passed ÷ decided (sections that didn't apply, or aren't decided, are left out). */
-export function sectionRate(templateKey: ModelTemplateKey | null, groupId: string): { passed: number; decided: number } {
-  const statuses = gradedTrades(templateKey).map((g) => sectionIn(g.snapshot, groupId));
-  const passed = statuses.filter((s) => s === "passed").length;
-  return { passed, decided: passed + statuses.filter((s) => s === "failed").length };
-}
-
-/**
- * Discipline over a model's graded trades: the mean of each graded section's pass rate (passed ÷
- * decided), in %; a section with nothing decided is left out of the mean. Null with no graded
- * section (a rules-basis model: open choice for Ikram).
- */
-export function disciplineOf(templateKey: ModelTemplateKey | null): { score: number | null; graded: number } {
-  const graded = gradedTrades(templateKey);
-  if (!graded.length) return { score: null, graded: 0 };
-  const sectionIds = graded[0]!.snapshot.groups.filter((g) => g.graded).map((g) => g.id);
-  const rates = sectionIds
-    .map((id) => sectionRate(templateKey, id))
-    .filter((r) => r.decided > 0)
-    .map((r) => r.passed / r.decided);
-  return { score: rates.length ? (rates.reduce((a, b) => a + b, 0) / rates.length) * 100 : null, graded: graded.length };
-}
+/** Discipline over a model's fixture snapshots (lib/grading/figures). */
+export const disciplineOf = (templateKey: ModelTemplateKey | null) => sharedDisciplineOf(gradedTrades(templateKey));
