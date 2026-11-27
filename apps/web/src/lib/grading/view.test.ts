@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gradedTrades, isAPlusSnapshot } from "@/lab/next-models-data";
 import { disciplineOf } from "./figures";
-import { gradeView } from "./view";
+import { disciplineOfRatings, gradeView, ratingOf } from "./view";
 
 const all = (["slq", "smc", "smc-2-0"] as const).flatMap((k) => gradedTrades(k));
 
@@ -23,5 +23,7 @@ describe("a stored grade drawn from its snapshot (fixture month)", () => {
   it("A+ on the seven fixture days; Discipline 91 across the three models", () => {
     expect(all.filter((g) => isAPlusSnapshot(g.snapshot)).map((g) => g.trade.day).sort()).toEqual(["12 Nov", "13 Nov", "17 Nov", "18 Nov", "5 Nov", "6 Nov", "9 Nov"]);
     expect(Math.round(disciplineOf(all).score!)).toBe(91);
+    // The table and week cards' ratings pool the same way.
+    expect(disciplineOfRatings(all.map((g) => ratingOf(gradeView(g.snapshot))))).toEqual({ score: disciplineOf(all).score, graded: 11 });
   });
 });

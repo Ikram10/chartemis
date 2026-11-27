@@ -23,6 +23,8 @@ import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useViewMode, type Un
 import { ExcursionField, type Excursion } from "./excursion-field";
 import { formatPips, formatPrice } from "./price-format";
 import { Mono, Row } from "./stat-rows";
+import { StarRating } from "@/components/star-rating";
+import { gradeDataFlag, LiveStrategyTab } from "./live-strategy";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
@@ -61,9 +63,13 @@ type SaveAction = (id: string, rev: number, value: Excursion | null) => Promise<
 export interface LiveTradeLinks {
   readonly trade: (id: string) => string;
   readonly all: string;
+  /** The grading panel for this trade. */
+  readonly grade: (id: string) => string;
+  /** The model's page, by slug. */
+  readonly model: (slug: string) => string;
 }
 
-const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades" };
+const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, model: (slug) => `/models/${slug}` };
 
 export function LiveTradePage({ trade, saveExcursion, viewMode, links }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks }) {
   return (
@@ -98,8 +104,8 @@ export function LiveTradeSkeleton() {
 /**
  * The real trade page (Phase 4B-iii-b, design-direction §2.4), built from the lab's parts: Stats
  * (and Executions below the wide breakpoint) on the left, Running P&L and the fills on the right.
- * Grading (Strategy, 4C), Attachments and Notes (4E) and the price chart (Phase 5 or V2) come with
- * their data and aren't shown before then.
+ * Strategy shows the stored grade (4C-ii). Attachments and Notes (4E) and the price chart (Phase 5
+ * or V2) come with their data and aren't shown before then.
  */
 export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINKS }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks }) {
   const router = useRouter();
@@ -145,9 +151,9 @@ export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINK
       <Header trade={trade} viewMode={viewMode} links={links} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <Tabs defaultValue="stats" className="gap-4">
-          {/* On wide screens Stats is the only tab, so the tab row isn't shown. */}
-          <TabsList className={trade.fills.length ? "xl:hidden" : "hidden"}>
+          <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
+            <TabsTrigger value="strategy">Strategy</TabsTrigger>
             {/* On wide screens the fills sit under the chart instead (ui-reviewer, 27 Nov). */}
             {trade.fills.length ? (
               <TabsTrigger value="executions" className="xl:hidden">
@@ -190,6 +196,25 @@ export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINK
                     {trade.modelName ?? <span className="text-muted-foreground">{trade.source === "ctrader" ? "Not set yet" : "No model"}</span>}
                     {trade.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
                   </Row>
+                  {missed ? null : (
+                    <Row label="Rating">
+                      {trade.grade?.view ? (
+                        <StarRating
+                          grades={trade.grade.view.grades}
+                          passMark={trade.grade.view.passMark}
+                          sectionCount={trade.grade.view.sectionCount}
+                          automaticFail={trade.grade.view.automaticFail}
+                          discretionary={trade.grade.view.discretionary}
+                          overRiskCap={trade.grade.view.overRiskCap}
+                          dataFlag={gradeDataFlag(trade)}
+                        />
+                      ) : trade.grade ? (
+                        <span>Discretionary</span>
+                      ) : (
+                        <span className="text-muted-foreground">Not graded</span>
+                      )}
+                    </Row>
+                  )}
                   {trade.source === "ctrader" ? (
                     <Row label="Source">
                       cTrader import
@@ -259,6 +284,11 @@ export function LiveTradeBody({ trade, saveExcursion, viewMode, links = APP_LINK
               </section>
             </div>
           </TabsContent>
+          {missed ? null : (
+            <TabsContent value="strategy">
+              <LiveStrategyTab trade={trade} gradeHref={links.grade(trade.id)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
+            </TabsContent>
+          )}
           {trade.fills.length ? (
             <TabsContent value="executions" className="xl:hidden">
               <Executions trade={trade} money={money} price={price} />

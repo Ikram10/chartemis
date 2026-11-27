@@ -3,12 +3,30 @@
  * gives (`LiveTrade`), with running P&L through the same core `runningPoints`. Nothing is saved.
  */
 import { runningPoints } from "@chartemis/core";
-import type { LiveTrade } from "@/lib/trades/trade-page";
+import { gradeView } from "@/lib/grading/view";
+import type { LiveGrade, LiveTrade } from "@/lib/trades/trade-page";
+import { gradedTrades, isAPlusSnapshot, SLUG_OF_TEMPLATE, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_PIP_SIZE } from "./trading-settings";
 import { TRADE_PAGES, type TradePageData } from "./trade-page-data";
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** The fixture review as a stored grade: its snapshot (graded once against its template), its tags and verdict. */
+function gradeOf(t: TradePageData): LiveGrade | null {
+  const graded = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((g) => g.trade.day === t.day);
+  if (!graded) return null;
+  return {
+    view: gradeView(graded.snapshot),
+    verdict: graded.snapshot.verdict === "open" ? "ok" : graded.snapshot.verdict,
+    aPlus: isAPlusSnapshot(graded.snapshot),
+    tags: t.tags.map((tag, i) => ({ id: `tag-${i}`, value: tag.value, category: tag.category, description: null })),
+    emotion: null,
+    // The fixture snapshot keeps the close's clock time only; the page shows a date, so give it one (UK, November = UTC).
+    gradedAt: `${graded.trade.openedAt.slice(0, 10)}T${graded.trade.closedAt}:00Z`,
+    changedSince: false,
+  };
+}
 
 function liveOf(t: TradePageData, i: number): LiveTrade {
   const direction = t.direction === "Long" ? "long" : "short";
@@ -27,6 +45,8 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     baseBalance: FTMO_ACCOUNT.baseBalance,
     breakevenR: FTMO_ACCOUNT.breakevenR,
     modelName: t.model,
+    modelSlug: SLUG_OF_TEMPLATE[TEMPLATE_OF_FIXTURE[t.model]],
+    grade: gradeOf(t),
     discretionary: false,
     source: "ctrader",
     timeZone: "Europe/London",
@@ -89,6 +109,8 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
 export const LAB_TRADE_LINKS = {
   trade: (id: string) => `/lab/app-shell/trade/${TRADE_PAGES[Number(id.slice(-12)) - 1]?.slug ?? ""}`,
   all: "/lab/app-shell/with-trades",
+  grade: () => "/lab/grade",
+  model: (slug: string) => `/lab/models/${slug}`,
 };
 
 /** The lab's real-page trades by fixture slug ("19-nov", "12-oct"). */

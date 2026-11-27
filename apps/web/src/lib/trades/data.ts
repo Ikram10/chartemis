@@ -7,6 +7,8 @@ import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
+import { loadReviews } from "@/lib/grading/reviews";
+import { gradeView, ratingOf } from "@/lib/grading/view";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 
 /** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
@@ -49,7 +51,12 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
   const models = ids.length ? await supabase.from("models").select("id, name").in("id", ids) : { data: [], error: null };
   if (models.error || !models.data) throw new Error("Could not read your trades");
   const names = new Map(models.data.map((m) => [m.id, m.name]));
-  return trades.data.map((row) => tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null));
+  // The stored grades of the live trades listed (4C-ii): only each one's rating reaches the page.
+  const reviews = await loadReviews(trades.data.filter((t) => t.trade_type === "live").map((t) => t.id));
+  return trades.data.map((row) => {
+    const review = reviews.get(row.id);
+    return { ...tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null), graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot)) : null };
+  });
 }
 
 /** The selected accounts' trades, newest first. Reads only. */

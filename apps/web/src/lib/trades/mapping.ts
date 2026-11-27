@@ -1,3 +1,4 @@
+import type { RatingView } from "@/lib/grading/view";
 import type { Tables } from "@/lib/supabase/database.types";
 
 export type TradeDbRow = Tables<"trades">;
@@ -29,6 +30,10 @@ export interface TradeListRow {
   readonly swap: number;
   readonly lots: number | null;
   readonly pips: number | null;
+  /** The stored grade's rating (4C-ii); null when not graded; undefined where not read. A discretionary trade graded with no model has none. */
+  readonly rating?: RatingView | null;
+  /** Graded (a discretionary trade with no model is graded but has no rating). */
+  readonly graded?: boolean;
 }
 
 /** Why a trade has no usable stop, for the No stop flag; one helper for the table and the trade page. */

@@ -55,3 +55,26 @@ export function gradeView(s: GradeSnapshot): GradeView {
     modelName: s.model.name,
   };
 }
+
+/** What a table row or a week card needs: the section grades and the flags, never the rules. */
+export type RatingView = Pick<GradeView, "grades" | "passMark" | "sectionCount" | "automaticFail" | "discretionary" | "overRiskCap">;
+
+export const ratingOf = (v: GradeView): RatingView => ({
+  grades: v.grades,
+  passMark: v.passMark,
+  sectionCount: v.sectionCount,
+  automaticFail: v.automaticFail,
+  discretionary: v.discretionary,
+  overRiskCap: v.overRiskCap,
+});
+
+/**
+ * Discipline over rated trades, pooled as `disciplineOf`: sections passed ÷ sections decided, in %
+ * (a rating's grades are its decided sections). Null when none was decided.
+ */
+export function disciplineOfRatings(ratings: readonly (RatingView | null | undefined)[]): { score: number | null; graded: number } {
+  const rated = ratings.filter((r): r is RatingView => !!r);
+  const decided = rated.reduce((n, r) => n + r.grades.length, 0);
+  const passed = rated.reduce((n, r) => n + r.grades.filter((g) => g.passed).length, 0);
+  return { score: decided ? (passed / decided) * 100 : null, graded: rated.length };
+}
