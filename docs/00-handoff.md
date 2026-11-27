@@ -1040,9 +1040,14 @@
   - **Before outside users:** action tests with a mocked client (signed out, another user's account, a bad stop, oversized text).
   - Privacy: the import preview shows the file's net, masked only in the browser. Accepted, since it is the user's own file being uploaded.
 - **Question for Ikram:** Q123.
+- **0019 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0019 was pending;
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - the security advisor is unchanged from 0018;
+  - no function signature changed, so the types stay as they are.
 
 ## Next actions, in order
-1. **0019 on staging** (Ikram's go-ahead), the SQL checks, then Ikram's import test on the PR #45 preview (import the real export, import it again and see 0 added, then Undo).
+1. **Ikram's import test** on the PR #45 preview: import the real export (type the 5 initial stops), import it again and see 0 added, then Undo.
 2. **Merge #43, #44 and #45** in order (each retargeted to `main` first), then **0018 on prod**, each on Ikram's go-ahead. Or keep stacking: 4B-ii on top of #45.
 2. 4B-ii (cTrader import; time a 500-position import on staging first), 4B-iii (trade page, real numbers), then 4C → 4D → 4E, each with Ikram's staging test, then prod on his go-ahead. Questions due per sub-phase are listed in the spec. 4B adds `instruments.pip_value_currency` (Q115).
 
