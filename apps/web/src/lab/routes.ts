@@ -93,6 +93,46 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "19 Nov: running P&L from the fills only, until price data.",
   },
   {
+    path: "/lab/app-shell/trade/16-nov/notes" as Route,
+    title: "Real trade page, Notes",
+    description: "4E-i: the trade's note beside Running P&L in the right pane, with Stats still in view; 16 Nov's sample note.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade" as Route,
+    title: "Real Notebook, trade note",
+    description: "4E-i: folders, the note list and 16 Nov's trade note (sample text) under its figures and rating; Trade Notes lists every trade.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade-empty" as Route,
+    title: "Real Notebook, trade note not written",
+    description: "19 Nov with no note yet and no default template: Use a template, saved on the first keystroke.",
+  },
+  {
+    path: "/lab/app-shell/notebook/note" as Route,
+    title: "Real Notebook, your own note",
+    description: "A sample note in a folder you made: title, editor, favourite, move and trash.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trash" as Route,
+    title: "Real Notebook, a trashed note",
+    description: "Read only, with Restore and Delete for good (asks first).",
+  },
+  {
+    path: "/lab/app-shell/notebook/day" as Route,
+    title: "Real Notebook, Daily Journal",
+    description: "19 Nov's plan (the memo, unfilled; first saved 07:12), saved to the day journal as on Today.",
+  },
+  {
+    path: "/lab/app-shell/notebook/recap" as Route,
+    title: "Real Notebook, Sessions Recap",
+    description: "18 Nov's Close review, read only; nothing recorded in the fixtures.",
+  },
+  {
+    path: "/lab/app-shell/notebook/templates" as Route,
+    title: "Real Notebook, Templates",
+    description: "Your templates (two London/NY FX ones added), the full review offered to add, and each folder's default.",
+  },
+  {
     path: "/lab/app-shell/trades/day" as Route,
     title: "Real Trades, Day view",
     description: "4B-iii-b-2: day cards on the fixture month through the app's builder (close day, your zone), net over all time and the newest month's calendar.",

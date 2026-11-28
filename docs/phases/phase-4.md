@@ -71,7 +71,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - core Q6 on every fill (`checkExcursionFills`; Q129);
   - the lab trade components take a plain trade view and links, so the app shares them;
   - `set_trade_excursion(id, rev, mae, mfe)` (own trade, not archived, not missed, stale rev, positive or null);
-  - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon").
+  - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon"). *(Strategy live in 4C-ii, Notes in 4E-i; Attachments wait for 4E-ii, the chart for prices.)*
 - **4B-iii-b-2, Day and Week (no migration; built 27 Nov, handoff "Done on 27 Nov (4B-iii-b-2)"):** `/trades/day` and `/trades/week` on real trades in your zone. The aside shows net over all time and the newest trade's month. The week's Discipline score (4C) and the journal icon (4D) stay hidden until real.
 - **Questions at Checkpoint A:** Q128 (block Save on a typed MAE/MFE that breaks Q6, or save it with the flag) and Q129 (check against every fill, or the average exit).
 
@@ -168,10 +168,22 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   3. Rotate the same way: `password calendar_writer`, then update the Vercel variable.
   4. Cron runs only on Production deployments. To test on a preview, call the route once with `Authorization: Bearer <CRON_SECRET>`.
 
-### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0024**)
-- **Tables:** `note_folders` (system kinds day/recap/trade/free, plus custom), `notes` (rich text as JSON, trade_id or date), `templates` (default per folder; the memo for day notes), `attachments` (owner trade/day/note, storage path, size, type).
-- **Storage:** a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
-- **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. The Sessions Recap folder is filled by Close day.
+### 4E — Notebook and attachments (`phase-4e-notebook`; migrations **0024** and **0025**)
+- **4E-i tables (0024):** `note_folders` (built-in trade/day/recap/free, plus custom), `notes` (rich text as JSON; trade_id for a trade note, no date: day notes read `daily_entries`), `templates` (yours, plain text, kind day or note; a default per folder).
+- **4E-ii (0025):** `attachments` (owner trade/day/note, storage path, size, type) and a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
+- **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. Sessions Recap reads each closed day's Close review.
+
+**4E plan (approved by Ikram, 28 Nov 2026: "Approve all"). Two stacked PRs:**
+- **4E-i Notebook** (`phase-4e-notebook`, migration **0024**): `note_folders`, `notes`, `templates`; `/notebook`; the trade page's Notes tab; trash and favourites. 0024 also revokes `service_role`'s leftover rights on `economic_events` (4D-ii db-security re-check).
+- **4E-ii Attachments** (migration **0025**): the private `attachments` bucket; screenshots on trades, days and notes; the trade page's Attachments tab; the grading panel's screenshot.
+- **Decided:**
+  1. **Daily Journal and Sessions Recap read `daily_entries`; nothing is copied.** A Daily Journal note is the day's plan, saved through 0022's `save_daily_entry` (its 31-day limit and Q72 first-saved time). A Sessions Recap note is the Close review (mood, sleep, confidence, the note) with the day's figures worked out on read. Only trade notes and your own notes (My notes, custom folders) are rows in `notes`.
+  2. **Rich text (TipTap) for trade notes and your own notes only**, stored as the editor's JSON with a plain-text copy worked out in SQL for search. The day plan and the close note stay plain text.
+  3. **A trade note shows the stored grade (read only, from its snapshot) above your own rich-text note.** One note per trade, created on the first save.
+  4. **Templates are yours.** You start with none of your own, plus Blank; the London/NY FX templates (the Pre-Market Bias Memo, the star table, the full review, from core `templates/notes.ts`) are offered to add in one click. A template is plain text: day templates fill the plan, note templates fill a rich note (one paragraph per line). Each folder can have a default.
+  5. **Uploads go from the browser straight to Storage** under `<user_id>/…`, then a definer function checks the object (owner, size, PNG/JPG, ≤ 10 MB) and records it; pictures are shown through short-lived signed URLs; a gallery, not images inside the note text.
+  6. **A screenshot pasted in the grading panel uploads at once as a trade attachment**, independent of Save (drafts stay in the browser, Q137).
+- **Not in 4E:** note tags and export (Later), the Backtesting folder (Phase 6), images inside the note text.
 
 ---
 

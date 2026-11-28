@@ -1,10 +1,9 @@
 import { groupReleases, newsRestriction, type CalendarItem, type NewsRestriction } from "@chartemis/core";
 import type { MoonPhase } from "@/components/glyphs/glyphs";
-import { FIXTURE_SECTIONS } from "./fixture-review";
 import { FIXTURE_RITUAL, FIXTURE_TRADES } from "./fixtures";
 import { tradingDays } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
-import { MEMO_TEMPLATE } from "@chartemis/core";
+import { FULL_REVIEW_TEMPLATE_BODY, MEMO_TEMPLATE, STAR_TABLE_TEMPLATE_BODY } from "@chartemis/core";
 
 /**
  * Start My Day lab data (design-direction §2.6) for "today", Thu 19 Nov 2026 at 10:48 UK.
@@ -159,50 +158,11 @@ export interface NoteTemplate {
 /** The memo template now lives in core `templates/memo.ts` (4D-i: the app offers it too). */
 export const MEMO_TEMPLATE_BODY = MEMO_TEMPLATE.body;
 
-/** audit_rubric.md §2, verbatim (a test checks it against the doc). */
-export const RUBRIC_REVIEW_TEMPLATE_BODY = `TRADE REVIEW: [Pair] [Session] [Setup Tag] 🔥
+/** audit_rubric.md §2, verbatim; now in core `templates/notes.ts` (4E-i: the app offers it too). */
+export const RUBRIC_REVIEW_TEMPLATE_BODY = FULL_REVIEW_TEMPLATE_BODY;
 
-Overview:
-- Model: [SLQ | Traditional SMC | SMC 2.0]
-- Setup: [exact setup tag]
-- Variation: [London V1 / London V2 / NY V1 / NY V2 / n/a]
-- Direction: [Long | Short] — [with | against] M15 bias
-- Market Context: [SMC: M15 phase + bias | SLQ: M15 direction → pro trend / counter trend] | [Liquidity swept: Asia H / Asia L / London H / London L / none] [+ PDH / PDL taken → pd swept] | [POI type — SMC only] | [Execution window]
-- DXY: [level swept — session / daily / weekly, high or low] | [M15 close back inside at HH:MM, before entry: yes / no]
-- FRVP: [LVN / VAH / VAL / none]
-
-Setup Details:
-- Entry: [Price] (Limit at M1/M5 [OB | FVG])
-- Stop Loss: [Price] ([X.X] pips) | Lots: [X.XX] | Risk: [X.XX]%
-- Target: [Price] ([SLQ Option 1: 2R fixed | SLQ Option 2: opposing Asia | 50% 5R → 25% M15 level → 25% external swing])
-- Result: [+/− X.XR]
-
-Rating: ⭐ [X/5] [+ A+ FRVP]
-⭐ 1 Context & Window: [Pass / Fail + reason]
-⭐ 2 Liquidity & DXY: [Pass / Fail + reason]
-⭐ 3 Trigger & Location: [Pass / Fail + reason]
-⭐ 4 Execution & Risk: [Pass / Fail + reason]
-⭐ 5 Management: [Pass / Fail + reason]
-
-TradeZella Tags:
-- Model: 
-- Trend: (Traditional SMC / SMC 2.0 only)
-- Setups: (SLQ: setup + pro trend / counter trend [+ pd swept])
-- Session: 
-- Premium/Discount: (Traditional SMC / SMC 2.0 only)
-- Point of Interest: (Traditional SMC / SMC 2.0 only)
-- News: 
-- Execution Window: 
-- Mistakes: 
-
-Key Takeaways:
-- Lesson 1:
-- Lesson 2:
-- Missed Opportunities:
-- External / Psychological Factors:`;
-
-/** The star review table of design-direction §2.7 (Star, Result, Reason), one row per rubric star. */
-export const REVIEW_TEMPLATE_BODY = ["Star | Result | Reason", ...FIXTURE_SECTIONS.map((s) => `${s.numeral ?? s.star} · ${s.title} | [Pass / Fail] | [Reason]`)].join("\n");
+/** The star review table of design-direction §2.7 (Star, Result, Reason), one row per rubric star; now in core. */
+export const REVIEW_TEMPLATE_BODY = STAR_TABLE_TEMPLATE_BODY;
 
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   { id: "memo", name: "Pre-Market Bias Memo", source: "Audit rubric §3", folder: "day", isDefault: true, body: MEMO_TEMPLATE_BODY },

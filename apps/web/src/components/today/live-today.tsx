@@ -65,7 +65,8 @@ export function LiveToday({
   /** Today's Journal by check, when the rule is on. */
   journal: ProgressCheckRow | null;
   timeZone: string;
-  template: { readonly name: string; readonly body: string };
+  /** Your Daily Journal default template (or your first day template); null with none (4E-i: templates are yours). */
+  template: { readonly name: string; readonly body: string } | null;
   todayCard: ReactNode;
   actions: TodayActions;
   links: TodayLinks;
@@ -225,7 +226,7 @@ export function LiveToday({
               ) : (
                 <p className="type-label text-muted-foreground">Not saved yet</p>
               )}
-              {!plan.trim() && !closed ? (
+              {template && !plan.trim() && !closed ? (
                 <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPlan(template.body)}>
                   Start from the {template.name}
                 </Button>

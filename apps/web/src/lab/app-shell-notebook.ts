@@ -1,0 +1,81 @@
+/**
+ * The live Notebook (4E-i) on the fixture month, for the lab: the shapes `loadNotebook` returns,
+ * with the fixture trades as Trade Notes. Your own notes and the trade note's text are labelled
+ * samples (no journal text is invented as Ikram's); past days carry no plan, as the fixtures hold
+ * none, and 19 Nov holds the Pre-Market Bias Memo, unfilled (fixtures.md). Nothing is saved.
+ */
+import { MEMO_TEMPLATE, NOTE_TEMPLATE_LIBRARY, templateToDoc, type NoteDoc } from "@chartemis/core";
+import type { JournalDayFull, NotebookData, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
+import { FTMO_ACCOUNT } from "./settings-data";
+import { LAB_LIST_ROWS } from "./app-shell-trades-list";
+import { FIXTURE_TRADES } from "./fixtures";
+
+export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "templates"] as const;
+export type LabNotebookView = (typeof LAB_NOTEBOOK_VIEWS)[number];
+
+const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
+
+export const LAB_NB_FOLDERS: readonly NoteFolder[] = [
+  { id: id(1), name: "Trade Notes", kind: "trade", sort: 1, defaultTemplateId: id(22), rev: 1 },
+  { id: id(2), name: "Daily Journal", kind: "day", sort: 2, defaultTemplateId: id(21), rev: 1 },
+  { id: id(3), name: "Sessions Recap", kind: "recap", sort: 3, defaultTemplateId: null, rev: 1 },
+  { id: id(4), name: "My notes", kind: "free", sort: 4, defaultTemplateId: null, rev: 1 },
+  { id: id(5), name: "Ideas", kind: "custom", sort: 5, defaultTemplateId: null, rev: 1 },
+];
+
+export const LAB_NB_TEMPLATES: readonly NoteTemplate[] = NOTE_TEMPLATE_LIBRARY.filter((t) => t.key !== "full-review").map((t, i) => ({
+  id: id(21 + i),
+  name: t.name,
+  kind: t.kind,
+  body: t.body,
+  templateKey: t.key,
+  rev: 1,
+}));
+
+const para = (...lines: string[]): NoteDoc => ({ type: "doc", content: lines.map((l) => (l ? { type: "paragraph", content: [{ type: "text", text: l }] } : { type: "paragraph" })) });
+
+/** 16 Nov: the trade note with sample text (the review itself is the stored grade, shown on Strategy). */
+export const LAB_TRADE_16 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.startsWith("16 "))]!;
+export const LAB_TRADE_19 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.startsWith("19 "))]!;
+
+const SAMPLE_TRADE_BODY: NoteDoc = {
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Sample note" }] },
+    { type: "paragraph", content: [{ type: "text", text: "Lab sample text: your own words about the trade go here, beside its figures and grade." }] },
+    { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "What went to plan" }] }] }, { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "What to change next time" }] }] }] },
+  ],
+};
+
+export const LAB_NB_NOTES: readonly OpenNote[] = [
+  { id: id(31), folderId: id(1), tradeId: LAB_TRADE_16.id, title: "", body: SAMPLE_TRADE_BODY, favorite: true, trashedAt: null, rev: 3 },
+  { id: id(32), folderId: id(5), tradeId: null, title: "Sample: ideas to test", body: para("Lab sample text: a note of your own, in a folder you made.", "", "Notes here aren't tied to a trade or a day."), favorite: false, trashedAt: null, rev: 2 },
+  { id: id(33), folderId: id(4), tradeId: null, title: "Sample: an old draft", body: para("Lab sample text in the trash."), favorite: false, trashedAt: "2026-11-18T17:00:00Z", rev: 4 },
+];
+
+const plainText = (d: NoteDoc) => (d.content ?? []).map((b) => (b.content ?? []).map((c) => c.text ?? (c.content ?? []).map((x) => (x.content ?? []).map((y) => y.text ?? "").join("")).join(" ")).join("")).join("\n");
+
+const PAST_DAYS = [...new Set(FIXTURE_TRADES.map((t) => Number(t.day.split(" ")[0])))].filter((d) => d < 19).sort((a, b) => b - a);
+const iso = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;
+
+export const LAB_NOTEBOOK: NotebookData = {
+  timeZone: "Europe/London",
+  today: "2026-11-19",
+  folders: LAB_NB_FOLDERS,
+  templates: LAB_NB_TEMPLATES,
+  notes: LAB_NB_NOTES.map((n, i) => ({ id: n.id, folderId: n.folderId, tradeId: n.tradeId, title: n.title, text: plainText(n.body), favorite: n.favorite, trashedAt: n.trashedAt, updatedAt: `2026-11-1${8 - i}T18:00:00Z`, rev: n.rev })),
+  notesCapped: false,
+  trades: LAB_LIST_ROWS,
+  tradesCapped: false,
+  dayTrades: LAB_LIST_ROWS,
+  dayBreakevenR: FTMO_ACCOUNT.breakevenR,
+  currencies: { [FTMO_ACCOUNT.id]: FTMO_ACCOUNT.currency },
+  days: [{ day: "2026-11-19", hasPlan: true, closed: false }, ...PAST_DAYS.map((d) => ({ day: iso(d), hasPlan: false, closed: true }))],
+  offers: NOTE_TEMPLATE_LIBRARY.filter((t) => t.key === "full-review").map(({ key, name, kind, body }) => ({ key, name, kind, body })),
+};
+
+/** 19 Nov: the plan first saved at 07:12, the memo unfilled; open. 18 Nov: closed, nothing recorded. */
+export const LAB_DAY_19: JournalDayFull = { day: "2026-11-19", plan: MEMO_TEMPLATE.body, planFirstSavedAt: "2026-11-19T07:12:00Z", mood: null, sleep: null, confidence: null, note: null, closedAt: null, rev: 2 };
+export const LAB_DAY_18: JournalDayFull = { day: "2026-11-18", plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, closedAt: "2026-11-18T17:30:00Z", rev: 1 };
+
+export const labTemplateDoc = (key: string) => templateToDoc(NOTE_TEMPLATE_LIBRARY.find((t) => t.key === key)!.body);

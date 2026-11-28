@@ -491,6 +491,113 @@ export type Database = {
         }
         Relationships: []
       }
+      note_folders: {
+        Row: {
+          created_at: string
+          default_template_id: string | null
+          id: string
+          kind: string
+          name: string
+          rev: number
+          sort: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          default_template_id?: string | null
+          id: string
+          kind: string
+          name: string
+          rev?: number
+          sort?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          default_template_id?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          rev?: number
+          sort?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_folders_default_template_id_user_id_fkey"
+            columns: ["default_template_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "templates"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      notes: {
+        Row: {
+          body: Json
+          body_text: string
+          created_at: string
+          favorite: boolean
+          folder_id: string
+          id: string
+          rev: number
+          search_text: string | null
+          title: string
+          trade_id: string | null
+          trashed_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: Json
+          body_text?: string
+          created_at?: string
+          favorite?: boolean
+          folder_id: string
+          id: string
+          rev?: number
+          search_text?: string | null
+          title?: string
+          trade_id?: string | null
+          trashed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: Json
+          body_text?: string
+          created_at?: string
+          favorite?: boolean
+          folder_id?: string
+          id?: string
+          rev?: number
+          search_text?: string | null
+          title?: string
+          trade_id?: string | null
+          trashed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notes_folder_id_user_id_fkey"
+            columns: ["folder_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "note_folders"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "notes_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       progress_rules: {
         Row: {
           enabled: boolean
@@ -820,6 +927,42 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
         ]
+      }
+      templates: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          rev: number
+          template_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id: string
+          kind: string
+          name: string
+          rev?: number
+          template_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          rev?: number
+          template_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       trade_legs: {
         Row: {
@@ -1301,12 +1444,24 @@ export type Database = {
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
+      delete_note: { Args: { p_id: string; p_rev: number }; Returns: undefined }
+      delete_note_folder: {
+        Args: { p_id: string; p_rev: number }
+        Returns: number
+      }
+      delete_template: {
+        Args: { p_id: string; p_rev: number }
+        Returns: undefined
+      }
       duplicate_model: {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
+      empty_note_trash: { Args: never; Returns: number }
+      ensure_notebook: { Args: never; Returns: undefined }
       ensure_progress_rules: { Args: never; Returns: undefined }
       ensure_user_defaults: { Args: never; Returns: undefined }
+      folder_name_problem: { Args: { p_name: string }; Returns: string }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
@@ -1373,6 +1528,9 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       normalise_email: { Args: { email: string }; Returns: string }
+      note_body_problem: { Args: { p_body: Json }; Returns: string }
+      note_body_text: { Args: { p_body: Json }; Returns: string }
+      note_title_problem: { Args: { p_title: string }; Returns: string }
       promote_account: {
         Args: { p_account: Json; p_from: string; p_rules: Json }
         Returns: string
@@ -1401,6 +1559,14 @@ export type Database = {
         Args: { p_rev: number; p_rows: Json }
         Returns: number
       }
+      save_note: {
+        Args: { p: Json; p_id: string; p_rev: number }
+        Returns: number
+      }
+      save_note_folder: {
+        Args: { p: Json; p_id: string; p_rev: number }
+        Returns: number
+      }
       save_progress_rule: {
         Args: {
           p_enabled: boolean
@@ -1411,6 +1577,10 @@ export type Database = {
         Returns: number
       }
       save_review: { Args: { p: Json; p_rev: number }; Returns: number }
+      save_template: {
+        Args: { p: Json; p_id: string; p_rev: number }
+        Returns: number
+      }
       save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
@@ -1423,6 +1593,14 @@ export type Database = {
       }
       set_model_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
+        Returns: number
+      }
+      set_note_favorite: {
+        Args: { p_favorite: boolean; p_id: string; p_rev: number }
+        Returns: number
+      }
+      set_note_trashed: {
+        Args: { p_id: string; p_rev: number; p_trashed: boolean }
         Returns: number
       }
       set_risk_cap_tag: { Args: { p_tag: string }; Returns: undefined }
@@ -1462,6 +1640,10 @@ export type Database = {
         Returns: number
       }
       settings_zone_ok: { Args: { z: string }; Returns: boolean }
+      template_problem: {
+        Args: { p_body: string; p_name: string }
+        Returns: string
+      }
       trade_leg_shape_ok: { Args: { p: Json }; Returns: boolean }
       trade_num_ok: { Args: { p: Json }; Returns: boolean }
       trade_owner_problem: {

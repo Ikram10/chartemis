@@ -1,0 +1,469 @@
+"use client";
+
+import { CalendarDays, Ellipsis, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
+import { RatingCell } from "@/components/trades/rating-cell";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { dayResult } from "@chartemis/core";
+import { formatR, roundTo } from "@/lib/format";
+import type { NotebookData, NoteFolder } from "@/lib/notebook/data";
+import type { TradeListRow } from "@/lib/trades/mapping";
+import { cn } from "@/lib/utils";
+import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
+
+/**
+ * The live Notebook's frame (4E-i, design-direction §2.7): folders as an ARIA tree, the note list
+ * with search, and the open note. Built like the approved lab screen; the folders and notes are
+ * yours (0024), Trade Notes lists your trades, and Daily Journal and Sessions Recap list your
+ * journal days (0022).
+ */
+
+export type NotebookView = { readonly kind: "folder"; readonly key: string } | { readonly kind: "note"; readonly id: string } | { readonly kind: "trade"; readonly id: string } | { readonly kind: "day"; readonly day: string } | { readonly kind: "recap"; readonly day: string };
+
+export interface FolderActions {
+  readonly createFolder: (name: string) => Promise<CreatedResult>;
+  readonly createNote: (folderId: string) => Promise<CreatedResult>;
+  readonly saveFolder: (id: string, rev: number, input: { name: string; defaultTemplateId: string | null }) => Promise<NotebookResult>;
+  readonly deleteFolder: (id: string, rev: number) => Promise<NotebookResult>;
+  readonly emptyTrash: () => Promise<NotebookResult>;
+}
+
+interface Entry {
+  readonly key: string;
+  readonly href: Route;
+  readonly title: string;
+  readonly preview: string;
+  /** For sorting, newest first. */
+  readonly sortKey: string;
+  readonly figure?: { readonly text: string; readonly tone: string } | null;
+  readonly trade?: TradeListRow;
+  readonly sub?: string;
+}
+
+const ICON: Record<NoteFolder["kind"], LucideIcon> = { trade: ListChecks, day: CalendarDays, recap: NotebookPen, free: Folder, custom: Folder };
+const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+
+export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
+  `${t.symbol} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
+export const dayOf = (iso: string, timeZone: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+
+/** Every list the tree can open, built from the data once. */
+function buildEntries(data: NotebookData): Record<string, Entry[]> {
+  const byKind = (k: NoteFolder["kind"]) => data.folders.find((f) => f.kind === k)!;
+  const notesByTrade = new Map(data.notes.filter((n) => n.tradeId).map((n) => [n.tradeId!, n]));
+  const tradeEntry = (t: TradeListRow): Entry => {
+    const note = notesByTrade.get(t.id);
+    const live = t.tradeType === "live";
+    return {
+      key: `trade-${t.id}`,
+      href: `/notebook/trade/${t.id}` as Route,
+      title: tradeTitle(t, data.timeZone),
+      preview: note && !note.trashedAt ? note.text : "",
+      sortKey: t.openedAt,
+      figure: live && t.r !== null && t.rStatus === "ok" ? { text: formatR(t.r), tone: t.result ? TONE[t.result] : "" } : null,
+      trade: t,
+      sub: live ? undefined : "Missed trade",
+    };
+  };
+  const noteEntry = (n: NotebookData["notes"][number]): Entry => {
+    const trade = n.tradeId ? data.trades.find((t) => t.id === n.tradeId) : undefined;
+    if (trade) return { ...tradeEntry(trade), preview: n.text, key: `note-${n.id}` };
+    return {
+      key: `note-${n.id}`,
+      href: (n.tradeId ? `/notebook/trade/${n.tradeId}` : `/notebook/note/${n.id}`) as Route,
+      title: n.title.trim() || (n.tradeId ? "Trade note" : "Untitled"),
+      preview: n.text,
+      sortKey: n.updatedAt,
+    };
+  };
+  const days = [...data.days];
+  if (data.today && !days.some((d) => d.day === data.today)) days.unshift({ day: data.today, hasPlan: false, closed: false });
+  // Each day's net R from the trades that closed in it (as Trades counts them), coloured by the day result.
+  const dayFigure = (day: string) => {
+    // On Today's and Progress's accounts (active, not backtest; Q152), not the header's selection.
+    const ofDay = data.dayTrades.filter((t) => t.closedAt && dayOf(t.closedAt, data.timeZone) === day);
+    const result = dayResult(ofDay.filter((t) => t.rStatus === "ok").map((t) => t.r), data.dayBreakevenR);
+    const { r } = sumR(ofDay);
+    return r === null ? null : { text: formatR(r), tone: result ? TONE[result] : "" };
+  };
+  const dayEntries: Entry[] = days
+    .filter((d) => d.hasPlan || d.closed || d.day === data.today)
+    .map((d) => ({ key: `day-${d.day}`, href: `/notebook/day/${d.day}` as Route, title: dayLabel(d.day), preview: "", sortKey: `${d.day}T23:59:59Z`, figure: dayFigure(d.day), sub: d.hasPlan ? (d.closed ? "Plan · day closed" : "Plan") : d.closed ? "No plan · day closed" : "No plan yet" }));
+  const recapEntries: Entry[] = days
+    .filter((d) => d.closed)
+    .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
+  const live = data.notes.filter((n) => !n.trashedAt);
+  const own = (folderId: string) => live.filter((n) => n.folderId === folderId).map(noteEntry);
+  const out: Record<string, Entry[]> = {
+    all: [...live.filter((n) => !n.tradeId || n.text.trim()).map(noteEntry), ...dayEntries.filter((d) => d.sub?.startsWith("Plan")), ...recapEntries],
+    favorites: live.filter((n) => n.favorite).map(noteEntry),
+    trash: data.notes.filter((n) => n.trashedAt).map((n) => ({ ...noteEntry(n), href: (n.tradeId ? `/notebook/trade/${n.tradeId}` : `/notebook/note/${n.id}`) as Route })),
+    [byKind("trade").id]: data.trades.map(tradeEntry),
+    [byKind("day").id]: dayEntries,
+    [byKind("recap").id]: recapEntries,
+  };
+  for (const f of data.folders) if (f.kind === "free" || f.kind === "custom") out[f.id] = own(f.id);
+  for (const k of Object.keys(out)) out[k]!.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
+  return out;
+}
+
+/** The folder a view sits in (a note's own folder; a trade in Trade Notes; a day in its journal folder). */
+export function folderKeyOf(view: NotebookView, data: NotebookData): string {
+  const kind = (k: NoteFolder["kind"]) => data.folders.find((f) => f.kind === k)?.id ?? "all";
+  if (view.kind === "folder") return view.key;
+  if (view.kind === "trade") return kind("trade");
+  if (view.kind === "day") return kind("day");
+  if (view.kind === "recap") return kind("recap");
+  const n = data.notes.find((x) => x.id === view.id);
+  return n?.trashedAt ? "trash" : (n?.folderId ?? "all");
+}
+
+interface TreeItem {
+  readonly key: string;
+  readonly label: string;
+  readonly Icon: LucideIcon;
+  readonly count: number;
+}
+
+function FolderTree({ items, value, actions }: { items: readonly TreeItem[]; value: string; actions: FolderActions }) {
+  const router = useRouter();
+  const [focus, setFocus] = useState(() => Math.max(0, items.findIndex((f) => f.key === value)));
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, startBusy] = useTransition();
+  const nameId = useId();
+  const open = (i: number) => router.push((items[i]!.key === "all" ? "/notebook" : `/notebook/folder/${items[i]!.key}`) as Route);
+  const move = (i: number) => {
+    const next = (i + items.length) % items.length;
+    setFocus(next);
+    refs.current[next]?.focus();
+  };
+  const onKey = (e: KeyboardEvent, i: number) => {
+    const keys: Record<string, () => void> = { ArrowDown: () => move(i + 1), ArrowUp: () => move(i - 1), Home: () => move(0), End: () => move(items.length - 1), Enter: () => open(i), " ": () => open(i) };
+    const run = keys[e.key];
+    if (run) {
+      e.preventDefault();
+      run();
+    }
+  };
+  const item = (f: TreeItem, i: number) => (
+    <div
+      key={f.key}
+      ref={(el) => {
+        refs.current[i] = el;
+      }}
+      role="treeitem"
+      aria-selected={value === f.key}
+      tabIndex={focus === i ? 0 : -1}
+      onClick={() => {
+        setFocus(i);
+        open(i);
+      }}
+      onKeyDown={(e) => onKey(e, i)}
+      className={cn(
+        "type-body flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        value === f.key ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+      )}
+    >
+      <f.Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{f.label}</span>
+      <span className="type-label tabular-nums text-muted-foreground">
+        {f.count}
+        <span className="sr-only"> {f.count === 1 ? "note" : "notes"}</span>
+      </span>
+    </div>
+  );
+  const last = items.length - 1;
+  return (
+    <nav aria-label="Notebook folders" className="card-surface flex flex-col gap-1 self-start p-3">
+      <div role="tree" aria-label="Folders" className="flex flex-col gap-1">
+        {items.slice(0, last).map(item)}
+        <div role="none" className="my-1 border-t border-border" />
+        {item(items[last]!, last)}
+      </div>
+      {adding ? (
+        <form
+          className="flex flex-col gap-1 px-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = new FormData(e.currentTarget).get("name")?.toString() ?? "";
+            startBusy(async () => {
+              const res = await actions.createFolder(name);
+              if (!res.ok) return setError(res.message);
+              setAdding(false);
+              setError(null);
+              router.push(`/notebook/folder/${res.id}` as Route);
+            });
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <label htmlFor={nameId} className="sr-only">
+              Folder name
+            </label>
+            <Input
+              id={nameId}
+              name="name"
+              autoFocus
+              maxLength={60}
+              className="h-8"
+              placeholder="Folder name"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${nameId}-error` : undefined}
+              onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
+            />
+            <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+              Add
+            </Button>
+          </div>
+          {error ? (
+            <p id={`${nameId}-error`} className="type-label text-ochre">
+              {error}
+            </p>
+          ) : null}
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="type-body flex h-9 items-center gap-2.5 rounded-md px-2.5 text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <FolderPlus aria-hidden strokeWidth={1.5} className="size-4" /> Add folder
+        </button>
+      )}
+    </nav>
+  );
+}
+
+function ConfirmDialog({ open, onOpenChange, title, description, action, onConfirm, busy }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description: string; action: string; onConfirm: () => void; busy: boolean }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={onConfirm}>
+            <Trash2 aria-hidden strokeWidth={1.5} /> {action}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ListHeader({ name, folder, data, actions, count }: { name: string; folder: string; data: NotebookData; actions: FolderActions; count: number }) {
+  const router = useRouter();
+  const f = data.folders.find((x) => x.id === folder);
+  const [confirm, setConfirm] = useState<"delete" | "empty" | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, startBusy] = useTransition();
+  const renameId = useId();
+  const free = data.folders.find((x) => x.kind === "free")!;
+  // New notes go in this folder when it holds your own notes; from All notes or Favorites, in My notes.
+  const target = f && (f.kind === "free" || f.kind === "custom") ? f : folder === "all" || folder === "favorites" ? free : null;
+  const run = (work: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) =>
+    startBusy(async () => {
+      const res = await work();
+      if (!res.ok) return setError(res.message ?? null);
+      setError(null);
+      setConfirm(null);
+      setRenaming(false);
+      after?.();
+      router.refresh();
+    });
+  return (
+    <div className="flex flex-col gap-2 px-1">
+      <div className="flex items-center justify-between gap-2">
+        {renaming && f ? (
+          <form
+            className="flex flex-1 items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const nm = new FormData(e.currentTarget).get("name")?.toString() ?? "";
+              run(() => actions.saveFolder(f.id, f.rev, { name: nm, defaultTemplateId: f.defaultTemplateId }));
+            }}
+          >
+            <label htmlFor={renameId} className="sr-only">
+              Folder name
+            </label>
+            <Input id={renameId} name="name" defaultValue={f.name} autoFocus maxLength={60} className="h-8" onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
+            <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+              Save
+            </Button>
+          </form>
+        ) : (
+          <h2 className="type-card-title min-w-0 truncate">{name}</h2>
+        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {target ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() =>
+                startBusy(async () => {
+                  const res = await actions.createNote(target.id);
+                  if (!res.ok) return setError(res.message);
+                  router.push(`/notebook/note/${res.id}` as Route);
+                })
+              }
+            >
+              <FilePlus aria-hidden strokeWidth={1.5} /> New note
+            </Button>
+          ) : null}
+          {folder === "trash" && count ? (
+            <Button size="sm" variant="outline" onClick={() => setConfirm("empty")}>
+              <Trash2 aria-hidden strokeWidth={1.5} /> Empty trash
+            </Button>
+          ) : null}
+          {f?.kind === "custom" && !renaming ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="secondary" size="icon" aria-label="Folder actions" />}>
+                <Ellipsis aria-hidden strokeWidth={1.5} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setRenaming(true)}>Rename</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setConfirm("delete")}>
+                  <Trash2 aria-hidden strokeWidth={1.5} /> Delete folder
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </div>
+      {error ? (
+        <p role="alert" className="type-label text-ochre">
+          {error}
+        </p>
+      ) : null}
+      {f ? (
+        <ConfirmDialog
+          open={confirm === "delete"}
+          onOpenChange={(o) => !o && setConfirm(null)}
+          title={`Delete “${f.name}”?`}
+          description="Its notes move to My notes. The folder itself can't be brought back."
+          action="Delete folder"
+          busy={busy}
+          onConfirm={() => run(() => actions.deleteFolder(f.id, f.rev), () => router.push(`/notebook/folder/${free.id}` as Route))}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={confirm === "empty"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title="Empty the trash?"
+        description={`${count} ${count === 1 ? "note is" : "notes are"} deleted for good. This can't be undone.`}
+        action="Empty trash"
+        busy={busy}
+        onConfirm={() => run(() => actions.emptyTrash())}
+      />
+    </div>
+  );
+}
+
+function NoteList({ entries, name, folder, data, actions, currentHref }: { entries: readonly Entry[]; name: string; folder: string; data: NotebookData; actions: FolderActions; currentHref: string | null }) {
+  const [query, setQuery] = useState("");
+  const searchId = useId();
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(() => (q ? entries.filter((e) => e.title.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q)) : entries), [entries, q]);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
+  }, [folder, currentHref]);
+  const tradeFolder = data.folders.find((f) => f.kind === "trade")?.id;
+  return (
+    <section aria-labelledby={`${searchId}-title`} className="card-surface flex min-h-0 flex-col gap-3 self-start p-3 lg:sticky lg:top-4">
+      <span id={`${searchId}-title`} className="sr-only">
+        {name}
+      </span>
+      <ListHeader name={name} folder={folder} data={data} actions={actions} count={entries.length} />
+      <div className="relative">
+        <label htmlFor={searchId} className="sr-only">
+          Search notes
+        </label>
+        <Search aria-hidden strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input id={searchId} type="search" placeholder="Search notes" className="h-9 pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
+        {shown.length} {shown.length === 1 ? "note" : "notes"}
+        {q ? ` match “${query.trim()}”` : ""}
+        {folder === tradeFolder && data.tradesCapped ? " · your newest 500 trades" : ""}
+        {data.notesCapped && (folder === "all" || folder === "favorites") ? " · your newest 500 notes" : ""}
+      </p>
+      {shown.length ? (
+        <ul ref={listRef} role="list" aria-label={`${name} notes`} className="flex max-h-[calc(100dvh-14rem)] flex-col gap-0.5 overflow-y-auto pb-2">
+          {shown.map((e) => {
+            const current = e.href === currentHref;
+            return (
+              <li key={e.key}>
+                <Link
+                  href={e.href}
+                  aria-current={current ? "page" : undefined}
+                  className={cn("flex flex-col gap-1 rounded-md px-2.5 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring", current ? "bg-raised" : "hover:bg-raised")}
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={cn("min-w-0 truncate text-sm", current && "font-medium")}>{e.title}</span>
+                    {/* R stays visible in privacy (Q49): the list shows R only, never money. */}
+                    {e.figure ? <span className={cn("type-label shrink-0 tabular-nums", e.figure.tone)}>{e.figure.text}</span> : null}
+                  </span>
+                  {e.trade ? (
+                    <span className="flex items-center gap-2">
+                      {e.sub ? <span className="type-label text-muted-foreground">{e.sub}</span> : <RatingCell t={e.trade} />}
+                    </span>
+                  ) : e.sub ? (
+                    <span className="type-label text-muted-foreground">{e.sub}</span>
+                  ) : null}
+                  {e.preview.trim() ? <span className="type-label line-clamp-1 text-muted-foreground">{e.preview}</span> : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="type-label px-1 py-6 text-center text-muted-foreground">{q ? "No notes match." : folder === "trash" ? "The trash is empty." : "No notes here yet."}</p>
+      )}
+    </section>
+  );
+}
+
+export function NotebookFrame({ data, view, actions, children }: { data: NotebookData; view: NotebookView; actions: FolderActions; children: ReactNode }) {
+  const entries = useMemo(() => buildEntries(data), [data]);
+  const folder = folderKeyOf(view, data);
+  const current = view.kind === "folder" ? null : view.kind === "note" ? (data.notes.find((n) => n.id === view.id)?.tradeId ? `/notebook/trade/${data.notes.find((n) => n.id === view.id)!.tradeId}` : `/notebook/note/${view.id}`) : `/notebook/${view.kind}/${view.kind === "trade" ? view.id : view.day}`;
+  const builtIn = (["trade", "day", "recap", "free"] as const).map((k) => data.folders.find((f) => f.kind === k)!).filter(Boolean);
+  const custom = data.folders.filter((f) => f.kind === "custom");
+  const items: TreeItem[] = [
+    { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },
+    { key: "favorites", label: "Favorites", Icon: Star, count: entries.favorites?.length ?? 0 },
+    ...[...builtIn, ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
+    { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
+  ];
+  const name = items.find((i) => i.key === folder)?.label ?? "Notes";
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
+      <FolderTree key={folder} items={items} value={folder} actions={actions} />
+      <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} />
+      <article aria-labelledby="note-title" className="card-surface flex min-w-0 flex-col gap-5 p-5">
+        {children}
+      </article>
+    </div>
+  );
+}
+
+/** Net R summed over trades with an R, rounded only for display. */
+export function sumR(trades: readonly Pick<TradeListRow, "tradeType" | "rStatus" | "r">[]): { r: number | null; withR: number } {
+  const withR = trades.filter((t) => t.tradeType === "live" && t.rStatus === "ok" && t.r !== null);
+  return { r: withR.length ? roundTo(withR.reduce((s, t) => s + t.r!, 0), 10) : null, withR: withR.length };
+}

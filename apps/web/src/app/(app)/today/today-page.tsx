@@ -7,7 +7,7 @@ import { loadWeekCalendar } from "@/lib/calendar/data";
 import { challengeViewsFor } from "@/lib/dashboard/views";
 import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
 import { loadJournal } from "@/lib/journal/data";
-import { DAY_PLAN_TEMPLATE } from "@/lib/models/templates";
+import { loadDayPlanTemplate } from "@/lib/notebook/data";
 
 const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progress: "/progress", trade: "/trades/" };
 
@@ -26,7 +26,10 @@ async function Loaded({ tab }: { tab: TodayTab }) {
   const path = tab === "prepare" ? "/today" : "/today/close";
   const data = await loadJournal(path);
   if (!data.settings) return <NeedsZone />;
-  const [views, calendar] = tab === "prepare" ? await Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : [null, null];
+  const [[views, calendar], template] = await Promise.all([
+    tab === "prepare" ? Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : Promise.resolve([null, null] as const),
+    tab === "prepare" ? loadDayPlanTemplate(path) : Promise.resolve(null),
+  ]);
   return (
     <LiveToday
       tab={tab}
@@ -35,7 +38,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       summary={data.summary}
       journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
       timeZone={data.settings.timeZone}
-      template={{ name: DAY_PLAN_TEMPLATE.name, body: DAY_PLAN_TEMPLATE.body }}
+      template={template}
       todayCard={
         views ? (
           <>

@@ -71,7 +71,8 @@ type Client = Awaited<ReturnType<typeof createClient>>;
  * The accounts Today and Progress read: active, and not backtest (Q145, Ikram 27 Nov: a backtest
  * session's many trades must not break the daily caps or the daily stop). The caller has checked the user.
  */
-async function journalAccounts() {
+/** Today's and Progress's accounts (Q145), also the Notebook's day summary (Q152): active, not backtest. */
+export async function journalAccounts() {
   const [accounts, types] = await Promise.all([loadAccounts(), loadAccountTypes()]);
   const backtest = new Set(types.filter((t) => t.isBacktest || t.category === "backtest").map((t) => t.id));
   return accounts.filter((a) => a.status === "active" && !backtest.has(a.typeId));

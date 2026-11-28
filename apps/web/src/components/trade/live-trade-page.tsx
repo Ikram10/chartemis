@@ -71,10 +71,24 @@ export interface LiveTradeLinks {
 
 const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, model: (slug) => `/models/${slug}` };
 
-export function LiveTradePage({ trade, saveExcursion, viewMode, links, defaultTab }: { trade: LiveTrade; saveExcursion: SaveAction; viewMode: ReactNode; links?: LiveTradeLinks; defaultTab?: "stats" | "strategy" }) {
+export function LiveTradePage({
+  trade,
+  saveExcursion,
+  viewMode,
+  links,
+  defaultTab,
+  notes,
+}: {
+  trade: LiveTrade;
+  saveExcursion: SaveAction;
+  viewMode: ReactNode;
+  links?: LiveTradeLinks;
+  defaultTab?: "stats" | "strategy" | "notes";
+  notes?: ReactNode;
+}) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} />
     </AppShell>
   );
 }
@@ -104,8 +118,8 @@ export function LiveTradeSkeleton() {
 /**
  * The real trade page (Phase 4B-iii-b, design-direction §2.4), built from the lab's parts: Stats
  * (and Executions below the wide breakpoint) on the left, Running P&L and the fills on the right.
- * Strategy shows the stored grade (4C-ii). Attachments and Notes (4E) and the price chart (Phase 5
- * or V2) come with their data and aren't shown before then.
+ * Strategy shows the stored grade (4C-ii); Notes holds the trade's note (4E-i). Attachments (4E-ii)
+ * and the price chart (Phase 5 or V2) come with their data and aren't shown before then.
  */
 export function LiveTradeBody({
   trade,
@@ -113,13 +127,16 @@ export function LiveTradeBody({
   viewMode,
   links = APP_LINKS,
   defaultTab = "stats",
+  notes,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
   /** The tab it opens on (the lab captures Strategy). */
-  defaultTab?: "stats" | "strategy";
+  defaultTab?: "stats" | "strategy" | "notes";
+  /** The trade's note editor (4E-i); no tab without it. */
+  notes?: ReactNode;
 }) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
@@ -163,7 +180,7 @@ export function LiveTradeBody({
     <div className="flex flex-col gap-5">
       <Header trade={trade} viewMode={viewMode} links={links} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
-        <Tabs defaultValue={defaultTab} className="gap-4">
+        <Tabs defaultValue={defaultTab === "notes" ? "stats" : defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>
@@ -318,9 +335,29 @@ export function LiveTradeBody({
         </Tabs>
         {missed ? null : (
           <div className="flex flex-col gap-6 xl:sticky xl:top-4">
-            <section aria-label="Running P&L" className="card-surface p-5">
-              <RunningPane trade={trade} mode={mode} symbol={symbol} />
-            </section>
+            {notes ? (
+              // design-direction §2.4: Notes sits in the right pane beside Running P&L, so Stats stays in view.
+              <Tabs defaultValue={defaultTab === "notes" ? "notes" : "running"} className="gap-4">
+                <TabsList>
+                  <TabsTrigger value="running">Running P&L</TabsTrigger>
+                  <TabsTrigger value="notes">Notes</TabsTrigger>
+                </TabsList>
+                <TabsContent value="running">
+                  <section aria-label="Running P&L" className="card-surface p-5">
+                    <RunningPane trade={trade} mode={mode} symbol={symbol} />
+                  </section>
+                </TabsContent>
+                <TabsContent value="notes">
+                  <section aria-label="Trade note" className="card-surface flex flex-col gap-3 p-5">
+                    {notes}
+                  </section>
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <section aria-label="Running P&L" className="card-surface p-5">
+                <RunningPane trade={trade} mode={mode} symbol={symbol} />
+              </section>
+            )}
             <div className="hidden xl:block">
               <Executions trade={trade} money={money} price={price} />
             </div>

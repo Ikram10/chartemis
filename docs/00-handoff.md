@@ -1280,11 +1280,40 @@
 - The CLI is linked back to staging.
 - **Phase 4D is complete** in code and schema. The calendar fills once `calendar_writer` has its login and the Vercel variables are set (below).
 
+## Decided on 28 Nov (4E plan, phase-4.md; Ikram: "Approve all")
+- **Two stacked PRs:** 4E-i Notebook (0024, which also revokes `service_role`'s leftover rights on `economic_events`), then 4E-ii Attachments (0025, the first Storage bucket).
+- Daily Journal and Sessions Recap read `daily_entries` (no copy); rich text (TipTap) for trade notes and your own notes only; a trade note shows the stored grade above your note; templates are yours (Blank, plus the London/NY FX templates to add in one click); uploads go straight to Storage and a function records them; the grading panel's pasted screenshot uploads at once.
+
+## Done on 28 Nov (4E-i so far, branch `phase-4e-notebook`; 0024 not applied anywhere)
+- **Core:** `notebook/` (`noteBodyProblem`, `noteText`, `templateToDoc`, title, folder and template checks, `NOTEBOOK_LIMITS`) and `templates/notes.ts` (`NOTE_TEMPLATE_LIBRARY`: the memo, the star table, the full review; the lab now reads them from core).
+- **Migration 0024:** `templates`, `note_folders`, `notes`; `ensure_notebook`, `save_note`, `set_note_favorite`, `set_note_trashed`, `delete_note`, `empty_note_trash`, `save_note_folder`, `delete_note_folder`, `save_template`, `delete_template`. A note's body is checked in SQL in core's words (node and mark types, web and mail links only, 100,000 characters of text, nesting and node caps, the JSON at most 600,000 bytes). Undo import refuses to delete a trade you wrote a note on. `service_role` can no longer write `economic_events`. `supabase/tests/notebook_rls.sql` passes on PGlite, with a drift test of core against the SQL helpers.
+- **Web:**
+  - `/notebook` with folders (an ARIA tree, Add folder, rename and delete your own), the note list with search, and the open note: a trade note (figures, rating, View trade details, then your note), your own note (title, favourite, move, trash), Daily Journal (the day's plan, saved through 0022) and Sessions Recap (the Close review, read only); Trash with Restore, Delete for good and Empty trash (each asks first);
+  - `/notebook/templates`: your templates (edit, delete), the London/NY FX ones to add in one click, each folder's default;
+  - the rich-text editor (TipTap 3: bold, italic, underline, strikethrough, links, heading, lists, quote, Undo/Redo) with autosave (one save at a time, rev checked, a conflict stops saving until reload);
+  - a trade note shows the stored grade (the Strategy tab's card) between its figures and your note;
+  - the trade page has a Notes tab in the right pane, beside Running P&L, so Stats stays in view; Notebook is in the sidebar;
+  - Today's plan now offers your own day template (the Daily Journal default, else your first), not the memo from core (non-negotiable 1);
+  - lab: `/lab/app-shell/notebook/{trade,trade-empty,note,trash,day,recap,templates}` and `/lab/app-shell/trade/16-nov/notes`.
+- **Reviews:** db-security (no blocker; fixed: the search text in document order, with a drift test against core `noteSearchText`; the JSON size checked first; empty text nodes, a doc inside a doc and content on a leaf refused; the Undo guard locks the note and counts a title; `save_note` locks the trade; the checks file covers B's attempts, policy roles, anon writes and an empty note), server-code (no high; fixed: autosave stops only on a real conflict, a trade note's first save no longer remounts the editor, a move saves the editor's latest text, edits don't reload the whole Notebook, the list reads only the first 2,000 characters, the trade page loads its note in parallel, bad ids and dates are not-found), rules (fixed: the day result uses the band your selected accounts share, a sample trade isn't called missed, W/BE/L says how many had R, the star table names SLQ and cites audit_rubric §1) and ui (fixed: the stored grade, the title as the heading, View trade details outline, View in Trades opens that day, day rows show net R, readable line length, Blank in the template picker, the recap link). The star table is now plain lines, not a pipe table. The ux-reviewer subagent isn't available on this machine.
+- **Not done (minor):** the toolbar is 12 tab stops (no arrow keys); folder defaults use a native select; Favorites and Trash see only your newest 500 notes.
+- **Decided (Ikram, 28 Nov):**
+  - **Q151:** the offered "Trade review (full)" copy reads "Tags:" in place of audit_rubric §2's "TradeZella Tags:" (no TradeZella copy ships). It was the only TradeZella text in any template; a test now checks every offered template, and the doc test allows only that one change;
+  - **Q152:** a journal day's summary (its row figure and its strip) uses the same accounts as Today and Progress: active, not backtest, whatever the header selects. Trade Notes still follow the header's selection.
+- **Not yet:** attachments (4E-ii).
+- **PR #56** opened (28 Nov).
+- **0024 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0024 was pending; staging runs Postgres 17.11 (0024's `on delete set null (column)` needs 15 or later);
+  - `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the generated column's insert type;
+  - the security advisor lists 37 user functions (the 27 before, plus 0024's 10), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). 0024's helpers are not callable from outside.
+  - db-security-auditor re-check on staging: no blocker or major. All 16 deployed function bodies match the file (md5); grants, RLS, policies, the Undo trigger, the `economic_events` revoke and the generated column are as designed. Minor, project-wide (not new in 0024): Supabase's default grants let `service_role` TRUNCATE every public table (skipping RLS and row triggers, so also past the Undo guard via `trades` cascade), and it keeps MAINTAIN on `economic_events`. Server-only key, never used by the app. **Before outside users (Q112 list):** one migration revoking `truncate, references, trigger, maintain` on public tables from `service_role` (and the default privileges for new tables).
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E (0024): Notebook and attachments; 0024 also revokes `service_role`'s leftover rights on `economic_events`.
+4. 4E-i Notebook: your staging test on the PR #56 preview (0024 is on staging), then merge and 0024 on prod on your go-ahead; then 4E-ii Attachments (0025).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1344,6 +1373,8 @@
 | 148 | *(closed 27 Nov: only today, Ikram)* Reopening a closed day is allowed for today only; a past day keeps its results. Confirm. | 4D-i staging test |
 | 149 | Fed **staff** testimony (e.g. a division director) shows as a "Fed speech" warning, since the Fed Board calendar lists it under testimony. Keep it, or warn only for the Chair, Vice Chairs and Governors? | 4D-ii staging test |
 | 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
+| 151 | *(closed 28 Nov: "Tags:", Ikram)* The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
+| 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

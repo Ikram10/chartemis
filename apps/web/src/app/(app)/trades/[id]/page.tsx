@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
+import { TradeNoteBody } from "@/components/notebook/note-panes";
 import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-page";
+import { deleteNote, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
+import { loadTradeNote } from "@/lib/notebook/data";
+import { isUuid } from "@/lib/notebook/input";
 import { saveExcursion } from "@/lib/trades/actions";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 
@@ -27,7 +31,36 @@ export default function TradePageRoute({ params }: PageProps<"/trades/[id]">) {
 }
 
 async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }) {
-  const trade = await loadLiveTrade((await params).id);
+  const id = (await params).id;
+  // The note loads beside the trade. It is extra: if it can't be read the trade still shows, without the Notes tab.
+  const [trade, note] = await Promise.all([
+    loadLiveTrade(id),
+    isUuid(id)
+      ? loadTradeNote(`/trades/${id}`, id).catch((e: unknown) => {
+          unstable_rethrow(e);
+          console.error("Trade page: the trade's note couldn't be read");
+          return null;
+        })
+      : Promise.resolve(null),
+  ]);
   if (!trade) notFound();
-  return <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={<UnitControl pathname={`/trades/${trade.id}`} />} />;
+  return (
+    <LiveTradeBody
+      trade={trade}
+      saveExcursion={saveExcursion}
+      viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
+      notes={
+        note ? (
+          <TradeNoteBody
+            tradeId={trade.id}
+            note={note.note}
+            folderId={note.folderId}
+            templates={note.templates}
+            defaultTemplateId={note.defaultTemplateId}
+            actions={{ saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote }}
+          />
+        ) : undefined
+      }
+    />
+  );
 }
