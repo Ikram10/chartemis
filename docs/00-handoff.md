@@ -1267,6 +1267,7 @@
     - `calendar_writer` can make temp tables (PUBLIC's default on the database); accepted, the connection limit and timeouts cap it;
     - it can call Supabase's `rls_auto_enable`, which only runs as an event trigger; no effect.
   - Still to check once its login is on: the role's timeouts through the pooler.
+- **4D-ii approved by Ikram (28 Nov)** after 0023 on staging. Not yet: `calendar_writer`'s login, the three Vercel variables and a first run against the real sources; merging #53 and #54, and 0022–0023 on prod (each on his go-ahead).
 - **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
 
 ## Next actions, in order
