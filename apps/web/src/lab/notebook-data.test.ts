@@ -189,7 +189,7 @@ describe("templates come from the rubric (audit_rubric §1–§3)", () => {
     for (const s of FIXTURE_SECTIONS) {
       expect(doc).toContain(`⭐ ${s.star} — ${s.title}`);
       expect(RUBRIC_REVIEW_TEMPLATE_BODY).toContain(`⭐ ${s.star} ${s.title}:`);
-      expect(REVIEW_TEMPLATE_BODY).toContain(`${s.numeral} · ${s.title} |`);
+      expect(REVIEW_TEMPLATE_BODY).toContain(`${s.numeral} · ${s.title}:`);
     }
   });
   it("each folder has exactly one default template", () => {

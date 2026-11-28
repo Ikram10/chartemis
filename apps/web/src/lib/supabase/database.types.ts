@@ -518,6 +518,90 @@ export type Database = {
         }
         Relationships: []
       }
+      note_folders: {
+        Row: {
+          created_at: string
+          default_template_id: string | null
+          id: string
+          kind: string
+          name: string
+          rev: number
+          sort: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          default_template_id?: string | null
+          id: string
+          kind: string
+          name: string
+          rev?: number
+          sort?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          default_template_id?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          rev?: number
+          sort?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notes: {
+        Row: {
+          body: Json
+          body_text: string
+          created_at: string
+          favorite: boolean
+          folder_id: string
+          id: string
+          rev: number
+          search_text: string | null
+          title: string
+          trade_id: string | null
+          trashed_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: Json
+          body_text?: string
+          created_at?: string
+          favorite?: boolean
+          folder_id: string
+          id: string
+          rev?: number
+          search_text?: never
+          title?: string
+          trade_id?: string | null
+          trashed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: Json
+          body_text?: string
+          created_at?: string
+          favorite?: boolean
+          folder_id?: string
+          id?: string
+          rev?: number
+          search_text?: never
+          title?: string
+          trade_id?: string | null
+          trashed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       prop_transactions: {
         Row: {
           account_id: string
@@ -820,6 +904,42 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
         ]
+      }
+      templates: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          rev: number
+          template_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id: string
+          kind: string
+          name: string
+          rev?: number
+          template_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          rev?: number
+          template_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       trade_legs: {
         Row: {
@@ -1305,6 +1425,16 @@ export type Database = {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
+      delete_note: { Args: { p_id: string; p_rev: number }; Returns: undefined }
+      delete_note_folder: { Args: { p_id: string; p_rev: number }; Returns: number }
+      delete_template: { Args: { p_id: string; p_rev: number }; Returns: undefined }
+      empty_note_trash: { Args: never; Returns: number }
+      ensure_notebook: { Args: never; Returns: undefined }
+      save_note: { Args: { p: Json; p_id: string; p_rev: number }; Returns: number }
+      save_note_folder: { Args: { p: Json; p_id: string; p_rev: number }; Returns: number }
+      save_template: { Args: { p: Json; p_id: string; p_rev: number }; Returns: number }
+      set_note_favorite: { Args: { p_favorite: boolean; p_id: string; p_rev: number }; Returns: number }
+      set_note_trashed: { Args: { p_id: string; p_rev: number; p_trashed: boolean }; Returns: number }
       ensure_progress_rules: { Args: never; Returns: undefined }
       ensure_user_defaults: { Args: never; Returns: undefined }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }

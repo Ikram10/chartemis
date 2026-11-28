@@ -85,13 +85,13 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | trade_emotions | Per-trade emotion tag | trade_id, emotion |
 | daily_entries | Day journal + ritual | date, account, memo, recap, mood, sleep, confidence, ritual stage timestamps, finished_at |
 | progress_rules / progress_checks | Progress Tracker | stage, format, limit, enabled · date, rule, value, passed |
-| notes / note_folders / templates | Notebook | folder kind (day/recap/trade/backtest/free/custom; all but custom are system folders), rich text, template default per folder |
+| notes / note_folders / templates (0024, 4E-i) | Notebook | folder: name, kind (trade/day/recap/free built in, custom yours; backtest waits for Phase 6), sort, default_template_id · note: folder_id, trade_id (one note per trade), title, body (the editor's JSON), body_text (for search), favorite, trashed_at · template: name, kind (day/note), body (plain text), template_key (copied from London/NY FX). Daily Journal and Sessions Recap read `daily_entries` (no copy) |
 | attachments | Screenshots, files | owner (trade/day/note), path |
 | imports | Import batches | source, file, counts, created_at, undone_at (newest only can be undone) |
 | insights | Computed insights | level (trade/day), key, payload, date |
 | trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii-a, migration 0016) | one row per user: risk columns (null = off), time_zone, anchor_zone, sessions/execution_windows/news jsonb, template_key, rev, instruments_rev · symbol, label, asset_class, pip_size, pip_value_kind/amount, sort, archived_at (never deleted) |
 | account_blueprints (3R-ii-b, 0017) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
-| economic_events (Phase 4D; **shared, no user_id**: the second exception, CLAUDE.md non-negotiable 4) | Official release calendar, filled daily by a Vercel Cron job as `calendar_writer` (0023) | source, source_id, title, currency, at, time_basis (published/usual), fetched_at |
+| economic_events (Phase 4D; **shared, no user_id**: the second exception, CLAUDE.md non-negotiable 4) | Official release calendar, filled daily by a Vercel Cron job as `calendar_writer` (0023) | source, source_id, title, currency, at, time_basis (published/usual), fetched_at; `service_role` has no write rights on it (0024) |
 | price_bars (Phase 5 or V2; none in Phase 4) | M1 candles | symbol, ts, o, h, l, c |
 
 Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. They come together as the London/NY FX setup, offered to everyone (3R-i-c; with the trading settings and instruments since 0016, 3R-ii-a-3).

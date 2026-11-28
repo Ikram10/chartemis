@@ -66,7 +66,16 @@ test("real trade page: below the wide breakpoint the fills are a tab", async ({ 
   await page.setViewportSize({ width: 1024, height: 900 });
   await open(page, "/lab/app-shell/trade/19-nov");
   await page.getByRole("tab", { name: "Executions" }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("1.08225");
+  await expect(page.getByRole("tabpanel", { name: "Executions" })).toContainText("1.08225");
+});
+
+test("4E-i: the trade's note sits beside Running P&L, with Stats still in view", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/16-nov/notes");
+  await expect(page.getByRole("tabpanel", { name: "Notes" })).toContainText("Sample note");
+  await expect(page.getByRole("tabpanel", { name: "Stats" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Trade note" }).click();
+  await page.keyboard.type(" Typed.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 });
 
 test("4C-ii: a graded trade's Strategy tab reads its stored grade; an ungraded one offers Grade", async ({ page }) => {

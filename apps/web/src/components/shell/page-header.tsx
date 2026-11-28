@@ -85,7 +85,7 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
           ) : (
             account
           )}
-          {viewMode ?? <ViewModeSwitch />}
+          {viewMode === undefined ? <ViewModeSwitch /> : viewMode}
         </div>
       </div>
       {count ? (
