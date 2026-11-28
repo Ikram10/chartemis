@@ -41,6 +41,11 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/authx")).toBe(false);
     expect(isPublicPath("/auth/callback")).toBe(true);
   });
+  it("lets scheduled jobs through without a session (they check CRON_SECRET), and nothing else under /api", () => {
+    expect(isPublicPath("/api/cron/economic-events")).toBe(true);
+    expect(isPublicPath("/api/cron")).toBe(false);
+    expect(isPublicPath("/api/other")).toBe(false);
+  });
 });
 
 describe("safeNextPath", () => {
