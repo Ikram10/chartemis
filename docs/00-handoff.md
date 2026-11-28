@@ -1323,6 +1323,7 @@
   - server-code: no high; fixed: a refused upload's file is always removed (unless already recorded), failed removals are logged, links renew when a picture fails or a tab returns after 45 minutes, an upload during the first load isn't lost, paste stops at the limit and says what was skipped;
   - ui: no blocker; fixed: the whole drop zone is the control (click, Enter, paste with focus), it shrinks to one line once screenshots exist, larger tiles, focus moves to a neighbour after Delete, a viewer with previous / next and "N of M", a loading shape, the client checks files by the server's rule, Attachments after Executions, "Trade screenshots" on trade notes, a Today capture.
 - **Applied, to confirm (Ikram):** 20 per trade, day or note; 900 MB per user; images only; Undo refuses a trade with screenshots.
+- **PR #57** opened (28 Nov).
 - **Before outside users (Q112 list):** remove a user's Storage files when the user is removed (`owner_id` is text, no cascade); a periodic sweep of files with no row and expired reservations; Storage checks the signed-in user only, not the allowlist; check image bytes, not just the declared type; tests of the actions with a mocked client.
 
 ## Next actions, in order
@@ -1330,7 +1331,7 @@
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 0024 on prod (your go-ahead): the merged Notebook needs it.
-5. 4E-ii Attachments: reviews, the PR, then 0025 on staging and your test (your go-ahead).
+5. 4E-ii Attachments: PR #57 is open; 0025 on staging and your test (your go-ahead), then merge and 0025 on prod.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1392,7 +1393,7 @@
 | 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
 | 151 | *(closed 28 Nov: "Tags:", Ikram)* The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
 | 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
-| 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
+| 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

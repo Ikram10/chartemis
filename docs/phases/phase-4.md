@@ -71,7 +71,7 @@ Move the pure logic the lab proved into `packages/core`, driven by settings and 
   - core Q6 on every fill (`checkExcursionFills`; Q129);
   - the lab trade components take a plain trade view and links, so the app shares them;
   - `set_trade_excursion(id, rev, mae, mfe)` (own trade, not archived, not missed, stale rev, positive or null);
-  - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon"). *(Strategy live in 4C-ii, Notes in 4E-i; Attachments wait for 4E-ii, the chart for prices.)*
+  - the real `/trades/[id]`: header with prev/next, Stats, Executions and the Running P&L pane. Strategy, Attachments, Chart and Notes stay hidden until 4C/4E (no "Soon"). *(Strategy live in 4C-ii, Notes in 4E-i, Attachments in 4E-ii; the chart waits for prices.)*
 - **4B-iii-b-2, Day and Week (no migration; built 27 Nov, handoff "Done on 27 Nov (4B-iii-b-2)"):** `/trades/day` and `/trades/week` on real trades in your zone. The aside shows net over all time and the newest trade's month. The week's Discipline score (4C) and the journal icon (4D) stay hidden until real.
 - **Questions at Checkpoint A:** Q128 (block Save on a typed MAE/MFE that breaks Q6, or save it with the flag) and Q129 (check against every fill, or the average exit).
 
@@ -131,7 +131,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - **Q136:** re-grading replaces the review (one per trade in V1; the snapshot keeps what it was graded on);
   - **Q137:** the panel's draft stays in the browser (per trade, through a reload); the server is written once, on Save;
   - **Q87:** the drawdown risk cut is on realised equity in Phase 4 (no prices); revisit with price data;
-  - **Q138:** the panel's pasted screenshot is hidden in the live app until attachments (4E).
+  - **Q138:** the panel's pasted screenshot is hidden in the live app until attachments (4E). *(Shown from 4E-ii: it uploads at once.)*
 
 ### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0022**)
 **4D plan (approved by Ikram, 27 Nov): two stacked PRs.** 4D-i (Today, the day journal, Progress: 0022) then 4D-ii (the economic calendar: 0023); 4E becomes 0024. One journal per day across accounts; Progress results worked out on read, never stored (no `progress_checks` table in V1). 4D-i built 27 Nov (handoff "Done on 27 Nov (4D-i)").
@@ -171,7 +171,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 ### 4E — Notebook and attachments (`phase-4e-notebook`; migrations **0024** and **0025**)
 - **4E-i tables (0024):** `note_folders` (built-in trade/day/recap/free, plus custom), `notes` (rich text as JSON; trade_id for a trade note, no date: day notes read `daily_entries`), `templates` (yours, plain text, kind day or note; a default per folder).
 - **4E-ii (0025):** `attachments` (owner trade/day/note, storage path, size, type) and a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
-- **4E-ii as built (branch `phase-4e-ii-attachments`, after #56):** the browser uploads straight to your folder in the bucket; `register_attachment` checks the stored file (yours, in place, PNG or JPG as named, at most 10 MB) and its owner, then records it; `delete_attachment` returns the path for the app to remove the file through the Storage API. One gallery (drop, paste, Choose files; open larger; Delete asks first) on the trade page's Attachments tab, under trade notes, your own notes and the day plan in the Notebook, on Today → Prepare, and in the grading panel, where a pasted screenshot uploads at once (decision 6). **Applied, to confirm:** at most 20 screenshots per trade, day or note, and 900 MB in all per user (Supabase Free has 1 GB); images only (no other files); Undo import refuses a trade with screenshots, as it does a trade with a note; deleting a trashed note for good removes its screenshots' files too.
+- **4E-ii as built (branch `phase-4e-ii-attachments`, after #56):** `reserve_attachment` first reserves the path (counted against both caps, valid for an hour, table `attachment_uploads`), and Storage accepts a file only at a reserved path of yours; the browser then uploads straight to that path; `register_attachment` checks the stored file (yours, in place, PNG or JPG as named, at most 10 MB) and its owner, then records it; `delete_attachment` returns the path for the app to remove the file through the Storage API. One gallery (drop, paste, Choose files; open larger; Delete asks first) on the trade page's Attachments tab, under trade notes, your own notes and the day plan in the Notebook, on Today → Prepare, and in the grading panel, where a pasted screenshot uploads at once (decision 6). **Applied, to confirm:** at most 20 screenshots per trade, day or note, and 900 MB in all per user (Supabase Free has 1 GB); images only (no other files); Undo import refuses a trade with screenshots, as it does a trade with a note; deleting a trashed note for good removes its screenshots' files too.
 - **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. Sessions Recap reads each closed day's Close review.
 
 **4E plan (approved by Ikram, 28 Nov 2026: "Approve all"). Two stacked PRs:**
@@ -182,7 +182,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   2. **Rich text (TipTap) for trade notes and your own notes only**, stored as the editor's JSON with a plain-text copy worked out in SQL for search. The day plan and the close note stay plain text.
   3. **A trade note shows the stored grade (read only, from its snapshot) above your own rich-text note.** One note per trade, created on the first save.
   4. **Templates are yours.** You start with none of your own, plus Blank; the London/NY FX templates (the Pre-Market Bias Memo, the star table, the full review, from core `templates/notes.ts`) are offered to add in one click. A template is plain text: day templates fill the plan, note templates fill a rich note (one paragraph per line). Each folder can have a default.
-  5. **Uploads go from the browser straight to Storage** under `<user_id>/…`, then a definer function checks the object (owner, size, PNG/JPG, ≤ 10 MB) and records it; pictures are shown through short-lived signed URLs; a gallery, not images inside the note text.
+  5. **Uploads go from the browser straight to Storage** under `<user_id>/…`, after a reservation (4E-ii), then a definer function checks the object (owner, size, PNG/JPG, ≤ 10 MB) and records it; pictures are shown through short-lived signed URLs; a gallery, not images inside the note text.
   6. **A screenshot pasted in the grading panel uploads at once as a trade attachment**, independent of Save (drafts stay in the browser, Q137).
 - **Not in 4E:** note tags and export (Later), the Backtesting folder (Phase 6), images inside the note text.
 
