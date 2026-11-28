@@ -272,7 +272,7 @@ begin
   perform public.save_note(n2, jsonb_build_object('folder_id', f_free, 'trade_id', null, 'title', 'Scratch', 'body', body), 0);
   perform public.set_note_trashed(n2, true, 1);
   -- (Two statements: one query would not see the function's own delete.)
-  n := public.empty_note_trash();
+  n := (public.empty_note_trash() ->> 'deleted')::int;
   if n <> 1 or exists (select 1 from public.notes where id in (n1, n2)) then
     raise exception 'FAILED: deleting from the trash';
   end if;

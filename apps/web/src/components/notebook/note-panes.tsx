@@ -6,6 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type MutableRefObject, type ReactNode } from "react";
+import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { EmptyState } from "@/components/states";
 import { TemplateText } from "@/components/start-my-day/plan-tab";
 import { RatingCell } from "@/components/trades/rating-cell";
@@ -261,6 +262,7 @@ export function OwnNotePane({ note, folders, templates, actions }: { note: OpenN
         withTitle
         label="Note"
       />
+      <AttachmentGallery owner={{ kind: "note", id: note.id }} className="max-w-[80ch]" />
     </>
   );
 }
@@ -344,6 +346,8 @@ export function TradeNotePane({
         </section>
       ) : null}
       <TradeNoteBody tradeId={trade.id} note={note} folderId={folderId} templates={templates} defaultTemplateId={defaultTemplateId} actions={actions} revRef={revRef} />
+      {/* The trade's screenshots, the same ones as on its trade page. */}
+      <AttachmentGallery owner={{ kind: "trade", id: trade.id }} label="Trade screenshots" className="max-w-[80ch]" />
     </>
   );
 }
@@ -522,6 +526,7 @@ export function DayPane({
           </>
         )}
       </section>
+      {noSettings ? null : <AttachmentGallery owner={{ kind: "day", id: entry.day }} className="max-w-[80ch]" />}
       <TemplateDialog open={picking} onOpenChange={setPicking} templates={dayTemplates} defaultId={defaultTemplateId} replaces={!!plan.trim()} onUse={(t) => change(t.body)} />
     </>
   );

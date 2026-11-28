@@ -14,6 +14,72 @@ export type Database = {
   }
   public: {
     Tables: {
+      attachment_uploads: {
+        Row: {
+          day: string | null
+          expires_at: string
+          id: string
+          note_id: string | null
+          path: string
+          trade_id: string | null
+          user_id: string
+        }
+        Insert: {
+          day?: string | null
+          expires_at: string
+          id: string
+          note_id?: string | null
+          path: string
+          trade_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          day?: string | null
+          expires_at?: string
+          id?: string
+          note_id?: string | null
+          path?: string
+          trade_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      attachments: {
+        Row: {
+          created_at: string
+          day: string | null
+          id: string
+          mime: string
+          note_id: string | null
+          path: string
+          size_bytes: number
+          trade_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day?: string | null
+          id: string
+          mime: string
+          note_id?: string | null
+          path: string
+          size_bytes: number
+          trade_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          day?: string | null
+          id?: string
+          mime?: string
+          note_id?: string | null
+          path?: string
+          size_bytes?: number
+          trade_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       account_blueprints: {
         Row: {
           breakeven_r: number
@@ -1424,6 +1490,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_attachment: { Args: { p_id: string }; Returns: string }
+      reserve_attachment: {
+        Args: { p_ext: string; p_id: string; p_owner: Json }
+        Returns: string
+      }
+      register_attachment: {
+        Args: { p_ext: string; p_id: string; p_owner: Json }
+        Returns: undefined
+      }
       apply_model_ops: { Args: { p_model: string; p_ops: Json }; Returns: Json }
       apply_setup: { Args: { p_payload: Json }; Returns: string }
       apply_tag_ops: { Args: { p_ops: Json }; Returns: Json }
@@ -1444,7 +1519,7 @@ export type Database = {
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
-      delete_note: { Args: { p_id: string; p_rev: number }; Returns: undefined }
+      delete_note: { Args: { p_id: string; p_rev: number }; Returns: string[] }
       delete_note_folder: {
         Args: { p_id: string; p_rev: number }
         Returns: number
@@ -1457,7 +1532,7 @@ export type Database = {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
-      empty_note_trash: { Args: never; Returns: number }
+      empty_note_trash: { Args: never; Returns: Json }
       ensure_notebook: { Args: never; Returns: undefined }
       ensure_progress_rules: { Args: never; Returns: undefined }
       ensure_user_defaults: { Args: never; Returns: undefined }

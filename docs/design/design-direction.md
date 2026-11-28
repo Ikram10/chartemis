@@ -70,7 +70,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 - **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella). On SLQ trades, Trend, Point of Interest and Premium/Discount are hidden, and Setups also offers `pro trend` / `counter trend` (pick one) and `pd swept` (playbook §8, 18 Nov 2026).
 - **Strategy tab:** a library picker to attach or detach a strategy; a progress ring ("N of M rules followed"); rule groups (Bias, Area of Interest, Entry Criteria, Management, News) with checkboxes and "Check all". Chartemis replaces this with the model's five-star rubric and automatic-fail flags, plus the rule checklist.
 - **Executions:** Date/Time, Price, Quantity, Gross P&L, with a locate-on-chart button.
-- **Attachments:** screenshot gallery with upload (V1).
+- **Attachments:** screenshot gallery with upload (V1). *Built in 4E-ii (28 Nov 2026):* a left-column tab after Executions; it stays there, not in the Chart slot, until the chart arrives with price data. The same gallery sits under the Notebook's notes and day plans, on Today → Prepare and in the grading panel (paste anywhere).
 
 **Right pane, three tabs: Chart · Notes · Running P&L.**
 - **Chart** (V2 or Phase 5: no price data in Phase 4, decided 26 Nov 2026): candlesticks with execution markers. Until then, the screenshot gallery sits here.

@@ -5,17 +5,35 @@ import { LiveTradePage } from "@/components/trade/live-trade-page";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NB_TEMPLATES } from "@/lab/app-shell-notebook";
 import { LAB_TRADE_LINKS } from "@/lab/app-shell-trade";
+import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
+import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
+import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
 import type { LiveTrade } from "@/lib/trades/trade-page";
+
+// 16 Nov's trade has two sample screenshots; nothing is uploaded in the lab.
+const LAB_FILES = LAB_ATTACHMENTS;
 
 const ok = async (_id: string, rev: number) => ({ ok: true as const, rev: rev + 1 });
 const NOTE_ACTIONS: NoteActions = { saveNote: ok, setFavorite: (id, _f, rev) => ok(id, rev), setTrashed: (id, _t, rev) => ok(id, rev), deleteNote: (id, rev) => ok(id, rev) };
 
 /** The lab pretends to save: the rev goes up and the page keeps the value. Prev / next stay in the lab. */
-export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultTab?: "stats" | "strategy" | "notes" }) {
+export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultTab?: "stats" | "strategy" | "notes" | "attachments" }) {
   const folder = LAB_NB_FOLDERS[0]!;
   // The Notes tab (4E-i): 16 Nov's sample note from the lab Notebook.
   const notes = (
     <TradeNoteBody tradeId={trade.id} note={LAB_NB_NOTES[0] ? { ...LAB_NB_NOTES[0], tradeId: trade.id } : null} folderId={folder.id} templates={LAB_NB_TEMPLATES} defaultTemplateId={folder.defaultTemplateId} actions={NOTE_ACTIONS} />
   );
-  return <LiveTradePage trade={trade} saveExcursion={async (_id, rev) => ({ ok: true, rev: rev + 1 })} viewMode={<ViewModeSwitch currency="USD" />} links={LAB_TRADE_LINKS} defaultTab={defaultTab} notes={notes} />;
+  return (
+    <AttachmentBackendProvider backend={LAB_FILES}>
+      <LiveTradePage
+        trade={trade}
+        saveExcursion={async (_id, rev) => ({ ok: true, rev: rev + 1 })}
+        viewMode={<ViewModeSwitch currency="USD" />}
+        links={LAB_TRADE_LINKS}
+        defaultTab={defaultTab}
+        notes={notes}
+        attachments={<AttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
+      />
+    </AttachmentBackendProvider>
+  );
 }

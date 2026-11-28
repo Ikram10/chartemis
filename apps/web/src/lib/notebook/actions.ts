@@ -28,6 +28,20 @@ const refresh = (tradeId?: string | null) => {
   if (tradeId) revalidatePath(`/trades/${tradeId}`);
 };
 
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** Remove files from your folder; one left behind costs space only (it is in no list), and is logged. */
+async function removeFiles(supabase: Client, paths: readonly string[]) {
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await supabase.storage.from("attachments").remove(paths.slice(i, i + 100));
+    if (error) console.error("Notebook: a deleted note's screenshot files couldn't be removed from Storage");
+  }
+}
+
+/** Only well-formed paths in the caller's folder pattern are removed (they come from 0025, as text). */
+const PATH = new RegExp("^[0-9a-f-]{36}/[0-9a-f-]{36}[.](png|jpg)$");
+const pathsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string" && PATH.test(p)) : []);
+
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 /** Save a note: its folder, trade (a trade note only), title and body. rev 0 creates it with this id. */
@@ -89,8 +103,10 @@ export async function deleteNote(id: unknown, rev: unknown, tradeId: unknown = n
   await requireUser("/notebook");
   if (!isUuid(id) || !isRev(rev) || rev < 1 || !(tradeId === null || isUuid(tradeId))) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("delete_note", { p_id: id, p_rev: rev });
+  // 0025's delete_note returns the note's screenshot paths from the same transaction; their files go after.
+  const { data, error } = await supabase.rpc("delete_note", { p_id: id, p_rev: rev });
   if (error) return fail(error);
+  await removeFiles(supabase, pathsOf(data));
   refresh(tradeId as string | null);
   return { ok: true, rev: 0 };
 }
@@ -100,9 +116,11 @@ export async function emptyNoteTrash(): Promise<NotebookResult> {
   await requireUser("/notebook");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("empty_note_trash");
-  if (error || typeof data !== "number") return fail(error);
+  const result = obj(data);
+  if (error || !result || typeof result.deleted !== "number") return fail(error);
+  await removeFiles(supabase, pathsOf(result.paths));
   refresh();
-  return { ok: true, rev: data };
+  return { ok: true, rev: result.deleted };
 }
 
 /** Add one of your own folders; returns its id. */
