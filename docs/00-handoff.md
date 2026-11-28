@@ -1301,12 +1301,18 @@
   - **Q151:** the offered "Trade review (full)" copy reads "Tags:" in place of audit_rubric §2's "TradeZella Tags:" (no TradeZella copy ships). It was the only TradeZella text in any template; a test now checks every offered template, and the doc test allows only that one change;
   - **Q152:** a journal day's summary (its row figure and its strip) uses the same accounts as Today and Progress: active, not backtest, whatever the header selects. Trade Notes still follow the header's selection.
 - **Not yet:** attachments (4E-ii).
+- **PR #56** opened (28 Nov).
+- **0024 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0024 was pending; staging runs Postgres 17.11 (0024's `on delete set null (column)` needs 15 or later);
+  - `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the generated column's insert type;
+  - the security advisor lists 37 user functions (the 27 before, plus 0024's 10), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). 0024's helpers are not callable from outside.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E-i Notebook (0024, built; PR, then 0024 on staging and your test), then 4E-ii Attachments (0025).
+4. 4E-i Notebook: your staging test on the PR #56 preview (0024 is on staging), then merge and 0024 on prod on your go-ahead; then 4E-ii Attachments (0025).
 
 ## Open questions (ask Ikram when they matter)
 
