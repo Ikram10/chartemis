@@ -303,6 +303,39 @@ export type Database = {
         }
         Relationships: []
       }
+      economic_events: {
+        Row: {
+          at: string
+          currency: string
+          fetched_at: string
+          id: number
+          source: string
+          source_id: string
+          time_basis: string
+          title: string
+        }
+        Insert: {
+          at: string
+          currency: string
+          fetched_at?: string
+          id?: never
+          source: string
+          source_id: string
+          time_basis: string
+          title: string
+        }
+        Update: {
+          at?: string
+          currency?: string
+          fetched_at?: string
+          id?: never
+          source?: string
+          source_id?: string
+          time_basis?: string
+          title?: string
+        }
+        Relationships: []
+      }
       imports: {
         Row: {
           account_id: string
@@ -1349,6 +1382,10 @@ export type Database = {
         Returns: undefined
       }
       reorder_models: { Args: { p_ids: string[] }; Returns: undefined }
+      replace_economic_events: {
+        Args: { p_events: Json; p_source: string }
+        Returns: number
+      }
       review_problem: { Args: { p: Json; p_me: string }; Returns: string }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }

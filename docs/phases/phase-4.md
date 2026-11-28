@@ -20,7 +20,7 @@ Phase 4 makes the journal real:
 - no dollar index;
 - the calendar comes from the official agency schedules;
 - **`economic_events` is a shared table**, the second named exception to non-negotiable 4 (no `user_id`; read by signed-in users; written only by the job);
-- the job runs on **Vercel Cron** (daily, `CRON_SECRET`, a narrow server-only key).
+- the job runs on **Vercel Cron** (daily, `CRON_SECRET`, connecting as the `calendar_writer` role, which can only run `replace_economic_events`).
 
 ## Approach
 **Stacked sub-phases, one branch and PR each**, following the 3R pattern. The approved Gate D and 3R lab screens are the design. So each sub-phase goes **core → migration (staging) → live pages**, with a lab capture only for screens that don't exist yet. Each ends with Ikram's staging test, then prod on his go-ahead.
@@ -136,18 +136,39 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 ### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0022**)
 **4D plan (approved by Ikram, 27 Nov): two stacked PRs.** 4D-i (Today, the day journal, Progress: 0022) then 4D-ii (the economic calendar: 0023); 4E becomes 0024. One journal per day across accounts; Progress results worked out on read, never stored (no `progress_checks` table in V1). 4D-i built 27 Nov (handoff "Done on 27 Nov (4D-i)").
 - **Tables:**
-  - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);
+  - `economic_events` (**shared**: source, source_id, title, currency, `at` timestamptz, time_basis, fetched_at; unique per source + source_id + at; 0023, 4D-ii);
   - `daily_entries` (date, account, plan, recap, mood, sleep, confidence, stage times, **plan_first_saved_at, never overwritten** (Q72), closed_at);
   - `progress_rules` and `progress_checks` (the five master-plan seeds, added by an idempotent step on first use, Q14).
-- **Setup:** two new env vars on Vercel (`CRON_SECRET`, and the writer key scoped to `economic_events`), plus `vercel.json` with the daily cron (Hobby allows once a day).
-- **Job:** `/api/cron/economic-events` (Vercel Cron daily, `CRON_SECRET`, with the writer key scoped to this one table). It parses BLS (ICS), BEA, Census, the FOMC calendar, ECB, StatCan and Eurostat, then maps to the news catalogue keys via `groupReleases`. A parser test per source, using saved sample files.
+- **Setup:** three server env vars on Vercel (`CRON_SECRET`, `CALENDAR_DB_URL` for the `calendar_writer` role, `CALENDAR_CONTACT_EMAIL`), plus `apps/web/vercel.json` with the daily cron (Hobby allows once a day). See "calendar_writer login" below.
+- **Job:** `/api/cron/economic-events` (Vercel Cron daily, `CRON_SECRET`, connecting as `calendar_writer`, which can only run `replace_economic_events`). It parses BLS (ICS), BEA (ICS), Census (yearly list pages), the Fed Board calendar JSON (FOMC, minutes, Board speeches), the Bank of Canada (ICS), the ECB and StatCan, with titles written so the news catalogue's patterns match. Eurostat has no readable feed (decided 28 Nov: left out for now). A parser test per source, using saved sample files.
 - **Pages:**
   - `/today` with Prepare (memo, the Today card, the event calendar with your news rules applied), Grade (→ `/grade`) and Close (mood, sleep, confidence, the day note, Close day);
   - `/progress` (heat map, today's rules, follow rates, editing the rules);
   - the Today card on the Dashboard gains events and yesterday's discipline.
-- **Questions due here:** **Q37**, **Q38**, **Q39**, **Q40**, **Q42**, **Q116** (the news-rule edge cases) and **Q88**.
+- **Questions due here:** **Q37**, **Q38**, **Q39**, **Q40**, **Q42**, **Q116** (the news-rule edge cases) and **Q88**. *(All decided 28 Nov, below.)*
 
-### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0023**)
+**4D-ii (Ikram approved the plan and every recommendation, 28 Nov 2026; branch `phase-4d-ii-calendar`, stacked on #53; migration 0023):**
+- **Decided:**
+  - **Writer:** a dedicated `calendar_writer` role with no table privileges, only EXECUTE on `replace_economic_events`; not the service-role key.
+  - **Sources:** add the Bank of Canada's schedule (Q33's BoC warning). Fed speeches come from the Fed Board's calendar only (Board members; regional presidents are not covered).
+  - **BLS:** the job identifies itself with a contact email (`CALENDAR_CONTACT_EMAIL`, set in Vercel only), as BLS's usage policy asks. BLS refused an anonymous fetch on 28 Nov; its sample stays synthetic until the first real run.
+  - **Eurostat:** no readable feed (the page builds itself in the browser), so euro-area CPI and jobs warnings have no source yet; the calendar says so.
+  - **Q37:** a CPI, NFP or FOMC release outside every session of yours blocks nothing and is shown as information (for Ikram's sessions it can't happen: US releases are 08:30 ET or later).
+  - **Q38:** "close before high impact" fires at the cancel time (the earlier of the blocked session's start and release −15).
+  - **Q116:** the cancel lead time applies to the ±15 min windows too.
+  - **Q39:** euro-area figures only, not member states.
+  - **Q42:** the Cleveland Fed median CPI is not CPI (BLS's feed doesn't carry it anyway).
+  - **Q40:** the memo's News line reads "no entries X–Y" and has a warnings slot (audit_rubric v3.7 §3).
+  - **Q88:** accepted as written: past −10%, risk flips at exactly −5% with no buffer.
+- **Times:** BLS, BEA, Census, the Fed and the BoC publish times. The ECB (14:15 Frankfurt decision) and StatCan (The Daily at 08:30 Eastern) give dates only, so those carry `time_basis = 'usual'` and show "(usual time)".
+- **Screens:** Today → Prepare has the week's Event calendar under the Today card (Mon–Fri in your zone; a weekend shows the coming week), listing only releases your news rules cover, with the rest counted. The Dashboard's Today card has "News today". Lab: `/lab/app-shell/day` (the sample week of 7 Dec) and `/lab/app-shell/today/news` (Wed 9 Dec).
+- **calendar_writer login (manual, per project, on Ikram's go-ahead after 0023 is applied):**
+  1. In `psql` as `postgres`: `password calendar_writer` (psql hashes it on your machine, so the password never travels or lands in logs), then `alter role calendar_writer login;`.
+  2. `CALENDAR_DB_URL` = the transaction pooler (port 6543) with user `calendar_writer.<project-ref>` and that password. Staging's goes in Vercel Preview, prod's in Vercel Production.
+  3. Rotate the same way: `password calendar_writer`, then update the Vercel variable.
+  4. Cron runs only on Production deployments. To test on a preview, call the route once with `Authorization: Bearer <CRON_SECRET>`.
+
+### 4E — Notebook and attachments (`phase-4e-notebook`; migration **0024**)
 - **Tables:** `note_folders` (system kinds day/recap/trade/free, plus custom), `notes` (rich text as JSON, trade_id or date), `templates` (default per folder; the memo for day notes), `attachments` (owner trade/day/note, storage path, size, type).
 - **Storage:** a private bucket `attachments`, with `storage.objects` policies on the `<user_id>/…` prefix, PNG/JPG up to 10 MB (design-direction §2.6). Used by the grade panel's screenshot and the trade page's Attachments tab.
 - **Pages:** `/notebook` (folders, list, editor with templates; **TipTap** as the rich-text editor) and the trade page's Notes tab. The Sessions Recap folder is filled by Close day.
@@ -161,7 +182,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
 
 ## Files touched (representative)
 - **Core:** `packages/core/src/{trade/entry.ts, import/ctrader.ts, stats/*, progress/progress.ts}`; remove `config/{rubric,taxonomy}.ts` and `review/verdict.ts`; `config/rules.ts` keeps only the emotions (`ModelId` / `Pair` gone).
-- **Migrations:** `supabase/migrations/0018_trades.sql` … `0023_notebook.sql`; `supabase/tests/{trades,reviews,journal,notebook}_rls.sql`.
+- **Migrations:** `supabase/migrations/0018_trades.sql` … `0024_notebook.sql`; `supabase/tests/{trades,reviews,journal,calendar,notebook}_rls.sql`.
 - **Web:** `apps/web/src/lib/{trades,reviews,journal,calendar,notebook}/*`; the real routes under `app/(app)/{trades,add-trade,import,grade,today,progress,notebook}`; `app/api/cron/economic-events/route.ts`; `vercel.json` (cron).
 - **Lab:** keeps its fixtures, rebuilt on the moved core helpers (`lab/*-data.ts` import from core instead of holding the logic).
 - **Docs:**

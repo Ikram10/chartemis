@@ -28,7 +28,7 @@
 | Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. Emotions (Ikram, 18 Nov 2026): Calm, Focused, Confident, Patient · Anxious, Frustrated, Impatient, FOMO, Overconfident, Fearful, Tired, Bored. |
 | View modes | $, %, R, pips, privacy. R is the default. |
 | Dashboard | Fixed TradeZella layout in Phase 5; customisable widget templates in V2. |
-| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). Phase 4D adds a daily Vercel Cron job (`CRON_SECRET` and a writer key scoped to `economic_events`, both env vars). |
+| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). Phase 4D adds a daily Vercel Cron job (`CRON_SECRET`, `CALENDAR_DB_URL` for the `calendar_writer` role and `CALENDAR_CONTACT_EMAIL`; server-only env vars). |
 
 ## 2. Workflow
 
@@ -91,7 +91,7 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | insights | Computed insights | level (trade/day), key, payload, date |
 | trading_settings · instruments | Per-user risk, news, session, window and time-zone settings; tradable instruments (3R-ii-a, migration 0016) | one row per user: risk columns (null = off), time_zone, anchor_zone, sessions/execution_windows/news jsonb, template_key, rev, instruments_rev · symbol, label, asset_class, pip_size, pip_value_kind/amount, sort, archived_at (never deleted) |
 | account_blueprints (3R-ii-b, 0017) | A user's saved account blueprints; the typical-value system blueprints are core constants (Q-A, D1) | name, category, firm, currency, size, rules jsonb, breakeven_r, from_account_id |
-| economic_events (Phase 4D; **shared, no user_id**: the second exception, CLAUDE.md non-negotiable 4) | Official release calendar, filled daily by a Vercel Cron job | source, release key, title, country, at, fetched_at |
+| economic_events (Phase 4D; **shared, no user_id**: the second exception, CLAUDE.md non-negotiable 4) | Official release calendar, filled daily by a Vercel Cron job as `calendar_writer` (0023) | source, source_id, title, currency, at, time_basis (published/usual), fetched_at |
 | price_bars (Phase 5 or V2; none in Phase 4) | M1 candles | symbol, ts, o, h, l, c |
 
 Seeds (per user, Q14 pattern): empty Mistakes and Setups tag categories, default account types and Progress Tracker defaults. Everything else is a **template** chosen by the user (3R): Ikram's SLQ, Traditional SMC and SMC 2.0 (core `templates/`, every rule with its `src`), his tags and his "London/NY FX" trading settings. They come together as the London/NY FX setup, offered to everyone (3R-i-c; with the trading settings and instruments since 0016, 3R-ii-a-3).

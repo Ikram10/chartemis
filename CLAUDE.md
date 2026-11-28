@@ -40,9 +40,10 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/trades_rls.sql` (trades, legs, imports and MAE/MFE, 0018–0020; same rules: passes only on `ALL_CHECKS_PASSED`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/reviews_rls.sql` (grades, rule results, trade tags and the risk-cap tag, 0021; same rules)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/journal_rls.sql` (the day journal and Progress rules, 0022: isolation, the plan's first-saved time stamped once and only on the day, reopening only today, refusals; same rules)
+- `pnpm exec supabase db query --remote --yes -f supabase/tests/calendar_rls.sql` (the shared economic calendar, 0023: signed-in read only, anon nothing, `calendar_writer` limited to `replace_economic_events`, its limits, refusals; same rules)
 - `pnpm screens` (builds, then captures every `/lab` route in both themes to `design/screens/`: full page plus one file per section; add new lab routes to `apps/web/src/lab/routes.ts`)
 - `/lab/*` is the design lab: fixture data, no database, open without sign-in on localhost and previews, not-found on production
-- `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`.
+- `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`. The calendar job also reads `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` (server only, unset locally).
 - Next.js 16 differs from older versions: read `apps/web/AGENTS.md` and the docs in `apps/web/node_modules/next/dist/docs/` before writing Next code.
 
 ## Working style

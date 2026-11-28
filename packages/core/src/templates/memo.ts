@@ -8,7 +8,7 @@ export const MEMO_TEMPLATE = {
   src: "audit_rubric.md §3",
   body: `PRE-MARKET BIAS MEMO — [Day, Date]
 
-📅 News: [events + UK times] → [Session status: clear | no entries before X | session blocked]
+📅 News: [events + UK times] → [Session status: clear | no entries X–Y | session blocked] · Warnings (not rules): [events]
 
 💵 DXY
 - HTF draw: [Daily — PDH/PDL, PWH/PWL, Daily FVG/OB]

@@ -13,6 +13,7 @@ export * from "./import/ctrader";
 export * from "./import/payload";
 export * from "./stats";
 export * from "./time/news";
+export * from "./calendar";
 export * from "./progress/progress";
 export * from "./progress/day";
 export * from "./accounts/limits";

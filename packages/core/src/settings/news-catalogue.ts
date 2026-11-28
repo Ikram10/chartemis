@@ -44,7 +44,11 @@ export const NEWS_CATALOGUE: readonly NewsCatalogueEntry[] = [
     key: "us-pce",
     label: "Core PCE",
     currencies: ["USD"],
-    patterns: ["^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b).*\\bPCE\\b", "^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b).*\\bpersonal\\s+consumption\\s+expenditures?\\b"],
+    // State-level PCE (BEA's "… Personal Consumption Expenditures by State") is not the monthly PCE release.
+    patterns: [
+      "^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b)(?!.*\\bby\\s+state\\b).*\\bPCE\\b",
+      "^(?!.*\\bq/?q\\b)(?!.*\\bqoq\\b)(?!.*\\bby\\s+state\\b).*\\bpersonal\\s+consumption\\s+expenditures?\\b",
+    ],
     src: RULES_SRC,
   },
   {

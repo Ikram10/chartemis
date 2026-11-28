@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
 import { LiveToday, type TodayTab } from "@/components/today/live-today";
+import { loadWeekCalendar } from "@/lib/calendar/data";
 import { challengeViewsFor } from "@/lib/dashboard/views";
 import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
 import { loadJournal } from "@/lib/journal/data";
@@ -24,7 +26,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
   const path = tab === "prepare" ? "/today" : "/today/close";
   const data = await loadJournal(path);
   if (!data.settings) return <NeedsZone />;
-  const views = tab === "prepare" ? await challengeViewsFor(path) : null;
+  const [views, calendar] = tab === "prepare" ? await Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : [null, null];
   return (
     <LiveToday
       tab={tab}
@@ -36,11 +38,22 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       template={{ name: DAY_PLAN_TEMPLATE.name, body: DAY_PLAN_TEMPLATE.body }}
       todayCard={
         views ? (
-          <TodayCard
-            settings={data.settings}
-            accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
-            links={{ accounts: "/settings/accounts" }}
-          />
+          <>
+            <TodayCard
+              settings={data.settings}
+              accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
+              links={{ accounts: "/settings/accounts" }}
+            />
+            {calendar?.status === "error" ? (
+              <p role="status" className="card-surface type-label p-5 text-muted-foreground">
+                The event calendar couldn&apos;t be read. Your news rules still apply.
+              </p>
+            ) : calendar ? (
+              <EventCalendar week={calendar.week} sessions={data.settings.sessions} zoneLabel={`times in ${data.settings.timeZone}`} notLoaded={calendar.status === "not-loaded"}
+                uncovered={uncoveredReleases(data.settings.news.releases.map((r) => r.key))}
+              />
+            ) : null}
+          </>
         ) : null
       }
       actions={{ saveEntry: saveDailyEntry, setClosed: setDayClosed }}

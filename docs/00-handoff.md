@@ -898,7 +898,7 @@
 - **Phase 3R is complete** (3R-iv's Today and onboarding were merged on Ikram's "merge"; his look on the live Dashboard is still welcome).
 
 ## Decided on 26 Nov (Phase 4 data sources; `docs/research/price-and-calendar-sources.md`)
-- **Calendar:** the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
+- **Calendar:** *(superseded 28 Nov: Bank of Canada added, no Eurostat; see 4D-ii)* the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
 - **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
 - **Dollar index:** none for now. DXY rules stay graded by hand.
 - **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
@@ -911,7 +911,7 @@
   - 4D Today, calendar and Progress (0020; renumbered 27 Nov, see phase-4.md);
   - 4E Notebook and attachments (0021, the first Storage bucket).
 - **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
-- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table.
+- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table *(superseded 28 Nov: the `calendar_writer` role; see 4D-ii)*.
 
 ## Decided on 26 Nov (4A plan)
 - **Q6:** the excursion check is widened. For a long, MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit), reversed for shorts. The 12 Oct trade now shows two reasons (MFE below exit and below entry). Written into design-direction §3 and feature-parity.
@@ -976,7 +976,7 @@
   - 4B-i: 0018, Add trade and the trade list;
   - 4B-ii: the real cTrader import, Undo and Import history;
   - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
-  Migration numbers stay 0018–0021 *(superseded: 0018–0023, see phase-4.md)*.
+  Migration numbers stay 0018–0021 *(superseded: 0018–0024, see phase-4.md)*.
 
 ## Done on 27 Nov (4B-i so far, branch `phase-4b-trades`, stacked on #44)
 - **Migration 0018** (not applied anywhere yet):
@@ -1240,10 +1240,40 @@
 - **Q147:** only today's plan can be saved (no plan for tomorrow the evening before).
 - **Q148:** only today can be reopened.
 
+## Decided on 28 Nov (4D-ii plan; Ikram: "Approve all")
+- **Writer:** a `calendar_writer` role that can only run `replace_economic_events` (not the service-role key).
+- **Sources:** BLS, BEA, Census, the Fed Board calendar (FOMC, minutes, Board speeches; regional presidents not covered), the **Bank of Canada** (added), the ECB and StatCan. **Eurostat** has no readable feed, so euro-area CPI and jobs warnings have no source yet (Ikram: leave them out for now).
+- **BLS** refuses anonymous automated requests: the job sends a contact email from `CALENDAR_CONTACT_EMAIL` (set in Vercel only; Ikram chose this over a hand-entered list).
+- **Q37:** a blocking release outside every session is information only. **Q38:** the close-before-high-impact flag fires at the cancel time. **Q116:** the cancel lead applies to ±15 min windows. **Q39:** euro-area figures only. **Q42:** Cleveland CPI is not CPI. **Q88:** accepted as written.
+- **Q40:** the memo's News line reads "no entries X–Y" and has a warnings slot (audit_rubric v3.7 §3). **Ikram to mirror it in the claude.ai Trading project.**
+
+## Done on 28 Nov (4D-ii so far, branch `phase-4d-ii-calendar`, stacked on #53; 0023 not applied anywhere)
+- **Core `calendar/`:** an ICS reader and one parser per source. Titles are written so the news catalogue matches: Employment Situation → non-farm payrolls, Personal Income and Outlays → PCE, Census retail → Retail Sales, FOMC meeting → statement and rate decision, StatCan CPI and jobs. Samples fetched 28 Nov (trimmed; BLS synthetic). ECB and StatCan times are their standing times, marked "usual".
+- **Migration 0023:** shared `economic_events` (the second exception to non-negotiable 4); `calendar_writer` (NOLOGIN, limits, no table rights); `replace_economic_events` (replaces from the earliest time sent; refuses empty, past-only, out-of-range and malformed lists). `supabase/tests/calendar_rls.sql` passes on PGlite.
+- **Job:** `/api/cron/economic-events` and `apps/web/vercel.json` (daily 05:00 UTC). `isCronAuthorised` guards every cron route; one failing source never stops the others; one 50 s deadline; only safe messages are returned.
+- **Screens:** the Event calendar on Today → Prepare (the week, your rules applied, others counted) and "News today" on the Dashboard's Today card. Lab: `/lab/app-shell/day` and `/lab/app-shell/today/news`.
+- **Reviews:** db-security (no blocker; its three majors fixed: the SET ROLE grant, role limits, the login step in phase-4.md), server-code (no high; fixed), ui (no blocker; its five majors fixed: one plain name per release, rows by day with the FOMC statement and press conference sharing a row, News today on its own row, a clear "This week's calendar" link, a third column at 2200px and wider) and rules (fixed: StatCan read nothing on the live page, now tested on the whole page; BEA's state-level PCE no longer opens a Core PCE window; "Employment Situation of Veterans" is not NFP; a multi-day Fed entry is skipped; a StatCan fortnight with no CPI or jobs is not an error; a release outside every session shows only the information line, Q37).
+- **Template doc:** risk_management §4 drops its two "pending" notes (Q38, Q116), says "Today" for Start My Day, and names euro-area figures only (Q39). **Ikram to mirror it in the claude.ai Trading project** (version still v4; Q41 is open).
+- **Not done:** no 2560-wide capture of Today (the third column is from the code only). The ux-reviewer subagent isn't available on this machine, so no UX review ran.
+- **PR #54** opened (28 Nov), stacked on #53.
+- **0023 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - the first push failed and rolled back: Supabase's `postgres` isn't a superuser, so it can't name NOSUPERUSER in ALTER ROLE. The role block now creates `calendar_writer` with every attribute off and refuses to run if a role of that name already exists with superuser, replication or bypassrls;
+  - only 0023 was pending;
+  - `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
+  - the security advisor is unchanged from 0022: 27 user functions (signed-in only), Supabase's own `rls_auto_enable` and the leaked-password note. `replace_economic_events` is not callable by anon or signed-in users.
+  - db-security-auditor re-check on staging: no blocker or major. The deployed `replace_economic_events` matches the file (md5), definer with `search_path=''`, execute for `calendar_writer` only; the role has every attribute off, a limit of 3 connections and its timeouts, belongs to no role, and `authenticator` can't switch to it. Three minor findings:
+    - `service_role` keeps DELETE and TRUNCATE on `economic_events` (the project's default grants), so the job isn't the only possible writer. Server-only and unused by the app; **revoke it in 0024** (0023 is already on staging, so it isn't edited);
+    - `calendar_writer` can make temp tables (PUBLIC's default on the database); accepted, the connection limit and timeouts cap it;
+    - it can call Supabase's `rls_auto_enable`, which only runs as an event trigger; no effect.
+  - Still to check once its login is on: the role's timeouts through the pooler.
+- **4D-ii approved by Ikram (28 Nov)** after 0023 on staging. Not yet: `calendar_writer`'s login, the three Vercel variables and a first run against the real sources; merging #53 and #54, and 0022–0023 on prod (each on his go-ahead).
+- **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
+
 ## Next actions, in order
 1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
-2. **4D-ii** (0023): the economic calendar job and events on Today. Questions due: Q37–Q42, Q116.
-3. Answer **Q124–Q127, Q131, Q132**.
+2. **4D-ii** (PR #54; 0023 on staging): Ikram sets up `calendar_writer`'s login and the three Vercel variables, then the job runs once on staging (BLS's sample is synthetic until then).
+3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 4E (0024): Notebook and attachments.
 
 ## Open questions (ask Ikram when they matter)
@@ -1258,24 +1288,24 @@
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
-| 37 | A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
-| 38 | Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
-| 39 | Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
-| 40 | Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
+| 37 | *(closed 28 Nov: information only, no session blocked, Ikram)* A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
+| 38 | *(closed 28 Nov: the flag fires at the cancel time, Ikram)* Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
+| 39 | *(closed 28 Nov: euro-area figures only, Ikram)* Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |
+| 40 | *(closed 28 Nov: yes, audit_rubric v3.7 §3, Ikram)* Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
 | 41 | *(template doc question since 25 Nov: the docs are template sources only)* risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with the Q3 wording in §3)? | Any time |
-| 42 | The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
+| 42 | *(closed 28 Nov: confirmed, not CPI, Ikram)* The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
 | 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
 | 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
 | 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 | 81 | *(closed 26 Nov: payouts lower the balance, a reset restarts it at initial, fees never change it, Ikram)* Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
 | 86 | *(closed 26 Nov: yes, a payout lowers the peak by the same amount, Ikram)* Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | *(closed 27 Nov: realised equity in Phase 4, no prices; revisit with price data, Ikram)* Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
-| 88 | Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
+| 88 | *(closed 28 Nov: accepted as written, no buffer, Ikram)* Past −10%, Q82 leaves no buffer at −5%: equity moving a few dollars around that line flips risk between 1% and 0.5%. Accept it, or add a buffer? Nothing acts on this until trades exist. | Phase 4 |
 | 101 | *(closed 25 Nov: discretionary is a trade flag that may name the model it partly follows; verdict "Discretionary"; see the 3R spec)* How is a discretion trade graded? | — |
 | 113 | *(closed 26 Nov: yes, a discretionary trade still misses Playbook match, whether or not it names a model)* Does a discretionary trade that names a model still miss Playbook match? | — |
 | 114 | *(closed 26 Nov: northern pairs only. Anchoring is refused when either zone keeps summer time in January; those users write their times in their own zone.)* Sessions anchored to another zone take their "normal" gap from mid-January. That fits UK and New York; for a southern-hemisphere zone (Sydney anchored to New York) the times typed would be true only part of the year. Limit anchoring to northern-hemisphere pairs, or let users say which season their times are written in? | 3R-ii-a-2 |
 | 115 | *(closed 26 Nov: a pip value names its currency, USD in the template; a trade on an account in another currency gets no R and a flag, Ikram)* Instruments are per user, but a pip value is in an account's currency. With accounts in different currencies (Q93), should pip values be set per account currency? (Buffers don't use pip values, so 3R-ii-b doesn't need it.) | Phase 4 |
-| 116 | The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
+| 116 | *(closed 28 Nov: confirmed, Ikram)* The cancel-pending-limits lead time also applies to "no entries near the release" windows (Retail Sales, Core PCE), as risk_management §4 says "the release". Confirm (relates to Q38). | Phase 4 |
 | 117 | A type you add is always custom, so it can't be a prop type (no Promote; the prop blueprints can't pick it). Should Add type ask for the kind of account? | 3R-ii-b-3 staging test |
 | 118 | Promote copies the old account's base balance. If a funded stage starts again at its nominal size, should the next stage take the initial balance instead? | 3R-ii-b-3 staging test |
 | 119 | Promoting a Funded account keeps all its rules and names it "… · Next". Intended, or should Promote stop at Funded? | 3R-ii-b-3 staging test |
@@ -1302,6 +1332,8 @@
 | 146 | *(closed 27 Nov: final close for Phase 4, Ikram)* Max loss per day books each trade's whole net at its final close (a partial close counts then); feature-parity's daily dip uses each fill. Accept for Phase 4, or build the fill-level path now? | 4D-i staging test |
 | 147 | *(closed 27 Nov: refused, Ikram)* A plan can't be saved for tomorrow the evening before (a future day is refused). Intended, or allow tomorrow's plan to count as on time? | 4D-i staging test |
 | 148 | *(closed 27 Nov: only today, Ikram)* Reopening a closed day is allowed for today only; a past day keeps its results. Confirm. | 4D-i staging test |
+| 149 | Fed **staff** testimony (e.g. a division director) shows as a "Fed speech" warning, since the Fed Board calendar lists it under testimony. Keep it, or warn only for the Chair, Vice Chairs and Governors? | 4D-ii staging test |
+| 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

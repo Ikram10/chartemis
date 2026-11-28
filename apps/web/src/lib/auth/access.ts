@@ -24,10 +24,13 @@ export function isLabPath(pathname: string): boolean {
   return pathname === LAB_PATH || pathname.startsWith(`${LAB_PATH}/`);
 }
 
+/** Scheduled jobs: no session; each route checks CRON_SECRET itself (Phase 4D-ii). */
+export const CRON_PATH_PREFIX = "/api/cron/";
+
 /** Paths reachable without a session. */
 export function isPublicPath(pathname: string, labEnabled: boolean = isLabEnabled()): boolean {
   if (isLabPath(pathname)) return labEnabled;
-  return pathname === SIGN_IN_PATH || pathname.startsWith("/auth/");
+  return pathname === SIGN_IN_PATH || pathname.startsWith("/auth/") || pathname.startsWith(CRON_PATH_PREFIX);
 }
 
 export type AccessDecision =

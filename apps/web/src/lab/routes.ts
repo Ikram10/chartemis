@@ -392,7 +392,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/day" as Route,
     title: "Real Today, Prepare",
-    description: "4D-i: the plan (first saved 07:12, late), the bow and moon at 1 of 3, one trade to grade, beside the Today card.",
+    description: "4D-i: the plan (first saved 07:12, late), the bow and moon at 1 of 3, one trade to grade, beside the Today card and (4D-ii) the event calendar: the week of 7 Dec from the sample schedules, FOMC and CPI blocking, the BoC as a warning.",
+  },
+  {
+    path: "/lab/app-shell/today/news" as Route,
+    title: "Signed-in app, news today",
+    description: "4D-ii: the Dashboard's Today card on Wed 9 Dec with News today: the BoC decision as a warning, the FOMC statement and press conference blocking a session.",
   },
   {
     path: "/lab/app-shell/day/close" as Route,

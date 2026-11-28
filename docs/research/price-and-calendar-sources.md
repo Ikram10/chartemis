@@ -61,6 +61,8 @@ A paid all-countries API (Trading Economics) can be added later, when users trad
 If you'd rather not pay before outside users exist, Phase 4 can ship without M1 prices. MAE/MFE stay as entered, and the running P&L stays fills-only, as it is now. Price data then moves to Phase 5 or V2.
 
 ## Decided (Ikram, 26 Nov 2026)
+*28 Nov 2026 (4D-ii): the Bank of Canada's schedule was added; Eurostat has no readable feed (the page builds itself in the browser) and is left out for now; the Fed's FOMC data comes from the Fed Board's calendar JSON; BLS needs a contact User-Agent.*
+
 1. **Calendar: the official schedules.** BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. A daily server job, an `economic_events` table, no forecasts.
 2. **Prices: none in Phase 4.** MAE/MFE are entered by hand (checked by the excursion rule, Q6). The running P&L stays fills-only and labelled as such. Price data moves to Phase 5 or V2, and the commercial source is chosen with Q112.
 3. **No dollar index for now.** The DXY rules stay graded by hand from the trader's own chart.
