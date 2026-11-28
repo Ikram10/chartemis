@@ -1,6 +1,7 @@
 "use client";
 
 import { wallTime, type TradingSettings } from "@chartemis/core";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useSyncExternalStore } from "react";
@@ -140,31 +141,8 @@ export function TodayCard({
             </p>
           </section>
         ) : null}
-        {news ? (
-          <section aria-labelledby="today-news" className="flex flex-col gap-3">
-            <h3 id="today-news" className="type-label text-muted-foreground">
-              News today
-            </h3>
-            {news.lines.length ? (
-              <ul className="flex flex-col gap-1">
-                {news.lines.map((l) => (
-                  <li key={l.key} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
-                    <span className="text-muted-foreground">{l.time}</span>
-                    <span className="font-medium">{l.release}</span>
-                    {l.text ? <span className={l.tone === "rule" ? "text-ochre" : l.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>{l.text}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="type-body text-muted-foreground">Nothing your news rules cover</p>
-            )}
-            <Link href={news.href as Route} className="type-label self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              This week
-            </Link>
-          </section>
-        ) : null}
         {view.rules.length ? (
-          <section aria-labelledby="today-rules" className="flex min-w-80 flex-1 flex-col gap-3">
+          <section aria-labelledby="today-rules" className="flex min-w-0 flex-1 flex-col gap-3">
             <h3 id="today-rules" className="type-label text-muted-foreground">
               Your rules today
             </h3>
@@ -175,6 +153,35 @@ export function TodayCard({
                 </li>
               ))}
             </ul>
+          </section>
+        ) : null}
+        {news ? (
+          // Its own row under a divider, so the buffers, risk and rules keep their row (ui-reviewer, 28 Nov).
+          <section aria-labelledby="today-news" className="flex basis-full flex-col gap-3 border-t border-border pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h3 id="today-news" className="type-label text-muted-foreground">
+                News today
+              </h3>
+              <Link
+                href={news.href as Route}
+                className="type-label inline-flex items-center gap-1 rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                This week&apos;s calendar <ArrowRight aria-hidden strokeWidth={2} className="size-3.5" />
+              </Link>
+            </div>
+            {news.lines.length ? (
+              <ul className="flex flex-col gap-1">
+                {news.lines.map((l) => (
+                  <li key={l.key} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                    <span className="text-muted-foreground">{l.times}</span>
+                    <span className="font-medium">{l.name}</span>
+                    {l.text ? <span className={l.tone === "rule" ? "text-ochre" : l.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>{l.text}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="type-body text-muted-foreground">Nothing your news rules cover today</p>
+            )}
           </section>
         ) : null}
       </div>

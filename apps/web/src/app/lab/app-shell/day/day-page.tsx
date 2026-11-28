@@ -5,7 +5,7 @@ import type { TodayTab } from "@/components/today/live-today";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { labProgressView } from "@/lab/progress-data";
 import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
-import { EventCalendar } from "@/components/calendar/event-calendar";
+import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { LAB_WEEK, LAB_WEEK_NOTE } from "@/lab/calendar-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { LabDay } from "./lab-day";
@@ -22,7 +22,7 @@ export function LabDayPage({ tab }: { tab: TodayTab }) {
         todayCard={
           <>
             <TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} />
-            {tab === "prepare" ? <EventCalendar week={LAB_WEEK} sessions={LAB_SETTINGS.sessions} zoneLabel="UK times" sampleNote={LAB_WEEK_NOTE} /> : null}
+            {tab === "prepare" ? <EventCalendar week={LAB_WEEK} sessions={LAB_SETTINGS.sessions} zoneLabel="UK times" sampleNote={LAB_WEEK_NOTE} uncovered={uncoveredReleases(LAB_SETTINGS.news.releases.map((r) => r.key))} /> : null}
           </>
         }
       />

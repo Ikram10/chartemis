@@ -1,4 +1,6 @@
-# TradeZella 5-Star Audit & Journal Templates (v3.6 — Nov 2026)
+# TradeZella 5-Star Audit & Journal Templates (v3.7 — Nov 2026)
+
+v3.7 (28 Nov 2026): the memo's News line (§3) gives the no-entries window as X–Y and has a slot for warnings (Q40). Nothing else changed from v3.6.
 
 v3.6 (25 Nov 2026): what a discretion trade is, how it is graded and the tags it carries (§4). Nothing else changed from v3.5.
 v3.5 (24 Nov 2026): the automatic fail verdict (§1) and the tags a discretion trade carries (§4). Nothing else changed from v3.4.
@@ -81,7 +83,7 @@ Key Takeaways:
 ```
 PRE-MARKET BIAS MEMO — [Day, Date]
 
-📅 News: [events + UK times] → [Session status: clear | no entries before X | session blocked]
+📅 News: [events + UK times] → [Session status: clear | no entries X–Y | session blocked] · Warnings (not rules): [events]
 
 💵 DXY
 - HTF draw: [Daily — PDH/PDL, PWH/PWL, Daily FVG/OB]

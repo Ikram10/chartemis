@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { EventCalendar } from "@/components/calendar/event-calendar";
+import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
 import { LiveToday, type TodayTab } from "@/components/today/live-today";
@@ -49,7 +49,9 @@ async function Loaded({ tab }: { tab: TodayTab }) {
                 The event calendar couldn&apos;t be read. Your news rules still apply.
               </p>
             ) : calendar ? (
-              <EventCalendar week={calendar.week} sessions={data.settings.sessions} zoneLabel={`times in ${data.settings.timeZone}`} notLoaded={calendar.status === "not-loaded"} />
+              <EventCalendar week={calendar.week} sessions={data.settings.sessions} zoneLabel={`times in ${data.settings.timeZone}`} notLoaded={calendar.status === "not-loaded"}
+                uncovered={uncoveredReleases(data.settings.news.releases.map((r) => r.key))}
+              />
             ) : null}
           </>
         ) : null
