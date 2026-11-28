@@ -76,9 +76,9 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
     trash: { view: { kind: "note", id: LAB_NB_NOTES[2]!.id }, pane: <OwnNotePane note={LAB_NB_NOTES[2]!} folders={LAB_NOTEBOOK.folders} templates={LAB_NOTEBOOK.templates} actions={NOTE_ACTIONS} /> },
     day: {
       view: { kind: "day", day: "2026-11-19" },
-      pane: <DayPane entry={LAB_DAY_19} today="2026-11-19" trades={ofDay("2026-11-19")} templates={LAB_NOTEBOOK.templates} defaultTemplateId={day.defaultTemplateId} saveDay={saveDay} noSettings={false} breakevenR={LAB_NOTEBOOK.breakevenR} />,
+      pane: <DayPane entry={LAB_DAY_19} today="2026-11-19" trades={ofDay("2026-11-19")} templates={LAB_NOTEBOOK.templates} defaultTemplateId={day.defaultTemplateId} saveDay={saveDay} noSettings={false} breakevenR={LAB_NOTEBOOK.dayBreakevenR} />,
     },
-    recap: { view: { kind: "recap", day: "2026-11-18" }, pane: <RecapPane entry={LAB_DAY_18} today="2026-11-19" trades={ofDay("2026-11-18")} breakevenR={LAB_NOTEBOOK.breakevenR} /> },
+    recap: { view: { kind: "recap", day: "2026-11-18" }, pane: <RecapPane entry={LAB_DAY_18} today="2026-11-19" trades={ofDay("2026-11-18")} breakevenR={LAB_NOTEBOOK.dayBreakevenR} /> },
   };
   const f = frame[view];
   return (

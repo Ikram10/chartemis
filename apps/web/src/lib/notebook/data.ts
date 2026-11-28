@@ -5,7 +5,9 @@ import { assertAllowedUser, requireUser } from "@/lib/auth/user";
 import { NOTE_TEMPLATE_OFFERS } from "@/lib/models/templates";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
+import { journalAccounts } from "@/lib/journal/data";
 import { loadTrades } from "@/lib/trades/data";
+import { readAll } from "@/lib/trades/ledger";
 import type { TradeListRow } from "@/lib/trades/mapping";
 
 /**
@@ -66,13 +68,52 @@ export interface NotebookData {
   readonly notesCapped: boolean;
   readonly trades: readonly TradeListRow[];
   readonly tradesCapped: boolean;
-  /** The breakeven band the selected accounts share, else ±0.1R (as Trades and the Dashboard). */
-  readonly breakevenR: number;
+  /**
+   * The trades behind each journal day's summary (its row figure and strip): live trades on the same
+   * accounts as Today and Progress (active, not backtest; Q145, Q152), whatever the header selects,
+   * closed in the last year.
+   */
+  readonly dayTrades: readonly DayTrade[];
+  /** The breakeven band those accounts share, else ±0.1R. */
+  readonly dayBreakevenR: number;
   /** Account id → currency, for money in the trade strip. */
   readonly currencies: Readonly<Record<string, string>>;
   readonly days: readonly JournalDaySummary[];
   /** The London/NY FX templates you haven't added yet, offered in one click. */
   readonly offers: typeof NOTE_TEMPLATE_OFFERS;
+}
+
+export type DayTrade = Pick<TradeListRow, "id" | "accountId" | "closedAt" | "r" | "rStatus" | "result" | "tradeType">;
+
+const R_STATUS = ["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"] as const;
+const RESULT = ["win", "breakeven", "loss"] as const;
+
+/** Live trades on these accounts closed in the last year, for the journal days' summaries (paged past 1000 rows). */
+async function readDayTrades(supabase: Client, accountIds: readonly string[]): Promise<DayTrade[]> {
+  if (!accountIds.length) return [];
+  const since = new Date(Date.now() - (DAYS_READ + 2) * 86_400_000).toISOString();
+  const rows = await readAll((f, t) =>
+    supabase
+      .from("trades")
+      .select("id, account_id, closed_at, r, r_status, result")
+      .in("account_id", [...accountIds])
+      .is("archived_at", null)
+      .eq("trade_type", "live")
+      .gte("closed_at", since)
+      .order("closed_at")
+      .order("id")
+      .range(f, t),
+  );
+  if (!rows) throw new Error("Could not read your trades");
+  return rows.map((r) => ({
+    id: r.id,
+    accountId: r.account_id,
+    closedAt: r.closed_at,
+    r: r.r,
+    rStatus: R_STATUS.find((s) => s === r.r_status) ?? "no-stop",
+    result: RESULT.find((s) => s === r.result) ?? null,
+    tradeType: "live",
+  }));
 }
 
 export const NOTES_READ = 500;
@@ -98,7 +139,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     folders = await readFolders(supabase);
   }
   if (folders.error || !folders.data) throw new Error("Could not read your Notebook");
-  const [saved, templates, notes, days, trades] = await Promise.all([
+  const [saved, templates, notes, days, trades, dayAccounts] = await Promise.all([
     loadTradingSettings(pathname),
     supabase.from("templates").select("id, name, kind, body, template_key, rev").order("name"),
     supabase
@@ -109,10 +150,12 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
       .limit(NOTES_READ + 1),
     supabase.from("daily_entries").select("day, plan, closed_at").order("day", { ascending: false }).limit(DAYS_READ),
     loadTrades(pathname),
+    journalAccounts(),
   ]);
   const timeZone = saved.settings?.timeZone ?? null;
   if (templates.error || notes.error || days.error || !templates.data || !notes.data || !days.data) throw new Error("Could not read your Notebook");
   const owned = new Set(templates.data.map((t) => t.template_key).filter(Boolean));
+  const dayTrades = await readDayTrades(supabase, dayAccounts.map((a) => a.id));
   return {
     timeZone,
     today: timeZone ? dateKeyIn(new Date(), timeZone) : null,
@@ -132,8 +175,9 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     notesCapped: notes.data.length > NOTES_READ,
     trades: trades.trades,
     tradesCapped: trades.capped,
-    breakevenR: (() => {
-      const bands = new Set(trades.selection.accounts.map((a) => a.breakevenR));
+    dayTrades,
+    dayBreakevenR: (() => {
+      const bands = new Set(dayAccounts.map((a) => a.breakevenR));
       return bands.size === 1 ? [...bands][0]! : DEFAULT_BREAKEVEN_R;
     })(),
     currencies: Object.fromEntries(trades.accounts.map((a) => [a.id, a.currency])),

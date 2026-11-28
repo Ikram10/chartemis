@@ -28,7 +28,11 @@ const SECTIONS = modelTemplate("slq").groups.filter((g) => g.graded && !g.archiv
  */
 export const STAR_TABLE_TEMPLATE_BODY = SECTIONS.map((s, i) => `${SECTIONS.length === NUMERALS.length ? NUMERALS[i] : i + 1} · ${s.title}: [Pass / Fail] — [Reason]`).join("\n");
 
-/** audit_rubric.md §2, verbatim (a lab test checks it against the doc). */
+/**
+ * audit_rubric.md §2, word for word except one heading: the doc's "TradeZella Tags:" reads "Tags:",
+ * so no TradeZella copy ships (CLAUDE.md non-negotiable 5; Ikram, 28 Nov 2026, Q151). A lab test
+ * checks it against the doc with only that change.
+ */
 export const FULL_REVIEW_TEMPLATE_BODY = `TRADE REVIEW: [Pair] [Session] [Setup Tag] 🔥
 
 Overview:
@@ -53,7 +57,7 @@ Rating: ⭐ [X/5] [+ A+ FRVP]
 ⭐ 4 Execution & Risk: [Pass / Fail + reason]
 ⭐ 5 Management: [Pass / Fail + reason]
 
-TradeZella Tags:
+Tags:
 - Model: 
 - Trend: (Traditional SMC / SMC 2.0 only)
 - Setups: (SLQ: setup + pro trend / counter trend [+ pd swept])

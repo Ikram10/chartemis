@@ -60,7 +60,8 @@ function NotebookSkeleton() {
 
 const tradeFolder = (data: NotebookData) => data.folders.find((f) => f.kind === "trade")!;
 const dayFolder = (data: NotebookData) => data.folders.find((f) => f.kind === "day")!;
-const tradesOfDay = (data: NotebookData, day: string) => data.trades.filter((t) => t.closedAt && dayOf(t.closedAt, data.timeZone) === day);
+// A day's summary uses Today's and Progress's accounts (active, not backtest; Q152), not the header's selection.
+const tradesOfDay = (data: NotebookData, day: string) => data.dayTrades.filter((t) => t.closedAt && dayOf(t.closedAt, data.timeZone) === day);
 
 /** One Notebook page: the frame with the open note (or none) for this view. */
 export async function NotebookBody({ pathname, view }: { pathname: string; view: NotebookView }) {
@@ -120,7 +121,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
     const entry = await loadJournalDay(view.day);
     if (view.kind === "recap") {
       if (!entry.closedAt) redirect(`/notebook/day/${view.day}` as Route);
-      pane = <RecapPane entry={entry} today={data.today} trades={tradesOfDay(data, view.day)} breakevenR={data.breakevenR} />;
+      pane = <RecapPane entry={entry} today={data.today} trades={tradesOfDay(data, view.day)} breakevenR={data.dayBreakevenR} />;
     } else {
       pane = (
         <DayPane
@@ -132,7 +133,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
           defaultTemplateId={dayFolder(data).defaultTemplateId}
           saveDay={saveDailyEntry}
           noSettings={!data.timeZone}
-          breakevenR={data.breakevenR}
+          breakevenR={data.dayBreakevenR}
         />
       );
     }

@@ -17,7 +17,7 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatPips } from "@/components/trade/price-format";
 import { formatR, roundTo } from "@/lib/format";
 import type { NotebookResult } from "@/lib/notebook/actions";
-import type { JournalDayFull, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
+import type { DayTrade, JournalDayFull, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
@@ -393,7 +393,7 @@ export function TradeNoteBody({
 }
 
 /** A day's figures from its trades (the day each one closed, as Trades counts them). */
-function DayStrip({ day, trades, isToday, breakevenR }: { day: string; trades: readonly TradeListRow[]; isToday: boolean; breakevenR: number }) {
+function DayStrip({ day, trades, isToday, breakevenR }: { day: string; trades: readonly DayTrade[]; isToday: boolean; breakevenR: number }) {
   const live = trades.filter((t) => t.tradeType === "live");
   const { r, withR } = sumR(live);
   const w = live.filter((t) => t.result === "win").length;
@@ -435,7 +435,7 @@ export function DayPane({
   breakevenR: number;
   entry: JournalDayFull;
   today: string | null;
-  trades: readonly TradeListRow[];
+  trades: readonly DayTrade[];
   templates: readonly NoteTemplate[];
   defaultTemplateId: string | null;
   saveDay: SaveDayAction;
@@ -537,7 +537,7 @@ function Recorded({ label, value }: { label: string; value: string | null }) {
 }
 
 /** A Sessions Recap note: the day's Close review (0022), read only here. */
-export function RecapPane({ entry, today, trades, breakevenR }: { entry: JournalDayFull; today: string | null; trades: readonly TradeListRow[]; breakevenR: number }) {
+export function RecapPane({ entry, today, trades, breakevenR }: { entry: JournalDayFull; today: string | null; trades: readonly DayTrade[]; breakevenR: number }) {
   const reviewId = useId();
   const isToday = entry.day === today;
   return (

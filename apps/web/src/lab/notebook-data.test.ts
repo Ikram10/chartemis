@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { NOTE_TEMPLATE_LIBRARY } from "@chartemis/core";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { resultOf } from "@/components/result-badge";
@@ -180,9 +181,14 @@ describe("search", () => {
 });
 
 describe("templates come from the rubric (audit_rubric §1–§3)", () => {
-  it("the full review template is §2, verbatim", () => {
+  it("the full review template is §2, with only its TradeZella heading renamed (Q151)", () => {
     const sec = doc.slice(doc.indexOf("## 2. Trade Review Template"), doc.indexOf("## 3."));
-    expect(RUBRIC_REVIEW_TEMPLATE_BODY).toBe(sec.slice(sec.indexOf("```\n") + 4, sec.lastIndexOf("\n```")).replace(/^\n+|\n+$/g, ""));
+    const verbatim = sec.slice(sec.indexOf("```\n") + 4, sec.lastIndexOf("\n```")).replace(/^\n+|\n+$/g, "");
+    expect(verbatim).toContain("\nTradeZella Tags:\n");
+    expect(RUBRIC_REVIEW_TEMPLATE_BODY).toBe(verbatim.replace("\nTradeZella Tags:\n", "\nTags:\n"));
+  });
+  it("no offered template carries TradeZella copy (non-negotiable 5)", () => {
+    for (const t of NOTE_TEMPLATE_LIBRARY) expect(t.body).not.toMatch(/tradezella|zella/i);
   });
   it("the star table's star names match §1 and §2", () => {
     expect(FIXTURE_SECTIONS.map((s) => s.numeral)).toEqual(["I", "II", "III", "IV", "V"]);

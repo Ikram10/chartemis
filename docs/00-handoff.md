@@ -1297,13 +1297,15 @@
   - lab: `/lab/app-shell/notebook/{trade,trade-empty,note,trash,day,recap,templates}` and `/lab/app-shell/trade/16-nov/notes`.
 - **Reviews:** db-security (no blocker; fixed: the search text in document order, with a drift test against core `noteSearchText`; the JSON size checked first; empty text nodes, a doc inside a doc and content on a leaf refused; the Undo guard locks the note and counts a title; `save_note` locks the trade; the checks file covers B's attempts, policy roles, anon writes and an empty note), server-code (no high; fixed: autosave stops only on a real conflict, a trade note's first save no longer remounts the editor, a move saves the editor's latest text, edits don't reload the whole Notebook, the list reads only the first 2,000 characters, the trade page loads its note in parallel, bad ids and dates are not-found), rules (fixed: the day result uses the band your selected accounts share, a sample trade isn't called missed, W/BE/L says how many had R, the star table names SLQ and cites audit_rubric §1) and ui (fixed: the stored grade, the title as the heading, View trade details outline, View in Trades opens that day, day rows show net R, readable line length, Blank in the template picker, the recap link). The star table is now plain lines, not a pipe table. The ux-reviewer subagent isn't available on this machine.
 - **Not done (minor):** the toolbar is 12 tab stops (no arrow keys); folder defaults use a native select; Favorites and Trash see only your newest 500 notes.
-- **Questions for Ikram:** Q151 ("TradeZella Tags:" in the full-review template), Q152 (which accounts the day strip covers).
+- **Decided (Ikram, 28 Nov):**
+  - **Q151:** the offered "Trade review (full)" copy reads "Tags:" in place of audit_rubric §2's "TradeZella Tags:" (no TradeZella copy ships). It was the only TradeZella text in any template; a test now checks every offered template, and the doc test allows only that one change;
+  - **Q152:** a journal day's summary (its row figure and its strip) uses the same accounts as Today and Progress: active, not backtest, whatever the header selects. Trade Notes still follow the header's selection.
 - **Not yet:** attachments (4E-ii).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
-3. Answer **Q124–Q127, Q131, Q132, Q149–Q152**.
+3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 4E-i Notebook (0024, built; PR, then 0024 on staging and your test), then 4E-ii Attachments (0025).
 
 ## Open questions (ask Ikram when they matter)
@@ -1364,8 +1366,8 @@
 | 148 | *(closed 27 Nov: only today, Ikram)* Reopening a closed day is allowed for today only; a past day keeps its results. Confirm. | 4D-i staging test |
 | 149 | Fed **staff** testimony (e.g. a division director) shows as a "Fed speech" warning, since the Fed Board calendar lists it under testimony. Keep it, or warn only for the Chair, Vice Chairs and Governors? | 4D-ii staging test |
 | 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
-| 151 | The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
-| 152 | The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
+| 151 | *(closed 28 Nov: "Tags:", Ikram)* The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
+| 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

@@ -87,9 +87,10 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   if (data.today && !days.some((d) => d.day === data.today)) days.unshift({ day: data.today, hasPlan: false, closed: false });
   // Each day's net R from the trades that closed in it (as Trades counts them), coloured by the day result.
   const dayFigure = (day: string) => {
-    const rs = data.trades.filter((t) => t.tradeType === "live" && t.rStatus === "ok" && t.closedAt && dayOf(t.closedAt, data.timeZone) === day).map((t) => t.r);
-    const result = dayResult(rs, data.breakevenR);
-    const { r } = sumR(data.trades.filter((t) => t.tradeType === "live" && t.closedAt && dayOf(t.closedAt, data.timeZone) === day));
+    // On Today's and Progress's accounts (active, not backtest; Q152), not the header's selection.
+    const ofDay = data.dayTrades.filter((t) => t.closedAt && dayOf(t.closedAt, data.timeZone) === day);
+    const result = dayResult(ofDay.filter((t) => t.rStatus === "ok").map((t) => t.r), data.dayBreakevenR);
+    const { r } = sumR(ofDay);
     return r === null ? null : { text: formatR(r), tone: result ? TONE[result] : "" };
   };
   const dayEntries: Entry[] = days
@@ -462,7 +463,7 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
 }
 
 /** Net R summed over trades with an R, rounded only for display. */
-export function sumR(trades: readonly TradeListRow[]): { r: number | null; withR: number } {
+export function sumR(trades: readonly Pick<TradeListRow, "tradeType" | "rStatus" | "r">[]): { r: number | null; withR: number } {
   const withR = trades.filter((t) => t.tradeType === "live" && t.rStatus === "ok" && t.r !== null);
   return { r: withR.length ? roundTo(withR.reduce((s, t) => s + t.r!, 0), 10) : null, withR: withR.length };
 }
