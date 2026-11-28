@@ -1255,11 +1255,23 @@
 - **Reviews:** db-security (no blocker; its three majors fixed: the SET ROLE grant, role limits, the login step in phase-4.md), server-code (no high; fixed), ui (no blocker; its five majors fixed: one plain name per release, rows by day with the FOMC statement and press conference sharing a row, News today on its own row, a clear "This week's calendar" link, a third column at 2200px and wider) and rules (fixed: StatCan read nothing on the live page, now tested on the whole page; BEA's state-level PCE no longer opens a Core PCE window; "Employment Situation of Veterans" is not NFP; a multi-day Fed entry is skipped; a StatCan fortnight with no CPI or jobs is not an error; a release outside every session shows only the information line, Q37).
 - **Template doc:** risk_management §4 drops its two "pending" notes (Q38, Q116), says "Today" for Start My Day, and names euro-area figures only (Q39). **Ikram to mirror it in the claude.ai Trading project** (version still v4; Q41 is open).
 - **Not done:** no 2560-wide capture of Today (the third column is from the code only). The ux-reviewer subagent isn't available on this machine, so no UX review ran.
+- **PR #54** opened (28 Nov), stacked on #53.
+- **0023 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - the first push failed and rolled back: Supabase's `postgres` isn't a superuser, so it can't name NOSUPERUSER in ALTER ROLE. The role block now creates `calendar_writer` with every attribute off and refuses to run if a role of that name already exists with superuser, replication or bypassrls;
+  - only 0023 was pending;
+  - `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
+  - the security advisor is unchanged from 0022: 27 user functions (signed-in only), Supabase's own `rls_auto_enable` and the leaked-password note. `replace_economic_events` is not callable by anon or signed-in users.
+  - db-security-auditor re-check on staging: no blocker or major. The deployed `replace_economic_events` matches the file (md5), definer with `search_path=''`, execute for `calendar_writer` only; the role has every attribute off, a limit of 3 connections and its timeouts, belongs to no role, and `authenticator` can't switch to it. Three minor findings:
+    - `service_role` keeps DELETE and TRUNCATE on `economic_events` (the project's default grants), so the job isn't the only possible writer. Server-only and unused by the app; **revoke it in 0024** (0023 is already on staging, so it isn't edited);
+    - `calendar_writer` can make temp tables (PUBLIC's default on the database); accepted, the connection limit and timeouts cap it;
+    - it can call Supabase's `rls_auto_enable`, which only runs as an event trigger; no effect.
+  - Still to check once its login is on: the role's timeouts through the pooler.
 - **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
 
 ## Next actions, in order
 1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
-2. **4D-ii** (0023, branch `phase-4d-ii-calendar`): open the PR (the ux-reviewer subagent isn't available on this machine, so no UX review ran); then, on Ikram's go-ahead, apply 0023 to staging, run `calendar_rls.sql`, set up `calendar_writer` and the Vercel variables, and run the job once.
+2. **4D-ii** (PR #54; 0023 on staging): Ikram sets up `calendar_writer`'s login and the three Vercel variables, then the job runs once on staging (BLS's sample is synthetic until then).
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 4E (0024): Notebook and attachments.
 

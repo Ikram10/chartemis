@@ -1382,11 +1382,11 @@ export type Database = {
         Returns: undefined
       }
       reorder_models: { Args: { p_ids: string[] }; Returns: undefined }
-      review_problem: { Args: { p: Json; p_me: string }; Returns: string }
       replace_economic_events: {
         Args: { p_events: Json; p_source: string }
         Returns: number
       }
+      review_problem: { Args: { p: Json; p_me: string }; Returns: string }
       save_account: {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string

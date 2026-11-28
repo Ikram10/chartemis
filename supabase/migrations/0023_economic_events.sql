@@ -34,15 +34,22 @@ grant select on table public.economic_events to authenticated;
 revoke all on sequence public.economic_events_id_seq from public, anon, authenticated;
 create policy "Signed-in users read the economic calendar" on public.economic_events for select to authenticated using (true);
 
+-- Supabase's migration owner isn't a superuser, so it can't name SUPERUSER in CREATE or ALTER ROLE;
+-- a new role is never a superuser by default, and a role that already exists with superuser,
+-- replication or bypassrls stops the migration (a leaked URL must be able to do little).
 do $roles$
 begin
   if not exists (select 1 from pg_roles where rolname = 'calendar_writer') then
-    create role calendar_writer nologin noinherit;
+    create role calendar_writer nologin noinherit nocreatedb nocreaterole noreplication nobypassrls connection limit 3;
+  elsif exists (
+    select 1 from pg_roles
+    where rolname = 'calendar_writer' and (rolsuper or rolreplication or rolbypassrls)
+  ) then
+    raise exception 'calendar_writer already exists with superuser, replication or bypassrls; remove those first';
   end if;
 end;
 $roles$;
--- Whatever the role was before, it gets no extra powers and tight limits (a leaked URL can do little).
-alter role calendar_writer nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls connection limit 3;
+alter role calendar_writer nocreatedb nocreaterole noinherit connection limit 3;
 alter role calendar_writer set statement_timeout = '30s';
 alter role calendar_writer set idle_in_transaction_session_timeout = '30s';
 alter role calendar_writer set lock_timeout = '10s';
