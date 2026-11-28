@@ -1270,11 +1270,21 @@
 - **4D-ii approved by Ikram (28 Nov)** after 0023 on staging. Not yet: `calendar_writer`'s login, the three Vercel variables and a first run against the real sources; merging #53 and #54, and 0022–0023 on prod (each on his go-ahead).
 - **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
 
+## Phase 4D live (28 Nov)
+- **PRs #53 and #54 merged** into `main` in order with merge commits, on Ikram's go-ahead: #53 (`69f2f0e`), then #54 (`1c554a5`), retargeted to `main` first. CI was green on each (#54's run was cancelled by the retarget and re-run), and `main`'s files match the tested #54 head (`165689c`).
+- **0022 and 0023 on prod**, applied after #54 merged:
+  - pre-flight (read-only): 1 user, no trades, no `daily_entries` or `economic_events`, no `calendar_writer` role; only 0022–0023 pending;
+  - on prod, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 day entries, 0 events), and all 33 allowlist checks pass;
+  - `calendar_writer` exists with every attribute off, no login and a limit of 3 connections;
+  - the security advisor matches staging: 27 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4D is complete** in code and schema. The calendar fills once `calendar_writer` has its login and the Vercel variables are set (below).
+
 ## Next actions, in order
-1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
-2. **4D-ii** (PR #54; 0023 on staging): Ikram sets up `calendar_writer`'s login and the three Vercel variables, then the job runs once on staging (BLS's sample is synthetic until then).
+1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
+2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E (0024): Notebook and attachments.
+4. 4E (0024): Notebook and attachments; 0024 also revokes `service_role`'s leftover rights on `economic_events`.
 
 ## Open questions (ask Ikram when they matter)
 
