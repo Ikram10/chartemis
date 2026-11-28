@@ -101,3 +101,30 @@ export function weekCalendar(stored: readonly StoredEvent[], settings: TradingSe
   }
   return { from, to, events, unruled };
 }
+
+/** One line on the Dashboard's Today card: a release today and what your rules say about it. */
+export interface NewsLine {
+  readonly key: string;
+  readonly time: string;
+  /** The rule's name for the release, e.g. "CPI". */
+  readonly release: string;
+  readonly text: string;
+  readonly tone: "rule" | "warning" | "info";
+}
+
+export function todayNewsLines(week: WeekCalendar, sessions: readonly { readonly id: string; readonly label: string }[]): NewsLine[] {
+  const label = (id: string | null) => sessions.find((s) => s.id === id)?.label ?? "blocked";
+  return week.events
+    .filter((e) => e.today)
+    .map((e): NewsLine => {
+      const r = e.restriction;
+      const base = { key: e.key, time: e.time };
+      if (r.kind === "session-blocked")
+        return r.session === null
+          ? { ...base, release: r.matched, text: "Outside your sessions: no session to block", tone: "info" }
+          : { ...base, release: r.matched, text: `No trading the ${label(r.session)} session${r.cancelPendingAt ? ` · cancel limits at ${r.cancelPendingAt}` : ""}`, tone: "rule" };
+      if (r.kind === "no-entries") return { ...base, release: r.matched, text: `No new entries ${r.from}–${r.to}`, tone: "rule" };
+      if (r.kind === "warning") return { ...base, release: r.reason, text: "Not a rule", tone: "warning" };
+      return { ...base, release: e.names[0] ?? "", text: "", tone: "info" };
+    });
+}

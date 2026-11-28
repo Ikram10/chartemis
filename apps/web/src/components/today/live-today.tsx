@@ -249,7 +249,7 @@ export function LiveToday({
             </div>
             <p className="type-label text-muted-foreground">The first time you save a plan is kept for Journal by; later edits never move it.</p>
           </section>
-          {todayCard}
+          <div className="flex min-w-0 flex-col gap-6">{todayCard}</div>
         </div>
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,880px)]">

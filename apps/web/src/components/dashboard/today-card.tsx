@@ -8,6 +8,7 @@ import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { usePrivacy } from "@/components/settings/form-parts";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
+import type { NewsLine } from "@/lib/calendar/events";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { pct, todayView, type TodayAccount } from "@/lib/today/today";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
@@ -36,6 +37,7 @@ export function TodayCard({
   now,
   links,
   toGrade = null,
+  news = null,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -45,6 +47,8 @@ export function TodayCard({
   links: { readonly accounts: string };
   /** Closed live trades waiting to be graded, and where the queue is (4C-ii); none = nothing shown. */
   toGrade?: { readonly count: number; readonly href: string } | null;
+  /** Today's releases under your news rules (4D-ii); null = the calendar isn't available, nothing shown. */
+  news?: { readonly lines: readonly NewsLine[]; readonly href: string } | null;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -136,8 +140,31 @@ export function TodayCard({
             </p>
           </section>
         ) : null}
+        {news ? (
+          <section aria-labelledby="today-news" className="flex flex-col gap-3">
+            <h3 id="today-news" className="type-label text-muted-foreground">
+              News today
+            </h3>
+            {news.lines.length ? (
+              <ul className="flex flex-col gap-1">
+                {news.lines.map((l) => (
+                  <li key={l.key} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                    <span className="text-muted-foreground">{l.time}</span>
+                    <span className="font-medium">{l.release}</span>
+                    {l.text ? <span className={l.tone === "rule" ? "text-ochre" : l.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>{l.text}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="type-body text-muted-foreground">Nothing your news rules cover</p>
+            )}
+            <Link href={news.href as Route} className="type-label self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+              This week
+            </Link>
+          </section>
+        ) : null}
         {view.rules.length ? (
-          <section aria-labelledby="today-rules" className="flex min-w-0 flex-1 flex-col gap-3">
+          <section aria-labelledby="today-rules" className="flex min-w-80 flex-1 flex-col gap-3">
             <h3 id="today-rules" className="type-label text-muted-foreground">
               Your rules today
             </h3>

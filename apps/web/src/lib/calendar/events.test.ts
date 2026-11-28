@@ -47,3 +47,15 @@ describe("the week's calendar under your news rules", () => {
     expect(retail.restriction).toMatchObject({ kind: "no-entries", from: "13:15", to: "13:45", cancelPendingAt: "13:15" });
   });
 });
+
+describe("the Today card's news lines", () => {
+  it("lists today's releases with what the rules say, in time order", async () => {
+    const { todayNewsLines } = await import("./events");
+    const week = weekCalendar(ALL, T, new Date("2026-12-09T08:00:00Z"));
+    expect(todayNewsLines(week, T.sessions).map((l) => [l.time, l.release, l.text, l.tone])).toEqual([
+      ["14:45", "ECB or BoC rate decision", "Not a rule", "warning"],
+      ["19:00", "FOMC", expect.stringMatching(/^No trading the .+ session/), "rule"],
+      ["19:30", "FOMC", expect.stringMatching(/^No trading the .+ session/), "rule"],
+    ]);
+  });
+});

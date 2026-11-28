@@ -17,6 +17,8 @@ import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { countToGrade } from "@/lib/grading/count";
 import { kpiFigures } from "@/lib/trades/kpis";
+import { loadWeekCalendar } from "@/lib/calendar/data";
+import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 
 /**
@@ -140,12 +142,16 @@ async function Today({ place }: { place: "top" | "below" }) {
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
+  // Today's releases under your news rules (4D-ii); optional, so a failed read shows no news section.
+  const calendar = saved.settings ? await loadWeekCalendar(saved.settings, new Date()).catch(() => null) : null;
+  const news = saved.settings && calendar?.status === "ok" ? { lines: todayNewsLines(calendar.week, saved.settings.sessions), href: "/today" } : null;
   return (
     <TodayCard
       settings={saved.settings}
       accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
       links={{ accounts: "/settings/accounts" }}
       toGrade={waiting ? { count: waiting, href: "/grade" } : null}
+      news={news}
     />
   );
 }
