@@ -1312,7 +1312,11 @@
 ## 4E-i merged (28 Nov)
 - **Decided (Ikram):** Q151 ("Tags:" in the full-review template) and Q152 (the day summary on the Today/Progress accounts); see 4E-i above.
 - **PR #56 merged** into `main` (`d98380b`) on Ikram's go-ahead, with CI green; `main`'s files match the tested head (`9a7d688`).
-- **0024 is not on prod yet.** Until it is, the live Notebook shows its error page there, the trade page has no Notes tab, and Today offers no plan template. Apply it on Ikram's go-ahead.
+- **0024 on prod (28 Nov, Ikram's go-ahead)**, pushed from `main` so 0025 stayed behind:
+  - pre-flight (read-only): `chartemis-prod`, 1 user, no trades, no Notebook tables, Postgres 17.11; only 0024 pending;
+  - on prod, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 37 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - the CLI is linked back to staging. **4E-i is complete.**
 
 ## Done on 28 Nov (4E-ii so far, branch `phase-4e-ii-attachments`; 0025 not applied anywhere)
 - **Core `attachments/`:** owner and file checks in 0025's words, the limits, the storage path.
@@ -1330,8 +1334,7 @@
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 0024 on prod (your go-ahead): the merged Notebook needs it.
-5. 4E-ii Attachments: PR #57 is open; 0025 on staging and your test (your go-ahead), then merge and 0025 on prod.
+4. 4E-ii Attachments: PR #57 is open; 0025 on staging and your test (your go-ahead), then merge and 0025 on prod.
 
 ## Open questions (ask Ikram when they matter)
 
