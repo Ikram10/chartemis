@@ -336,9 +336,167 @@ Governing Council of the ECB: non-monetary policy meeting (virtual)<br>
 </dd>
 </dl>`;
 
-/** Statistics Canada's upcoming releases (www150.statcan.gc.ca/n1/dai-quo/cal2-eng.htm), fetched 28 Nov 2026: the range heading and two days (staff contact lines removed). */
-export const STATCAN_HTML = String.raw`<h2>November 30<span class="hd3">&#160;to&#160;</span>December 11, 2026</h2>
-<p>This list is compiled for planning purposes only. The list may also be updated periodically online. Releases are published in <em>The Daily</em> each working day at 8:30 a.m. Eastern.</p>
+/** Statistics Canada's upcoming releases (www150.statcan.gc.ca/n1/dai-quo/cal2-eng.htm), fetched 28 Nov 2026: the whole page, its menus and headings included (rules audit D1), with staff contact lines and scripts removed. */
+export const STATCAN_HTML = String.raw`<!DOCTYPE html>
+<!--[if lt IE 9]><html class="no-js lt-ie9" lang="en" dir="ltr"><![endif]--><!--[if gt IE 8]><!-->
+<html class="no-js" lang="en" dir="ltr">
+<!--<![endif]-->
+<head>
+<meta charset="utf-8" />
+<!-- Web Experience Toolkit (WET) / Bo&#238;te &#224; outils de l'exp&#233;rience Web (BOEW)
+     wet-boew.github.io/wet-boew/License-en.html / wet-boew.github.io/wet-boew/Licence-fr.html -->
+<title>Release schedule</title>
+<meta content="width=device-width,initial-scale=1" name="viewport" />
+<meta property="dcterms:service" content="StatCan"/> 
+<meta property="dcterms:accessRights" content="2"/>
+
+<link href="/wet-boew4b/assets/favicon.ico" rel="icon" type="image/x-icon">
+<link rel="stylesheet" href="/wet-boew4b/css/wet-boew.min.css">
+
+<link rel="stylesheet" href="/wet-boew4b/css/theme.min.css">
+<link rel="stylesheet" href="/wet-boew4b/css/statcan.css">
+<link rel="stylesheet" href="/wet-boew4b/invitation-manager/Overlay.css"> 
+
+<noscript><link rel="stylesheet" href="/wet-boew4b/css/noscript.min.css" /></noscript>
+<!-- Adobe Analytics v5 production version --><!--script src="//assets.adobedtm.com/be5dfd287373/8cdb3d539c44/launch-6df9e9b447f9.min.js"></script-->
+<!-- Adobe Analytics v5 staging version --><!--script src="//assets.adobedtm.com/be5dfd287373/8cdb3d539c44/launch-dfa8abb35555-staging.min.js"></script-->
+<!-- Adobe Analytics v10 production version -->
+
+<link rel="stylesheet" href="/DailyWet4b/css/daily-wet4b-min.css" /><!-- CustomScriptsCSSEnd -->
+
+</head>
+<body vocab="http://schema.org/" typeof="WebPage">
+<ul id="wb-tphp">
+<li class="wb-slc">
+<a class="wb-sl" href="#wb-cont">Skip to main content</a>
+</li>
+<li class="wb-slc visible-sm visible-md visible-lg">
+<a class="wb-sl" href="#wb-info">Skip to "About this site"</a>
+</li>
+</ul>
+<header role="banner">
+<div id="wb-bnr" class="container">
+<section id="wb-lng" class="visible-md visible-lg text-right">
+<h2 class="wb-inv">Language selection</h2>
+<div class="row">
+<div class="col-md-12">
+<ul class="list-inline margin-bottom-none">
+<li><a lang="fr" href="/cgi-bin/change.cgi">Fran&#231;ais</a></li>
+</ul>
+</div>
+</div>
+</section>
+<div class="row">
+<div class="brand col-xs-9 col-sm-5 col-md-4">
+<a href="https://www.canada.ca/en.html"><img src="/wet-boew4b/assets/sig-blk-gov-en.svg" alt="Government of Canada"><span class="wb-inv"> / <span lang="fr">Gouvernement du Canada</span></span></a>
+</div>
+<section class="wb-mb-links col-sm-offset-4 col-xs-4 col-sm-3 visible-sm visible-xs" id="wb-glb-mn">
+<h2>Search and menus</h2>
+<ul class="list-inline text-right chvrn">
+<li><a href="#mb-pnl" title="Search and menus" aria-controls="mb-pnl" class="overlay-lnk" role="button"><span class="glyphicon glyphicon-search"><span class="glyphicon glyphicon-th-list"><span class="wb-inv">Search and menus</span></span></span></a></li>
+</ul>
+<div id="mb-pnl"></div>
+</section>
+
+<section id="wb-srch" class="col-lg-offset-2 col-md-offset-2 col-xs-6 text-right visible-md visible-lg">
+<h2 class="wb-inv">Search</h2>
+<form action="https://www.statcan.gc.ca/search/results/site-search" method="get" name="cse-search-box" role="search" class="form-inline">
+<div class="form-group wb-srch-qry">
+<label for="wb-srch-q" class="wb-inv">Search Statistics Canada</label>
+<input type="hidden" name="fq" value="stclac:2" />
+<input id="wb-srch-q" list="wb-srch-q-ac" class="wb-srch-q form-control" name="q" type="search" value="" size="27" maxlength="150" placeholder="Search Statistics Canada">
+<datalist id="wb-srch-q-ac">
+</datalist>
+</div>
+<div class="form-group submit">
+<button type="submit" id="wb-srch-sub" class="btn btn-primary btn-small" name="wb-srch-sub"><span class="glyphicon-search glyphicon"></span><span class="wb-inv">Search</span></button>
+</div>
+</form>
+</section>
+</div>
+</div>
+
+<nav role="navigation" id="wb-sm" class="wb-menu visible-md visible-lg" data-trgt="mb-pnl" data-ajax-replace="/wet-boew4b/ajax/sitemenu-en.html" typeof="SiteNavigationElement">
+	<div class="container nvbar">
+		<h2 class="wb-inv">Topics menu</h2>
+		<div class="row">
+			<ul class="list-inline menu">
+				<li><a href="https://www150.statcan.gc.ca/n1/en/subjects?MM=1">Subjects</a></li>
+				<li><a href="https://www150.statcan.gc.ca/n1/en/type/data?MM=1">Data</a></li>
+				<li><a href="https://www150.statcan.gc.ca/n1/en/type/analysis?MM=1">Analysis</a></li>
+				<li><a href="https://www.statcan.gc.ca/en/reference?MM=1">Reference</a></li>
+				<li><a href="https://www.statcan.gc.ca/en/geography?MM=1">Geography</a></li>
+				<li><a href="https://www.statcan.gc.ca/en/census?MM=1">Census</a></li>
+				<li><a href="https://www.statcan.gc.ca/en/surveys?MM=1">Surveys and statistical programs</a></li>
+				<li><a href="https://www.statcan.gc.ca/en/about/statcan?MM=1">About StatCan</a></li>
+				<li><a href="https://www.canada.ca/en.html">Canada.ca</a></li>
+			</ul>
+		</div>
+	</div>
+</nav>
+
+<nav role="navigation" id="wb-bc" class="" property="breadcrumb">
+	<div class="container">
+		<div class="row">
+<!-- Breadcrumb trail -->
+<ol class="breadcrumb">
+<li><a href="/start-debut-eng.html">Home</a></li>
+<li><em>The Daily</em></li>
+</ol>
+</div>
+</div>
+</nav>
+</header>
+
+<main role="main" property="mainContentOfPage" class="container">
+<h1 property="name" id="wb-cont">Release schedule</h1>
+
+<section>
+<div class="moduleHeading">
+  <div class="DailyHeading">The Daily</div>	
+  <div class="DailySeperator">|</div>
+  <div class="DailySearch">
+    <a title="Search The Daily" href="#search01" aria-controls="search01" class="wb-lbx btn DailySearchLink" role="button">
+       <span class="glyphicon glyphicon-search"></span>
+	   <span class="wb-inv">Search The Daily</span>
+    </a>
+  </div>
+
+  <section id="search01" class="mfp-hide modal-dialog modal-content overlay-def">
+    <header class="modal-header">
+      <h2 class="modal-title">Search <em>The Daily</em></h2>
+    </header>
+    <div class="modal-body">
+      <form action="//www.statcan.gc.ca/search/results/module-search" method="get" name="daily-search-box" role="search" class="form-inline">
+        <label for="daily-srch-q" class="wb-inv">Search website</label>
+        <input id="daily-srch-q" list="wb-srch-q-ac" class="wb-srch-q form-control daily-search-input" name="q" type="search" value="" size="27" maxlength="150" placeholder="Search The Daily">
+	    <input type="hidden" name="mc" value="dailyle" />
+        <button type="submit" class="btn btn-primary daily-search-btn">Search</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="btn-group btn-group-justified" role="group">
+	<a class="btn btn-default" href="index-eng.htm"><span class="glyphicon glyphicon-flash"></span>&nbsp;In the news</a>
+	<a class="btn btn-default" href="ind1-eng.htm"><span class="glyphicon glyphicon-star"></span>&nbsp;Indicators</a>
+	<a class="btn btn-default" href="subjects_sujets-eng.htm"><span class="glyphicon glyphicon-book"></span>&nbsp;Releases by subject</a>
+</div>
+
+<div class="btn-group btn-group-justified" role="group">
+	<a class="btn btn-default" href="special-eng.htm"><span class="glyphicon glyphicon-link"></span>&nbsp;Special interest</a>
+	<a class="btn btn-default btn-primary" href="cal3-eng.htm"><span class="glyphicon glyphicon-calendar"></span>&nbsp;Release schedule</a>
+	<a class="btn btn-default" href="info1-eng.htm"><span class="glyphicon glyphicon-info-sign"></span>&nbsp;Information</a>	
+</div>
+
+<br /><div class="release_nav">  <a class="btn btn-default btn-sm" href="cal3-eng.htm">All releases</a>  <a class="btn btn-default btn-sm" href="cal1-eng.htm">Major economic releases</a>  <a class="btn btn-default btn-primary btn-sm" href="cal2-eng.htm">Upcoming releases<span class="wb-inv">&#160;- Selected</span></a>  <a class="btn btn-default btn-sm" href="cal4-eng.htm">Products</a></div><h2 class="wb-inv">Upcoming releases</h2><p>View the release dates for the next two weeks.</p><p><a title="PDF version of the upcoming releases" href="/dai-quo/upcoming-a_venir-eng.pdf">PDF version (90 kb)</a></p>
+
+<h2 class="wb-inv">Upcoming releases</h2>
+
+<div class="upcoming"><div class="master">
+
+<h2>November 30<span class="hd3">&#160;to&#160;</span>December 11, 2026</h2>
+<p>This list is compiled for planning purposes only. The list may also be updated periodically online. Releases are published in <em>The Daily</em> each working day at 8:30 a.m. Eastern. For more information, contact Media Relations at Media Relations.</p>
 <div class="calendar">
 <h3 class="hd1">November&#160;30</h3>
 <hr /><ol class="upcominglist">
@@ -347,6 +505,72 @@ export const STATCAN_HTML = String.raw`<h2>November 30<span class="hd3">&#160;to
 <div class="lockup">(lockup)</div>
 <div class="releaseinfo">
 <div class="rtitle">Gross domestic product, income and expenditure, <span class="refper">third quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">(lockup)</div>
+<div class="releaseinfo">
+<div class="rtitle">Gross domestic product by industry, <span class="refper">September 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Energy statistics, <span class="refper">September 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">National Travel Survey and Visitor Travel Survey, <span class="refper">second quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Census of Environment: Marine and terrestrial conserved area</div>
+</div></div>
+</ol><h3 class="hd1">December&#160;1</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian Health Survey on Children and Youth, <span class="refper">2025</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Quarterly capital spending: Oil and gas industries, <span class="refper">third quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Gross domestic expenditures on research and development, <span class="refper">2024 (final)</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;2</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian Health Measures Survey: Report on the oral health of Canadians, <span class="refper">2022 to 2024</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Monthly average retail prices for selected products, <span class="refper">October 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Fiscal Arrangements Certificates: Federal Equalization Program, <span class="refper">2027/2028</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian Coroner and Medical Examiner Database, <span class="refper">January 2006 to September 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Foreign-controlled enterprises in Canada, by financial characteristics and selected country of control, <span class="refper">2010 to 2024</span></div>
 </div></div>
 </ol><h3 class="hd1">December&#160;3</h3>
 <hr /><ol class="upcominglist">
@@ -369,7 +593,232 @@ export const STATCAN_HTML = String.raw`<h2>November 30<span class="hd3">&#160;to
 <div class="releaseinfo">
 <div class="rtitle">Labour Force Survey, <span class="refper">November 2026</span></div>
 </div></div>
-</li></ol></div></div></div>`;
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Production of principal field crops, <span class="refper">November 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Farm operating revenues and expenses, <span class="refper">2025</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Sawmills, <span class="refper">September 2026</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;7</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Retail Commodity Survey, <span class="refper">September 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Accommodation services, <span class="refper">2025</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Farm Product Price Index, <span class="refper">September 2026</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;8</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">(lockup)</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian international merchandise trade, <span class="refper">October 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Securities statistics, <span class="refper">third quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Electric Power Selling Price Index, <span class="refper">October 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian international trade in services, <span class="refper">October 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Real estate agents and brokers, <span class="refper">2025</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;9</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Activities of multinational enterprises in Canada and abroad, <span class="refper">2024 (actual) and 2025 (preliminary)</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Employment by industry in rural Canada: Interactive dashboard</div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Financial information of colleges, <span class="refper">2024/2025</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Non-financial co-operatives in Canada, <span class="refper">2024 (final)</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;10</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canada's international investment position, <span class="refper">third quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian Community Health Survey, <span class="refper">2025</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Leading indicator of international arrivals to Canada, <span class="refper">November 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Maple products, <span class="refper">2026 (final)</span></div>
+</div></div>
+</ol><h3 class="hd1">December&#160;11</h3>
+<hr /><ol class="upcominglist">
+
+<li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">National balance sheet and financial flow accounts, <span class="refper">third quarter 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Building permits, <span class="refper">October 2026</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Canadian Sexual and Reproductive Health Survey, <span class="refper">2024</span></div>
+</div></div>
+</li><li><div class="releaseblock">
+<div class="lockup">&#160;</div>
+<div class="releaseinfo">
+<div class="rtitle">Farm product prices, <span class="refper">October 2026</span></div>
+</div></div></li></ol></div>
+<div class="endnote">
+<p>Produced by Statistics Canada, November 27, 2026. </p>
+<p></p></div></div>
+</div>	
+</section>
+<div class="pagedetails">
+	<dl id="wb-dtmd">
+		<dt>Date modified:&#32;</dt>
+		<dd><time property="dateModified">
+  2026-11-27
+</time></dd>
+	</dl>
+</div>
+</main>
+<footer id="wb-info">
+	<h2 class="wb-inv">About this site</h2>
+	<div class="gc-contextual">
+		<div class="container">
+			<nav>
+				<h3>Statistics Canada</h3>
+				<ul class="list-unstyled colcount-sm-2 colcount-md-3">
+					<li><a href="https://www.statcan.gc.ca/en/reference/refcentre/index">Contact StatCan</a></li>
+					<li><a href="https://www.statcan.gc.ca/en/trust">Trust Centre</a></li>
+				</ul>
+			</nav>
+		</div>
+	</div>
+	<div class="gc-main-footer">
+		<div class="container">
+			<nav>
+				<h3>Government of Canada</h3>
+				<ul class="list-unstyled colcount-sm-2 colcount-md-3">
+					<li><a href="https://www.canada.ca/en/contact.html">All contacts</a></li>
+					<li><a href="https://www.canada.ca/en/government/dept.html">Departments and agencies</a></li>
+					<li><a href="https://www.canada.ca/en/government/system.html">About government</a></li>
+				</ul>
+				<h4><span class="wb-inv">Themes and topics</span></h4>
+				<ul class="list-unstyled colcount-sm-2 colcount-md-3">
+					<li><a href="https://www.canada.ca/en/services/jobs.html">Jobs</a></li>
+					<li><a href="https://www.canada.ca/en/services/immigration-citizenship.html">Immigration and citizenship</a></li>
+					<li><a href="https://travel.gc.ca/">Travel and tourism</a></li>
+					<li><a href="https://www.canada.ca/en/services/business.html">Business</a></li>
+					<li><a href="https://www.canada.ca/en/services/benefits.html">Benefits</a></li>
+					<li><a href="https://www.canada.ca/en/services/health.html">Health</a></li>
+					<li><a href="https://www.canada.ca/en/services/taxes.html">Taxes</a></li>
+					<li><a href="https://www.canada.ca/en/services/environment.html">Environment and natural resources</a></li>
+					<li><a href="https://www.canada.ca/en/services/defence.html">National security and defence</a></li>
+					<li><a href="https://www.canada.ca/en/services/culture.html">Culture, history and sport</a></li>
+					<li><a href="https://www.canada.ca/en/services/policing.html">Policing, justice and emergencies</a></li>
+					<li><a href="https://www.canada.ca/en/services/transport.html">Transport and infrastructure</a></li>
+					<li><a href="https://international.gc.ca/world-monde/index.aspx?lang=eng">Canada and the world</a></li>
+					<li><a href="https://www.canada.ca/en/services/finance.html">Money and finance</a></li>
+					<li><a href="https://www.canada.ca/en/services/science.html">Science and innovation</a></li>
+					<li><a href="https://www.canada.ca/en/services/indigenous-peoples.html">Indigenous peoples</a></li>
+					<li><a href="https://www.canada.ca/en/services/veterans.html">Veterans and military</a></li>
+					<li><a href="https://www.canada.ca/en/services/youth.html">Youth</a></li>
+					<li><a href="https://www.canada.ca/en/services/life-events.html">Manage life events</a></li>
+				</ul>
+			</nav>
+		</div>
+	</div>
+	<div class="gc-sub-footer">
+		<div class="container d-flex align-items-center">
+			<nav>
+				<h3 class="wb-inv">Government of Canada Corporate</h3>
+				<ul>
+					<li><a href="https://www.canada.ca/en/social.html">Social media</a></li>
+					<li><a href="https://www.canada.ca/en/mobile.html">Mobile applications</a></li>
+					<li><a href="https://www.canada.ca/en/government/about-canada-ca.html">About Canada.ca</a></li>
+					<li><a href="https://www.statcan.gc.ca/en/terms-conditions">Terms and conditions</a></li>
+					<li><a href="https://www.statcan.gc.ca/en/about/transparency/privacy">Privacy</a></li>
+				</ul>
+			</nav>
+			<div class="wtrmrk align-self-end">
+				<img src="/wet-boew4b/assets/wmms-blk.svg" alt="Symbol of the Government of Canada">
+			</div>
+		</div>
+	</div>
+</footer>
+
+<!--[if gte IE 9 | !IE ]><!-->
+
+<!--<![endif]-->
+<!--[if lt IE 9]>
+
+<![endif]-->
+<!-- InvitationManager -->
+
+<!-- End InvitationManager -->
+
+<!-- CustomScriptsJSStart -->
+	
+<!-- CustomScriptsJSEnd -->
+</body>
+</html>
+`;
 
 /**
  * SYNTHETIC: BLS refused this fetch on 28 Nov 2026 (its usage policy needs a contact User-Agent).

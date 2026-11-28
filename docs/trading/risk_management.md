@@ -51,11 +51,11 @@ Applies to **all models**. Rules apply to **US releases only** (USD); the calend
 **Rules:**
 - **No trading the session** containing **CPI, NFP or FOMC**. A release in the London session blocks London; in the New York session, New York. A release in the **London Lull or after the New York close blocks the New York session that day**.
 - **Retail Sales / Core PCE:** no new entries from **15 minutes before** until **15 minutes after** the release (e.g. 13:15–13:45 UK for a 13:30 release). The window is time-based, wherever the release falls.
-- **Pending orders:** cancel all unfilled limit orders **15 minutes before** the release, or at the **start of a blocked session**, whichever is earlier. *(Pending Ikram's confirmation.)*
-- **Open positions:** for CPI, NFP and FOMC, an open position is flagged **close before high impact**. *(Pending Ikram's confirmation.)*
+- **Pending orders:** cancel all unfilled limit orders **15 minutes before** the release, or at the **start of a blocked session**, whichever is earlier. This applies to the Retail Sales / Core PCE windows too (Ikram, 28 Nov 2026, Q38 and Q116).
+- **Open positions:** for CPI, NFP and FOMC, an open position is flagged **close before high impact**, at the same time as the pending orders are cancelled (Ikram, 28 Nov 2026, Q38). A release outside every session blocks nothing and asks nothing (Q37).
 
-**Warnings, not rules** (shown in the Pre-Market Memo and Start My Day; they do not block anything):
+**Warnings, not rules** (shown in the Pre-Market Memo and on Today; they do not block anything):
 - FOMC minutes and Fed speeches.
-- ECB and BoC rate decisions; euro-area and Canadian CPI and jobs releases. *(Promotion to a rule: pending Ikram's decision.)*
+- ECB and BoC rate decisions; euro-area and Canadian CPI and jobs releases (euro-area figures only, not member states: Ikram, 28 Nov 2026, Q39). *(Promotion to a rule: pending Ikram's decision.)*
 
 **TradeZella news tags:** `no news`, `entered after news`, `held through moderate news`, `closed before high impact`.

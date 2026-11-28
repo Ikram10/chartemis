@@ -16,6 +16,10 @@ import type { CalendarSourceId, ParseResult, SkippedItem, SourceEvent } from "./
  * - ECB (HTML): monetary policy meetings, at the ECB's standing 14:15 Frankfurt decision time.
  * - Statistics Canada (HTML, the next two weeks): CPI and the Labour Force Survey, at The Daily's 08:30 Eastern.
  * Eurostat has no readable feed, so euro-area CPI and jobs have no source yet (Ikram, 28 Nov 2026).
+ *
+ * The bracketed words added to a title ("(PCE)", "(employment change, unemployment rate)", "CPI
+ * (Consumer Price Index)", "Non-farm payrolls (…)", "Retail Sales (…)") are labels written so the
+ * catalogue's patterns find the release. They are not rules and add nothing the source doesn't say.
  */
 
 export interface CalendarSource {
@@ -75,8 +79,11 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------------------------------------- BLS
 
-/** BLS's name for the jobs report, which the NFP rule reads as non-farm payrolls. */
-const blsTitle = (summary: string) => (/^employment situation\b/i.test(summary) ? `Non-farm payrolls (${summary})` : summary);
+/**
+ * BLS's name for the jobs report, which the NFP rule reads as non-farm payrolls. "The Employment
+ * Situation" counts too; "Employment Situation of Veterans" (an annual report) does not (rules audit D4).
+ */
+const blsTitle = (summary: string) => (/^(the\s+)?employment situation\b(?!\s+of\b)/i.test(summary) ? `Non-farm payrolls (${summary})` : summary);
 
 export function parseBls(ics: string): ParseResult {
   return fromIcs("bls", "USD", ics, (e) => ({ keep: true, title: blsTitle(e.summary) }));
@@ -198,7 +205,8 @@ export function parseFed(json: string): ParseResult {
     const title = fedTitle(e);
     if (!title) continue;
     const month = /^(\d{4})-(\d{2})$/.exec(e.month ?? "");
-    const day = /(\d{1,2})\D*$/.exec(e.days ?? "")?.[1];
+    // A single day only: a range ("31-1") could cross a month, which "month" can't say (rules audit M1).
+    const day = /^\s*(\d{1,2})\s*$/.exec(e.days ?? "")?.[1];
     const clock = parseClock12(e.time);
     if (!month || !day || !clock) {
       skipped.push({ reason: !clock ? "no time" : "no date", text: `${e.title ?? ""} ${e.month ?? ""}-${e.days ?? ""} ${e.time ?? ""}`.trim() });
@@ -252,8 +260,10 @@ function statcanTitle(name: string, period: string): string | null {
 export function parseStatcan(html: string): ParseResult {
   const events: SourceEvent[] = [];
   const skipped: SkippedItem[] = [];
-  const span = /<h2>([\s\S]*?)<\/h2>\s*<p>[\s\S]*?The Daily/i.exec(html)?.[1];
-  const spanText = span ? htmlText(span) : "";
+  // The range heading is the h2 that reads "Month D[, YYYY] to Month D, YYYY"; the page's other h2s are
+  // menus (rules audit D1: a looser match caught "Search and menus" and read nothing).
+  const spanText =
+    [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map((m) => htmlText(m[1]!)).find((t) => /^[A-Za-z]+\s+\d{1,2}(,\s*\d{4})?\s+to\s+[A-Za-z]+\s+\d{1,2},\s*\d{4}$/i.test(t)) ?? "";
   const end = /([A-Za-z]+)\s+\d{1,2},\s*(\d{4})\s*$/.exec(spanText);
   if (!end) return { events, skipped: [{ reason: "no date range heading", text: spanText }] };
   const endMonth = monthNumber(end[1]!);

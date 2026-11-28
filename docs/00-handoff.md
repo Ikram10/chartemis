@@ -1252,13 +1252,15 @@
 - **Migration 0023:** shared `economic_events` (the second exception to non-negotiable 4); `calendar_writer` (NOLOGIN, limits, no table rights); `replace_economic_events` (replaces from the earliest time sent; refuses empty, past-only, out-of-range and malformed lists). `supabase/tests/calendar_rls.sql` passes on PGlite.
 - **Job:** `/api/cron/economic-events` and `apps/web/vercel.json` (daily 05:00 UTC). `isCronAuthorised` guards every cron route; one failing source never stops the others; one 50 s deadline; only safe messages are returned.
 - **Screens:** the Event calendar on Today → Prepare (the week, your rules applied, others counted) and "News today" on the Dashboard's Today card. Lab: `/lab/app-shell/day` and `/lab/app-shell/today/news`.
-- **Reviews:** db-security (no blocker; its three majors fixed: the SET ROLE grant, role limits, the login step in phase-4.md) and server-code (no high; fixed).
+- **Reviews:** db-security (no blocker; its three majors fixed: the SET ROLE grant, role limits, the login step in phase-4.md), server-code (no high; fixed), ui (no blocker; its five majors fixed: one plain name per release, rows by day with the FOMC statement and press conference sharing a row, News today on its own row, a clear "This week's calendar" link, a third column at 2200px and wider) and rules (fixed: StatCan read nothing on the live page, now tested on the whole page; BEA's state-level PCE no longer opens a Core PCE window; "Employment Situation of Veterans" is not NFP; a multi-day Fed entry is skipped; a StatCan fortnight with no CPI or jobs is not an error; a release outside every session shows only the information line, Q37).
+- **Template doc:** risk_management §4 drops its two "pending" notes (Q38, Q116), says "Today" for Start My Day, and names euro-area figures only (Q39). **Ikram to mirror it in the claude.ai Trading project** (version still v4; Q41 is open).
+- **Not done:** no 2560-wide capture of Today (the third column is from the code only). The ux-reviewer subagent isn't available on this machine, so no UX review ran.
 - **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
 
 ## Next actions, in order
 1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
 2. **4D-ii** (0023, branch `phase-4d-ii-calendar`): finish the reviews and open the PR; then, on Ikram's go-ahead, apply 0023 to staging, run `calendar_rls.sql`, set up `calendar_writer` and the Vercel variables, and run the job once.
-3. Answer **Q124–Q127, Q131, Q132**.
+3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 4E (0024): Notebook and attachments.
 
 ## Open questions (ask Ikram when they matter)
@@ -1317,6 +1319,8 @@
 | 146 | *(closed 27 Nov: final close for Phase 4, Ikram)* Max loss per day books each trade's whole net at its final close (a partial close counts then); feature-parity's daily dip uses each fill. Accept for Phase 4, or build the fill-level path now? | 4D-i staging test |
 | 147 | *(closed 27 Nov: refused, Ikram)* A plan can't be saved for tomorrow the evening before (a future day is refused). Intended, or allow tomorrow's plan to count as on time? | 4D-i staging test |
 | 148 | *(closed 27 Nov: only today, Ikram)* Reopening a closed day is allowed for today only; a past day keeps its results. Confirm. | 4D-i staging test |
+| 149 | Fed **staff** testimony (e.g. a division director) shows as a "Fed speech" warning, since the Fed Board calendar lists it under testimony. Keep it, or warn only for the Chair, Vice Chairs and Governors? | 4D-ii staging test |
+| 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

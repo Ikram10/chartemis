@@ -167,3 +167,45 @@ describe("events on the user's clock", () => {
     expect(dedupeEvents([e, { ...e }, { ...e, sourceId: "y" }])).toHaveLength(2);
   });
 });
+
+describe("rules audit, 28 Nov 2026", () => {
+  it("state-level PCE is not Core PCE (BEA's real titles)", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "SUMMARY:Real Personal Consumption Expenditures by State and Real Personal Income by State\, 2025",
+      "DTSTART:20261210T133000Z",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "SUMMARY:Gross Domestic Product by State and Personal Consumption Expenditures by State\, 2024",
+      "DTSTART:20250926T140000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+    const { events } = parseBea(ics);
+    expect(events).toHaveLength(2);
+    for (const e of events) expect(restrictionAt(events, iso(e))).toEqual({ kind: "none" });
+  });
+  it("BLS: 'The Employment Situation' is NFP; 'Employment Situation of Veterans' is not", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "SUMMARY:The Employment Situation for November 2026",
+      "DTSTART:20261204T133000Z",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "SUMMARY:Employment Situation of Veterans\, 2026",
+      "DTSTART:20270318T140000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+    const { events } = parseBls(ics);
+    expect(events.map((e) => e.title)).toEqual(["Non-farm payrolls (The Employment Situation for November 2026)", "Employment Situation of Veterans, 2026"]);
+    expect(restrictionAt(events, "2027-03-18T14:00:00.000Z")).toEqual({ kind: "none" });
+  });
+  it("Fed entries spanning several days are skipped, never placed on the wrong day", () => {
+    const { events, skipped } = parseFed(JSON.stringify({ events: [{ type: "Speeches", title: "Speech - Governor X", month: "2026-10", days: "31-1", time: "9:00 a.m." }] }));
+    expect(events).toEqual([]);
+    expect(skipped[0]!.reason).toBe("no date");
+  });
+});

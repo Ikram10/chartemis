@@ -18,19 +18,21 @@ const NOTE = "type-label text-muted-foreground tabular-nums";
 function Restriction({ row, sessionLabel }: { row: CalendarRow; sessionLabel: (id: string | null) => string }) {
   const r = row.restriction;
   if (r.kind === "session-blocked") {
+    // Q37: outside every session the release blocks nothing, so it asks nothing of you either (rules audit D3).
+    if (r.session === null) {
+      return (
+        <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
+          <Info aria-hidden strokeWidth={2} className="size-3.5" /> Outside your sessions: no session to block
+        </span>
+      );
+    }
     const by = r.cancelPendingAt ?? row.times[0];
     return (
       <span className="flex flex-col items-start gap-1">
-        {r.session === null ? (
-          <span className="type-label inline-flex items-center gap-1.5 text-moonlight">
-            <Info aria-hidden strokeWidth={2} className="size-3.5" /> Outside your sessions: no session to block
-          </span>
-        ) : (
-          <span className={OCHRE_CHIP}>
-            <Ban aria-hidden strokeWidth={2} className="size-3.5" />
-            No trading the {sessionLabel(r.session)} session
-          </span>
-        )}
+        <span className={OCHRE_CHIP}>
+          <Ban aria-hidden strokeWidth={2} className="size-3.5" />
+          No trading the {sessionLabel(r.session)} session
+        </span>
         <span className={NOTE}>{r.cancelPendingAt ? `Cancel pending limits and close open positions by ${by}` : `Close open positions by ${by}`}</span>
       </span>
     );

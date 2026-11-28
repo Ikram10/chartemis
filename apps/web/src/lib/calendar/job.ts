@@ -65,7 +65,13 @@ export async function runCalendarJob(deps: CalendarJobDeps): Promise<readonly So
       progress.skipped = parsed.flatMap((p) => p.skipped);
       const events = dedupeEvents(parsed.flatMap((p) => p.events)).filter((e) => e.at.getTime() >= cutoff);
       progress.sent = events.length;
-      if (!events.some((e) => e.at.getTime() >= deps.now.getTime())) {
+      const upcoming = events.some((e) => e.at.getTime() >= deps.now.getTime());
+      // StatCan's page covers only two weeks and only its CPI and jobs are kept, so a fortnight without
+      // either is normal once the page itself was read (rules audit M2). Nothing to write.
+      if (id === "statcan" && !upcoming && !progress.skipped.some((s) => /heading|range/i.test(s.reason))) {
+        return { source: id, ok: true, events: progress.sent, stored: null, skipped: progress.skipped, error: null };
+      }
+      if (!upcoming) {
         return { source: id, ok: false, events: progress.sent, stored: null, skipped: progress.skipped, error: "No upcoming events parsed; stored rows kept (the source may have changed format)." };
       }
       const stored = await deps.write(id, events);
