@@ -28,7 +28,7 @@
 | Psychology | Pre-session mood, sleep, confidence (1–10) + one emotion tag per trade. Emotions (Ikram, 18 Nov 2026): Calm, Focused, Confident, Patient · Anxious, Frustrated, Impatient, FOMO, Overconfident, Fearful, Tired, Bored. |
 | View modes | $, %, R, pips, privacy. R is the default. |
 | Dashboard | Fixed TradeZella layout in Phase 5; customisable widget templates in V2. |
-| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). Phase 4D adds a daily Vercel Cron job (`CRON_SECRET` and a writer key scoped to `economic_events`, both env vars). |
+| Hosting limits | Supabase Free pauses after a week idle (accepted while personal). Vercel Hobby = personal, non-commercial use only, so a commercial launch needs Vercel Pro and a paid Supabase plan (Q112, to decide before the first outside user). Phase 4D adds a daily Vercel Cron job (`CRON_SECRET`, `CALENDAR_DB_URL` for the `calendar_writer` role and `CALENDAR_CONTACT_EMAIL`; server-only env vars). |
 
 ## 2. Workflow
 

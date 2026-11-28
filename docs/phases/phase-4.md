@@ -20,7 +20,7 @@ Phase 4 makes the journal real:
 - no dollar index;
 - the calendar comes from the official agency schedules;
 - **`economic_events` is a shared table**, the second named exception to non-negotiable 4 (no `user_id`; read by signed-in users; written only by the job);
-- the job runs on **Vercel Cron** (daily, `CRON_SECRET`, a narrow server-only key).
+- the job runs on **Vercel Cron** (daily, `CRON_SECRET`, connecting as the `calendar_writer` role, which can only run `replace_economic_events`).
 
 ## Approach
 **Stacked sub-phases, one branch and PR each**, following the 3R pattern. The approved Gate D and 3R lab screens are the design. So each sub-phase goes **core → migration (staging) → live pages**, with a lab capture only for screens that don't exist yet. Each ends with Ikram's staging test, then prod on his go-ahead.

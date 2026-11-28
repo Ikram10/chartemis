@@ -898,7 +898,7 @@
 - **Phase 3R is complete** (3R-iv's Today and onboarding were merged on Ikram's "merge"; his look on the live Dashboard is still welcome).
 
 ## Decided on 26 Nov (Phase 4 data sources; `docs/research/price-and-calendar-sources.md`)
-- **Calendar:** the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
+- **Calendar:** *(superseded 28 Nov: Bank of Canada added, no Eurostat; see 4D-ii)* the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
 - **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
 - **Dollar index:** none for now. DXY rules stay graded by hand.
 - **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
@@ -911,7 +911,7 @@
   - 4D Today, calendar and Progress (0020; renumbered 27 Nov, see phase-4.md);
   - 4E Notebook and attachments (0021, the first Storage bucket).
 - **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
-- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table.
+- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table *(superseded 28 Nov: the `calendar_writer` role; see 4D-ii)*.
 
 ## Decided on 26 Nov (4A plan)
 - **Q6:** the excursion check is widened. For a long, MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit), reversed for shorts. The 12 Oct trade now shows two reasons (MFE below exit and below entry). Written into design-direction §3 and feature-parity.
@@ -976,7 +976,7 @@
   - 4B-i: 0018, Add trade and the trade list;
   - 4B-ii: the real cTrader import, Undo and Import history;
   - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
-  Migration numbers stay 0018–0021 *(superseded: 0018–0023, see phase-4.md)*.
+  Migration numbers stay 0018–0021 *(superseded: 0018–0024, see phase-4.md)*.
 
 ## Done on 27 Nov (4B-i so far, branch `phase-4b-trades`, stacked on #44)
 - **Migration 0018** (not applied anywhere yet):
@@ -1259,7 +1259,7 @@
 
 ## Next actions, in order
 1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
-2. **4D-ii** (0023, branch `phase-4d-ii-calendar`): finish the reviews and open the PR; then, on Ikram's go-ahead, apply 0023 to staging, run `calendar_rls.sql`, set up `calendar_writer` and the Vercel variables, and run the job once.
+2. **4D-ii** (0023, branch `phase-4d-ii-calendar`): open the PR (the ux-reviewer subagent isn't available on this machine, so no UX review ran); then, on Ikram's go-ahead, apply 0023 to staging, run `calendar_rls.sql`, set up `calendar_writer` and the Vercel variables, and run the job once.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
 4. 4E (0024): Notebook and attachments.
 
