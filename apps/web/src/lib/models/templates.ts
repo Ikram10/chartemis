@@ -8,6 +8,7 @@ import "server-only";
  */
 import {
   INSTRUMENTS_TEMPLATE_LONDON_NY,
+  MEMO_TEMPLATE,
   MODEL_TEMPLATES,
   SETUP_TEMPLATES,
   TRADING_TEMPLATE_KEY,
@@ -41,3 +42,6 @@ export const STARTER_TRADING: SettingsTemplate = {
   settings: settingsPayload(TRADING_TEMPLATE_LONDON_NY),
   instruments: INSTRUMENTS_TEMPLATE_LONDON_NY.map(({ id, symbol, label, assetClass, pipSize, pipValue }) => ({ id, symbol, label, assetClass, pipSize, pipValue })),
 };
+
+/** The day plan's starting template (Today, 4D-i): its name, source and text. */
+export const DAY_PLAN_TEMPLATE: { readonly name: string; readonly src: string; readonly body: string } = MEMO_TEMPLATE;

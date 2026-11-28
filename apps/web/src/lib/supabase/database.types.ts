@@ -255,6 +255,54 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_entries: {
+        Row: {
+          closed_at: string | null
+          confidence: number | null
+          created_at: string
+          day: string
+          mood: number | null
+          note: string | null
+          plan: string | null
+          plan_first_saved_at: string | null
+          plan_saved_at: string | null
+          rev: number
+          sleep: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          confidence?: number | null
+          created_at?: string
+          day: string
+          mood?: number | null
+          note?: string | null
+          plan?: string | null
+          plan_first_saved_at?: string | null
+          plan_saved_at?: string | null
+          rev?: number
+          sleep?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          closed_at?: string | null
+          confidence?: number | null
+          created_at?: string
+          day?: string
+          mood?: number | null
+          note?: string | null
+          plan?: string | null
+          plan_first_saved_at?: string | null
+          plan_saved_at?: string | null
+          rev?: number
+          sleep?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       imports: {
         Row: {
           account_id: string
@@ -406,6 +454,33 @@ export type Database = {
           slug?: string
           sort?: number
           template_key?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      progress_rules: {
+        Row: {
+          enabled: boolean
+          key: string
+          limit_time: string | null
+          rev: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          enabled?: boolean
+          key: string
+          limit_time?: string | null
+          rev?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          limit_time?: string | null
+          rev?: number
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -1197,6 +1272,7 @@ export type Database = {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
+      ensure_progress_rules: { Args: never; Returns: undefined }
       ensure_user_defaults: { Args: never; Returns: undefined }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
@@ -1205,6 +1281,11 @@ export type Database = {
         Args: { p: Json; p_need_id: boolean }
         Returns: boolean
       }
+      journal_day_problem: {
+        Args: { p_day: string; p_me: string }
+        Returns: string
+      }
+      journal_today: { Args: { p_me: string }; Returns: string }
       models_aliases_ok: { Args: { p_aliases: string[] }; Returns: boolean }
       models_check_fields: {
         Args: { p_allowed: string[]; p_fields: Json }
@@ -1275,8 +1356,21 @@ export type Database = {
       }
       save_blueprint: { Args: { p: Json; p_id: string }; Returns: string }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
+      save_daily_entry: {
+        Args: { p: Json; p_day: string; p_rev: number }
+        Returns: number
+      }
       save_instruments: {
         Args: { p_rev: number; p_rows: Json }
+        Returns: number
+      }
+      save_progress_rule: {
+        Args: {
+          p_enabled: boolean
+          p_key: string
+          p_limit_time: string
+          p_rev: number
+        }
         Returns: number
       }
       save_review: { Args: { p: Json; p_rev: number }; Returns: number }
@@ -1286,6 +1380,10 @@ export type Database = {
         Returns: number
       }
       seed_account_types: { Args: never; Returns: undefined }
+      set_day_closed: {
+        Args: { p_closed: boolean; p_day: string; p_rev: number }
+        Returns: number
+      }
       set_model_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number

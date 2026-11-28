@@ -390,6 +390,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Getting started at 1 of 5, and the Today card with what the account can still lose today (money only: no Risk per trade yet).",
   },
   {
+    path: "/lab/app-shell/day" as Route,
+    title: "Real Today, Prepare",
+    description: "4D-i: the plan (first saved 07:12, late), the bow and moon at 1 of 3, one trade to grade, beside the Today card.",
+  },
+  {
+    path: "/lab/app-shell/day/close" as Route,
+    title: "Real Today, Close",
+    description: "4D-i: today's result, mood, sleep and confidence, the day note and Close day (secondary while a trade waits to be graded).",
+  },
+  {
     path: "/lab/app-shell/today" as Route,
     title: "Signed-in app, set up",
     description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows buffers in money and R, risk per trade, the next session and your rules.",

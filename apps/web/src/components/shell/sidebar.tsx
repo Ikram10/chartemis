@@ -35,7 +35,14 @@ const MAIN: readonly NavItem[] = [
  * Real screens built so far. The app's sidebar lists only these (3R-iv, ux-review U1: unbuilt items
  * are hidden until they work); the lab still shows every screen.
  */
-const APP_HREFS: Partial<Record<NavId, Route>> = { dashboard: "/", trades: "/trades" as Route, grade: "/grade" as Route, strategies: "/models", accounts: "/settings/accounts" };
+const APP_HREFS: Partial<Record<NavId, Route>> = {
+  dashboard: "/",
+  trades: "/trades" as Route,
+  grade: "/grade" as Route,
+  strategies: "/models",
+  accounts: "/settings/accounts",
+  progress: "/progress" as Route,
+};
 
 const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
 

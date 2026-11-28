@@ -1211,10 +1211,40 @@
 - The CLI is linked back to staging.
 - **Phase 4C is complete.**
 
+## Done on 27 Nov (4D-i, branch `phase-4d-today`; 0022 on staging, prod untouched)
+- **Plan approved by Ikram (27 Nov):** two stacked PRs (4D-i your day, 4D-ii the calendar); one journal per day across accounts; Progress results worked out on read.
+- **Migration 0022:** `daily_entries` (plan, first-saved time, mood, sleep, confidence, note, closed) and `progress_rules` (the five rules, Journal by's time), with `save_daily_entry`, `set_day_closed`, `ensure_progress_rules`, `save_progress_rule`. The plan's first-saved time is set once and **only on the day itself** (a plan written later for a past day is kept but never counts, Q72); only today can be reopened; a trigger guards the time. `supabase/tests/journal_rls.sql` passes on PGlite with every migration.
+- **Core:** `progress/day.ts` (`dayChecks`): a day's results through the existing evaluators. An unfinished day is never perfect (Q61/Q62); an imported trade waiting for its model keeps Playbook match open (4C note); a trade whose risk can't be checked (no pip value, or no known balance) keeps Max loss per trade open, never 0%; a swap credit shrinks the allowance (Q122). The memo template moved to core `templates/memo.ts`.
+- **Web:**
+  - `/today` (Prepare: the plan, from the Pre-Market Bias Memo, with its first-saved time and "late" chip, beside the Today card) and `/today/close` (Grade N trades first while trades wait, your trades, mood, sleep and confidence 1–10, the day note, Close day / Reopen today);
+  - `/progress` and `/progress/edit` on your last 13 weeks (the lab's Progress screen now takes its data as a prop; the rules editor saves each change);
+  - the Dashboard's Today banner once trades exist (a light read of today only);
+  - Progress in the sidebar; Today is reached from the Dashboard (§2.1: it sits under the page header).
+  - `lib/journal/progress-days.ts` (pure, tested): trades belong to the day they opened; Max loss per trade on the balance just before the trade; Max loss per day on each account's worst realised dip (the trade's whole net at its close, an approximation, Q146); the fixture month through it gives 11 perfect days and a streak of 11 with today open.
+- **Reviews:** db-security (two majors fixed: a backfilled plan counted as on time; reopening changed decided days), server-code (the banner's cost, seeding only when missing, one to-grade definition, no lock-out on a long history), rules (D1–D11 fixed; the daily stop's sign was negated twice, found by the fixture-month test) and ui (Close's primary action and trades list, focus kept while saving, solid focus outlines, Inter for the plan, ultrawide caps, the Progress editor) findings fixed.
+- **Not done (minor):** the date and tabs on their own row under the title; the Marble moon's crescent merges with the card (a shared glyph, earlier); the banner has no loading placeholder.
+- **Questions for Ikram:** Q142–Q148 *(answered 27 Nov, below)*.
+- **PR #53** opened (27 Nov).
+- **0022 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0022 was pending;
+  - `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 day entries), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order; the one change is that function arguments are typed non-null, so `save_progress_rule`'s null time is cast (0022 accepts it);
+  - the security advisor lists 27 user functions (the 23 before, plus `save_daily_entry`, `set_day_closed`, `ensure_progress_rules` and `save_progress_rule`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `journal_day_problem`, `journal_today` and the guard are not callable from outside.
+
+## Decided on 27 Nov (Q142–Q148, 4D-i)
+- **Q142:** days before your **journal start** (the first day you saved a journal entry; today until you have one) score Journal by as **"not recorded"**, left out of the score, so a new account doesn't start with weeks of missed plans. From then on, a trade day with no plan misses (Q72). Built: core `dayChecks` takes `journalRecorded`.
+- **Q143:** changing a rule or your risk settings re-scores the last 13 weeks; each trade's grade stays locked in its snapshot (non-negotiable 3).
+- **Q144:** a weekend rule break doesn't end the perfect-day streak.
+- **Q145:** **backtest accounts are left out of Today and Progress** (their many trades must not trip the daily caps or the daily stop), as archived accounts are. Built: one account set for both.
+- **Q146:** Max loss per day books each trade's net at its final close in Phase 4.
+- **Q147:** only today's plan can be saved (no plan for tomorrow the evening before).
+- **Q148:** only today can be reopened.
+
 ## Next actions, in order
-1. **4D** (0022): Today (Prepare → Grade → Close), the official calendar job (Vercel Cron, `economic_events`) and the Progress Tracker on real data. Plan first, from phase-4.md.
-2. Answer **Q124–Q127, Q131, Q132**.
-3. 4E (0023): Notebook and attachments.
+1. **Ikram's staging test** of Today and Progress on the PR #53 preview: save a plan and see its first-saved time stay put after an edit; add or import a trade; close the day; see Progress score it.
+2. **4D-ii** (0023): the economic calendar job and events on Today. Questions due: Q37–Q42, Q116.
+3. Answer **Q124–Q127, Q131, Q132**.
+4. 4E (0024): Notebook and attachments.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1265,6 +1295,13 @@
 | 139 | *(closed 27 Nov: pooled, Ikram)* Discipline is **pooled** (sections passed ÷ sections decided over graded trades). It equals the mean of the section pass rates when every section is decided (fixture month 91), but differs with sections that apply to winners or losers only, and weights models by their section count in a mixed week. Keep pooled, or the mean of per-section rates (and per model, or across all sections)? | 4C-ii staging test |
 | 140 | *(closed 27 Nov: kept apart; a toggle later, Ikram)* Discretionary trades graded against a model are left out of its figures and of Discipline (Q101 "shown apart"). Keep, and add a toggle later? | 4C-ii staging test |
 | 141 | *(closed 27 Nov: withhold A+ when unchecked, Ikram)* A+ is given when the risk couldn't be checked (no Risk per trade, or the balance unknown). design-direction §6 says A+ needs the risk checked and within the cap. Withhold A+ when unchecked? | 4C-ii staging test |
+| 142 | *(closed 27 Nov: not recorded before your journal start, Ikram)* Past trading days with no journal entry score Journal by as **missed** (a trade with no plan). Should days before your first journal entry (or before 0022 went live) read "not recorded" instead? | 4D-i staging test |
+| 143 | *(closed 27 Nov: re-scores; grades stay locked, Ikram)* Results are worked out on read, so changing the Journal by time, turning a rule off, or changing your risk cap or daily stop re-scores the last 13 weeks. Accept, or keep each day's rule settings? | 4D-i staging test |
+| 144 | *(closed 27 Nov: doesn't end it, Ikram)* A weekend rule break doesn't end the perfect-day streak (Mon–Fri), but lowers the period score. Intended? | 4D-i staging test |
+| 145 | *(closed 27 Nov: backtest accounts left out, Ikram)* Backtest accounts' trades are live, so they count in Today and Progress (relates to Q125). Leave backtest accounts out now? Archived accounts are left out (applied). | 4D-i staging test |
+| 146 | *(closed 27 Nov: final close for Phase 4, Ikram)* Max loss per day books each trade's whole net at its final close (a partial close counts then); feature-parity's daily dip uses each fill. Accept for Phase 4, or build the fill-level path now? | 4D-i staging test |
+| 147 | *(closed 27 Nov: refused, Ikram)* A plan can't be saved for tomorrow the evening before (a future day is refused). Intended, or allow tomorrow's plan to count as on time? | 4D-i staging test |
+| 148 | *(closed 27 Nov: only today, Ikram)* Reopening a closed day is allowed for today only; a past day keeps its results. Confirm. | 4D-i staging test |
 | 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

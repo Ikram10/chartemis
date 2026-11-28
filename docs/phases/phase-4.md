@@ -134,6 +134,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - **Q138:** the panel's pasted screenshot is hidden in the live app until attachments (4E).
 
 ### 4D — Today, calendar, Progress (`phase-4d-today`; migration **0022**)
+**4D plan (approved by Ikram, 27 Nov): two stacked PRs.** 4D-i (Today, the day journal, Progress: 0022) then 4D-ii (the economic calendar: 0023); 4E becomes 0024. One journal per day across accounts; Progress results worked out on read, never stored (no `progress_checks` table in V1). 4D-i built 27 Nov (handoff "Done on 27 Nov (4D-i)").
 - **Tables:**
   - `economic_events` (**shared**: source, release key, title, country, `at` timestamptz, fetched_at; unique per source + key + at);
   - `daily_entries` (date, account, plan, recap, mood, sleep, confidence, stage times, **plan_first_saved_at, never overwritten** (Q72), closed_at);

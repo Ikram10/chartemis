@@ -14,6 +14,7 @@ export * from "./import/payload";
 export * from "./stats";
 export * from "./time/news";
 export * from "./progress/progress";
+export * from "./progress/day";
 export * from "./accounts/limits";
 export * from "./accounts/drawdown";
 export * from "./accounts/buffers";

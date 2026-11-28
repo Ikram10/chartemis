@@ -35,7 +35,7 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("the staging checks pass on PGlite with every migration, 0018 included", () => {
-  for (const file of ["trades_rls.sql", "reviews_rls.sql", "models_rls.sql", "settings_rls.sql", "accounts_rls.sql"]) {
+  for (const file of ["trades_rls.sql", "reviews_rls.sql", "journal_rls.sql", "models_rls.sql", "settings_rls.sql", "accounts_rls.sql"]) {
     it(`${file} ends in ALL_CHECKS_PASSED`, async () => {
       const check = readFileSync(path.join(ROOT, "tests", file), "utf8");
       await expect(db.exec(check)).rejects.toThrow(/^ALL_CHECKS_PASSED$/);

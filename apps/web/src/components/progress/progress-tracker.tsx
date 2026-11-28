@@ -2,6 +2,7 @@
 
 import type { RuleOutcome } from "@chartemis/core";
 import { CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Pencil } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ScoreBar } from "@/components/charts/score-radar";
@@ -12,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { MASK, useViewMode } from "@/lib/view-mode";
-import { PROGRESS_DAYS, PROGRESS_RULES, progressScoreHeatMap, progressSummary, ruleSummaries, STAGES, today, type ProgressCheckRow, type RuleSummary } from "@/lab/progress-data";
+import { STAGES, type ProgressCheckRow, type ProgressDay, type ProgressView, type RuleSummary } from "@/lib/progress/view";
 
 /** Each outcome has an icon and a word; colour is never the only cue. A missed habit is a warning (ochre); crimson stays for rule breaks, laurel and terracotta for trade results. */
 const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
@@ -38,8 +39,8 @@ function Outcome({ outcome, late = false, due = null }: { outcome: RuleOutcome; 
 }
 
 /** Journal by 07:00: how many decided days were on time and how many late (Q72: the tooltip shows both). */
-const journalCounts = () => {
-  const checks = PROGRESS_DAYS.map((d) => d.checks.find((c) => c.rule === "journal-by")!).filter((c) => c.outcome === "met");
+const journalCounts = (days: readonly ProgressDay[]) => {
+  const checks = days.flatMap((d) => d.checks.filter((c) => c.rule === "journal-by" && c.outcome === "met"));
   return { onTime: checks.filter((c) => !c.late).length, late: checks.filter((c) => c.late).length };
 };
 
@@ -92,10 +93,9 @@ const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /** Progress Tracker (design-direction §2.10, `df9ef6e9`): streak, period score, today, heat map, current rules. */
-export function ProgressTracker() {
-  const summary = progressSummary();
-  const t = today();
-  const rules = ruleSummaries();
+export function ProgressTracker({ view }: { view: ProgressView }) {
+  const { summary, today: t, summaries: rules } = view;
+  const counts = journalCounts(view.days);
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.6fr)]">
@@ -118,7 +118,7 @@ export function ProgressTracker() {
             </dl>
             <p className="type-label text-muted-foreground">A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped.</p>
           </Card>
-          <Card id="progress-period" title="Period score · Nov 2026">
+          <Card id="progress-period" title={`Period score · ${view.periodLabel}`}>
             <p className="text-2xl font-semibold tabular-nums">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
             <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>
@@ -135,14 +135,15 @@ export function ProgressTracker() {
         <Card id="progress-checklist" title={`Today · ${t.label}`}>
           <div className="flex flex-col gap-4">
             {STAGES.map((stage) => {
-              const inStage = PROGRESS_RULES.filter((r) => r.stage === stage.id);
+              const inStage = view.rules.filter((r) => r.stage === stage.id && r.enabled);
               return (
                 <div key={stage.id} className="flex flex-col gap-1">
                   <h3 className="type-card-title">{stage.label}</h3>
                   {inStage.length ? (
                     <ul className="flex flex-col">
                       {inStage.map((rule) => {
-                        const check = t.checks.find((c) => c.rule === rule.id)!;
+                        const check = t.checks.find((c) => c.rule === rule.id);
+                        if (!check) return null;
                         return (
                           <li key={rule.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                             <span className="flex flex-col">
@@ -165,7 +166,7 @@ export function ProgressTracker() {
 
         <Card id="progress-heatmap" title="Progress tracker" className="self-start" aside={<span className="type-label text-muted-foreground">Day score: rules met ÷ rules decided</span>}>
           <div className="overflow-x-auto">
-            <HeatMap cells={progressScoreHeatMap()} weekdaysOnly size="lg" />
+            <HeatMap cells={view.heatMap} weekdaysOnly size="lg" />
           </div>
           <p className="type-label flex items-center gap-1.5 text-muted-foreground">
             <EmptyCell className="size-3" />
@@ -179,7 +180,7 @@ export function ProgressTracker() {
           <h2 id="progress-rules" className="type-card-title">
             Current rules
           </h2>
-          <Link href="/lab/progress/edit" className={buttonVariants({ variant: "outline" })}>
+          <Link href={view.editHref as Route} className={buttonVariants({ variant: "outline" })}>
             <Pencil aria-hidden strokeWidth={1.5} />
             Edit rules
           </Link>
@@ -211,12 +212,12 @@ export function ProgressTracker() {
                       </TooltipTrigger>
                       <TooltipContent>
                         Source: {r.rule.src}
-                        {r.rule.id === "journal-by" ? ` · On time ${journalCounts().onTime} · late ${journalCounts().late}` : ""}
+                        {r.rule.id === "journal-by" ? ` · On time ${counts.onTime} · late ${counts.late}` : ""}
                       </TooltipContent>
                     </Tooltip>
                   </TableCell>
                   <TableCell>
-                    <Outcome outcome={r.today.outcome} late={r.today.late} due={r.today.due} />
+                    {r.today ? <Outcome outcome={r.today.outcome} late={r.today.late} due={r.today.due} /> : <span className="type-label text-muted-foreground">Off</span>}
                   </TableCell>
                   <TableCell>
                     <Average average={r.average} />
@@ -231,7 +232,7 @@ export function ProgressTracker() {
           </TableBody>
         </Table>
         <p className="type-label text-muted-foreground">
-          Follow rate = days met ÷ days decided. Journal by 07:00 has no recorded plan times before today, so only today counts. Under 10 decided days, figures are greyed.
+          Follow rate = days met ÷ days decided. {view.footnote ? `${view.footnote} ` : ""}Under 10 decided days, figures are greyed.
         </p>
       </section>
     </div>

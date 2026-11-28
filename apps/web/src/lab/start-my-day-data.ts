@@ -4,6 +4,7 @@ import { FIXTURE_SECTIONS } from "./fixture-review";
 import { FIXTURE_RITUAL, FIXTURE_TRADES } from "./fixtures";
 import { tradingDays } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
+import { MEMO_TEMPLATE } from "@chartemis/core";
 
 /**
  * Start My Day lab data (design-direction §2.6) for "today", Thu 19 Nov 2026 at 10:48 UK.
@@ -155,31 +156,8 @@ export interface NoteTemplate {
 }
 
 /** audit_rubric.md §3, verbatim (a test checks it against the doc). */
-export const MEMO_TEMPLATE_BODY = `PRE-MARKET BIAS MEMO — [Day, Date]
-
-📅 News: [events + UK times] → [Session status: clear | no entries before X | session blocked]
-
-💵 DXY
-- HTF draw: [Daily — PDH/PDL, PWH/PWL, Daily FVG/OB]
-- M15: [phase + bias]
-- Liquidity map: [Asia H/L, London H/L, PDH/PDL, PWH/PWL, M15 equal highs/lows — which are already swept]
-- Needed for confirmation: [EUR/USD long = DXY sweeps X high | EUR/USD short = DXY sweeps X low | USD/CAD mirrors DXY] — M15 close back inside before entry
-
-🇪🇺 EUR/USD
-- HTF draw: [PDH/PDL, PWH/PWL, Daily FVG/OB]
-- M15: [phase] → bias [long / short]
-- Asia range: [H] / [L] → swept: [none / high / low / both]
-- Key POIs (M15): [strong / broad, with levels]
-- FRVP: [LVN / VAH / VAL levels]
-- Eligible models: [SLQ / SMC / SMC 2.0 + why, per playbook §4]
-
-🇨🇦 USD/CAD
-- (same structure)
-
-🎯 Plan
-- London: [model + scenario + trigger to wait for]
-- New York: [model + scenario, London H/L to watch]
-- Invalidation: [what kills the bias]`;
+/** The memo template now lives in core `templates/memo.ts` (4D-i: the app offers it too). */
+export const MEMO_TEMPLATE_BODY = MEMO_TEMPLATE.body;
 
 /** audit_rubric.md §2, verbatim (a test checks it against the doc). */
 export const RUBRIC_REVIEW_TEMPLATE_BODY = `TRADE REVIEW: [Pair] [Session] [Setup Tag] 🔥

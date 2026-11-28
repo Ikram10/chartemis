@@ -1,0 +1,131 @@
+/**
+ * The Progress Tracker as the screen draws it (design-direction §2.10), shared by the lab (the
+ * fixture month) and the app (your journal and trades, Phase 4D-i). The builders are generic over
+ * scored days; only each rule's "average" depends on the source, so the caller passes it.
+ */
+import { followRate, scoreDay, streaks, type DayScore, type RuleOutcome } from "@chartemis/core";
+import type { HeatMapCell } from "@/components/heat-map";
+
+export type ProgressStage = "prepare" | "trade" | "reflect";
+export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day";
+
+/** A rule as shown: one of the five master-plan rules, on or off, with its condition in words. */
+export interface ProgressRuleRow {
+  readonly id: RuleId;
+  readonly stage: ProgressStage;
+  readonly title: string;
+  readonly format: "time" | "percent" | "risk";
+  readonly condition: string;
+  readonly enabled: boolean;
+  /** Journal by's time, "HH:MM" in your zone. */
+  readonly limit?: string;
+  /** Where the limit comes from. */
+  readonly src: string;
+  /** The stored rule's rev (the app); absent in the lab. */
+  readonly rev?: number;
+}
+
+export const STAGES: readonly { id: ProgressStage; label: string }[] = [
+  { id: "prepare", label: "Prepare" },
+  { id: "trade", label: "Trade" },
+  { id: "reflect", label: "Reflect" },
+];
+
+/** One rule on one day. */
+export interface ProgressCheckRow {
+  readonly date: string;
+  readonly rule: RuleId;
+  readonly outcome: RuleOutcome;
+  /** The measured value behind the outcome, as shown ("07:12", "1 of 1"); null when nothing was measured or it is money. */
+  readonly value: string | null;
+  /** Max loss per day: the worst realised dip as % of the day's start (masked in privacy, Q49). */
+  readonly pctOfBalance?: number;
+  /** Journal by: a pass with the plan first saved after the limit but before the first entry (Q72). */
+  readonly late?: boolean;
+  /** Journal by while open: what it is due by. */
+  readonly due?: "before-limit" | "before-first-entry" | null;
+}
+
+export interface ProgressDay {
+  readonly date: string;
+  readonly label: string;
+  readonly checks: readonly ProgressCheckRow[];
+  readonly score: DayScore;
+  readonly isToday: boolean;
+  /** Mon–Fri: only these days count toward the streak. */
+  readonly weekday: boolean;
+}
+
+export interface RuleSummary {
+  readonly rule: ProgressRuleRow;
+  /** Today's check, or null when the rule isn't scored today (turned off). */
+  readonly today: ProgressCheckRow | null;
+  readonly met: number;
+  readonly decided: number;
+  readonly rate: number | null;
+  /** Current run of met days for this rule (days it wasn't decided are skipped). */
+  readonly streak: number;
+  readonly average: { readonly kind: "text"; readonly text: string } | { readonly kind: "pct-of-balance"; readonly pct: number; readonly suffix: string };
+}
+
+export interface ProgressSummary {
+  readonly streak: { readonly current: number; readonly best: number };
+  readonly perfectDays: number;
+  /** Finished days with at least one rule decided (today is left out until it ends, Q62). */
+  readonly scoredDays: number;
+  readonly periodScore: number | null;
+  readonly met: number;
+  readonly decided: number;
+}
+
+export interface ProgressView {
+  readonly rules: readonly ProgressRuleRow[];
+  readonly days: readonly ProgressDay[];
+  readonly today: ProgressDay;
+  readonly summaries: readonly RuleSummary[];
+  readonly summary: ProgressSummary;
+  readonly heatMap: readonly HeatMapCell[];
+  /** "Nov 2026", "last 90 days". */
+  readonly periodLabel: string;
+  readonly editHref: string;
+  /** A line under the rules table (the lab's note on unrecorded plan times). */
+  readonly footnote: string;
+}
+
+export function ruleSummaries(rules: readonly ProgressRuleRow[], days: readonly ProgressDay[], today: ProgressDay, averages: Readonly<Record<RuleId, RuleSummary["average"]>>): RuleSummary[] {
+  return rules.map((rule) => {
+    const outcomes = days.flatMap((d) => d.checks.filter((c) => c.rule === rule.id).map((c) => c.outcome));
+    const fr = followRate(outcomes);
+    // Like the perfect-day streak, a rule's streak runs Mon–Fri; a weekend day still counts in its follow rate.
+    const weekdays = days.filter((d) => d.weekday).flatMap((d) => d.checks.filter((c) => c.rule === rule.id).map((c) => c.outcome));
+    const runs = streaks(weekdays.map((o) => (o === "met" ? true : o === "missed" ? false : null)));
+    return { rule, today: today.checks.find((c) => c.rule === rule.id) ?? null, met: fr.met, decided: fr.decided, rate: fr.rate, streak: runs.current, average: averages[rule.id] };
+  });
+}
+
+export function progressSummary(days: readonly ProgressDay[]): ProgressSummary {
+  const period = scoreDay(days.flatMap((d) => d.checks.map((c) => c.outcome)));
+  return {
+    streak: streaks(days.filter((d) => d.weekday).map((d) => d.score.perfect)),
+    perfectDays: days.filter((d) => d.score.perfect === true).length,
+    scoredDays: days.filter((d) => d.score.perfect !== null).length,
+    periodScore: period.score,
+    met: period.met,
+    decided: period.decided,
+  };
+}
+
+/** The heat map from `from` to `to` ("YYYY-MM-DD"), valued by day score; a day before `start` or with nothing decided is empty. */
+export function progressHeatMap(days: readonly ProgressDay[], from: string, to: string, start: string, startLabel: string): HeatMapCell[] {
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const cells: HeatMapCell[] = [];
+  for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    const day = byDate.get(date);
+    if (date < start) cells.push({ date, value: null, label: `${label}: ${startLabel}` });
+    else if (!day || day.score.score === null) cells.push({ date, value: null, label: `${label}: no rules scored` });
+    else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} rules met${day.score.open ? `, ${day.score.open} open` : ""}` });
+  }
+  return cells;
+}
