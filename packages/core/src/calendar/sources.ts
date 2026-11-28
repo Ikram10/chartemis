@@ -63,8 +63,9 @@ export function htmlText(html: string): string {
 
 const event = (source: CalendarSourceId, sourceId: string, title: string, currency: string, at: Date, timeBasis: SourceEvent["timeBasis"] = "published"): SourceEvent => ({
   source,
-  sourceId,
-  title,
+  // economic_events caps both at 500 characters (0023).
+  sourceId: sourceId.slice(0, 500),
+  title: title.slice(0, 500),
   currency,
   at,
   timeBasis,
