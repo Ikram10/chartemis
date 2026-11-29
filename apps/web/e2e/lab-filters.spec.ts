@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 /** 5A: the live Filters and Date range, kept in the URL, on the fixture month. */
@@ -18,7 +19,7 @@ const netR = (page: Page) => page.getByText(/^[+−]\d+\.\d{2}R$/).first();
 for (const theme of THEMES)
   test(`axe: filtered Dashboard in ${theme}`, async ({ page }) => {
     await open(page, `${PATH}?symbol=EUR%2FUSD&side=short`, theme);
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
   });
 
