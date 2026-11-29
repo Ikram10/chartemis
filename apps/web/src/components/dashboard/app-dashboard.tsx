@@ -114,7 +114,7 @@ export function AppDashboard({
   gettingStarted?: ReactNode;
   /** The Today card, when there is something real to show. */
   today?: ReactNode;
-  /** The Today card once trades are in: under the KPI row, so the figures lead. */
+  /** The Today card once trades are in: below the charts, so the figures lead (Ikram, 29 Nov 2026). */
   todayBelow?: ReactNode;
   /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
@@ -138,9 +138,12 @@ export function AppDashboard({
         {gettingStarted}
         {today}
         {kpis ?? <EmptyKpis />}
+        {/* Once trades exist the charts follow the KPI row (Ikram, 29 Nov 2026: row 2 above the fold);
+            the Today card and the challenge cards come after them. Before any trade there are no
+            charts, so the challenge cards sit under the KPI row as before. */}
+        {widgets}
         {todayBelow}
         {cards}
-        {widgets}
         <section aria-label="Next step" className="card-surface empty:hidden">
           {nextStep}
         </section>

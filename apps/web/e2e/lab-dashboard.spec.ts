@@ -107,13 +107,13 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await page.getByRole("tab", { name: "Health" }).click();
   const card = page.getByRole("region", { name: "Scores" });
   await expect(card.getByText("Placeholder shape, not computed")).toHaveCount(0);
-  await expect(card.getByRole("tabpanel").locator("p.type-kpi")).toHaveText("93");
+  await expect(card.getByRole("tabpanel", { name: "Health" }).locator("p.type-kpi")).toHaveText("93");
   await expect(card).toContainText("12 trades with R");
   await expect(card).toContainText("3.54");
   await expect(card).toContainText("−1.14%");
   await expect(card).toContainText("8.92");
   await page.getByRole("tab", { name: "Discipline" }).click();
-  await expect(card.getByRole("tabpanel").locator("p.type-kpi")).toHaveText("91");
+  await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
 test("5B: the live twin draws rows 2–5 on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
