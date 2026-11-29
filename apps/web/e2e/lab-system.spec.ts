@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
@@ -20,7 +21,7 @@ test("the lab opens without signing in", async ({ page }) => {
 for (const theme of THEMES) {
   test(`axe: no accessibility violations in ${theme}`, async ({ page }) => {
     await openLab(page, theme);
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const summary = results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`);
     expect(summary).toEqual([]);
   });

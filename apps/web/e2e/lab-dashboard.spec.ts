@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
@@ -26,7 +27,7 @@ test("the Dashboard opens in the shell with the active nav item and R by default
 for (const theme of THEMES) {
   test(`axe: no accessibility violations on the Dashboard in ${theme}`, async ({ page }) => {
     await openDashboard(page, theme);
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const summary = results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`);
     expect(summary).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
@@ -16,7 +17,7 @@ for (const theme of THEMES) {
   for (const path of ROUTES) {
     test(`axe: no accessibility violations on ${path} in ${theme}`, async ({ page }) => {
       await open(page, path, theme);
-      const results = await new AxeBuilder({ page }).analyze();
+      const results = await new AxeBuilder({ page: await settled(page) }).analyze();
       expect(results.violations).toEqual([]);
     });
   }

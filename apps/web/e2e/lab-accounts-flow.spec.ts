@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 /** 3R-ii-b-2: Add account in three steps, the account status view, Promote and Save as blueprint. */
@@ -26,7 +27,7 @@ for (const theme of THEMES)
   for (const path of ROUTES)
     test(`axe: ${path} in ${theme}`, async ({ page }) => {
       await open(page, path, theme);
-      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
     });
 

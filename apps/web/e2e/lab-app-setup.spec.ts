@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 /** 3R-iv: Getting started and the Today card on the signed-in Dashboard (lab, fixtures). */
@@ -17,7 +18,7 @@ for (const theme of THEMES)
     test(`axe: ${route} in ${theme}`, async ({ page }) => {
       await open(page, route, theme);
       await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
-      const results = await new AxeBuilder({ page }).analyze();
+      const results = await new AxeBuilder({ page: await settled(page) }).analyze();
       expect(results.violations).toEqual([]);
     });
 
