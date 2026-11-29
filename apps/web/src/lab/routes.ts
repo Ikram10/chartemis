@@ -460,6 +460,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The fixture month through the live ledger and KPI maths: the KPI row, the challenge card and the Today card on real balances, buffers and trading days (4B-iii-a).",
   },
   {
+    path: "/lab/app-shell/with-trades?symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,
+    title: "Signed-in app, filtered",
+    description: "The live Filters and Date range kept in the URL (5A): EUR/USD shorts, 2–13 Nov, with their chips, the scope line and the KPI row greyed under 10 trades.",
+  },
+  {
+    path: "/lab/app-shell/with-trades?range=last-month" as Route,
+    title: "Signed-in app, no trades match",
+    description: "A date range with no trades (5A): the no-match state with Clear filters.",
+  },
+  {
     path: "/lab/app-shell/all-archived" as Route,
     title: "Signed-in app, every account archived",
     description: "The real Dashboard when no account is active.",

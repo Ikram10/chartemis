@@ -34,6 +34,8 @@ export interface StatTrade {
   readonly closedAt: Date;
   /** Planned R (target ÷ stop distance); null with no stop or no target. */
   readonly plannedR?: number | null;
+  /** The trade's own account's breakeven threshold; when absent, the function's threshold applies. */
+  readonly breakevenR?: number;
 }
 
 /** A figure in R, money and pips. R sums only the trades that have an R. */
@@ -88,26 +90,69 @@ export interface PeriodStats {
   readonly profitFactor: number | null;
 }
 
-export function periodStats(trades: readonly StatTrade[], breakevenR: number = DEFAULT_BREAKEVEN_R): PeriodStats {
-  const results = trades.map((t) => tradeResult(t.r, breakevenR));
-  const sumR = (want: TradeResult) => trades.reduce((s, t, i) => (results[i] === want ? s + t.r! : s), 0);
-  const count = (want: TradeResult) => results.filter((r) => r === want).length;
-  const wins = count("win");
+/** Each trade's result, on its own account's threshold when it carries one. */
+export const resultsOf = (trades: readonly Pick<StatTrade, "r" | "breakevenR">[], breakevenR: number = DEFAULT_BREAKEVEN_R): (TradeResult | null)[] =>
+  trades.map((t) => tradeResult(t.r, t.breakevenR ?? breakevenR));
+
+/** The result-based figures of a set of trades (W/BE/L, win rate, profit factor, average win and loss in R). */
+export interface ResultCounts {
+  /** Trades with an R: the base of every R and result figure. */
+  readonly withR: number;
+  readonly wins: number;
+  readonly breakevens: number;
+  readonly losses: number;
+  /** Net R of the trades with an R; null with none. */
+  readonly netR: number | null;
+  /** Net R of the wins (≥ 0) and |net R of the losses| (≥ 0). */
+  readonly wonR: number;
+  readonly lostR: number;
+  /** Wins over trades with a result, breakevens counted; null with none. */
+  readonly winRatePct: number | null;
+  /** Net R of the wins ÷ |net R of the losses|, breakevens left out; null with no loss. */
+  readonly profitFactor: number | null;
+  readonly avgWinR: number | null;
+  /** Negative. */
+  readonly avgLossR: number | null;
+}
+
+export function resultCounts(trades: readonly Pick<StatTrade, "r" | "breakevenR">[], breakevenR: number = DEFAULT_BREAKEVEN_R): ResultCounts {
+  const results = resultsOf(trades, breakevenR);
+  const rs = (want: TradeResult) => trades.flatMap((t, i) => (results[i] === want ? [t.r!] : []));
+  const wins = rs("win");
+  const losses = rs("loss");
   const withR = results.filter((r) => r !== null).length;
-  const lost = Math.abs(sumR("loss"));
+  const wonR = wins.reduce((a, b) => a + b, 0);
+  const lostR = Math.abs(losses.reduce((a, b) => a + b, 0));
+  return {
+    withR,
+    wins: wins.length,
+    breakevens: rs("breakeven").length,
+    losses: losses.length,
+    netR: withR ? trades.reduce((s, t) => s + (t.r ?? 0), 0) : null,
+    wonR,
+    lostR,
+    winRatePct: withR ? (wins.length / withR) * 100 : null,
+    profitFactor: lostR === 0 ? null : wonR / lostR,
+    avgWinR: mean(wins),
+    avgLossR: mean(losses),
+  };
+}
+
+export function periodStats(trades: readonly StatTrade[], breakevenR: number = DEFAULT_BREAKEVEN_R): PeriodStats {
+  const c = resultCounts(trades, breakevenR);
   return {
     trades: trades.length,
-    withR,
-    wins,
-    breakevens: count("breakeven"),
-    losses: count("loss"),
+    withR: c.withR,
+    wins: c.wins,
+    breakevens: c.breakevens,
+    losses: c.losses,
     net: sumAmount(trades.map(netAmount)),
     gross: sumAmount(trades.map(grossAmount)),
     commission: trades.reduce((s, t) => s + t.commission, 0),
     swap: trades.reduce((s, t) => s + t.swap, 0),
     volume: trades.reduce((s, t) => s + t.lots, 0),
-    winRatePct: withR ? (wins / withR) * 100 : null,
-    profitFactor: lost === 0 ? null : sumR("win") / lost,
+    winRatePct: c.winRatePct,
+    profitFactor: c.profitFactor,
   };
 }
 
@@ -150,7 +195,7 @@ const holdMin = (t: StatTrade) => (t.closedAt.getTime() - t.openedAt.getTime()) 
 /** Every Overview figure for a set of closed trades, in close order. */
 export function reportStats(trades: readonly StatTrade[], breakevenR: number = DEFAULT_BREAKEVEN_R): ReportStats {
   const base = periodStats(trades, breakevenR);
-  const results = trades.map((t) => tradeResult(t.r, breakevenR));
+  const results = resultsOf(trades, breakevenR);
   const where = (want: TradeResult) => trades.filter((_, i) => results[i] === want);
   const wins = where("win");
   const losses = where("loss");

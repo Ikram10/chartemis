@@ -137,7 +137,8 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const lots = useLots();
   const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
   const total: Amount = gross ? s.gross : s.net;
-  const avgTrade: Amount | null = gross ? { r: s.gross.r / s.trades, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
+  // Gross R averages over the trades with an R; money and pips over every trade (Phase 5A, the 4A note).
+  const avgTrade: Amount | null = gross ? (s.withR ? { r: s.gross.r / s.withR, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : null) : s.avgTrade;
   const costs = FIXTURE_TRADES.reduce((a, t) => a + t.commission, 0);
   const netLabel = useNetLabel();
   const net = gross ? "(net)" : undefined;

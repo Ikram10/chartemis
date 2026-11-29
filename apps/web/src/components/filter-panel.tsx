@@ -8,6 +8,8 @@ import { boundKey } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 export interface FilterGroup {
+  /** The group's key in the selection; its label when absent (the lab). Labels can collide (yours), ids can't. */
+  readonly id?: string;
   readonly label: string;
   /** Checkbox options. */
   readonly options?: readonly string[];
@@ -15,6 +17,8 @@ export interface FilterGroup {
   readonly range?: { readonly unit?: string };
   /** Shown when the group has nothing to pick yet, e.g. "Available in Phase 5". */
   readonly note?: string;
+  /** One option at most: picking one clears the others (yes/no pairs, pick-one tag categories). */
+  readonly single?: boolean;
 }
 
 export interface FilterCategory {
@@ -38,6 +42,8 @@ export interface FilterPanelProps {
   /** Drives the panel from a shared selection instead (the page header's filter store). */
   readonly selection?: FilterSelection;
   readonly onClose?: () => void;
+  /** "Apply filters" when the selection is a draft (the live URL filters); otherwise it just closes. */
+  readonly onApply?: () => void;
   readonly className?: string;
 }
 
@@ -65,27 +71,33 @@ const boundOf = (selected: readonly string[], group: string, bound: "min" | "max
  * Global filters: category list on the left, options on the right (design-direction §2.2).
  * The category list is a vertical tab list; arrow keys move between categories.
  */
-export function FilterPanel({ categories, defaultSelected = [], selection, onClose, className }: FilterPanelProps) {
+export function FilterPanel({ categories, defaultSelected = [], selection, onClose, onApply, className }: FilterPanelProps) {
   const [active, setActive] = useState(categories[0]?.id ?? "");
   const local = useLocalSelection(defaultSelected);
   const { selected, toggle, setBound, clear } = selection ?? local;
   const current = categories.find((c) => c.id === active) ?? categories[0];
   if (!current) return null;
 
+  const keyOf = (g: FilterGroup) => g.id ?? g.label;
   const countIn = (category: FilterCategory) =>
     category.groups.reduce(
       (n, g) =>
         n +
-        (g.options ?? []).filter((o) => selected.includes(`${g.label}:${o}`)).length +
-        (g.range ? [boundOf(selected, g.label, "min"), boundOf(selected, g.label, "max")].filter(Boolean).length : 0),
+        (g.options ?? []).filter((o) => selected.includes(`${keyOf(g)}:${o}`)).length +
+        (g.range ? [boundOf(selected, keyOf(g), "min"), boundOf(selected, keyOf(g), "max")].filter(Boolean).length : 0),
       0,
     );
+  const pick = (g: FilterGroup, option: string, on: boolean) => {
+    if (on && g.single) for (const other of g.options ?? []) if (other !== option) toggle(`${keyOf(g)}:${other}`, false);
+    toggle(`${keyOf(g)}:${option}`, on);
+  };
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const target = event.key === "Home" ? 0 : event.key === "End" ? categories.length - 1 : null;
     const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-    if (delta === 0) return;
+    if (delta === 0 && target === null) return;
     event.preventDefault();
-    const next = categories[(index + delta + categories.length) % categories.length]!;
+    const next = categories[target ?? (index + delta + categories.length) % categories.length]!;
     setActive(next.id);
     document.getElementById(`filter-tab-${next.id}`)?.focus();
   }
@@ -108,7 +120,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
               onClick={() => setActive(category.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
-                "type-body flex h-9 items-center justify-between rounded-md px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "type-body flex h-9 items-center justify-between rounded-md px-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
                 isActive ? "bg-raised text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -123,7 +135,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
         role="tabpanel"
         aria-labelledby={`filter-tab-${current.id}`}
         tabIndex={0}
-        className="grid max-h-[360px] grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid max-h-[360px] grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
       >
         {current.groups.map((group) => (
           <fieldset key={group.label} className="flex flex-col gap-2">
@@ -139,8 +151,8 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
                     inputMode="decimal"
                     aria-label={`${group.label} ${bound === "min" ? "from" : "to"}`}
                     placeholder={bound === "min" ? "From" : "To"}
-                    value={boundOf(selected, group.label, bound)}
-                    onChange={(event) => setBound(group.label, bound, event.target.value)}
+                    value={boundOf(selected, keyOf(group), bound)}
+                    onChange={(event) => setBound(keyOf(group), bound, event.target.value)}
                     className="h-8 w-24"
                   />
                 ))}
@@ -148,10 +160,10 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
               </div>
             ) : null}
             {(group.options ?? []).map((option) => {
-              const key = `${group.label}:${option}`;
+              const key = `${keyOf(group)}:${option}`;
               return (
                 <label key={key} className="type-body flex items-center gap-2">
-                  <Checkbox checked={selected.includes(key)} onCheckedChange={(checked) => toggle(key, checked)} />
+                  <Checkbox checked={selected.includes(key)} onCheckedChange={(checked) => pick(group, option, checked)} />
                   {option}
                 </label>
               );
@@ -167,7 +179,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={onClose}>Apply filters</Button>
+          <Button onClick={onApply ?? onClose}>Apply filters</Button>
         </div>
       </div>
     </div>

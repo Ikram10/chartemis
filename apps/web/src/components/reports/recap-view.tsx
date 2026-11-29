@@ -130,12 +130,12 @@ export function RecapView({ id }: { id: string }) {
               </SampleSized>
             </p>
             <p className="type-label text-muted-foreground">
-              Cost against the period&rsquo;s reviewed trades with no mistake: n = {r.fixFirst.trades} mistake {r.fixFirst.trades === 1 ? "trade" : "trades"}, baseline n = {r.fixFirst.cleanTrades} clean{" "}
+              Cost against the period&rsquo;s reviewed trades with no mistake and no rule break: n = {r.fixFirst.trades} mistake {r.fixFirst.trades === 1 ? "trade" : "trades"}, baseline n = {r.fixFirst.cleanTrades} clean{" "}
               {r.fixFirst.cleanTrades === 1 ? "trade" : "trades"} averaging {signedR(r.fixFirst.cleanAvgR)}.
             </p>
           </div>
         ) : r.fixFirst.kind === "no-baseline" ? (
-          <p className="type-label text-muted-foreground">No clean reviewed trades this period, so mistake cost can&rsquo;t be measured.</p>
+          <p className="type-label text-muted-foreground">No clean reviewed trades (no mistake, no rule break) this period, so mistake cost can&rsquo;t be measured.</p>
         ) : r.fixFirst.outperformed.length ? (
           <div className="flex flex-col gap-2">
             <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>

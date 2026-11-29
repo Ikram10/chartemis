@@ -1355,12 +1355,32 @@
   - **No price data in Phase 5:** the chart, MAE/MFE from prices, the running P&L from prices and price-path insights move to V2, with Q112;
   - **Q125 closed:** backtest accounts are left out of the Dashboard and Reports, as Q145 does for Today and Progress.
 
+## Done on 29 Nov (5A so far, branch `phase-5a-analytics-core`, stacked on #59; no migration)
+- **Spec approved by Ikram (29 Nov):** "Approve, start 5A".
+- **Core `analytics/`** (filter, days, tags, groups, calendar, recaps, health) with nullable R. Core `stats/` gains `resultCounts` and a per-trade breakeven. Details are in phase-5.md "Done in 5A".
+- **Lab:**
+  - the reports data is an adapter over core; all 534 lab tests pass unchanged;
+  - the Overview's gross average R is fixed;
+  - `/lab/app-shell/with-trades` takes the live URL filters.
+- **Live:**
+  - the Dashboard and Trades headers have Filters and a Date range (presets and custom), kept in the URL, with chips;
+  - the KPI row and the Trades views follow them;
+  - backtest accounts are left out of the figures (Q125).
+- **Search-param "hidden copy":** this is React's streaming swap, not a leftover bug (phase-5.md). An e2e test checks a single copy after a URL change.
+- **Reviews:** rules-auditor, server-code-reviewer and ui-reviewer; their findings fixed (phase-5.md 5A). The ux-reviewer subagent isn't available on this machine.
+- **PR #60** opened (29 Nov), stacked on #59.
+
+## Decided on 29 Nov (5A; Ikram approved the PR #60 preview)
+- **Discretionary trades count by default** on the Dashboard and the trade log, so equity and drawdown stay reconciled; leaving them out is a filter.
+- **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net. Built in core `consistencyPct`.
+- **Q154:** clean = graded, no Mistakes tag, no rule break and no hard rule missed (a discretionary trade that missed one is out, Ikram); mistake-free discretionary trades are in the baseline unless the Discretionary filter leaves them out. Built in core `tagReport`. No fixture figure changed.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Approve the Phase 5 spec (`docs/phases/phase-5.md`) on its PR; then 5A starts.
+5. Merge #59 (spec), then #60 (5A), on your go-ahead; then 5B.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1422,6 +1442,8 @@
 | 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
 | 151 | *(closed 28 Nov: "Tags:", Ikram)* The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
 | 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
+| 153 | *(closed 29 Nov: 0 when net ≤ 0, fewer than two profitable days, or best day ≥ net; profits in money, Ikram)* Consistency (Health score) is defined as "0 if the average profit is below 0, else σ ÷ total profit". Read literally, a losing period scores 100 on that axis. Keep it as written, or score the axis 0 when the average day is negative (rules-auditor recommends 0)? And should "profits" be each trading day's net money (applied; it can't add accounts in different currencies, Q93) or net R? | 5B |
+| 154 | *(closed 29 Nov: included, and clean also means no rule break; the Discretionary filter applies, Ikram)* Mistake cost's clean baseline is graded trades with no mistake. Should discretionary graded trades be left out of it, as they are from Discipline (Q140)? (Applied: included.) | 5C |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
