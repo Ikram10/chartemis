@@ -154,8 +154,11 @@ Open / Closed is not a filter, because stats use closed trades only.
     - core money sums assume one currency, and callers show none for a mixed selection (Q93), as `kpiFigures` does;
     - the lab's day key is the open day (fixture trades are intraday, so no figure changes);
     - the lab's week label hard-codes "Nov". Accepted for now: the Dashboard and Trades read trades up to three times (ledger, list, dataset); deriving the others from the dataset comes with 5B.
+- **Decided (Ikram, 29 Nov 2026), PR #60 preview approved:**
+  - discretionary trades count by default on the Dashboard and the trade log, so equity and drawdown stay reconciled; leaving them out is a filter with a chip;
+  - **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net (core `consistencyPct` returns `CONSISTENCY_WORST`); profits stay each day's net money;
+  - **Q154:** the mistake-cost clean baseline is graded trades with no Mistakes tag **and no rule break**; mistake-free discretionary trades count, and the Discretionary filter removes them first when it is set to leave them out.
 - **Applied, to confirm:**
-  - discretionary trades count by default on the Dashboard and the trade log; leaving them out is a filter with a chip;
   - on the Trades views, a row the dataset doesn't hold (a missed or sample trade, or one on a backtest account) shows only while no filter beyond the date range is on;
   - the view tabs don't carry the filters across.
 
@@ -288,6 +291,4 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5D | Q126; the Wins vs Losses definition (Checkpoint A) |
 | 5E | Insight thresholds (Checkpoint A) |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
-| 5B | Q153 (consistency: a losing period, and money or R per day) |
-| 5C | Q154 (discretionary graded trades in the clean baseline) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

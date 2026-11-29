@@ -112,16 +112,23 @@ export function healthScore(inputs: HealthInputs): HealthScore {
 }
 
 /**
- * Consistency (feature-parity "Metric definitions"): 0 if the average profit is below 0, else
- * σ(profits) ÷ total profit, as a percentage. `profits` are the trading days' net money. Null with
- * no day, or a total of exactly 0. The "0 when the average is below 0" case scores 100 on the
- * axis, as the definition reads (Q153).
+ * Consistency (feature-parity "Metric definitions"): σ(profits) ÷ total profit, as a percentage,
+ * clamped to 0–100 when scored. `profits` are the trading days' net money. Null with no day, or any day not a finite number (the
+ * axis is then left out, never scored).
+ *
+ * Q153 (Ikram, 29 Nov 2026): the axis scores 0, never 100, when the period can't be called
+ * consistent: it is net losing or flat (total ≤ 0), it has fewer than two profitable days, or its
+ * best day is at least the whole period's net (one day carries it). The value returned is then
+ * `CONSISTENCY_WORST` (100), which scores 0, so a negative denominator never reads as perfect.
  */
+export const CONSISTENCY_WORST = 100;
+
 export function consistencyPct(profits: readonly number[]): number | null {
-  if (!profits.length) return null;
+  if (!profits.length || !profits.every(Number.isFinite)) return null;
   const total = profits.reduce((a, b) => a + b, 0);
-  if (total / profits.length < 0) return 0;
-  if (total === 0) return null;
+  const profitable = profits.filter((p) => p > 0).length;
+  const best = Math.max(...profits);
+  if (total <= 0 || profitable < 2 || best >= total) return CONSISTENCY_WORST;
   const mean = total / profits.length;
   const sd = Math.sqrt(profits.reduce((s, p) => s + (p - mean) ** 2, 0) / profits.length);
   return (sd / total) * 100;

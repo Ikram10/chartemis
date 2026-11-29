@@ -4,7 +4,7 @@ import { yearCalendar, monthCalendar } from "./calendar";
 import { addDays, daysBetween, mondayOf, weekdayOf } from "./dates";
 import { dayStats, performanceSeries, tradeDays } from "./days";
 import { filterTrades, isEmptyFilter, matchesFilter } from "./filter";
-import { consistencyPct, healthAxisScore, healthScore } from "./health";
+import { CONSISTENCY_WORST, consistencyPct, healthAxisScore, healthScore } from "./health";
 import { dueRecaps, recapFigures } from "./recaps";
 import { tagReport } from "./tags";
 import type { AnalyticsTrade } from "./trade";
@@ -115,6 +115,20 @@ describe("tagReport", () => {
       ["market chased", 2, 1, -2],
       ["pre-target exit", 1, 1, 2],
     ]);
+  });
+
+  it("clean = no Mistakes tag and no rule break; mistake-free discretionary trades count (Q154)", () => {
+    const t = [
+      trade("2026-11-02", 2), // clean
+      trade("2026-11-03", 1, { discretionary: true }), // discretionary, mistake-free: clean
+      trade("2026-11-04", -1, { ruleBreak: true }), // rule break with no tag: not clean
+      trade("2026-11-05", -1, { tags: m("x") }),
+    ];
+    const r = tagReport(t, "mistakes", { mistakes: true });
+    expect([r.cleanAvgR, r.cleanTrades]).toEqual([1.5, 2]);
+    // the Discretionary filter runs first, so leaving them out shrinks the baseline
+    const r2 = tagReport(filterTrades(t, { discretionary: "exclude" }), "mistakes", { mistakes: true });
+    expect([r2.cleanAvgR, r2.cleanTrades]).toEqual([2, 1]);
   });
 
   it("no clean trade gives no baseline and no cost", () => {
@@ -230,11 +244,25 @@ describe("health score (29 Nov 2026, Q9/Q12)", () => {
     expect(healthScore({ profitFactor: null, avgWinLoss: null, maxDrawdownPct: null, winRatePct: null, recoveryFactor: null, consistencyPct: null }).score).toBeNull();
   });
 
-  it("consistency = σ ÷ total × 100; 0 when the average is negative (as defined, Q153)", () => {
+  it("consistency = σ ÷ total × 100; the axis scores 0 when the period can't be consistent (Q153)", () => {
     expect(consistencyPct([100, 100])).toBe(0);
     expect(consistencyPct([300, 100])).toBeCloseTo(25);
-    expect(consistencyPct([-300, 100])).toBe(0);
     expect(consistencyPct([])).toBeNull();
+    // net losing or flat
+    expect(consistencyPct([-300, 100])).toBe(CONSISTENCY_WORST);
+    expect(consistencyPct([100, -100])).toBe(CONSISTENCY_WORST);
+    // fewer than two profitable days
+    expect(consistencyPct([500])).toBe(CONSISTENCY_WORST);
+    expect(consistencyPct([500, -100, 0])).toBe(CONSISTENCY_WORST);
+    // best day ≥ the period's net (two profitable days, losses offset the second)
+    expect(consistencyPct([400, 100, -100])).toBe(CONSISTENCY_WORST);
+    // all flat, or one losing day
+    expect(consistencyPct([0, 0])).toBe(CONSISTENCY_WORST);
+    expect(consistencyPct([-100])).toBe(CONSISTENCY_WORST);
+    // a non-finite day: no value, so the axis is left out
+    expect(consistencyPct([NaN, 100, 100])).toBeNull();
+    expect(healthAxisScore("consistency", consistencyPct([NaN, 100, 100]))).toBeNull();
+    for (const p of [[-300, 100], [500], [400, 100, -100], [0, 0], [-100]]) expect(healthAxisScore("consistency", consistencyPct(p))).toBe(0);
   });
 });
 
