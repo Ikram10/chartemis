@@ -218,6 +218,9 @@ describe("recaps (feature-parity, 19 Nov 2026)", () => {
 
 describe("health score (29 Nov 2026, Q9/Q12)", () => {
   it("ratio bands interpolate, with no jump below 1.8", () => {
+    expect(healthAxisScore("recoveryFactor", Number.POSITIVE_INFINITY)).toBe(100);
+    expect(healthAxisScore("profitFactor", Number.POSITIVE_INFINITY)).toBeNull();
+    expect(healthAxisScore("recoveryFactor", Number.NaN)).toBeNull();
     expect(healthAxisScore("profitFactor", 2.6)).toBe(100);
     expect(healthAxisScore("profitFactor", 2.4)).toBe(90);
     expect(healthAxisScore("profitFactor", 1.8)).toBe(50);

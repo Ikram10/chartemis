@@ -110,7 +110,8 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await expect(card.locator("p.type-kpi")).toHaveText("93");
   await expect(card).toContainText("12 trades with R");
   await expect(card).toContainText("3.54");
-  await expect(card).toContainText("−1.11%");
+  await expect(card).toContainText("−1.14%");
+  await expect(card).toContainText("8.92");
   await page.getByRole("tab", { name: "Discipline" }).click();
   await expect(card.locator("p.type-kpi")).toHaveText("91");
 });

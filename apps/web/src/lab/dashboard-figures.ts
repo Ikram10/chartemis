@@ -8,7 +8,7 @@ import { dashboardFigures, type DashboardFigures } from "@/lib/dashboard/figures
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "./filter-data";
 import { STARTING_BALANCE } from "./fixtures";
 import { gradedTrades } from "./next-models-data";
-import { labTradeOf } from "./reports-data";
+import { labTradeOf, realisedTradeOf } from "./reports-data";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { TRADE_ROWS } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
@@ -28,6 +28,7 @@ function figuresFor(trades: typeof LAB_TRADES): DashboardFigures {
     startBalance: STARTING_BALANCE,
     // The fixture's own balance before the first trade shown (the ledger's role on the live page).
     openingBalance: trades.length ? trades[0]!.row.fixture.balanceAfter - trades[0]!.row.fixture.net : STARTING_BALANCE,
+    fills: new Map(trades.map((t) => [t.id, realisedTradeOf(t.row)])),
     breakevenR: 0.1,
     timeZone: LAB_SETTINGS.timeZone,
   });

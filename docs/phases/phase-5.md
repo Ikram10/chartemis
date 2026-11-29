@@ -18,8 +18,8 @@ The live Dashboard shows only the KPI row, the challenge cards, the Today card a
 - **Health score (closes Q9 and Q12).** It keeps the documented six metrics and weights (feature-parity "Health score"), with these fixes:
   - max drawdown % and the consistency value are clamped to 0–100 before scoring;
   - below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8, so there is no jump from 50 to 20; at 1.0 or below they score 0;
-  - the recovery-factor bands stay as documented: they meet at 69 / 70 at 3.0, but 3.49 (89) → 3.5 (100) still jumps; confirm at 5B;
-  - applied, to confirm at 5B: an axis with no data (e.g. no losses, so no avg win / avg loss) shows "—" and the score is left out, never 0;
+  - the recovery-factor bands stay as documented: they meet at 69 / 70 at 3.0, but 3.49 (89) → 3.5 (100) still jumps; *(settled 29 Nov: kept; a profit with no fall scores 100, feature-parity "Settled at 5B")*;
+  - *(settled 29 Nov)* an axis with no data (e.g. no losses, so no avg win / avg loss) shows "—" and the score is left out, never 0;
   - the whole score is greyed under 10 trades with R.
 - **What-If, the pivot grid and the custom stats builder** come last (5F), after the Dashboard, reports and insights are live.
 - **No price data in Phase 5.** The candlestick chart, MAE/MFE computed from prices, the running P&L from prices and price-path insights move to **V2**, with the commercial source chosen alongside Q112. Hand-entered MAE/MFE (4B-iii-b) may still feed insights where it is recorded.
@@ -171,9 +171,12 @@ Open / Closed is not a filter, because stats use closed trades only.
   5. the Trade time and Trade duration scatter plots.
 - Today's banner, the challenge cards and Getting started keep their places. The Dashboard slogan shows once the Dashboard has data (Q92).
 - Lab first: the Health score on the fixture month, with each axis's value and score, for Ikram's check. The fixture month gets its Health values (closes Q9 in `fixtures.md`).
-- **Needs Q30** (the % view's base) before % mode on the balance and drawdown widgets.
+- **Q30 closed (29 Nov):** both % bases kept, labelled (feature-parity "% view").
+
+**Done in 5B-i (29 Nov 2026, branch `phase-5b-dashboard`, lab only):** see the handoff "Done on 29 Nov (5B-i)". Decided: Q30 (both bases, labelled), the Health edge cases (feature-parity "Settled at 5B"), drawdown fill by fill. 5B-ii wires the live page: the dataset reads each trade's fills, its grade snapshot and the journal days; the ledger gives the opening balance (and payouts and resets inside a period); missed and sample trades stay out before `dashboardFigures` (with a test).
 
 ### 5C — Reports, part one (`phase-5c-reports-1`; no migration)
+- **Drawdown on Reports:** since 5B the Dashboard and Health take the realised drawdown fill by fill (−1.14% on the fixture month); the lab Reports (Overview, Performance) still take it at each trade's close (−1.11%, recovery factor 9.19). 5C moves Reports to `realisedPoints` too. Fill by fill, each entry's half commission opens a small dip, so the episode list and the average drawdown change as well: **show Ikram those figures at 5C's Checkpoint A** before replacing the approved ones.
 - The live Reports shell, with the tabs of design-direction §2.8 (Performance · Overview · Reports ▾ · Compare · Calendar · Recaps & Insights). Tabs not built yet stay hidden (3R-iv).
 - **Performance:** two charts with metric pickers, "+ Add metric", Day / Week / Month grouping, and Summary / Days / Trades.
 - **Overview:** the full stat list (feature-parity "Overview stat list"), with the Net / Gross switch outside R.
@@ -286,7 +289,7 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 ## Open questions by sub-phase
 | Sub-phase | Questions |
 |---|---|
-| 5B | Q30 (% base) |
+| 5B | *(Q30 closed 29 Nov)* |
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition (Checkpoint A) |
 | 5E | Insight thresholds (Checkpoint A) |

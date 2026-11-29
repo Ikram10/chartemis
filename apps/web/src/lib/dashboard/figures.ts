@@ -13,12 +13,15 @@ import {
   consistencyPct,
   healthScore,
   maxDrawdown,
+  realisedPath,
   recoveryFactor,
   reportStats,
   tradeDays,
   tradeResult,
   type AnalyticsTrade,
+  type DrawdownPoint,
   type HealthAxisKey,
+  type RealisedTrade,
   type TradeResult,
 } from "@chartemis/core";
 import { disciplineOf, sectionIn, type GradedItem } from "@/lib/grading/figures";
@@ -127,6 +130,12 @@ export interface DashboardInput {
    * here yet (5B-ii takes the ledger's path).
    */
   readonly openingBalance?: number | null;
+  /**
+   * Each trade's fills, for the realised drawdown fill by fill (feature-parity "Drawdown": half the
+   * commission at entry, each exit as it closes; Ikram 29 Nov 2026). A trade missing here counts
+   * whole at its close.
+   */
+  readonly fills?: ReadonlyMap<string, RealisedTrade>;
   /** The band the selected accounts share for a day's result, else ±0.1R. */
   readonly breakevenR: number;
   readonly timeZone: string;
@@ -178,10 +187,36 @@ export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
   return { score, graded: n, discretionary, axes };
 }
 
+/**
+ * The realised path as drawdown points: one per fill when the trade's fills are known, else one at
+ * its close. Money moves fill by fill; R is booked whole at the trade's last fill (null for a trade
+ * with no R), so a fall's R depth counts closed trades only.
+ */
+export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: ReadonlyMap<string, RealisedTrade>): DrawdownPoint[] {
+  const out: DrawdownPoint[] = [];
+  for (const t of trades) {
+    const f = fills?.get(t.id);
+    if (!f || !f.fills.length) {
+      out.push({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } });
+      continue;
+    }
+    const path = realisedPath([f]);
+    let prev = 0;
+    path.forEach((cum, i) => {
+      const last = i === path.length - 1;
+      // The path ends at gross − commission; the stored net also takes swap, so the last fill closes the gap.
+      const money = last ? t.net - prev : cum - prev;
+      prev = last ? t.net : cum;
+      out.push({ label: t.id, amount: { r: last ? t.r : null, money, pips: last ? t.pips : 0 } });
+    });
+  }
+  return out;
+}
+
 /** The Health score (feature-parity "Health score", Q9/Q12/Q153), with each axis's value and score. */
-export function healthView(trades: readonly AnalyticsTrade[], startBalance: number | null, breakevenR: number): HealthView {
+export function healthView(trades: readonly AnalyticsTrade[], startBalance: number | null, breakevenR: number, fills?: ReadonlyMap<string, RealisedTrade>): HealthView {
   const stats = reportStats(trades, breakevenR);
-  const dd = startBalance !== null && startBalance > 0 && trades.length ? maxDrawdown(trades.map((t) => ({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } })), startBalance) : null;
+  const dd = startBalance !== null && startBalance > 0 && trades.length ? maxDrawdown(realisedPoints(trades, fills), startBalance) : null;
   const days = tradeDays(trades, breakevenR);
   const h = healthScore({
     profitFactor: stats.profitFactor,
@@ -189,7 +224,8 @@ export function healthView(trades: readonly AnalyticsTrade[], startBalance: numb
     // No fall at all is a real 0%, scored 100; with no balance (mixed currencies) the axis is left out.
     maxDrawdownPct: dd ? dd.maxPct : null,
     winRatePct: stats.winRatePct,
-    recoveryFactor: dd ? recoveryFactor(stats.net.money, dd) : null,
+    // A profit with no fall at all is the best case and scores 100 (Ikram, 29 Nov 2026); a loss with no fall has no ratio.
+    recoveryFactor: dd ? (dd.max.money === 0 ? (stats.net.money > 0 ? Number.POSITIVE_INFINITY : null) : recoveryFactor(stats.net.money, dd)) : null,
     consistencyPct: startBalance !== null ? consistencyPct(days.map((d) => d.net.money)) : null,
   });
   const byKey = new Map(h.axes.map((a) => [a.key, a]));
@@ -203,7 +239,7 @@ export function healthView(trades: readonly AnalyticsTrade[], startBalance: numb
   };
 }
 
-export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, breakevenR, timeZone }: DashboardInput): DashboardFigures {
+export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, fills, breakevenR, timeZone }: DashboardInput): DashboardFigures {
   // Money figures need one currency: with none for %, there's none for the balance either (Q93).
   const opening = startBalance === null ? null : openingBalance;
   const withR = trades.filter((t) => t.r !== null).length;
@@ -227,7 +263,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     balance = { start: opening, points: [{ label: "Start", balance: opening }, ...series.map((p) => ({ label: p.label, balance: (running += p.money) }))] };
     if (trades.length) {
       const labels = new Map(series.map((p) => [p.id, p.label]));
-      const dd = maxDrawdown(trades.map((t) => ({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } })), opening);
+      const dd = maxDrawdown(realisedPoints(trades, fills), opening);
       if (dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
     }
   }
@@ -250,7 +286,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     maxDrawdown: drawdown,
     scatter,
     recent,
-    health: healthView(trades, opening, breakevenR),
+    health: healthView(trades, opening, breakevenR, fills),
     discipline: disciplineView(graded),
   };
 }

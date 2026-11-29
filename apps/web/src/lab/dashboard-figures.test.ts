@@ -20,12 +20,14 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
     expect(LAB_DASHBOARD.balance!.points.at(-1)!.balance).toBeCloseTo(STARTING_BALANCE + 10_554.45, 2);
   });
 
-  it("finds the realised drawdown −1.15R, 5 → 11 Nov", () => {
+  it("finds the realised drawdown fill by fill: −1.14% of peak; its R depth −1.15R over the trades closed in it", () => {
     const dd = LAB_DASHBOARD.maxDrawdown!;
     expect(dd.r).toBeCloseTo(-1.15, 2);
+    expect(dd.money).toBeCloseTo(-1_182.725, 3);
+    expect(dd.pct).toBeCloseTo(-1.139, 3);
     expect(dd.from).toBe("5 Nov");
-    expect(dd.trough).toBe("11 Nov");
-    expect(dd.pct).toBeCloseTo(-1.106, 3);
+    // The trough is 12 Nov's entry fill: half its commission is paid before the exit (feature-parity "Realised").
+    expect(dd.trough).toBe("12 Nov");
   });
 
   it("gives Discipline 91 with the five section rates", () => {
@@ -42,13 +44,14 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
     expect(axis("profitFactor").score).toBe(100);
     expect(axis("avgWinLoss").value).toBeCloseTo(2.83, 2);
     expect(axis("avgWinLoss").score).toBe(100);
-    expect(axis("recoveryFactor").value).toBeCloseTo(9.19, 2);
+    expect(axis("recoveryFactor").value).toBeCloseTo(8.92, 2);
     expect(axis("recoveryFactor").score).toBe(100);
-    expect(axis("maxDrawdown").value).toBeCloseTo(-1.11, 2);
-    expect(axis("maxDrawdown").score).toBeCloseTo(98.89, 2);
+    expect(axis("maxDrawdown").value).toBeCloseTo(-1.14, 2);
+    expect(axis("maxDrawdown").score).toBeCloseTo(98.86, 2);
     expect(axis("consistency").value).toBeCloseTo(19.02, 2);
     expect(axis("consistency").score).toBeCloseTo(80.98, 2);
     expect(LAB_DASHBOARD.health.score).toBeCloseTo(93.29, 2);
+    expect(Math.round(LAB_DASHBOARD.health.score!)).toBe(93);
     expect(LAB_DASHBOARD.health.withR).toBe(12);
   });
 
@@ -119,6 +122,14 @@ describe("Dashboard figures, boundary cases", () => {
     expect(v.score).toBeNull();
     expect(v.graded).toBe(0);
     expect(v.discretionary).toBe(3);
+  });
+
+  it("a profit with no fall scores Recovery factor 100 (Ikram, 29 Nov 2026)", () => {
+    const wins = base.filter((t) => (t.r ?? 0) > 0.1);
+    const h = healthView(wins, 100_000, 0.1);
+    const rf = h.axes.find((a) => a.key === "recoveryFactor")!;
+    expect(rf.value).toBe(Number.POSITIVE_INFINITY);
+    expect(rf.score).toBe(100);
   });
 
   it("no radar when graded sections differ", () => {

@@ -1380,12 +1380,23 @@
 - CI: #60 passed (14m55s, against the spec branch); `main`'s tree equals the tested #60 head (`8482520`). #59 (docs only) failed twice on **flaky marble-theme axe contrast checks** (different tests each run; dark-theme text on the light ground, so the theme switch races the check), and the e2e job is close to the 15-minute limit. To fix before 5B.
 - **Phase 5A is complete.**
 
+## Done on 29 Nov (5B-i, branch `phase-5b-dashboard`; lab only, no migration)
+- **Plan approved by Ikram (29 Nov):** two stacked PRs, 5B-i (lab, Checkpoint A) then 5B-ii (live).
+- **Decided (Ikram, 29 Nov):**
+  - **Q30:** keep both bases, labelled (feature-parity "Health score" → "% view");
+  - Health: recovery bands as written; an axis with no data is "—" and left out; a profit with no fall scores recovery factor 100;
+  - realised drawdown is **fill by fill** on the Dashboard and in Health (the fixture month: −1.14% of peak, $1,182.73; −1.15R depth).
+- **`lib/dashboard/figures.ts`:** series, days, balance from the opening balance, fill-level drawdown, scatter (trades with R only), recent trades, Health with each axis's value and score, pooled Discipline (rule-following trades only, discretionary counted apart), and `calendarMonth`. `month-param.ts`: `?month=YYYY-MM`, keeping the filters.
+- **`DashboardGrid`** (rows 2–5) is shared by `/lab/dashboard` and the live twin `/lab/app-shell/with-trades`, which now shows the full grid on the URL's filters. The Health tab is computed (93 on the fixture month; `fixtures.md` Health table, closes Q9). The calendar has month links; recent trades link to their pages; no Open positions tab in the app (Q123).
+- **Reviews:** rules-auditor (opening balance, % drawdown, no-R points and calendar days, radar axes with no data, Discipline counts) and ui-reviewer (the twin's Progress card, greying recolours text for AA, no empty row 5, link cues, our own wording) findings fixed.
+- **Not done (to 5B-ii):** the live page; the dataset's fills, grades' snapshots and journal days; payouts and resets inside a period (the ledger's path); a 2200px-wide four-column layout and a 2560 capture; a capture of the Health tab; "This month" isn't marked current when it is.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Fix the flaky marble axe checks and the CI time limit; then 5B (the full Dashboard).
+5. Look at 5B-i (Checkpoint A) on its PR preview: `/lab/dashboard` (the Health tab) and `/lab/app-shell/with-trades`; then 5B-ii (live). (The e2e shards and settled axe checks are merged, #62.)
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1398,7 +1409,7 @@
 | 12 | *(closed 29 Nov: drawdown and consistency clamped to 0–100; PF and avg W/L linear from 0 at 1.0 to 50 at 1.8, Ikram)* Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
-| 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
+| 30 | *(closed 29 Nov: keep both, labelled; period figures on the base balance, Net ROI on the balance before the trade, Ikram)* The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
 | 37 | *(closed 28 Nov: information only, no session blocked, Ikram)* A CPI, NFP or FOMC release **before London opens**: does it block London, or nothing? The lab shows it as "not covered by the news rules" (moonlight, no ban). | Phase 4 |
 | 38 | *(closed 28 Nov: the flag fires at the cancel time, Ikram)* Q35 confirm: cancel limits at the blocked session's start when that is earlier than release −15, and flag open positions "close before high impact". When does the flag fire: at the session start or at release −15? | Phase 4 |
 | 39 | *(closed 28 Nov: euro-area figures only, Ikram)* Q33: does "euro-area CPI and jobs" include member-state releases (German, French, Spanish, Italian CPI and jobs), or only the euro-area figures? Today member-state CPI shows as a warning. | Phase 4 |

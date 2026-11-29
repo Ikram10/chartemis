@@ -52,6 +52,7 @@ const fixed = (v: number, digits: number, suffix = "") => `${v < 0 ? MINUS : ""}
 
 function healthValue(a: HealthAxisView): string {
   if (a.value === null) return "—";
+  if (a.value === Number.POSITIVE_INFINITY) return "No fall";
   switch (a.key) {
     case "winRate":
       return fixed(a.value, 1, "%");
