@@ -1336,11 +1336,22 @@
   - db-security-auditor re-check on staging: no blocker or major. All 8 function bodies match the file (md5); the bucket (private, 10 MB, PNG/JPG), the three Storage policies (no other on `storage.objects`, no update policy), table grants, RLS, constraints, indexes and the Undo trigger are as designed. One minor, **fixed in 0025**: `register_attachment` now locks the Storage row it checks (`for share`), so a delete racing the save can't leave a recorded row with no file; the function was re-created on staging from the file (grants unchanged), and the attachments, notebook and allowlist checks pass again. The other minor is the project-wide `service_role` TRUNCATE item, which now covers `attachments` and `attachment_uploads` too (Q112 list).
 - **Before outside users (Q112 list):** remove a user's Storage files when the user is removed (`owner_id` is text, no cascade); a periodic sweep of files with no row and expired reservations; Storage checks the signed-in user only, not the allowlist; check image bytes, not just the declared type; tests of the actions with a mocked client.
 
+## Phase 4E live (29 Nov)
+- **Ikram tested 4E-ii** on the PR #57 preview. **PR #57 merged** into `main` (`df30e45`) on his go-ahead, with CI green; `main`'s files match the tested head (`fcb9be1`).
+- **0025 on prod (29 Nov, Ikram's go-ahead)**, pushed from `main`:
+  - pre-flight (read-only): `chartemis-prod`, 1 user, no trades or notes, no attachments bucket, table or `storage.objects` policy, Postgres 17.11; the migration owner bypasses RLS and can read and lock `storage.objects` (0025's install guard); only 0025 pending;
+  - on prod, `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 attachments, reservations or files), and all 33 allowlist checks pass;
+  - the bucket is private, 10 MB, PNG/JPG only; `storage.objects` has exactly 0025's three policies; `register_attachment` has the Storage row lock;
+  - the security advisor matches staging: 40 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - the CLI is linked back to staging.
+- **Phase 4 (4A–4E) is built and live.** The calendar fills once Ikram's setup below is done.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E-ii Attachments: 0025 is on staging; your test on the PR #57 preview, then merge and 0025 on prod (each on your go-ahead).
+4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
+5. Phase 5 (Analytics): write the spec in plan mode for Ikram's approval.
 
 ## Open questions (ask Ikram when they matter)
 
