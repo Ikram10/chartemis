@@ -145,7 +145,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop loss field equals the entry price, so Trade risk, Planned R and Realized R all show "--" | A stop must sit on the loss side of entry. Equal or wrong side is rejected. R is never blank: no stop, no R, and the trade carries a visible **No stop** flag |
 | Target field (1.12118) differs from the target in the review note (1.12090) | One source of truth for stop and target: the trade fields. The review note reads them, it does not re-type them |
 | MFE 1.1195 on a long that exited at 1.12086 (MFE below the exit) | Validate: for a long, MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit) (reverse for shorts; widened from "MFE ≥ exit, MAE ≤ entry" by Ikram, 26 Nov 2026, Q6; checked against **every fill**, Q129, 27 Nov 2026). On failure show a **data-quality flag**, not a number; a typed value that fails can't be saved (Q128) |
-| Running P&L begins near −$1,000 one minute after entry, though the stop was about $592 away, and swings about $1,850 on a $1,120 gross move | Compute running P&L from the fills (and from the price feed once there is one, Phase 5 or V2). First point ≈ minus costs, last point = net. Add a reconciliation test |
+| Running P&L begins near −$1,000 one minute after entry, though the stop was about $592 away, and swings about $1,850 on a $1,120 gross move | Compute running P&L from the fills (and from the price feed once there is one, V2). First point ≈ minus costs, last point = net. Add a reconciliation test |
 | "Adjusted cost $1,792,256" | Do not show |
 | "$" in front of forex prices | Show plain prices in mono |
 | Breakeven $0 to $0 | ±0.1R |
