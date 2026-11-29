@@ -8,6 +8,7 @@ describe("a trade's legs as realised fills (5B-ii)", () => {
   it("one exit: the whole gross at the exit, half the commission at entry", () => {
     const f = realisedTradeOf({ direction: "long", lots: 2, gross: 400, commission: 20 }, [leg("buy", "2026-11-05T08:00:00Z", 1.1, 2), leg("sell", "2026-11-05T09:00:00Z", 1.101, 2)])!;
     expect(f.fills).toEqual([{ lots: 2, gross: null }, { lots: 2, gross: 400 }]);
+    expect(f.at).toEqual(["2026-11-05T08:00:00Z", "2026-11-05T09:00:00Z"]);
     expect(realisedPath([f])).toEqual([-10, 380]);
   });
 
@@ -40,6 +41,16 @@ describe("a trade's legs as realised fills (5B-ii)", () => {
     expect(realisedTradeOf(t, [leg("buy", "2026-11-05T08:00:00Z", 1.1, 2), leg("sell", "2026-11-05T09:00:00Z", 1.2, 1)])).toBeNull();
     // An exit before the last entry.
     expect(realisedTradeOf(t, [leg("buy", "2026-11-05T08:00:00Z", 1.1, 1), leg("sell", "2026-11-05T08:30:00Z", 1.2, 2), leg("buy", "2026-11-05T09:00:00Z", 1.1, 1)])).toBeNull();
+  });
+
+  it("partials that offset each other count the trade whole (no amplified split)", () => {
+    expect(
+      realisedTradeOf({ direction: "long", lots: 2, gross: 0, commission: 10 }, [
+        leg("buy", "2026-11-05T08:00:00Z", 1.1, 2),
+        leg("sell", "2026-11-05T09:00:00Z", 1.101, 1),
+        leg("sell", "2026-11-05T09:10:00Z", 1.099, 1),
+      ]),
+    ).toBeNull();
   });
 
   it("a scratch with no price move splits by lots", () => {

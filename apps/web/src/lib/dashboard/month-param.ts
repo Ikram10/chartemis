@@ -22,7 +22,8 @@ function pairs(params: ParamsInput): [string, string][] {
 /** The month to show: a valid `?month=`, else the month of `rangeTo` when it is before today, else today's. */
 export function monthFromParams(params: ParamsInput, today: string, rangeTo?: string | null): MonthRef {
   const m = MONTH.exec(pairs(params).find(([k]) => k === "month")?.[1] ?? "");
-  if (m) return { year: Number(m[1]), month: Number(m[2]) };
+  // A year outside 1970–2100 is a typo or a probe, not a month with trades: fall back.
+  if (m && Number(m[1]) >= 1970 && Number(m[1]) <= 2100) return { year: Number(m[1]), month: Number(m[2]) };
   const anchor = rangeTo && rangeTo < today ? rangeTo : today;
   return { year: Number(anchor.slice(0, 4)), month: Number(anchor.slice(5, 7)) };
 }

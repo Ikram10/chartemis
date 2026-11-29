@@ -9,7 +9,10 @@
  * are taken as one opening fill (core charges half the commission there once).
  *
  * Returns null when the legs can't be read honestly (no entry, no exit, exits that don't close the
- * position): the caller then counts the trade whole at its close.
+ * position, or partial closes that offset each other, where a split by price move would amplify
+ * conversion noise; rules-auditor, 29 Nov): the caller then counts the trade whole at its close.
+ *
+ * Each fill keeps its time (`at`), so fills of overlapping trades are booked in time order.
  */
 import type { RealisedTrade } from "@chartemis/core";
 
@@ -30,7 +33,10 @@ export interface FillTrade {
 
 const EPS = 1e-6;
 
-export function realisedTradeOf(trade: FillTrade, legs: readonly LegRow[]): RealisedTrade | null {
+/** A trade's fills with each fill's time (ISO), the opening fill first. */
+export type TimedFills = RealisedTrade & { readonly at: readonly string[] };
+
+export function realisedTradeOf(trade: FillTrade, legs: readonly LegRow[]): TimedFills | null {
   const opening = trade.direction === "long" ? "buy" : "sell";
   const ordered = [...legs].sort((a, b) => a.at.localeCompare(b.at) || a.sort - b.sort);
   const entries = ordered.filter((l) => l.side === opening);
@@ -45,11 +51,16 @@ export function realisedTradeOf(trade: FillTrade, legs: readonly LegRow[]): Real
   const sign = trade.direction === "long" ? 1 : -1;
   const weights = exits.map((l) => sign * (l.price - entry) * l.lots);
   const total = weights.reduce((a, b) => a + b, 0);
+  const swing = weights.reduce((a, b) => a + Math.abs(b), 0);
+  // Partials that mostly cancel (one up, one down): a split by share would blow small conversion
+  // differences up into large fake swings, so the trade counts whole at its close.
+  if (swing > EPS && Math.abs(total) < 0.25 * swing) return null;
   // No net price move (a scratch): split by lots, so the gross (costs aside) still lands at the exits.
   const share = (i: number) => (Math.abs(total) > EPS ? weights[i]! / total : exits[i]!.lots / closed);
   return {
     commission: trade.commission,
     lots: trade.lots,
     fills: [{ lots: opened, gross: null }, ...exits.map((l, i) => ({ lots: l.lots, gross: trade.gross * share(i) }))],
+    at: [entries[0]!.at, ...exits.map((l) => l.at)],
   };
 }

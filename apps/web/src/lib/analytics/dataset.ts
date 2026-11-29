@@ -1,5 +1,5 @@
 import "server-only";
-import { wallTime, type AnalyticsTrade, type GradeSnapshot, type RealisedTrade } from "@chartemis/core";
+import { wallTime, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import type { AccountForm } from "@/lib/accounts/model";
@@ -8,7 +8,6 @@ import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import type { DisciplineItem } from "@/lib/dashboard/figures";
-import { realisedTradeOf, type LegRow } from "./fills";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 
 /**
@@ -39,10 +38,10 @@ export interface Dataset {
   /** What the Filters panel offers, from your own data. */
   readonly sources: FilterSources;
   readonly tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
-  /** Each trade's fills for the realised drawdown (5B-ii); a trade missing here counts whole at its close. */
-  readonly fills: ReadonlyMap<string, RealisedTrade>;
   /** Each graded trade's sections as graded, for Discipline (Q139, Q140): from its stored snapshot only. */
   readonly grades: ReadonlyMap<string, DisciplineItem>;
+  /** Grades whose snapshot couldn't be read: left out of Discipline, and counted so the page says so. */
+  readonly unreadableGrades: number;
 }
 
 type Page<T> = (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -66,19 +65,26 @@ async function pages<T>(page: Page<T>, max: number): Promise<{ rows: T[]; capped
 /** Ids per request: 100 uuids keep the query string near 4 KB (as `lib/grading/reviews`). */
 const CHUNK = 100;
 
-/** Every row for these trade ids, chunk by chunk in parallel; throws on a failed read. */
-async function byTradeIds<T>(ids: readonly string[], page: (ids: string[]) => Page<T>): Promise<T[]> {
+/** Chunks read at once: bounded, so 20,000 trades never fan out to hundreds of requests (server-code-reviewer, 29 Nov). */
+const PARALLEL = 8;
+
+/** Every row for these trade ids, chunk by chunk, `PARALLEL` at a time; throws on a failed read. */
+export async function byTradeIds<T>(ids: readonly string[], page: (ids: string[]) => Page<T>): Promise<T[]> {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
-  const parts = await Promise.all(
-    chunks.map(async (chunk) => {
-      // A chunk of 100 trades has at most a few thousand tag rows: a cap here would be a bug, so it throws.
-      const { rows, capped } = await pages(page(chunk), CHUNK * 100);
-      if (capped) throw new Error("Could not read your trades");
-      return rows;
-    }),
-  );
-  return parts.flat();
+  const out: T[] = [];
+  for (let i = 0; i < chunks.length; i += PARALLEL) {
+    const parts = await Promise.all(
+      chunks.slice(i, i + PARALLEL).map(async (chunk) => {
+        // A chunk of 100 trades has at most a few thousand rows: a cap here would be a bug, so it throws.
+        const { rows, capped } = await pages(page(chunk), CHUNK * 100);
+        if (capped) throw new Error("Could not read your trades");
+        return rows;
+      }),
+    );
+    for (const p of parts) out.push(...p);
+  }
+  return out;
 }
 
 /** A stored snapshot's groups (schema 1): did any hard rule read "missed"? Anything unreadable is no. */
@@ -126,7 +132,7 @@ async function read(pathname: string): Promise<Dataset> {
     windows: saved.settings?.executionWindows.map((w) => w.label) ?? [],
   };
   const ids = accounts.map((a) => a.id);
-  if (!ids.length) return { ...base, trades: [], capped: false, fills: new Map(), grades: new Map(), sources: { symbols: [], models, tagCategories, ...settingsSources } };
+  if (!ids.length) return { ...base, trades: [], capped: false, grades: new Map(), unreadableGrades: 0, sources: { symbols: [], models, tagCategories, ...settingsSources } };
 
   const supabase = await createClient();
   // Newest first, so a cap keeps the recent trades; put back in close order below.
@@ -148,14 +154,10 @@ async function read(pathname: string): Promise<Dataset> {
   const tradeIds = trades.rows.map((t) => t.id);
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups are read, for "hard rule missed" as graded (non-negotiable 3).
-  // Legs, for the realised drawdown fill by fill (5B-ii): only what the path needs.
-  const [reviews, tagRows, legRows] = await Promise.all([
+  const [reviews, tagRows] = await Promise.all([
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_legs").select("id, trade_id, side, at, price, lots, sort").in("trade_id", chunk).order("trade_id").order("id").range(f, t)),
   ]);
-  const legsOf = new Map<string, LegRow[]>();
-  for (const l of legRows) legsOf.set(l.trade_id, [...(legsOf.get(l.trade_id) ?? []), l]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
   const tagsOf = new Map<string, { category: string; value: string }[]>();
   for (const row of tagRows) {
@@ -202,14 +204,11 @@ async function read(pathname: string): Promise<Dataset> {
         aPlus: review?.a_plus ?? false,
       };
     });
-  const fills = new Map<string, RealisedTrade>();
-  for (const t of trades.rows) {
-    const f = realisedTradeOf({ direction: t.direction === "short" ? "short" : "long", lots: t.lots ?? 0, gross: t.gross ?? 0, commission: t.commission }, legsOf.get(t.id) ?? []);
-    if (f) fills.set(t.id, f);
-  }
   const grades = new Map<string, DisciplineItem>();
+  let unreadableGrades = 0;
   for (const r of reviews) {
     const groups = r.schema === 1 ? sectionsOf(r.groups) : null;
+    if (!groups) unreadableGrades++;
     // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
     if (groups) grades.set(r.trade_id, { snapshot: { discretionary: r.discretionary, model: { id: r.model_id ?? "" }, groups } });
   }
@@ -217,8 +216,8 @@ async function read(pathname: string): Promise<Dataset> {
     ...base,
     trades: out,
     capped: trades.capped,
-    fills,
     grades,
+    unreadableGrades,
     sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources },
   };
 }

@@ -22,7 +22,8 @@ import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedTrades } from "@/lib/analytics/scope";
-import { MAX_TRADES } from "@/lib/analytics/dataset";
+import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
+import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
@@ -149,7 +150,7 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 /** Q92: the Dashboard's slogan shows once the Dashboard has data. */
 async function Slogan() {
   try {
-    const dataset = (await scopedTrades("/", {})).dataset;
+    const dataset = await loadDataset("/");
     return dataset.trades.length ? "Trust the data. Execute the edge." : null;
   } catch (e) {
     unstable_rethrow(e);
@@ -184,13 +185,11 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
   }
   const { dataset, trades, filtered, range, today } = scoped;
   if (!dataset.trades.length || !trades.length) return null;
-  // The balance line starts from the ledger: without it, figures from the base balance could be wrong.
-  if (ledgers.failed) return <FiguresUnavailable label="Dashboard charts" what="Your charts and scores" />;
   const params = await searchParams;
   const shown = monthFromParams(params, today, range.to);
   const nav = monthNav("/", params, shown);
   // The Progress card and the calendar's note icons are optional: a failed read hides only them.
-  const [journal, journaled] = await Promise.all([
+  const [journal, journaled, fills] = await Promise.all([
     loadJournal("/").catch((e: unknown) => {
       unstable_rethrow(e);
       return null;
@@ -199,15 +198,25 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
       unstable_rethrow(e);
       return new Set<string>();
     }),
+    loadFills(trades),
   ]);
   const progress = journal && journal.settings && journal.progress ? journal.progress : null;
-  const figures = liveDashboardFigures(dataset, trades, ledgers.trades);
+  // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
+  const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
   const narrowed = filtered || range.preset !== "all";
+  const notes = [
+    ...(dataset.capped ? [`Charts cover your newest ${MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.`] : []),
+    ...(fills ? [] : ["Your fills couldn't be read just now, so the drawdown counts each trade at its close."]),
+    ...(drawdownNote ? [drawdownNote] : []),
+    ...(dataset.unreadableGrades ? [`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so Discipline leaves ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`] : []),
+  ];
   return (
     <Greyed when={narrowed && isSmallSample(trades.length)}>
       <DashboardGrid
         figures={figures}
-        startBalance={figures.balance ? dataset.accounts.reduce((s, a) => s + a.baseBalance, 0) : null}
+        startBalance={startBalance}
+        balanceNote={balanceNote}
+        notes={notes}
         zoneLabel={dataset.timeZone}
         tradeHrefBase="/trades/"
         calendar={{

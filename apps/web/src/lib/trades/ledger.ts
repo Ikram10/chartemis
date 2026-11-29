@@ -1,5 +1,5 @@
 import "server-only";
-import { accountLedger, type Ledger, type LedgerInput, type StatTrade } from "@chartemis/core";
+import { accountLedger, balanceAtStep, ledgerSteps, type Ledger, type LedgerInput, type StatTrade } from "@chartemis/core";
 import type { AccountForm } from "@/lib/accounts/model";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,6 +16,10 @@ export interface AccountTrades {
    * the opening balance of a period that starts with a trade closing then (5B-ii).
    */
   readonly balanceBefore: (at: Date) => number;
+  /** The realised balance just after an instant (every event at or before it counted). */
+  readonly balanceAt: (at: Date) => number;
+  /** The last reset at or before an instant (the start of its date), or null. */
+  readonly lastResetBy: (at: Date) => Date | null;
   /** Every closed live trade (a reset drops trades from limits, not from the journal), for statistics; R is null with no R (never 0R). */
   readonly trades: readonly (StatTrade & { readonly day: string })[];
 }
@@ -77,9 +81,17 @@ export async function loadAccountTrades(accounts: readonly AccountForm[], timeZo
       dayReset: account.rules.dailyLoss ? { time: account.rules.dailyLoss.resetTime, zone: account.rules.dailyLoss.resetZone } : null,
     };
     const ledger = accountLedger(input);
+    // Computed once and looked up by binary search: never a ledger per trade (20,000 trades).
+    const steps = ledgerSteps(input);
+    const resets = steps.filter((x) => x.kind === "reset").map((x) => x.at);
     out.set(account.id, {
       ledger,
-      balanceBefore: (at) => accountLedger({ ...input, now: new Date(at.getTime() - 1) }).balance,
+      balanceBefore: (at) => balanceAtStep(steps, input.start, at.getTime() - 1),
+      balanceAt: (at) => balanceAtStep(steps, input.start, at.getTime()),
+      lastResetBy: (at) => {
+        const r = resets.filter((x) => x <= at.getTime()).at(-1);
+        return r === undefined ? null : new Date(r);
+      },
       trades: rows
         .filter((t) => new Date(t.closed_at!).getTime() <= now.getTime())
         .map((t) => ({
