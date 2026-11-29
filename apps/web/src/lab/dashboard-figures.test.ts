@@ -57,7 +57,7 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
 
   it("puts the scatter, recent trades and calendar on the same trades", () => {
     expect(LAB_DASHBOARD.scatter).toHaveLength(12);
-    expect(LAB_DASHBOARD.recent).toHaveLength(6);
+    expect(LAB_DASHBOARD.recent).toHaveLength(12);
     expect(LAB_DASHBOARD.recent[0]!.label).toBe("19 Nov");
     const nov = calendarMonth(LAB_DASHBOARD.daily, 2026, 11, new Set(["2026-11-04"]));
     expect(nov.tradingDays).toBe(12);

@@ -157,7 +157,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const recentShownMode = shown === "pips" ? "Gross pips" : "Net";
 
   return (
-    // Four columns from 2200px (ultrawide, desktop first): Recent trades spans two rows and the calendar
+    // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
     // two columns by three rows, so every row fills (ui-reviewer, 29 Nov).
     <div className="flex flex-col gap-3">
       {notes.map((n) => (
@@ -165,7 +165,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           {n}
         </p>
       ))}
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 min-[2200px]:grid-cols-4">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
       {/* Row 2 */}
       <DashboardCard
         id="scores"
@@ -202,11 +202,12 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </div>
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
-            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
+            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
               <ScoreRadar
                 title="Health score by axis"
+                size={180}
                 axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? null : Math.round(a.score) }))}
-                size={220}
+                
               />
             </div>
             <dl className="type-label grid w-full grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
@@ -223,9 +224,9 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </dl>
             <div className="flex w-full items-end justify-between gap-6">
               <div className="flex flex-col gap-1">
-                <p className="type-label text-muted-foreground">Health score</p>
+                <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
                 <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
-                <p className="type-label text-muted-foreground">
+                <p className="type-label whitespace-nowrap text-muted-foreground">
                   {h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}
                   {healthGreyed ? " · under 10, so it's greyed" : ""}
                 </p>
@@ -249,7 +250,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
 
-      <DashboardCard id="recent" className="min-[2200px]:row-span-2" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
+      <DashboardCard id="recent" className="3xl:row-span-2" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
         <Tabs defaultValue="recent" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="recent">Recent trades</TabsTrigger>
@@ -265,10 +266,11 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {f.recent.map((t) => {
+                {f.recent.map((t, i) => {
                   const v = value(t);
                   return (
-                    <TableRow key={t.id}>
+                    // Six rows in a one-row card; twelve once Recent trades spans two rows (3xl).
+                    <TableRow key={t.id} className={i >= 6 ? "hidden 3xl:table-row" : undefined}>
                       <TableCell className="tabular-nums">{t.closed}</TableCell>
                       <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{t.symbol}</Link> : t.symbol}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
@@ -323,7 +325,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </p>
         }
       >
-        <MonthCalendar year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
+        <MonthCalendar className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
 
       <DashboardCard

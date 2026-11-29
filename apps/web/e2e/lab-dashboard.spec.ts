@@ -138,3 +138,15 @@ for (const theme of THEMES) {
     expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
   });
 }
+
+test("5B-ii: four columns from 2200px (3xl), three at 1440; Recent trades shows 12 rows only there", async ({ page }) => {
+  const tracks = () => page.getByTestId("dashboard-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  const recentRows = () => page.getByRole("region", { name: "Trades", exact: true }).locator("tbody tr:visible").count();
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await openDashboard(page);
+  expect(await tracks()).toBe(4);
+  expect(await recentRows()).toBe(12);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(tracks).toBe(3);
+  await expect.poll(recentRows).toBe(6);
+});

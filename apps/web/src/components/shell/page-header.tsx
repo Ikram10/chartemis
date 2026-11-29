@@ -51,7 +51,7 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
         <div className="flex flex-col gap-1">
           {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
           <h1 className="type-page-title">{title}</h1>
-          {slogan ? <p className="type-label text-muted-foreground empty:hidden">{slogan}</p> : null}
+          {typeof slogan === "string" ? <p className="type-label text-muted-foreground">{slogan}</p> : (slogan ?? null)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}

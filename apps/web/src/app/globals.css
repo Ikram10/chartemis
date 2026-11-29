@@ -64,6 +64,12 @@
   --ct-radius-full: 9999px;
 }
 
+/* Ultrawide (2200px), in rem like every other breakpoint: a pixel arbitrary breakpoint (min-[2200px])
+   is emitted before the rem ones, so xl:/2xl: overrode it and it never applied (ui-reviewer, 29 Nov). */
+@theme {
+  --breakpoint-3xl: 137.5rem;
+}
+
 @theme inline {
   /* Chartemis palette */
   --color-background: var(--ct-background);

@@ -1391,12 +1391,20 @@
 - **Reviews:** rules-auditor (opening balance, % drawdown, no-R points and calendar days, radar axes with no data, Discipline counts) and ui-reviewer (the twin's Progress card, greying recolours text for AA, no empty row 5, link cues, our own wording) findings fixed.
 - **Not done (to 5B-ii):** the live page; the dataset's fills, grades' snapshots and journal days; payouts and resets inside a period (the ledger's path); a 2200px-wide four-column layout and a 2560 capture; a capture of the Health tab; "This month" isn't marked current when it is.
 
+## Done on 29 Nov (5B-ii, branch `phase-5b-ii-dashboard-live`, stacked on #63; no migration)
+- **Checkpoint A (5B-i) approved by Ikram (29 Nov)** on the PR #63 preview.
+- **Real Dashboard:** rows 2–5 under the KPI row and challenge cards, on the URL's filters and date range: Scores (Discipline from stored grades, Health), the Progress card (the Progress view's heat map, today's score and the perfect-day streak, with links), cumulative, daily, recent trades (linked), balance (the ledger's), the calendar (month links, journal marks) and drawdown, trade time and duration. The slogan shows once trades exist (Q92). Four columns from 2200px.
+- **Data:** the dataset reads each graded trade's sections; the Dashboard reads the selected trades' legs (8 chunks at a time; a failed read counts each trade at its close and says so). Core `ledgerSteps` / `balanceAtStep` give the balance at any instant without a ledger per trade.
+- **Reviews:** server-code (legs out of the shared dataset, bounded reads, ledger cap, filters and the balance line) and rules (payouts and resets inside a period, overlapping trades, offsetting partials, the app's fills path tested on the fixture month, labels) findings fixed; ui-reviewer on the new captures (Health tab, 2560px).
+- **To confirm (Ikram):** with a filter other than dates, the balance line is hidden and drawdown % / Health read on the filtered trades from the account's opening balance (feature-parity "On the live Dashboard").
+- **Not checked:** the real page with data (staging): the lab twin and the tests stand in until the PR preview.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Look at 5B-i (Checkpoint A) on its PR preview: `/lab/dashboard` (the Health tab) and `/lab/app-shell/with-trades`; then 5B-ii (live). (The e2e shards and settled axe checks are merged, #62.)
+5. Test 5B-ii on its PR preview against staging (the real Dashboard with your trades); then merge #63 and the 5B-ii PR, and start 5C.
 
 ## Open questions (ask Ikram when they matter)
 

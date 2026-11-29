@@ -337,7 +337,8 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
 
   const recent = [...trades]
     .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : 1))
-    .slice(0, 6)
+    // 12, so the two-row card at 3xl fills; below 3xl the grid shows the first 6.
+    .slice(0, 12)
     .map((t): DashRecent => ({ ...point(t), symbol: t.symbol, closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}` }));
 
   return {

@@ -205,7 +205,7 @@ export function LiveToday({
       </div>
 
       {tab === "prepare" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px] min-[2200px]:grid-cols-[minmax(0,960px)_420px_420px]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px] 3xl:grid-cols-[minmax(0,960px)_420px_420px]">
           <section aria-labelledby="today-plan" className="card-surface flex flex-col gap-3 p-5">
             {closed ? (
               <p role="note" className="type-label text-muted-foreground">
@@ -255,7 +255,7 @@ export function LiveToday({
             {screenshots}
           </section>
           {/* On ultrawide the stack becomes its own columns (Today card, then the calendar). */}
-          <div className="flex min-w-0 flex-col gap-6 min-[2200px]:contents">{todayCard}</div>
+          <div className="flex min-w-0 flex-col gap-6 3xl:contents">{todayCard}</div>
         </div>
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,880px)]">

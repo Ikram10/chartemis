@@ -136,7 +136,7 @@ export function LabProgress({ todayHref = "/lab/start-my-day/plan" as Route }: {
     <>
       <HeatMap cells={progressHeatMap()} weekdaysOnly />
       <TodayScore />
-      <div className="mt-auto flex items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="type-label text-muted-foreground">Journaling streak</p>
           <p className="flex items-baseline gap-2">

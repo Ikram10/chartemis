@@ -185,7 +185,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
   return (
     <div className="flex flex-col gap-3">
       <p className="type-label text-muted-foreground">
-        Deepest <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? unit.full(deepest) : "none"}</span>
+        Deepest at a close <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? unit.full(deepest) : "none"}</span>
       </p>
       <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${unit.full(deepest)}`}>
         <ResponsiveContainer width="100%" height="100%">

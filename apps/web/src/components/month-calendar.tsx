@@ -77,7 +77,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Link>
           {isCurrentMonth ? (
-            <span aria-current="date" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none ml-2 text-muted-foreground")}>
+            <span aria-current="true" className="type-label ml-2 text-muted-foreground">
               This month
             </span>
           ) : (
@@ -100,7 +100,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           </Button>
         </div>
       )}
-      <table className="w-full table-fixed border-separate border-spacing-1">
+      <table className="w-full flex-1 table-fixed border-separate border-spacing-1">
         <caption className="sr-only">
           {title}: {unit.netName} per day and per week
         </caption>
@@ -177,7 +177,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                   ) : null}
                   {today !== undefined && week.every((d) => d === null || d > today) ? null : (
                     <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
-                      {plural(count, "trade")}
+                      {count === 0 ? "—" : plural(count, "trade")}
                     </p>
                   )}
                 </td>

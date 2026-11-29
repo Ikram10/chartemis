@@ -149,21 +149,22 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 /** Q92: the Dashboard's slogan shows once the Dashboard has data. */
 async function Slogan() {
+  let has = false;
   try {
-    const dataset = await loadDataset("/");
-    return dataset.trades.length ? "Trust the data. Execute the edge." : null;
+    has = (await loadDataset("/")).trades.length > 0;
   } catch (e) {
     unstable_rethrow(e);
-    return null;
   }
+  return has ? <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p> : null;
 }
 
 /** Rows 2–5's placeholder: shaped like the grid, so the page doesn't jump when it streams in. */
 function WidgetsSkeleton() {
   return (
-    <div aria-hidden className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="card-surface h-[360px]" />
+    <div aria-busy className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
+      <span className="sr-only">Loading your charts and scores</span>
+      {["h-[360px]", "h-[360px]", "h-[360px]", "h-[400px]", "h-[400px] 3xl:row-span-2", "h-[400px]", "h-[900px] xl:col-span-2 xl:row-span-3", "h-[280px]", "h-[280px]", "h-[280px]"].map((c, i) => (
+        <div key={i} aria-hidden className={`card-surface ${c}`} />
       ))}
     </div>
   );

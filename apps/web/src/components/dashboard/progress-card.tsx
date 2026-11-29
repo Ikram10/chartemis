@@ -46,16 +46,17 @@ export function ProgressCardBody({
           aria-valuemin={0}
           aria-valuemax={Math.max(today.decided, 1)}
           aria-valuenow={today.met}
+          aria-valuetext={today.decided ? `${today.met} of ${today.decided} met, ${today.open} open` : `Nothing decided yet, ${today.open} open`}
           className="h-1.5 overflow-hidden rounded-full bg-raised"
         >
           <span className="block h-full rounded-full bg-moonlight" style={{ width: `${today.decided ? (today.met / today.decided) * 100 : 0}%` }} />
         </div>
       </div>
-      <div className="mt-auto flex items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="type-label text-muted-foreground">Perfect-day streak</p>
           <p className="flex items-baseline gap-2">
-            <span className="type-kpi tabular-nums">{streak.current}</span>
+            <span className="type-card-title tabular-nums">{streak.current}</span>
             <span className="type-label text-muted-foreground">best {streak.best}</span>
           </p>
         </div>
