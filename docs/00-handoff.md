@@ -1373,7 +1373,7 @@
 ## Decided on 29 Nov (5A; Ikram approved the PR #60 preview)
 - **Discretionary trades count by default** on the Dashboard and the trade log, so equity and drawdown stay reconciled; leaving them out is a filter.
 - **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net. Built in core `consistencyPct`.
-- **Q154:** clean = graded, no Mistakes tag and no rule break; mistake-free discretionary trades are in the baseline unless the Discretionary filter leaves them out. Built in core `tagReport`. No fixture figure changed.
+- **Q154:** clean = graded, no Mistakes tag, no rule break and no hard rule missed (a discretionary trade that missed one is out, Ikram); mistake-free discretionary trades are in the baseline unless the Discretionary filter leaves them out. Built in core `tagReport`. No fixture figure changed.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

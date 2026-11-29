@@ -157,7 +157,7 @@ Open / Closed is not a filter, because stats use closed trades only.
 - **Decided (Ikram, 29 Nov 2026), PR #60 preview approved:**
   - discretionary trades count by default on the Dashboard and the trade log, so equity and drawdown stay reconciled; leaving them out is a filter with a chip;
   - **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net (core `consistencyPct` returns `CONSISTENCY_WORST`); profits stay each day's net money;
-  - **Q154:** the mistake-cost clean baseline is graded trades with no Mistakes tag **and no rule break**; mistake-free discretionary trades count, and the Discretionary filter removes them first when it is set to leave them out.
+  - **Q154:** the mistake-cost clean baseline is graded trades with no Mistakes tag, **no rule break and no hard rule missed**; mistake-free discretionary trades count (not one that missed a hard rule), and the Discretionary filter removes them first when it is set to leave them out.
 - **Applied, to confirm:**
   - on the Trades views, a row the dataset doesn't hold (a missed or sample trade, or one on a backtest account) shows only while no filter beyond the date range is on;
   - the view tabs don't carry the filters across.

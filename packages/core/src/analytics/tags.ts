@@ -5,7 +5,7 @@
  *   average win and loss, and lots per day traded.
  * - **Mistake cost** (Ikram, 18 Nov 2026; design-direction §4): (average net R of the trades with the
  *   mistake − average net R of the clean graded trades) × the mistake trades with an R. Clean = graded,
- *   no tag in the mistakes category and no rule break (Q43: graded only; Q154). With no clean trade there is no baseline,
+ *   no tag in the mistakes category, no rule break and no hard rule missed (Q43: graded only; Q154). With no clean trade there is no baseline,
  *   so no cost. Rows are ranked by cost, never by P&L.
  * - Trades with no tag in the category can be reported under a "none" bucket (e.g. opened outside
  *   every execution window, 4B-ii note).
@@ -108,7 +108,9 @@ export function tagReport<T extends AnalyticsTrade>(trades: readonly T[], catego
   if (options.mistakes) {
     // Q154 (Ikram, 29 Nov 2026): clean = graded, no Mistakes tag and no rule break. Mistake-free
     // discretionary trades stay in; the Discretionary filter removes them before this runs.
-    const clean = trades.filter((t) => t.graded && !t.ruleBreak && valuesOf(t).length === 0 && t.r !== null);
+    // A missed hard rule is never clean, even on a discretionary trade, whose verdict is
+    // "Discretionary", not "Rule break" (Ikram, 29 Nov 2026).
+    const clean = trades.filter((t) => t.graded && !t.ruleBreak && !t.hardRuleMissed && valuesOf(t).length === 0 && t.r !== null);
     cleanTrades = clean.length;
     cleanAvgR = meanR(clean) ?? undefined;
     if (cleanAvgR !== undefined) {

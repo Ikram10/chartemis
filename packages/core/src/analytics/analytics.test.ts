@@ -122,6 +122,7 @@ describe("tagReport", () => {
       trade("2026-11-02", 2), // clean
       trade("2026-11-03", 1, { discretionary: true }), // discretionary, mistake-free: clean
       trade("2026-11-04", -1, { ruleBreak: true }), // rule break with no tag: not clean
+      trade("2026-11-06", 4, { discretionary: true, hardRuleMissed: true }), // discretionary, hard rule missed: not clean
       trade("2026-11-05", -1, { tags: m("x") }),
     ];
     const r = tagReport(t, "mistakes", { mistakes: true });
