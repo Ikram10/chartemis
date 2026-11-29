@@ -223,7 +223,7 @@ begin
   if not found or r.trade_id is distinct from o.o_trade or r.day is distinct from o.o_day or r.note_id is distinct from o.o_note then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
-  select ob.owner_id, ob.metadata into obj from storage.objects ob where ob.bucket_id = 'attachments' and ob.name = v_path;
+  select ob.owner_id, ob.metadata into obj from storage.objects ob where ob.bucket_id = 'attachments' and ob.name = v_path for share;
   if not found or obj.owner_id is distinct from me::text then
     raise exception 'The screenshot didn''t upload. Try again.' using errcode = '23514';
   end if;

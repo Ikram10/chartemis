@@ -1328,13 +1328,19 @@
   - ui: no blocker; fixed: the whole drop zone is the control (click, Enter, paste with focus), it shrinks to one line once screenshots exist, larger tiles, focus moves to a neighbour after Delete, a viewer with previous / next and "N of M", a loading shape, the client checks files by the server's rule, Attachments after Executions, "Trade screenshots" on trade notes, a Today capture.
 - **Applied, to confirm (Ikram):** 20 per trade, day or note; 900 MB per user; images only; Undo refuses a trade with screenshots.
 - **PR #57** opened (28 Nov).
+- **0025 on staging (29 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0025 was pending;
+  - `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 attachments, reservations or files; the bucket is private), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the two internal helpers (`attachment_owner`, `attachment_owner_problem`, not callable from outside);
+  - the security advisor lists 40 user functions (the 37 before, plus `reserve_attachment`, `register_attachment` and `delete_attachment`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. All 8 function bodies match the file (md5); the bucket (private, 10 MB, PNG/JPG), the three Storage policies (no other on `storage.objects`, no update policy), table grants, RLS, constraints, indexes and the Undo trigger are as designed. One minor, **fixed in 0025**: `register_attachment` now locks the Storage row it checks (`for share`), so a delete racing the save can't leave a recorded row with no file; the function was re-created on staging from the file (grants unchanged), and the attachments, notebook and allowlist checks pass again. The other minor is the project-wide `service_role` TRUNCATE item, which now covers `attachments` and `attachment_uploads` too (Q112 list).
 - **Before outside users (Q112 list):** remove a user's Storage files when the user is removed (`owner_id` is text, no cascade); a periodic sweep of files with no row and expired reservations; Storage checks the signed-in user only, not the allowlist; check image bytes, not just the declared type; tests of the actions with a mocked client.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E-ii Attachments: PR #57 is open; 0025 on staging and your test (your go-ahead), then merge and 0025 on prod.
+4. 4E-ii Attachments: 0025 is on staging; your test on the PR #57 preview, then merge and 0025 on prod (each on your go-ahead).
 
 ## Open questions (ask Ikram when they matter)
 
