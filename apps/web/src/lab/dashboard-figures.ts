@@ -15,8 +15,8 @@ import { LAB_SETTINGS } from "./trading-settings";
 
 const LAB_TRADES = TRADE_ROWS.map(labTradeOf).sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
 /** Every graded fixture trade, by its day slug's trade id. */
-const GRADED = [...gradedTrades("slq"), ...gradedTrades("smc"), ...gradedTrades("smc-2-0")];
-const gradeOf = new Map(GRADED.map((g) => [g.trade.openedAt, g]));
+export const LAB_GRADED = [...gradedTrades("slq"), ...gradedTrades("smc"), ...gradedTrades("smc-2-0")];
+const gradeOf = new Map(LAB_GRADED.map((g) => [g.trade.openedAt, g]));
 
 function figuresFor(trades: typeof LAB_TRADES): DashboardFigures {
   return dashboardFigures({
@@ -26,6 +26,8 @@ function figuresFor(trades: typeof LAB_TRADES): DashboardFigures {
       return g ? [g] : [];
     }),
     startBalance: STARTING_BALANCE,
+    // The fixture's own balance before the first trade shown (the ledger's role on the live page).
+    openingBalance: trades.length ? trades[0]!.row.fixture.balanceAfter - trades[0]!.row.fixture.net : STARTING_BALANCE,
     breakevenR: 0.1,
     timeZone: LAB_SETTINGS.timeZone,
   });

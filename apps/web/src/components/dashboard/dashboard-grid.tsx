@@ -68,8 +68,21 @@ function healthValue(a: HealthAxisView): string {
 function cumulativeOf(series: DashboardFigures["series"], mode: ViewMode, startBalance: number | null): CumulativePoint[] {
   const out: CumulativePoint[] = [{ day: "Start", r: 0, value: 0, cumulative: 0 }];
   for (const p of series) {
+    // A trade with no R has no point in R (non-negotiable 2: never 0R); in money and pips it counts.
+    if ((mode === "r" || mode === "privacy") && p.r === null) continue;
     const v = amountIn(p, mode, startBalance) ?? 0;
     out.push({ day: p.label, r: p.r ?? 0, value: v, cumulative: out.at(-1)!.cumulative + v });
+  }
+  return out;
+}
+
+/** In %: (balance − peak) ÷ peak, the same measure as the max drawdown (feature-parity "Drawdown"). */
+function drawdownPctOf(points: readonly { readonly label: string; readonly balance: number }[]) {
+  const out: { day: string; drawdown: number }[] = [];
+  let peak = 0;
+  for (const p of points) {
+    peak = Math.max(peak, p.balance);
+    out.push({ day: p.label, drawdown: peak > 0 ? ((p.balance - peak) / peak) * 100 : 0 });
   }
   return out;
 }
@@ -114,7 +127,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const value = (a: DashAmount) => amountIn(a, shown, startBalance);
 
   const cumulative = useMemo(() => cumulativeOf(f.series, shown, startBalance), [f.series, shown, startBalance]);
-  const drawdown = useMemo(() => drawdownOf(cumulative), [cumulative]);
+  const drawdown = useMemo(() => (shown === "percent" && f.balance ? drawdownPctOf(f.balance.points) : drawdownOf(cumulative)), [shown, f.balance, cumulative]);
 
   const daily = f.daily.map((d): DailyPoint => {
     const v = value(d);
@@ -134,7 +147,8 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const calendarDays: Record<number, CalendarDay> = {};
   for (const [day, d] of Object.entries(calendar.month.days)) {
     const v = value(d);
-    calendarDays[Number(day)] = { ...(d.trades && d.r !== null ? { r: d.r, value: v ?? d.r } : {}), trades: d.trades, journaled: d.journaled };
+    // A day whose trades have no R still has money and pips (26 Nov): it shows them, uncoloured.
+    calendarDays[Number(day)] = { ...(d.r !== null ? { r: d.r } : {}), ...(d.trades && v !== null ? { value: v } : {}), trades: d.trades, journaled: d.journaled };
   }
   const monthNet = value(calendar.month.net);
 
@@ -161,23 +175,30 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
               <ScoreRadar title="Discipline score by section" axes={d.axes} labelVoice={d.axes.length === 5 ? "display" : "interface"} size={220} />
             ) : (
               <p className="type-label self-start text-muted-foreground">
-                {d.graded ? "Your graded trades use different sections, so there's one score and no radar." : "No graded trades in this period."}
+                {d.graded
+                  ? "Your graded trades use different sections, so there's one score and no radar."
+                  : d.discretionary
+                    ? "No rule-following graded trades in this period; discretionary trades are shown apart."
+                    : "No graded trades in this period."}
               </p>
             )}
             <div className="flex w-full items-end justify-between gap-6">
               <div className="flex flex-col gap-1">
                 <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
                 <p className={cn("type-kpi tabular-nums", d.score === null && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
-                <p className="type-micro text-muted-foreground">{d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}</p>
+                <p className="type-label whitespace-nowrap text-muted-foreground">
+                  {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
+                  {d.discretionary ? ` · ${d.discretionary} discretionary left out` : ""}
+                </p>
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
-            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg]:opacity-60")}>
+            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
               <ScoreRadar
                 title="Health score by axis"
-                axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? 0 : Math.round(a.score) }))}
+                axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? null : Math.round(a.score) }))}
                 size={220}
               />
             </div>
@@ -197,7 +218,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
               <div className="flex flex-col gap-1">
                 <p className="type-label text-muted-foreground">Health score</p>
                 <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
-                <p className="type-micro text-muted-foreground">
+                <p className="type-label text-muted-foreground">
                   {h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}
                   {healthGreyed ? " · under 10, so it's greyed" : ""}
                 </p>
@@ -242,7 +263,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                   return (
                     <TableRow key={t.id}>
                       <TableCell className="tabular-nums">{t.closed}</TableCell>
-                      <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline-offset-4 hover:underline">{t.symbol}</Link> : t.symbol}</TableCell>
+                      <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{t.symbol}</Link> : t.symbol}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
                         {v === null ? "—" : unit.full(v)}
                       </TableCell>
@@ -278,15 +299,15 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         )}
       </DashboardCard>
 
-      {/* Row 4: calendar over two columns, drawdown and trade time stacked on the right */}
+      {/* Rows 4–5: the calendar over two columns; drawdown, trade time and trade duration stacked on the right (no empty strip). */}
       <DashboardCard
         id="calendar"
         title="Calendar"
         definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
-        className="xl:col-span-2 xl:row-span-2"
+        className="xl:col-span-2 xl:row-span-3"
         aside={
           <p className="type-label text-muted-foreground">
-            Monthly stats{" "}
+            Month{" "}
             <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
             {" · "}
             <span className="tabular-nums">{calendar.month.tradingDays} days</span>
@@ -316,7 +337,6 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <TradeTimeScatter data={scatter} unit={unit} />
       </DashboardCard>
 
-      {/* Row 5 */}
       <DashboardCard id="trade-duration" title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
         {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
         <TradeDurationScatter data={scatter} unit={unit} />

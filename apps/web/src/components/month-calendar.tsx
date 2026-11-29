@@ -80,14 +80,14 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
         </div>
       ) : (
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon-sm" aria-label="Previous month">
+          <Button variant="ghost" size="icon-sm" aria-label="Previous month" disabled>
             <ChevronLeft aria-hidden strokeWidth={1.5} />
           </Button>
           <p className="type-card-title min-w-36 text-center">{title}</p>
-          <Button variant="ghost" size="icon-sm" aria-label="Next month">
+          <Button variant="ghost" size="icon-sm" aria-label="Next month" disabled>
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Button>
-          <Button variant="outline" size="sm" className="ml-2">
+          <Button variant="outline" size="sm" className="ml-2" disabled>
             This month
           </Button>
         </div>
@@ -110,7 +110,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
         </thead>
         <tbody>
           {weeks.map((week, index) => {
-            const traded = week.filter((d): d is number => d !== null && days[d]?.r !== undefined);
+            // A traded day counts in the week whether or not it has an R (a no-R day still has money).
+            const traded = week.filter((d): d is number => d !== null && (days[d]?.r !== undefined || days[d]?.value !== undefined));
             const total = traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0);
             const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
@@ -148,6 +149,12 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           <span className="type-label text-muted-foreground tabular-nums">
                             {plural(data?.trades ?? 0, "trade")}
                           </span>
+                        </div>
+                      ) : data?.trades ? (
+                        // Trades with no R: no result colour; money and pips still show, R reads "No R" (never 0R).
+                        <div className="mt-2 flex flex-col">
+                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">{data.value !== undefined ? unit.full(data.value) : "No R"}</span>
+                          <span className="type-label text-muted-foreground tabular-nums">{plural(data.trades, "trade")}</span>
                         </div>
                       ) : null}
                     </td>

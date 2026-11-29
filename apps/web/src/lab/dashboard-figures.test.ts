@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calendarMonth, dashboardFigures, disciplineView, healthView } from "@/lib/dashboard/figures";
-import { LAB_DASHBOARD, LAB_JOURNALED, labDashboardFor } from "./dashboard-figures";
+import { LAB_DASHBOARD, LAB_GRADED, LAB_JOURNALED, labDashboardFor } from "./dashboard-figures";
 import { calendarDays } from "./system-data";
 import { FIXTURE_SUMMARY, STARTING_BALANCE } from "./fixtures";
 import { labTradeOf } from "./reports-data";
@@ -32,7 +32,7 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
     expect(Math.round(LAB_DASHBOARD.discipline.score!)).toBe(FIXTURE_SUMMARY.disciplineScore);
     expect(LAB_DASHBOARD.discipline.graded).toBe(11);
     expect(LAB_DASHBOARD.discipline.axes!.map((a) => a.label)).toEqual(["I", "II", "III", "IV", "V"]);
-    expect(LAB_DASHBOARD.discipline.axes!.map((a) => Math.round(a.value))).toEqual(FIXTURE_SUMMARY.starPassRatesPct);
+    expect(LAB_DASHBOARD.discipline.axes!.map((a) => Math.round(a.value!))).toEqual(FIXTURE_SUMMARY.starPassRatesPct);
   });
 
   it("gives the Health score with each axis's value and score (fixtures.md Health)", () => {
@@ -67,6 +67,12 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
     const lab = calendarDays();
     for (const [day, d] of Object.entries(lab)) expect(nov.days[Number(day)]?.journaled ?? false).toBe(d.journaled ?? false);
     for (const [day, d] of Object.entries(lab)) if (d.r !== undefined) expect(nov.days[Number(day)]!.r).toBeCloseTo(d.r, 9);
+  });
+
+  it("a later range starts from the balance before its first trade, not the base (rules audit 2)", () => {
+    const f = labDashboardFor({ range: "custom", from: "2026-11-16", to: "2026-11-19" }).figures!;
+    expect(f.balance!.start).toBeCloseTo(106_776.53, 2);
+    expect(f.balance!.points.at(-1)!.balance).toBeCloseTo(110_554.45, 2);
   });
 
   it("follows the URL's filters", () => {
@@ -105,6 +111,14 @@ describe("Dashboard figures, boundary cases", () => {
     const h = healthView(base, null, 0.1);
     for (const key of ["maxDrawdown", "recoveryFactor", "consistency"]) expect(h.axes.find((a) => a.key === key)!.score).toBeNull();
     expect(h.score).not.toBeNull();
+  });
+
+  it("Discipline counts only rule-following trades; a discretionary-only set has no score (Q140)", () => {
+    const disc = LAB_GRADED.slice(0, 3).map((g) => ({ snapshot: { ...g.snapshot, discretionary: true } }));
+    const v = disciplineView(disc);
+    expect(v.score).toBeNull();
+    expect(v.graded).toBe(0);
+    expect(v.discretionary).toBe(3);
   });
 
   it("no radar when graded sections differ", () => {

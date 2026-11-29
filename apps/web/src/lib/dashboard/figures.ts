@@ -79,9 +79,12 @@ export interface HealthView {
 
 export interface DisciplineView {
   readonly score: number | null;
+  /** Graded trades that count (rule-following; discretionary ones are shown apart, Q140). */
   readonly graded: number;
-  /** One axis per graded section, when every graded trade shares one model's sections; else null. */
-  readonly axes: readonly { readonly label: string; readonly name: string; readonly value: number }[] | null;
+  /** Graded discretionary trades, left out of the score. */
+  readonly discretionary: number;
+  /** One axis per graded section, when every counted trade shares the same sections; else null. A section never decided is null, never 0. */
+  readonly axes: readonly { readonly label: string; readonly name: string; readonly value: number | null }[] | null;
 }
 
 export interface CalendarMonth {
@@ -115,8 +118,15 @@ export interface DashboardInput {
   readonly trades: readonly AnalyticsTrade[];
   /** Their stored grades (snapshots), for Discipline. */
   readonly graded: readonly GradedItem[];
-  /** The selected accounts' base balances added together; null when their currencies differ (Q93). */
+  /** The selected accounts' base balances added together, the base for % (Q30); null when their currencies differ (Q93). */
   readonly startBalance: number | null;
+  /**
+   * The balance just before the set's first trade (the ledger's, so a date range that starts later
+   * starts from the real balance, not the base); the balance line, drawdown % and recovery factor
+   * run from it. Defaults to `startBalance`. Payouts and resets inside the period aren't modelled
+   * here yet (5B-ii takes the ledger's path).
+   */
+  readonly openingBalance?: number | null;
   /** The band the selected accounts share for a day's result, else ±0.1R. */
   readonly breakevenR: number;
   readonly timeZone: string;
@@ -144,15 +154,17 @@ const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 
 /** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
 export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
-  const { score, graded: n } = disciplineOf(graded);
+  const { score } = disciplineOf(graded);
   const kept = graded.filter((g) => !g.snapshot.discretionary);
-  if (!kept.length) return { score, graded: n, axes: null };
+  const n = kept.length;
+  const discretionary = graded.length - n;
+  if (!kept.length) return { score, graded: n, discretionary, axes: null };
   // One radar only when every graded trade has the same graded sections, by title and order (the
   // London/NY FX templates share their five); otherwise the axes wouldn't mean one thing.
   const sectionsOf = (g: GradedItem) => g.snapshot.groups.filter((x) => x.graded);
   const sections = sectionsOf(kept[0]!);
   const shape = sections.map((s) => s.title).join("\u0000");
-  if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, axes: null };
+  if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, discretionary, axes: null };
   const axes = sections.map((s, i) => {
     let passed = 0;
     let decided = 0;
@@ -161,9 +173,9 @@ export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
       if (st === "passed") passed++;
       if (st === "passed" || st === "failed") decided++;
     }
-    return { label: sections.length === NUMERALS.length ? NUMERALS[i]! : String(i + 1), name: s.title, value: decided ? (passed / decided) * 100 : 0 };
+    return { label: sections.length === NUMERALS.length ? NUMERALS[i]! : String(i + 1), name: s.title, value: decided ? (passed / decided) * 100 : null };
   });
-  return { score, graded: n, axes };
+  return { score, graded: n, discretionary, axes };
 }
 
 /** The Health score (feature-parity "Health score", Q9/Q12/Q153), with each axis's value and score. */
@@ -191,7 +203,9 @@ export function healthView(trades: readonly AnalyticsTrade[], startBalance: numb
   };
 }
 
-export function dashboardFigures({ trades, graded, startBalance, breakevenR, timeZone }: DashboardInput): DashboardFigures {
+export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, breakevenR, timeZone }: DashboardInput): DashboardFigures {
+  // Money figures need one currency: with none for %, there's none for the balance either (Q93).
+  const opening = startBalance === null ? null : openingBalance;
   const withR = trades.filter((t) => t.r !== null).length;
   const point = (t: AnalyticsTrade): DashTradePoint => ({
     id: t.id,
@@ -208,12 +222,12 @@ export function dashboardFigures({ trades, graded, startBalance, breakevenR, tim
 
   let balance: DashboardFigures["balance"] = null;
   let drawdown: DashboardFigures["maxDrawdown"] = null;
-  if (startBalance !== null && startBalance > 0) {
-    let running = startBalance;
-    balance = { start: startBalance, points: [{ label: "Start", balance: startBalance }, ...series.map((p) => ({ label: p.label, balance: (running += p.money) }))] };
+  if (opening !== null && opening > 0) {
+    let running = opening;
+    balance = { start: opening, points: [{ label: "Start", balance: opening }, ...series.map((p) => ({ label: p.label, balance: (running += p.money) }))] };
     if (trades.length) {
       const labels = new Map(series.map((p) => [p.id, p.label]));
-      const dd = maxDrawdown(trades.map((t) => ({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } })), startBalance);
+      const dd = maxDrawdown(trades.map((t) => ({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } })), opening);
       if (dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
     }
   }
@@ -236,7 +250,7 @@ export function dashboardFigures({ trades, graded, startBalance, breakevenR, tim
     maxDrawdown: drawdown,
     scatter,
     recent,
-    health: healthView(trades, startBalance, breakevenR),
+    health: healthView(trades, opening, breakevenR),
     discipline: disciplineView(graded),
   };
 }

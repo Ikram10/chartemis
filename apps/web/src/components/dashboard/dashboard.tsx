@@ -6,7 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { HeatMap } from "@/components/heat-map";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { progressHeatMap } from "@/lab/dashboard-data";
 import { LAB_DASHBOARD, LAB_JOURNALED } from "@/lab/dashboard-figures";
 import { calendarMonth } from "@/lib/dashboard/figures";
@@ -113,28 +113,40 @@ export function DashboardWidgets() {
         zoneLabel="UK"
         openPositions
         calendar={{ month: calendarMonth(LAB_DASHBOARD.daily, 2026, 11, LAB_JOURNALED), today: FIXTURE_TODAY }}
-        progressAside={
-          <Button variant="ghost" size="sm">
-            View more
-          </Button>
-        }
-        progress={
-          <>
-            <HeatMap cells={progressHeatMap()} weekdaysOnly />
-            <TodayScore />
-            <div className="mt-auto flex items-end justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <p className="type-label text-muted-foreground">Journaling streak</p>
-                <p className="flex items-baseline gap-2">
-                  <span className="type-milestone tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
-                  <span className="type-label text-muted-foreground">trading days</span>
-                </p>
-              </div>
-              <Button variant="secondary">Daily checklist</Button>
-            </div>
-          </>
-        }
+        progressAside={<LabProgressAside />}
+        progress={<LabProgress />}
       />
+    </>
+  );
+}
+
+/** The Progress tracker card's header link: the Progress page. */
+export function LabProgressAside({ href = "/lab/progress" as Route }: { href?: Route }) {
+  return (
+    <Link href={href} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+      Open Progress
+    </Link>
+  );
+}
+
+/** The Progress tracker card on the fixture month: the heat map, today's score and the journaling streak (§6). */
+export function LabProgress({ todayHref = "/lab/start-my-day/plan" as Route }: { todayHref?: Route }) {
+  return (
+    <>
+      <HeatMap cells={progressHeatMap()} weekdaysOnly />
+      <TodayScore />
+      <div className="mt-auto flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="type-label text-muted-foreground">Journaling streak</p>
+          <p className="flex items-baseline gap-2">
+            <span className="type-milestone tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
+            <span className="type-label text-muted-foreground">trading days</span>
+          </p>
+        </div>
+        <Link href={todayHref} className={buttonVariants({ variant: "secondary" })}>
+          Today&apos;s rules
+        </Link>
+      </div>
     </>
   );
 }

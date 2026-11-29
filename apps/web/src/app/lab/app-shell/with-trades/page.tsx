@@ -17,9 +17,8 @@ import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/componen
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY, labKpisFor } from "@/lab/filter-data";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
-import { HeatMap } from "@/components/heat-map";
+import { LabProgress, LabProgressAside } from "@/components/dashboard/dashboard";
 import { LAB_JOURNALED, labDashboardFor } from "@/lab/dashboard-figures";
-import { progressHeatMap } from "@/lab/dashboard-data";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { monthFromParams, monthNav } from "@/lib/dashboard/month-param";
@@ -64,7 +63,8 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
           ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
-        progress={<HeatMap cells={progressHeatMap()} weekdaysOnly />}
+        progress={<LabProgress />}
+        progressAside={<LabProgressAside />}
       />
     </Greyed>
   );
