@@ -1375,12 +1375,17 @@
 - **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net. Built in core `consistencyPct`.
 - **Q154:** clean = graded, no Mistakes tag, no rule break and no hard rule missed (a discretionary trade that missed one is out, Ikram); mistake-free discretionary trades are in the baseline unless the Discretionary filter leaves them out. Built in core `tagReport`. No fixture figure changed.
 
+## Phase 5A live (29 Nov)
+- **PRs #59 (spec) and #60 (5A) merged** into `main` in order with merge commits, on Ikram's go-ahead: #59 (`4407e41`), then #60 (`886d952`), retargeted to `main` first. No migration.
+- CI: #60 passed (14m55s, against the spec branch); `main`'s tree equals the tested #60 head (`8482520`). #59 (docs only) failed twice on **flaky marble-theme axe contrast checks** (different tests each run; dark-theme text on the light ground, so the theme switch races the check), and the e2e job is close to the 15-minute limit. To fix before 5B.
+- **Phase 5A is complete.**
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Merge #59 (spec), then #60 (5A), on your go-ahead; then 5B.
+5. Fix the flaky marble axe checks and the CI time limit; then 5B (the full Dashboard).
 
 ## Open questions (ask Ikram when they matter)
 
