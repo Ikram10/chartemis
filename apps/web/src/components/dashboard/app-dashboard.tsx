@@ -86,6 +86,7 @@ export function DashboardNextStep({
  */
 export function AppDashboard({
   now,
+  slogan,
   account,
   viewMode,
   notice,
@@ -103,6 +104,8 @@ export function AppDashboard({
 }: {
   /** The lab's fixed clock; the real page uses the live UK time. */
   now?: SessionNow;
+  /** The Dashboard's slogan, once it has data (Q92). */
+  slogan?: ReactNode;
   account: ReactNode;
   viewMode: ReactNode;
   /** A line under the header, such as the mixed-currency note. */
@@ -131,7 +134,7 @@ export function AppDashboard({
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
+        <PageHeader title="Dashboard" slogan={slogan} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
         {gettingStarted}
         {today}
         {kpis ?? <EmptyKpis />}

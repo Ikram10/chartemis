@@ -28,6 +28,8 @@ export interface MonthCalendarProps {
   readonly unit?: Unit;
   /** Month links (`?month=YYYY-MM`); without them the controls are drawn but inert (lab). */
   readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route };
+  /** The month shown is the current one: "This month" is marked current, not a link. */
+  readonly isCurrentMonth?: boolean;
   readonly className?: string;
 }
 
@@ -49,7 +51,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Month grid with a weekly-total column and a journal mark on logged days (design-direction
  * §2.2). Month navigation is shown here; it is wired when the calendar gets real data.
  */
-export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), nav, className }: MonthCalendarProps) {
+export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), nav, isCurrentMonth = false, className }: MonthCalendarProps) {
   const first = new Date(Date.UTC(year, month - 1, 1));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // Monday-first
@@ -74,9 +76,15 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           <Link href={nav.next} scroll={false} aria-label="Next month" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Link>
-          <Link href={nav.current} scroll={false} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-2")}>
-            This month
-          </Link>
+          {isCurrentMonth ? (
+            <span aria-current="date" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none ml-2 text-muted-foreground")}>
+              This month
+            </span>
+          ) : (
+            <Link href={nav.current} scroll={false} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-2")}>
+              This month
+            </Link>
+          )}
         </div>
       ) : (
         <div className="flex items-center gap-2">

@@ -113,13 +113,15 @@ export interface DashboardGridProps {
   readonly openPositions?: boolean;
   /** The user's zone, for the scatter's definition. */
   readonly zoneLabel: string;
+  /** The Scores card's first tab (the lab captures Health with `?scores=health`). */
+  readonly scoresTab?: "discipline" | "health";
 }
 
 /**
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline" }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   const shown: ViewMode = (mode === "currency" || mode === "percent") && startBalance === null ? "r" : mode;
@@ -159,14 +161,16 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const recentShownMode = shown === "pips" ? "Gross pips" : "Net";
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+    // Four columns from 2200px (ultrawide, desktop first): Recent trades spans two rows and the calendar
+    // two columns by three rows, so every row fills (ui-reviewer, 29 Nov).
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 min-[2200px]:grid-cols-4">
       {/* Row 2 */}
       <DashboardCard
         id="scores"
         title="Scores"
         definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
       >
-        <Tabs defaultValue="discipline" className="flex flex-col gap-4">
+        <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
           <TabsList>
             <TabsTrigger value="discipline">Discipline</TabsTrigger>
             <TabsTrigger value="health">Health</TabsTrigger>
@@ -243,7 +247,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
 
-      <DashboardCard id="recent" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
+      <DashboardCard id="recent" className="min-[2200px]:row-span-2" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
         <Tabs defaultValue="recent" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="recent">Recent trades</TabsTrigger>
@@ -315,7 +319,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </p>
         }
       >
-        <MonthCalendar year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} />
+        <MonthCalendar year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
 
       <DashboardCard

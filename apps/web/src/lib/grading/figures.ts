@@ -16,7 +16,7 @@ export function resultIn(snapshot: GradeSnapshot, ruleId: string) {
 }
 
 /** A graded section's status in a snapshot: passed, failed, open, or none (no rule applied). */
-export function sectionIn(snapshot: GradeSnapshot, groupId: string): "passed" | "failed" | "open" | "none" | undefined {
+export function sectionIn(snapshot: Pick<GradeSnapshot, "groups">, groupId: string): "passed" | "failed" | "open" | "none" | undefined {
   const g = snapshot.groups.find((x) => x.id === groupId);
   if (!g || !g.graded) return undefined;
   const applicable = g.rules.filter((r) => r.result !== "na");
@@ -89,7 +89,7 @@ export function sectionRate(graded: readonly GradedItem[], groupId: string): { p
  * different sections pool the same way. Null when no graded section was decided (a model on the
  * rules basis has none).
  */
-export function disciplineOf(graded: readonly GradedItem[]): { score: number | null; graded: number } {
+export function disciplineOf(graded: readonly { readonly snapshot: Pick<GradeSnapshot, "groups" | "discretionary"> }[]): { score: number | null; graded: number } {
   if (!graded.length) return { score: null, graded: 0 };
   let passed = 0;
   let decided = 0;

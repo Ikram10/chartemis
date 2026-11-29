@@ -1,5 +1,5 @@
 import "server-only";
-import { accountLedger, type Ledger, type StatTrade } from "@chartemis/core";
+import { accountLedger, type Ledger, type LedgerInput, type StatTrade } from "@chartemis/core";
 import type { AccountForm } from "@/lib/accounts/model";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,11 @@ import { createClient } from "@/lib/supabase/server";
 
 export interface AccountTrades {
   readonly ledger: Ledger;
+  /**
+   * The realised balance just before an instant (payouts and resets dated earlier counted, Q81/Q86):
+   * the opening balance of a period that starts with a trade closing then (5B-ii).
+   */
+  readonly balanceBefore: (at: Date) => number;
   /** Every closed live trade (a reset drops trades from limits, not from the journal), for statistics; R is null with no R (never 0R). */
   readonly trades: readonly (StatTrade & { readonly day: string })[];
 }
@@ -63,16 +68,18 @@ export async function loadAccountTrades(accounts: readonly AccountForm[], timeZo
   const out = new Map<string, AccountTrades>();
   for (const account of accounts) {
     const rows = trades.filter((t) => t.account_id === account.id);
-    const ledger = accountLedger({
+    const input: LedgerInput = {
       start: account.baseBalance,
       trades: rows.map((t) => ({ tradeType: "live" as const, closedAt: new Date(t.closed_at!), net: t.net })),
       transactions: txs.filter((x) => x.account_id === account.id).map((x) => ({ kind: kindOf(x.kind), amount: x.amount, date: x.occurred_on })),
       now,
       timeZone,
       dayReset: account.rules.dailyLoss ? { time: account.rules.dailyLoss.resetTime, zone: account.rules.dailyLoss.resetZone } : null,
-    });
+    };
+    const ledger = accountLedger(input);
     out.set(account.id, {
       ledger,
+      balanceBefore: (at) => accountLedger({ ...input, now: new Date(at.getTime() - 1) }).balance,
       trades: rows
         .filter((t) => new Date(t.closed_at!).getTime() <= now.getTime())
         .map((t) => ({

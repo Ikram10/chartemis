@@ -1,5 +1,5 @@
 import "server-only";
-import { wallTime, type AnalyticsTrade } from "@chartemis/core";
+import { wallTime, type AnalyticsTrade, type GradeSnapshot, type RealisedTrade } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import type { AccountForm } from "@/lib/accounts/model";
@@ -7,6 +7,8 @@ import { loadForUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
+import type { DisciplineItem } from "@/lib/dashboard/figures";
+import { realisedTradeOf, type LegRow } from "./fills";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 
 /**
@@ -37,6 +39,10 @@ export interface Dataset {
   /** What the Filters panel offers, from your own data. */
   readonly sources: FilterSources;
   readonly tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
+  /** Each trade's fills for the realised drawdown (5B-ii); a trade missing here counts whole at its close. */
+  readonly fills: ReadonlyMap<string, RealisedTrade>;
+  /** Each graded trade's sections as graded, for Discipline (Q139, Q140): from its stored snapshot only. */
+  readonly grades: ReadonlyMap<string, DisciplineItem>;
 }
 
 type Page<T> = (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -81,6 +87,22 @@ function hardMissed(groups: unknown): boolean {
   return groups.some((g) => Array.isArray((g as { rules?: unknown })?.rules) && (g as { rules: unknown[] }).rules.some((r) => (r as { kind?: unknown; result?: unknown })?.kind === "hard" && (r as { result?: unknown }).result === "missed"));
 }
 
+/**
+ * A stored snapshot's groups (schema 1) as Discipline reads them: each group's id, title, whether it
+ * is a graded section, and each rule's result. Null when anything Discipline needs is missing, so an
+ * unreadable grade is left out rather than read wrong (non-negotiable 3).
+ */
+function sectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
+  if (!Array.isArray(groups)) return null;
+  for (const g of groups as unknown[]) {
+    const x = g as { id?: unknown; title?: unknown; graded?: unknown; rules?: unknown };
+    if (typeof x?.id !== "string" || typeof x.title !== "string" || typeof x.graded !== "boolean" || !Array.isArray(x.rules)) return null;
+    if (!(x.rules as unknown[]).every((r) => ["met", "missed", "na", "undecided"].includes((r as { result?: unknown })?.result as string))) return null;
+  }
+  // Checked above for every field Discipline reads (`sectionIn`: id, graded, rules[].result; the radar: title).
+  return groups as GradeSnapshot["groups"];
+}
+
 const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 
 async function read(pathname: string): Promise<Dataset> {
@@ -104,7 +126,7 @@ async function read(pathname: string): Promise<Dataset> {
     windows: saved.settings?.executionWindows.map((w) => w.label) ?? [],
   };
   const ids = accounts.map((a) => a.id);
-  if (!ids.length) return { ...base, trades: [], capped: false, sources: { symbols: [], models, tagCategories, ...settingsSources } };
+  if (!ids.length) return { ...base, trades: [], capped: false, fills: new Map(), grades: new Map(), sources: { symbols: [], models, tagCategories, ...settingsSources } };
 
   const supabase = await createClient();
   // Newest first, so a cap keeps the recent trades; put back in close order below.
@@ -126,10 +148,14 @@ async function read(pathname: string): Promise<Dataset> {
   const tradeIds = trades.rows.map((t) => t.id);
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups are read, for "hard rule missed" as graded (non-negotiable 3).
-  const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
+  // Legs, for the realised drawdown fill by fill (5B-ii): only what the path needs.
+  const [reviews, tagRows, legRows] = await Promise.all([
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_legs").select("id, trade_id, side, at, price, lots, sort").in("trade_id", chunk).order("trade_id").order("id").range(f, t)),
   ]);
+  const legsOf = new Map<string, LegRow[]>();
+  for (const l of legRows) legsOf.set(l.trade_id, [...(legsOf.get(l.trade_id) ?? []), l]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
   const tagsOf = new Map<string, { category: string; value: string }[]>();
   for (const row of tagRows) {
@@ -176,10 +202,23 @@ async function read(pathname: string): Promise<Dataset> {
         aPlus: review?.a_plus ?? false,
       };
     });
+  const fills = new Map<string, RealisedTrade>();
+  for (const t of trades.rows) {
+    const f = realisedTradeOf({ direction: t.direction === "short" ? "short" : "long", lots: t.lots ?? 0, gross: t.gross ?? 0, commission: t.commission }, legsOf.get(t.id) ?? []);
+    if (f) fills.set(t.id, f);
+  }
+  const grades = new Map<string, DisciplineItem>();
+  for (const r of reviews) {
+    const groups = r.schema === 1 ? sectionsOf(r.groups) : null;
+    // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
+    if (groups) grades.set(r.trade_id, { snapshot: { discretionary: r.discretionary, model: { id: r.model_id ?? "" }, groups } });
+  }
   return {
     ...base,
     trades: out,
     capped: trades.capped,
+    fills,
+    grades,
     sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources },
   };
 }

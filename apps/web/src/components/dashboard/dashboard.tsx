@@ -97,7 +97,7 @@ function TodayScore() {
   );
 }
 
-export function DashboardWidgets() {
+export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "health" } = {}) {
   return (
     <>
       <section aria-labelledby="kpis">
@@ -109,6 +109,7 @@ export function DashboardWidgets() {
 
       <DashboardGrid
         figures={LAB_DASHBOARD}
+        scoresTab={scoresTab}
         startBalance={STARTING_BALANCE}
         zoneLabel="UK"
         openPositions

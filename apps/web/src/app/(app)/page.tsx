@@ -25,6 +25,13 @@ import { scopedTrades } from "@/lib/analytics/scope";
 import { MAX_TRADES } from "@/lib/analytics/dataset";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
+import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
+import { calendarMonth } from "@/lib/dashboard/figures";
+import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
+import { monthFromParams, monthKey, monthNav } from "@/lib/dashboard/month-param";
+import { loadJournal } from "@/lib/journal/data";
+import type { Route } from "next";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -34,6 +41,11 @@ import { isSmallSample } from "@/components/sample-size";
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <AppDashboard
+      slogan={
+        <Suspense fallback={null}>
+          <Slogan />
+        </Suspense>
+      }
       account={<AccountControl pathname="/" />}
       viewMode={<UnitControl pathname="/" />}
       notice={
@@ -72,6 +84,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       cards={
         <Suspense fallback={<ChallengeCardSkeleton />}>
           <Cards />
+        </Suspense>
+      }
+      widgets={
+        <Suspense fallback={<WidgetsSkeleton />}>
+          <Widgets searchParams={searchParams} />
         </Suspense>
       }
       nextStep={
@@ -128,6 +145,88 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 }
 
 
+
+/** Q92: the Dashboard's slogan shows once the Dashboard has data. */
+async function Slogan() {
+  try {
+    const dataset = (await scopedTrades("/", {})).dataset;
+    return dataset.trades.length ? "Trust the data. Execute the edge." : null;
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+/** Rows 2–5's placeholder: shaped like the grid, so the page doesn't jump when it streams in. */
+function WidgetsSkeleton() {
+  return (
+    <div aria-hidden className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="card-surface h-[360px]" />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Rows 2–5 of the Dashboard (Phase 5B-ii) on the trades the URL selects: one dataset read, the
+ * ledgers for the opening balance, the Progress view for its card, and the calendar month's journal
+ * days. Nothing before the first trade (the next-step card leads then).
+ */
+async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  let scoped: Awaited<ReturnType<typeof scopedTrades>>;
+  let ledgers: Awaited<ReturnType<typeof accountTrades>>;
+  try {
+    [scoped, ledgers] = await Promise.all([scopedTrades("/", searchParams), accountTrades()]);
+  } catch (e) {
+    unstable_rethrow(e);
+    return <FiguresUnavailable label="Dashboard charts" what="Your charts and scores" />;
+  }
+  const { dataset, trades, filtered, range, today } = scoped;
+  if (!dataset.trades.length || !trades.length) return null;
+  // The balance line starts from the ledger: without it, figures from the base balance could be wrong.
+  if (ledgers.failed) return <FiguresUnavailable label="Dashboard charts" what="Your charts and scores" />;
+  const params = await searchParams;
+  const shown = monthFromParams(params, today, range.to);
+  const nav = monthNav("/", params, shown);
+  // The Progress card and the calendar's note icons are optional: a failed read hides only them.
+  const [journal, journaled] = await Promise.all([
+    loadJournal("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
+    journaledDays(shown.year, shown.month).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return new Set<string>();
+    }),
+  ]);
+  const progress = journal && journal.settings && journal.progress ? journal.progress : null;
+  const figures = liveDashboardFigures(dataset, trades, ledgers.trades);
+  const narrowed = filtered || range.preset !== "all";
+  return (
+    <Greyed when={narrowed && isSmallSample(trades.length)}>
+      <DashboardGrid
+        figures={figures}
+        startBalance={figures.balance ? dataset.accounts.reduce((s, a) => s + a.baseBalance, 0) : null}
+        zoneLabel={dataset.timeZone}
+        tradeHrefBase="/trades/"
+        calendar={{
+          month: calendarMonth(figures.daily, shown.year, shown.month, journaled),
+          ...(monthKey(shown) === today.slice(0, 7) ? { today: Number(today.slice(8, 10)) } : {}),
+          nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
+        }}
+        progressAside={<ProgressAside href="/progress" />}
+        progress={
+          progress ? (
+            <ProgressCardBody cells={progress.heatMap} today={progress.today.score} streak={progress.summary.streak} todayHref="/today" />
+          ) : (
+            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+          )
+        }
+      />
+    </Greyed>
+  );
+}
 
 async function Setup() {
   const progress = await loadSetupProgress("/");

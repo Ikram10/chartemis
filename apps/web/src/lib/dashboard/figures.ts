@@ -24,7 +24,13 @@ import {
   type RealisedTrade,
   type TradeResult,
 } from "@chartemis/core";
-import { disciplineOf, sectionIn, type GradedItem } from "@/lib/grading/figures";
+import type { GradeSnapshot } from "@chartemis/core";
+import { disciplineOf, sectionIn } from "@/lib/grading/figures";
+
+/** What Discipline reads of a stored grade: whether it was discretionary, its model and its sections as graded. */
+export interface DisciplineItem {
+  readonly snapshot: Pick<GradeSnapshot, "discretionary" | "groups"> & { readonly model: Pick<GradeSnapshot["model"], "id"> };
+}
 
 /** A figure in every unit; R is null when no trade in it has an R. */
 export interface DashAmount {
@@ -120,7 +126,7 @@ export interface DashboardInput {
   /** The selected trades in close order. */
   readonly trades: readonly AnalyticsTrade[];
   /** Their stored grades (snapshots), for Discipline. */
-  readonly graded: readonly GradedItem[];
+  readonly graded: readonly DisciplineItem[];
   /** The selected accounts' base balances added together, the base for % (Q30); null when their currencies differ (Q93). */
   readonly startBalance: number | null;
   /**
@@ -162,7 +168,7 @@ const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgW
 const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 
 /** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
-export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
+export function disciplineView(graded: readonly DisciplineItem[]): DisciplineView {
   const { score } = disciplineOf(graded);
   const kept = graded.filter((g) => !g.snapshot.discretionary);
   const n = kept.length;
@@ -170,7 +176,7 @@ export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
   if (!kept.length) return { score, graded: n, discretionary, axes: null };
   // One radar only when every graded trade has the same graded sections, by title and order (the
   // London/NY FX templates share their five); otherwise the axes wouldn't mean one thing.
-  const sectionsOf = (g: GradedItem) => g.snapshot.groups.filter((x) => x.graded);
+  const sectionsOf = (g: DisciplineItem) => g.snapshot.groups.filter((x) => x.graded);
   const sections = sectionsOf(kept[0]!);
   const shape = sections.map((s) => s.title).join("\u0000");
   if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, discretionary, axes: null };
