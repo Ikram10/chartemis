@@ -11,7 +11,8 @@ import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
 import { Suspense } from "react";
-import { EmptyKpiRow } from "@/components/dashboard/live-kpis";
+import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
+import { isSmallSample } from "@/components/sample-size";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY, labKpisFor } from "@/lab/filter-data";
@@ -20,17 +21,16 @@ const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 
 /** The KPI row on the fixture trades the URL's filters and date range select (Phase 5A). */
 async function FilteredKpis({ searchParams }: { searchParams: PageProps<"/lab/app-shell/with-trades">["searchParams"] }) {
-  const { kpis } = labKpisFor(await searchParams);
-  if (!kpis)
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="type-body text-muted-foreground" role="status">
-          No trades match these filters and dates.
-        </p>
-        <EmptyKpiRow />
-      </div>
-    );
-  return <LiveKpis k={kpis} />;
+  const { kpis, trades, narrowed, rangeLabel } = labKpisFor(await searchParams);
+  if (!kpis) return <NoMatches />;
+  return (
+    <div className="flex flex-col gap-2">
+      {narrowed ? <FilterScope trades={trades} rangeLabel={rangeLabel} note="The Today and challenge cards use every trade" /> : null}
+      <Greyed when={narrowed && isSmallSample(trades)}>
+        <LiveKpis k={kpis} />
+      </Greyed>
+    </div>
+  );
 }
 
 /**

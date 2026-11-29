@@ -379,13 +379,13 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
 }
 
 /** The one hero of the Day and Week views: net over the trades shown (all time, newest 500). */
-export function AllTimeHero({ f, capped }: { f: PeriodFigures; capped: boolean }) {
+export function AllTimeHero({ f, capped, scope }: { f: PeriodFigures; capped: boolean; scope?: string }) {
   const mode = useMode();
   const n = netOf(f, mode);
   return (
     <section aria-labelledby="period-net" className="card-surface flex flex-col gap-1 p-5">
       <h2 id="period-net" className="type-label text-muted-foreground">
-        {mode === "pips" ? "Gross pips" : "Net result"} · {capped ? "recent trades" : "all time"}
+        {mode === "pips" ? "Gross pips" : "Net result"} · {scope ?? (capped ? "recent trades" : "all time")}
       </h2>
       <p className={cn("type-kpi-hero tabular-nums", n.tone)}>{n.text}</p>
       {n.why ? <p className="type-label text-muted-foreground">No figure: {n.why}.</p> : null}
@@ -432,6 +432,7 @@ export function LivePeriodsView({
   weeks,
   total,
   capped,
+  scope,
   today,
   table,
   dayHref,
@@ -441,6 +442,8 @@ export function LivePeriodsView({
   weeks: readonly LiveWeek[];
   total: PeriodFigures;
   capped: boolean;
+  /** What the header's filters and dates cover, in place of "all time" (5A). */
+  scope?: string;
   today: string;
   table: TableProps;
   dayHref: string;
@@ -450,7 +453,7 @@ export function LivePeriodsView({
       {/* The hero and calendar come first, so below the wide breakpoint they sit on top and keyboard users reach them first. */}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <aside className="grid gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
-          <AllTimeHero f={total} capped={capped} />
+          <AllTimeHero f={total} capped={capped} scope={scope} />
           <LiveMiniCalendar days={days} dayHref={dayHref} />
         </aside>
         <div className="flex flex-col gap-4 xl:col-start-1 xl:row-start-1">

@@ -10,7 +10,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { LivePeriodsView, LiveViewTabs, type LiveTradesView } from "@/components/trades/live-periods";
 import { NoTrades } from "@/components/trades/live-trade-table";
 import { buttonVariants } from "@/components/ui/button";
-import { loadTrades } from "@/lib/trades/data";
+import { loadTrades, TRADES_PAGE } from "@/lib/trades/data";
+import { NoMatches } from "@/components/filters/filter-scope";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { dayKeyOf, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
@@ -56,15 +57,34 @@ export function TradesFrame({ view, pathname, children }: { view: LiveTradesView
  * asks for no filter or range; otherwise the rows are withheld (`failed`), never shown unfiltered under
  * active chips (server-code-reviewer, 29 Nov).
  */
-export async function narrowedFor(pathname: string, rows: readonly TradeListRow[], timeZone: string, searchParams: Promise<ParamsInput>): Promise<{ rows: TradeListRow[]; failed: boolean }> {
+export interface Narrowed {
+  readonly rows: TradeListRow[];
+  readonly failed: boolean;
+  /** Set when the URL narrows the trades: what the header's filters and dates cover. */
+  readonly scope: { readonly label: string } | null;
+}
+
+export async function narrowedFor(pathname: string, rows: readonly TradeListRow[], timeZone: string, searchParams: Promise<ParamsInput>): Promise<Narrowed> {
   try {
     const scoped = await scopedTrades(pathname, searchParams);
-    return { rows: narrowRows(rows, scoped, timeZone), failed: false };
+    const narrowed = scoped.filtered || scoped.range.preset !== "all";
+    return { rows: narrowRows(rows, scoped, timeZone), failed: false, scope: narrowed ? { label: `${scoped.range.label}${scoped.filtered ? " · filtered" : ""}` } : null };
   } catch (e) {
     unstable_rethrow(e);
     const asked = asksForFilters(await searchParams);
-    return asked ? { rows: [], failed: true } : { rows: [...rows], failed: false };
+    return asked ? { rows: [], failed: true, scope: null } : { rows: [...rows], failed: false, scope: null };
   }
+}
+
+/** Past the 500-trade cap, filters only see the newest 500 (ui-reviewer, 29 Nov): said where it applies. */
+export function CappedScope({ capped, scope }: { capped: boolean; scope: Narrowed["scope"] }) {
+  if (!scope) return null;
+  return (
+    <p className="type-label text-muted-foreground" role="status">
+      {capped ? `Filtered within your newest ${TRADES_PAGE} trades: ` : "Filtered: "}
+      {scope.label}
+    </p>
+  );
 }
 
 export function FiltersUnavailable() {
@@ -75,19 +95,13 @@ export function FiltersUnavailable() {
   );
 }
 
-export function NoMatches() {
-  return (
-    <p className="type-body card-surface p-6 text-muted-foreground" role="status">
-      No trades match these filters and dates.
-    </p>
-  );
-}
+
 
 /** Day or Week on the selected accounts' trades (newest 500), in the user's zone. */
 export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"; searchParams: Promise<ParamsInput> }) {
   const { trades: all, capped, accounts, selection, timeZone } = await loadTrades(TRADES_VIEWS[view]);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
-  const { rows: read, failed } = await narrowedFor(TRADES_VIEWS[view], all, timeZone, searchParams);
+  const { rows: read, failed, scope } = await narrowedFor(TRADES_VIEWS[view], all, timeZone, searchParams);
   if (failed) return <FiltersUnavailable />;
   if (!read.length) return <NoMatches />;
   // Past the cap the oldest week read may be missing trades: it is left out, so every week and day
@@ -101,6 +115,7 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
       weeks={view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : []}
       total={periodFigures(trades, periodAccounts)}
       capped={capped}
+      scope={scope ? `${capped ? "newest 500 · " : ""}${scope.label}` : undefined}
       today={dateKeyIn(new Date(), timeZone)}
       table={{ timeZone, currencyOf: Object.fromEntries(accounts.map((a) => [a.id, a.currency])) }}
       dayHref={TRADES_VIEWS.day}

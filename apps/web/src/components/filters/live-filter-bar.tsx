@@ -1,9 +1,9 @@
 "use client";
 
 import type { Route } from "next";
-import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FilterPanel, type FilterCategory, type FilterSelection } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   chipLabel,
   dateRangeFromParams,
+  FILTER_PARAMS,
   keysFromParams,
   paramsFromKeys,
   paramsWithRange,
@@ -21,17 +22,32 @@ import {
 } from "@/lib/analytics/filter-params";
 import { cn } from "@/lib/utils";
 
-/** The panel's categories (option labels only) from the spec. */
+/** The panel's categories from the spec: groups keyed by id (never by your labels), options by label. */
 const panelCategories = (spec: readonly SpecCategory[]): FilterCategory[] =>
-  spec.map((c) => ({ id: c.id, label: c.label, groups: c.groups.map((g) => ({ label: g.label, options: g.options?.map((o) => o.label), range: g.range, note: g.note })) }));
+  spec.map((c) => ({
+    id: c.id,
+    label: c.label,
+    groups: c.groups.map((g) => ({ id: g.id, label: g.label, options: g.options?.map((o) => o.label), range: g.range, note: g.note, single: g.single })),
+  }));
 
-/** Navigate to the same page with new params, without scrolling or a history entry per click. */
+/**
+ * Navigate to the same page with new params, without scrolling or a history entry per click. `then`
+ * runs once the new page has rendered (focus that would otherwise fall to the body).
+ */
 function useNavigate() {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, start] = useTransition();
-  const go = (params: URLSearchParams) => {
+  const after = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (pending || !after.current) return;
+    const run = after.current;
+    after.current = null;
+    run();
+  }, [pending]);
+  const go = (params: URLSearchParams, then?: () => void) => {
     const q = params.toString();
+    after.current = then ?? null;
     start(() => router.replace(`${pathname}${q ? `?${q}` : ""}` as Route, { scroll: false }));
   };
   return { go, pending };
@@ -53,6 +69,9 @@ function useDraft(initial: readonly string[]): FilterSelection & { reset: (keys:
     reset: (keys) => setSelected(keys),
   };
 }
+
+const FILTERS_TRIGGER = "live-filters-trigger";
+const focusFilters = () => document.getElementById(FILTERS_TRIGGER)?.focus();
 
 export interface LiveFilterBarProps {
   readonly spec: readonly SpecCategory[];
@@ -97,22 +116,17 @@ export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterB
     <div className={cn("flex flex-wrap items-center gap-2 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
       <span className="inline-flex h-8 items-center rounded-md bg-secondary">
         <Popover open={filtersOpen} onOpenChange={openFilters}>
-          <PopoverTrigger render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
+          <PopoverTrigger id={FILTERS_TRIGGER} render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
             <SlidersHorizontal aria-hidden strokeWidth={1.5} />
             {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
             <ChevronDown aria-hidden strokeWidth={1.5} />
           </PopoverTrigger>
-          <PopoverContent align="start" collisionPadding={{ left: 264, right: 16 }} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
-            <FilterPanel
-              categories={categories}
-              selection={draft}
-              onClose={() => setFiltersOpen(false)}
-              onApply={apply}
-            />
+          <PopoverContent align="start" collisionPadding={16} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
+            <FilterPanel categories={categories} selection={draft} onClose={() => setFiltersOpen(false)} onApply={apply} />
           </PopoverContent>
         </Popover>
         {count ? (
-          <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={() => go(paramsFromKeys([], spec, params))}>
+          <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={() => go(paramsFromKeys([], spec, params), focusFilters)}>
             <X aria-hidden strokeWidth={1.5} />
           </Button>
         ) : null}
@@ -132,11 +146,16 @@ export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterB
         </PopoverTrigger>
         <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-3">
           <div role="group" aria-label="Date range" className="flex flex-col gap-0.5">
-            {RANGE_PRESETS.map((p) => (
-              <Button key={p.id} variant="ghost" aria-pressed={range.preset === p.id} className={cn("justify-start", range.preset === p.id && "bg-raised")} onClick={() => pickRange(p.id)}>
-                {p.label}
-              </Button>
-            ))}
+            {RANGE_PRESETS.map((p) => {
+              const active = range.preset === p.id;
+              return (
+                <Button key={p.id} variant="ghost" aria-pressed={active} className="justify-start" onClick={() => pickRange(p.id)}>
+                  {/* The active preset is marked by a tick, not a fill: the popover is already the raised colour. */}
+                  <Check aria-hidden strokeWidth={2} className={cn("text-foreground", !active && "invisible")} />
+                  {p.label}
+                </Button>
+              );
+            })}
           </div>
           <form
             className="flex flex-col gap-2 border-t border-border pt-3"
@@ -160,25 +179,55 @@ export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterB
   );
 }
 
-/** The active filters as removable chips under the header. */
+/** The active filters as removable chips under the header. Removing one moves focus to its neighbour. */
 export function LiveFilterChips({ spec }: { readonly spec: readonly SpecCategory[] }) {
   const params = useSearchParams();
   const { go } = useNavigate();
   const keys = keysFromParams(params, spec);
   if (!keys.length) return null;
+  const remove = (index: number) => {
+    const rest = keys.filter((_, i) => i !== index);
+    const next = rest[Math.min(index, rest.length - 1)];
+    go(paramsFromKeys(rest, spec, params), () => {
+      const target = next ? document.querySelector<HTMLButtonElement>(`[data-chip="${CSS.escape(next)}"]`) : null;
+      if (target) target.focus();
+      else focusFilters();
+    });
+  };
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Active filters">
-      {keys.map((key) => (
-        <li key={key}>
-          <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5">
-            {chipLabel(key)}
-            <Button variant="ghost" size="icon-xs" aria-label={`Remove filter ${chipLabel(key)}`} onClick={() => go(paramsFromKeys(keys.filter((k) => k !== key), spec, params))}>
-              <X aria-hidden strokeWidth={1.5} />
-            </Button>
-          </span>
-        </li>
-      ))}
+      {keys.map((key, i) => {
+        const label = chipLabel(key, spec);
+        return (
+          <li key={key}>
+            <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5">
+              {label}
+              <Button variant="ghost" size="icon-xs" data-chip={key} aria-label={`Remove filter ${label}`} onClick={() => remove(i)}>
+                <X aria-hidden strokeWidth={1.5} />
+              </Button>
+            </span>
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+/** "Clear filters" for the no-match state: removes every filter, keeps the date range. */
+export function ClearFiltersButton() {
+  const params = useSearchParams();
+  const { go } = useNavigate();
+  return (
+    <Button
+      variant="outline"
+      onClick={() => {
+        const out = new URLSearchParams(params);
+        for (const name of FILTER_PARAMS) out.delete(name);
+        go(out, focusFilters);
+      }}
+    >
+      Clear filters
+    </Button>
   );
 }
 

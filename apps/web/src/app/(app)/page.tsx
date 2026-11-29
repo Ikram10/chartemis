@@ -23,6 +23,8 @@ import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedTrades } from "@/lib/analytics/scope";
 import { MAX_TRADES } from "@/lib/analytics/dataset";
+import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
+import { isSmallSample } from "@/components/sample-size";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -105,32 +107,27 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
     unstable_rethrow(e);
     return <FiguresUnavailable />;
   }
-  const { dataset, trades } = scoped;
+  const { dataset, trades, filtered, range } = scoped;
   if (!dataset.trades.length) return <EmptyKpis />;
   if (!trades.length) return <NoMatches />;
   const accounts = dataset.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance, trades: trades.filter((t) => t.accountId === a.id) }));
-  const kpis = <LiveKpis k={kpiFigures(accounts)} />;
-  if (!dataset.capped) return kpis;
+  const narrowed = filtered || range.preset !== "all";
   return (
     <div className="flex flex-col gap-2">
-      <p className="type-label text-muted-foreground" role="status">
-        Figures cover your newest {MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.
-      </p>
-      {kpis}
+      {narrowed ? <FilterScope trades={trades.length} rangeLabel={range.label} note="The Today and challenge cards use every trade" /> : null}
+      {dataset.capped ? (
+        <p className="type-label text-muted-foreground" role="status">
+          Figures cover your newest {MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.
+        </p>
+      ) : null}
+      <Greyed when={narrowed && isSmallSample(trades.length)}>
+        <LiveKpis k={kpiFigures(accounts)} />
+      </Greyed>
     </div>
   );
 }
 
-function NoMatches() {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="type-body text-muted-foreground" role="status">
-        No trades match these filters and dates.
-      </p>
-      <EmptyKpis />
-    </div>
-  );
-}
+
 
 async function Setup() {
   const progress = await loadSetupProgress("/");

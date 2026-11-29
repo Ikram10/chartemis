@@ -11,7 +11,7 @@
 import { DEFAULT_BREAKEVEN_R } from "../trade/r";
 import { reportStats, type ReportStats } from "../stats/period";
 import { addDays, mondayOf, monthOf, weekdayOf } from "./dates";
-import { groupLines, type GroupLine } from "./groups";
+import { groupLines, modelLineOf, type GroupLine } from "./groups";
 import { tagReport } from "./tags";
 import type { AnalyticsTrade } from "./trade";
 
@@ -67,14 +67,15 @@ export interface RecapFigures<T extends AnalyticsTrade = AnalyticsTrade> {
   readonly stats: ReportStats;
   readonly byModel: readonly GroupLine[];
   readonly bySetup: readonly GroupLine[];
-  readonly ruleBreaks: { readonly trades: readonly T[]; readonly netR: number };
+  /** Net R over the rule-break trades that have one; null with none (never 0R). */
+  readonly ruleBreaks: { readonly trades: readonly T[]; readonly netR: number | null };
   readonly recurringMistakes: readonly { readonly value: string; readonly trades: number }[];
   readonly fixFirst: FixFirst;
 }
 
 export interface RecapOptions<T extends AnalyticsTrade> {
   readonly mistakesCategory: string;
-  /** The model's display name for a trade (null = left out of the model lines). */
+  /** The model line a trade belongs to (null = left out); by default its model, none for a discretionary trade (Q140). */
   readonly modelOf?: (t: T) => string | null;
   /** The setup line a trade belongs to (null = left out). */
   readonly setupOf: (t: T) => string | null;
@@ -91,7 +92,8 @@ export function recapFigures<T extends AnalyticsTrade>(trades: readonly T[], opt
     trades.length && mistakes.cleanTrades === 0
       ? { kind: "no-baseline" }
       : costly.length
-        ? { kind: "cost", value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades, cleanTrades: mistakes.cleanTrades!, cleanAvgR: mistakes.cleanAvgR! }
+        ? // n = the mistake trades the cost was measured on (those with an R).
+          { kind: "cost", value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.withR, cleanTrades: mistakes.cleanTrades!, cleanAvgR: mistakes.cleanAvgR! }
         : {
             kind: "none",
             outperformed: mistakes.rows.filter((r) => (r.costR ?? 0) > 0).map((r) => ({ value: r.value, trades: r.trades })),
@@ -101,9 +103,9 @@ export function recapFigures<T extends AnalyticsTrade>(trades: readonly T[], opt
   return {
     trades,
     stats: reportStats(trades, breakevenR),
-    byModel: groupLines(trades, options.modelOf ?? ((t) => t.model), breakevenR),
+    byModel: groupLines(trades, options.modelOf ?? modelLineOf, breakevenR),
     bySetup: groupLines(trades, options.setupOf, breakevenR),
-    ruleBreaks: { trades: breaks, netR: breaks.reduce((a, t) => a + (t.r ?? 0), 0) },
+    ruleBreaks: { trades: breaks, netR: breaks.some((t) => t.r !== null) ? breaks.reduce((a, t) => a + (t.r ?? 0), 0) : null },
     recurringMistakes: mistakes.rows.filter((r) => r.trades >= RECURRING_MIN_TRADES).map((r) => ({ value: r.value, trades: r.trades })),
     fixFirst,
   };

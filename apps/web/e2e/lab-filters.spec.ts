@@ -56,6 +56,17 @@ test("a chip removes its filter; Clear all removes every one", async ({ page }) 
   await expect(netR(page)).toHaveText("+10.57R");
 });
 
+test("removing a chip moves focus to the next chip; Clear filters on no match keeps the range", async ({ page }) => {
+  await open(page, `${PATH}?symbol=EUR%2FUSD&side=short`);
+  await page.getByRole("button", { name: "Remove filter Symbol: EUR/USD" }).click();
+  await expect(page.getByRole("button", { name: "Remove filter Side: Short" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Filtered: " })).toContainText("All time");
+  await open(page, `${PATH}?side=long&range=last-month`);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\?range=last-month$/);
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeFocused();
+});
+
 test("a date preset and a custom range narrow the figures; nothing matching says so", async ({ page }) => {
   await open(page, PATH);
   await page.getByRole("button", { name: /All time/ }).click();
@@ -63,8 +74,8 @@ test("a date preset and a custom range narrow the figures; nothing matching says
   await page.getByLabel("End date").fill("2026-11-20");
   await page.getByRole("button", { name: "Apply range" }).click();
   await expect(page).toHaveURL(/range=custom&from=2026-11-16&to=2026-11-20/);
-  await expect(page.getByRole("button", { name: "16 Nov 2026 – 20 Nov 2026" })).toBeVisible();
-  await page.getByRole("button", { name: "16 Nov 2026 – 20 Nov 2026" }).click();
+  await expect(page.getByRole("button", { name: "16–20 Nov 2026" })).toBeVisible();
+  await page.getByRole("button", { name: "16–20 Nov 2026" }).click();
   await page.getByRole("button", { name: "Last month" }).click();
   await expect(page.getByRole("status").filter({ hasText: "No trades match" })).toBeVisible();
 });

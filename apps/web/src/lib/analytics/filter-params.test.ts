@@ -12,15 +12,15 @@ const spec = buildFilterSpec(SRC);
 
 describe("filter params", () => {
   it("round-trips panel keys through the URL, keeping other params", () => {
-    const keys = ["Symbol:EUR/USD", "Side:Short", "Mistakes:market chased", "Model:No model", "Session:Outside every session", "R-multiple ≥ 1.5", "Discretionary:Leave out discretionary"];
+    const keys = ["symbol:EUR/USD", "side:Short", "tag:c1:market chased", "model:No model", "session:Outside every session", "r ≥ 1.5", "disc:Leave out discretionary"];
     const params = paramsFromKeys(keys, spec, new URLSearchParams("range=this-month&view=day"));
     expect(params.toString()).toBe("range=this-month&view=day&symbol=EUR%2FUSD&side=short&r_min=1.5&tag=t1&session=%7Enone&model=%7Enone&disc=exclude");
     expect(keysFromParams(params, spec).sort()).toEqual([...keys].sort());
-    expect(chipLabel("Side:Short")).toBe("Side: Short");
+    expect(keys.map((k) => chipLabel(k, spec))).toEqual(["Symbol: EUR/USD", "Side: Short", "Mistakes: market chased", "Model: No model", "Session: Outside every session", "R-multiple ≥ 1.5 R", "Discretionary: Leave out discretionary"]);
   });
 
   it("drops unknown values and bad numbers", () => {
-    expect(keysFromParams(new URLSearchParams("side=up&r_min=abc&r_max=0x10&tag=nope&symbol=EUR/USD"), spec)).toEqual(["Symbol:EUR/USD"]);
+    expect(keysFromParams(new URLSearchParams("side=up&r_min=abc&r_max=0x10&tag=nope&symbol=EUR/USD"), spec)).toEqual(["symbol:EUR/USD"]);
   });
 
   it("builds the trade filter, with tag ids as category → values", () => {
@@ -40,6 +40,26 @@ describe("filter params", () => {
   });
 });
 
+describe("filter keys never collide with your labels (ui-reviewer, 29 Nov)", () => {
+  it("a tag category called Model with a tag SLQ is not the Model filter", () => {
+    const s = buildFilterSpec({ ...SRC, models: [{ id: "m1", name: "SLQ" }], tagCategories: [{ id: "c9", label: "Model", tags: [{ id: "t9", value: "SLQ" }] }] });
+    expect(paramsFromKeys(["tag:c9:SLQ"], s).toString()).toBe("tag=t9");
+    expect(paramsFromKeys(["model:SLQ"], s).toString()).toBe("model=m1");
+  });
+
+  it("an hour range becomes the hours it covers; an impossible one matches none", () => {
+    expect(filterFromParams({ hour_min: "7", hour_max: "9" }).hours).toEqual([7, 8, 9]);
+    expect(filterFromParams({ hour_min: "10", hour_max: "8" }).hours).toEqual([-1]);
+    expect(filterFromParams({}).hours).toEqual([]);
+  });
+
+  it("marks either-or groups single and keeps pick-one tag categories single", () => {
+    const s = buildFilterSpec({ ...SRC, tagCategories: [{ id: "c1", label: "Trend", pickOne: true, tags: [] }] });
+    const groups = s.flatMap((c) => c.groups);
+    expect(groups.filter((g) => g.single).map((g) => g.id)).toEqual(["side", "has_r", "hold", "graded", "tag:c1", "disc", "rule_break", "hard_miss", "a_plus"]);
+  });
+});
+
 describe("date range", () => {
   it("works the presets out against today", () => {
     expect(dateRangeFromParams({}, "2026-11-29")).toEqual({ preset: "all", label: "All time" });
@@ -50,7 +70,9 @@ describe("date range", () => {
   });
 
   it("custom ranges are checked and put in order; nonsense falls back to all", () => {
-    expect(dateRangeFromParams({ range: "custom", from: "2026-11-20", to: "2026-11-02" }, "2026-11-29")).toMatchObject({ from: "2026-11-02", to: "2026-11-20", label: "2 Nov 2026 – 20 Nov 2026" });
+    expect(dateRangeFromParams({ range: "custom", from: "2026-11-20", to: "2026-11-02" }, "2026-11-29")).toMatchObject({ from: "2026-11-02", to: "2026-11-20", label: "2–20 Nov 2026" });
+    expect(dateRangeFromParams({ range: "custom", from: "2026-10-28", to: "2026-11-13" }, "2026-11-29").label).toBe("28 Oct – 13 Nov 2026");
+    expect(dateRangeFromParams({ range: "custom", from: "2026-12-29", to: "2027-01-02" }, "2027-01-05").label).toBe("29 Dec 2026 – 2 Jan 2027");
     expect(dateRangeFromParams({ range: "custom", from: "2026-02-30" }, "2026-11-29").preset).toBe("all");
   });
 

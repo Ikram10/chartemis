@@ -16,6 +16,10 @@ export interface TagRef {
   readonly value: string;
 }
 
+/**
+ * Money figures over these trades add their money together, so they assume one currency: a caller
+ * with accounts in different currencies shows none (Q93), as `kpiFigures` does. R and pips always add.
+ */
 export interface AnalyticsTrade extends StatTrade {
   readonly id: string;
   /** The instrument as shown ("EUR/USD"). */

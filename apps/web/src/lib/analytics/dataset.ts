@@ -127,7 +127,7 @@ async function read(pathname: string): Promise<Dataset> {
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups are read, for "hard rule missed" as graded (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
   ]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
@@ -171,7 +171,8 @@ async function read(pathname: string): Promise<Dataset> {
         tags: tagsOf.get(t.id) ?? [],
         graded: review !== undefined,
         ruleBreak: review?.verdict === "rule-break",
-        hardRuleMissed: review ? hardMissed(review.groups) : false,
+        // Only a schema 1 snapshot is read (as `snapshotFrom`, non-negotiable 3).
+        hardRuleMissed: review && review.schema === 1 ? hardMissed(review.groups) : false,
         aPlus: review?.a_plus ?? false,
       };
     });

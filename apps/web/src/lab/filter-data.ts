@@ -31,9 +31,12 @@ export function labKpisFor(params: ParamsInput) {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
   const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
   const trades = filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to });
-  if (!trades.length) return { kpis: null, filtered: !isEmptyFilter(base) };
+  const narrowed = !isEmptyFilter(base) || range.preset !== "all";
+  if (!trades.length) return { kpis: null, trades: 0, narrowed, rangeLabel: range.label };
   return {
+    trades: trades.length,
+    narrowed,
+    rangeLabel: range.label,
     kpis: kpiFigures([{ currency: FTMO_ACCOUNT.currency, breakevenR: FTMO_ACCOUNT.breakevenR, startBalance: FTMO_ACCOUNT.baseBalance, trades: trades.map((t) => ({ r: t.r, net: t.net, pips: t.pips, day: t.day })) }]),
-    filtered: !isEmptyFilter(base),
   };
 }

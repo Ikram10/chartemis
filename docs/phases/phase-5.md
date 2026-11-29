@@ -82,7 +82,7 @@ The live Dashboard shows only the KPI row, the challenge cards, the Today card a
 | General | Symbol (your instruments), Side, Intraday / Multiday, Result (win / breakeven / loss on net R, ±0.1R), Has R / No R, R-multiple range, Lots range, Entry / exit price range, Graded / Not graded |
 | Tags | One multi-select per tag category in your library (pick-one categories as single select) |
 | Day & Time | Weekday, Session and Execution window (from your settings, plus "None"), Hour, Date |
-| Model | Your models plus "No model"; Discretionary (shown apart by default, include toggle, Q140); Rule break; Hard rule missed (automatic fail); A+; Score |
+| Model | Your models plus "No model"; Discretionary (counted by default on the Dashboard and the trade log, which are ledgers; "Leave out" or "Only" as a filter; a model's figures and Discipline leave them out on their own, Q140); Rule break; Hard rule missed (automatic fail); A+; Score |
 | Psychology | Mood, sleep, confidence (1–10 ranges), Emotion |
 | Trade type | Include missed trades (off by default) |
 | Insights | Each insight (5E) |
@@ -104,6 +104,60 @@ Open / Closed is not a filter, because stats use closed trades only.
 - `lib/trades/kpis.ts` and `periods.ts` call core `periodStats` instead of re-counting. Their figures are unchanged (tests).
 - `lib/analytics/dataset.ts`, the live filter categories, URL filter state and the date range. `PageHeader`'s Filters and date picker go live on the Dashboard and Trades. The live Trades views read the same filters.
 - Reviews: rules-auditor and server-code-reviewer; ui-reviewer on the Filters panel and the date picker.
+
+**Done in 5A (29 Nov 2026, branch `phase-5a-analytics-core`):**
+- **The search-param "hidden copy" is not a leftover bug.** With a whole page as the Suspense fallback, React streams the real page into a hidden `S:0` block and swaps it in when its script runs. So the raw HTML holds two copies, but once loaded the browser holds one. Checked on `/lab/dashboard?filters=open` and `/lab/trade/19-nov?tab=strategy`, and guarded by an e2e test after a URL change. The live pages suspend only the filtered parts, with skeletons.
+- **Core `analytics/`:**
+  - `trade`: the `AnalyticsTrade` shape;
+  - `dates`: Monday weeks, day keys;
+  - `days`: `tradeDays`, `dayStats`, `performanceSeries`;
+  - `tags`: `tagReport`, with mistake cost and the none bucket;
+  - `groups`: `byModel`, `groupLines`, `deepestFallR`, `compareSide`;
+  - `calendar`;
+  - `recaps`: `dueRecaps`, `recapFigures`;
+  - `health`: `healthScore`, `consistencyPct`;
+  - `filter`: `matchesFilter`, `filterTrades`.
+  Core `stats/` gains `resultCounts` and a per-trade `breakevenR`.
+- **The lab's `reports-data.ts` is an adapter over core,** and all 534 lab tests pass unchanged. The Overview's gross average R now divides by trades with R.
+- **`kpis.ts` and `periods.ts`** call core `resultCounts`. Their figures are unchanged (tests).
+- **Live:**
+  - `lib/analytics/dataset.ts`:
+    - up to 20,000 trades, newest kept, with a probe row;
+    - backtest accounts left out;
+    - grades and tags read only for the loaded trades, by trade id;
+    - only a grade's rule groups read from its snapshot;
+  - `filter-params.ts`: URL ↔ filter and date range; at most 50 values per param, decimals only;
+  - `scope.ts`, `narrow.ts`;
+  - the Dashboard's KPI row and the three Trades views follow the URL's filters and date range;
+  - the challenge and Today cards stay on every trade;
+  - past the cap the KPI row says so;
+  - a failed read under active filters withholds the rows rather than showing them unfiltered.
+- **Lab:** `/lab/app-shell/with-trades` takes the same URL params on the fixture month. The filtered capture is in `routes.ts`, and `e2e/lab-filters.spec.ts` covers Apply, Cancel, chips, Clear all, the ranges and axe in both themes.
+- **Reviews:**
+  - server-code-reviewer findings fixed: whole-user reads of grades and tags with silent caps; the snapshot transfer; discretionary trades hidden by default; the cap never shown; unfiltered rows on a failed read; URL limits.
+  - rules-auditor findings fixed:
+    - model lines (`byModel`, a recap's by model) leave discretionary trades out (Q140);
+    - "Fix this first" shows the n the cost used;
+    - a rule-break net R with no R is null;
+    - ties are compared within floating-point noise;
+    - a field (session, window) reports like a tag with its none bucket (`valuesOf`);
+    - a grade's hard rules are read only from a schema 1 snapshot.
+  - ui-reviewer findings fixed:
+    - a scope line ("Filtered: N trades · range") above the figures the filters change, and the Day and Week hero names the range in place of "all time";
+    - a filtered set under 10 trades is greyed, and says so;
+    - no matching trades shows one message with Clear filters;
+    - the panel keys each group by id, so your own tag category can't collide with a built-in one;
+    - either-or options (yes/no pairs, pick-one categories) allow one choice;
+    - Home and End in the category list, and solid focus outlines;
+    - a failed filter read says "Filters unavailable: reload the page" in place of a placeholder.
+  - rules-auditor findings noted:
+    - core money sums assume one currency, and callers show none for a mixed selection (Q93), as `kpiFigures` does;
+    - the lab's day key is the open day (fixture trades are intraday, so no figure changes);
+    - the lab's week label hard-codes "Nov". Accepted for now: the Dashboard and Trades read trades up to three times (ledger, list, dataset); deriving the others from the dataset comes with 5B.
+- **Applied, to confirm:**
+  - discretionary trades count by default on the Dashboard and the trade log; leaving them out is a filter with a chip;
+  - on the Trades views, a row the dataset doesn't hold (a missed or sample trade, or one on a backtest account) shows only while no filter beyond the date range is on;
+  - the view tabs don't carry the filters across.
 
 ### 5B — The full Dashboard (`phase-5b-dashboard`; no migration)
 - The fixed layout of design-direction §2.2 on real data, wired to the filters and the date range. Rows 1–5:
@@ -234,4 +288,6 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5D | Q126; the Wins vs Losses definition (Checkpoint A) |
 | 5E | Insight thresholds (Checkpoint A) |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
+| 5B | Q153 (consistency: a losing period, and money or R per day) |
+| 5C | Q154 (discretionary graded trades in the clean baseline) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

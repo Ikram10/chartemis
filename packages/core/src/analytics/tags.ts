@@ -47,6 +47,11 @@ export interface TagReportOptions {
   readonly mistakes?: boolean;
   /** Add a bucket, under this label, for trades with no tag in the category. */
   readonly noneLabel?: string;
+  /**
+   * The values a trade has in this "category", when they are a field rather than tags (session,
+   * execution window: derived, never tagged; 4B-ii note). Defaults to the trade's tags in `category`.
+   */
+  readonly valuesOf?: (t: AnalyticsTrade) => readonly string[];
 }
 
 export interface TagReport<T extends AnalyticsTrade = AnalyticsTrade> {
@@ -89,10 +94,11 @@ function rowStats<T extends AnalyticsTrade>(value: string, none: boolean, rows: 
 
 export function tagReport<T extends AnalyticsTrade>(trades: readonly T[], category: string, options: TagReportOptions = {}): TagReport<T> {
   const breakevenR = options.breakevenR ?? DEFAULT_BREAKEVEN_R;
-  const values = [...new Set(trades.flatMap((t) => tagsIn(t, category)))];
-  let rows = values.map((v) => rowStats(v, false, trades.filter((t) => tagsIn(t, category).includes(v)), breakevenR));
+  const valuesOf = options.valuesOf ?? ((t: AnalyticsTrade) => tagsIn(t, category));
+  const values = [...new Set(trades.flatMap((t) => valuesOf(t)))];
+  let rows = values.map((v) => rowStats(v, false, trades.filter((t) => valuesOf(t).includes(v)), breakevenR));
   if (options.noneLabel !== undefined) {
-    const untagged = trades.filter((t) => tagsIn(t, category).length === 0);
+    const untagged = trades.filter((t) => valuesOf(t).length === 0);
     if (untagged.length) rows.push(rowStats(options.noneLabel, true, untagged, breakevenR));
   }
   const symbols = [...new Set(trades.map((t) => t.symbol))].sort();
@@ -100,7 +106,7 @@ export function tagReport<T extends AnalyticsTrade>(trades: readonly T[], catego
   let cleanAvgR: number | undefined;
   let cleanTrades: number | undefined;
   if (options.mistakes) {
-    const clean = trades.filter((t) => t.graded && tagsIn(t, category).length === 0 && t.r !== null);
+    const clean = trades.filter((t) => t.graded && valuesOf(t).length === 0 && t.r !== null);
     cleanTrades = clean.length;
     cleanAvgR = meanR(clean) ?? undefined;
     if (cleanAvgR !== undefined) {
@@ -141,8 +147,9 @@ export function tagReport<T extends AnalyticsTrade>(trades: readonly T[], catego
         mostActive: [...tagged].sort((a, b) => b.trades - a.trades || b.net.r - a.net.r)[0]!,
         bestWinRate: [...tagged].sort((a, b) => rate(b) - rate(a) || b.trades - a.trades)[0]!,
         ties: {
-          best: tagged.filter((x) => x.net.r === byNet[0]!.net.r).length,
-          least: tagged.filter((x) => x.net.r === byNet.at(-1)!.net.r).length,
+          // Unrounded sums: equal within floating-point noise is a tie.
+          best: tagged.filter((x) => Math.abs(x.net.r - byNet[0]!.net.r) < 1e-9).length,
+          least: tagged.filter((x) => Math.abs(x.net.r - byNet.at(-1)!.net.r) < 1e-9).length,
           mostActive: tagged.filter((x) => x.trades === Math.max(...tagged.map((y) => y.trades))).length,
           bestWinRate: tagged.filter((x) => rate(x) === Math.max(...tagged.map(rate))).length,
         },

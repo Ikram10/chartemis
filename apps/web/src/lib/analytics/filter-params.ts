@@ -14,6 +14,11 @@ export interface SpecOption {
 }
 
 export interface SpecGroup {
+  /**
+   * The group's own key, never its label (labels are yours, so a tag category called "Model" must
+   * not tick the Model filter; ui-reviewer, 29 Nov): the param, or `tag:<category id>`.
+   */
+  readonly id: string;
   readonly label: string;
   /** The URL param; a range uses `<param>_min` and `<param>_max`. */
   readonly param: string;
@@ -21,6 +26,8 @@ export interface SpecGroup {
   readonly range?: { readonly unit?: string };
   /** Shown when the group has nothing to pick yet. */
   readonly note?: string;
+  /** One option at most (picking one clears the others): yes/no pairs, Discretionary, pick-one tag categories. */
+  readonly single?: boolean;
 }
 
 export interface SpecCategory {
@@ -34,7 +41,7 @@ export interface FilterSources {
   readonly symbols: readonly string[];
   readonly models: readonly { readonly id: string; readonly name: string }[];
   /** Your tag library (active categories and tags). */
-  readonly tagCategories: readonly { readonly id: string; readonly label: string; readonly tags: readonly { readonly id: string; readonly value: string }[] }[];
+  readonly tagCategories: readonly { readonly id: string; readonly label: string; readonly pickOne?: boolean; readonly tags: readonly { readonly id: string; readonly value: string }[] }[];
   /** Session and execution-window labels from your settings. */
   readonly sessions: readonly string[];
   readonly windows: readonly string[];
@@ -52,54 +59,55 @@ const yesNo = (yes: string, no: string): SpecOption[] => [
 
 /** The Filters panel's categories and groups, from the user's own data. */
 export function buildFilterSpec(src: FilterSources): SpecCategory[] {
+  const g = (param: string, label: string, rest: Omit<SpecGroup, "id" | "param" | "label">): SpecGroup => ({ id: param, param, label, ...rest });
   return [
     {
       id: "general",
       label: "General",
       groups: [
-        { label: "Symbol", param: "symbol", options: src.symbols.map((s) => ({ label: s, value: s })), note: "No instruments yet" },
-        { label: "Side", param: "side", options: [{ label: "Long", value: "long" }, { label: "Short", value: "short" }] },
-        { label: "Result", param: "result", options: [{ label: "Win", value: "win" }, { label: "Breakeven", value: "breakeven" }, { label: "Loss", value: "loss" }] },
-        { label: "R", param: "has_r", options: yesNo("Has R", "No R (no stop)") },
-        { label: "Intraday / Multiday", param: "hold", options: [{ label: "Intraday", value: "intraday" }, { label: "Multiday", value: "multiday" }] },
-        { label: "Graded", param: "graded", options: yesNo("Graded", "Not graded") },
-        { label: "R-multiple", param: "r", range: { unit: "R" } },
-        { label: "Position size", param: "lots", range: { unit: "lots" } },
+        g("symbol", "Symbol", { options: src.symbols.map((s) => ({ label: s, value: s })), note: "No instruments yet" }),
+        g("side", "Side", { options: [{ label: "Long", value: "long" }, { label: "Short", value: "short" }], single: true }),
+        g("result", "Result", { options: [{ label: "Win", value: "win" }, { label: "Breakeven", value: "breakeven" }, { label: "Loss", value: "loss" }] }),
+        g("has_r", "R", { options: yesNo("Has R", "No R (no stop)"), single: true }),
+        g("hold", "Intraday / Multiday", { options: [{ label: "Intraday", value: "intraday" }, { label: "Multiday", value: "multiday" }], single: true }),
+        g("graded", "Graded", { options: yesNo("Graded", "Not graded"), single: true }),
+        g("r", "R-multiple", { range: { unit: "R" } }),
+        g("lots", "Position size", { range: { unit: "lots" } }),
       ],
     },
     {
       id: "tags",
       label: "Tags",
       groups: src.tagCategories.length
-        ? src.tagCategories.map((c) => ({ label: c.label, param: "tag", options: c.tags.map((t) => ({ label: t.value, value: t.id })), note: "No tags in this category" }))
-        : [{ label: "Tags", param: "tag", note: "No tags yet" }],
+        ? src.tagCategories.map((c) => ({ id: `tag:${c.id}`, label: c.label, param: "tag", options: c.tags.map((t) => ({ label: t.value, value: t.id })), note: "No tags in this category", single: c.pickOne }))
+        : [{ id: "tag", label: "Tags", param: "tag", note: "No tags yet" }],
     },
     {
       id: "day-time",
       label: "Day & Time",
       groups: [
-        { label: "Weekday", param: "weekday", options: WEEKDAYS.map((d, i) => ({ label: d, value: String(i) })) },
-        { label: "Session", param: "session", options: [...src.sessions.map((s) => ({ label: s, value: s })), { label: "Outside every session", value: NONE }] },
-        { label: "Execution window", param: "window", options: [...src.windows.map((w) => ({ label: w, value: w })), { label: "Outside every window", value: NONE }] },
-        { label: "Hour opened", param: "hour", options: Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, "0")}:00`, value: String(h) })) },
+        g("weekday", "Weekday", { options: WEEKDAYS.map((d, i) => ({ label: d, value: String(i) })) }),
+        g("session", "Session", { options: [...src.sessions.map((s) => ({ label: s, value: s })), { label: "Outside every session", value: NONE }] }),
+        g("window", "Execution window", { options: [...src.windows.map((w) => ({ label: w, value: w })), { label: "Outside every window", value: NONE }] }),
+        g("hour", "Hour opened, your time zone (0–23)", { range: { unit: "h" } }),
       ],
     },
     {
       id: "model",
       label: "Model",
       groups: [
-        { label: "Model", param: "model", options: [...src.models.map((m) => ({ label: m.name, value: m.id })), { label: "No model", value: NONE }] },
-        { label: "Discretionary", param: "disc", options: [{ label: "Leave out discretionary", value: "exclude" }, { label: "Only discretionary", value: "only" }] },
-        { label: "Rule break", param: "rule_break", options: yesNo("Rule break", "No rule break") },
-        { label: "Hard rule missed", param: "hard_miss", options: yesNo("Hard rule missed", "No hard rule missed") },
-        { label: "A+", param: "a_plus", options: yesNo("A+", "Not A+") },
+        g("model", "Model", { options: [...src.models.map((m) => ({ label: m.name, value: m.id })), { label: "No model", value: NONE }] }),
+        g("disc", "Discretionary", { options: [{ label: "Leave out discretionary", value: "exclude" }, { label: "Only discretionary", value: "only" }], single: true }),
+        g("rule_break", "Rule break", { options: yesNo("Rule break", "No rule break"), single: true }),
+        g("hard_miss", "Hard rule missed", { options: yesNo("Hard rule missed", "No hard rule missed"), single: true }),
+        g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
       ],
     },
   ];
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour", "model", "disc", "rule_break", "hard_miss", "a_plus"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -114,7 +122,9 @@ function toSearch(input: ParamsInput): URLSearchParams {
 }
 
 const boundSymbol = (bound: "min" | "max") => (bound === "min" ? "≥" : "≤");
+/** A range key, by group id: "r ≥ 1.5". */
 export const rangeKey = (group: string, bound: "min" | "max", value: string) => `${group} ${boundSymbol(bound)} ${value}`;
+/** An option key, by group id: "side:Short", "tag:<category id>:market chased". */
 const optionKey = (group: string, option: string) => `${group}:${option}`;
 
 /** A plain decimal ("1.5", "-2"); anything else (hex, commas, words) is no bound. */
@@ -132,12 +142,12 @@ export function keysFromParams(input: ParamsInput, spec: readonly SpecCategory[]
     if (g.range) {
       for (const bound of ["min", "max"] as const) {
         const v = finite(p.get(`${g.param}_${bound}`));
-        if (v !== undefined) keys.push(rangeKey(g.label, bound, String(v)));
+        if (v !== undefined) keys.push(rangeKey(g.id, bound, String(v)));
       }
       continue;
     }
     const values = p.getAll(g.param);
-    for (const o of g.options ?? []) if (values.includes(o.value)) keys.push(optionKey(g.label, o.label));
+    for (const o of g.options ?? []) if (values.includes(o.value)) keys.push(optionKey(g.id, o.label));
   }
   return keys;
 }
@@ -149,13 +159,13 @@ export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCateg
   for (const g of spec.flatMap((c) => c.groups)) {
     if (g.range) {
       for (const bound of ["min", "max"] as const) {
-        const prefix = rangeKey(g.label, bound, "");
+        const prefix = rangeKey(g.id, bound, "");
         const v = finite(keys.find((k) => k.startsWith(prefix))?.slice(prefix.length) ?? null);
         if (v !== undefined) out.set(`${g.param}_${bound}`, String(v));
       }
       continue;
     }
-    for (const o of g.options ?? []) if (keys.includes(optionKey(g.label, o.label))) out.append(g.param, o.value);
+    for (const o of g.options ?? []) if (keys.includes(optionKey(g.id, o.label))) out.append(g.param, o.value);
   }
   return out;
 }
@@ -166,8 +176,18 @@ export function asksForFilters(input: ParamsInput): boolean {
   return [...FILTER_PARAMS, "range", "from", "to"].some((k) => p.has(k));
 }
 
-/** "Side:Long" → "Side: Long". */
-export const chipLabel = (key: string) => key.replace(/^([^:≥≤]+):/, "$1: ");
+/** A key as its chip reads: "Side: Short", "Mistakes: market chased", "R-multiple ≥ 1.5 R". */
+export function chipLabel(key: string, spec: readonly SpecCategory[]): string {
+  for (const g of spec.flatMap((c) => c.groups)) {
+    if (g.range) {
+      for (const bound of ["min", "max"] as const) {
+        const prefix = rangeKey(g.id, bound, "");
+        if (key.startsWith(prefix)) return `${g.label.replace(/,.*$/, "")} ${boundSymbol(bound)} ${key.slice(prefix.length)}${g.range.unit ? ` ${g.range.unit}` : ""}`;
+      }
+    } else if (key.startsWith(`${g.id}:`)) return `${g.label}: ${key.slice(g.id.length + 1)}`;
+  }
+  return key;
+}
 
 /** Yes, no, or absent when both or neither are picked. */
 function flag(values: readonly string[]): boolean | undefined {
@@ -208,7 +228,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     lots: range("lots"),
     tags,
     weekdays: ints(list("weekday"), 6),
-    hours: ints(list("hour"), 23),
+    hours: hourRange(finite(p.get("hour_min")), finite(p.get("hour_max"))),
     sessions: nullable(list("session")),
     windows: nullable(list("window")),
     models: nullable(list("model")),
@@ -217,6 +237,15 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     hardRuleMissed: flag(list("hard_miss")),
     aPlus: flag(list("a_plus")),
   };
+}
+
+/** The hours a from/to range covers (0–23, both included); none when neither bound is set. */
+function hourRange(min: number | undefined, max: number | undefined): number[] {
+  if (min === undefined && max === undefined) return [];
+  const lo = Math.max(0, Math.ceil(min ?? 0));
+  const hi = Math.min(23, Math.floor(max ?? 23));
+  // An impossible range matches nothing, never everything.
+  return lo <= hi ? Array.from({ length: hi - lo + 1 }, (_, i) => lo + i) : [-1];
 }
 
 /** tag id → its category id and value, from the spec sources. */
@@ -246,6 +275,17 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (s: string | null): s is string => s !== null && DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const shortDate = (key: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}T00:00:00Z`));
 
+/** "2–13 Nov 2026", "28 Oct – 13 Nov 2026", "29 Dec 2026 – 2 Jan 2027": the shared month or year once. */
+function spanLabel(from: string, to: string): string {
+  if (from === to) return shortDate(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${shortDate(to)}`;
+  if (from.slice(0, 4) === to.slice(0, 4)) {
+    const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
+    return `${dayMonth} – ${shortDate(to)}`;
+  }
+  return `${shortDate(from)} – ${shortDate(to)}`;
+}
+
 /** The date range the URL asks for, worked out against `today` (a day key in the user's zone). */
 export function dateRangeFromParams(input: ParamsInput, today: string, fallback: Exclude<RangePreset, "custom"> = "all"): DateRange {
   const p = toSearch(input);
@@ -270,7 +310,7 @@ export function dateRangeFromParams(input: ParamsInput, today: string, fallback:
       let to = isDay(t) ? t : undefined;
       if (from && to && from > to) [from, to] = [to, from];
       if (!from && !to) return { preset: "all", label: "All time" };
-      return { preset, from, to, label: from && to ? `${shortDate(from)} – ${shortDate(to)}` : from ? `From ${shortDate(from)}` : `To ${shortDate(to!)}` };
+      return { preset, from, to, label: from && to ? spanLabel(from, to) : from ? `From ${shortDate(from)}` : `To ${shortDate(to!)}` };
     }
   }
 }

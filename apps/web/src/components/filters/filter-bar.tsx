@@ -27,7 +27,12 @@ async function dataset(pathname: string) {
 
 async function Controls({ pathname, defaultRange }: { pathname: string; defaultRange: Preset }) {
   const d = await dataset(pathname);
-  if (!d) return <FilterBarPlaceholder />;
+  if (!d)
+    return (
+      <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground" role="status">
+        <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> Filters unavailable: reload the page
+      </span>
+    );
   // Before the first trade there is nothing to filter (3R-iv): the period as plain text.
   if (!d.trades.length) return <NoTradesPeriod />;
   return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} />;

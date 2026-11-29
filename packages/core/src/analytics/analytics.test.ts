@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareSide, deepestFallR, groupLines } from "./groups";
+import { byModel, compareSide, deepestFallR, groupLines } from "./groups";
 import { yearCalendar, monthCalendar } from "./calendar";
 import { addDays, daysBetween, mondayOf, weekdayOf } from "./dates";
 import { dayStats, performanceSeries, tradeDays } from "./days";
@@ -271,5 +271,30 @@ describe("filter", () => {
     expect(isEmptyFilter({ discretionary: "include", symbols: [], tags: { x: [] }, r: {} })).toBe(true);
     expect(isEmptyFilter({ hasR: true })).toBe(false);
     expect(isEmptyFilter({ discretionary: "exclude" })).toBe(false);
+  });
+});
+
+describe("rules-audit follow-ups (5A)", () => {
+  it("model figures leave discretionary trades out (Q140)", () => {
+    const t = [trade("2026-11-02", 1), trade("2026-11-03", -1, { discretionary: true })];
+    expect(byModel(t).map((m) => [m.model, m.trades.length])).toEqual([["SLQ", 1]]);
+    expect(recapFigures(t, { mistakesCategory: "m", setupOf: () => null }).byModel.map((l) => l.trades)).toEqual([1]);
+  });
+
+  it("fix this first counts the mistake trades the cost was measured on; rule-break net R is null with no R", () => {
+    const m = [{ category: "mistakes", value: "x" }];
+    const t = [trade("2026-11-02", 1), trade("2026-11-03", -1, { tags: m }), trade("2026-11-04", null, { tags: m, ruleBreak: true })];
+    const r = recapFigures(t, { mistakesCategory: "mistakes", setupOf: () => null });
+    expect(r.fixFirst).toMatchObject({ kind: "cost", trades: 1 });
+    expect(r.ruleBreaks.netR).toBeNull();
+  });
+
+  it("a field (session, window) can be reported like a tag, with its none bucket", () => {
+    const t = [trade("2026-11-02", 1), trade("2026-11-03", -1, { window: null })];
+    const r = tagReport(t, "window", { valuesOf: (x) => (x.window ? [x.window] : []), noneLabel: "No window" });
+    expect(r.rows.map((x) => [x.value, x.trades])).toEqual([
+      ["8 - 9am", 1],
+      ["No window", 1],
+    ]);
   });
 });

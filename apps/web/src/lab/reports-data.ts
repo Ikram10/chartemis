@@ -579,7 +579,7 @@ function buildRecap(kind: "weekly" | "monthly", id: string, label: string, creat
     discipline: disciplineScore(rows.map((r) => r.fixture)),
     byModel: lines(rows, (t) => t.model),
     bySetup: lines(rows, (t) => t.row.fixture.setup),
-    ruleBreaks: { trades: rowsOf(f.ruleBreaks.trades), netR: f.ruleBreaks.netR },
+    ruleBreaks: { trades: rowsOf(f.ruleBreaks.trades), netR: f.ruleBreaks.netR ?? 0 },
     recurringMistakes: f.recurringMistakes,
     fixFirst: f.fixFirst,
   };

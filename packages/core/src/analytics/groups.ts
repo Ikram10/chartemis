@@ -15,11 +15,15 @@ export interface ModelLine<T extends AnalyticsTrade = AnalyticsTrade> {
   readonly net: StatAmount;
 }
 
-/** Net by model, in order of first appearance. */
+/** The model a trade counts under in model figures: none for a discretionary trade (Q140, Q101 "shown apart"). */
+export const modelLineOf = (t: AnalyticsTrade): string | null => (t.discretionary ? null : t.model);
+
+/** Net by model, in order of first appearance. Discretionary trades are left out (Q140). */
 export function byModel<T extends AnalyticsTrade>(trades: readonly T[]): ModelLine<T>[] {
-  const models = [...new Set(trades.map((t) => t.model))];
+  const counted = trades.filter((t) => !t.discretionary);
+  const models = [...new Set(counted.map((t) => t.model))];
   return models.map((model) => {
-    const list = trades.filter((t) => t.model === model);
+    const list = counted.filter((t) => t.model === model);
     return { model, trades: list, net: sumAmount(list.map(netOf)) };
   });
 }
