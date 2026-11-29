@@ -93,6 +93,7 @@ export function AppDashboard({
   today,
   todayBelow,
   cards,
+  widgets,
   kpis,
   dateRange = "This month",
   period,
@@ -114,6 +115,8 @@ export function AppDashboard({
   todayBelow?: ReactNode;
   /** The challenge cards, already in a `ChallengeGrid`. */
   cards?: ReactNode;
+  /** Rows 2–5 of the Dashboard (Phase 5B), once trades exist. */
+  widgets?: ReactNode;
   /** The KPI row on real trades; without it, the "—" row before any trade. */
   kpis?: ReactNode;
   /** The period the figures cover, shown in the header. */
@@ -134,6 +137,7 @@ export function AppDashboard({
         {kpis ?? <EmptyKpis />}
         {todayBelow}
         {cards}
+        {widgets}
         <section aria-label="Next step" className="card-surface empty:hidden">
           {nextStep}
         </section>
