@@ -61,8 +61,8 @@ Table with search, sort, filter, configurable columns, bulk actions · reviewed 
 | Strategy checklist | Tick rules followed; rules filtered by outcome | Core | 3–4 |
 | Executions | Every fill, editable, costs per fill | Core | 4 |
 | Tags and rating | Tags by category; 1–5 rating (Chartemis: rubric stars) | Core | 4 |
-| MAE / MFE, efficiency scale | Worst/best price during the trade; captured vs available | Core | 4 hand-entered (decided 26 Nov: no price data in Phase 4); computed from prices in 5 or V2 |
-| Running P&L, chart | P&L path; chart with execution arrows | Core | 4 from fills only (running P&L points at entry and each exit); price path and chart in 5 or V2 |
+| MAE / MFE, efficiency scale | Worst/best price during the trade; captured vs available | Core | 4 hand-entered (decided 26 Nov: no price data in Phase 4); computed from prices in V2 (29 Nov: no price data in Phase 5) |
+| Running P&L, chart | P&L path; chart with execution arrows | Core | 4 from fills only (running P&L points at entry and each exit); price path and chart in V2 |
 | Notes, attachments | Trade note or day journal with templates; screenshots | Core | 4 |
 | Insights button | Trade-level insights | Core | 5 |
 
@@ -81,7 +81,7 @@ Global: date range, accounts, General (instrument, intraday/multiday, open/close
 ### 10. Insights
 Trade-level (16): drawdown exceeds profit, drawdown vs profit positive, exceeded average hold time, peak above avg win but closed below, green to breakeven, green to red, held loser long, loss streak short gap, maximise your profit, most time in drawdown, no drawdown, not strong, red to green, scale in, scale out, unusual volume.
 Day-level (15): average loss exceeds average win, deep in drawdown, flip-flop red, flip-flop green, high conviction, left money on table, low efficiency, gave back peak profit, overconfidence, overtrading vs 60-day average, patience paid off, perfect day, revenge cycle, tilt session, unusual number of trades.
-**Phase 5** for fill-based ones; price-path ones need price data (Phase 5 or V2; none in Phase 4, decided 26 Nov).
+**Phase 5** for fill-based ones (and those reading a hand-entered MAE/MFE, where recorded); price-path ones are **V2** (no price data in Phase 5, Ikram 29 Nov 2026). The per-rule list is in `docs/phases/phase-5.md` 5E.
 
 ### 11. Imports and accounts
 cTrader CSV (4) · broker auto-sync (V2) · manual entry (4) · commissions, fees, swap, multi-currency (4) · breakeven threshold (2) · prop fees, resets, payouts by hand (2).
@@ -112,7 +112,7 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
   - average drawdown = the mean of each episode's max depth (an episode runs from a new peak to the next new peak);
   - daily drawdown = the worst cumulative realised net P&L during the day ÷ the day's starting balance (≤ 0), shown against the −2% daily stop.
   - **average daily drawdown** = the mean over all trading days (days with at least one closed trade), winning days included. It is labelled "avg over N trading days" and shown beside the worst day (max daily drawdown) (19 Nov 2026).
-  - **Health score** uses this realised drawdown: its max drawdown % is (peak − current) ÷ peak equity, and **recovery factor = net profit $ ÷ max drawdown $**. The Health score itself stays a labelled placeholder composite until Ikram defines its axes and weights (19 Nov 2026).
+  - **Health score** uses this realised drawdown: its max drawdown % is (peak − current) ÷ peak equity, and **recovery factor = net profit $ ÷ max drawdown $**. ~~The Health score itself stays a labelled placeholder composite until Ikram defines its axes and weights (19 Nov 2026).~~ Superseded 29 Nov 2026: the formula below is adopted with its fixes (Q9, Q12).
   - **Realised:** P&L is realised only at exit fills, and a partial exit realises only its closed lots. Half the round-turn commission is realised at the entry and half with each exit's share of the lots, as cTrader charges it (19 Nov 2026).
   - **Episodes:** only peak-to-peak stretches with a fall count. An episode not yet recovered counts with its depth so far (19 Nov 2026).
 - **Mistake rows** are shown as they are, with no reordering and no good-colouring. A mistake whose trades beat the clean trades carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome." and is greyed under the sample threshold. The "Smallest cost" card picks only among real costs (below zero); outperformers stay in the table and charts with their note (19 Nov 2026).
@@ -142,10 +142,17 @@ Added by Ikram, 26–27 Nov 2026 (Phase 4B-iii-a, core `accounts/ledger.ts`):
 Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg win, avg loss, avg trade P&L; largest profit, loss, profitable day, losing day; counts of trades, wins, losses, BE, open; max consecutive wins, losses, winning days, losing days; total commissions, fees, swap; avg hold time (all, winners, losers, scratch); trading days, winning/losing/BE days, logged days; avg planned and realized R; expectancy; Sharpe and Sortino (not in V1, Ikram 19 Nov 2026); long and short win rate; avg and max daily drawdown.
 
 ### Health score (Zella Score formula, linear interpolation inside bands)
+**Adopted by Ikram on 29 Nov 2026 (Q9, Q12), with these fixes:**
+- max drawdown % and the consistency value are clamped to 0–100 before scoring;
+- below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8 (in place of a flat 20), and 0 at 1.0 or below;
+- greyed under 10 trades with R.
+
+Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
+
 | Metric | Weight | Scoring |
 | --- | --- | --- |
-| Profit factor | 25% | 2.6+ = 100 · 2.4–2.59 = 90–99 · 2.2–2.39 = 80–89 · 2.0–2.19 = 70–79 · 1.9–1.99 = 60–69 · 1.8–1.89 = 50–59 · <1.8 = 20 |
-| Avg win / avg loss | 20% | Same bands |
+| Profit factor | 25% | 2.6+ = 100 · 2.4–2.59 = 90–99 · 2.2–2.39 = 80–89 · 2.0–2.19 = 70–79 · 1.9–1.99 = 60–69 · 1.8–1.89 = 50–59 · 1.0–1.79 = 0–49, linear (29 Nov; was <1.8 = 20) · ≤1.0 = 0 |
+| Avg win / avg loss | 20% | Same bands (with the 29 Nov fix below 1.8) |
 | Max drawdown | 20% | 100 − max drawdown % |
 | Win % | 15% | (win % ÷ 60) × 100, capped at 100 |
 | Recovery factor | 10% | 3.5+ = 100 · 3.0–3.49 = 70–89 · 2.5–2.99 = 60–69 · 2.0–2.49 = 50–59 · 1.5–1.99 = 30–49 · 1.0–1.49 = 1–29 · <1.0 = 0 |

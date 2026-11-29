@@ -1,0 +1,237 @@
+# Phase 5 — Analytics
+
+**Plan approved by Ikram on 29 Nov 2026** (plan mode). This spec is the written form of that plan, for his approval in the spec PR. Sub-phases 5A–5F, stacked; each ends with Ikram's approval on its preview.
+
+## Context
+Phase 4 is live. Prod has migrations 0001–0025, and `main` has #57 merged.
+
+The analytics that make up the master-plan Phase 5 row exist only in the lab:
+- the Dashboard's Health and Discipline radars, heat map, charts, calendar, scatter plots and recent trades;
+- Reports (Performance, Overview, Tags, Compare, Calendar, Recaps);
+- the Filters panel.
+
+The live Dashboard shows only the KPI row, the challenge cards, the Today card and Getting started.
+
+**Exit (master-plan §5):** every figure matches a hand calculation on the fixture set, and each insight and automatic fail has a test.
+
+**Decided before this spec (Ikram, 29 Nov 2026):**
+- **Health score (closes Q9 and Q12).** It keeps the documented six metrics and weights (feature-parity "Health score"), with these fixes:
+  - max drawdown % and the consistency value are clamped to 0–100 before scoring;
+  - below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8, so there is no jump from 50 to 20; at 1.0 or below they score 0;
+  - the recovery-factor bands stay as documented: they meet at 69 / 70 at 3.0, but 3.49 (89) → 3.5 (100) still jumps; confirm at 5B;
+  - applied, to confirm at 5B: an axis with no data (e.g. no losses, so no avg win / avg loss) shows "—" and the score is left out, never 0;
+  - the whole score is greyed under 10 trades with R.
+- **What-If, the pivot grid and the custom stats builder** come last (5F), after the Dashboard, reports and insights are live.
+- **No price data in Phase 5.** The candlestick chart, MAE/MFE computed from prices, the running P&L from prices and price-path insights move to **V2**, with the commercial source chosen alongside Q112. Hand-entered MAE/MFE (4B-iii-b) may still feed insights where it is recorded.
+- **Q125 closed:** backtest accounts are left out of the Dashboard and Reports, as Q145 does for Today and Progress. Phase 6 gives them their own view.
+
+## Approach
+**One pattern for every screen:** a server dataset feeds core figures, which feed presentational components through props.
+- The lab and the app share the components.
+- The lab runs the fixture month through the same core functions, so the hand-calculated fixture figures stay the test oracle.
+- This follows what 4A did for `trades-data.ts`, and what `ModelDetail` and the Progress screen already do.
+
+**Reused, not rewritten:**
+
+| Area | What we reuse |
+|---|---|
+| Core stats | `packages/core/src/stats/`: `periodStats`, `reportStats`, `expectancyR`, `maxDrawdown`, `recoveryFactor`, `realisedPath`, `dailyDrawdowns`, `longestStreak`, `longestDayStreak`, `tradeResult`, `dayResult`. All handle nullable R |
+| Grading | `apps/web/src/lib/grading/figures.ts` (`ruleStats`, `disciplineOf`, `sectionRate`) and `lib/models/figures.ts` |
+| Charts | `components/charts/*`: `CumulativeRChart`, `DailyRBars`, `DrawdownChart`, `BalanceChart`, `TradeTimeScatter`, `TradeDurationScatter`, `ScoreRadar`, `WinGauge`, `ProfitRing`, `TwoBar` |
+| Other components | `HeatMap`, `MonthCalendar`, `StatWidget`, `SampleSized`, `DashboardCard`; `components/reports/stat-parts.tsx` |
+| Live data | `lib/trades/ledger.ts`, `lib/dashboard/views.ts`, `lib/progress/view.ts`, `lib/accounts/selection.ts` (the account cookie), `lib/view-mode.ts` |
+| Filters | `components/filter-panel.tsx`, `lib/filters.ts` |
+
+**The dataset** (`apps/web/src/lib/analytics/dataset.ts`) is one cached read per request:
+- **what it reads:** live, closed trades on the selected active accounts, not backtest (Q125), with:
+  - their legs, for the realised path;
+  - their tag ids;
+  - each trade's stored grade summary (verdict, A+, section results, rule results);
+  - the day entries (mood, sleep, confidence, closed);
+- **paging:** 1000-row pages up to **20,000 trades**, with a visible "capped" note past that. SQL aggregates wait for Q112 (single-user scale);
+- **trade types:** missed and sample trades are left out before any stat. A "Include missed trades" filter can bring missed trades in where the report allows it (feature-parity decision 4).
+
+**Core `packages/core/src/analytics/`** is pure and tested with Vitest. It is ported from `apps/web/src/lab/reports-data.ts` with nullable R. The lab's code assumes R is never null and reads the fixtures directly.
+
+| File | Ported from (lab) | Notes |
+|---|---|---|
+| `filter.ts` | `filterRows` | The trade predicate for every filter category below |
+| `days.ts` | `dayStats`, `performanceSeries`, `monthHeadline` | Day stats; day, week and month series; Monday weeks |
+| `tags.ts` | `tagReport` | Per-tag stats, mistake cost against clean graded trades, the tag × symbol grid. Adds a **"No window" / "No session"** bucket for trades opened outside every window (4B-ii note) |
+| `models.ts` | `byModel` | Per-model figures; per-rule figures stay in `lib/grading/figures.ts` |
+| `compare.ts` | `compareGroups`, `deepestFallR` | Any two filtered sets |
+| `calendar.ts` | `yearCalendar` | Any year (the lab's is hard-coded to Nov 2026) |
+| `recaps.ts` | `recaps` (with its internal `buildRecap`) | Any period, in the user's zone |
+| `health.ts` | new | The decided formula |
+| `buckets.ts` | new (5D) | Day & Time, Symbols, Risk, Wins vs Losses |
+| `insights/` | new (5E) | Fill-based rules |
+
+`apps/web/src/lab/reports-data.ts` becomes an adapter over these, and every lab test passes unchanged.
+
+**Filters and the date range live in the URL** (search params):
+- server pages compute filtered figures, links can be shared, and Back works;
+- the account selection stays in its cookie;
+- the `lib/filters.ts` zustand store becomes a thin client over the URL.
+
+**Date range presets:** This month, Last month, This year, All time, Custom (two dates in your zone). The Dashboard defaults to All time for the KPIs. The month calendar and cumulative chart open on the current month, with month and year jump (design-direction §2.2).
+
+**Filter categories**, built from your own data. No template or hard-coded list (non-negotiable 1).
+
+| Category | Options |
+|---|---|
+| General | Symbol (your instruments), Side, Intraday / Multiday, Result (win / breakeven / loss on net R, ±0.1R), Has R / No R, R-multiple range, Lots range, Entry / exit price range, Graded / Not graded |
+| Tags | One multi-select per tag category in your library (pick-one categories as single select) |
+| Day & Time | Weekday, Session and Execution window (from your settings, plus "None"), Hour, Date |
+| Model | Your models plus "No model"; Discretionary (shown apart by default, include toggle, Q140); Rule break; Hard rule missed (automatic fail); A+; Score |
+| Psychology | Mood, sleep, confidence (1–10 ranges), Emotion |
+| Trade type | Include missed trades (off by default) |
+| Insights | Each insight (5E) |
+
+Open / Closed is not a filter, because stats use closed trades only.
+
+**The known search-param issue** (handoff 1C-ii) is fixed first in 5A: a route with a query leaves a hidden prerendered copy in the DOM.
+
+---
+
+### 5A — Analytics core and filters (`phase-5a-analytics-core`; no migration)
+- Fix the search-param hidden-copy issue, with an e2e test that no hidden duplicate is left.
+- Core `analytics/`: `filter`, `days`, `tags`, `models`, `compare`, `calendar`, `recaps`, `health`, all tested on the fixture month (below) and on boundary cases:
+  - trades with no R;
+  - breakeven exactly at ±0.1R;
+  - empty sets, which give "—", never 0R or 0%;
+  - mixed currencies (Q93).
+- The lab's `reports-data.ts` becomes an adapter over core. Every lab test passes unchanged. The lab Overview's gross average trade in R is fixed: it now divides by trades with R (4A note).
+- `lib/trades/kpis.ts` and `periods.ts` call core `periodStats` instead of re-counting. Their figures are unchanged (tests).
+- `lib/analytics/dataset.ts`, the live filter categories, URL filter state and the date range. `PageHeader`'s Filters and date picker go live on the Dashboard and Trades. The live Trades views read the same filters.
+- Reviews: rules-auditor and server-code-reviewer; ui-reviewer on the Filters panel and the date picker.
+
+### 5B — The full Dashboard (`phase-5b-dashboard`; no migration)
+- The fixed layout of design-direction §2.2 on real data, wired to the filters and the date range. Rows 1–5:
+  1. the KPI row (live since 4B-iii-a);
+  2. Discipline and Health in one tabbed card (Discipline first), the Progress heat map (live `progressHeatMap`) and Cumulative P&L;
+  3. Net daily P&L, Recent trades (the Open positions tab is hidden until open positions exist, Q123) and Account balance (the ledger);
+  4. the month calendar (weekly totals, journal icon on logged days) and Drawdown (realised, from the legs);
+  5. the Trade time and Trade duration scatter plots.
+- Today's banner, the challenge cards and Getting started keep their places. The Dashboard slogan shows once the Dashboard has data (Q92).
+- Lab first: the Health score on the fixture month, with each axis's value and score, for Ikram's check. The fixture month gets its Health values (closes Q9 in `fixtures.md`).
+- **Needs Q30** (the % view's base) before % mode on the balance and drawdown widgets.
+
+### 5C — Reports, part one (`phase-5c-reports-1`; no migration)
+- The live Reports shell, with the tabs of design-direction §2.8 (Performance · Overview · Reports ▾ · Compare · Calendar · Recaps & Insights). Tabs not built yet stay hidden (3R-iv).
+- **Performance:** two charts with metric pickers, "+ Add metric", Day / Week / Month grouping, and Summary / Days / Trades.
+- **Overview:** the full stat list (feature-parity "Overview stat list"), with the Net / Gross switch outside R.
+- **Tags:** one tab per category in your library, with headline cards, two charts, the summary table and the tag × symbol grid. Mistakes are ranked by cost (design-direction §4), and the no-window / no-session bucket is included.
+- **Models report:** per model and per rule (follow rate, net, PF, win rate, rule cost), from the stored snapshots.
+- The report components take data as props; the lab pages pass the fixture month.
+- **Needs before 5C:**
+  - Q7 (breakeven trades in profit factor; applied as excluded);
+  - Q43 (mistake rows reviewed only?);
+  - Q45 (scratch = breakeven; applied);
+  - Q77 (the wording for an exact tie).
+
+### 5D — Reports, part two (`phase-5d-reports-2`; migration 0026)
+- **Live:**
+  - Compare (two filter groups built from the filter categories, Generate report);
+  - Calendar (year and month views, weekly totals, win-rate card, stats table);
+  - Recaps: weekly on the Monday after a Mon–Fri week with 4 or more trades, monthly once the month ends; computed on read; Fix this first, recurring mistakes, by model and setup, rule breaks.
+- **0026 `recap_views`:** which recaps you've opened, for the New / Viewed state. It has `user_id` and RLS, is select-only, and is written only by one `security definer` function, `mark_recap_viewed(kind, period_start)`, which is idempotent. It comes with `supabase/tests/recaps_rls.sql`.
+- **New reports, lab first (Checkpoint A):**
+  - **Day & Time:** weekday, month, week, hour, 30 / 15 / 5-minute buckets and duration;
+  - **Symbols:** per instrument;
+  - **Risk:** R-multiple buckets, position size, volume, and **risk-rule adherence** (trades above the risk cap, days past the daily stop, Q120);
+  - **Wins vs Losses:** the same figures side by side for winners and losers (hold time, size, session, window, model, mistakes). Its definition is written at Checkpoint A, since feature-parity lists only the name;
+  - **Mood & psychology:** results by pre-session mood, sleep and confidence band, and by emotion tag.
+  Each bucket is greyed under 10 trades with its count.
+- **Needs Q126** (does a trading day count on its open day or its close day?) for Day & Time and Calendar. Applied until answered: the day a trade **closed** (feature-parity "closed trades on close day").
+
+### 5E — Insights (`phase-5e-insights`; no migration, computed on read)
+Fill-based insights only, from feature-parity §10. Each insight is a pure core function with a test, deterministic, and never written by AI. **Its thresholds are proposed at Checkpoint A for Ikram to set**, since TradeZella's are undocumented. Each rule's verdict:
+
+**Trade-level (16):**
+
+| Insight | Phase 5? | Reads |
+|---|---|---|
+| Exceeded average hold time | Yes | Hold time vs your average |
+| Held loser long | Yes | Loser hold time vs average winner hold time |
+| Loss streak, short gap | Yes | Time between consecutive losses |
+| Scale in | Yes | More than one entry fill |
+| Scale out | Yes | More than one exit fill |
+| Unusual volume | Yes | Lots vs your average |
+| Peak above avg win but closed below | Only with a typed MFE | Hand MFE vs average win |
+| Maximise your profit | Only with a typed MFE | Captured vs available (MFE) |
+| No drawdown | Only with a typed MAE | MAE at entry |
+| Drawdown exceeds profit | Only with a typed MAE | MAE vs net |
+| Drawdown vs profit positive | Only with a typed MAE | MAE vs net |
+| Green to breakeven | V2 | Price path |
+| Green to red | V2 | Price path |
+| Red to green | V2 | Price path |
+| Most time in drawdown | V2 | Price path |
+| Not strong | V2 | Undefined; price path |
+
+**Day-level (15):**
+
+| Insight | Phase 5? | Reads |
+|---|---|---|
+| Average loss exceeds average win | Yes | Day's trades |
+| Deep in drawdown | Yes | Realised day path vs daily stop |
+| Flip-flop red | Yes | Realised day path crossing zero |
+| Flip-flop green | Yes | Realised day path crossing zero |
+| Gave back peak profit | Yes | Realised day peak vs close |
+| High conviction | Yes | Size above your average |
+| Overconfidence | Yes | Size up after a win |
+| Overtrading vs 60-day average | Yes | Trade count vs 60-day average |
+| Patience paid off | Yes | Hold time or a wait before entry |
+| Perfect day | Yes | Progress Tracker's perfect day |
+| Revenge cycle | Yes | Quick re-entry after a loss, larger size |
+| Tilt session | Yes | Several losses in a short span |
+| Unusual number of trades | Yes | Trade count vs average |
+| Left money on table | Only with a typed MFE | MFE |
+| Low efficiency | Only with a typed MFE | MFE |
+
+- **Screens:**
+  - the owl glyph marks automatic insights (design-direction §6);
+  - the trade page's Insights button;
+  - insight icons on day cards;
+  - Insights as a filter category;
+  - a section in recaps;
+  - a **weekly edge scan** in the weekly recap: rule cost over the week's graded trades (feature-parity "Added from other journals").
+- Lab first (Checkpoint A).
+
+### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
+- **What-If:**
+  - change the target (exits capped at a chosen R, only where the planned target or a typed MFE shows it was reachable; otherwise left as is and counted);
+  - skip a model;
+  - add a time cut-off.
+  It shows the changed figures against the real ones, never writes to trades, and is labelled hypothetical.
+- **Pivot grid (simplified):** rows and columns from the filter categories, one metric per cell, greyed under 10 trades.
+- **Custom stats builder:** a condition over the trade sequence (e.g. "trades after 2 consecutive losses") and the report figures for the matching trades. **0027 `custom_stats`** only if saving them is wanted (decided at Checkpoint A).
+- **Export PDF:** a print stylesheet for Reports and recaps, using "Your strategy, immortalized." (its one home). Privacy mode stays applied in the export.
+- Lab first (Checkpoint A).
+
+---
+
+## Fixture oracle (every sub-phase)
+The fixture month through core must reproduce `docs/design/fixtures.md`:
+- net +10.57R, 5 W / 3 BE / 4 L, PF 3.54, expectancy +0.88R;
+- Discipline 91, each week's net (+3.78R, +3.03R, +3.76R);
+- drawdown −1.15R (5 → 11 Nov), the 12-day daily-drawdown average;
+- the models summing to the Derived line;
+- mistake cost against the +0.94R clean average over 6 trades.
+
+5B adds the Health values, with each axis's value and score written into `fixtures.md`.
+
+## Verification (each sub-phase)
+- `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm e2e`: axe in both themes, keyboard, filters kept in the URL, privacy masking money and size.
+- `pnpm screens`, then ui-reviewer and ux-reviewer (when available on this machine), rules-auditor and server-code-reviewer; fix what they find.
+- 0026 / 0027: the `supabase/tests` checks on staging, then db-security-auditor, before asking Ikram to apply anything to prod.
+- A preview check of each live page against its lab twin on the same fixture numbers.
+
+## Open questions by sub-phase
+| Sub-phase | Questions |
+|---|---|
+| 5B | Q30 (% base) |
+| 5C | Q7, Q43, Q45, Q77 |
+| 5D | Q126; the Wins vs Losses definition (Checkpoint A) |
+| 5E | Insight thresholds (Checkpoint A) |
+| 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
+| Any time | Q124, Q127 (ledger choices applied until answered) |

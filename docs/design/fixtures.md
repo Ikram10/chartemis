@@ -112,7 +112,7 @@ Drafted by Claude Code from the audit_rubric.md §1 wording for each model and s
 
 ### Not drafted, on purpose
 
-Health score values (the formula's edge cases are open, question 12).
+Health score values: question 12 is closed (29 Nov: the formula is adopted with clamps); the values are added in Phase 5B.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.

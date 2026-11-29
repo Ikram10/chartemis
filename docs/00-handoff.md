@@ -73,7 +73,7 @@
 
 ## Decided on 18 Nov (1C-ii, Trade page)
 - 12 Oct trade (question 2 closed): SLQ, `slq frankfurt sweep asia`, `pro trend`, no `pd swept`; TradeZella's times were two hours ahead, UK entry 07:17:05, window `7 - 8am`. The lab shows its stop as imported (rejected, No stop flag, no R).
-- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data *(none in Phase 4, decided 26 Nov; Phase 5 or V2)*.
+- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data *(none in Phase 4, decided 26 Nov; Phase 5 or V2; 29 Nov: V2)*.
 
 ## Done on 18 Nov (1C-ii, branch `phase-1c-ii-trade-page`, PR #5 on top of PR #4)
 - Built: `/lab/trade/[day]` for the 12 Oct trade and every fixture trade; lab routes 19 Nov (Stats, chart placeholder), 16 Nov (Strategy; Executions + review in Notes), 12 Oct (No stop, data-quality flag, note levels that differ), 19 Nov Running P&L. Header with view mode, prev/next, Mark as reviewed; Stats (net hero, figures, stop/target, R, tags with Execution Window and Session shown as derived); Strategy (rubric v3.4, automatic fails, rule break); Executions; Attachments; Notes renders the review in the shape of the review note; Running P&L from the fill points.
@@ -186,7 +186,7 @@
   - Dashboard drawdown labelled "realised".
 
 ## Decided on 19 Nov (Q51–Q53, written into feature-parity "Metric definitions")
-- **Health score:** uses the realised drawdown. Max drawdown % is ÷ peak equity, and recovery factor = net profit $ ÷ max drawdown $. The older feature-parity lines are marked superseded. The Health score stays a labelled placeholder composite until Ikram defines its axes and weights.
+- **Health score:** uses the realised drawdown. Max drawdown % is ÷ peak equity, and recovery factor = net profit $ ÷ max drawdown $. The older feature-parity lines are marked superseded. The Health score stays a labelled placeholder composite until Ikram defines its axes and weights *(superseded 29 Nov: the formula is adopted with its fixes, Q9/Q12)*.
 - **Day streaks:** a breakeven day neither extends nor breaks a day streak, and a day with no trades is skipped.
 - **Average daily drawdown:** the mean over all trading days (days with at least one closed trade), winning days included. It is labelled "avg over N trading days" and shown beside the worst day.
 - **Done:**
@@ -392,7 +392,7 @@
 - **Q16:** controls stay outlined with the derived `--control-border`.
 - **Q17:** the A+ laurel marks a **5/5 review with no automatic fail**. The FRVP modifier is a plain "+ A+ FRVP" label and earns no laurel; it is not shown yet because the fixtures hold FRVP as "Not recorded".
 - **Q19:** Mistakes tags are ochre, a failed star is neutral, crimson is for rule breaks, automatic fails and limits hit. Written into `tokens.json`.
-- **Q21:** the Health radar keeps labelled placeholders until the Phase 5 spec.
+- **Q21:** the Health radar keeps labelled placeholders until the Phase 5 spec *(29 Nov: the formula is adopted, real values in 5B)*.
 - **Q24:** design-direction wins: `tokens.json` now has page title 0.03em and label 12px.
 - **Q26:** checked boxes and switches are neutral. They already were, so no screen changed; a test now guards it.
 - **Q27:** destructive = neutral outline with a bin icon and a confirm step; invalid fields are ochre in every shared control.
@@ -899,7 +899,7 @@
 
 ## Decided on 26 Nov (Phase 4 data sources; `docs/research/price-and-calendar-sources.md`)
 - **Calendar:** *(superseded 28 Nov: Bank of Canada added, no Eurostat; see 4D-ii)* the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
-- **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
+- **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2 *(29 Nov: V2)*, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
 - **Dollar index:** none for now. DXY rules stay graded by hand.
 - **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
 
@@ -1346,12 +1346,21 @@
   - the CLI is linked back to staging.
 - **Phase 4 (4A–4E) is built and live.** The calendar fills once Ikram's setup below is done.
 
+## 4E-ii live and Phase 5 planned (29 Nov)
+- **PR #57 merged** into `main` (`df30e45`), and **0025 is on prod**. Checked read-only on 29 Nov: 0025 is in prod's migration list; the `attachments` bucket is private, 10 MB, PNG/JPG only; the three Storage policies; RLS on `attachments` and `attachment_uploads`; 1 user and 0 attachments. **Phase 4 is complete.**
+- **Phase 5 plan approved by Ikram (29 Nov)** in plan mode. Spec in `docs/phases/phase-5.md` (branch `phase-5-spec`): six stacked sub-phases, 5A analytics core and filters, 5B the full Dashboard, 5C Reports part one, 5D Reports part two (0026 `recap_views`) and the new reports, 5E fill-based insights, 5F What-If, pivot grid, custom stats and export.
+- **Decided (Ikram, 29 Nov):**
+  - **Health score (Q9, Q12 closed):** the documented six metrics and weights. Drawdown % and consistency are clamped to 0–100. Below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8. Greyed under 10 trades with R. The fixture month's Health values are added in 5B;
+  - **What-If, pivot grid and custom stats** come last (5F);
+  - **No price data in Phase 5:** the chart, MAE/MFE from prices, the running P&L from prices and price-path insights move to V2, with Q112;
+  - **Q125 closed:** backtest accounts are left out of the Dashboard and Reports, as Q145 does for Today and Progress.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
-3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
+3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Phase 5 (Analytics): write the spec in plan mode for Ikram's approval.
+5. Approve the Phase 5 spec (`docs/phases/phase-5.md`) on its PR; then 5A starts.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1360,8 +1369,8 @@
 | 4 | *(closed 26 Nov: USD/CAD keeps 0.0001 in the London/NY FX template, Ikram)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | — |
 | 6 | *(closed 26 Nov: yes, widened, Ikram)* Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
 | 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
-| 9 | Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
-| 12 | Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
+| 9 | *(closed 29 Nov: the fixture month gets its Health values in 5B, on the decided formula, Ikram)* Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
+| 12 | *(closed 29 Nov: drawdown and consistency clamped to 0–100; PF and avg W/L linear from 0 at 1.0 to 50 at 1.8, Ikram)* Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
 | 23 | Two files in `design/reference/tradezella/raw/` are not TradeZella (`0936b111`, a terminal window showing an email address; `24033b9d`, a Firebase console). Delete them? | Any time |
 | 30 | The % view mode is net ÷ starting balance (Dashboard). The Trade page's Net ROI row is net ÷ balance before the trade, labelled so. One base for both, or keep both labelled? | Phase 5 |
@@ -1391,7 +1400,7 @@
 | 122 | *(closed 27 Nov: a signed Swap column, Ikram)* Add trade has Commission and Fee but no Swap, as TradeZella's form. An overnight trade typed by hand leaves out its swap unless it is typed as a fee, and a swap credit can't be entered. Add a signed Swap column, or keep overnight trades import-only? | 4B-iii |
 | 123 | *(closed 27 Nov: accept joins-later; holding waits for the cTrader API, Ikram)* A history export lists closed deals only, so a position still partly open comes in with its closed lots, and its later closes join it on the next import. The 19 Nov decision was to hold such a position until fully closed, which needs cTrader's open-positions list. Accept the merge-later behaviour, add an optional "open positions" upload to Import, or wait for the cTrader API (V2)? | 4B-ii staging test |
 | 124 | Q81 says a reset returns to the **initial** balance; the ledger starts from the **base** balance (Q94/Q96), which a scaling plan can raise. Which one? | 4B-iii-a staging test |
-| 125 | A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
+| 125 | *(closed 29 Nov: left out of the Dashboard and Reports, as Q145, Ikram)* A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
 | 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
 | 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
 | 128 | *(closed 27 Nov: block Save, Ikram)* A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
