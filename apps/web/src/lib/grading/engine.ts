@@ -39,6 +39,7 @@ import {
   type TradingModel,
   type Verdict,
 } from "@chartemis/core";
+import type { ReactNode } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { roundTo } from "@/lib/format";
@@ -130,8 +131,10 @@ export interface GradingSource {
   readonly practiceQueue?: readonly string[];
   /** "/lab/grade" or "/grade". */
   readonly basePath: string;
-  /** The pasted screenshot is shown (the lab); hidden in the app until attachments (Q138). */
+  /** The lab's pasted screenshot, kept in the tab. */
   readonly screenshots: boolean;
+  /** The trade's saved screenshots (the app, 4E-ii): a pasted one uploads at once, apart from Save (Q137). */
+  readonly attachments?: (tradeId: string) => ReactNode;
   /** Saves a grade to the server (the app); the lab keeps it in the tab. */
   readonly persist?: (slug: string, input: PersistInput) => Promise<PersistResult>;
 }

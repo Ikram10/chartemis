@@ -55,6 +55,7 @@ export function LiveToday({
   timeZone,
   template,
   todayCard,
+  screenshots,
   actions,
   links,
 }: {
@@ -68,6 +69,8 @@ export function LiveToday({
   /** Your Daily Journal default template (or your first day template); null with none (4E-i: templates are yours). */
   template: { readonly name: string; readonly body: string } | null;
   todayCard: ReactNode;
+  /** Today's screenshots under the plan (4E-ii, design-direction §2.6). */
+  screenshots?: ReactNode;
   actions: TodayActions;
   links: TodayLinks;
 }) {
@@ -249,6 +252,7 @@ export function LiveToday({
               {statusLine}
             </div>
             <p className="type-label text-muted-foreground">The first time you save a plan is kept for Journal by; later edits never move it.</p>
+            {screenshots}
           </section>
           {/* On ultrawide the stack becomes its own columns (Today card, then the calendar). */}
           <div className="flex min-w-0 flex-col gap-6 min-[2200px]:contents">{todayCard}</div>

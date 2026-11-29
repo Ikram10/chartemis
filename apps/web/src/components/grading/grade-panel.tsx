@@ -600,14 +600,14 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
 
       <div
         className={
-          src.screenshots
+          src.screenshots || src.attachments
             ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,46rem)]"
             : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,56rem)]"
         }
       >
         {/* Left: the screenshot and the trade's numbers. */}
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          {src.screenshots ? <Screenshot /> : null}
+          {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
           <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
               {(

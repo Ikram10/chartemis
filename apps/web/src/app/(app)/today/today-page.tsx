@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
@@ -39,6 +40,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
       timeZone={data.settings.timeZone}
       template={template}
+      screenshots={tab === "prepare" ? <AppAttachmentGallery owner={{ kind: "day", id: data.today }} label="Screenshots" className="mt-2" /> : undefined}
       todayCard={
         views ? (
           <>

@@ -255,6 +255,102 @@ export type Database = {
         }
         Relationships: []
       }
+      attachment_uploads: {
+        Row: {
+          day: string | null
+          expires_at: string
+          id: string
+          note_id: string | null
+          path: string
+          trade_id: string | null
+          user_id: string
+        }
+        Insert: {
+          day?: string | null
+          expires_at: string
+          id: string
+          note_id?: string | null
+          path: string
+          trade_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          day?: string | null
+          expires_at?: string
+          id?: string
+          note_id?: string | null
+          path?: string
+          trade_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attachment_uploads_note_id_user_id_fkey"
+            columns: ["note_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "attachment_uploads_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      attachments: {
+        Row: {
+          created_at: string
+          day: string | null
+          id: string
+          mime: string
+          note_id: string | null
+          path: string
+          size_bytes: number
+          trade_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day?: string | null
+          id: string
+          mime: string
+          note_id?: string | null
+          path: string
+          size_bytes: number
+          trade_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          day?: string | null
+          id?: string
+          mime?: string
+          note_id?: string | null
+          path?: string
+          size_bytes?: number
+          trade_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attachments_note_id_user_id_fkey"
+            columns: ["note_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "attachments_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       daily_entries: {
         Row: {
           closed_at: string | null
@@ -1427,6 +1523,11 @@ export type Database = {
       apply_model_ops: { Args: { p_model: string; p_ops: Json }; Returns: Json }
       apply_setup: { Args: { p_payload: Json }; Returns: string }
       apply_tag_ops: { Args: { p_ops: Json }; Returns: Json }
+      attachment_owner: {
+        Args: { p_me: string; p_owner: Json }
+        Returns: Record<string, unknown>
+      }
+      attachment_owner_problem: { Args: { p: Json }; Returns: string }
       blueprint_limit_problem: {
         Args: {
           p_amount: Json
@@ -1442,9 +1543,10 @@ export type Database = {
         Returns: string
       }
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
+      delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
-      delete_note: { Args: { p_id: string; p_rev: number }; Returns: undefined }
+      delete_note: { Args: { p_id: string; p_rev: number }; Returns: string[] }
       delete_note_folder: {
         Args: { p_id: string; p_rev: number }
         Returns: number
@@ -1457,7 +1559,7 @@ export type Database = {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
-      empty_note_trash: { Args: never; Returns: number }
+      empty_note_trash: { Args: never; Returns: Json }
       ensure_notebook: { Args: never; Returns: undefined }
       ensure_progress_rules: { Args: never; Returns: undefined }
       ensure_user_defaults: { Args: never; Returns: undefined }
@@ -1535,6 +1637,10 @@ export type Database = {
         Args: { p_account: Json; p_from: string; p_rules: Json }
         Returns: string
       }
+      register_attachment: {
+        Args: { p_ext: string; p_id: string; p_owner: Json }
+        Returns: undefined
+      }
       rename_blueprint: {
         Args: { p_id: string; p_name: string }
         Returns: undefined
@@ -1543,6 +1649,10 @@ export type Database = {
       replace_economic_events: {
         Args: { p_events: Json; p_source: string }
         Returns: number
+      }
+      reserve_attachment: {
+        Args: { p_ext: string; p_id: string; p_owner: Json }
+        Returns: string
       }
       review_problem: { Args: { p: Json; p_me: string }; Returns: string }
       save_account: {

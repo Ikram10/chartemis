@@ -78,17 +78,19 @@ export function LiveTradePage({
   links,
   defaultTab,
   notes,
+  attachments,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
-  defaultTab?: "stats" | "strategy" | "notes";
+  defaultTab?: "stats" | "strategy" | "notes" | "attachments";
   notes?: ReactNode;
+  attachments?: ReactNode;
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} />
     </AppShell>
   );
 }
@@ -128,15 +130,18 @@ export function LiveTradeBody({
   links = APP_LINKS,
   defaultTab = "stats",
   notes,
+  attachments,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
   /** The tab it opens on (the lab captures Strategy). */
-  defaultTab?: "stats" | "strategy" | "notes";
+  defaultTab?: "stats" | "strategy" | "notes" | "attachments";
   /** The trade's note editor (4E-i); no tab without it. */
   notes?: ReactNode;
+  /** The trade's screenshots (4E-ii); no tab without it. */
+  attachments?: ReactNode;
 }) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
@@ -190,6 +195,7 @@ export function LiveTradeBody({
                 Executions
               </TabsTrigger>
             ) : null}
+            {attachments ? <TabsTrigger value="attachments">Attachments</TabsTrigger> : null}
           </TabsList>
           <TabsContent value="stats">
             <div className="flex flex-col gap-5">
@@ -325,6 +331,11 @@ export function LiveTradeBody({
           {missed ? null : (
             <TabsContent value="strategy">
               <LiveStrategyTab trade={trade} gradeHref={links.grade(trade.id)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
+            </TabsContent>
+          )}
+          {missed || !attachments ? null : (
+            <TabsContent value="attachments">
+              <div className="card-surface flex flex-col gap-3 p-5">{attachments}</div>
             </TabsContent>
           )}
           {trade.fills.length ? (

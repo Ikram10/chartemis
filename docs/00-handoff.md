@@ -1309,11 +1309,38 @@
   - the security advisor lists 37 user functions (the 27 before, plus 0024's 10), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). 0024's helpers are not callable from outside.
   - db-security-auditor re-check on staging: no blocker or major. All 16 deployed function bodies match the file (md5); grants, RLS, policies, the Undo trigger, the `economic_events` revoke and the generated column are as designed. Minor, project-wide (not new in 0024): Supabase's default grants let `service_role` TRUNCATE every public table (skipping RLS and row triggers, so also past the Undo guard via `trades` cascade), and it keeps MAINTAIN on `economic_events`. Server-only key, never used by the app. **Before outside users (Q112 list):** one migration revoking `truncate, references, trigger, maintain` on public tables from `service_role` (and the default privileges for new tables).
 
+## 4E-i merged (28 Nov)
+- **Decided (Ikram):** Q151 ("Tags:" in the full-review template) and Q152 (the day summary on the Today/Progress accounts); see 4E-i above.
+- **PR #56 merged** into `main` (`d98380b`) on Ikram's go-ahead, with CI green; `main`'s files match the tested head (`9a7d688`).
+- **0024 on prod (28 Nov, Ikram's go-ahead)**, pushed from `main` so 0025 stayed behind:
+  - pre-flight (read-only): `chartemis-prod`, 1 user, no trades, no Notebook tables, Postgres 17.11; only 0024 pending;
+  - on prod, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 37 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - the CLI is linked back to staging. **4E-i is complete.**
+
+## Done on 28 Nov (4E-ii so far, branch `phase-4e-ii-attachments`; 0025 not applied anywhere)
+- **Core `attachments/`:** owner and file checks in 0025's words, the limits, the storage path.
+- **Migration 0025:** the private `attachments` bucket (PNG/JPG, 10 MB) with own-folder Storage policies (add, read, remove; no overwrite); the `attachments` table (a trade, a day or a note); `register_attachment` (checks the stored file and its owner, 20 per owner, 900 MB per user) and `delete_attachment` (returns the path); Undo import refuses a trade with screenshots. `supabase/tests/attachments_rls.sql` passes on PGlite, with a Storage stub in the test harnesses and a drift test of the owner check.
+- **Web:** one gallery (drop, paste, Choose files; open larger; Delete asks first; "N of 20") on the trade page's new Attachments tab, under Notebook trade notes, your own notes and day plans, on Today → Prepare, and in the grading panel (a pasted screenshot uploads at once). The browser uploads straight to your folder, then the server records it; a refused file is removed again. Deleting a trashed note for good removes its files too. Lab: `/lab/app-shell/trade/16-nov/attachments` and the Notebook pages, with sample pictures and nothing uploaded.
+- **Reviews:**
+  - db-security: no cross-user leak. Checked on staging first (read-only, plus one rolled-back probe): the migration owner reads `storage.objects` past RLS and can create its policies and the bucket; 0025 now refuses to install otherwise. Its major is fixed: an upload must be **reserved** (`reserve_attachment`, counted against both caps, an hour), Storage accepts a file only at a reserved path of yours, and a recorded file can't be removed around the app. Also fixed: `delete_note` and `empty_note_trash` return the deleted notes' screenshot paths from the same transaction (redefined in 0025), a note's owner row is share-locked, a trade's note can't take screenshots directly, and a user index for the 900 MB sum. The checks file covers reservations, B on A's real trade and file, the note paths and a user removed with screenshots still on a trade;
+  - server-code: no high; fixed: a refused upload's file is always removed (unless already recorded), failed removals are logged, links renew when a picture fails or a tab returns after 45 minutes, an upload during the first load isn't lost, paste stops at the limit and says what was skipped;
+  - ui: no blocker; fixed: the whole drop zone is the control (click, Enter, paste with focus), it shrinks to one line once screenshots exist, larger tiles, focus moves to a neighbour after Delete, a viewer with previous / next and "N of M", a loading shape, the client checks files by the server's rule, Attachments after Executions, "Trade screenshots" on trade notes, a Today capture.
+- **Applied, to confirm (Ikram):** 20 per trade, day or note; 900 MB per user; images only; Undo refuses a trade with screenshots.
+- **PR #57** opened (28 Nov).
+- **0025 on staging (29 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0025 was pending;
+  - `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 attachments, reservations or files; the bucket is private), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the two internal helpers (`attachment_owner`, `attachment_owner_problem`, not callable from outside);
+  - the security advisor lists 40 user functions (the 37 before, plus `reserve_attachment`, `register_attachment` and `delete_attachment`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. All 8 function bodies match the file (md5); the bucket (private, 10 MB, PNG/JPG), the three Storage policies (no other on `storage.objects`, no update policy), table grants, RLS, constraints, indexes and the Undo trigger are as designed. One minor, **fixed in 0025**: `register_attachment` now locks the Storage row it checks (`for share`), so a delete racing the save can't leave a recorded row with no file; the function was re-created on staging from the file (grants unchanged), and the attachments, notebook and allowlist checks pass again. The other minor is the project-wide `service_role` TRUNCATE item, which now covers `attachments` and `attachment_uploads` too (Q112 list).
+- **Before outside users (Q112 list):** remove a user's Storage files when the user is removed (`owner_id` is text, no cascade); a periodic sweep of files with no row and expired reservations; Storage checks the signed-in user only, not the allowlist; check image bytes, not just the declared type; tests of the actions with a mocked client.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124–Q127, Q131, Q132, Q149, Q150**.
-4. 4E-i Notebook: your staging test on the PR #56 preview (0024 is on staging), then merge and 0024 on prod on your go-ahead; then 4E-ii Attachments (0025).
+4. 4E-ii Attachments: 0025 is on staging; your test on the PR #57 preview, then merge and 0025 on prod (each on your go-ahead).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1375,7 +1402,7 @@
 | 150 | With no cancel lead set (Settings → News), "close open positions" falls back to the release time, not the blocked session's start. Should it be the session start? (Your template has 15 minutes, so you aren't affected.) | Before outside users |
 | 151 | *(closed 28 Nov: "Tags:", Ikram)* The full-review template (audit_rubric §2, verbatim) has a heading "TradeZella Tags:". CLAUDE.md says never ship TradeZella copy. Change the offered copy to "Tags:" (no longer verbatim), or keep it as your own text? | 4E-i staging test |
 | 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
-| 112 | Going commercial: Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
+| 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
 Claude Fable 5.2 is included in Pro until 07:59 UK, Tuesday 17 Nov (up to 50% of the weekly limit, one free reset under Settings → Usage). Use it for: the plan-mode review of these docs, the design system (1B), and the Dashboard and Trade page lab screens. Switch with `/model`. Use Opus/Sonnet for scaffolding and routine work.

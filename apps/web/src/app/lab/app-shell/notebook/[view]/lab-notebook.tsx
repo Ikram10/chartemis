@@ -5,7 +5,9 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { NotebookFrame, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
 import { DayPane, OwnNotePane, RecapPane, TradeNotePane, type NoteActions, type SaveDayAction } from "@/components/notebook/note-panes";
 import { TemplatesManager, type TemplateActions } from "@/components/notebook/templates-manager";
+import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { AppShell } from "@/components/shell/app-shell";
+import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
 import { LiveStrategyTab } from "@/components/trade/live-strategy";
 import { labLiveTrade } from "@/lab/app-shell-trade";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,9 @@ const NOTE_ACTIONS: NoteActions = { saveNote: ok, setFavorite: (id, _f, rev) => 
 const FOLDER_ACTIONS: FolderActions = { createFolder: created, createNote: created, saveFolder: ok, deleteFolder: ok, emptyTrash: async () => ({ ok: true, rev: 1 }) };
 const TEMPLATE_ACTIONS: TemplateActions = { createTemplate: created, addOffer: created, saveTemplate: ok, deleteTemplate: ok, saveFolder: ok };
 const saveDay: SaveDayAction = async (_day, rev) => ({ ok: true, rev: rev + 1 });
+
+// 16 Nov's trade has two sample screenshots; nothing is uploaded in the lab.
+const LAB_FILES = LAB_ATTACHMENTS;
 
 const trade = LAB_NB_FOLDERS[0]!;
 const day = LAB_NB_FOLDERS[1]!;
@@ -82,13 +87,15 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
   };
   const f = frame[view];
   return (
-    <AppShell active="notebook" variant="app" now={LAB_NOW}>
-      <div className="flex flex-col gap-6">
-        {header("Notebook")}
-        <NotebookFrame data={LAB_NOTEBOOK} view={f.view} actions={FOLDER_ACTIONS}>
-          {f.pane}
-        </NotebookFrame>
-      </div>
-    </AppShell>
+    <AttachmentBackendProvider backend={LAB_FILES}>
+      <AppShell active="notebook" variant="app" now={LAB_NOW}>
+        <div className="flex flex-col gap-6">
+          {header("Notebook")}
+          <NotebookFrame data={LAB_NOTEBOOK} view={f.view} actions={FOLDER_ACTIONS}>
+            {f.pane}
+          </NotebookFrame>
+        </div>
+      </AppShell>
+    </AttachmentBackendProvider>
   );
 }

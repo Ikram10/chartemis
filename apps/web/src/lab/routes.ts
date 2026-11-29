@@ -98,6 +98,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "4E-i: the trade's note beside Running P&L in the right pane, with Stats still in view; 16 Nov's sample note.",
   },
   {
+    path: "/lab/app-shell/trade/16-nov/attachments" as Route,
+    title: "Real trade page, Attachments",
+    description: "4E-ii: 16 Nov's screenshots (two samples) with drop, paste and Choose files; each opens larger; Delete asks first. Nothing is uploaded in the lab.",
+  },
+  {
     path: "/lab/app-shell/notebook/trade" as Route,
     title: "Real Notebook, trade note",
     description: "4E-i: folders, the note list and 16 Nov's trade note (sample text) under its figures and rating; Trade Notes lists every trade.",
