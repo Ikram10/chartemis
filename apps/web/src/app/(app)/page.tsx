@@ -20,13 +20,16 @@ import { kpiFigures } from "@/lib/trades/kpis";
 import { loadWeekCalendar } from "@/lib/calendar/data";
 import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
+import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
+import { scopedTrades } from "@/lib/analytics/scope";
+import { MAX_TRADES } from "@/lib/analytics/dataset";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
  * once; each part that needs data streams in behind a placeholder of its own size. The parts share
  * one sign-in check and one fetch per request.
  */
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <AppDashboard
       account={<AccountControl pathname="/" />}
@@ -57,9 +60,11 @@ export default function HomePage() {
         </Suspense>
       }
       period="All time"
+      controls={<FilterControls pathname="/" />}
+      chips={<FilterChips pathname="/" />}
       kpis={
         <Suspense fallback={<EmptyKpis />}>
-          <Kpis />
+          <Kpis searchParams={searchParams} />
         </Suspense>
       }
       cards={
@@ -88,12 +93,43 @@ async function Notice() {
 const accountTrades = () => accountTradesFor("/");
 const challengeViews = () => challengeViewsFor("/");
 
-async function Kpis() {
-  const { selection, trades, failed } = await accountTrades();
-  if (failed) return <FiguresUnavailable />;
-  const accounts = selection.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance, trades: trades.get(a.id)?.trades ?? [] }));
-  if (!accounts.some((a) => a.trades.length)) return <EmptyKpis />;
-  return <LiveKpis k={kpiFigures(accounts)} />;
+/**
+ * The KPI row on the trades the URL's filters and date range select (Phase 5A), on the selected
+ * accounts less backtest ones (Q125). The challenge and Today cards stay on every trade: limits are real.
+ */
+async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  let scoped: Awaited<ReturnType<typeof scopedTrades>>;
+  try {
+    scoped = await scopedTrades("/", searchParams);
+  } catch (e) {
+    unstable_rethrow(e);
+    return <FiguresUnavailable />;
+  }
+  const { dataset, trades } = scoped;
+  if (!dataset.trades.length) return <EmptyKpis />;
+  if (!trades.length) return <NoMatches />;
+  const accounts = dataset.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance, trades: trades.filter((t) => t.accountId === a.id) }));
+  const kpis = <LiveKpis k={kpiFigures(accounts)} />;
+  if (!dataset.capped) return kpis;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="type-label text-muted-foreground" role="status">
+        Figures cover your newest {MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.
+      </p>
+      {kpis}
+    </div>
+  );
+}
+
+function NoMatches() {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="type-body text-muted-foreground" role="status">
+        No trades match these filters and dates.
+      </p>
+      <EmptyKpis />
+    </div>
+  );
 }
 
 async function Setup() {

@@ -97,6 +97,8 @@ export function AppDashboard({
   dateRange = "This month",
   period,
   nextStep,
+  controls,
+  chips,
 }: {
   /** The lab's fixed clock; the real page uses the live UK time. */
   now?: SessionNow;
@@ -119,11 +121,14 @@ export function AppDashboard({
   /** The period the figures cover, as plain text while Filters and Date range aren't built. */
   period?: string;
   nextStep: ReactNode;
+  /** The live Filters and Date range (Phase 5A), and their chips. */
+  controls?: ReactNode;
+  chips?: ReactNode;
 }) {
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" soon dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} />
+        <PageHeader title="Dashboard" soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
         {gettingStarted}
         {today}
         {kpis ?? <EmptyKpis />}

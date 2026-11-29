@@ -1,8 +1,8 @@
-import { dailyDrawdowns as coreDailyDrawdowns, dayResult as coreDayResult, expectancyR, longestDayStreak as coreLongestDayStreak, longestStreak as coreLongestStreak, maxDrawdown as coreMaxDrawdown, realisedPath as coreRealisedPath, recoveryFactor as coreRecoveryFactor, reportStats as coreReportStats, type DailyDrawdown as CoreDailyDrawdown } from "@chartemis/core";
-import { resultOf, type TradeResult } from "@/components/result-badge";
+import { byModel as coreByModel, compareSide as coreCompareSide, dailyDrawdowns as coreDailyDrawdowns, dayResult as coreDayResult, dayStats as coreDayStats, deepestFallR as coreDeepestFallR, expectancyR, filterTrades, groupLines as coreGroupLines, performanceSeries as corePerformanceSeries, recapFigures, tagReport as coreTagReport, weekdayOf, yearCalendar as coreYearCalendar, type AnalyticsTrade, type DayAmount, type StatAmount, longestDayStreak as coreLongestDayStreak, longestStreak as coreLongestStreak, maxDrawdown as coreMaxDrawdown, realisedPath as coreRealisedPath, recoveryFactor as coreRecoveryFactor, reportStats as coreReportStats, type DailyDrawdown as CoreDailyDrawdown } from "@chartemis/core";
+import type { TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
 import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
-import { amountOf, STARTING_BALANCE, type FixtureTrade } from "./fixtures";
+import { STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { disciplineScore, labAmount, periodStats, statTradeOf, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
@@ -19,12 +19,56 @@ const avgAmount = (list: readonly Amount[]): Amount => {
   const s = sumAmounts(list);
   return { r: s.r / list.length, usd: s.usd / list.length, pips: s.pips / list.length };
 };
-const isWin = (t: FixtureTrade) => resultOf(t.r) === "win";
-const isLoss = (t: FixtureTrade) => resultOf(t.r) === "loss";
+
+/* ----------------------------------------------------------- Core analytics adapter (Phase 5A) ----------------------------------------------------------- */
+
+/** A fixture row as core analytics read it, carrying the row back for the lab screens. */
+export type LabTrade = AnalyticsTrade & { readonly row: TradeRow };
+
+const dayKeyOf = (t: FixtureTrade) => t.openedAt.slice(0, 10);
+/** "2026-11-19" -> "19 Nov", the fixture's own day label. */
+const dayLabel = (key: string) => `${Number(key.slice(8, 10))} Nov`;
+
+export function labTradeOf(row: TradeRow): LabTrade {
+  const t = row.fixture;
+  const day = dayKeyOf(t);
+  const [h, m] = t.time.split(":").map(Number) as [number, number];
+  return {
+    ...statTradeOf(t),
+    id: row.slug,
+    symbol: t.pair,
+    day,
+    opened: { day, weekday: weekdayOf(day), hour: h, minute: m },
+    model: t.model,
+    discretionary: false,
+    session: row.page.session,
+    window: t.window,
+    tags: row.page.tags,
+    graded: t.reviewed,
+    ruleBreak: t.ruleBreak,
+    hardRuleMissed: t.autoFail !== null,
+    aPlus: false,
+    row,
+  };
+}
+
+const LAB_TRADES: readonly LabTrade[] = TRADE_ROWS.map(labTradeOf);
+const labTrades = (rows: readonly TradeRow[]) => (rows === TRADE_ROWS ? LAB_TRADES : rows.map(labTradeOf));
+const rowsOf = (trades: readonly LabTrade[]) => trades.map((t) => t.row);
+
+/** Every fixture trade has an R, so a null here is a bug, never a 0R. */
+function withR(r: number | null): number {
+  if (r === null) throw new Error("A lab figure has no R: every fixture trade should have one");
+  return r;
+}
+const dayAmount = (a: DayAmount): Amount => ({ r: withR(a.r), usd: a.money, pips: a.pips });
+const statAmount = (a: StatAmount): Amount => labAmount(a);
 
 /* ------------------------------------------------------------------ Month stats ------------------------------------------------------------------ */
 
 export interface ReportStats extends PeriodStats {
+  /** Trades with an R: the base of every R average (a trade with no R is never 0R). */
+  readonly withR: number;
   readonly avgWin: Amount;
   /** Negative. */
   readonly avgLoss: Amount;
@@ -67,6 +111,7 @@ export function reportStats(rows: readonly TradeRow[] = TRADE_ROWS): ReportStats
   const base = periodStats(trades);
   return {
     ...base,
+    withR: s.withR,
     // Results on the same nullable-R base as the averages and streaks (rules-auditor, 26 Nov 2026).
     wins: s.wins,
     breakevens: s.breakevens,
@@ -135,28 +180,23 @@ export interface DayStats {
 }
 
 export function dayStats(): DayStats {
-  const days = [...tradingDays()].reverse(); // oldest first, for the runs
-  // Runs over calendar days: a breakeven day or a day with no trades neither extends nor breaks a run (Ikram, 19 Nov 2026).
-  const run = (want: "win" | "loss") => longestDayStreak(calendarDayRs(), want);
-  const by = (want: string) => days.filter((d) => resultOf(d.stats.net.r) === want).map((d) => d.stats.net);
-  const sorted = [...days].sort((a, b) => b.stats.net.r - a.stats.net.r);
-  const won = by("win");
-  const lost = by("loss");
+  const d = coreDayStats(LAB_TRADES);
+  const days = tradingDays();
   return {
-    tradingDays: days.length,
-    winningDays: won.length,
-    losingDays: lost.length,
-    breakevenDays: by("breakeven").length,
-    loggedDays: days.filter((d) => d.journaled).length + JOURNALED_NO_TRADE_DAYS.length,
-    dayWinRatePct: days.length ? (won.length / days.length) * 100 : 0,
-    maxConsecutiveWinningDays: run("win"),
-    maxConsecutiveLosingDays: run("loss"),
-    avgDay: avgAmount(days.map((d) => d.stats.net)),
-    avgWinningDay: won.length ? avgAmount(won) : null,
-    avgLosingDay: lost.length ? avgAmount(lost) : null,
-    bestDay: { day: sorted[0]!.day, net: sorted[0]!.stats.net },
-    worstDay: { day: sorted.at(-1)!.day, net: sorted.at(-1)!.stats.net },
-    avgDailyVolume: days.reduce((s, d) => s + d.stats.volume, 0) / days.length,
+    tradingDays: d.tradingDays,
+    winningDays: d.winningDays,
+    losingDays: d.losingDays,
+    breakevenDays: d.breakevenDays,
+    loggedDays: days.filter((x) => x.journaled).length + JOURNALED_NO_TRADE_DAYS.length,
+    dayWinRatePct: d.dayWinRatePct ?? 0,
+    maxConsecutiveWinningDays: d.maxConsecutiveWinningDays,
+    maxConsecutiveLosingDays: d.maxConsecutiveLosingDays,
+    avgDay: d.avgDay ? dayAmount(d.avgDay) : ZERO,
+    avgWinningDay: d.avgWinningDay ? dayAmount(d.avgWinningDay) : null,
+    avgLosingDay: d.avgLosingDay ? dayAmount(d.avgLosingDay) : null,
+    bestDay: { day: dayLabel(d.bestDay!.day), net: statAmount(d.bestDay!.net) },
+    worstDay: { day: dayLabel(d.worstDay!.day), net: statAmount(d.worstDay!.net) },
+    avgDailyVolume: d.avgDailyVolume ?? 0,
   };
 }
 
@@ -190,12 +230,6 @@ export interface Drawdown {
   readonly episodes: readonly DrawdownEpisode[];
   /** Mean of the episodes' max depth; null with no episode. */
   readonly average: { readonly amount: Amount; readonly pct: number } | null;
-}
-
-/** Every fixture trade has an R, so a null here is a bug, never a 0R. */
-function withR(r: number | null): number {
-  if (r === null) throw new Error("A lab figure has no R: every fixture trade should have one");
-  return r;
 }
 
 /** Core `maxDrawdown` over the fixture trades, each point labelled with its day. */
@@ -286,30 +320,19 @@ export interface PerformancePoint {
   readonly avgWinLoss: number | null;
 }
 
-/** One point per day, week (Monday start) or month, oldest first. */
+/** One point per day, week (Monday start) or month, oldest first (core `performanceSeries`). */
 export function performanceSeries(grouping: Grouping): PerformancePoint[] {
-  const groups: { label: string; rows: TradeRow[] }[] =
-    grouping === "day"
-      ? [...tradingDays()].reverse().map((d) => ({ label: d.day, rows: [...d.rows] }))
-      : grouping === "week"
-        ? [...tradingWeeks()].reverse().map((w) => ({ label: `${w.monday} Nov`, rows: [...w.rows] }))
-        : [{ label: "Nov 2026", rows: [...TRADE_ROWS] }];
-  let cum: Amount = ZERO;
-  return groups.map(({ label, rows }) => {
-    const s = reportStats(rows);
-    cum = sumAmounts([cum, s.net]);
-    return {
-      label,
-      trades: s.trades,
-      net: s.net,
-      cumulative: cum,
-      winRate: s.winRatePct,
-      profitFactor: s.profitFactor,
-      expectancy: s.expectancyR,
-      expectancyTrades: s.expectancyTrades,
-      avgWinLoss: s.avgWinLossRatio,
-    };
-  });
+  return corePerformanceSeries(LAB_TRADES, grouping).map((p) => ({
+    label: grouping === "day" ? dayLabel(p.key) : grouping === "week" ? dayLabel(p.key) : "Nov 2026",
+    trades: p.trades.length,
+    net: statAmount(p.net),
+    cumulative: statAmount(p.cumulative),
+    winRate: p.winRatePct ?? 0,
+    profitFactor: p.profitFactor,
+    expectancy: p.expectancy,
+    expectancyTrades: p.expectancyTrades,
+    avgWinLoss: p.avgWinLoss,
+  }));
 }
 
 /** Best and lowest month and the average per month (Overview header). One fixture month, as in TradeZella with one month. */
@@ -368,93 +391,43 @@ export const TAG_CATEGORIES = [{ id: "model", label: "Model" }, ...FIXTURE_TAG_C
   .sort((a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id))
   .map((c) => ({ id: c.id, label: c.label }));
 
-const tagsOf = (row: TradeRow, category: string) => row.page.tags.filter((t) => t.category === category).map((t) => t.value);
-
-function statsFor(value: string, rows: readonly TradeRow[]): TagRowStats {
-  const trades = rows.map((r) => r.fixture);
-  const wins = trades.filter(isWin);
-  const losses = trades.filter(isLoss);
-  const days = new Set(trades.map((t) => t.day)).size;
-  return {
-    value,
-    trades: trades.length,
-    winRatePct: (wins.length / trades.length) * 100,
-    net: sumAmounts(trades.map(amountOf)),
-    avgWin: wins.length ? avgAmount(wins.map(amountOf)) : null,
-    avgLoss: losses.length ? avgAmount(losses.map(amountOf)) : null,
-    avgDailyVolume: trades.reduce((s, t) => s + t.lots, 0) / days,
-    rows,
-  };
-}
-
+/** Core `tagReport` over fixture rows; Mistakes rank by cost against clean reviewed trades (Q43). */
 export function tagReport(categoryId: string, source: readonly TradeRow[] = TRADE_ROWS): TagReport | undefined {
   const category = TAG_CATEGORIES.find((c) => c.id === categoryId);
   if (!category) return undefined;
-  const values = [...new Set(source.flatMap((r) => tagsOf(r, categoryId)))];
-  let rows = values.map((v) => statsFor(v, source.filter((r) => tagsOf(r, categoryId).includes(v))));
-  const pairs = [...new Set(source.map((r) => r.fixture.pair))].sort();
-
-  let cleanAvgR: number | undefined;
-  let cleanTrades: number | undefined;
-  if (categoryId === "mistakes") {
-    // Reviewed trades only: an unreviewed trade has no Mistakes tag because nobody has looked yet (handoff Q43).
-    const clean = source.filter((r) => r.fixture.reviewed && tagsOf(r, "mistakes").length === 0).map((r) => r.fixture.r);
-    cleanTrades = clean.length;
-    // With no clean trade in the set there is no baseline, so no cost (a recap then has no "Fix this first").
-    cleanAvgR = clean.length ? clean.reduce((a, b) => a + b, 0) / clean.length : undefined;
-    if (cleanAvgR !== undefined) {
-      const base = cleanAvgR;
-      rows = rows
-        .map((row) => {
-          const cost = (row.net.r / row.trades - base) * row.trades;
-          // Floating-point noise on equal averages is no cost.
-          return { ...row, costR: Math.abs(cost) < 1e-9 ? 0 : cost };
-        })
-        .sort((a, b) => a.costR - b.costR);
-    }
-  } else {
-    rows = rows.sort((a, b) => b.net.r - a.net.r);
-  }
-
+  const r = coreTagReport(labTrades(source), categoryId, { mistakes: categoryId === "mistakes" });
+  const row = (x: (typeof r.rows)[number]): TagRowStats => ({
+    value: x.value,
+    trades: x.trades,
+    winRatePct: x.winRatePct ?? 0,
+    net: statAmount(x.net),
+    avgWin: x.avgWin ? statAmount(x.avgWin) : null,
+    avgLoss: x.avgLoss ? statAmount(x.avgLoss) : null,
+    avgDailyVolume: x.avgDailyVolume,
+    ...(x.costR !== undefined ? { costR: x.costR } : {}),
+    rows: rowsOf(x.rows),
+  });
+  const rows = r.rows.map(row);
+  const byValue = new Map(rows.map((x) => [x.value, x]));
   const cross: Record<string, Record<string, CrossCell>> = {};
-  for (const row of rows) {
-    cross[row.value] = {};
-    for (const pair of pairs) {
-      const t = row.rows.map((r) => r.fixture).filter((f) => f.pair === pair);
-      cross[row.value]![pair] = {
-        trades: t.length,
-        winRatePct: t.length ? (t.filter(isWin).length / t.length) * 100 : null,
-        net: sumAmounts(t.map(amountOf)),
-      };
-    }
+  for (const [tag, cells] of Object.entries(r.cross)) {
+    cross[tag] = Object.fromEntries(Object.entries(cells).map(([pair, c]) => [pair, { trades: c.trades, winRatePct: c.winRatePct, net: statAmount(c.net) }]));
   }
-
-  const byNet = [...rows].sort((a, b) => b.net.r - a.net.r);
-  const headline = rows.length
+  const headline = r.headline
     ? {
-        best: byNet[0]!,
-        least: byNet.at(-1)!,
-        mostActive: [...rows].sort((a, b) => b.trades - a.trades || b.net.r - a.net.r)[0]!,
-        bestWinRate: [...rows].sort((a, b) => b.winRatePct - a.winRatePct || b.trades - a.trades)[0]!,
-        ties: {
-          best: rows.filter((x) => x.net.r === byNet[0]!.net.r).length,
-          least: rows.filter((x) => x.net.r === byNet.at(-1)!.net.r).length,
-          mostActive: rows.filter((x) => x.trades === Math.max(...rows.map((y) => y.trades))).length,
-          bestWinRate: rows.filter((x) => x.winRatePct === Math.max(...rows.map((y) => y.winRatePct))).length,
-        },
+        best: byValue.get(r.headline.best.value)!,
+        least: byValue.get(r.headline.least.value)!,
+        mostActive: byValue.get(r.headline.mostActive.value)!,
+        bestWinRate: byValue.get(r.headline.bestWinRate.value)!,
+        ties: r.headline.ties,
       }
     : null;
-
-  return { id: category.id, label: category.label, rows, pairs, cross, headline, cleanAvgR, cleanTrades };
+  return { id: category.id, label: category.label, rows, pairs: r.symbols, cross, headline, cleanAvgR: r.cleanAvgR, cleanTrades: r.cleanTrades };
 }
 
 /** Net R by model (fixtures.md Derived: Traditional SMC +12.01R (4), SLQ −0.32R (6), SMC 2.0 −1.13R (2)). */
 export function byModel() {
-  const models = [...new Set(TRADE_ROWS.map((r) => r.fixture.model))];
-  return models.map((model) => {
-    const rows = TRADE_ROWS.filter((r) => r.fixture.model === model);
-    return { model, trades: rows.length, net: sumAmounts(rows.map((r) => amountOf(r.fixture))) };
-  });
+  return coreByModel(LAB_TRADES).map((m) => ({ model: m.model as FixtureTrade["model"], trades: m.trades.length, net: statAmount(m.net) }));
 }
 
 /* ----------------------------------------------------------------------- Compare ----------------------------------------------------------------------- */
@@ -472,31 +445,24 @@ export interface CompareFilter {
   readonly to?: number;
 }
 
+const domKey = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;
+
 export function filterRows(filter: CompareFilter, source: readonly TradeRow[] = TRADE_ROWS): TradeRow[] {
-  return source.filter(({ fixture: t, page }) => {
-    const dom = Number(t.day.split(" ")[0]);
-    if (filter.symbols?.length && !filter.symbols.includes(t.pair)) return false;
-    if (filter.tags?.length && !filter.tags.every((k) => page.tags.some((tag) => `${tag.category}:${tag.value}` === k))) return false;
-    if (filter.side && t.direction !== filter.side) return false;
-    if (filter.result && resultOf(t.r) !== filter.result) return false;
-    if (filter.from !== undefined && dom < filter.from) return false;
-    if (filter.to !== undefined && dom > filter.to) return false;
-    return true;
-  });
+  // TradeZella's Tags field: every listed tag must be on the trade.
+  const tagged = labTrades(source).filter((t) => (filter.tags ?? []).every((k) => t.tags.some((tag) => `${tag.category}:${tag.value}` === k)));
+  return rowsOf(
+    filterTrades(tagged, {
+      symbols: filter.symbols,
+      sides: filter.side ? [filter.side === "Long" ? "long" : "short"] : undefined,
+      results: filter.result ? [filter.result] : undefined,
+      from: filter.from !== undefined ? domKey(filter.from) : undefined,
+      to: filter.to !== undefined ? domKey(filter.to) : undefined,
+    }),
+  );
 }
 
-/** Deepest peak-to-trough fall of a set of trades' cumulative net R (≤ 0), starting from zero. */
-export function deepestFallR(rows: readonly TradeRow[]): number {
-  let cum = 0;
-  let peak = 0;
-  let worst = 0;
-  for (const r of rows) {
-    cum += r.fixture.r;
-    peak = Math.max(peak, cum);
-    worst = Math.min(worst, cum - peak);
-  }
-  return worst;
-}
+/** Deepest peak-to-trough fall of a set of trades' cumulative net R (<= 0), starting from zero (core `deepestFallR`). */
+export const deepestFallR = (rows: readonly TradeRow[]): number => coreDeepestFallR(labTrades(rows));
 
 export interface CompareSide {
   readonly label: string;
@@ -510,16 +476,13 @@ export interface CompareSide {
 
 function compareSide(label: string, filter: CompareFilter): CompareSide {
   const rows = filterRows(filter);
-  let cum: Amount = ZERO;
+  const side = coreCompareSide(label, labTrades(rows));
   return {
     label,
     rows,
     stats: reportStats(rows),
-    deepestFallR: deepestFallR(rows),
-    cumulative: rows.map((r) => {
-      cum = sumAmounts([cum, amountOf(r.fixture)]);
-      return { day: r.fixture.day, cum };
-    }),
+    deepestFallR: side.deepestFallR,
+    cumulative: side.cumulative.map((c) => ({ day: dayLabel(c.day), cum: statAmount(c.cum) })),
   };
 }
 
@@ -544,28 +507,13 @@ export interface CalendarCell {
   readonly trades: number;
 }
 
-/** A year of months, each a Monday-first grid of weeks (null = padding outside the month). */
+/** A year of months, each a Monday-first grid of weeks (null = padding outside the month; core `yearCalendar`). */
 export function yearCalendar(year: number): { readonly month: number; readonly label: string; readonly weeks: (CalendarCell | null)[][] }[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    const month = i + 1;
-    const first = new Date(Date.UTC(year, i, 1));
-    const days = new Date(Date.UTC(year, i + 1, 0)).getUTCDate();
-    const lead = (first.getUTCDay() + 6) % 7;
-    const cells: (CalendarCell | null)[] = Array.from({ length: lead }, () => null);
-    for (let d = 1; d <= days; d++) {
-      const rows = year === 2026 && month === 11 ? TRADE_ROWS.filter((r) => Number(r.fixture.day.split(" ")[0]) === d) : [];
-      cells.push({
-        date: `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
-        dayOfMonth: d,
-        result: rows.length ? dayResult(rows.map((r) => r.fixture.r)) : null,
-        net: rows.length ? sumAmounts(rows.map((r) => amountOf(r.fixture))) : null,
-        trades: rows.length,
-      });
-    }
-    while (cells.length % 7) cells.push(null);
-    const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
-    return { month, label: first.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }), weeks };
-  });
+  return coreYearCalendar(LAB_TRADES, year).map((m) => ({
+    month: m.month,
+    label: m.label,
+    weeks: m.weeks.map((w) => w.map((c) => (c ? { date: c.date, dayOfMonth: c.dayOfMonth, result: c.result, net: c.net ? statAmount(c.net) : null, trades: c.trades } : null))),
+  }));
 }
 
 /* ----------------------------------------------------------------------- Recaps ----------------------------------------------------------------------- */
@@ -611,21 +559,12 @@ export interface Recap {
     | { readonly kind: "no-baseline" };
 }
 
-const groupLines = (rows: readonly TradeRow[], key: (r: TradeRow) => string): GroupLine[] => {
-  const names = [...new Set(rows.map(key))];
-  return names
-    .map((name) => {
-      const t = rows.filter((r) => key(r) === name).map((r) => r.fixture);
-      return { name, trades: t.length, winRatePct: (t.filter(isWin).length / t.length) * 100, avgR: t.reduce((a, x) => a + x.r, 0) / t.length };
-    })
-    .sort((x, y) => y.trades - x.trades || y.avgR - x.avgR);
-};
+const lines = (rows: readonly TradeRow[], key: (t: LabTrade) => string | null): GroupLine[] =>
+  coreGroupLines(labTrades(rows), key).map((l) => ({ name: l.name, trades: l.trades, winRatePct: l.winRatePct ?? 0, avgR: withR(l.avgR) }));
 
 function buildRecap(kind: "weekly" | "monthly", id: string, label: string, created: string, from: number, to: number, sample: boolean, viewed: boolean): Recap {
   const rows = filterRows({ from, to });
-  const mistakes = tagReport("mistakes", rows);
-  const costly = (mistakes?.rows ?? []).filter((r) => r.costR !== undefined && r.costR < 0);
-  const breaks = rows.filter((r) => r.fixture.ruleBreak);
+  const f = recapFigures(labTrades(rows), { mistakesCategory: "mistakes", setupOf: (t) => t.row.fixture.setup });
   return {
     id,
     kind,
@@ -638,22 +577,11 @@ function buildRecap(kind: "weekly" | "monthly", id: string, label: string, creat
     rows,
     stats: reportStats(rows),
     discipline: disciplineScore(rows.map((r) => r.fixture)),
-    byModel: groupLines(rows, (r) => r.fixture.model),
-    bySetup: groupLines(rows, (r) => r.fixture.setup),
-    ruleBreaks: { trades: breaks, netR: breaks.reduce((a, r) => a + r.fixture.r, 0) },
-    // Recurring = seen on 2 or more trades in the period (Ikram, 19 Nov 2026).
-    recurringMistakes: (mistakes?.rows ?? []).filter((r) => r.trades >= 2).map((r) => ({ value: r.value, trades: r.trades })),
-    fixFirst:
-      rows.length && mistakes?.cleanTrades === 0
-        ? { kind: "no-baseline" }
-        : costly.length
-          ? { kind: "cost", value: costly[0]!.value, costR: costly[0]!.costR!, trades: costly[0]!.trades, cleanTrades: mistakes!.cleanTrades!, cleanAvgR: mistakes!.cleanAvgR! }
-          : {
-              kind: "none",
-              outperformed: (mistakes?.rows ?? []).filter((r) => (r.costR ?? 0) > 0).map((r) => ({ value: r.value, trades: r.trades })),
-              cleanTrades: mistakes?.cleanTrades ?? 0,
-              cleanAvgR: mistakes?.cleanAvgR ?? null,
-            },
+    byModel: lines(rows, (t) => t.model),
+    bySetup: lines(rows, (t) => t.row.fixture.setup),
+    ruleBreaks: { trades: rowsOf(f.ruleBreaks.trades), netR: f.ruleBreaks.netR },
+    recurringMistakes: f.recurringMistakes,
+    fixFirst: f.fixFirst,
   };
 }
 

@@ -10,13 +10,35 @@ import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
+import { Suspense } from "react";
+import { EmptyKpiRow } from "@/components/dashboard/live-kpis";
+import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
+import { buildFilterSpec } from "@/lib/analytics/filter-params";
+import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY, labKpisFor } from "@/lab/filter-data";
+
+const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
+
+/** The KPI row on the fixture trades the URL's filters and date range select (Phase 5A). */
+async function FilteredKpis({ searchParams }: { searchParams: PageProps<"/lab/app-shell/with-trades">["searchParams"] }) {
+  const { kpis } = labKpisFor(await searchParams);
+  if (!kpis)
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="type-body text-muted-foreground" role="status">
+          No trades match these filters and dates.
+        </p>
+        <EmptyKpiRow />
+      </div>
+    );
+  return <LiveKpis k={kpis} />;
+}
 
 /**
  * The real signed-in Dashboard once trades are in (4B-iii-a): the fixture month through the same
  * ledger and KPI maths as the live page. The KPI row, the challenge card and the Today card show
  * real balances, buffers and trading days.
  */
-export default function LabAppShellWithTrades() {
+export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/app-shell/with-trades">) {
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   const state = SETUP_STATES.setUp;
   const a = LAB_TRADED_ACCOUNT;
@@ -26,8 +48,22 @@ export default function LabAppShellWithTrades() {
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
       period="All time"
+      controls={
+        <Suspense fallback={<FilterBarPlaceholder />}>
+          <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} />
+        </Suspense>
+      }
+      chips={
+        <Suspense fallback={null}>
+          <LiveFilterChips spec={SPEC} />
+        </Suspense>
+      }
       todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
-      kpis={<LiveKpis k={LAB_KPIS} />}
+      kpis={
+        <Suspense fallback={<LiveKpis k={LAB_KPIS} />}>
+          <FilteredKpis searchParams={searchParams} />
+        </Suspense>
+      }
       cards={
         <ChallengeGrid>
           <ChallengeCard

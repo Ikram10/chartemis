@@ -1,0 +1,290 @@
+/**
+ * Filters and the date range in the URL (Phase 5A, docs/phases/phase-5.md "Filter categories").
+ *
+ * The Filters panel works on keys ("Group:Option", "Group ≥ value"); the URL holds short params
+ * (`symbol=EUR/USD`, `side=long`, `tag=<tag id>`, `r_min=1` …), so a filtered view can be shared,
+ * reloaded and reached with Back. The spec built from the user's own data maps one to the other
+ * (non-negotiable 1: no hard-coded list). Pure, shared by server pages and the client header.
+ */
+import { addDays, type TradeFilter } from "@chartemis/core";
+
+export interface SpecOption {
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface SpecGroup {
+  readonly label: string;
+  /** The URL param; a range uses `<param>_min` and `<param>_max`. */
+  readonly param: string;
+  readonly options?: readonly SpecOption[];
+  readonly range?: { readonly unit?: string };
+  /** Shown when the group has nothing to pick yet. */
+  readonly note?: string;
+}
+
+export interface SpecCategory {
+  readonly id: string;
+  readonly label: string;
+  readonly groups: readonly SpecGroup[];
+}
+
+export interface FilterSources {
+  /** Symbols as shown, from your instruments and trades. */
+  readonly symbols: readonly string[];
+  readonly models: readonly { readonly id: string; readonly name: string }[];
+  /** Your tag library (active categories and tags). */
+  readonly tagCategories: readonly { readonly id: string; readonly label: string; readonly tags: readonly { readonly id: string; readonly value: string }[] }[];
+  /** Session and execution-window labels from your settings. */
+  readonly sessions: readonly string[];
+  readonly windows: readonly string[];
+}
+
+/** "Outside every session / window", "No model": never a label a user can type (server-code-reviewer L2). */
+const NONE = "~none";
+/** At most this many values per param (a crafted URL can repeat one without end). */
+const MAX_VALUES = 50;
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+const yesNo = (yes: string, no: string): SpecOption[] => [
+  { label: yes, value: "yes" },
+  { label: no, value: "no" },
+];
+
+/** The Filters panel's categories and groups, from the user's own data. */
+export function buildFilterSpec(src: FilterSources): SpecCategory[] {
+  return [
+    {
+      id: "general",
+      label: "General",
+      groups: [
+        { label: "Symbol", param: "symbol", options: src.symbols.map((s) => ({ label: s, value: s })), note: "No instruments yet" },
+        { label: "Side", param: "side", options: [{ label: "Long", value: "long" }, { label: "Short", value: "short" }] },
+        { label: "Result", param: "result", options: [{ label: "Win", value: "win" }, { label: "Breakeven", value: "breakeven" }, { label: "Loss", value: "loss" }] },
+        { label: "R", param: "has_r", options: yesNo("Has R", "No R (no stop)") },
+        { label: "Intraday / Multiday", param: "hold", options: [{ label: "Intraday", value: "intraday" }, { label: "Multiday", value: "multiday" }] },
+        { label: "Graded", param: "graded", options: yesNo("Graded", "Not graded") },
+        { label: "R-multiple", param: "r", range: { unit: "R" } },
+        { label: "Position size", param: "lots", range: { unit: "lots" } },
+      ],
+    },
+    {
+      id: "tags",
+      label: "Tags",
+      groups: src.tagCategories.length
+        ? src.tagCategories.map((c) => ({ label: c.label, param: "tag", options: c.tags.map((t) => ({ label: t.value, value: t.id })), note: "No tags in this category" }))
+        : [{ label: "Tags", param: "tag", note: "No tags yet" }],
+    },
+    {
+      id: "day-time",
+      label: "Day & Time",
+      groups: [
+        { label: "Weekday", param: "weekday", options: WEEKDAYS.map((d, i) => ({ label: d, value: String(i) })) },
+        { label: "Session", param: "session", options: [...src.sessions.map((s) => ({ label: s, value: s })), { label: "Outside every session", value: NONE }] },
+        { label: "Execution window", param: "window", options: [...src.windows.map((w) => ({ label: w, value: w })), { label: "Outside every window", value: NONE }] },
+        { label: "Hour opened", param: "hour", options: Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, "0")}:00`, value: String(h) })) },
+      ],
+    },
+    {
+      id: "model",
+      label: "Model",
+      groups: [
+        { label: "Model", param: "model", options: [...src.models.map((m) => ({ label: m.name, value: m.id })), { label: "No model", value: NONE }] },
+        { label: "Discretionary", param: "disc", options: [{ label: "Leave out discretionary", value: "exclude" }, { label: "Only discretionary", value: "only" }] },
+        { label: "Rule break", param: "rule_break", options: yesNo("Rule break", "No rule break") },
+        { label: "Hard rule missed", param: "hard_miss", options: yesNo("Hard rule missed", "No hard rule missed") },
+        { label: "A+", param: "a_plus", options: yesNo("A+", "Not A+") },
+      ],
+    },
+  ];
+}
+
+/** Every param a filter can set (the date range is separate). */
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour", "model", "disc", "rule_break", "hard_miss", "a_plus"] as const;
+
+export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
+
+function toSearch(input: ParamsInput): URLSearchParams {
+  if (input instanceof URLSearchParams) return input;
+  const out = new URLSearchParams();
+  for (const [k, v] of Object.entries(input)) {
+    if (v === undefined) continue;
+    for (const x of typeof v === "string" ? [v] : v) out.append(k, x);
+  }
+  return out;
+}
+
+const boundSymbol = (bound: "min" | "max") => (bound === "min" ? "≥" : "≤");
+export const rangeKey = (group: string, bound: "min" | "max", value: string) => `${group} ${boundSymbol(bound)} ${value}`;
+const optionKey = (group: string, option: string) => `${group}:${option}`;
+
+/** A plain decimal ("1.5", "-2"); anything else (hex, commas, words) is no bound. */
+const finite = (s: string | null) => {
+  if (s === null || !/^\s*-?\d+(\.\d+)?\s*$/.test(s)) return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** The panel keys the URL selects (unknown values are dropped). */
+export function keysFromParams(input: ParamsInput, spec: readonly SpecCategory[]): string[] {
+  const p = toSearch(input);
+  const keys: string[] = [];
+  for (const g of spec.flatMap((c) => c.groups)) {
+    if (g.range) {
+      for (const bound of ["min", "max"] as const) {
+        const v = finite(p.get(`${g.param}_${bound}`));
+        if (v !== undefined) keys.push(rangeKey(g.label, bound, String(v)));
+      }
+      continue;
+    }
+    const values = p.getAll(g.param);
+    for (const o of g.options ?? []) if (values.includes(o.value)) keys.push(optionKey(g.label, o.label));
+  }
+  return keys;
+}
+
+/** The URL with the filter params replaced by these keys; other params (date range, view) are kept. */
+export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCategory[], current: ParamsInput = {}): URLSearchParams {
+  const out = new URLSearchParams(toSearch(current));
+  for (const name of FILTER_PARAMS) out.delete(name);
+  for (const g of spec.flatMap((c) => c.groups)) {
+    if (g.range) {
+      for (const bound of ["min", "max"] as const) {
+        const prefix = rangeKey(g.label, bound, "");
+        const v = finite(keys.find((k) => k.startsWith(prefix))?.slice(prefix.length) ?? null);
+        if (v !== undefined) out.set(`${g.param}_${bound}`, String(v));
+      }
+      continue;
+    }
+    for (const o of g.options ?? []) if (keys.includes(optionKey(g.label, o.label))) out.append(g.param, o.value);
+  }
+  return out;
+}
+
+/** The URL sets a filter or a date range. */
+export function asksForFilters(input: ParamsInput): boolean {
+  const p = toSearch(input);
+  return [...FILTER_PARAMS, "range", "from", "to"].some((k) => p.has(k));
+}
+
+/** "Side:Long" → "Side: Long". */
+export const chipLabel = (key: string) => key.replace(/^([^:≥≤]+):/, "$1: ");
+
+/** Yes, no, or absent when both or neither are picked. */
+function flag(values: readonly string[]): boolean | undefined {
+  const yes = values.includes("yes");
+  const no = values.includes("no");
+  return yes === no ? undefined : yes;
+}
+
+/**
+ * The filter the URL describes. Tag params are tag ids, turned into category → values through the
+ * spec's tag groups (`tagIndex`: tag id → category id and value).
+ */
+export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }> = new Map()): TradeFilter {
+  const p = toSearch(input);
+  const list = (name: string) => [...new Set(p.getAll(name).filter((v) => v !== ""))].slice(0, MAX_VALUES);
+  const nullable = (values: readonly string[]) => values.map((v) => (v === NONE ? null : v));
+  const ints = (values: readonly string[], max: number) => values.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= max);
+  const holds = list("hold");
+  const disc = p.get("disc");
+  const tags: Record<string, string[]> = {};
+  for (const id of list("tag")) {
+    const t = tagIndex.get(id);
+    if (t) tags[t.category] = [...(tags[t.category] ?? []), t.value];
+  }
+  const range = (name: string) => {
+    const min = finite(p.get(`${name}_min`));
+    const max = finite(p.get(`${name}_max`));
+    return min === undefined && max === undefined ? undefined : { min, max };
+  };
+  return {
+    symbols: list("symbol"),
+    sides: list("side").filter((s): s is "long" | "short" => s === "long" || s === "short"),
+    results: list("result").filter((s): s is "win" | "breakeven" | "loss" => s === "win" || s === "breakeven" || s === "loss"),
+    hasR: flag(list("has_r")),
+    intraday: holds.includes("intraday") === holds.includes("multiday") ? undefined : holds.includes("intraday"),
+    graded: flag(list("graded")),
+    r: range("r"),
+    lots: range("lots"),
+    tags,
+    weekdays: ints(list("weekday"), 6),
+    hours: ints(list("hour"), 23),
+    sessions: nullable(list("session")),
+    windows: nullable(list("window")),
+    models: nullable(list("model")),
+    discretionary: disc === "exclude" || disc === "only" ? disc : "include",
+    ruleBreak: flag(list("rule_break")),
+    hardRuleMissed: flag(list("hard_miss")),
+    aPlus: flag(list("a_plus")),
+  };
+}
+
+/** tag id → its category id and value, from the spec sources. */
+export const tagIndexOf = (src: Pick<FilterSources, "tagCategories">) =>
+  new Map(src.tagCategories.flatMap((c) => c.tags.map((t) => [t.id, { category: c.id, value: t.value }] as const)));
+
+/* --------------------------------------------------------------- Date range --------------------------------------------------------------- */
+
+export type RangePreset = "this-month" | "last-month" | "this-year" | "all" | "custom";
+
+export const RANGE_PRESETS: readonly { readonly id: Exclude<RangePreset, "custom">; readonly label: string }[] = [
+  { id: "all", label: "All time" },
+  { id: "this-month", label: "This month" },
+  { id: "last-month", label: "Last month" },
+  { id: "this-year", label: "This year" },
+];
+
+export interface DateRange {
+  readonly preset: RangePreset;
+  /** Day keys in the user's zone, both included; absent = open. */
+  readonly from?: string;
+  readonly to?: string;
+  readonly label: string;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (s: string | null): s is string => s !== null && DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const shortDate = (key: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}T00:00:00Z`));
+
+/** The date range the URL asks for, worked out against `today` (a day key in the user's zone). */
+export function dateRangeFromParams(input: ParamsInput, today: string, fallback: Exclude<RangePreset, "custom"> = "all"): DateRange {
+  const p = toSearch(input);
+  const raw = p.get("range");
+  const preset: RangePreset = raw === "this-month" || raw === "last-month" || raw === "this-year" || raw === "all" || raw === "custom" ? raw : fallback;
+  const month = today.slice(0, 7);
+  switch (preset) {
+    case "all":
+      return { preset, label: "All time" };
+    case "this-month":
+      return { preset, from: `${month}-01`, to: today, label: "This month" };
+    case "last-month": {
+      const lastDay = addDays(`${month}-01`, -1);
+      return { preset, from: `${lastDay.slice(0, 7)}-01`, to: lastDay, label: "Last month" };
+    }
+    case "this-year":
+      return { preset, from: `${today.slice(0, 4)}-01-01`, to: today, label: "This year" };
+    case "custom": {
+      const f = p.get("from");
+      const t = p.get("to");
+      let from = isDay(f) ? f : undefined;
+      let to = isDay(t) ? t : undefined;
+      if (from && to && from > to) [from, to] = [to, from];
+      if (!from && !to) return { preset: "all", label: "All time" };
+      return { preset, from, to, label: from && to ? `${shortDate(from)} – ${shortDate(to)}` : from ? `From ${shortDate(from)}` : `To ${shortDate(to!)}` };
+    }
+  }
+}
+
+/** The URL with the date range set (the default preset leaves no param). */
+export function paramsWithRange(current: ParamsInput, range: { preset: RangePreset; from?: string; to?: string }, fallback: Exclude<RangePreset, "custom"> = "all"): URLSearchParams {
+  const out = new URLSearchParams(toSearch(current));
+  out.delete("range");
+  out.delete("from");
+  out.delete("to");
+  if (range.preset !== fallback) out.set("range", range.preset);
+  if (range.preset === "custom") {
+    if (range.from) out.set("from", range.from);
+    if (range.to) out.set("to", range.to);
+  }
+  return out;
+}

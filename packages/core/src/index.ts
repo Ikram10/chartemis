@@ -12,6 +12,7 @@ export * from "./trade/save";
 export * from "./import/ctrader";
 export * from "./import/payload";
 export * from "./stats";
+export * from "./analytics";
 export * from "./time/news";
 export * from "./calendar";
 export * from "./progress/progress";

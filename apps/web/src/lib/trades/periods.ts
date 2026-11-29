@@ -10,7 +10,7 @@
  * - A trade with no R counts in the trade count and in money only. Money and % follow the
  *   selection, as the Dashboard: with accounts in different currencies there is none (Q93).
  */
-import { dateKeyIn, DEFAULT_BREAKEVEN_R, dayResult, tradeResult } from "@chartemis/core";
+import { addDays, dateKeyIn, DEFAULT_BREAKEVEN_R, dayResult, resultCounts, weekdayOf } from "@chartemis/core";
 import type { Currency } from "@/lib/accounts/model";
 import type { TradeListRow } from "./mapping";
 
@@ -99,24 +99,20 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
   const currencies = new Set(accounts.map((a) => a.currency));
   const thresholds = new Set(accounts.map((a) => a.breakevenR));
   const band = thresholds.size === 1 ? [...thresholds][0]! : DEFAULT_BREAKEVEN_R;
-  const results = live.map((t) => ({ t, result: tradeResult(t.r, byId.get(t.accountId)?.breakevenR ?? DEFAULT_BREAKEVEN_R) }));
-  const withR = results.filter((x) => x.result !== null);
-  const rOf = (want: "win" | "breakeven" | "loss") => withR.filter((x) => x.result === want).map((x) => x.t.r!);
-  const won = sum(rOf("win"));
-  const lost = Math.abs(sum(rOf("loss")));
+  // Each trade on its own account's breakeven (core `resultCounts`).
+  const c = resultCounts(live.map((t) => ({ r: t.r, breakevenR: byId.get(t.accountId)?.breakevenR ?? DEFAULT_BREAKEVEN_R })));
   const oneCurrency = currencies.size === 1 && live.length > 0;
   const netMoney = oneCurrency ? sum(live.map((t) => t.net!)) : null;
   const start = sum(accounts.map((a) => a.startBalance));
-  const netR = withR.length ? sum(withR.map((x) => x.t.r!)) : null;
   return {
     trades: live.length,
     missed: rows.filter((t) => t.tradeType === "missed").length,
     startBalance: start,
-    withR: withR.length,
-    wins: rOf("win").length,
-    breakevens: rOf("breakeven").length,
-    losses: rOf("loss").length,
-    netR,
+    withR: c.withR,
+    wins: c.wins,
+    breakevens: c.breakevens,
+    losses: c.losses,
+    netR: c.netR,
     netMoney,
     netPct: netMoney !== null && start > 0 ? (netMoney / start) * 100 : null,
     grossMoney: oneCurrency ? sum(live.map((t) => t.gross ?? 0)) : null,
@@ -124,9 +120,9 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
     commission: oneCurrency ? sum(live.map((t) => t.commission)) : null,
     swap: oneCurrency ? sum(live.map((t) => t.swap)) : null,
     volume: sum(live.map((t) => t.lots ?? 0)),
-    winRatePct: withR.length ? (rOf("win").length / withR.length) * 100 : null,
-    profitFactor: lost === 0 ? null : won / lost,
-    result: withR.length ? dayResult(withR.map((x) => x.t.r), band) : null,
+    winRatePct: c.winRatePct,
+    profitFactor: c.profitFactor,
+    result: dayResult(live.map((t) => t.r), band),
     currency: currencies.size === 1 ? [...currencies][0]! : null,
   };
 }
@@ -135,11 +131,7 @@ const longDate = (key: string) => {
   const [y, m, d] = key.split("-").map(Number) as [number, number, number];
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 };
-const shiftKey = (key: string, days: number) => {
-  const [y, m, d] = key.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-};
-const weekdayOf = (key: string) => (new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
+const shiftKey = addDays;
 const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const clock = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(iso));
 

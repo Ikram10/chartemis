@@ -1,0 +1,57 @@
+import "server-only";
+import { dateKeyIn } from "@chartemis/core";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
+import { buildFilterSpec, type RangePreset } from "@/lib/analytics/filter-params";
+import { loadDataset } from "@/lib/analytics/dataset";
+import { CalendarDays } from "lucide-react";
+import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "./live-filter-bar";
+
+const NoTradesPeriod = () => (
+  <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
+    <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> All time
+  </span>
+);
+
+type Preset = Exclude<RangePreset, "custom">;
+
+/** The dataset, or null on a failed read: the header must never take the page down. */
+async function dataset(pathname: string) {
+  try {
+    return await loadDataset(pathname);
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+async function Controls({ pathname, defaultRange }: { pathname: string; defaultRange: Preset }) {
+  const d = await dataset(pathname);
+  if (!d) return <FilterBarPlaceholder />;
+  // Before the first trade there is nothing to filter (3R-iv): the period as plain text.
+  if (!d.trades.length) return <NoTradesPeriod />;
+  return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} />;
+}
+
+async function Chips({ pathname }: { pathname: string }) {
+  const d = await dataset(pathname);
+  if (!d?.trades.length) return null;
+  return <LiveFilterChips spec={buildFilterSpec(d.sources)} />;
+}
+
+/** The header's live Filters and Date range (Phase 5A); the frame shows inert buttons until your options load. */
+export function FilterControls({ pathname, defaultRange = "all" }: { pathname: string; defaultRange?: Preset }) {
+  return (
+    <Suspense fallback={<FilterBarPlaceholder />}>
+      <Controls pathname={pathname} defaultRange={defaultRange} />
+    </Suspense>
+  );
+}
+
+export function FilterChips({ pathname }: { pathname: string }) {
+  return (
+    <Suspense fallback={null}>
+      <Chips pathname={pathname} />
+    </Suspense>
+  );
+}

@@ -38,6 +38,8 @@ export interface FilterPanelProps {
   /** Drives the panel from a shared selection instead (the page header's filter store). */
   readonly selection?: FilterSelection;
   readonly onClose?: () => void;
+  /** "Apply filters" when the selection is a draft (the live URL filters); otherwise it just closes. */
+  readonly onApply?: () => void;
   readonly className?: string;
 }
 
@@ -65,7 +67,7 @@ const boundOf = (selected: readonly string[], group: string, bound: "min" | "max
  * Global filters: category list on the left, options on the right (design-direction §2.2).
  * The category list is a vertical tab list; arrow keys move between categories.
  */
-export function FilterPanel({ categories, defaultSelected = [], selection, onClose, className }: FilterPanelProps) {
+export function FilterPanel({ categories, defaultSelected = [], selection, onClose, onApply, className }: FilterPanelProps) {
   const [active, setActive] = useState(categories[0]?.id ?? "");
   const local = useLocalSelection(defaultSelected);
   const { selected, toggle, setBound, clear } = selection ?? local;
@@ -167,7 +169,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={onClose}>Apply filters</Button>
+          <Button onClick={onApply ?? onClose}>Apply filters</Button>
         </div>
       </div>
     </div>

@@ -27,6 +27,12 @@ export interface PageHeaderProps {
   readonly viewMode?: ReactNode;
   /** Under the controls on the right, e.g. the mixed-currency note. */
   readonly actions?: ReactNode;
+  /**
+   * The live app's Filters and Date range (Phase 5A, kept in the URL), in place of the lab's store-driven
+   * ones; `chips` are its active-filter chips, shown under the header.
+   */
+  readonly controls?: ReactNode;
+  readonly chips?: ReactNode;
 }
 
 /**
@@ -34,7 +40,7 @@ export interface PageHeaderProps {
  * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
  * as removable chips under the header.
  */
-export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -54,7 +60,8 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
               <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> {period}
             </span>
           ) : null}
-          {soon ? null : (
+          {controls ?? null}
+          {soon || controls ? null : (
             <>
           <span className="inline-flex h-8 items-center rounded-md bg-secondary">
             <Popover open={open} onOpenChange={setOpen}>
@@ -88,7 +95,8 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
           {viewMode === undefined ? <ViewModeSwitch /> : viewMode}
         </div>
       </div>
-      {count ? (
+      {chips ?? null}
+      {count && !controls ? (
         <ul className="flex flex-wrap gap-2" aria-label="Active filters">
           {filters.selected.map((key) => (
             <li key={key}>
