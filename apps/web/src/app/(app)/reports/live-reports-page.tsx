@@ -1,6 +1,6 @@
 import "server-only";
 import { filterTrades } from "@chartemis/core";
-import { unstable_rethrow } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { FiguresUnavailable } from "@/components/dashboard/app-dashboard";
@@ -210,7 +210,9 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     body = { tab, spec, ...liveCompare(trades, params, { spec, tagIndex: dataset.tagIndex, today, breakevenR: balances.breakevenR }) };
   } else if (tab === "calendar") {
     const shown = calendarMonth!;
-    const journaled = (await optional(journaledDays(shown.year, shown.month))) ?? new Set<string>();
+    const journaledRead = await optional(journaledDays(shown.year, shown.month));
+    const journaled = journaledRead ?? new Set<string>();
+    if (!journaledRead) notes.push("Your journal couldn\u2019t be read just now, so journaled days aren\u2019t marked.");
     const yearTrades = unranged.filter((t) => t.day.startsWith(`${shown.year}-`));
     body = { tab, view: liveCalendar(yearTrades, { month: shown, today, breakevenR: balances.breakevenR, journaled, pathname, params }), statsLabel: `${MONTHS[shown.month - 1]} ${shown.year}` };
     notes.push("The calendar shows its own year and month; the date range at the top doesn\u2019t apply here.");
@@ -236,7 +238,8 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     };
     if (category) {
       const recap = liveRecap(trades, category, { ...input, backHref: "/reports/recaps" });
-      if (!recap) return <FiguresUnavailable label="Recap" what="This recap" />;
+      // Not due (or no such period): a page that doesn't exist, never a read failure.
+      if (!recap) notFound();
       body = { tab: "recap", recap, markViewed: !recap.viewed };
     } else body = { tab, recaps: liveRecapList(trades, input) };
     if (!viewed) notes.push("Which recaps you\u2019ve opened couldn\u2019t be read just now, so every recap shows as New.");
@@ -249,7 +252,8 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       unstable_rethrow(e);
       return <FiguresUnavailable label="Report" what="This report" />;
     }
-    const scores = tab === "psychology" ? await optional(dayScores({ from: trades[0]?.day, to: trades.at(-1)?.day })) : null;
+    const days = trades.map((t) => t.day).sort();
+    const scores = tab === "psychology" ? await optional(dayScores({ from: days[0], to: days.at(-1) })) : null;
     if (tab === "psychology" && !scores) notes.push("Your journal couldn\u2019t be read just now, so mood, sleep and confidence aren\u2019t shown.");
     if (tab === "risk" && filtered) notes.push("Days past your daily stop show with no filters other than dates: they compare a whole day with your stop.");
     const buckets: LiveBucketBody = liveBuckets(tab, trades, {

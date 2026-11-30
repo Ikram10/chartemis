@@ -33,15 +33,18 @@ export async function dayScores(range: { readonly from?: string; readonly to?: s
     const { data, error } = await q.order("day").range(from, from + PAGE - 1);
     if (error || !data) throw new Error("Could not read your journal");
     for (const d of data) out.set(d.day, { mood: d.mood, sleep: d.sleep, confidence: d.confidence });
-    if (data.length < PAGE) break;
+    if (data.length < PAGE) return out;
   }
-  return out;
+  // More days than the read allows: never a partial set presented as whole.
+  throw new Error("Could not read your journal");
 }
 
 /** The recaps you have opened, as `weekly-YYYY-MM-DD` / `monthly-YYYY-MM-01` ids (0026). A failed read throws. */
 export async function recapViews(): Promise<ReadonlySet<string>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("recap_views").select("kind, period_start").order("period_start", { ascending: false }).limit(2000);
-  if (error || !data) throw new Error("Could not read your recaps");
+  const LIMIT = 2000;
+  const { data, error } = await supabase.from("recap_views").select("kind, period_start").order("period_start", { ascending: false }).limit(LIMIT + 1);
+  // Past the limit the page says the views couldn't be read, rather than showing old recaps as New.
+  if (error || !data || data.length > LIMIT) throw new Error("Could not read your recaps");
   return new Set(data.map((v) => `${v.kind}-${v.period_start}`));
 }

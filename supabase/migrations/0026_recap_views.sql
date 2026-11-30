@@ -7,6 +7,8 @@
 --   after its week, a monthly recap from the 1st of the next month, in your time zone (the
 --   trading_settings zone, else UTC).
 -- - Marking is idempotent: opening a recap again keeps the first viewed time.
+-- - A period starts on or after 1 Jan 2000 (finite, db-security 30 Nov): the table can't grow without
+--   bound from probes into the far past.
 --
 -- House style: the table is select-only; the one write is a definer function that checks auth.uid().
 
@@ -16,6 +18,7 @@ create table public.recap_views (
   period_start date not null,
   viewed_at timestamptz not null default now(),
   primary key (user_id, kind, period_start),
+  check (pg_catalog.isfinite(period_start) and period_start >= date '2000-01-01'),
   check (kind <> 'weekly' or extract(isodow from period_start) = 1),
   check (kind <> 'monthly' or extract(day from period_start) = 1)
 );
@@ -40,7 +43,8 @@ begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_kind is null or p_period_start is null or p_kind not in ('weekly', 'monthly') then
+  if p_kind is null or p_period_start is null or p_kind not in ('weekly', 'monthly')
+     or not pg_catalog.isfinite(p_period_start) or p_period_start < date '2000-01-01' then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
   if p_kind = 'weekly' and extract(isodow from p_period_start) <> 1 then

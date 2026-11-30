@@ -65,6 +65,13 @@ begin
     raise exception 'FAILED: marking again added a row or moved the viewed time (% rows)', n;
   end if;
 
+  -- The boundary: the week that ended last Friday is due today (its Monday + 7), as is last month (due on the 1st).
+  perform public.mark_recap_viewed('weekly', this_week - 7);
+  perform public.mark_recap_viewed('monthly', last_month);
+  if not exists (select 1 from public.recap_views where user_id = a and kind = 'weekly' and period_start = this_week - 7) then
+    raise exception 'FAILED: the week due today was refused';
+  end if;
+
   -- Refusals.
   for tc in
     select * from (values
@@ -82,7 +89,7 @@ begin
     end;
     if not ok then raise exception 'FAILED: % was accepted', tc.label; end if;
   end loop;
-  for tc in select * from (values ('daily', last_week), (null, last_week), ('weekly', null)) v(kind, start) loop
+  for tc in select * from (values ('daily', last_week::text), (null, last_week::text), ('weekly', null), ('weekly', '-infinity'), ('monthly', 'infinity'), ('weekly', '1999-12-27'), ('monthly', '1999-12-01')) v(kind, start) loop
     ok := false;
     begin
       perform public.mark_recap_viewed(tc.kind, tc.start::date);

@@ -234,6 +234,17 @@ Open / Closed is not a filter, because stats use closed trades only.
 | Headline row | Each bucket report opens with best (the hero), lowest, most active and best win rate of its first card, greyed under 10 trades; Wins vs losses opens with average win ÷ average loss |
 | Compare | Each group: the Filters panel, removable chips and its own date range; the header's filters don't apply (said on the page); Generate waits while the two groups are the same |
 
+**Checkpoint A (5D-i) approved by Ikram (30 Nov 2026)** on the PR #68 preview: the proposals table kept as built. Q161, Q162 and Q164 stay as built until he answers.
+
+**Done in 5D-ii (30 Nov 2026, branch `phase-5d-ii-reports-live`, stacked on #68):**
+- **Migration 0026** (not applied anywhere yet): `recap_views` (select only) and `mark_recap_viewed(kind, period_start)` (definer; idempotent; a weekly start is a Monday, a monthly start the 1st, and only a recap that is due in your zone). `supabase/tests/recaps_rls.sql` passes on PGlite with every migration.
+- **Live pages:** `/reports/compare`, `/calendar` (`?month=YYYY-MM`), `/recaps` and `/recaps/<id>`, `/day-time`, `/symbols`, `/risk`, `/wins-losses`, `/psychology`; every tab is in the Reports nav.
+  - Compare and Recaps take every trade on the selected accounts (less backtest, Q125); the header shows no filters there. Calendar takes the header's filters over its own month; the date range doesn't apply. The bucket reports take the filters and the date range.
+  - A recap is computed on read (core `dueRecaps`, `recapFigures`), with Discipline pooled over its graded trades (Q139, Q140) and each rule break's reason from its snapshot. Opening a recap marks it viewed from the browser after it draws, never during a render.
+  - Risk reads each grade's risk % and cap from its snapshot (Q120, Q121). Mood & psychology reads the journal's scores by close day (Q163 applied) and each grade's emotion.
+- **Data:** the dataset reads each grade's emotion and snapshot risk; `lib/reports/live.ts` reads day scores and recap views; `lib/reports/live-5d.ts` holds the pure builders; `lib/reports/tabs.ts` the tab list (plain data, shared by server and client).
+- **Lab twins:** `/lab/app-shell/reports/{compare,calendar,recaps,recaps/<id>,day-time,symbols,risk,wins-losses,psychology}`; `lab/reports-5d-live.test.ts` checks the live path equals the approved lab figures.
+
 ### 5E — Insights (`phase-5e-insights`; no migration, computed on read)
 Fill-based insights only, from feature-parity §10. Each insight is a pure core function with a test, deterministic, and never written by AI. **Its thresholds are proposed at Checkpoint A for Ikram to set**, since TradeZella's are undocumented. Each rule's verdict:
 

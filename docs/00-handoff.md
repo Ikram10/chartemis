@@ -1455,13 +1455,19 @@
 - **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5D-i"). The ux-reviewer isn't available on this machine.
 - **For Checkpoint A (Ikram):** the proposals table in phase-5.md (Wins vs losses, the R, risk, lots, hold and score bands, the headline row, Compare's groups), and Q161–Q164.
 
+## Done on 30 Nov (5D-ii so far, branch `phase-5d-ii-reports-live`, stacked on #68; 0026 not applied anywhere)
+- **Checkpoint A (5D-i) approved by Ikram (30 Nov)** on the PR #68 preview: the proposals kept as built. Q161, Q162 and Q164 stay as built until he answers.
+- **Migration 0026** `recap_views` and `mark_recap_viewed`, with `supabase/tests/recaps_rls.sql` (passes on PGlite).
+- **Live Reports part two:** Compare, Calendar, Recaps (list and recap) and the five bucket reports at `/reports/*`, on the same builders as the lab. Details in phase-5.md "Done in 5D-ii".
+- **Applied, to confirm (Ikram):** Compare and Recaps ignore the header's filters (each group and each period chooses its own trades); the Calendar ignores the date range (it shows its own month); a recap is marked viewed once it has drawn in the browser.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D-i Checkpoint A on the PR preview: the proposals in phase-5.md and Q161–Q164; then 5D-ii (live, 0026).
+6. 5D-ii: 0026 on staging (on Ikram's go-ahead), then his staging test on the PR preview.
 
 ## Open questions (ask Ikram when they matter)
 
