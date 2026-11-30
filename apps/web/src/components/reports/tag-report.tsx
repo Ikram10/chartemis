@@ -26,13 +26,13 @@ const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const plural = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 /** Category tabs, one per tag category in the library, plus Model, Session and Execution window. */
-function CategoryTabs({ current, categories, basePath }: { current: string; categories: readonly { id: string; label: string }[]; basePath: string }) {
+function CategoryTabs({ current, categories, basePath, query = "" }: { current: string; categories: readonly { id: string; label: string }[]; basePath: string; query?: string }) {
   return (
     <nav aria-label="Tag categories" className="flex flex-wrap gap-1 rounded-md bg-raised p-1">
       {categories.map((c) => (
         <Link
           key={c.id}
-          href={`${basePath}${c.id}`}
+          href={`${basePath}${c.id}${query ? `?${query}` : ""}`}
           aria-current={c.id === current ? "page" : undefined}
           className={cn(
             "inline-flex h-8 items-center rounded-sm px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -248,6 +248,7 @@ export function TagReport({
   categories,
   basePath,
   descriptions = {},
+  query,
 }: {
   report: RepTagReport;
   /** The tabs: every category reported, in order. */
@@ -256,6 +257,8 @@ export function TagReport({
   basePath: string;
   /** Tag descriptions by `category:value`, shown on the chips. */
   descriptions?: Readonly<Record<string, string>>;
+  /** The URL's filters and date range, carried to the other categories. */
+  query?: string;
 }) {
   const { mode } = useShownAmountMode();
   const unit = unitFor(mode);
@@ -264,7 +267,7 @@ export function TagReport({
   const [cross, setCross] = useState<CrossView>("net");
   const categoryId = rep.id;
   const mistakes = rep.mistakes;
-  const tabs = <CategoryTabs current={categoryId} categories={categories} basePath={basePath} />;
+  const tabs = <CategoryTabs current={categoryId} categories={categories} basePath={basePath} query={query} />;
 
   if (!rep.headline) {
     return (

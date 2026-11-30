@@ -19,6 +19,8 @@ export interface ReportsValue {
   /** A day in the Trades Day view: this prefix plus the day key (`2026-11-05`), or its day of month in the lab. */
   readonly dayHrefBase: string;
   readonly dayAnchor?: "key" | "dayOfMonth";
+  /** Shows the Export PDF button, disabled until 5F (the lab only: the live app hides what isn't built, 3R-iv). */
+  readonly exportSoon?: boolean;
 }
 
 /** A day's link in the Trades Day view. */

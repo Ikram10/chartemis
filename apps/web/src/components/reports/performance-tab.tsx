@@ -26,12 +26,14 @@ export function PerformanceTab() {
           </h2>
           <AmountText amount={s.net} className="type-kpi-hero" />
         </section>
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="secondary" disabled aria-disabled="true" />}>
-            <Download aria-hidden strokeWidth={1.5} /> Export PDF
-          </TooltipTrigger>
-          <TooltipContent>Export comes in Phase 5</TooltipContent>
-        </Tooltip>
+        {reports.exportSoon ? (
+          <Tooltip>
+            <TooltipTrigger render={<Button variant="secondary" disabled aria-disabled="true" />}>
+              <Download aria-hidden strokeWidth={1.5} /> Export PDF
+            </TooltipTrigger>
+            <TooltipContent>Export comes in Phase 5</TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />

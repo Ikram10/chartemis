@@ -5,12 +5,13 @@
  */
 import type { GradeSnapshot } from "@chartemis/core";
 
+/** What rule figures read of a stored grade (its sections and rules as graded, R as graded, when). */
 export interface GradedItem {
-  readonly snapshot: GradeSnapshot;
+  readonly snapshot: Pick<GradeSnapshot, "groups" | "r" | "gradedAt" | "discretionary"> & { readonly model: Pick<GradeSnapshot["model"], "id"> };
 }
 
 /** A snapshot's result for one rule, by id: "met", "missed", "na" or "undecided"; undefined when the rule wasn't in it. */
-export function resultIn(snapshot: GradeSnapshot, ruleId: string) {
+export function resultIn(snapshot: Pick<GradeSnapshot, "groups">, ruleId: string) {
   for (const g of snapshot.groups) for (const r of g.rules) if (r.id === ruleId) return r.result;
   return undefined;
 }

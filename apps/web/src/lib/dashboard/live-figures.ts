@@ -27,6 +27,64 @@ export interface LiveFigures {
   readonly drawdownNote: string | null;
 }
 
+/** The money base of a live page's figures, from the ledgers (shared by the Dashboard and Reports). */
+export interface LiveBalances {
+  /** The selected accounts share one currency (Q93). */
+  readonly single: boolean;
+  /** The base for % (Q30): the base balances added together; null with mixed currencies. */
+  readonly startBalance: number | null;
+  /** Each account's ledger balance just before the set's first close, added together; null with mixed currencies or no ledgers. */
+  readonly openingBalance: number | null;
+  /** The ledgers' balance after an instant (payouts and resets in place, Q81); absent when filtered, mixed or unread. */
+  readonly balanceAt?: (at: Date) => number;
+  /** The ledgers' balance just before an instant (a day's starting balance); absent when mixed or unread. */
+  readonly balanceBefore?: (at: Date) => number;
+  /** A reset inside the period: the drawdown restarts there, from the ledger's balance then (Q81). */
+  readonly drawdownFrom: { readonly at: Date; readonly opening: number } | null;
+  /** The breakeven band the accounts share, else ±0.1R. */
+  readonly breakevenR: number;
+}
+
+/**
+ * The balances behind a live page's figures. `ledgers` null (unread or past their row cap) leaves
+ * every balance out, never guessed from the base balance; `filtered` (a filter other than dates)
+ * leaves out the balance line, since the set isn't the account's whole history.
+ */
+export function liveBalances(dataset: Dataset, trades: readonly LiveTrade[], ledgers: BalanceBefore | null, filtered = false): LiveBalances {
+  const currencies = new Set(dataset.accounts.map((a) => a.currency));
+  const single = currencies.size === 1;
+  const startBalance = single ? dataset.accounts.reduce((s, a) => s + a.baseBalance, 0) : null;
+  const first = trades[0];
+  const balanceBefore = single && ledgers ? (at: Date) => dataset.accounts.reduce((s, a) => s + (ledgers.get(a.id)?.balanceBefore(at) ?? a.baseBalance), 0) : undefined;
+  const openingBalance = !balanceBefore ? null : first ? balanceBefore(first.closedAt) : startBalance;
+  // The ledger's balance after each close (payouts and resets in place, Q81), summed over the accounts.
+  const balanceAt =
+    single && ledgers && !filtered
+      ? (at: Date) => dataset.accounts.reduce((s, a) => {
+          const l = ledgers.get(a.id);
+          return s + (l?.balanceAt ? l.balanceAt(at) : a.baseBalance);
+        }, 0)
+      : undefined;
+  // A reset inside the period: the drawdown restarts there, from the ledger's balance then (Q81).
+  const last = trades.at(-1);
+  let drawdownFrom: { at: Date; opening: number } | null = null;
+  if (single && ledgers && balanceBefore && first && last) {
+    const resetAt = Math.max(0, ...dataset.accounts.map((a) => ledgers.get(a.id)?.lastResetBy?.(last.closedAt)?.getTime() ?? 0));
+    const after = trades.find((t) => t.closedAt.getTime() >= resetAt);
+    if (resetAt > first.closedAt.getTime() && after) drawdownFrom = { at: new Date(resetAt), opening: balanceBefore(after.closedAt) };
+  }
+  const bands = new Set(dataset.accounts.map((a) => a.breakevenR));
+  return {
+    single,
+    startBalance,
+    openingBalance,
+    ...(balanceAt ? { balanceAt } : {}),
+    ...(balanceBefore ? { balanceBefore } : {}),
+    drawdownFrom,
+    breakevenR: bands.size === 1 ? [...bands][0]! : 0.1,
+  };
+}
+
 /**
  * `ledgers` is null when the ledgers couldn't be read (or past their row cap): the balance line, the
  * drawdown and Health's money axes are then left out, never drawn from the base balance. With a
@@ -40,30 +98,7 @@ export function liveDashboardFigures(
   ledgers: BalanceBefore | null,
   { fills = null, filtered = false }: { fills?: ReadonlyMap<string, RealisedTrade> | null; filtered?: boolean } = {},
 ): LiveFigures {
-  const currencies = new Set(dataset.accounts.map((a) => a.currency));
-  const single = currencies.size === 1;
-  const startBalance = single ? dataset.accounts.reduce((s, a) => s + a.baseBalance, 0) : null;
-  const first = trades[0];
-  const openingBalance = !single || !ledgers ? null : first ? dataset.accounts.reduce((s, a) => s + (ledgers.get(a.id)?.balanceBefore(first.closedAt) ?? a.baseBalance), 0) : startBalance;
-  // The ledger's balance after each close (payouts and resets in place, Q81), summed over the accounts.
-  const balanceAt =
-    single && ledgers && !filtered
-      ? (at: Date) => dataset.accounts.reduce((s, a) => {
-          const l = ledgers.get(a.id);
-          return s + (l?.balanceAt ? l.balanceAt(at) : a.baseBalance);
-        }, 0)
-      : undefined;
-  // A reset inside the period: the drawdown restarts there, from the ledger's balance then (Q81).
-  const last = trades.at(-1);
-  let drawdownFrom: { at: Date; opening: number } | null = null;
-  if (single && ledgers && first && last) {
-    const resetAt = Math.max(0, ...dataset.accounts.map((a) => ledgers.get(a.id)?.lastResetBy?.(last.closedAt)?.getTime() ?? 0));
-    const after = trades.find((t) => t.closedAt.getTime() >= resetAt);
-    if (resetAt > first.closedAt.getTime() && after) {
-      drawdownFrom = { at: new Date(resetAt), opening: dataset.accounts.reduce((s, a) => s + (ledgers.get(a.id)?.balanceBefore(after.closedAt) ?? a.baseBalance), 0) };
-    }
-  }
-  const bands = new Set(dataset.accounts.map((a) => a.breakevenR));
+  const { single, startBalance, openingBalance, balanceAt, drawdownFrom, breakevenR } = liveBalances(dataset, trades, ledgers, filtered);
   const graded = trades.flatMap((t): DisciplineItem[] => {
     const g = dataset.grades.get(t.id);
     return g ? [g] : [];
@@ -76,7 +111,7 @@ export function liveDashboardFigures(
     ...(balanceAt ? { balanceAt } : {}),
     drawdownFrom,
     ...(fills ? { fills } : {}),
-    breakevenR: bands.size === 1 ? [...bands][0]! : 0.1,
+    breakevenR,
     timeZone: dataset.timeZone,
   });
   const balanceNote = !single

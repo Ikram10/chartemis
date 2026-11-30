@@ -7,7 +7,7 @@ import { loadForUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
-import type { DisciplineItem } from "@/lib/dashboard/figures";
+import type { GradedItem } from "@/lib/grading/figures";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 
 /**
@@ -38,8 +38,11 @@ export interface Dataset {
   /** What the Filters panel offers, from your own data. */
   readonly sources: FilterSources;
   readonly tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
-  /** Each graded trade's sections as graded, for Discipline (Q139, Q140): from its stored snapshot only. */
-  readonly grades: ReadonlyMap<string, DisciplineItem>;
+  /**
+   * Each graded trade's sections and rules as graded, R as graded and the grade time, for Discipline
+   * (Q139, Q140) and the Models report's rule figures: from its stored snapshot only (non-negotiable 3).
+   */
+  readonly grades: ReadonlyMap<string, GradedItem>;
   /** Grades whose snapshot couldn't be read: left out of Discipline, and counted so the page says so. */
   readonly unreadableGrades: number;
 }
@@ -93,21 +96,30 @@ function hardMissed(groups: unknown): boolean {
   return groups.some((g) => Array.isArray((g as { rules?: unknown })?.rules) && (g as { rules: unknown[] }).rules.some((r) => (r as { kind?: unknown; result?: unknown })?.kind === "hard" && (r as { result?: unknown }).result === "missed"));
 }
 
+const RULE_KINDS = ["check", "hard", "info"];
+const RESULTS = ["met", "missed", "na", "undecided"];
+
 /**
- * A stored snapshot's groups (schema 1) as Discipline reads them: each group's id, title, whether it
- * is a graded section, and each rule's result. Null when anything Discipline needs is missing, so an
- * unreadable grade is left out rather than read wrong (non-negotiable 3).
+ * A stored snapshot's groups (schema 1) as Discipline and rule figures read them: each group's id,
+ * title, whether it is a graded section, and each rule's id, text, kind and result. Null when any of
+ * it is missing, so an unreadable grade is left out rather than read wrong (non-negotiable 3).
  */
 function sectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
   if (!Array.isArray(groups)) return null;
   for (const g of groups as unknown[]) {
     const x = g as { id?: unknown; title?: unknown; graded?: unknown; rules?: unknown };
     if (typeof x?.id !== "string" || typeof x.title !== "string" || typeof x.graded !== "boolean" || !Array.isArray(x.rules)) return null;
-    if (!(x.rules as unknown[]).every((r) => ["met", "missed", "na", "undecided"].includes((r as { result?: unknown })?.result as string))) return null;
+    for (const r of x.rules as unknown[]) {
+      const y = r as { id?: unknown; text?: unknown; kind?: unknown; result?: unknown };
+      if (typeof y?.id !== "string" || typeof y.text !== "string" || !RULE_KINDS.includes(y.kind as string) || !RESULTS.includes(y.result as string)) return null;
+    }
   }
-  // Checked above for every field Discipline reads (`sectionIn`: id, graded, rules[].result; the radar: title).
+  // Checked above for every field read (`sectionIn`, `ruleStats`, the Models report, the radar's titles).
   return groups as GradeSnapshot["groups"];
 }
+
+/** R as graded: a finite number or null (no R); anything else is unreadable. */
+const gradedR = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 
@@ -153,9 +165,9 @@ async function read(pathname: string): Promise<Dataset> {
   );
   const tradeIds = trades.rows.map((t) => t.id);
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
-  // the rule groups are read, for "hard rule missed" as graded (non-negotiable 3).
+  // the rule groups and R as graded are read (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, graded_at, schema:snapshot->schema, groups:snapshot->groups, r:snapshot->r").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
   ]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
@@ -204,13 +216,17 @@ async function read(pathname: string): Promise<Dataset> {
         aPlus: review?.a_plus ?? false,
       };
     });
-  const grades = new Map<string, DisciplineItem>();
+  const grades = new Map<string, GradedItem>();
   let unreadableGrades = 0;
-  for (const r of reviews) {
-    const groups = r.schema === 1 ? sectionsOf(r.groups) : null;
-    if (!groups) unreadableGrades++;
+  for (const g of reviews) {
+    const groups = g.schema === 1 ? sectionsOf(g.groups) : null;
+    const r = gradedR(g.r);
+    if (!groups || r === undefined || typeof g.graded_at !== "string") {
+      unreadableGrades++;
+      continue;
+    }
     // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
-    if (groups) grades.set(r.trade_id, { snapshot: { discretionary: r.discretionary, model: { id: r.model_id ?? "" }, groups } });
+    grades.set(g.trade_id, { snapshot: { discretionary: g.discretionary, model: { id: g.model_id ?? "" }, groups, r, gradedAt: g.graded_at } });
   }
   return {
     ...base,

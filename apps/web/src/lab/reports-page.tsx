@@ -20,7 +20,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true }:
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
   return (
     <AppShell active="reports" now={LAB_NOW}>
-      <ReportsProvider value={{ figures: LAB_REPORTS, startBalance: LAB_START_BALANCE, periodLabel: "Nov 2026", tradeHrefBase: "/lab/trade/", dayHrefBase: "/lab/trades/day#day-", dayAnchor: "dayOfMonth" }}>
+      <ReportsProvider value={{ figures: LAB_REPORTS, startBalance: LAB_START_BALANCE, periodLabel: "Nov 2026", tradeHrefBase: "/lab/trade/", dayHrefBase: "/lab/trades/day#day-", dayAnchor: "dayOfMonth", exportSoon: true }}>
         <div className="flex flex-col gap-6">
           <PageHeader
             title="Reports"
