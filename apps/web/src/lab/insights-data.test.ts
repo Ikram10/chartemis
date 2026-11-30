@@ -5,7 +5,7 @@ import { LAB_INSIGHTS, labInsightsOfDay, labInsightsOfTrade, SAMPLE_FACTS } from
 import { labRecap } from "./reports-5d";
 
 describe("fixture month insights (fixtures.md Insights, 5E)", () => {
-  it("are three Scale outs and eleven Perfect days, nothing else", () => {
+  it("are three Closed in parts (scale-out) and eleven Perfect days, nothing else", () => {
     // Only 18 and 19 Nov have 10 trades of history before them, and neither trips a comparison.
     expect(LAB_INSIGHTS.filter((i) => i.key === "scale-out").map((i) => i.tradeId)).toEqual(["5-nov", "12-nov", "17-nov"]);
     expect(LAB_INSIGHTS.filter((i) => i.key === "perfect-day").map((i) => i.day)).toEqual(

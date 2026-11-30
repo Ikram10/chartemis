@@ -288,7 +288,7 @@ Fill-based insights only, from feature-parity §10. Each insight is a pure core 
 | High conviction | Yes | Size above your average |
 | Overconfidence | Yes | Size up after a win |
 | Overtrading vs 60-day average | Yes | Trade count vs 60-day average |
-| Patience paid off | Yes | Hold time or a wait before entry |
+| Patience paid off | Yes | Winner hold time vs your average winner's, reached its planned R |
 | Perfect day | Yes | Progress Tracker's perfect day |
 | Revenge cycle | Yes | Quick re-entry after a loss, larger size |
 | Tilt session | Yes | Several losses in a short span |
