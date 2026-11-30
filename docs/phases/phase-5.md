@@ -249,6 +249,7 @@ Open / Closed is not a filter, because stats use closed trades only.
   - server-code (no high; fixed: a recap not due is not-found, `dayScores` and `recapViews` throw rather than truncate, a note when journal marks can't be read, Psychology's dates by min and max);
   - rules (fixed: a rule break's reason decided from the snapshot: a missed hard rule, then a risk above the cap, then a score below the pass mark as graded, so a 4/5 over the cap reads as the cap; the recap's Discipline count leaves discretionary grades out; an archived Mistakes or Setups category is still read; the Calendar's logged days and label are its own month);
   - ui (no blocker; fixed: Compare's line about controls that are gone, its results capped at 1600px, a signed trades difference; the Calendar header shows Filters only; breakeven days dotted in the month grid, as the year legend says; the header's period as plain text; Risk leads with your rules (the hero: trades above your cap) in place of an R-band ranking; the bucket hero's name stays full colour; no repeated count; greyed bars keep a win or loss outline; "(Q120)" out of a tooltip).
+  - **Approved by Ikram (30 Nov)** after his staging test on the PR #69 preview (0026 on staging; prod untouched).
   - Not done (minor): the Calendar's hero sits below the year grid (as the approved lab); next month links past today; Reset stays filled while Generate is off; no 2560-wide captures. The ux-reviewer isn't available on this machine.
 
 ### 5E — Insights (`phase-5e-insights`; no migration, computed on read)

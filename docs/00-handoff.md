@@ -1468,6 +1468,7 @@
   - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
   - the security advisor lists 41 user functions (the 40 before, plus `mark_recap_viewed`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
   - db-security-auditor re-check on staging: no blocker or major. `mark_recap_viewed` matches the file (md5), definer with `search_path=''`, execute for signed-in users only; `recap_views` has RLS, its one SELECT policy, select-only grants, the four checks (the 2000 floor included), the key and the cascade; `journal_today` stays out of reach. Minor: the project-wide `service_role` TRUNCATE item now covers `recap_views` too (Q112 list). The CLI's banner calls staging "production" (its environment label): check the project ref before any push.
+- **5D-ii approved by Ikram (30 Nov)** after his staging test on the PR #69 preview. Q165 and Q166 stay as built until he answers. **5D is built and approved.** Not yet: merging #68 and #69, and 0026 on prod (each on his go-ahead).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1475,7 +1476,7 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D-ii: Ikram's staging test on the PR #69 preview (0026 is on staging); then merging #68 and #69 and 0026 on prod, each on his go-ahead.
+6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead). Then 5E (insights, lab first).
 
 ## Open questions (ask Ikram when they matter)
 
