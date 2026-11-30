@@ -42,7 +42,7 @@ test("Compare: EUR/USD (8 trades) against USD/CAD (4 trades); Reset shows the em
   await open(page, "/lab/reports/compare");
   // Visible copies only: a streamed page swaps in behind a hidden copy (5A note).
   const table = page.locator("section[aria-labelledby=compare-table]:visible");
-  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*4/);
+  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*\+4/);
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.getByText("Pick two groups and generate the report")).toBeVisible();
   // Two empty groups are the same set: Generate waits until they differ.

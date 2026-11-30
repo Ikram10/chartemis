@@ -78,7 +78,7 @@ test("live Compare: no groups shows the prompt and no header filters; groups fro
   await expect(page.getByRole("button", { name: /^(\d+ )?[Ff]ilters?$/ })).toHaveCount(0);
   await open(page, "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD");
   const table = page.locator("section[aria-labelledby=compare-table]:visible");
-  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*4/);
+  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*\+4/);
 });
 
 test("live Calendar: November, with month links that keep the filters", async ({ page }) => {

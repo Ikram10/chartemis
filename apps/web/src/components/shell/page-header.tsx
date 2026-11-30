@@ -56,9 +56,7 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
         <div className="flex flex-wrap items-center gap-2">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
           {soon && period ? (
-            <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
-              <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> {period}
-            </span>
+            <span className="type-label px-1 text-muted-foreground">{period}</span>
           ) : null}
           {controls ?? null}
           {soon || controls ? null : (

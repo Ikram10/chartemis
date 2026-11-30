@@ -44,7 +44,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
               <NoTradesPeriod />
             ) : (
             <Suspense fallback={<FilterBarPlaceholder />}>
-              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} />
+              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} />
             </Suspense>
             )
           }

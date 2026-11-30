@@ -244,6 +244,12 @@ Open / Closed is not a filter, because stats use closed trades only.
   - Risk reads each grade's risk % and cap from its snapshot (Q120, Q121). Mood & psychology reads the journal's scores by close day (Q163 applied) and each grade's emotion.
 - **Data:** the dataset reads each grade's emotion and snapshot risk; `lib/reports/live.ts` reads day scores and recap views; `lib/reports/live-5d.ts` holds the pure builders; `lib/reports/tabs.ts` the tab list (plain data, shared by server and client).
 - **Lab twins:** `/lab/app-shell/reports/{compare,calendar,recaps,recaps/<id>,day-time,symbols,risk,wins-losses,psychology}`; `lab/reports-5d-live.test.ts` checks the live path equals the approved lab figures.
+- **Reviews:**
+  - db-security (no blocker or major; fixed: `period_start` finite and from 2000, the boundary week and month and infinite dates in the checks);
+  - server-code (no high; fixed: a recap not due is not-found, `dayScores` and `recapViews` throw rather than truncate, a note when journal marks can't be read, Psychology's dates by min and max);
+  - rules (fixed: a rule break's reason decided from the snapshot: a missed hard rule, then a risk above the cap, then a score below the pass mark as graded, so a 4/5 over the cap reads as the cap; the recap's Discipline count leaves discretionary grades out; an archived Mistakes or Setups category is still read; the Calendar's logged days and label are its own month);
+  - ui (no blocker; fixed: Compare's line about controls that are gone, its results capped at 1600px, a signed trades difference; the Calendar header shows Filters only; breakeven days dotted in the month grid, as the year legend says; the header's period as plain text; Risk leads with your rules (the hero: trades above your cap) in place of an R-band ranking; the bucket hero's name stays full colour; no repeated count; greyed bars keep a win or loss outline; "(Q120)" out of a tooltip).
+  - Not done (minor): the Calendar's hero sits below the year grid (as the approved lab); next month links past today; Reset stays filled while Generate is off; no 2560-wide captures. The ux-reviewer isn't available on this machine.
 
 ### 5E — Insights (`phase-5e-insights`; no migration, computed on read)
 Fill-based insights only, from feature-parity §10. Each insight is a pure core function with a test, deterministic, and never written by AI. **Its thresholds are proposed at Checkpoint A for Ikram to set**, since TradeZella's are undocumented. Each rule's verdict:

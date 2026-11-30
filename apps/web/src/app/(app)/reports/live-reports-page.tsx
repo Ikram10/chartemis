@@ -68,7 +68,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           dateRange=""
           soon={ownSet(tab)}
           period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
-          controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} />}
+          controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} noRange={tab === "calendar"} />}
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}
           viewMode={<UnitControl pathname={pathname} />}
@@ -217,7 +217,6 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     if (!journaledRead) notes.push("Your journal couldn\u2019t be read just now, so journaled days aren\u2019t marked.");
     const yearTrades = unranged.filter((t) => t.day.startsWith(`${shown.year}-`));
     body = { tab, view: liveCalendar(yearTrades, { month: shown, today, breakevenR: balances.breakevenR, journaled, pathname, params }), statsLabel: `${MONTHS[shown.month - 1]} ${shown.year}` };
-    notes.push("The calendar shows its own year and month; the date range at the top doesn\u2019t apply here.");
   } else if (tab === "recaps") {
     let library: Awaited<ReturnType<typeof loadLibrary>>;
     try {

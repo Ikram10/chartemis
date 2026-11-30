@@ -1459,7 +1459,8 @@
 - **Checkpoint A (5D-i) approved by Ikram (30 Nov)** on the PR #68 preview: the proposals kept as built. Q161, Q162 and Q164 stay as built until he answers.
 - **Migration 0026** `recap_views` and `mark_recap_viewed`, with `supabase/tests/recaps_rls.sql` (passes on PGlite).
 - **Live Reports part two:** Compare, Calendar, Recaps (list and recap) and the five bucket reports at `/reports/*`, on the same builders as the lab. Details in phase-5.md "Done in 5D-ii".
-- **Applied, to confirm (Ikram):** Compare and Recaps ignore the header's filters (each group and each period chooses its own trades); the Calendar ignores the date range (it shows its own month); a recap is marked viewed once it has drawn in the browser.
+- **Applied, to confirm (Ikram):** Compare and Recaps ignore the header's filters (each group and each period chooses its own trades); the Calendar ignores the date range (it shows its own month, and the header shows Filters only); a recap is marked viewed once it has drawn in the browser; Risk leads with your rules, not an R-band ranking.
+- **Reviews:** db-security, server-code, rules and ui findings fixed (phase-5.md "Done in 5D-ii"). Questions for Ikram: Q165, Q166.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1541,6 +1542,8 @@
 | 162 | The spec lists "position size, volume" for Risk; only lots bands are built. Is volume the same as position size? | 5D-i Checkpoint A |
 | 163 | Mood, sleep and confidence are the day's: should a trade take them from the day it opened or the day it closed (relates to Q126)? | 5D-ii |
 | 164 | The headline row ranks buckets even when all are under 10 trades (greyed, marked Low sample). Keep it, or hide the row until a bucket has 10 trades? | 5D-i Checkpoint A |
+| 165 | A weekly recap covers Monday–Friday closes, so a trade closed at the weekend shows only in the monthly recap. Keep that, or count a weekend close in the week before? | 5D-ii staging test |
+| 166 | Risk's "Above your risk cap" counts discretionary trades above their 0.5% cap, though their verdict stays "Discretionary" (Q120). Show them apart, as Q140 does elsewhere? | 5D-ii staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
