@@ -215,20 +215,24 @@ Open / Closed is not a filter, because stats use closed trades only.
 - **Web builders** (pure, shared by the lab and 5D-ii): `lib/reports/buckets.ts`, `calendar.ts` (any year and month, net and gross per day, journal marks, links), `compare.ts` (each group's filters and date range in the URL as `a.*` / `b.*`; a group's name from its picks), `recaps.ts` (the list and recap shapes, ids `weekly-YYYY-MM-DD` / `monthly-YYYY-MM-01`). `reportsFigures` gains each day's dip (`dailyDrawdown.list`).
 - **Components take data:** `CompareTab` (two group cards, each with the Filters panel and its own date range, Generate report, Reset), `CalendarTab` (year and month from a view; chart, win rate and statistics from the provider), `RecapsTab` and `RecapView`, and the new `BucketReport`, `RiskReport`, `WinsLossesReport`, `PsychologyReport`.
 - **Lab routes:** `/lab/reports/day-time`, `/symbols`, `/risk`, `/wins-losses`, `/psychology` under Reports ▾; the recap routes are now `/lab/reports/recaps/weekly-2026-11-02` and `/monthly-2026-11-01`. Compare reads `a.*` / `b.*` from the URL; with none it shows the sample.
-- **The approved Compare, Calendar and Recap figures are unchanged** (lab tests and e2e).
+- **The approved Compare, Calendar and Recap figures are unchanged** (`lab/reports-5d.test.ts` checks them cell by cell against the old lab path, and every bucket section against the Derived line).
+- **Reviews:** rules-auditor (maths and the fixture oracle confirmed; fixed: lots bands and day dips masked in privacy, bars and week totals coloured by the sign shown (Q76), the month grid takes each day's result on the selection's band, builder tests) and ui-reviewer (no blocker; fixed: a headline row with one hero, the metric picker in the card header, plain column names, empty R bands and time slots kept, risk bands against the cap, a greyed loss keeps an outline, Wins vs losses cards, units, quiet chips on small sides, Compare's shared Select, removable chips, the header-filters note and the same-groups check, the psychology sample and its action). The ux-reviewer subagent isn't available on this machine. Noted for 5D-ii: read each grade's `riskCapPct` / `riskPct` from its snapshot, and use the pooled Discipline builder in recaps.
 
 **Proposed at Checkpoint A (applied until Ikram decides):**
 
 | Item | Proposal |
 |---|---|
 | Wins vs Losses | Winners, breakevens and losers side by side: count, net, average, average hold, average lots, average planned R (of N), and the shares by session, window, model and weekday, plus the three most frequent Mistakes tags. Decided on net R with each trade's own breakeven; a trade with no R sits on no side and is counted under the table |
-| R-multiple bands | −2R or worse · −2R to −1R · −1R to breakeven · breakeven · breakeven to 1R · 1R to 2R · 2R to 3R · 3R or better · No R (no stop) |
-| Lots and risk % bands | Quartiles of your own trades (no fixed sizes, so they fit any account); equal values share a band |
+| R-multiple bands | −2R or worse · −2R to −1R · −1R to breakeven · breakeven · breakeven to 1R · 1R to 2R · 2R to 3R · 3R or better · No R (no stop); every band shows, traded or not |
+| Risk bands | Planned risk as a share of the cap each trade was graded against: under half · half to 90% · 90% to the cap · above the cap · not checked (ui-reviewer: quartiles of risk % meant nothing against a 1% cap) |
+| Lots bands | Up to four bands from your own trades (no fixed sizes); equal sizes share a band; masked in privacy (Q49) |
 | Mood, sleep and confidence | 1–3 · 4–6 · 7–10 · Not recorded; the day's scores apply to every trade that day |
 | Hold-time bands | Under 5 min · 5–15 · 15–30 · 30–60 min · 1–2 h · 2–4 h · over 4 h |
 | Day and time | Weekday, week and month by close day (Q126 applied); hour and 30 / 15 / 5-minute slots by open time, in your zone |
 | Risk rules | Trades above the cap they were graded against (exactly on it is within, Q120), and days whose worst realised dip went past your daily stop (exactly on it is within, Q64) |
-| Psychology in the lab | The empty state: the fixtures hold no mood, sleep, confidence or emotion, and none is invented |
+| Psychology in the lab | The empty state (with Close today): the fixtures hold no mood, sleep, confidence or emotion. `/lab/reports/psychology/sample` shows the populated report on values labelled "Sample values, not from a journal" |
+| Headline row | Each bucket report opens with best (the hero), lowest, most active and best win rate of its first card, greyed under 10 trades; Wins vs losses opens with average win ÷ average loss |
+| Compare | Each group: the Filters panel, removable chips and its own date range; the header's filters don't apply (said on the page); Generate waits while the two groups are the same |
 
 ### 5E — Insights (`phase-5e-insights`; no migration, computed on read)
 Fill-based insights only, from feature-parity §10. Each insight is a pure core function with a test, deterministic, and never written by AI. **Its thresholds are proposed at Checkpoint A for Ikram to set**, since TradeZella's are undocumented. Each rule's verdict:

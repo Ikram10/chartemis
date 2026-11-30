@@ -1445,13 +1445,23 @@
 - **PRs #63–#66 merged** into `main` in order with merge commits, on Ikram's go-ahead ("merge when green"): #63 (`28b9daa`), #64 (`331ee4f`), #65 (`1a931e5`), #66 (`6708690`). Each stacked PR was retargeted to `main` first; CI was green on each before the retarget (the re-runs the retarget started for #65 and #66 were still pending at merge). `main`'s files equal the tested #66 head (`9b02e1f`). No migration.
 - **Phase 5B and 5C are complete.** Next: 5D (Reports part two: Compare, Calendar, Recaps with 0026 `recap_views`, and the new reports, lab first).
 
+## Done on 30 Nov (5D-i, branch `phase-5d-reports-2`; lab only, no migration)
+- **Plan approved by Ikram (30 Nov):** two stacked PRs, 5D-i (lab, Checkpoint A), then 5D-ii (live, 0026 `recap_views`).
+- **Core `analytics/buckets.ts`:** bucket reports with nullable R (`bucketBy`, `dayTimeBuckets`, `symbolBuckets`, `rBandOf`, `capBandOf`, `quartileBuckets`, `riskAdherence`, `daysPastStop`, `winsVsLosses`, `psychologyBuckets`).
+- **Web builders** shared with 5D-ii: `lib/reports/{buckets,calendar,compare,recaps}.ts`. Compare keeps each group's filters and date range in the URL (`a.*`, `b.*`).
+- **Components take data:** Compare, Calendar, Recaps and the new bucket reports. Lab routes `/lab/reports/{day-time,symbols,risk,wins-losses,psychology,psychology/sample}`; recap ids are now `weekly-2026-11-02` and `monthly-2026-11-01`.
+- **Approved figures unchanged:** Compare, Calendar and Recaps match the old lab path cell by cell (`lab/reports-5d.test.ts`).
+- **Also changed:** the month calendar (Dashboard too) colours a week's total by its sign as shown (Q76), not the ±0.1R band, and takes each day's result from its caller.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5D-i"). The ux-reviewer isn't available on this machine.
+- **For Checkpoint A (Ikram):** the proposals table in phase-5.md (Wins vs losses, the R, risk, lots, hold and score bands, the headline row, Compare's groups), and Q161–Q164.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D: Reports part two (lab first, Checkpoint A).
+6. 5D-i Checkpoint A on the PR preview: the proposals in phase-5.md and Q161–Q164; then 5D-ii (live, 0026).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1521,6 +1531,10 @@
 | 158 | With several accounts in one currency selected, the Reports daily drawdown is the combined balance's day. Should it be the worst single account's day, as Progress "Max loss per day" reads it? | 5C-ii staging test |
 | 159 | The Model tag report counts a discretionary trade under the model it names; Models and rules leaves it out (Q140). Leave it out of the tag report too, or show it in its own row? | 5C-ii staging test |
 | 160 | The live menu lists Model, your categories, Execution window, Session, then Mistakes (the lab followed TradeZella's order, Execution window after Setups). Keep this order? | 5C-ii staging test |
+| 161 | Risk's "days past your daily stop" uses each day's worst realised dip fill by fill; Progress "Max loss per day" books each trade's net at its final close (Q146). One day can pass one and fail the other. Should they share one definition? | 5D-i Checkpoint A |
+| 162 | The spec lists "position size, volume" for Risk; only lots bands are built. Is volume the same as position size? | 5D-i Checkpoint A |
+| 163 | Mood, sleep and confidence are the day's: should a trade take them from the day it opened or the day it closed (relates to Q126)? | 5D-ii |
+| 164 | The headline row ranks buckets even when all are under 10 trades (greyed, marked Low sample). Keep it, or hide the row until a bucket has 10 trades? | 5D-i Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

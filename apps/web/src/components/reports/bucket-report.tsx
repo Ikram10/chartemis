@@ -248,10 +248,10 @@ function Headline({ section }: { section: BucketSection }) {
   const lowest = byNet.at(-1)!;
   return (
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label={`${section.title}: headline`}>
-      <HeadlineCard label={`Best ${section.column.toLowerCase()}`} bucket={best.b} name={best.name} hero>
+      <HeadlineCard label="Best by net R" bucket={best.b} name={best.name} hero>
         <AmountText amount={best.b.net} muted={isSmallSample(best.b.trades)} />
       </HeadlineCard>
-      <HeadlineCard label={`Lowest ${section.column.toLowerCase()}`} bucket={lowest.b} name={lowest.name}>
+      <HeadlineCard label="Lowest by net R" bucket={lowest.b} name={lowest.name}>
         <AmountText amount={lowest.b.net} muted={isSmallSample(lowest.b.trades)} />
       </HeadlineCard>
       <HeadlineCard label="Most active" bucket={active.b} name={active.name}>
