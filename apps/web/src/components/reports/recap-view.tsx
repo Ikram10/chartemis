@@ -2,25 +2,16 @@
 
 import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
-import { RuleBreakBadge, HARD_RULE_MISSED } from "@/components/flags";
+import type { Route } from "next";
+import { RuleBreakBadge } from "@/components/flags";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
-import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
+import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { slugOf } from "@/lab/trade-page-data";
-import { FIXTURE_SECTIONS, hardRuleFor } from "@/lab/fixture-review";
-import type { FixtureTrade } from "@/lab/fixtures";
-import { recapById, type GroupLine } from "@/lab/reports-data";
-
-/** Why a trade is a rule break: its missed hard rule (automatic fail), else its failed sections. */
-function breakReason(t: FixtureTrade): string {
-  if (t.autoFail) return `${HARD_RULE_MISSED}: ${hardRuleFor(t.model, t.autoFail).text}`;
-  const stars = t.failedStars.map((n) => FIXTURE_SECTIONS.find((s) => s.star === n)?.numeral ?? String(n));
-  return stars.length ? `Star${stars.length > 1 ? "s" : ""} ${stars.join(", ")} failed` : "Rule break";
-}
+import type { RepRecap, RepRecapLine } from "@/lib/reports/recaps";
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
 
-function GroupTable({ title, lines, id }: { title: string; lines: readonly GroupLine[]; id: string }) {
+function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRecapLine[]; id: string }) {
   return (
     <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
       <h2 id={id} className="type-card-title">
@@ -62,13 +53,13 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly Group
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ id }: { id: string }) {
-  const r = recapById(id)!;
+export function RecapView({ recap: r }: { recap: RepRecap }) {
+  const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
   return (
     <div className="flex flex-col gap-6">
       <Link
-        href="/lab/reports/recaps"
+        href={r.backHref as Route}
         className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> All recaps
@@ -82,7 +73,8 @@ export function RecapView({ id }: { id: string }) {
               {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 align-middle text-muted-foreground">Sample: month not finished</span> : null}
             </h2>
             <p className="type-label text-muted-foreground">
-              Computed from your trades · {r.from}–{r.to} Nov 2026{r.sample ? " (month not finished)" : ""} · FTMO 100k · Challenge
+              Computed from your trades · {r.rangeLabel}
+              {r.sample ? " (month not finished)" : ""} · {r.accountLabel}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1">
@@ -104,10 +96,10 @@ export function RecapView({ id }: { id: string }) {
             <SignedRText value={r.stats.expectancyR} bySign muted={isSmallSample(r.stats.expectancyTrades)} />
             <span className="type-label ml-1 font-normal text-muted-foreground">of {r.stats.expectancyTrades}</span>
           </Figure>
-          <Figure label="Discipline score" definition="Mean of the five rubric star pass rates over the reviewed trades.">
+          <Figure label="Discipline score" definition="Graded sections passed ÷ sections decided, over the period's graded trades that follow a model (discretionary trades apart).">
             <span className="tabular-nums">
               {r.discipline.score === null ? "—" : Math.round(r.discipline.score)}
-              <span className="type-label ml-1 font-normal text-muted-foreground">of {r.discipline.reviewed} reviewed</span>
+              <span className="type-label ml-1 font-normal text-muted-foreground">of {r.discipline.graded} graded</span>
             </span>
           </Figure>
           <Figure label="Rule breaks">
@@ -124,25 +116,25 @@ export function RecapView({ id }: { id: string }) {
         {r.fixFirst.kind === "cost" ? (
           <div className="flex flex-col gap-1.5">
             <p className="flex flex-wrap items-center gap-2 text-sm">
-              <TagChip category="mistakes" value={r.fixFirst.value} />
+              {chip(r.fixFirst.value)}
               <SampleSized trades={r.fixFirst.trades}>
                 <PlainText className={cn("font-semibold", isSmallSample(r.fixFirst.trades) ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.fixFirst.costR)}</PlainText>
               </SampleSized>
             </p>
             <p className="type-label text-muted-foreground">
-              Cost against the period&rsquo;s reviewed trades with no mistake and no rule break: n = {r.fixFirst.trades} mistake {r.fixFirst.trades === 1 ? "trade" : "trades"}, baseline n = {r.fixFirst.cleanTrades} clean{" "}
+              Cost against the period&rsquo;s graded trades with no mistake and no rule break: n = {r.fixFirst.trades} mistake {r.fixFirst.trades === 1 ? "trade" : "trades"}, baseline n = {r.fixFirst.cleanTrades} clean{" "}
               {r.fixFirst.cleanTrades === 1 ? "trade" : "trades"} averaging {signedR(r.fixFirst.cleanAvgR)}.
             </p>
           </div>
         ) : r.fixFirst.kind === "no-baseline" ? (
-          <p className="type-label text-muted-foreground">No clean reviewed trades (no mistake, no rule break) this period, so mistake cost can&rsquo;t be measured.</p>
+          <p className="type-label text-muted-foreground">No clean graded trades (no mistake, no rule break) this period, so mistake cost can&rsquo;t be measured.</p>
         ) : r.fixFirst.outperformed.length ? (
           <div className="flex flex-col gap-2">
             <p className="type-label text-muted-foreground">No mistake cost R in this period.</p>
             <ul className="flex flex-col gap-1.5">
               {r.fixFirst.outperformed.map((m) => (
                 <li key={m.value} className="flex flex-wrap items-center gap-2">
-                  <TagChip category="mistakes" value={m.value} />
+                  {chip(m.value)}
                   <span className="type-label text-muted-foreground">Outperformed clean trades (n = {m.trades}). Execution is graded separately from outcome.</span>
                 </li>
               ))}
@@ -171,23 +163,23 @@ export function RecapView({ id }: { id: string }) {
             <>
               <ul className="flex flex-col gap-1.5">
                 {r.ruleBreaks.trades.map((t) => (
-                  <li key={t.slug} className="flex flex-col gap-1 text-sm">
+                  <li key={t.id} className="flex flex-col gap-1 text-sm">
                     <span className="flex items-center justify-between gap-3">
-                      <Link href={`/lab/trade/${slugOf(t.fixture.day)}`} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                        {t.fixture.day} · {t.fixture.pair} {t.fixture.direction.toLowerCase()} · {t.fixture.model}
+                      <Link href={t.href as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                        {t.title}
                       </Link>
-                      <SignedRText value={t.fixture.r} />
+                      <SignedRText value={t.r} />
                     </span>
                     <span className="flex flex-col items-start gap-1">
                       <RuleBreakBadge />
-                      <span className="type-label line-clamp-2 text-muted-foreground" title={breakReason(t.fixture)}>
-                        {breakReason(t.fixture)}
+                      <span className="type-label line-clamp-2 text-muted-foreground" title={t.reason}>
+                        {t.reason}
                       </span>
                     </span>
                   </li>
                 ))}
               </ul>
-              {r.ruleBreaks.trades.length > 1 ? (
+              {r.ruleBreaks.trades.length > 1 && r.ruleBreaks.netR !== null ? (
                 <p className="type-label text-muted-foreground">
                   Together <SignedRText value={r.ruleBreaks.netR} />
                 </p>
@@ -205,7 +197,7 @@ export function RecapView({ id }: { id: string }) {
             <ul className="flex flex-wrap gap-2">
               {r.recurringMistakes.map((m) => (
                 <li key={m.value} className="inline-flex items-center gap-1.5">
-                  <TagChip category="mistakes" value={m.value} />
+                  {chip(m.value)}
                   <span className="type-label text-muted-foreground">× {m.trades}</span>
                 </li>
               ))}

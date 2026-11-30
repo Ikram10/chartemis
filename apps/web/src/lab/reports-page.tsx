@@ -12,12 +12,17 @@ import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { TAG_CATEGORIES } from "./reports-data";
+import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
+import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/components/reports/bucket-report";
+import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
 import { FILTER_CATEGORIES } from "./system-data";
 
 /** The Reports lab screen (design-direction §2.8) on the fixture month, through the shared builder (5C). */
-export function ReportsPage({ tab, category, recapId, compareGenerated = true }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean }) {
+export function ReportsPage({ tab, category, recapId, compareGenerated = true, params = {} }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: ParamsInput }) {
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
+  const compare = tab === "compare" ? labCompare(params, !compareGenerated) : null;
+  const recap = recapId ? labRecap(recapId) : null;
   return (
     <AppShell active="reports" now={LAB_NOW}>
       <ReportsProvider value={{ figures: LAB_REPORTS, startBalance: LAB_START_BALANCE, periodLabel: "Nov 2026", tradeHrefBase: "/lab/trade/", dayHrefBase: "/lab/trades/day#day-", dayAnchor: "dayOfMonth", exportSoon: true }}>
@@ -36,12 +41,22 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true }:
             <OverviewTab />
           ) : tab === "models" ? (
             <ModelsReport models={LAB_MODELS_REPORT} />
+          ) : tab === "day-time" ? (
+            <BucketReport sections={LAB_DAY_TIME} />
+          ) : tab === "symbols" ? (
+            <BucketReport sections={LAB_SYMBOLS} />
+          ) : tab === "risk" ? (
+            <RiskReport view={LAB_RISK} />
+          ) : tab === "wins-losses" ? (
+            <WinsLossesReport view={LAB_WINS_LOSSES} />
+          ) : tab === "psychology" ? (
+            <PsychologyReport view={LAB_PSYCHOLOGY} />
           ) : tab === "compare" ? (
-            <CompareTab generated={compareGenerated} />
+            compare ? <CompareTab spec={LAB_COMPARE_SPEC} groups={compare.groups} sides={compare.sides} resetHref="/lab/reports/compare/empty" /> : null
           ) : tab === "calendar" ? (
-            <CalendarTab />
+            <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />
           ) : tab === "recaps" ? (
-            recapId ? <RecapView id={recapId} /> : <RecapsTab />
+            recap ? <RecapView recap={recap} /> : <RecapsTab recaps={LAB_RECAPS} />
           ) : report ? (
             <TagReport report={report} categories={TAG_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
           ) : null}

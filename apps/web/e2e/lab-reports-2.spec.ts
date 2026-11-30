@@ -8,8 +8,8 @@ const ROUTES = [
   "/lab/reports/compare/empty",
   "/lab/reports/calendar",
   "/lab/reports/recaps",
-  "/lab/reports/recaps/week-2026-11-02",
-  "/lab/reports/recaps/month-2026-11",
+  "/lab/reports/recaps/weekly-2026-11-02",
+  "/lab/reports/recaps/monthly-2026-11-01",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -58,20 +58,20 @@ test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix t
   await page.getByRole("radio", { name: "Weekly Recap" }).click();
   await expect(rows).toHaveCount(2);
   await rows.last().getByRole("link").click();
-  await expect(page).toHaveURL(/recaps\/week-2026-11-02$/);
+  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
   await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("market chased");
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("Computed from your trades");
 });
 
 test("Recap privacy: R shows, money does not", async ({ page }) => {
-  await open(page, "/lab/reports/recaps/month-2026-11");
+  await open(page, "/lab/reports/recaps/monthly-2026-11-01");
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText(/\$\d/);
 });
 
 test("Recap: Fix this first is greyed with its sample sizes; rule breaks give their reason", async ({ page }) => {
-  await open(page, "/lab/reports/recaps/month-2026-11");
+  await open(page, "/lab/reports/recaps/monthly-2026-11-01");
   const fix = page.locator("section[aria-labelledby=fix-first]");
   await expect(fix).toContainText("Low sample");
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
