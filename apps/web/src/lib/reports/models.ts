@@ -55,7 +55,7 @@ export interface ModelInput {
   /** The model's trades (discretionary ones are left out here). */
   readonly trades: readonly AnalyticsTrade[];
   /** Its graded trades' snapshots (R as graded, the grade time). */
-  readonly graded: readonly GradedItem[];
+  readonly graded: readonly (GradedItem & { readonly breakevenR?: number })[];
   /** The ids of the rules in the model now; a rule outside it is "no longer in the model". Omit to mark none. */
   readonly current?: ReadonlySet<string>;
 }
@@ -80,7 +80,7 @@ export function modelsReport(models: readonly ModelInput[], breakevenR: number):
       const rules = order.flatMap((o): RuleReportLine[] => {
         const s = stats.get(o.id);
         if (!s) return [];
-        const keptR = graded.filter((g) => g.snapshot.r !== null && resultIn(g.snapshot, o.id) === "met").map((g) => ({ r: g.snapshot.r }));
+        const keptR = graded.filter((g) => g.snapshot.r !== null && resultIn(g.snapshot, o.id) === "met").map((g) => ({ r: g.snapshot.r, breakevenR: g.breakevenR }));
         const c = resultCounts(keptR, breakevenR);
         return [
           {

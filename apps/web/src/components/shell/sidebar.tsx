@@ -40,6 +40,7 @@ const APP_HREFS: Partial<Record<NavId, Route>> = {
   trades: "/trades" as Route,
   grade: "/grade" as Route,
   notebook: "/notebook" as Route,
+  reports: "/reports/performance" as Route,
   strategies: "/models",
   accounts: "/settings/accounts",
   progress: "/progress" as Route,

@@ -170,6 +170,14 @@ export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCateg
   return out;
 }
 
+/** The URL's filters and date range as a query string, to carry across tabs (other params, such as `month`, stay behind). */
+export function carriedQuery(input: ParamsInput): string {
+  const p = toSearch(input);
+  const out = new URLSearchParams();
+  for (const k of [...FILTER_PARAMS, "range", "from", "to"]) for (const v of p.getAll(k)) out.append(k, v);
+  return out.toString();
+}
+
 /** The URL sets a filter or a date range. */
 export function asksForFilters(input: ParamsInput): boolean {
   const p = toSearch(input);

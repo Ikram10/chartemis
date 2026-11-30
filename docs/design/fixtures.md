@@ -126,6 +126,8 @@ The formula in feature-parity "Health score" (Q9, Q12, Q153) on the fixture mont
 
 Drawdown is realised fill by fill (Ikram, 29 Nov 2026: half the round-turn commission at entry, each exit as it closes). Measured at each trade's close it would be −1.11% ($1,147.90). The Derived line's "deepest drawdown −1.15R" is the R depth of the same fall, counting the trades closed in it.
 
+**Reports and the Dashboard (approved by Ikram at 5C-i Checkpoint A, 30 Nov 2026):** the realised drawdown is fill by fill everywhere, R depth included (each fill its share of the trade's R): max −1.14% ($1,182.73), R depth **−1.18R**, peak after 5 Nov → 12 Nov's entry, 5 episodes (Start → 2 Nov, −0.035%, is 2 Nov's entry commission alone), average drawdown −0.86%, recovery factor 8.92. The Derived line's −1.15R (5 → 11 Nov) stays as the close-only check of core `maxDrawdown`.
+
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
 12 Oct 2026, EUR/USD long, **Session Liquidity model**, setup `slq frankfurt sweep asia`, `pro trend`, no `pd swept`, `no news`, 5★ review, 16 lots, $160 per pip, entry **07:17:05 UK** at 1.12016, exit **07:30:44 UK** at 1.12086 (7.0 pips), window `7 - 8am`, session `london`, commission $80, swap $0, gross $1,120, net $1,040.

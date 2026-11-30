@@ -487,6 +487,41 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "A date range with no trades (5A): the no-match state with Clear filters.",
   },
   {
+    path: "/lab/app-shell/reports/performance" as Route,
+    title: "Real Reports, Performance",
+    description: "5C-ii: the live Reports page on the fixture month: Performance, Overview, Reports ▾ and Models and rules only (Compare, Calendar and Recaps wait for 5D), no Export button.",
+  },
+  {
+    path: "/lab/app-shell/reports/overview" as Route,
+    title: "Real Reports, Overview",
+    description: "5C-ii: the full stat list through the live builders, drawdown fill by fill from the ledger's balances.",
+  },
+  {
+    path: "/lab/app-shell/reports/models" as Route,
+    title: "Real Reports, Models and rules",
+    description: "5C-ii: each model and rule from the stored grades of the trades the URL selects.",
+  },
+  {
+    path: "/lab/app-shell/reports/tags/mistakes" as Route,
+    title: "Real Reports, Mistakes",
+    description: "5C-ii: a Mistakes category ranked by cost against clean graded trades.",
+  },
+  {
+    path: "/lab/app-shell/reports/tags/session" as Route,
+    title: "Real Reports, Session",
+    description: "5C-ii: Session reported as a field, with its \"No session\" bucket when a trade has none.",
+  },
+  {
+    path: "/lab/app-shell/reports/performance?symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,
+    title: "Real Reports, filtered",
+    description: "5C-ii: the URL's filters and date range on Reports, with the scope line and the figures greyed under 10 trades.",
+  },
+  {
+    path: "/lab/app-shell/reports/empty" as Route,
+    title: "Real Reports, no trades yet",
+    description: "5C-ii: a brand-new account's Reports: one message and Import trades / Add trade.",
+  },
+  {
     path: "/lab/app-shell/all-archived" as Route,
     title: "Signed-in app, every account archived",
     description: "The real Dashboard when no account is active.",

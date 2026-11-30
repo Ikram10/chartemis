@@ -5,13 +5,8 @@ import { Suspense } from "react";
 import { buildFilterSpec, type RangePreset } from "@/lib/analytics/filter-params";
 import { loadDataset } from "@/lib/analytics/dataset";
 import { CalendarDays } from "lucide-react";
-import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "./live-filter-bar";
+import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips, NoTradesPeriod } from "./live-filter-bar";
 
-const NoTradesPeriod = () => (
-  <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
-    <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> All time
-  </span>
-);
 
 type Preset = Exclude<RangePreset, "custom">;
 

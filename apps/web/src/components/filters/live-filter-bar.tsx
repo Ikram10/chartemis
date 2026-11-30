@@ -244,3 +244,10 @@ export function FilterBarPlaceholder({ label = "All time" }: { readonly label?: 
     </div>
   );
 }
+
+/** Before the first trade there is nothing to filter (3R-iv): the period as plain text, no Filters or picker. */
+export const NoTradesPeriod = () => (
+  <span className="type-label inline-flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
+    <CalendarDays aria-hidden strokeWidth={1.5} className="size-4" /> All time
+  </span>
+);
