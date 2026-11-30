@@ -4,7 +4,17 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** The live Reports page (5C-ii) on the fixture month: the lab twin of `/reports`. */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/app-shell/reports/performance", "/lab/app-shell/reports/tags/session", "/lab/app-shell/reports/empty"] as const;
+const ROUTES = [
+  "/lab/app-shell/reports/performance",
+  "/lab/app-shell/reports/tags/session",
+  "/lab/app-shell/reports/empty",
+  "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD",
+  "/lab/app-shell/reports/calendar",
+  "/lab/app-shell/reports/recaps",
+  "/lab/app-shell/reports/recaps/weekly-2026-11-02",
+  "/lab/app-shell/reports/risk",
+  "/lab/app-shell/reports/wins-losses",
+] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -25,13 +35,13 @@ for (const theme of THEMES) {
   }
 }
 
-test("live tabs only: Performance, Overview and the Reports menu; no Export button", async ({ page }) => {
+test("every tab is live since 5D-ii; no Export button (5F)", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
   await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Compare" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Calendar" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: /Recaps/ })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Compare" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Calendar" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Recaps/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export PDF" })).toHaveCount(0);
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
@@ -60,4 +70,32 @@ test("a brand-new account: one message, Import trades and Add trade", async ({ p
   await open(page, "/lab/app-shell/reports/empty");
   await expect(page.getByText("Reports fill in after your first trades")).toBeVisible();
   await expect(page.getByRole("link", { name: "Import trades" })).toBeVisible();
+});
+
+test("live Compare: no groups shows the prompt and no header filters; groups from the URL compare", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/compare");
+  await expect(page.getByText("Pick two groups and generate the report")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(\d+ )?[Ff]ilters?$/ })).toHaveCount(0);
+  await open(page, "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD");
+  const table = page.locator("section[aria-labelledby=compare-table]:visible");
+  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*4/);
+});
+
+test("live Calendar: November, with month links that keep the filters", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/calendar?side=short");
+  await expect(page.locator("section[aria-labelledby=month-grid]")).toContainText("November");
+  const prev = page.getByRole("link", { name: /Previous month/ }).first();
+  await expect(prev).toHaveAttribute("href", /side=short/);
+  await expect(prev).toHaveAttribute("href", /month=2026-10/);
+});
+
+test("live Recaps: the two weekly recaps due, one viewed; a recap shows Fix this first", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/recaps");
+  const rows = page.locator("section[aria-labelledby=recap-list] tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("New");
+  await expect(rows.nth(1)).toContainText("Viewed");
+  await rows.nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
+  await expect(page.locator("section[aria-labelledby=fix-first]:visible")).toBeVisible();
 });

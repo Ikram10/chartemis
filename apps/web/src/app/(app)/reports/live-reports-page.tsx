@@ -64,6 +64,8 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
             </Suspense>
           }
           dateRange=""
+          soon={ownSet(tab)}
+          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
           controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} />}
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}

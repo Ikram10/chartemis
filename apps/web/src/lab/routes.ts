@@ -532,6 +532,46 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: each model and rule from the stored grades of the trades the URL selects.",
   },
   {
+    path: "/lab/app-shell/reports/compare" as Route,
+    title: "Real Reports, Compare before generating",
+    description: "5D-ii: no groups in the URL; the header shows no filters (each group has its own).",
+  },
+  {
+    path: "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD" as Route,
+    title: "Real Reports, Compare",
+    description: "5D-ii: EUR/USD against USD/CAD from the URL, through the live builder.",
+  },
+  {
+    path: "/lab/app-shell/reports/calendar" as Route,
+    title: "Real Reports, Calendar",
+    description: "5D-ii: November with month links; the statistics cover the month shown.",
+  },
+  {
+    path: "/lab/app-shell/reports/recaps" as Route,
+    title: "Real Reports, Recaps",
+    description: "5D-ii: the two weekly recaps due on 19 Nov, one viewed.",
+  },
+  {
+    path: "/lab/app-shell/reports/recaps/weekly-2026-11-02" as Route,
+    title: "Real Reports, a weekly recap",
+    description: "5D-ii: week of 2 Nov from the stored grades: Discipline pooled, rule-break reasons from the snapshots.",
+  },
+  {
+    path: "/lab/app-shell/reports/day-time" as Route,
+    title: "Real Reports, Day & time",
+    description: "5D-ii: the bucket report through the live builder.",
+  },
+  {
+    path: "/lab/app-shell/reports/risk" as Route,
+    title: "Real Reports, Risk",
+    description: "5D-ii: the cap and risk % as graded (Q121); days past the daily stop.",
+  },
+  {
+    path: "/lab/app-shell/reports/wins-losses" as Route,
+    title: "Real Reports, Wins vs losses",
+    description: "5D-ii: with the models' names.",
+  },
+  {
     path: "/lab/app-shell/reports/tags/mistakes" as Route,
     title: "Real Reports, Mistakes",
     description: "5C-ii: a Mistakes category ranked by cost against clean graded trades.",

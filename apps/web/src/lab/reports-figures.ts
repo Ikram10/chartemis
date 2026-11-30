@@ -11,6 +11,11 @@ import { liveBalances } from "@/lib/dashboard/live-figures";
 import { reportsFigures, tagReportFigures, type ReportsFigures, type RepTagReport, type TagReportSpec } from "@/lib/reports/figures";
 import { liveModelsReport, liveReportsFigures, liveTagReport } from "@/lib/reports/live-figures";
 import { modelsReport, type ModelReportLine } from "@/lib/reports/models";
+import { liveBuckets, liveCalendar, liveCompare, liveRecap, liveRecapList, monthTrades } from "@/lib/reports/live-5d";
+import { monthFromParams } from "@/lib/dashboard/month-param";
+import { buildFilterSpec } from "@/lib/analytics/filter-params";
+import type { TagLibrary } from "@chartemis/core";
+import { LAB_JOURNALED } from "./dashboard-figures";
 import { fixtureTagDescription } from "./fixture-tags";
 import { STARTING_BALANCE } from "./fixtures";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "./filter-data";
@@ -82,13 +87,26 @@ export const LAB_TAG_DESCRIPTIONS: Readonly<Record<string, string>> = Object.fro
  * same live builders as `/reports` (`liveBalances`, `liveReportsFigures`, `liveTagReport`,
  * `liveModelsReport`). The fixture's own balances stand in for the ledger. Nothing is read.
  */
-export function labLiveReports(params: ParamsInput, tab: "performance" | "overview" | "models" | "tags", category?: string) {
+export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "risk" | "wins-losses" | "psychology" | "compare" | "calendar" | "recaps";
+
+/** The fixture categories as the live page reads its library: only Mistakes and Setups are looked up by kind. */
+const LAB_LIBRARY = [
+  { id: "mistakes", label: "Mistakes", kind: "mistakes", archived: false, pickOne: false, required: false, models: [], noModel: true, tags: [] },
+  { id: "setups", label: "Setups", kind: "setups", archived: false, pickOne: false, required: false, models: [], noModel: true, tags: [] },
+] as unknown as TagLibrary;
+
+export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, category?: string) {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
   const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
-  // Filtered on the fixture's model names (the lab's filter ids), then keyed by template, as the grades are.
-  const trades: LiveTrade[] = filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to }).map((t) => ({ ...t, accountId: FTMO_ACCOUNT.id, model: t.model ? TEMPLATE_OF_FIXTURE[t.model as keyof typeof TEMPLATE_OF_FIXTURE] : null }));
+  const keyed = (list: typeof LAB_TRADES): LiveTrade[] => list.map((t) => ({ ...t, accountId: FTMO_ACCOUNT.id, model: t.model ? TEMPLATE_OF_FIXTURE[t.model as keyof typeof TEMPLATE_OF_FIXTURE] : null }));
+  // Compare and Recaps take every trade; Calendar the filters over its own month; the rest the filters and range,
+  // filtered on the fixture's model names (the lab's filter ids), then keyed by template, as the grades are.
+  const ownSet = tab === "compare" || tab === "recaps";
+  const month = tab === "calendar" ? monthFromParams(params, LAB_FILTER_TODAY) : null;
+  const unranged = keyed(filterTrades(LAB_TRADES, base));
+  const trades: LiveTrade[] = ownSet ? keyed(LAB_TRADES) : month ? monthTrades(unranged, month) : keyed(filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to }));
   const filtered = !isEmptyFilter(base);
-  const narrowed = filtered || range.preset !== "all";
+  const narrowed = ownSet ? false : month ? filtered : filtered || range.preset !== "all";
   const dataset = {
     accounts: [FTMO_ACCOUNT],
     grades: new Map(LAB_GRADED_BY_TRADE),
@@ -100,6 +118,56 @@ export function labLiveReports(params: ParamsInput, tab: "performance" | "overvi
   const figures = liveReportsFigures(trades, balances, { fills: LAB_FILLS, filtered, dailyStopPct: LAB_SETTINGS.risk.dailyStopPct, loggedDays: dayStats().loggedDays });
   const value = { figures, startBalance: balances.startBalance, periodLabel: range.preset === "all" ? "All time" : range.label, tradeHrefBase: "/lab/app-shell/trade/", dayHrefBase: "/lab/app-shell/trades/day#day-", dayAnchor: "key" as const };
   const categories = LAB_LIVE_CATEGORIES;
+  const modelNames = new Map(LAB_MODELS.map((m) => [m.id, m.name]));
+  const riskChecks = new Map(LAB_GRADED_BY_TRADE.map(([id, g]) => [id, { riskPct: g.snapshot.riskPct ?? null, capPct: g.snapshot.riskCapPct ?? null }]));
+  const recapInput = {
+    today: LAB_FILTER_TODAY,
+    viewed: new Set<string>(["weekly-2026-11-02"]),
+    accountLabel: FTMO_ACCOUNT.name,
+    library: LAB_LIBRARY,
+    modelNames,
+    grades: dataset.grades,
+    breakevenR: balances.breakevenR,
+    hrefBase: "/lab/app-shell/reports/recaps/",
+    tradeHrefBase: "/lab/app-shell/trade/",
+  };
+  if (tab === "compare") {
+    const spec = buildFilterSpec(LAB_FILTER_SOURCES);
+    // The lab filters on the fixture's model names, so Compare runs on the unkeyed trades.
+    const body: LiveReportsBody = { tab, spec, ...liveCompare(keyed(LAB_TRADES).map((t, i) => ({ ...t, model: LAB_TRADES[i]!.model })), params, { spec, tagIndex: tagIndexOf(LAB_FILTER_SOURCES), today: LAB_FILTER_TODAY, breakevenR: balances.breakevenR }) };
+    return { trades: trades.length, scope, value, body } as const;
+  }
+  if (tab === "calendar") {
+    const body: LiveReportsBody = {
+      tab,
+      view: liveCalendar(unranged.filter((t) => t.day.startsWith(`${month!.year}-`)), { month: month!, today: LAB_FILTER_TODAY, breakevenR: balances.breakevenR, journaled: LAB_JOURNALED, pathname: "/lab/app-shell/reports/calendar", params }),
+      statsLabel: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month!.month - 1]} ${month!.year}`,
+    };
+    return { trades: trades.length, scope, value, body } as const;
+  }
+  if (tab === "recaps") {
+    if (category) {
+      const recap = liveRecap(trades, category, { ...recapInput, backHref: "/lab/app-shell/reports/recaps" });
+      return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false } as LiveReportsBody) : null } as const;
+    }
+    return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput) } as LiveReportsBody } as const;
+  }
+  if (tab === "day-time" || tab === "symbols" || tab === "risk" || tab === "wins-losses" || tab === "psychology") {
+    const body: LiveReportsBody = {
+      ...liveBuckets(tab, trades, {
+        breakevenR: balances.breakevenR,
+        riskChecks,
+        emotions: new Map(),
+        library: LAB_LIBRARY,
+        modelNames,
+        ...(figures.dailyDrawdown ? { dayDips: figures.dailyDrawdown.list } : {}),
+        dailyStopPct: LAB_SETTINGS.risk.dailyStopPct,
+        dayScores: new Map(),
+      }),
+      closeHref: "/lab/start-my-day/review",
+    };
+    return { trades: trades.length, scope, value, body } as const;
+  }
   const body: LiveReportsBody | null =
     tab === "tags"
       ? (() => {
