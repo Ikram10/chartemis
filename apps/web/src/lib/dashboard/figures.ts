@@ -1,0 +1,320 @@
+/**
+ * The Dashboard's figures (Phase 5B, design-direction §2.2), pure so the lab (fixture month) and the
+ * app (the analytics dataset) share them. Built once from the trades the URL selects; the client
+ * turns each amount into the unit of the view mode.
+ *
+ * - R is net and nullable: a trade with no R adds nothing to an R sum and never counts as 0R
+ *   (non-negotiable 2). Scatter plots show only trades with an R, and say how many.
+ * - Money figures need one currency (Q93): with `startBalance` null there is no balance, no
+ *   drawdown % and no money-based Health axis (those axes are left out, never 0).
+ * - % is net ÷ the base balance (Q30, Ikram 29 Nov 2026); drawdown % is (peak − current) ÷ peak.
+ */
+import {
+  consistencyPct,
+  healthScore,
+  maxDrawdown,
+  realisedPath,
+  recoveryFactor,
+  reportStats,
+  tradeDays,
+  tradeResult,
+  type AnalyticsTrade,
+  type DrawdownPoint,
+  type HealthAxisKey,
+  type RealisedTrade,
+  type TradeResult,
+} from "@chartemis/core";
+import { disciplineOf, sectionIn, type GradedItem } from "@/lib/grading/figures";
+
+/** A figure in every unit; R is null when no trade in it has an R. */
+export interface DashAmount {
+  readonly r: number | null;
+  readonly money: number;
+  readonly pips: number;
+}
+
+export interface DashTradePoint extends DashAmount {
+  readonly id: string;
+  /** "5 Nov". */
+  readonly label: string;
+  readonly result: TradeResult | null;
+}
+
+export interface DashDay extends DashAmount {
+  readonly key: string;
+  readonly label: string;
+  readonly trades: number;
+  readonly result: TradeResult | null;
+}
+
+export interface DashScatterPoint {
+  readonly label: string;
+  /** Open time as hours since midnight in the user's zone. */
+  readonly hour: number;
+  readonly minutes: number;
+  readonly r: number;
+  readonly money: number;
+  readonly pips: number;
+}
+
+export interface DashRecent extends DashTradePoint {
+  readonly symbol: string;
+  /** "5 Nov 09:42", the close in the user's zone. */
+  readonly closed: string;
+}
+
+export interface HealthAxisView {
+  readonly key: HealthAxisKey;
+  readonly label: string;
+  readonly weight: number;
+  /** The metric's value (PF 3.54, 42%…); null with no data. */
+  readonly value: number | null;
+  /** 0–100; null with no data (left out of the score). */
+  readonly score: number | null;
+}
+
+export interface HealthView {
+  readonly score: number | null;
+  readonly axes: readonly HealthAxisView[];
+  /** Trades with an R: under 10 the score is greyed. */
+  readonly withR: number;
+}
+
+export interface DisciplineView {
+  readonly score: number | null;
+  /** Graded trades that count (rule-following; discretionary ones are shown apart, Q140). */
+  readonly graded: number;
+  /** Graded discretionary trades, left out of the score. */
+  readonly discretionary: number;
+  /** One axis per graded section, when every counted trade shares the same sections; else null. A section never decided is null, never 0. */
+  readonly axes: readonly { readonly label: string; readonly name: string; readonly value: number | null }[] | null;
+}
+
+export interface CalendarMonth {
+  readonly year: number;
+  /** 1–12. */
+  readonly month: number;
+  readonly days: Readonly<Record<number, DashAmount & { readonly trades: number; readonly journaled: boolean }>>;
+  /** Journaled days with no trades also show their mark. */
+  readonly net: DashAmount;
+  readonly tradingDays: number;
+}
+
+export interface DashboardFigures {
+  readonly trades: number;
+  readonly withR: number;
+  /** Each trade in close order (the cumulative line and the drawdown are summed from it per unit). */
+  readonly series: readonly DashTradePoint[];
+  readonly daily: readonly DashDay[];
+  /** Balance after each trade, from the base balance; null with mixed currencies (Q93). */
+  readonly balance: { readonly start: number; readonly points: readonly { readonly label: string; readonly balance: number }[] } | null;
+  /** The deepest realised fall: R, money, % of peak; null with mixed currencies or no fall. */
+  readonly maxDrawdown: { readonly r: number | null; readonly money: number; readonly pct: number; readonly from: string; readonly trough: string } | null;
+  readonly scatter: readonly DashScatterPoint[];
+  readonly recent: readonly DashRecent[];
+  readonly health: HealthView;
+  readonly discipline: DisciplineView;
+}
+
+export interface DashboardInput {
+  /** The selected trades in close order. */
+  readonly trades: readonly AnalyticsTrade[];
+  /** Their stored grades (snapshots), for Discipline. */
+  readonly graded: readonly GradedItem[];
+  /** The selected accounts' base balances added together, the base for % (Q30); null when their currencies differ (Q93). */
+  readonly startBalance: number | null;
+  /**
+   * The balance just before the set's first trade (the ledger's, so a date range that starts later
+   * starts from the real balance, not the base); the balance line, drawdown % and recovery factor
+   * run from it. Defaults to `startBalance`. Payouts and resets inside the period aren't modelled
+   * here yet (5B-ii takes the ledger's path).
+   */
+  readonly openingBalance?: number | null;
+  /**
+   * Each trade's fills, for the realised drawdown fill by fill (feature-parity "Drawdown": half the
+   * commission at entry, each exit as it closes; Ikram 29 Nov 2026). A trade missing here counts
+   * whole at its close.
+   */
+  readonly fills?: ReadonlyMap<string, RealisedTrade>;
+  /** The band the selected accounts share for a day's result, else ±0.1R. */
+  readonly breakevenR: number;
+  readonly timeZone: string;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+/** "2026-11-05" → "5 Nov". */
+export const dayLabel = (key: string) => `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
+
+const clockIn = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+
+export const HEALTH_LABELS: Readonly<Record<HealthAxisKey, string>> = {
+  winRate: "Win %",
+  profitFactor: "Profit factor",
+  avgWinLoss: "Avg win / avg loss",
+  recoveryFactor: "Recovery factor",
+  maxDrawdown: "Max drawdown",
+  consistency: "Consistency",
+};
+
+/** The radar's order (as the lab placeholder had it): win %, PF, avg win/loss, recovery, drawdown, consistency. */
+const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgWinLoss", "recoveryFactor", "maxDrawdown", "consistency"];
+
+const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
+
+/** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
+export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
+  const { score } = disciplineOf(graded);
+  const kept = graded.filter((g) => !g.snapshot.discretionary);
+  const n = kept.length;
+  const discretionary = graded.length - n;
+  if (!kept.length) return { score, graded: n, discretionary, axes: null };
+  // One radar only when every graded trade has the same graded sections, by title and order (the
+  // London/NY FX templates share their five); otherwise the axes wouldn't mean one thing.
+  const sectionsOf = (g: GradedItem) => g.snapshot.groups.filter((x) => x.graded);
+  const sections = sectionsOf(kept[0]!);
+  const shape = sections.map((s) => s.title).join("\u0000");
+  if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, discretionary, axes: null };
+  const axes = sections.map((s, i) => {
+    let passed = 0;
+    let decided = 0;
+    for (const g of kept) {
+      const st = sectionIn(g.snapshot, sectionsOf(g)[i]!.id);
+      if (st === "passed") passed++;
+      if (st === "passed" || st === "failed") decided++;
+    }
+    return { label: sections.length === NUMERALS.length ? NUMERALS[i]! : String(i + 1), name: s.title, value: decided ? (passed / decided) * 100 : null };
+  });
+  return { score, graded: n, discretionary, axes };
+}
+
+/**
+ * The realised path as drawdown points: one per fill when the trade's fills are known, else one at
+ * its close. Money moves fill by fill; R is booked whole at the trade's last fill (null for a trade
+ * with no R), so a fall's R depth counts closed trades only.
+ */
+export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: ReadonlyMap<string, RealisedTrade>): DrawdownPoint[] {
+  const out: DrawdownPoint[] = [];
+  for (const t of trades) {
+    const f = fills?.get(t.id);
+    if (!f || !f.fills.length) {
+      out.push({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } });
+      continue;
+    }
+    const path = realisedPath([f]);
+    let prev = 0;
+    path.forEach((cum, i) => {
+      const last = i === path.length - 1;
+      // The path ends at gross − commission; the stored net also takes swap, so the last fill closes the gap.
+      const money = last ? t.net - prev : cum - prev;
+      prev = last ? t.net : cum;
+      out.push({ label: t.id, amount: { r: last ? t.r : null, money, pips: last ? t.pips : 0 } });
+    });
+  }
+  return out;
+}
+
+/** The Health score (feature-parity "Health score", Q9/Q12/Q153), with each axis's value and score. */
+export function healthView(trades: readonly AnalyticsTrade[], startBalance: number | null, breakevenR: number, fills?: ReadonlyMap<string, RealisedTrade>): HealthView {
+  const stats = reportStats(trades, breakevenR);
+  const dd = startBalance !== null && startBalance > 0 && trades.length ? maxDrawdown(realisedPoints(trades, fills), startBalance) : null;
+  const days = tradeDays(trades, breakevenR);
+  const h = healthScore({
+    profitFactor: stats.profitFactor,
+    avgWinLoss: stats.avgWinLossRatio,
+    // No fall at all is a real 0%, scored 100; with no balance (mixed currencies) the axis is left out.
+    maxDrawdownPct: dd ? dd.maxPct : null,
+    winRatePct: stats.winRatePct,
+    // A profit with no fall at all is the best case and scores 100 (Ikram, 29 Nov 2026); a loss with no fall has no ratio.
+    recoveryFactor: dd ? (dd.max.money === 0 ? (stats.net.money > 0 ? Number.POSITIVE_INFINITY : null) : recoveryFactor(stats.net.money, dd)) : null,
+    consistencyPct: startBalance !== null ? consistencyPct(days.map((d) => d.net.money)) : null,
+  });
+  const byKey = new Map(h.axes.map((a) => [a.key, a]));
+  return {
+    score: h.score,
+    withR: stats.withR,
+    axes: HEALTH_ORDER.map((key) => {
+      const a = byKey.get(key)!;
+      return { key, label: HEALTH_LABELS[key], weight: a.weight, value: a.value, score: a.score };
+    }),
+  };
+}
+
+export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, fills, breakevenR, timeZone }: DashboardInput): DashboardFigures {
+  // Money figures need one currency: with none for %, there's none for the balance either (Q93).
+  const opening = startBalance === null ? null : openingBalance;
+  const withR = trades.filter((t) => t.r !== null).length;
+  const point = (t: AnalyticsTrade): DashTradePoint => ({
+    id: t.id,
+    label: dayLabel(t.day),
+    r: t.r,
+    money: t.net,
+    pips: t.pips,
+    result: tradeResult(t.r, t.breakevenR ?? breakevenR),
+  });
+  const series = trades.map(point);
+  const daily = tradeDays(trades, breakevenR).map(
+    (d): DashDay => ({ key: d.day, label: dayLabel(d.day), r: d.withR ? d.net.r : null, money: d.net.money, pips: d.net.pips, trades: d.trades.length, result: d.result }),
+  );
+
+  let balance: DashboardFigures["balance"] = null;
+  let drawdown: DashboardFigures["maxDrawdown"] = null;
+  if (opening !== null && opening > 0) {
+    let running = opening;
+    balance = { start: opening, points: [{ label: "Start", balance: opening }, ...series.map((p) => ({ label: p.label, balance: (running += p.money) }))] };
+    if (trades.length) {
+      const labels = new Map(series.map((p) => [p.id, p.label]));
+      const dd = maxDrawdown(realisedPoints(trades, fills), opening);
+      if (dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
+    }
+  }
+
+  const scatter = trades.flatMap((t): DashScatterPoint[] =>
+    t.r === null ? [] : [{ label: dayLabel(t.day), hour: t.opened.hour + t.opened.minute / 60, minutes: (t.closedAt.getTime() - t.openedAt.getTime()) / 60_000, r: t.r, money: t.net, pips: t.pips }],
+  );
+
+  const recent = [...trades]
+    .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : 1))
+    .slice(0, 6)
+    .map((t): DashRecent => ({ ...point(t), symbol: t.symbol, closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}` }));
+
+  return {
+    trades: trades.length,
+    withR,
+    series,
+    daily,
+    balance,
+    maxDrawdown: drawdown,
+    scatter,
+    recent,
+    health: healthView(trades, opening, breakevenR, fills),
+    discipline: disciplineView(graded),
+  };
+}
+
+/** One month of the calendar from the day series, with journaled days marked (no-trade days too). */
+export function calendarMonth(daily: readonly DashDay[], year: number, month: number, journaled: ReadonlySet<string> = new Set()): CalendarMonth {
+  const prefix = `${year}-${String(month).padStart(2, "0")}-`;
+  const days: Record<number, DashAmount & { trades: number; journaled: boolean }> = {};
+  let r = 0;
+  let anyR = false;
+  let money = 0;
+  let pips = 0;
+  let tradingDays = 0;
+  for (const d of daily) {
+    if (!d.key.startsWith(prefix)) continue;
+    days[Number(d.key.slice(8, 10))] = { r: d.r, money: d.money, pips: d.pips, trades: d.trades, journaled: journaled.has(d.key) };
+    if (d.r !== null) {
+      r += d.r;
+      anyR = true;
+    }
+    money += d.money;
+    pips += d.pips;
+    tradingDays++;
+  }
+  for (const key of journaled) {
+    if (!key.startsWith(prefix)) continue;
+    const n = Number(key.slice(8, 10));
+    days[n] ??= { r: null, money: 0, pips: 0, trades: 0, journaled: true };
+  }
+  return { year, month, days, net: { r: anyR ? r : null, money, pips }, tradingDays };
+}

@@ -7,8 +7,8 @@
  * - max drawdown % and the consistency value are clamped to 0–100 before scoring;
  * - below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8
  *   (in place of a flat 20), and 0 at 1.0 or below.
- * An axis with no data has no score and is left out of the weighted mean (never scored 0; to
- * confirm at 5B). The caller greys the score under 10 trades with R.
+ * An axis with no data has no score and is left out of the weighted mean, never scored 0 (Ikram,
+ * 29 Nov 2026). A recovery factor of +∞ (a profit with no fall) scores 100. The caller greys the score under 10 trades with R.
  */
 
 export type HealthAxisKey = "profitFactor" | "avgWinLoss" | "maxDrawdown" | "winRate" | "recoveryFactor" | "consistency";
@@ -67,7 +67,9 @@ function banded(value: number, top: number, bands: readonly Band[]): number {
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
 
 export function healthAxisScore(key: HealthAxisKey, value: number | null): number | null {
-  if (value === null || !Number.isFinite(value)) return null;
+  if (value === null || Number.isNaN(value)) return null;
+  // Recovery factor is +∞ for a profit with no fall (Ikram, 29 Nov 2026): the best case, 100.
+  if (!Number.isFinite(value)) return key === "recoveryFactor" && value > 0 ? 100 : null;
   switch (key) {
     case "profitFactor":
     case "avgWinLoss":

@@ -110,9 +110,21 @@ Drafted by Claude Code from the audit_rubric.md §1 wording for each model and s
 | 3 Nov | SLQ (NY V2) | IV Execution & Risk | Entered with a market order instead of a resting limit order. |
 | 11 Nov | SLQ (NY) | V Management | Stop moved to breakeven before the 2R target. NY is fixed 2R with no breakeven. |
 
-### Not drafted, on purpose
+### Health score (Phase 5B, 29 Nov 2026; closes question 9)
 
-Health score values: question 12 is closed (29 Nov: the formula is adopted with clamps); the values are added in Phase 5B.
+The formula in feature-parity "Health score" (Q9, Q12, Q153) on the fixture month. `apps/web/src/lab/dashboard-figures.test.ts` checks every row. Unrounded sums; values shown rounded.
+
+| Axis | Weight | Value | Score |
+|---|---|---|---|
+| Win % | 15% | 41.67% (5 of 12) | 69.44 |
+| Profit factor | 25% | 3.54 | 100 |
+| Avg win / avg loss | 20% | 2.83 | 100 |
+| Recovery factor | 10% | 8.92 ($10,554.45 ÷ $1,182.73) | 100 |
+| Max drawdown | 20% | −1.14% of peak ($1,182.73), realised fill by fill: from the peak after 5 Nov to 12 Nov's entry fill (half its commission paid) | 98.86 |
+| Consistency | 10% | 19.02 (σ of the 12 days' net $ ÷ total) | 80.98 |
+| **Health score** | | 12 trades with R | **93.29 → 93** |
+
+Drawdown is realised fill by fill (Ikram, 29 Nov 2026: half the round-turn commission at entry, each exit as it closes). Measured at each trade's close it would be −1.11% ($1,147.90). The Derived line's "deepest drawdown −1.15R" is the R depth of the same fall, counting the trades closed in it.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.

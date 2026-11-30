@@ -112,7 +112,7 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
   - average drawdown = the mean of each episode's max depth (an episode runs from a new peak to the next new peak);
   - daily drawdown = the worst cumulative realised net P&L during the day ÷ the day's starting balance (≤ 0), shown against the −2% daily stop.
   - **average daily drawdown** = the mean over all trading days (days with at least one closed trade), winning days included. It is labelled "avg over N trading days" and shown beside the worst day (max daily drawdown) (19 Nov 2026).
-  - **Health score** uses this realised drawdown: its max drawdown % is (peak − current) ÷ peak equity, and **recovery factor = net profit $ ÷ max drawdown $**. ~~The Health score itself stays a labelled placeholder composite until Ikram defines its axes and weights (19 Nov 2026).~~ Superseded 29 Nov 2026: the formula below is adopted with its fixes (Q9, Q12).
+  - **Health score** uses this realised drawdown, fill by fill from the balance before the period's first trade ("Settled at 5B" below): its max drawdown % is (peak − current) ÷ peak equity, and **recovery factor = net profit $ ÷ max drawdown $**. ~~The Health score itself stays a labelled placeholder composite until Ikram defines its axes and weights (19 Nov 2026).~~ Superseded 29 Nov 2026: the formula below is adopted with its fixes (Q9, Q12).
   - **Realised:** P&L is realised only at exit fills, and a partial exit realises only its closed lots. Half the round-turn commission is realised at the entry and half with each exit's share of the lots, as cTrader charges it (19 Nov 2026).
   - **Episodes:** only peak-to-peak stretches with a fall count. An episode not yet recovered counts with its depth so far (19 Nov 2026).
 - **Mistake cost baseline** (Q154, 29 Nov 2026): the clean trades are graded trades with no Mistakes tag, no rule break and no hard rule missed. Mistake-free discretionary trades count (but not one that missed a hard rule, Ikram 29 Nov 2026), unless the Discretionary filter leaves them out (the filter runs first).
@@ -148,6 +148,15 @@ Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg wi
 - below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8 (in place of a flat 20), and 0 at 1.0 or below;
 - greyed under 10 trades with R.
 
+**Settled at 5B (Ikram, 29 Nov 2026):**
+- an axis with no data (no losses, so no profit factor or avg win / avg loss; mixed currencies, so no money axes, Q93) shows "—" and is left out of the weighted mean, never scored 0; the radar leaves it out of the shape;
+- the recovery-factor bands stay as written, 3.49 (89) → 3.5 (100) included; a period with a profit and **no fall at all** scores recovery factor 100 (a loss with no fall has no ratio);
+- max drawdown and recovery factor use the realised drawdown **fill by fill** (half the commission at entry, each exit as it closes; "Drawdown" above), from the balance just before the period's first trade, not the base balance;
+- consistency's σ is the population σ over the trading days; profit factor is on net R with breakevens left out (as `reportStats`; Q7 still open);
+- each band is interpolated over its whole span ([2.4, 2.6) for 90–99), so 2.59 scores 98.55.
+
+**% view (Q30, Ikram 29 Nov 2026):** period figures (KPIs, cumulative, daily bars, calendar) are net ÷ the base balance; the balance line in % is the balance ÷ its opening balance; the drawdown chart in % is (balance − peak) ÷ peak. The Trade page's Net ROI stays net ÷ the balance before the trade, labelled so.
+
 Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 
 | Metric | Weight | Scoring |
@@ -156,7 +165,7 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 | Avg win / avg loss | 20% | Same bands (with the 29 Nov fix below 1.8) |
 | Max drawdown | 20% | 100 − max drawdown % |
 | Win % | 15% | (win % ÷ 60) × 100, capped at 100 |
-| Recovery factor | 10% | 3.5+ = 100 · 3.0–3.49 = 70–89 · 2.5–2.99 = 60–69 · 2.0–2.49 = 50–59 · 1.5–1.99 = 30–49 · 1.0–1.49 = 1–29 · <1.0 = 0 |
+| Recovery factor | 10% | 3.5+ = 100 (and a profit with no fall) · 3.0–3.49 = 70–89 · 2.5–2.99 = 60–69 · 2.0–2.49 = 50–59 · 1.5–1.99 = 30–49 · 1.0–1.49 = 1–29 · <1.0 = 0 |
 | Consistency | 10% | 100 − consistency value |
 
 ## Added from other journals

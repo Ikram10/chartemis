@@ -16,6 +16,13 @@ import { isSmallSample } from "@/components/sample-size";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY, labKpisFor } from "@/lab/filter-data";
+import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { LabProgress, LabProgressAside } from "@/components/dashboard/dashboard";
+import { LAB_JOURNALED, labDashboardFor } from "@/lab/dashboard-figures";
+import { STARTING_BALANCE } from "@/lab/fixtures";
+import { calendarMonth } from "@/lib/dashboard/figures";
+import { monthFromParams, monthNav } from "@/lib/dashboard/month-param";
+import { dateRangeFromParams } from "@/lib/analytics/filter-params";
 
 const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 
@@ -30,6 +37,36 @@ async function FilteredKpis({ searchParams }: { searchParams: PageProps<"/lab/ap
         <LiveKpis k={kpis} />
       </Greyed>
     </div>
+  );
+}
+
+const PATH = "/lab/app-shell/with-trades";
+
+/** Rows 2–5 on the fixture trades the URL selects (Phase 5B): the live grid, the fixture month. */
+async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab/app-shell/with-trades">["searchParams"] }) {
+  const params = await searchParams;
+  const { figures, narrowed } = labDashboardFor(params);
+  if (!figures) return null;
+  const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
+  const shown = monthFromParams(params, LAB_FILTER_TODAY, range.to);
+  const nav = monthNav(PATH, params, shown);
+  const isThisMonth = `${shown.year}-${String(shown.month).padStart(2, "0")}` === LAB_FILTER_TODAY.slice(0, 7);
+  return (
+    <Greyed when={narrowed && isSmallSample(figures.trades)}>
+      <DashboardGrid
+        figures={figures}
+        startBalance={STARTING_BALANCE}
+        zoneLabel="UK"
+        tradeHrefBase="/lab/app-shell/trade/"
+        calendar={{
+          month: calendarMonth(figures.daily, shown.year, shown.month, LAB_JOURNALED),
+          ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),
+          nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
+        }}
+        progress={<LabProgress />}
+        progressAside={<LabProgressAside />}
+      />
+    </Greyed>
   );
 }
 
@@ -77,6 +114,11 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
             hideToday
           />
         </ChallengeGrid>
+      }
+      widgets={
+        <Suspense fallback={null}>
+          <FilteredWidgets searchParams={searchParams} />
+        </Suspense>
       }
       nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" hasTrades />}
     />

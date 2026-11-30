@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
 import { resultOf } from "@/components/result-badge";
-import { Button } from "@/components/ui/button";
+import type { Route } from "next";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { unitFor, type Unit } from "@/lib/view-mode";
 
@@ -24,6 +26,8 @@ export interface MonthCalendarProps {
   readonly today?: number;
   /** View-mode unit for the amounts; R by default. */
   readonly unit?: Unit;
+  /** Month links (`?month=YYYY-MM`); without them the controls are drawn but inert (lab). */
+  readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route };
   readonly className?: string;
 }
 
@@ -45,7 +49,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Month grid with a weekly-total column and a journal mark on logged days (design-direction
  * §2.2). Month navigation is shown here; it is wired when the calendar gets real data.
  */
-export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), className }: MonthCalendarProps) {
+export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), nav, className }: MonthCalendarProps) {
   const first = new Date(Date.UTC(year, month - 1, 1));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // Monday-first
@@ -59,18 +63,35 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), c
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label="Previous month">
-          <ChevronLeft aria-hidden strokeWidth={1.5} />
-        </Button>
-        <p className="type-card-title min-w-36 text-center">{title}</p>
-        <Button variant="ghost" size="icon-sm" aria-label="Next month">
-          <ChevronRight aria-hidden strokeWidth={1.5} />
-        </Button>
-        <Button variant="outline" size="sm" className="ml-2">
-          This month
-        </Button>
-      </div>
+      {nav ? (
+        <div className="flex items-center gap-2">
+          <Link href={nav.prev} scroll={false} aria-label="Previous month" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
+            <ChevronLeft aria-hidden strokeWidth={1.5} />
+          </Link>
+          <p className="type-card-title min-w-36 text-center" aria-live="polite">
+            {title}
+          </p>
+          <Link href={nav.next} scroll={false} aria-label="Next month" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
+            <ChevronRight aria-hidden strokeWidth={1.5} />
+          </Link>
+          <Link href={nav.current} scroll={false} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-2")}>
+            This month
+          </Link>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon-sm" aria-label="Previous month" disabled>
+            <ChevronLeft aria-hidden strokeWidth={1.5} />
+          </Button>
+          <p className="type-card-title min-w-36 text-center">{title}</p>
+          <Button variant="ghost" size="icon-sm" aria-label="Next month" disabled>
+            <ChevronRight aria-hidden strokeWidth={1.5} />
+          </Button>
+          <Button variant="outline" size="sm" className="ml-2" disabled>
+            This month
+          </Button>
+        </div>
+      )}
       <table className="w-full table-fixed border-separate border-spacing-1">
         <caption className="sr-only">
           {title}: {unit.netName} per day and per week
@@ -89,7 +110,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), c
         </thead>
         <tbody>
           {weeks.map((week, index) => {
-            const traded = week.filter((d): d is number => d !== null && days[d]?.r !== undefined);
+            // A traded day counts in the week whether or not it has an R (a no-R day still has money).
+            const traded = week.filter((d): d is number => d !== null && (days[d]?.r !== undefined || days[d]?.value !== undefined));
             const total = traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0);
             const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
@@ -127,6 +149,12 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), c
                           <span className="type-label text-muted-foreground tabular-nums">
                             {plural(data?.trades ?? 0, "trade")}
                           </span>
+                        </div>
+                      ) : data?.trades ? (
+                        // Trades with no R: no result colour; money and pips still show, R reads "No R" (never 0R).
+                        <div className="mt-2 flex flex-col">
+                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">{data.value !== undefined ? unit.full(data.value) : "No R"}</span>
+                          <span className="type-label text-muted-foreground tabular-nums">{plural(data.trades, "trade")}</span>
                         </div>
                       ) : null}
                     </td>

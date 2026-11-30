@@ -5,8 +5,8 @@ export interface RadarAxis {
   readonly label: string;
   /** Full name for assistive technology. */
   readonly name: string;
-  /** 0–100. */
-  readonly value: number;
+  /** 0–100; null for an axis with no data: left out of the shape, never drawn at 0, and labelled "—". */
+  readonly value: number | null;
 }
 
 export interface ScoreRadarProps {
@@ -47,8 +47,14 @@ export function ScoreRadar({
     const r = (radius * value) / 100;
     return [c + r * Math.cos(angleOf(index)), c + r * Math.sin(angleOf(index))] as const;
   };
-  const polygon = (value: (index: number) => number) =>
-    axes.map((_, i) => point(i, value(i)).map((v) => v.toFixed(2)).join(",")).join(" ");
+  const polygon = (value: (index: number) => number | null) =>
+    axes
+      .flatMap((_, i) => {
+        const v = value(i);
+        return v === null ? [] : [point(i, v).map((n) => n.toFixed(2)).join(",")];
+      })
+      .join(" ");
+  const shown = (v: number | null) => (v === null ? "—" : String(Math.round(v)));
 
   return (
     <svg
@@ -56,7 +62,7 @@ export function ScoreRadar({
       width={size + PAD * 2}
       height={size}
       role="img"
-      aria-label={`${title}: ${axes.map((a) => `${a.name} ${Math.round(a.value)}`).join(", ")}`}
+      aria-label={`${title}: ${axes.map((a) => `${a.name} ${a.value === null ? "no data" : Math.round(a.value)}`).join(", ")}`}
       className={cn("h-auto max-w-full shrink-0", className)}
     >
       {RINGS.map((ring) => (
@@ -89,10 +95,11 @@ export function ScoreRadar({
         strokeLinejoin="round"
       />
       {axes.map((axis, i) => {
+        if (axis.value === null) return null;
         const [x, y] = point(i, axis.value);
         return (
           <circle key={axis.name} cx={x} cy={y} r={3.5} fill="var(--color-surface)" stroke="var(--color-moonlight)" strokeWidth={2}>
-            <title>{`${axis.name}: ${Math.round(axis.value)}`}</title>
+            <title>{`${axis.name}: ${shown(axis.value)}`}</title>
           </circle>
         );
       })}
@@ -116,7 +123,7 @@ export function ScoreRadar({
             {axis.label}
             {showValues ? (
               <tspan dx={6} fill="var(--color-foreground)" className="font-sans text-[11px] font-semibold tabular-nums">
-                {Math.round(axis.value)}
+                {shown(axis.value)}
               </tspan>
             ) : null}
           </text>

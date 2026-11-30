@@ -266,7 +266,7 @@ export interface DailyDrawdown {
   readonly pct: number;
 }
 
-const realisedTradeOf = ({ fixture, page }: TradeRow) => ({
+export const realisedTradeOf = ({ fixture, page }: TradeRow) => ({
   commission: fixture.commission,
   lots: fixture.lots,
   fills: page.executions.map((e) => ({ lots: e.lots, gross: e.gross })),

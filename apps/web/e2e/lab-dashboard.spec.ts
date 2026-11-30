@@ -101,3 +101,38 @@ test("every interactive element can be reached by Tab and shows a focus ring", a
   expect(withoutRing).toEqual([]);
   expect(seen.size).toBeGreaterThan(20);
 });
+
+test("5B: the Health tab shows the computed score and each axis (fixtures.md Health)", async ({ page }) => {
+  await openDashboard(page);
+  await page.getByRole("tab", { name: "Health" }).click();
+  const card = page.getByRole("region", { name: "Scores" });
+  await expect(card.getByText("Placeholder shape, not computed")).toHaveCount(0);
+  await expect(card.locator("p.type-kpi")).toHaveText("93");
+  await expect(card).toContainText("12 trades with R");
+  await expect(card).toContainText("3.54");
+  await expect(card).toContainText("−1.14%");
+  await expect(card).toContainText("8.92");
+  await page.getByRole("tab", { name: "Discipline" }).click();
+  await expect(card.locator("p.type-kpi")).toHaveText("91");
+});
+
+test("5B: the live twin draws rows 2–5 on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
+  await openDashboard(page, "midnight", "/lab/app-shell/with-trades?side=long");
+  for (const name of ["Scores", "Progress tracker", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised", "Trade time performance", "Trade duration performance"])
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  // The app hides Open positions until they exist (Q123).
+  await expect(page.getByRole("tab", { name: "Open positions" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous month" }).click();
+  await expect(page).toHaveURL(/side=long&month=2026-10/);
+  await expect(page.getByRole("region", { name: "Calendar" })).toContainText("October 2026");
+  await page.getByRole("link", { name: "This month" }).click();
+  await expect(page).toHaveURL(/with-trades\?side=long$/);
+});
+
+for (const theme of THEMES) {
+  test(`axe: the live twin's full grid in ${theme}`, async ({ page }) => {
+    await openDashboard(page, theme, "/lab/app-shell/with-trades");
+    const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
+  });
+}
