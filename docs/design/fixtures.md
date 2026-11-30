@@ -133,10 +133,10 @@ Core `insightsFor` on the month, the month being its own history (`apps/web/src/
 
 | Insight | Where |
 |---|---|
-| Scale out | 5 Nov, 12 Nov, 17 Nov (the 50% partial at 5R, then the trailed stop) |
+| Closed in parts (`scale-out`) | 5 Nov, 12 Nov, 17 Nov (the 50% partial at 5R, then the trailed stop) |
 | Perfect day | 2, 3, 5, 6, 9, 11, 12, 13, 16, 17, 18 Nov (Progress; 19 Nov is still open) |
 
-Nothing else fires: the comparisons with "your average" need 10 trades in the 60 days before a day, so only 18 and 19 Nov are compared, and neither trips one; the month has no typed MAE/MFE, one trade a day and no losses close together. Weekly recaps: 2–6 Nov counts 4 perfect days and 1 scale out; 9–13 Nov counts 4 perfect days and 1 scale out. Edge scan over 9–13 Nov's 4 graded trades: "No breakeven before target." missed once, +1.01R (outperformed when missed). Over 2–6 Nov: "Limit order." −1.99R, "No early exit." +1.99R (outperformed when missed), "V2: M5 manipulation after the session opens." — none kept.
+Nothing else fires: the comparisons with "your average" need 10 trades in the 60 days before a day, so only 18 and 19 Nov are compared, and neither trips one; the month has no typed MAE/MFE, one trade a day and no losses close together. Weekly recaps: 2–6 Nov counts 4 perfect days and 1 "Closed in parts"; 9–13 Nov the same. Edge scan over 9–13 Nov's 4 graded trades: "No breakeven before target." missed once, +1.01R (outperformed when missed). Over 2–6 Nov (SLQ and Traditional SMC, so each row names its model): SLQ "Limit order." −1.99R, "No early exit." +1.99R (outperformed when missed), "V2: M5 manipulation after the session opens." — none kept.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.

@@ -83,7 +83,10 @@ function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
           <TableBody>
             {scan.rows.map((row) => (
               <TableRow key={row.id} className="h-10">
-                <TableCell className="whitespace-normal">{row.text}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {row.model ? <span className="text-muted-foreground">{row.model} · </span> : null}
+                  {row.text}
+                </TableCell>
                 <TableCell className="text-right">
                   <SampleSized trades={row.applied} className="justify-end">
                     <span className="tabular-nums">

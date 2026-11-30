@@ -91,6 +91,8 @@ export interface RepEdgeScanRow {
   readonly id: string;
   /** The rule's text as last graded. */
   readonly text: string;
+  /** Its model's name as graded, when the week mixes models; else null. */
+  readonly model: string | null;
   readonly applied: number;
   readonly missed: number;
   /** Rule cost in R: (missed average − kept average) × misses; null when nothing kept it. */
@@ -112,11 +114,15 @@ export const recapInsights = (insights: readonly Insight[]): RepRecapInsight[] =
  * The weekly edge scan: what not following each rule cost over the week's graded trades, from
  * their snapshots (`ruleStats`, rule cost as on Models and rules). Discretionary grades are left out.
  */
-export function edgeScan(graded: readonly GradedItem[]): RepEdgeScan {
+export function edgeScan(graded: readonly (GradedItem & { readonly snapshot: { readonly model: { readonly name?: string } } })[]): RepEdgeScan {
   const own = graded.filter((g) => !g.snapshot.discretionary);
+  // A rule belongs to one model (its id); name it when the week mixes models, so "Limit order." on two models reads apart.
+  const modelOf = new Map<string, string>();
+  for (const g of own) for (const x of g.snapshot.groups) for (const r of x.rules) modelOf.set(r.id, g.snapshot.model.name ?? "");
+  const mixed = new Set(own.map((g) => g.snapshot.model.id)).size > 1;
   const rows = [...ruleStats(own)]
     .filter(([, f]) => f.missed > 0)
-    .map(([id, f]) => ({ id, text: f.lastText, applied: f.applied, missed: f.missed, costR: f.costR }))
+    .map(([id, f]) => ({ id, text: f.lastText, model: mixed ? modelOf.get(id) || null : null, applied: f.applied, missed: f.missed, costR: f.costR }))
     .sort((a, b) => (a.costR ?? Infinity) - (b.costR ?? Infinity) || b.missed - a.missed);
   return { graded: own.length, rows };
 }

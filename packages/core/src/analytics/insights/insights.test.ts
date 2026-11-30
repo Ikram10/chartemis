@@ -122,8 +122,10 @@ describe("trade insights", () => {
   });
 
   it("MFE: peak above your average win but closed below it", () => {
-    expect(run(trade(D, 1, { excursionR: { mae: 0.2, mfe: 2.5 } }))).toContain("peak-above-average-win");
-    expect(run(trade(D, 1, { excursionR: { mae: 0.2, mfe: 2 } }))).not.toContain("peak-above-average-win");
+    // Gross with gross: your average win is +2R net, +2.05R gross ($50 costs on $1,000 risk).
+    expect(base.averageWinGrossR).toBeCloseTo(2.05);
+    expect(run(trade(D, 1, { excursionR: { mae: 0.2, mfe: 2.06 } }))).toContain("peak-above-average-win");
+    expect(run(trade(D, 1, { excursionR: { mae: 0.2, mfe: 2.05 } }))).not.toContain("peak-above-average-win");
   });
 
   it("MFE: Maximise your profit below half the MFE (gross R)", () => {
@@ -171,6 +173,8 @@ describe("day insights", () => {
     expect(run([win("08:00", 1), win("09:00", -2), win("10:00", 1.5), win("11:00", -1)])).toContain("flip-flop-red");
     expect(run([win("08:00", 1), win("09:00", -2), win("10:00", 2)])).toContain("flip-flop-green");
     expect(run([win("08:00", 1), win("09:00", -2), win("10:00", 0.5)])).not.toContain("flip-flop-red"); // +, −, −: once
+    // Ends at +0.05R, within ±0.1R: a breakeven day is neither red nor green (Q46).
+    expect(run([win("08:00", 1), win("09:00", -2), win("10:00", 1.05)]).filter((k) => k.startsWith("flip-flop"))).toEqual([]);
     expect(run([win("08:00", 1), win("09:00", -2)])).not.toContain("flip-flop-red");
   });
 
@@ -179,6 +183,8 @@ describe("day insights", () => {
     expect(run([at("08:00", 2), at("09:00", -1)])).toContain("gave-back-peak");
     expect(run([at("08:00", 2), at("09:00", -0.9)])).not.toContain("gave-back-peak");
     expect(run([at("08:00", 0.9), at("09:00", -0.9)])).not.toContain("gave-back-peak");
+    // A trade with no R stays out of the R path; the others still count.
+    expect(run([at("08:00", 2), trade(D, null, { at: "08:30", holdMin: 10, net: 300 }), at("09:00", -1)])).toContain("gave-back-peak");
   });
 
   it("High conviction on the day's average lots", () => {
@@ -190,6 +196,8 @@ describe("day insights", () => {
     expect(run([trade(D, 1, { at: "08:00", lots: 10 }), trade(D, 0.5, { at: "09:00", lots: 12.5 })])).toContain("overconfidence");
     expect(run([trade(D, 1, { at: "08:00", lots: 10 }), trade(D, 0.5, { at: "09:00", lots: 12 })])).not.toContain("overconfidence");
     expect(run([trade(D, -1, { at: "08:00", lots: 10 }), trade(D, 0.5, { at: "09:00", lots: 13 })])).not.toContain("overconfidence");
+    // Opened while the win was still open: it couldn't know it won.
+    expect(run([trade(D, 1, { at: "08:00", holdMin: 120, lots: 10 }), trade(D, 0.5, { at: "08:05", lots: 15 })])).not.toContain("overconfidence");
   });
 
   it("Overtrading at twice your trades per day; else an unusual count", () => {

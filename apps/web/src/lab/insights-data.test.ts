@@ -32,10 +32,11 @@ describe("fixture month insights (fixtures.md Insights, 5E)", () => {
     expect(week.edgeScan!.rows.map((r) => [r.text, r.missed, r.costR === null ? null : Math.round(r.costR * 100) / 100])).toEqual([["No breakeven before target.", 1, 1.01]]);
     const first = labRecap("weekly-2026-11-02")!;
     expect(first.insights.map((i) => [i.key, i.count])).toEqual([["perfect-day", 4], ["scale-out", 1]]);
-    expect(first.edgeScan!.rows.map((r) => [r.text, r.costR === null ? null : Math.round(r.costR * 100) / 100])).toEqual([
-      ["Limit order.", -1.99],
-      ["No early exit.", 1.99],
-      ["V2: M5 manipulation after the session opens.", null],
+    // 2–6 Nov mixes SLQ and Traditional SMC, so each row names its model.
+    expect(first.edgeScan!.rows.map((r) => [r.model, r.text, r.costR === null ? null : Math.round(r.costR * 100) / 100])).toEqual([
+      ["SLQ", "Limit order.", -1.99],
+      ["SLQ", "No early exit.", 1.99],
+      ["SLQ", "V2: M5 manipulation after the session opens.", null],
     ]);
     expect(labRecap("monthly-2026-11-01")!.edgeScan).toBeNull();
   });

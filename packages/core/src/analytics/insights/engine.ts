@@ -11,7 +11,7 @@
  */
 
 import { DEFAULT_BREAKEVEN_R } from "../../trade/r";
-import { tradeResult, type TradeResult } from "../../stats/result";
+import { dayResult, tradeResult, type TradeResult } from "../../stats/result";
 import { addDays } from "../dates";
 import type { AnalyticsTrade } from "../trade";
 import { INSIGHT_THRESHOLDS, INSIGHTS, type InsightKey, type InsightLevel, type InsightThresholds, type InsightTone } from "./catalogue";
@@ -80,6 +80,8 @@ export interface Baseline {
   readonly averageWinnerHoldMin: number | null;
   readonly averageLots: number;
   readonly averageWinR: number | null;
+  /** Your average win in gross R (before costs), to meet a typed MFE, which is a price distance. */
+  readonly averageWinGrossR: number | null;
   /** Average and standard deviation of trades per trading day (days with a closed trade). */
   readonly tradesPerDay: number;
   readonly tradesPerDaySd: number;
@@ -101,6 +103,7 @@ export function baselineFor(day: string, history: readonly AnalyticsTrade[], th:
     averageWinnerHoldMin: mean(wins.map(holdMin)),
     averageLots: mean(ts.map((t) => t.lots))!,
     averageWinR: mean(wins.map((t) => t.r!)),
+    averageWinGrossR: mean(wins.flatMap((t) => (grossR(t) === null ? [] : [grossR(t)!]))),
     tradesPerDay: avg,
     tradesPerDaySd: Math.sqrt(mean(counts.map((c) => (c - avg) ** 2))!),
   };
@@ -139,8 +142,11 @@ export function tradeInsights(t: InsightTrade, base: Baseline | null, previous: 
 
   const ex = t.excursionR;
   if (ex && t.r !== null) {
-    if (base?.averageWinR != null && ex.mfe > base.averageWinR && t.r < base.averageWinR) add("peak-above-average-win", { mfeR: ex.mfe, averageWinR: base.averageWinR, r: t.r });
     const g = grossR(t);
+    // Gross with gross: MFE is a price distance, so it meets your average win and this trade before costs.
+    if (base?.averageWinGrossR != null && g !== null && ex.mfe > base.averageWinGrossR && g < base.averageWinGrossR) {
+      add("peak-above-average-win", { mfeR: ex.mfe, averageWinR: base.averageWinGrossR, r: g });
+    }
     if (result === "win" && g !== null && ex.mfe > 0 && g < th.captureMin * ex.mfe) add("maximise-profit", { grossR: g, mfeR: ex.mfe, captured: g / ex.mfe });
     if (ex.mae <= 1e-9) add("no-drawdown");
     else if (result === "win" && ex.mae > t.r) add("drawdown-exceeds-profit", { maeR: ex.mae, r: t.r });
@@ -149,23 +155,29 @@ export function tradeInsights(t: InsightTrade, base: Baseline | null, previous: 
   return out;
 }
 
-/** Realised net after each exit of the day's trades, in time order (half the commission at entry, half with each exit's lots, Q47). */
+/**
+ * Realised net after each fill of the day's trades, in time order: half the commission at entry,
+ * half with each exit's lots (Q47), the swap with the last exit, so the last point is the day's net.
+ * `r` adds only the trades with an R (a trade with no R never enters an R rule); null when none has one.
+ */
 function dayPath(trades: readonly InsightTrade[]): { at: number; money: number; r: number | null; exit: boolean }[] {
-  const events: { at: number; money: number; r: number | null; exit: boolean }[] = [];
+  const events: { at: number; money: number; r: number; exit: boolean }[] = [];
   for (const t of trades) {
     const half = t.commission / 2;
-    for (const f of t.fills) {
-      const money = f.side === "entry" ? -half * (f.lots / t.lots) : (f.gross ?? 0) - half * (f.lots / t.lots);
-      events.push({ at: f.at.getTime(), money, r: t.risk ? money / t.risk : null, exit: f.side === "exit" });
-    }
+    const lastExit = t.fills.reduce((idx, f, i) => (f.side === "exit" ? i : idx), -1);
+    t.fills.forEach((f, i) => {
+      const money = f.side === "entry" ? -half * (f.lots / t.lots) : (f.gross ?? 0) - half * (f.lots / t.lots) - (i === lastExit ? t.swap : 0);
+      events.push({ at: f.at.getTime(), money, r: t.risk ? money / t.risk : 0, exit: f.side === "exit" });
+    });
   }
   events.sort((a, b) => a.at - b.at || Number(a.exit) - Number(b.exit));
+  const anyR = trades.some((t) => t.risk);
   let money = 0;
-  let r: number | null = 0;
+  let r = 0;
   return events.map((e) => {
     money += e.money;
-    r = r === null || e.r === null ? null : r + e.r;
-    return { at: e.at, money, r, exit: e.exit };
+    r += e.r;
+    return { at: e.at, money, r: anyR ? r : null, exit: e.exit };
   });
 }
 
@@ -203,8 +215,16 @@ export function dayInsights(day: string, dayTrades: readonly InsightTrade[], bas
 
   const exitPoints = path.filter((p) => p.exit);
   const crossings = signChanges(exitPoints.map((p) => p.money));
-  const close = exitPoints.at(-1)?.money ?? 0;
-  if (crossings >= th.flipFlopCrossings && close !== 0) add(close < 0 ? "flip-flop-red" : "flip-flop-green", { crossings });
+  if (crossings >= th.flipFlopCrossings) {
+    // How the day ended: its result on summed net R with the band its trades share (Q46), else the
+    // money's sign with no R at all. A breakeven day is neither red nor green.
+    const rs = trades.map((t) => t.r);
+    const bands = [...new Set(trades.map((t) => t.breakevenR ?? DEFAULT_BREAKEVEN_R))];
+    const money = exitPoints.at(-1)?.money ?? 0;
+    const ended = rs.some((r) => r !== null) ? dayResult(rs, bands.length === 1 ? bands[0] : DEFAULT_BREAKEVEN_R) : money < 0 ? "loss" : money > 0 ? "win" : "breakeven";
+    if (ended === "loss") add("flip-flop-red", { crossings });
+    else if (ended === "win") add("flip-flop-green", { crossings });
+  }
 
   if (exitPoints.length && exitPoints.every((p) => p.r !== null)) {
     const peak = Math.max(...exitPoints.map((p) => p.r!));
@@ -229,11 +249,13 @@ export function dayInsights(day: string, dayTrades: readonly InsightTrade[], bas
     }
   }
 
-  for (let i = 1; i < trades.length; i++) {
-    const prev = trades[i - 1]!;
-    const cur = trades[i]!;
-    if (results[i - 1] === "win" && cur.lots >= th.sizeUpAfterWin * prev.lots) {
-      add("overconfidence", { lots: cur.lots, previousLots: prev.lots, multiple: cur.lots / prev.lots }, cur.id);
+  // The next trade opened after a win had closed (one opened while the win was still open couldn't know it won).
+  for (let i = 0; i < trades.length; i++) {
+    if (results[i] !== "win") continue;
+    const win = trades[i]!;
+    const next = trades.find((t) => t !== win && t.openedAt.getTime() >= win.closedAt.getTime());
+    if (next && next.lots >= th.sizeUpAfterWin * win.lots) {
+      add("overconfidence", { lots: next.lots, previousLots: win.lots, multiple: next.lots / win.lots }, next.id);
       break;
     }
   }
