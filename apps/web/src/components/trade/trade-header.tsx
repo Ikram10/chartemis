@@ -3,7 +3,8 @@
 import { Check, ChevronLeft, ChevronRight, Play, Share2 } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
+import type { Insight } from "@chartemis/core";
+import { InsightsPopover } from "@/components/insights/insight-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
@@ -27,7 +28,7 @@ function Later({ label, Icon }: { label: string; Icon: typeof Play }) {
  * Replay and Share (V2). Mark as reviewed is the screen's one gold action while the trade is
  * unreviewed; a reviewed trade shows a quiet "Reviewed" state instead.
  */
-export function TradeHeader({ trade }: { trade: TradePageData }) {
+export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: TradePageData; insights: readonly Insight[]; insightsOpen?: boolean }) {
   const index = TRADE_PAGES.findIndex((t) => t.slug === trade.slug);
   const prev = TRADE_PAGES[index - 1];
   const next = TRADE_PAGES[index + 1];
@@ -71,12 +72,7 @@ export function TradeHeader({ trade }: { trade: TradePageData }) {
             <Check aria-hidden strokeWidth={1.5} /> Mark as reviewed
           </Button>
         )}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" aria-label="Insights for this trade" />}>
-            <OwlGlyph size={18} aria-hidden className="text-bronze" />
-          </TooltipTrigger>
-          <TooltipContent>Insights are computed in Phase 5</TooltipContent>
-        </Tooltip>
+        <InsightsPopover insights={insights} defaultOpen={insightsOpen} />
         <Later label="Replay" Icon={Play} />
         <Later label="Share" Icon={Share2} />
       </div>

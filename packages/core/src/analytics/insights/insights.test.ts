@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weekdayOf, addDays } from "../dates";
+import { filterTrades } from "../filter";
 import { DAY_INSIGHT_KEYS, INSIGHTS, INSIGHT_THRESHOLDS, TRADE_INSIGHT_KEYS } from "./catalogue";
 import { baselineFor, dayInsights, excursionInR, insightCounts, insightsFor, insightsOfTrade, tradeInsights, type InsightTrade } from "./engine";
 
@@ -261,5 +262,15 @@ describe("insightsFor", () => {
   it("the thresholds are the proposed ones", () => {
     expect(INSIGHT_THRESHOLDS.baselineDays).toBe(60);
     expect(INSIGHT_THRESHOLDS.baselineMinTrades).toBe(10);
+  });
+});
+
+describe("the Insights filter", () => {
+  it("matches a trade carrying any listed insight; a trade with none computed matches nothing", () => {
+    const a = trade(D, 1, { insights: ["scale-out", "perfect-day"] });
+    const b = trade(D, 1, { insights: [] });
+    const c = trade(D, 1);
+    expect(filterTrades([a, b, c], { insights: ["perfect-day", "tilt-session"] })).toEqual([a]);
+    expect(filterTrades([a, b, c], { insights: [] })).toHaveLength(3);
   });
 });

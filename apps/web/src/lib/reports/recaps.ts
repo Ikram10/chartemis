@@ -4,7 +4,8 @@
  * with 4 or more trades; a monthly recap once the month has ended (core `dueRecaps`). These are the
  * shapes the list and the recap page draw, shared by the lab (fixture month) and the app.
  */
-import { isDayKey, type FixFirst } from "@chartemis/core";
+import { INSIGHTS, insightCounts, isDayKey, type FixFirst, type Insight, type InsightKey, type InsightTone } from "@chartemis/core";
+import { ruleStats, type GradedItem } from "@/lib/grading/figures";
 import type { RepAmount } from "./figures";
 
 export type RecapKind = "weekly" | "monthly";
@@ -73,4 +74,49 @@ export interface RepRecap extends RepRecapSummary {
   readonly mistakeDescriptions: Readonly<Record<string, string>>;
   /** Where "All recaps" goes. */
   readonly backHref: string;
+  /** The period's insights, counted, most frequent first (5E). */
+  readonly insights: readonly RepRecapInsight[];
+  /** Weekly recaps only: the weekly edge scan (feature-parity "Added from other journals"); null on a monthly recap. */
+  readonly edgeScan: RepEdgeScan | null;
+}
+
+export interface RepRecapInsight {
+  readonly key: InsightKey;
+  readonly label: string;
+  readonly tone: InsightTone;
+  readonly count: number;
+}
+
+export interface RepEdgeScanRow {
+  readonly id: string;
+  /** The rule's text as last graded. */
+  readonly text: string;
+  readonly applied: number;
+  readonly missed: number;
+  /** Rule cost in R: (missed average − kept average) × misses; null when nothing kept it. */
+  readonly costR: number | null;
+}
+
+export interface RepEdgeScan {
+  /** Rule-following graded trades in the week (discretionary left out, Q140). */
+  readonly graded: number;
+  /** Rules missed at least once, costliest first; a rule with no cost (nothing kept it) last. */
+  readonly rows: readonly RepEdgeScanRow[];
+}
+
+/** The period's insights as the recap lists them. */
+export const recapInsights = (insights: readonly Insight[]): RepRecapInsight[] =>
+  insightCounts(insights).map(({ key, count }) => ({ key, label: INSIGHTS[key].label, tone: INSIGHTS[key].tone, count }));
+
+/**
+ * The weekly edge scan: what not following each rule cost over the week's graded trades, from
+ * their snapshots (`ruleStats`, rule cost as on Models and rules). Discretionary grades are left out.
+ */
+export function edgeScan(graded: readonly GradedItem[]): RepEdgeScan {
+  const own = graded.filter((g) => !g.snapshot.discretionary);
+  const rows = [...ruleStats(own)]
+    .filter(([, f]) => f.missed > 0)
+    .map(([id, f]) => ({ id, text: f.lastText, applied: f.applied, missed: f.missed, costR: f.costR }))
+    .sort((a, b) => (a.costR ?? Infinity) - (b.costR ?? Infinity) || b.missed - a.missed);
+  return { graded: own.length, rows };
 }

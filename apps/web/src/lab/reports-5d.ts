@@ -6,7 +6,9 @@ import { HARD_RULE_MISSED } from "@/components/flags";
 import { buildFilterSpec, filterFromParams, tagIndexOf, type ParamsInput } from "@/lib/analytics/filter-params";
 import { calendarView, type CalendarView } from "@/lib/reports/calendar";
 import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComparison, type CompareGroupId, type RepCompareSide } from "@/lib/reports/compare";
-import { recapId, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
+import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
+import { LAB_INSIGHTS } from "./insights-data";
+import { gradedTrades, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { dayTimeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "@/lib/reports/buckets";
 import { LAB_REPORTS } from "./reports-figures";
 import { LAB_SETTINGS } from "./trading-settings";
@@ -119,8 +121,15 @@ export function labRecap(id: string): RepRecap | null {
       }),
     ),
     backHref: "/lab/reports/recaps",
+    insights: recapInsights(LAB_INSIGHTS.filter((i) => inRecap(r, Number(i.day.slice(8, 10))))),
+    edgeScan: r.kind === "weekly" ? edgeScan(LAB_GRADED.filter((g) => inRecap(r, Number(g.trade.day.split(" ")[0])))) : null,
   };
 }
+
+/** Every fixture grade snapshot (the three template models). */
+const LAB_GRADED = (["SLQ", "Traditional SMC", "SMC 2.0"] as const).flatMap((m) => gradedTrades(TEMPLATE_OF_FIXTURE[m]));
+/** A day of November inside the recap's range (a weekly recap covers Mon–Fri). */
+const inRecap = (r: Recap, dom: number) => dom >= r.from && dom <= r.to;
 
 /* ------------------------------------------------------------------ Bucket reports ---------------------------------------------------------------- */
 

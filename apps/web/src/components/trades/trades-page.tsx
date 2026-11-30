@@ -1,6 +1,7 @@
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
+import { labInsightsOfDay } from "@/lab/insights-data";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
 import { periodStats, tableRows, tradingDays, tradingWeeks } from "@/lab/trades-data";
 import { DayCard } from "./day-card";
@@ -27,7 +28,7 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
             <div className="flex flex-col gap-4">
               {view === "day"
-                ? days.map((day, i) => <DayCard key={day.day} day={day} defaultOpen={i === 0} />)
+                ? days.map((day, i) => <DayCard key={day.day} day={day} defaultOpen={i === 0} insights={labInsightsOfDay(day.dayOfMonth)} />)
                 : tradingWeeks().map((week, i) => <WeekCard key={week.monday} week={week} defaultOpen={i === 0} />)}
             </div>
             <aside className="flex flex-col gap-4 xl:sticky xl:top-4">

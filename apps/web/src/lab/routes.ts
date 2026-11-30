@@ -265,6 +265,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The populated report on sample scores and emotions, labelled as such (5D).",
   },
   {
+    path: "/lab/insights" as Route,
+    title: "Insights catalogue",
+    description: "Every fill-based insight with its proposed threshold, a sample sentence and the fixture month's count (5E Checkpoint A).",
+  },
+  {
+    path: "/lab/trade/17-nov?insights=open" as Route,
+    title: "Trade page, Insights open",
+    description: "The header's Insights list on 17 Nov: Scale out and the day's Perfect day (5E).",
+  },
+  {
+    path: "/lab/reports/recaps/weekly-2026-11-09" as Route,
+    title: "Recap with insights and edge scan",
+    description: "The week of 9 Nov: the Insights section and the weekly edge scan (rule cost over the week's graded trades, 5E).",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",

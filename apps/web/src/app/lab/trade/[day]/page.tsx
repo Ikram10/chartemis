@@ -13,13 +13,14 @@ export function generateStaticParams() {
 
 /** Reads the lab query (`?tab=strategy`, `?pane=running-pnl`) at request time. */
 async function WithQuery({ day, searchParams }: { day: string; searchParams: PageProps<"/lab/trade/[day]">["searchParams"] }) {
-  const { tab, pane } = await searchParams;
+  const { tab, pane, insights } = await searchParams;
   const trade = tradePage(day)!;
   return (
     <TradePage
       trade={trade}
       tab={TABS.find((t) => t === tab)}
       pane={PANES.find((p) => p === pane)}
+      insightsOpen={insights === "open"}
     />
   );
 }

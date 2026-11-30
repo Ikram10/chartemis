@@ -43,6 +43,8 @@ export interface AnalyticsTrade extends StatTrade {
   readonly hardRuleMissed: boolean;
   /** The stored grade earned A+. */
   readonly aPlus: boolean;
+  /** Insight keys on the trade, its own and its close day's (5E); absent when not computed. */
+  readonly insights?: readonly string[];
 }
 
 /** The trade's net as an amount for sums (a trade with no R adds 0 to the R sum; never average it). */

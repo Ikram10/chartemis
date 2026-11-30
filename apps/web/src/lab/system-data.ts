@@ -1,4 +1,4 @@
-import { MODEL_TEMPLATES, TAG_LIBRARY_TEMPLATE } from "@chartemis/core";
+import { DAY_INSIGHT_KEYS, INSIGHTS, MODEL_TEMPLATES, TAG_LIBRARY_TEMPLATE, TRADE_INSIGHT_KEYS } from "@chartemis/core";
 import { sectionGrades } from "./fixture-review";
 import { LAB_SETTINGS } from "./trading-settings";
 import type { FilterCategory } from "@/components/filter-panel";
@@ -84,7 +84,7 @@ const tradedSessions = () => {
 /**
  * The filters of design-direction §2.2: TradeZella's General list (seen in 089af181 / 67fd8c80)
  * plus Chartemis's Rule break, Automatic fail and Mood. Options come from the taxonomy
- * where one exists. Insights arrive with the insights engine (Phase 5).
+ * where one exists. Insights list the fill-based insights (5E); a day insight finds every trade of its day.
  */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   {
@@ -132,7 +132,14 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   },
   // Model and strategy are one field (Ikram, 21 Nov 2026). "No model" finds discretion trades.
   { id: "model", label: "Model", groups: [{ label: "Model", options: [...MODEL_TEMPLATES.map((m) => m.name), "No model"] }] },
-  { id: "insights", label: "Insights", groups: [{ label: "Insights", note: "Available with the insights engine (Phase 5)." }] },
+  {
+    id: "insights",
+    label: "Insights",
+    groups: [
+      { label: "On the trade", options: TRADE_INSIGHT_KEYS.map((k) => INSIGHTS[k].label) },
+      { label: "On the day", options: DAY_INSIGHT_KEYS.map((k) => INSIGHTS[k].label) },
+    ],
+  },
 ];
 
 /* ------------------------------ chart data, from the fixture rows ------------------------------ */

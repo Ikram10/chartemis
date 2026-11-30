@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/shell/app-shell";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { labInsightsOfTrade } from "@/lab/insights-data";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { AttachmentsTab, ExecutionsTab, StrategyTab } from "./other-tabs";
 import { StatsTab, type ExcursionOptions } from "./stats-tab";
@@ -14,6 +15,8 @@ export interface TradePageProps {
   readonly tab?: TabId;
   readonly pane?: PaneId;
   readonly excursion?: ExcursionOptions;
+  /** Opens the header's Insights list (lab capture `?insights=open`). */
+  readonly insightsOpen?: boolean;
 }
 
 /**
@@ -21,11 +24,11 @@ export interface TradePageProps {
  * Executions · Attachments, and a right pane with Chart · Notes · Running P&L. The sidebar opens
  * collapsed here (§2.1).
  */
-export function TradePage({ trade, tab = "stats", pane = "chart", excursion }: TradePageProps) {
+export function TradePage({ trade, tab = "stats", pane = "chart", excursion, insightsOpen = false }: TradePageProps) {
   return (
     <AppShell active="trades" now={LAB_NOW} collapsed>
       <div className="flex flex-col gap-5">
-        <TradeHeader trade={trade} />
+        <TradeHeader trade={trade} insights={labInsightsOfTrade(trade.slug)} insightsOpen={insightsOpen} />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)]">
           <Tabs defaultValue={tab} className="gap-4">
             <TabsList>

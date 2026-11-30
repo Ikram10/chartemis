@@ -2,7 +2,9 @@
 
 import { ChevronRight, NotebookPen, Plus } from "lucide-react";
 import { useId, useState } from "react";
+import type { Insight } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
+import { DayInsightsButton } from "@/components/insights/insight-list";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
@@ -14,10 +16,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * A day card (design-direction §2.3, TradeZella's Day view): date and net over the day's running
- * result and its stats; expanded, the day's trades. Mood and insights icons join the header once
- * the fixtures carry them (Phase 4–5).
+ * result and its stats; expanded, the day's trades. The owl opens the day's insights (5E); a mood
+ * icon joins the header once the fixtures carry mood.
  */
-export function DayCard({ day, defaultOpen = false }: { day: TradingDay; defaultOpen?: boolean }) {
+export function DayCard({ day, defaultOpen = false, insights = [] }: { day: TradingDay; defaultOpen?: boolean; insights?: readonly Insight[] }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const mode = useViewMode((s) => s.mode);
@@ -47,6 +49,7 @@ export function DayCard({ day, defaultOpen = false }: { day: TradingDay; default
           Net <NetFigure stats={day.stats} className="text-base font-semibold" />
         </p>
         <div className="ml-auto flex items-center gap-2">
+          <DayInsightsButton insights={insights} dayLabel={day.dateLabel} />
           {day.journaled ? (
             <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
               <NotebookPen aria-hidden strokeWidth={1.5} className="size-4" /> Journaled
