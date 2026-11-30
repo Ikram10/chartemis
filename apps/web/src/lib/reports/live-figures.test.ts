@@ -24,6 +24,8 @@ const dataset = (accounts: Dataset["accounts"], grades: Dataset["grades"] = new 
   sources: { symbols: [], models: [], tagCategories: [], sessions: [], windows: [] },
   tagIndex: new Map(),
   unreadableGrades: 0,
+  riskChecks: new Map(),
+  emotions: new Map(),
   grades,
 });
 /** The fixture's own ledger: the balance before each close (the first close's is the opening balance). */

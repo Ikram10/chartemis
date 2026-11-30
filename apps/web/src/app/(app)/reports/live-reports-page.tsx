@@ -1,4 +1,5 @@
 import "server-only";
+import { filterTrades } from "@chartemis/core";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
@@ -10,7 +11,7 @@ import { ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
-import { carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
+import { buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
 import { loadFills } from "@/lib/analytics/fills-read";
 import { scopedTrades } from "@/lib/analytics/scope";
 import { accountTradesFor } from "@/lib/dashboard/views";
@@ -18,13 +19,22 @@ import { liveBalances } from "@/lib/dashboard/live-figures";
 import { loadLibrary } from "@/lib/models/data";
 import { reportCategories, tagDescriptions } from "@/lib/reports/live-categories";
 import { liveModelsReport, liveReportsFigures, liveTagReport } from "@/lib/reports/live-figures";
-import { journalDayCount } from "@/lib/reports/live";
+import { dayScores, journalDayCount, recapViews } from "@/lib/reports/live";
+import { liveBuckets, liveCalendar, liveCompare, liveRecap, liveRecapList, monthTrades, type LiveBucketBody } from "@/lib/reports/live-5d";
+import { journaledDays } from "@/lib/dashboard/live";
+import { monthFromParams } from "@/lib/dashboard/month-param";
+import { BUCKET_TABS, type BucketTab } from "@/lib/reports/tabs";
 import { reportsFigures } from "@/lib/reports/figures";
 import { loadTradingSettings } from "@/lib/settings/data";
 
-export type LiveTab = Exclude<ReportsTab, "compare" | "calendar" | "recaps">;
+export type LiveTab = ReportsTab;
 
-export const reportsPath = (tab: LiveTab, category?: string) => (tab === "tags" ? `/reports/tags/${category}` : `/reports/${tab}`);
+export const reportsPath = (tab: LiveTab, category?: string) => (tab === "tags" ? `/reports/tags/${category}` : tab === "recaps" && category ? `/reports/recaps/${category}` : `/reports/${tab}`);
+
+const isBucket = (tab: LiveTab): tab is BucketTab => BUCKET_TABS.some((b) => b.id === tab);
+/** Compare and Recaps choose their own trades: the header's filters and date range don't apply there. */
+const ownSet = (tab: LiveTab) => tab === "compare" || tab === "recaps";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
 
 /** The menu's tag reports, from your library and models. A failed read lists none (Models and rules stays). */
 async function categoriesFor(pathname: string) {
@@ -54,8 +64,8 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
             </Suspense>
           }
           dateRange=""
-          controls={<FilterControls pathname={pathname} />}
-          chips={<FilterChips pathname={pathname} />}
+          controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} />}
+          chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}
           viewMode={<UnitControl pathname={pathname} />}
           actions={
@@ -134,12 +144,18 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     unstable_rethrow(e);
     return <FiguresUnavailable label="Reports" what="Your reports" />;
   }
-  const { dataset, trades, filtered, range } = scoped;
+  const { dataset, filtered, range, today } = scoped;
   if (!dataset.trades.length) return <ReportsEmpty importHref="/import" addAccountHref="/settings/accounts/add" hasAccount={dataset.accounts.length > 0} />;
-  if (!trades.length) return <NoMatches />;
-  const narrowed = filtered || range.preset !== "all";
+  const params = await searchParams;
+  // Compare and Recaps take every trade (each group, each period picks its own); Calendar takes the
+  // filters over its own month; every other tab the filters and the date range.
+  const calendarMonth = tab === "calendar" ? monthFromParams(params, today) : null;
+  const unranged = filterTrades(dataset.trades, { ...scoped.filter, from: undefined, to: undefined });
+  const trades = ownSet(tab) ? dataset.trades : calendarMonth ? monthTrades(unranged, calendarMonth) : scoped.trades;
+  if (!trades.length && !ownSet(tab) && tab !== "calendar") return <NoMatches />;
+  const narrowed = ownSet(tab) ? false : tab === "calendar" ? filtered : filtered || range.preset !== "all";
   const notes: string[] = dataset.capped ? [`Reports cover your newest ${MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.`] : [];
-  const ledgersRead = tab === "performance" || tab === "overview";
+  const ledgersRead = tab === "performance" || tab === "overview" || tab === "calendar" || tab === "risk";
   const [ledgers, fills, saved, logged] = ledgersRead
     ? await Promise.all([optional(accountTradesFor(pathname)), loadFills(trades), optional(loadTradingSettings(pathname)), optional(journalDayCount(range))])
     : [null, null, null, null];
@@ -150,7 +166,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     : // Tags and Models read no balance: the summary figures are only the provider's frame.
       reportsFigures({ trades, openingBalance: null, breakevenR: balances.breakevenR });
   if (!balances.single) notes.push(ledgersRead ? "Your selected accounts use different currencies, so money, % and the drawdown aren't shown. Pick accounts in one currency." : "Your selected accounts use different currencies, so money and % aren't shown. Pick accounts in one currency.");
-  if (ledgersRead) {
+  if (tab === "performance" || tab === "overview" || tab === "calendar") {
     if (!balances.single) {
       // Said above (Q93).
     } else if (!ledgers || ledgers.failed) notes.push("Your balance couldn't be read just now, so the drawdown isn't shown. Reload the page to try again.");
@@ -187,6 +203,64 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     if (dataset.unreadableGrades)
       notes.push(`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so the rule figures leave ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`);
     body = { tab, models: liveModelsReport(dataset, trades, library.entries.map((e) => e.model), balances.breakevenR) };
+  } else if (tab === "compare") {
+    const spec = buildFilterSpec(dataset.sources);
+    body = { tab, spec, ...liveCompare(trades, params, { spec, tagIndex: dataset.tagIndex, today, breakevenR: balances.breakevenR }) };
+  } else if (tab === "calendar") {
+    const shown = calendarMonth!;
+    const journaled = (await optional(journaledDays(shown.year, shown.month))) ?? new Set<string>();
+    const yearTrades = unranged.filter((t) => t.day.startsWith(`${shown.year}-`));
+    body = { tab, view: liveCalendar(yearTrades, { month: shown, today, breakevenR: balances.breakevenR, journaled, pathname, params }), statsLabel: `${MONTHS[shown.month - 1]} ${shown.year}` };
+    notes.push("The calendar shows its own year and month; the date range at the top doesn\u2019t apply here.");
+  } else if (tab === "recaps") {
+    let library: Awaited<ReturnType<typeof loadLibrary>>;
+    try {
+      library = await loadLibrary(pathname);
+    } catch (e) {
+      unstable_rethrow(e);
+      return <FiguresUnavailable label="Recaps" what="Your recaps" />;
+    }
+    const viewed = await optional(recapViews());
+    const input = {
+      today,
+      viewed: viewed ?? new Set<string>(),
+      accountLabel: dataset.accounts.length === 1 ? dataset.accounts[0]!.name : `${dataset.accounts.length} accounts`,
+      library: library.library,
+      modelNames: new Map(library.entries.map((e) => [e.model.id, e.model.name])),
+      grades: dataset.grades,
+      breakevenR: balances.breakevenR,
+      hrefBase: "/reports/recaps/",
+      tradeHrefBase: "/trades/",
+    };
+    if (category) {
+      const recap = liveRecap(trades, category, { ...input, backHref: "/reports/recaps" });
+      if (!recap) return <FiguresUnavailable label="Recap" what="This recap" />;
+      body = { tab: "recap", recap, markViewed: !recap.viewed };
+    } else body = { tab, recaps: liveRecapList(trades, input) };
+    if (!viewed) notes.push("Which recaps you\u2019ve opened couldn\u2019t be read just now, so every recap shows as New.");
+    notes.push("Recaps cover the accounts you\u2019ve selected, whatever the filters; each covers its own week or month.");
+  } else if (isBucket(tab)) {
+    let library: Awaited<ReturnType<typeof loadLibrary>>;
+    try {
+      library = await loadLibrary(pathname);
+    } catch (e) {
+      unstable_rethrow(e);
+      return <FiguresUnavailable label="Report" what="This report" />;
+    }
+    const scores = tab === "psychology" ? await optional(dayScores({ from: trades[0]?.day, to: trades.at(-1)?.day })) : null;
+    if (tab === "psychology" && !scores) notes.push("Your journal couldn\u2019t be read just now, so mood, sleep and confidence aren\u2019t shown.");
+    if (tab === "risk" && filtered) notes.push("Days past your daily stop show with no filters other than dates: they compare a whole day with your stop.");
+    const buckets: LiveBucketBody = liveBuckets(tab, trades, {
+      breakevenR: balances.breakevenR,
+      riskChecks: dataset.riskChecks,
+      emotions: dataset.emotions,
+      library: library.library,
+      modelNames: new Map(library.entries.map((e) => [e.model.id, e.model.name])),
+      ...(figures.dailyDrawdown ? { dayDips: figures.dailyDrawdown.list } : {}),
+      dailyStopPct: saved?.settings?.risk.dailyStopPct ?? null,
+      ...(scores ? { dayScores: scores } : {}),
+    });
+    body = { ...buckets, closeHref: "/today/close" };
   } else body = tab === "performance" ? { tab } : { tab: "overview" };
 
   return (

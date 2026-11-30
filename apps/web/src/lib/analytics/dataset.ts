@@ -45,6 +45,13 @@ export interface Dataset {
   readonly grades: ReadonlyMap<string, GradedItem>;
   /** Grades whose snapshot couldn't be read: left out of Discipline, and counted so the page says so. */
   readonly unreadableGrades: number;
+  /**
+   * Each graded trade's risk as graded: its planned risk % and the cap in force, from its snapshot
+   * (Q120, Q121), for the Risk report. Null fields when the grade couldn't check it.
+   */
+  readonly riskChecks: ReadonlyMap<string, { readonly riskPct: number | null; readonly capPct: number | null }>;
+  /** The emotion tagged when the trade was graded (one per trade, master-plan §1). */
+  readonly emotions: ReadonlyMap<string, string>;
 }
 
 type Page<T> = (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -144,7 +151,7 @@ async function read(pathname: string): Promise<Dataset> {
     windows: saved.settings?.executionWindows.map((w) => w.label) ?? [],
   };
   const ids = accounts.map((a) => a.id);
-  if (!ids.length) return { ...base, trades: [], capped: false, grades: new Map(), unreadableGrades: 0, sources: { symbols: [], models, tagCategories, ...settingsSources } };
+  if (!ids.length) return { ...base, trades: [], capped: false, grades: new Map(), unreadableGrades: 0, riskChecks: new Map(), emotions: new Map(), sources: { symbols: [], models, tagCategories, ...settingsSources } };
 
   const supabase = await createClient();
   // Newest first, so a cap keeps the recent trades; put back in close order below.
@@ -167,7 +174,7 @@ async function read(pathname: string): Promise<Dataset> {
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups and R as graded are read (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, graded_at, schema:snapshot->schema, groups:snapshot->groups, r:snapshot->r").in("trade_id", chunk).order("trade_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, graded_at, emotion, schema:snapshot->schema, groups:snapshot->groups, r:snapshot->r, risk_pct:snapshot->riskPct, risk_cap:snapshot->riskCapPct").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
   ]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
@@ -218,7 +225,15 @@ async function read(pathname: string): Promise<Dataset> {
       };
     });
   const grades = new Map<string, GradedItem>();
+  const riskChecks = new Map<string, { riskPct: number | null; capPct: number | null }>();
+  const emotions = new Map<string, string>();
   let unreadableGrades = 0;
+  // Risk as graded, from a schema 1 snapshot only; anything but a finite number reads as unknown.
+  const pctOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  for (const g of reviews) {
+    if (g.schema === 1) riskChecks.set(g.trade_id, { riskPct: pctOf(g.risk_pct), capPct: pctOf(g.risk_cap) });
+    if (typeof g.emotion === "string") emotions.set(g.trade_id, g.emotion);
+  }
   for (const g of reviews) {
     const groups = g.schema === 1 ? sectionsOf(g.groups) : null;
     const r = gradedR(g.r);
@@ -235,6 +250,8 @@ async function read(pathname: string): Promise<Dataset> {
     capped: trades.capped,
     grades,
     unreadableGrades,
+    riskChecks,
+    emotions,
     sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources },
   };
 }

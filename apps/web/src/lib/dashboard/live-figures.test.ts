@@ -23,6 +23,8 @@ function dataset(accounts: Dataset["accounts"]): Dataset {
     sources: { symbols: [], models: [], tagCategories: [], sessions: [], windows: [] },
     tagIndex: new Map(),
     unreadableGrades: 0,
+    riskChecks: new Map(),
+    emotions: new Map(),
     grades: new Map(rows.flatMap((t) => (gradeOf.has(t.row.fixture.openedAt) ? [[t.id, gradeOf.get(t.row.fixture.openedAt)!] as const] : []))),
   };
 }
