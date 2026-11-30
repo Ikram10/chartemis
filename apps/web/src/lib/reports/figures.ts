@@ -123,6 +123,8 @@ export interface RepDailyDrawdown {
   readonly worst: { readonly label: string; readonly pct: number };
   readonly averagePct: number;
   readonly dailyStopPct: number | null;
+  /** Each trading day's worst realised dip, % of its starting balance (≤ 0), in day order. */
+  readonly list: readonly { readonly label: string; readonly pct: number }[];
 }
 
 export interface RepPoint {
@@ -242,7 +244,7 @@ export function reportsFigures(input: ReportsInput): ReportsFigures {
       return [{ day: day.day, startBalance: start, trades: realised }];
     });
     const dd = dailyDrawdowns(days, input.dailyStopPct ?? null);
-    if (dd.max && dd.averagePct !== null) dailyDrawdown = { days: dd.days.length, worst: { label: dayLabel(dd.max.day), pct: dd.max.pct }, averagePct: dd.averagePct, dailyStopPct: dd.dailyStopPct };
+    if (dd.max && dd.averagePct !== null) dailyDrawdown = { days: dd.days.length, worst: { label: dayLabel(dd.max.day), pct: dd.max.pct }, averagePct: dd.averagePct, dailyStopPct: dd.dailyStopPct, list: dd.days.map((x) => ({ label: dayLabel(x.day), pct: x.pct })) };
   }
 
   const series = { day: seriesOf(trades, "day", breakevenR), week: seriesOf(trades, "week", breakevenR), month: seriesOf(trades, "month", breakevenR) };

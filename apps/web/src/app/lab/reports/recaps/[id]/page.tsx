@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { ReportsPage } from "@/lab/reports-page";
-import { recapById, recaps } from "@/lab/reports-data";
+import { LAB_RECAPS, labRecap } from "@/lab/reports-5d";
 
 export function generateStaticParams() {
-  return recaps().map((r) => ({ id: r.id }));
+  return LAB_RECAPS.map((r) => ({ id: r.id }));
 }
 
 export default async function LabReportsRecapPage({ params }: PageProps<"/lab/reports/recaps/[id]">) {
   const { id } = await params;
-  if (!recapById(id)) notFound();
+  if (!labRecap(id)) notFound();
   return <ReportsPage tab="recaps" recapId={id} />;
 }

@@ -23,7 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /** The panel's categories from the spec: groups keyed by id (never by your labels), options by label. */
-const panelCategories = (spec: readonly SpecCategory[]): FilterCategory[] =>
+export const panelCategories = (spec: readonly SpecCategory[]): FilterCategory[] =>
   spec.map((c) => ({
     id: c.id,
     label: c.label,
@@ -54,7 +54,7 @@ function useNavigate() {
 }
 
 /** A draft selection the panel edits until Apply (a range typed digit by digit never reloads the page). */
-function useDraft(initial: readonly string[]): FilterSelection & { reset: (keys: readonly string[]) => void } {
+export function useDraft(initial: readonly string[]): FilterSelection & { reset: (keys: readonly string[]) => void } {
   const [selected, setSelected] = useState<readonly string[]>(initial);
   return {
     selected,

@@ -8,8 +8,14 @@ const ROUTES = [
   "/lab/reports/compare/empty",
   "/lab/reports/calendar",
   "/lab/reports/recaps",
-  "/lab/reports/recaps/week-2026-11-02",
-  "/lab/reports/recaps/month-2026-11",
+  "/lab/reports/recaps/weekly-2026-11-02",
+  "/lab/reports/recaps/monthly-2026-11-01",
+  "/lab/reports/day-time",
+  "/lab/reports/symbols",
+  "/lab/reports/risk",
+  "/lab/reports/wins-losses",
+  "/lab/reports/psychology",
+  "/lab/reports/psychology/sample",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
@@ -34,12 +40,26 @@ for (const theme of THEMES) {
 
 test("Compare: EUR/USD (8 trades) against USD/CAD (4 trades); Reset shows the empty state", async ({ page }) => {
   await open(page, "/lab/reports/compare");
-  const table = page.locator("section[aria-labelledby=compare-table]");
+  // Visible copies only: a streamed page swaps in behind a hidden copy (5A note).
+  const table = page.locator("section[aria-labelledby=compare-table]:visible");
   await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*8\s*4\s*4/);
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.getByText("Pick two groups and generate the report")).toBeVisible();
-  await page.getByRole("button", { name: "Generate report" }).click();
-  await expect(table).toBeVisible();
+  // Two empty groups are the same set: Generate waits until they differ.
+  await expect(page.getByRole("button", { name: "Generate report" })).toBeDisabled();
+  await expect(page.getByText("The two groups are the same").filter({ visible: true })).toBeVisible();
+});
+
+test("Compare: a group's filters and date range live in the URL", async ({ page }) => {
+  await open(page, "/lab/reports/compare?a.side=short&b.side=long&b.range=custom&b.from=2026-11-10&b.to=2026-11-19");
+  const table = page.locator("section[aria-labelledby=compare-table]:visible");
+  await expect(page.locator("section[aria-labelledby=compare-net]:visible")).toContainText("Short");
+  await expect(table.getByRole("columnheader", { name: /Group #2 · Long/ })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Group #2 date range" })).toHaveText(/Custom/);
+  await expect(page.getByLabel("Group #2 start date")).toHaveValue("2026-11-10");
+  // A chip can be removed from its group (a draft until Generate report).
+  await page.getByRole("button", { name: "Remove Side: Short from Group #1" }).click();
+  await expect(page.getByText("The groups have changed")).toBeVisible();
 });
 
 test("Calendar: the year marks November's 12 trading days; the month shows the net", async ({ page }) => {
@@ -58,20 +78,20 @@ test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix t
   await page.getByRole("radio", { name: "Weekly Recap" }).click();
   await expect(rows).toHaveCount(2);
   await rows.last().getByRole("link").click();
-  await expect(page).toHaveURL(/recaps\/week-2026-11-02$/);
+  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
   await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("market chased");
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("Computed from your trades");
 });
 
 test("Recap privacy: R shows, money does not", async ({ page }) => {
-  await open(page, "/lab/reports/recaps/month-2026-11");
+  await open(page, "/lab/reports/recaps/monthly-2026-11-01");
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText(/\$\d/);
 });
 
 test("Recap: Fix this first is greyed with its sample sizes; rule breaks give their reason", async ({ page }) => {
-  await open(page, "/lab/reports/recaps/month-2026-11");
+  await open(page, "/lab/reports/recaps/monthly-2026-11-01");
   const fix = page.locator("section[aria-labelledby=fix-first]");
   await expect(fix).toContainText("Low sample");
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
@@ -85,4 +105,65 @@ test("Compare: no losses reads as such, not as 0.00R", async ({ page }) => {
   const row = page.locator("section[aria-labelledby=compare-table]").getByRole("row", { name: /^Average loss/ });
   await expect(row).toContainText("— no losses");
   await expect(row).not.toContainText("0.00R");
+});
+
+test("Day & time: Monday to Friday always; the time card switches bucket size", async ({ page }) => {
+  await open(page, "/lab/reports/day-time");
+  const weekday = page.locator("section[aria-labelledby=weekday-title]");
+  for (const d of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await expect(weekday.locator("tbody").getByText(d, { exact: true })).toBeVisible();
+  const time = page.locator("section[aria-labelledby=time-title]");
+  await time.getByRole("radio", { name: "15 minutes" }).click();
+  await expect(time.getByRole("radio", { name: "15 minutes" })).toHaveAttribute("aria-checked", "true");
+  // Every bucket is under 10 trades on the fixture month, so each is marked low sample.
+  await expect(weekday.getByText("Low sample").first()).toBeVisible();
+});
+
+test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => {
+  await open(page, "/lab/reports/symbols");
+  const rows = page.locator("section[aria-labelledby=symbol-title] tbody tr");
+  await expect(rows.nth(0)).toContainText(/EUR\/USD(Low sample)?8/);
+  await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample)?4/);
+});
+
+test("Risk: no trade above the cap and no day past the −2% stop on the fixture month", async ({ page }) => {
+  await open(page, "/lab/reports/risk");
+  const rules = page.locator("section[aria-labelledby=risk-rules]");
+  await expect(rules).toContainText("Trades above your risk cap0of 11 checked");
+  await expect(rules).toContainText("of 12 days · stop −2%");
+});
+
+test("Risk: every R band is shown, traded or not; lots bands are masked in privacy", async ({ page }) => {
+  await open(page, "/lab/reports/risk");
+  const r = page.locator("section[aria-labelledby=r-title] tbody");
+  for (const band of ["−2R or worse", "−2R to −1R", "−1R to breakeven", "Breakeven", "Breakeven to 1R", "1R to 2R", "2R to 3R", "3R or better"]) await expect(r.getByText(band, { exact: true })).toBeVisible();
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  const lots = page.locator("section[aria-labelledby=lots-title]");
+  await expect(lots).toContainText("Size band 1");
+  await expect(lots).not.toContainText(/\d\.\d\d lots/);
+});
+
+test("Wins vs losses: 5 winners, 3 breakevens, 4 losers; privacy keeps R and hides money", async ({ page }) => {
+  await open(page, "/lab/reports/wins-losses");
+  const table = page.locator("section[aria-labelledby=wins-losses]");
+  await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*5\s*3\s*4/);
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await expect(page.getByRole("main")).not.toContainText(/\$\d/);
+});
+
+test("Mood & psychology: the empty state, with no invented values, and one action", async ({ page }) => {
+  await open(page, "/lab/reports/psychology");
+  await expect(page.getByText("No mood recorded yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Close today" })).toBeVisible();
+});
+
+test("Mood & psychology sample: labelled as sample values", async ({ page }) => {
+  await open(page, "/lab/reports/psychology/sample");
+  await expect(page.getByText("Sample values, not from a journal")).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=mood-title]")).toBeVisible();
+});
+
+test("the Reports menu lists the five bucket reports", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  await page.getByRole("navigation", { name: "Reports" }).getByRole("button", { name: /^Reports/ }).click();
+  for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
 });

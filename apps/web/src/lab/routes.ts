@@ -235,6 +235,36 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Each model's figures over its rule-following trades, and each rule's follow rate, figures when kept and cost, from the stored grades (5C).",
   },
   {
+    path: "/lab/reports/day-time" as Route,
+    title: "Reports: Day & time",
+    description: "Weekday (close day), time of day by open time with hour / 30 / 15 / 5-minute buckets, hold time, week and month; each bucket greyed under 10 trades (5D).",
+  },
+  {
+    path: "/lab/reports/symbols" as Route,
+    title: "Reports: Symbols",
+    description: "One bucket per instrument, most traded first (5D).",
+  },
+  {
+    path: "/lab/reports/risk" as Route,
+    title: "Reports: Risk",
+    description: "Your risk rules (above the cap, days past the daily stop), R-multiple bands and quartile bands of size and risk % (5D).",
+  },
+  {
+    path: "/lab/reports/wins-losses" as Route,
+    title: "Reports: Wins vs losses",
+    description: "Winners, breakevens and losers side by side: averages, hold, size, planned R, session, window, model, weekday, mistakes (5D, proposed).",
+  },
+  {
+    path: "/lab/reports/psychology" as Route,
+    title: "Reports: Mood & psychology",
+    description: "The empty state: the fixtures hold no mood, sleep, confidence or emotion (5D).",
+  },
+  {
+    path: "/lab/reports/psychology/sample" as Route,
+    title: "Reports: Mood & psychology, sample",
+    description: "The populated report on sample scores and emotions, labelled as such (5D).",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",
@@ -255,12 +285,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The recap list: two weekly recaps due and the sample monthly recap.",
   },
   {
-    path: "/lab/reports/recaps/week-2026-11-02" as Route,
+    path: "/lab/reports/recaps/weekly-2026-11-02" as Route,
     title: "Reports, a weekly recap",
     description: "Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first.",
   },
   {
-    path: "/lab/reports/recaps/month-2026-11" as Route,
+    path: "/lab/reports/recaps/monthly-2026-11-01" as Route,
     title: "Reports, the sample monthly recap",
     description: "November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first.",
   },

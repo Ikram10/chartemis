@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { shownSign } from "@/lib/format";
 import { unitFor, type Unit } from "@/lib/view-mode";
 
 export interface CalendarDay {
@@ -14,6 +15,8 @@ export interface CalendarDay {
   readonly trades?: number;
   /** A journal entry exists for the day (no-trade days can be journaled too). */
   readonly journaled?: boolean;
+  /** The day's result as the caller decided it (its accounts' breakeven band, Q46); by default from `r` at ±0.1R. */
+  readonly result?: "win" | "loss" | "breakeven" | null;
 }
 
 export interface MonthCalendarProps {
@@ -120,7 +123,6 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           {weeks.map((week, index) => {
             // A traded day counts in the week whether or not it has an R (a no-R day still has money).
             const traded = week.filter((d): d is number => d !== null && (days[d]?.r !== undefined || days[d]?.value !== undefined));
-            const total = traded.reduce((sum, d) => sum + (days[d]!.r ?? 0), 0);
             const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
             return (
@@ -129,7 +131,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                   if (day === null) return <td key={`blank-${column}`} aria-hidden />;
                   const data = days[day];
                   const r = data?.r;
-                  const result = r === undefined ? null : resultOf(r);
+                  const result = r === undefined ? null : data?.result !== undefined ? data.result : resultOf(r);
                   const isToday = day === today;
                   return (
                     <td
@@ -173,7 +175,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                   {today !== undefined && week.every((d) => d === null || d > today) ? (
                     <p className="type-label mt-1 text-muted-foreground">—</p>
                   ) : count > 0 ? (
-                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[resultOf(total)])}>{unit.full(totalShown)}</p>
+                    // A week's total is coloured by its sign as shown (Q76), never by the ±0.1R band.
+                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
                   ) : null}
                   {today !== undefined && week.every((d) => d === null || d > today) ? null : (
                     <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>

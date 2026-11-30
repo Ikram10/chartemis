@@ -1,5 +1,6 @@
 import { ReportsPage } from "@/lab/reports-page";
 
-export default function LabReportsComparePage() {
-  return <ReportsPage tab="compare" />;
+/** Compare on the fixture month: the sample (EUR/USD against USD/CAD), or the groups in the URL. */
+export default function LabReportsComparePage({ searchParams }: PageProps<"/lab/reports/compare">) {
+  return <ReportsPage tab="compare" params={searchParams} />;
 }

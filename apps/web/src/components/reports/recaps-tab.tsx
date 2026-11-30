@@ -1,12 +1,13 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { recaps } from "@/lab/reports-data";
+import type { RepRecapSummary } from "@/lib/reports/recaps";
 
 type Pill = "all" | "weekly" | "monthly";
 
@@ -15,9 +16,9 @@ type Pill = "all" | "weekly" | "monthly";
  * computes Weekly and Monthly Recaps from the trades (no AI); no First Import Analysis in V1
  * (Ikram, 19 Nov 2026).
  */
-export function RecapsTab() {
+export function RecapsTab({ recaps }: { recaps: readonly RepRecapSummary[] }) {
   const [pill, setPill] = useState<Pill>("all");
-  const list = recaps().filter((r) => pill === "all" || r.kind === pill);
+  const list = recaps.filter((r) => pill === "all" || r.kind === pill);
   return (
     <div className="flex flex-col gap-4">
       <SegmentedControl<Pill>
@@ -48,11 +49,18 @@ export function RecapsTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {list.length ? null : (
+              <TableRow>
+                <TableCell colSpan={7} className="type-label py-6 text-muted-foreground">
+                  No recaps yet. A weekly recap arrives on the Monday after a Monday–Friday week with 4 or more trades; a monthly recap once the month has ended.
+                </TableCell>
+              </TableRow>
+            )}
             {list.map((r) => (
               <TableRow key={r.id} className="h-11">
                 <TableCell>
                   <Link
-                    href={`/lab/reports/recaps/${r.id}`}
+                    href={r.href as Route}
                     className={cn(
                       "inline-flex items-center gap-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
                       r.viewed ? "font-medium" : "font-semibold",
@@ -64,11 +72,9 @@ export function RecapsTab() {
                   {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 text-muted-foreground">Sample</span> : null}
                 </TableCell>
                 <TableCell className="tabular-nums">{r.created}</TableCell>
-                <TableCell>FTMO 100k · Challenge</TableCell>
-                <TableCell className="tabular-nums">
-                  {r.from}–{r.to} Nov 2026
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{r.stats.trades}</TableCell>
+                <TableCell>{r.accountLabel}</TableCell>
+                <TableCell className="tabular-nums">{r.rangeLabel}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.trades}</TableCell>
                 <TableCell>{r.sample ? "Month not finished" : "Complete"}</TableCell>
                 <TableCell>
                   {r.viewed ? (
