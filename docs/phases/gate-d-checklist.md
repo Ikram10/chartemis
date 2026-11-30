@@ -4,7 +4,7 @@
 
 **Preview:** [PR #15](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab), the latest commit on `phase-1c-xii-empty-sign-in`. It needs a Vercel login (Deployment Protection).
 **Exit (phase-1.md):** Ikram approves every lab screen in both themes. Fixture numbers match `fixtures.md`. No blank R without a visible reason.
-**Size:** 144 URLs: 81 in `routes.ts` (Part 1) and 63 built pages that are not (Part 2).
+**Size (as of 23 Nov 2026):** 144 URLs: 81 in `routes.ts` (Part 1) and 63 built pages that are not (Part 2). `routes.ts` has grown since; this list is the Gate D record.
 
 ## How to review
 
@@ -71,8 +71,8 @@ Sign-in stays on the dark night sky in both themes by design, so check its contr
 | A25 | [ ] | [ ] | [Reports, Compare before generating](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/compare/empty) | The two filter groups and the empty state before Generate report. |
 | A26 | [ ] | [ ] | [Reports, Calendar](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/calendar) | Year view with traded days, the November month with weekly results, cumulative chart, overall evaluation, statistics. |
 | A27 | [ ] | [ ] | [Reports, Recaps & Insights](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps) | The recap list: two weekly recaps due and the sample monthly recap. |
-| A28 | [ ] | [ ] | [Reports, a weekly recap](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/week-2026-11-02) | Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first. |
-| A29 | [ ] | [ ] | [Reports, the sample monthly recap](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/month-2026-11) | November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first. |
+| A28 | [ ] | [ ] | [Reports, a weekly recap](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/weekly-2026-11-02) | Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first. |
+| A29 | [ ] | [ ] | [Reports, the sample monthly recap](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/monthly-2026-11-01) | November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first. |
 
 ### Add trade and Import (9)
 
@@ -188,7 +188,7 @@ Sign-in stays on the dark night sky in both themes by design, so check its contr
 
 | ID | Midnight | Marble | Page |
 |---|---|---|---|
-| B12 | [ ] | [ ] | [/reports/recaps/week-2026-11-09](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/week-2026-11-09) |
+| B12 | [ ] | [ ] | [/reports/recaps/week-2026-11-09](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/recaps/weekly-2026-11-09) |
 | B13 | [ ] | [ ] | [/reports/tags/executionWindow](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/tags/executionWindow) |
 | B14 | [ ] | [ ] | [/reports/tags/model](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/tags/model) |
 | B15 | [ ] | [ ] | [/reports/tags/news](https://chartemis-git-phase-1c-xii-empty-sign-in-ikramrashid1-8539.vercel.app/lab/reports/tags/news) |

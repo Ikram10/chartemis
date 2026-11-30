@@ -211,10 +211,10 @@ Open / Closed is not a filter, because stats use closed trades only.
 **Plan approved by Ikram (30 Nov 2026):** two stacked PRs, 5D-i (lab, Checkpoint A, no migration), then 5D-ii (live, 0026).
 
 **Done in 5D-i (30 Nov 2026, branch `phase-5d-reports-2`, lab):**
-- **Core `analytics/buckets.ts`:** `bucketBy`, `dayTimeBuckets`, `symbolBuckets`, `rBandOf`, `quartileBuckets`, `riskAdherence`, `daysPastStop`, `winsVsLosses`, `psychologyBuckets`; each bucket's figures come from `reportStats`, with nullable R.
+- **Core `analytics/buckets.ts`:** `bucketBy`, `dayTimeBuckets`, `symbolBuckets`, `rBandOf`, `capBandOf`, `quartileBuckets`, `riskAdherence`, `daysPastStop`, `winsVsLosses`, `psychologyBuckets`; each bucket's figures come from `reportStats`, with nullable R.
 - **Web builders** (pure, shared by the lab and 5D-ii): `lib/reports/buckets.ts`, `calendar.ts` (any year and month, net and gross per day, journal marks, links), `compare.ts` (each group's filters and date range in the URL as `a.*` / `b.*`; a group's name from its picks), `recaps.ts` (the list and recap shapes, ids `weekly-YYYY-MM-DD` / `monthly-YYYY-MM-01`). `reportsFigures` gains each day's dip (`dailyDrawdown.list`).
 - **Components take data:** `CompareTab` (two group cards, each with the Filters panel and its own date range, Generate report, Reset), `CalendarTab` (year and month from a view; chart, win rate and statistics from the provider), `RecapsTab` and `RecapView`, and the new `BucketReport`, `RiskReport`, `WinsLossesReport`, `PsychologyReport`.
-- **Lab routes:** `/lab/reports/day-time`, `/symbols`, `/risk`, `/wins-losses`, `/psychology` under Reports ▾; the recap routes are now `/lab/reports/recaps/weekly-2026-11-02` and `/monthly-2026-11-01`. Compare reads `a.*` / `b.*` from the URL; with none it shows the sample.
+- **Lab routes:** `/lab/reports/day-time`, `/symbols`, `/risk`, `/wins-losses`, `/psychology` and `/psychology/sample` under Reports ▾; the recap routes are now `/lab/reports/recaps/weekly-2026-11-02` and `/monthly-2026-11-01`. Compare reads `a.*` / `b.*` from the URL; with none it shows the sample.
 - **The approved Compare, Calendar and Recap figures are unchanged** (`lab/reports-5d.test.ts` checks them cell by cell against the old lab path, and every bucket section against the Derived line).
 - **Reviews:** rules-auditor (maths and the fixture oracle confirmed; fixed: lots bands and day dips masked in privacy, bars and week totals coloured by the sign shown (Q76), the month grid takes each day's result on the selection's band, builder tests) and ui-reviewer (no blocker; fixed: a headline row with one hero, the metric picker in the card header, plain column names, empty R bands and time slots kept, risk bands against the cap, a greyed loss keeps an outline, Wins vs losses cards, units, quiet chips on small sides, Compare's shared Select, removable chips, the header-filters note and the same-groups check, the psychology sample and its action). The ux-reviewer subagent isn't available on this machine. Noted for 5D-ii: read each grade's `riskCapPct` / `riskPct` from its snapshot, and use the pooled Discipline builder in recaps.
 
@@ -321,7 +321,7 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 |---|---|
 | 5B | *(Q30 closed 29 Nov)* |
 | 5C | Q7, Q43, Q45, Q77 |
-| 5D | Q126; the Wins vs Losses definition (Checkpoint A) |
+| 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
 | 5E | Insight thresholds (Checkpoint A) |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

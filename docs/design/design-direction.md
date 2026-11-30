@@ -104,7 +104,7 @@ Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps 
 - **Performance:** two charts with a metric picker, "+ Add metric" and a grouping control (Day), then Summary / Days / Trades tabs of KPIs.
 - **Overview:** long two-column stats table with a gross/net switch.
 - **Reports ▾ → Tags:** one tab per tag category (Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes). Each tab: four headline cards (best performing, least performing, most active, best win rate), two charts with metric pickers, a Summary table (Win %, Net P&L, Trade count, Avg daily volume, Avg win, Avg loss) and a **Cross analysis** grid of tag against symbol with Win rate / P&L / Trades toggles.
-- **Compare:** two filter groups (Symbol, Tags, Side, Trade P&L, start/end date) and **Generate report**.
+- **Compare:** two filter groups (Symbol, Tags, Side, Trade P&L, start/end date) and **Generate report**. *Chartemis (5D, 30 Nov 2026):* each group takes the whole Filters panel and its own date range, kept in the URL; the header's filters don't apply there.
 - **Calendar:** year view, month view with a P&L per week, an overall win-rate card and a statistics table.
 - **Recaps & Insights:** pills All / First Import Analysis / Monthly Recap / Weekly Recap; a table of Type, Created, Account, Date range, Trades, Status, Viewed ✓. Chartemis generates Weekly and Monthly Recaps **deterministically** (win rate and average R by model and setup, rule breaks, recurring mistake tags, the one change with the biggest impact), no AI.
 - *Not yet seen:* the Reports ▾ dropdown list and the News, Premium/Discount and Session tabs. Same layout as the other tag tabs.
