@@ -10,9 +10,24 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { roundTo } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { unitFor, useViewMode, type Unit } from "@/lib/view-mode";
-import { inMode } from "@/lab/trades-data";
-import { PERFORMANCE_METRICS, performanceSeries, type Grouping, type PerformanceMetric, type PerformancePoint } from "@/lab/reports-data";
+import { unitFor, type Unit, type ViewMode } from "@/lib/view-mode";
+import type { RepPoint } from "@/lib/reports/figures";
+import { useReports } from "./reports-context";
+import { shownValue, useShownAmountMode } from "./stat-parts";
+
+type Grouping = "day" | "week" | "month";
+export type PerformanceMetric = "cumulative" | "net" | "winRate" | "trades" | "profitFactor" | "expectancy" | "avgWinLoss";
+
+/** Metrics offered in the pickers. Amounts follow the view mode; the rest are % , counts or R ratios. */
+const PERFORMANCE_METRICS: readonly { id: PerformanceMetric; label: string; kind: "amount" | "percent" | "count" | "ratio" }[] = [
+  { id: "cumulative", label: "Net result, cumulative", kind: "amount" },
+  { id: "net", label: "Net result", kind: "amount" },
+  { id: "winRate", label: "Win %", kind: "percent" },
+  { id: "trades", label: "Trade count", kind: "count" },
+  { id: "profitFactor", label: "Profit factor", kind: "ratio" },
+  { id: "expectancy", label: "Expectancy (R)", kind: "ratio" },
+  { id: "avgWinLoss", label: "Avg win / avg loss", kind: "ratio" },
+];
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
@@ -28,12 +43,12 @@ const metricsIn = (pips: boolean) => PERFORMANCE_METRICS.map((m) => ({ ...m, lab
 const metricOf = (id: PerformanceMetric, pips = false) => metricsIn(pips).find((m) => m.id === id)!;
 
 /** The metric's value for one period, in the view mode for amounts; % , counts and R ratios otherwise. */
-function valueOf(p: PerformancePoint, id: PerformanceMetric, mode: ReturnType<typeof useViewMode.getState>["mode"]): number | null {
+function valueOf(p: RepPoint, id: PerformanceMetric, mode: ViewMode, base: number | null): number | null {
   switch (id) {
     case "cumulative":
-      return inMode(p.cumulative, mode);
+      return shownValue(p.cumulative, mode, base);
     case "net":
-      return inMode(p.net, mode);
+      return shownValue(p.net, mode, base);
     case "winRate":
       return p.winRate;
     case "trades":
@@ -80,15 +95,16 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
  * the cumulative result is the gold area of §5.4, period results are win/loss bars.
  */
 export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
-  const mode = useViewMode((s) => s.mode);
+  const { mode, base } = useShownAmountMode();
+  const { figures } = useReports();
   const pips = mode === "pips";
   const unit = unitFor(mode);
   const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");
-  const series = performanceSeries(grouping);
-  const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, expectancyTrades: p.expectancyTrades, a: valueOf(p, metric, mode), b: second ? valueOf(p, second, mode) : null }));
+  const series = figures.series[grouping];
+  const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, expectancyTrades: p.expectancyTrades, a: valueOf(p, metric, mode, base), b: second ? valueOf(p, second, mode, base) : null }));
   const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
@@ -213,7 +229,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
             {asBars ? (
               <Bar yAxisId="a" dataKey="a" radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]} maxBarSize={40} minPointSize={2} isAnimationActive={!reducedMotion}>
                 {data.map((d) => (
-                  <Cell key={d.label} fill={kind === "amount" ? TONE[resultOf(d.r)] : colors.info} />
+                  <Cell key={d.label} fill={kind === "amount" && d.r !== null ? TONE[resultOf(d.r)] : kind === "amount" ? colors.axis : colors.info} />
                 ))}
               </Bar>
             ) : null}

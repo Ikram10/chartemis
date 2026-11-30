@@ -6,16 +6,14 @@ import { Button } from "@/components/ui/button";
 import { useLots, useViewMode } from "@/lib/view-mode";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { dayStats, maxDrawdown, reportStats } from "@/lab/reports-data";
-import { slugOf } from "@/lab/trade-page-data";
 import { MetricChart } from "./metric-chart";
+import { dayHref, useReports } from "./reports-context";
 import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
 
 /** Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades. */
 export function PerformanceTab() {
-  const s = reportStats();
-  const d = dayStats();
-  const dd = maxDrawdown();
+  const reports = useReports();
+  const { stats: s, days: d, drawdown: dd } = reports.figures;
   const netLabel = useNetLabel();
   const lots = useLots();
   const mode = useViewMode((s) => s.mode);
@@ -24,7 +22,7 @@ export function PerformanceTab() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <section aria-labelledby="perf-net" className="flex flex-col gap-1">
           <h2 id="perf-net" className="type-label text-muted-foreground">
-            {netLabel("Net result")} · Nov 2026
+            {netLabel("Net result")} · {reports.periodLabel}
           </h2>
           <AmountText amount={s.net} className="type-kpi-hero" />
         </section>
@@ -61,10 +59,10 @@ export function PerformanceTab() {
                 <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
                 <span className="type-label ml-1 font-normal text-muted-foreground">of {s.expectancyTrades}</span>
               </Figure>
-              <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak: (peak − current) ÷ peak, after costs.">
-                {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
+              <Figure label="Max drawdown, realised" definition="Deepest fall of the realised balance from a peak, fill by fill: (peak − current) ÷ peak, after costs.">
+                {!dd ? "—" : mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
               </Figure>
-              <Figure label="Win %" definition="Wins ÷ all trades. Breakevens (±0.1R) count in the total.">
+              <Figure label="Win %" definition="Wins ÷ trades with an R. Breakevens (±0.1R) count in the total.">
                 <PlainText>{pct(s.winRatePct)}</PlainText>
               </Figure>
               <Figure label="Avg win / avg loss" definition="Average winning trade ÷ average losing trade, in R.">
@@ -88,18 +86,22 @@ export function PerformanceTab() {
                   {d.winningDays} / {d.losingDays} / {d.breakevenDays}
                 </span>
               </Figure>
-              <Figure label="Average day">
-                <AmountText amount={d.avgDay} />
-              </Figure>
+              <Figure label="Average day">{d.avgDay ? <AmountText amount={d.avgDay} /> : "—"}</Figure>
               <Figure label="Average daily volume">
-                <span className="font-mono text-[15px] tabular-nums">{lots(d.avgDailyVolume)}</span>
-                <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
+                {d.avgDailyVolume === null ? (
+                  "—"
+                ) : (
+                  <>
+                    <span className="font-mono text-[15px] tabular-nums">{lots(d.avgDailyVolume)}</span>
+                    <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
+                  </>
+                )}
               </Figure>
-              <Figure label="Best day" href={`/lab/trades/day#day-${d.bestDay.day.split(" ")[0]}`}>
-                <AmountText amount={d.bestDay.net} />
+              <Figure label="Best day" href={d.bestDay ? dayHref(reports, d.bestDay.key) : undefined}>
+                {d.bestDay ? <AmountText amount={d.bestDay.net} /> : "—"}
               </Figure>
-              <Figure label="Worst day" href={`/lab/trades/day#day-${d.worstDay.day.split(" ")[0]}`}>
-                <AmountText amount={d.worstDay.net} />
+              <Figure label="Worst day" href={d.worstDay ? dayHref(reports, d.worstDay.key) : undefined}>
+                {d.worstDay ? <AmountText amount={d.worstDay.net} /> : "—"}
               </Figure>
               <Figure label="Average winning day">{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Figure>
               <Figure label="Average losing day">{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Figure>
@@ -110,11 +112,11 @@ export function PerformanceTab() {
               <Figure label="Trades">
                 <span className="tabular-nums">{s.trades}</span>
               </Figure>
-              <Figure label="Largest win" href={s.largestWin ? `/lab/trade/${slugOf(s.largestWin.day)}` : undefined}>
-                {s.largestWin ? <AmountText amount={{ r: s.largestWin.r, usd: s.largestWin.net, pips: s.largestWin.pips }} /> : "—"}
+              <Figure label="Largest win" href={s.largestWin ? `${reports.tradeHrefBase}${s.largestWin.id}` : undefined}>
+                {s.largestWin ? <AmountText amount={s.largestWin.amount} /> : "—"}
               </Figure>
-              <Figure label="Largest loss" href={s.largestLoss ? `/lab/trade/${slugOf(s.largestLoss.day)}` : undefined}>
-                {s.largestLoss ? <AmountText amount={{ r: s.largestLoss.r, usd: s.largestLoss.net, pips: s.largestLoss.pips }} /> : "—"}
+              <Figure label="Largest loss" href={s.largestLoss ? `${reports.tradeHrefBase}${s.largestLoss.id}` : undefined}>
+                {s.largestLoss ? <AmountText amount={s.largestLoss.amount} /> : "—"}
               </Figure>
               <Figure label="Longest trade">
                 <span className="tabular-nums">{duration(s.longestHoldMin)}</span>

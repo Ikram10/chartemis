@@ -191,6 +191,8 @@ Open / Closed is not a filter, because stats use closed trades only.
   - Q45 (scratch = breakeven; applied);
   - Q77 (the wording for an exact tie).
 
+**Done in 5C-i (30 Nov 2026, branch `phase-5c-reports`, lab):** see the handoff "Done on 30 Nov (5C-i so far)". Decided: Q7, Q43, Q45, Q77 (handoff "Decided on 30 Nov"). The Reports drawdown is fill by fill, with the before / after table for Checkpoint A. 5C-ii: live `/reports` (Performance, Overview, Tags, Models and rules) on the URL's filters and date range; the balance helper split out of `liveDashboardFigures`; the dataset's grade read gains `r` and `gradedAt` for rule cost.
+
 ### 5D — Reports, part two (`phase-5d-reports-2`; migration 0026)
 - **Live:**
   - Compare (two filter groups built from the filter categories, Generate report);

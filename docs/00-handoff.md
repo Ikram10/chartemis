@@ -1400,12 +1400,41 @@
 - **To confirm (Ikram):** with a filter other than dates, the balance line is hidden and drawdown % / Health read on the filtered trades from the account's opening balance (feature-parity "On the live Dashboard").
 - **Not checked:** the real page with data (staging): the lab twin and the tests stand in until the PR preview.
 
+## Decided on 30 Nov (5C plan; Ikram)
+- **Q7:** breakeven trades stay out of profit factor (3.54).
+- **Q45:** scratch = breakeven (±0.1R); the Overview row reads "Average hold, breakeven (±0.1R)".
+- **Q77:** a mistake exactly level with the clean average reads "Same as clean trades (n = X). Execution is graded separately from outcome.", neutral, greyed under 10 trades. A rule exactly level reads "Same as when kept (n = X)".
+- **Q43 closed:** Mistakes tags are only saved by grading (`trade_tags` is written by `save_review` alone, 0021), so mistake rows are graded trades by construction.
+- **5C is two stacked PRs:** 5C-i (lab, Checkpoint A), then 5C-ii (live `/reports`).
+- **Questions for Ikram:** Q155, Q156 (at Checkpoint A), Q157.
+
+## Done on 30 Nov (5C-i so far, branch `phase-5c-reports`, stacked on #64; lab only, no migration)
+- **`lib/reports/figures.ts`** (`reportsFigures`, `tagReportFigures`): Performance, Overview and the tag reports from any set of trades, nullable R throughout; the realised drawdown **fill by fill** (`realisedPoints`), as the Dashboard and Health read it.
+- **`lib/reports/models.ts`** (`modelsReport`): per model (rule-following trades only, Q140; pooled Discipline, Q139) and per rule (follow rate, net / win rate / PF when kept, Q56; rule cost; retired rules, Q-D).
+- **Components take data:** a `ReportsProvider` hands the figures, the base for % (null with mixed currencies: money and % read in R) and links to Performance, Overview, the metric chart and the tag report; `TagReport` and `ReportsNav` take their categories and paths; the lab page moved to `lab/reports-page.tsx`. `Table` takes an optional `scrollLabel` (a keyboard-reachable scroll region).
+- **New lab route** `/lab/reports/models` (Reports ▾ → Models and rules).
+- **Checkpoint A (for Ikram): the Reports drawdown, close-only → fill by fill:**
+
+| | Before | After |
+|---|---|---|
+| Max drawdown | −1.11% ($1,147.90) | −1.14% ($1,182.73) |
+| R depth | −1.15R | −1.18R |
+| Peak → trough | 5 → 11 Nov | 5 → 12 Nov |
+| Episodes | 4 | 5 |
+| Average drawdown | −1.04% | −0.86% |
+| Recovery factor | 9.19 | 8.92 |
+
+  The entry half-commissions open small dips, so the trough moves to 12 Nov (its entry, before it won) and a fifth episode appears (Start → 2 Nov, −0.035%: only 2 Nov's entry commission). The R depth is now booked fill by fill too, each fill its share of the trade's R (money ÷ risk), so it agrees with the money fall: −1.18R. Before, each trade's whole R sat on its last fill, so a partial exit at a new peak followed by a loss could show a positive R "drawdown" (rules-auditor, 30 Nov). **This also changes the Dashboard and Health (5B): drawdown −1.15R → −1.18R on the fixture month.** `fixtures.md` keeps the earlier figures until you approve.
+- **Reviews:** rules-auditor (recomputed every drawdown figure to the cent; fixed: R depth fill by fill, cost wording on the value as shown, commission and swap "—" with mixed currencies, the recovery factor after a reset uses the net since it, on Reports and in Health, a consistent month order, % rows masked in privacy) and ui-reviewer (fixed: notes that didn't wrap in table cells, a hero row on Models and rules, rules kept every time folded away, rule cost next to Followed and sorted worst first, "— none kept", W/BE/L, "— no losses", the Sharpe and Sortino rows removed, shorter daily-drawdown rows, the baseline card's wording). Noted for later: the daily drawdown leaves out swap (core `realisedPath`); a rule's win % when kept uses one breakeven band; the Export PDF button stays lab-only until 5F.
+- **Tests:** the builder on the fixture month reproduces the Derived line and every approved Overview figure but the drawdown (`lab/reports-figures.test.ts`); boundary cases (`lib/reports/figures.test.ts`); e2e for the Models report, the drawdown and the Q45 label, axe in both themes.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Test 5B-ii on its PR preview against staging (the real Dashboard with your trades); then merge #63 and the 5B-ii PR, and start 5C.
+5. Test 5B-ii on its PR preview against staging (the real Dashboard with your trades); then merge #63 and #64.
+6. 5C-i Checkpoint A on its PR preview: the Reports pages, the Models report and the drawdown change above.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1413,7 +1442,7 @@
 |---|---|---|
 | 4 | *(closed 26 Nov: USD/CAD keeps 0.0001 in the London/NY FX template, Ikram)* Pip size 0.0001 for USD/CAD is market convention, not in the trading docs. Add a line to risk_management §1? | — |
 | 6 | *(closed 26 Nov: yes, widened, Ikram)* Excursion check: the doc rule passes a losing long whose MFE is below entry. Extend to "MFE ≥ max(entry, exit), MAE ≤ min(entry, exit)"? | Phase 4 |
-| 7 | Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
+| 7 | *(closed 30 Nov: breakevens left out of profit factor, 3.54, Ikram)* Profit factor in fixtures.md is 3.54 with the three breakeven trades left out; counting them in gross loss gives 3.41. Confirm BE trades are excluded from PF. | Phase 5 |
 | 9 | *(closed 29 Nov: the fixture month gets its Health values in 5B, on the decided formula, Ikram)* Fixtures lack Health score values (prices, costs, balance and exit times were added on 17 Nov). | Phase 5 |
 | 12 | *(closed 29 Nov: drawdown and consistency clamped to 0–100; PF and avg W/L linear from 0 at 1.0 to 50 at 1.8, Ikram)* Health score edge cases: PF bands jump from 50 to 20 below 1.8; recovery band jumps 69 → 70; drawdown % can exceed 100; consistency is unbounded. | Phase 5 spec |
 | 22 | TradeZella shows amounts in British Pound (a display-currency selector) while the FTMO account is USD. Three sentences in design-direction §2.11 and §3 that describe TradeZella's screens now say $; reword as "shown in £ by TradeZella"? | Any time |
@@ -1425,9 +1454,9 @@
 | 40 | *(closed 28 Nov: yes, audit_rubric v3.7 §3, Ikram)* Memo (audit_rubric §3): add a warnings slot to the News line, and change "no entries before X" to "no entries X–Y" to fit the ±15 min window? | Phase 4 |
 | 41 | *(template doc question since 25 Nov: the docs are template sources only)* risk_management §4 was rewritten from your answers (wording by Claude Code): approve the wording, and is it now v4.1 (with the Q3 wording in §3)? | Any time |
 | 42 | *(closed 28 Nov: confirmed, not CPI, Ikram)* The Cleveland Fed median CPI is treated as **not** CPI (it is its own release). Confirm. | Phase 4 |
-| 43 | Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
-| 45 | Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
-| 77 | A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
+| 43 | *(closed 30 Nov: Mistakes tags are only saved by grading, so mistake rows are graded trades by construction; clean = Q154)* Mistake cost baseline: trades with no mistake, **reviewed only** (applied; 19 Nov is unreviewed). Confirm, and should the mistake rows also be reviewed only? | Phase 5 |
+| 45 | *(closed 30 Nov: yes, scratch = breakeven, Ikram)* Is "scratch" (Overview average hold) the same as breakeven (±0.1R)? Applied as yes. | Phase 5 |
+| 77 | *(closed 30 Nov: "Same as clean trades (n = X). Execution is graded separately from outcome.", Ikram)* A mistake that exactly ties the clean average shows a neutral 0.00R with no note. What should it say? | Phase 5 |
 | 81 | *(closed 26 Nov: payouts lower the balance, a reset restarts it at initial, fees never change it, Ikram)* Fees, resets and payouts are recorded but don't change balances or limits yet. Does a payout or a reset change the balance that limits use? | Phase 4 |
 | 86 | *(closed 26 Nov: yes, a payout lowers the peak by the same amount, Ikram)* Do payouts and resets adjust the equity peak? A $6,000 payout on $108,000 would otherwise read as a −5.56% drawdown and cut risk. | Phase 4 |
 | 87 | *(closed 27 Nov: realised equity in Phase 4, no prices; revisit with price data, Ikram)* Is the −5% drawdown rule measured on realised equity or floating equity? The function accepts either; an open-trade dip could cut risk under one and not the other. | Phase 4 |
@@ -1469,6 +1498,9 @@
 | 152 | *(closed 28 Nov: the Today/Progress accounts, Ikram)* The Notebook's day strip follows the header's account selector, so a day shows different figures by selection and can include backtest accounts (Q145 leaves them out of Today and Progress). Use the Today/Progress set instead (active, not backtest, all accounts)? | 4E-i staging test |
 | 153 | *(closed 29 Nov: 0 when net ≤ 0, fewer than two profitable days, or best day ≥ net; profits in money, Ikram)* Consistency (Health score) is defined as "0 if the average profit is below 0, else σ ÷ total profit". Read literally, a losing period scores 100 on that axis. Keep it as written, or score the axis 0 when the average day is negative (rules-auditor recommends 0)? And should "profits" be each trading day's net money (applied; it can't add accounts in different currencies, Q93) or net R? | 5B |
 | 154 | *(closed 29 Nov: included, and clean also means no rule break; the Discretionary filter applies, Ikram)* Mistake cost's clean baseline is graded trades with no mistake. Should discretionary graded trades be left out of it, as they are from Discipline (Q140)? (Applied: included.) | 5C |
+| 155 | After a reset inside the period, the recovery factor now uses the net since the reset, to match its drawdown (applied on Reports and in Health). Keep that, or the period's whole net? | 5C-i Checkpoint A |
+| 156 | Fill by fill, a dip made only of an entry's commission counts as a drawdown episode (Start → 2 Nov, −0.035%), so the average drawdown reads −0.86% (close-only −1.04%). Keep every dip, or count an episode only once an exit has closed in it? | 5C-i Checkpoint A |
+| 157 | A rule's follow rate counts graded trades with an R only (as rule cost does). A graded trade can't lack R today, so it changes nothing yet. Count every graded trade for the follow rate? | Any time |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

@@ -213,8 +213,9 @@ export function disciplineView(graded: readonly DisciplineItem[]): DisciplineVie
 /**
  * The realised path as drawdown points, in time order across trades (rules-auditor, 29 Nov: fills of
  * overlapping trades interleave): one per fill when the trade's fills and their times are known, else
- * one at its close. Money moves fill by fill; R is booked whole at the trade's last fill (null for a
- * trade with no R), so a fall's R depth counts closed trades only.
+ * one at its close. Money moves fill by fill, and so does R: each fill's share is its money ÷ the
+ * trade's risk (the shares sum to the trade's net R), so a fall after a partial exit at a new peak has
+ * a negative R depth (rules-auditor, 30 Nov). A trade with no R adds null at every fill.
  */
 export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: DashboardInput["fills"]): DrawdownPoint[] {
   const events: { t: number; seq: number; point: DrawdownPoint }[] = [];
@@ -227,6 +228,7 @@ export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: Dashbo
     }
     const path = realisedPath([f]);
     let prev = 0;
+    let rSoFar = 0;
     path.forEach((cum, i) => {
       const last = i === path.length - 1;
       // The path ends at gross − commission; the stored net also takes swap, so the last fill closes the gap.
@@ -234,7 +236,11 @@ export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: Dashbo
       prev = last ? t.net : cum;
       // A fill with no time (the lab's fixtures) is placed at the trade's close, in trade order.
       const at = f.at?.[i] ? Date.parse(f.at[i]!) : Number.NaN;
-      events.push({ t: Number.isFinite(at) ? at : t.closedAt.getTime(), seq: seq++, point: { label: t.id, amount: { r: last ? t.r : null, money, pips: last ? t.pips : 0 } } });
+      // Net ÷ R is the trade's risk after costs, so each fill's R share is its money ÷ that; the shares sum to t.r.
+      const risk = t.r !== null && t.r !== 0 ? t.net / t.r : t.risk;
+      const r = t.r === null ? null : last ? t.r - rSoFar : risk ? money / risk : 0;
+      if (r !== null) rSoFar += r;
+      events.push({ t: Number.isFinite(at) ? at : t.closedAt.getTime(), seq: seq++, point: { label: t.id, amount: { r, money, pips: last ? t.pips : 0 } } });
     });
   }
   return events.sort((a, b) => a.t - b.t || a.seq - b.seq).map((e) => e.point);
@@ -262,6 +268,8 @@ export function healthView(
 ): HealthView {
   const stats = reportStats(trades, breakevenR);
   const dd = drawdownOf(trades, startBalance, fills, drawdownFrom);
+  // After a reset the fall is measured on the trades since it, so the recovery factor's net is too (Q81).
+  const netSince = (drawdownFrom ? trades.filter((t) => t.closedAt.getTime() >= drawdownFrom.at.getTime()) : trades).reduce((a, t) => a + t.net, 0);
   const days = tradeDays(trades, breakevenR);
   const h = healthScore({
     profitFactor: stats.profitFactor,
@@ -270,7 +278,7 @@ export function healthView(
     maxDrawdownPct: dd ? dd.maxPct : null,
     winRatePct: stats.winRatePct,
     // A profit with no fall at all is the best case and scores 100 (Ikram, 29 Nov 2026); a loss with no fall has no ratio.
-    recoveryFactor: dd ? (dd.max.money === 0 ? (stats.net.money > 0 ? Number.POSITIVE_INFINITY : null) : recoveryFactor(stats.net.money, dd)) : null,
+    recoveryFactor: dd ? (dd.max.money === 0 ? (stats.net.money > 0 ? Number.POSITIVE_INFINITY : null) : recoveryFactor(netSince, dd)) : null,
     consistencyPct: startBalance !== null ? consistencyPct(days.map((d) => d.net.money)) : null,
   });
   const byKey = new Map(h.axes.map((a) => [a.key, a]));

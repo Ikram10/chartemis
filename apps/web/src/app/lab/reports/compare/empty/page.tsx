@@ -1,4 +1,4 @@
-import { ReportsPage } from "@/components/reports/reports-page";
+import { ReportsPage } from "@/lab/reports-page";
 
 /** Compare before Generate report. */
 export default function LabReportsCompareEmptyPage() {
