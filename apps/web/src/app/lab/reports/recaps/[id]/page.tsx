@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ReportsPage } from "@/components/reports/reports-page";
+import { ReportsPage } from "@/lab/reports-page";
 import { recapById, recaps } from "@/lab/reports-data";
 
 export function generateStaticParams() {

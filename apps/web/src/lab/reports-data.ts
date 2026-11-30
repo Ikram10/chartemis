@@ -35,6 +35,7 @@ export function labTradeOf(row: TradeRow): LabTrade {
   const [h, m] = t.time.split(":").map(Number) as [number, number];
   return {
     ...statTradeOf(t),
+    plannedR: row.page.plannedR,
     id: row.slug,
     symbol: t.pair,
     day,

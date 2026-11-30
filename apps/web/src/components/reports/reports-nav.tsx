@@ -6,9 +6,23 @@ import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { cn } from "@/lib/utils";
-import { TAG_CATEGORIES } from "@/lab/reports-data";
 
-export type ReportsTab = "performance" | "overview" | "tags" | "compare" | "calendar" | "recaps";
+export type ReportsTab = "performance" | "overview" | "tags" | "models" | "compare" | "calendar" | "recaps";
+
+export interface ReportsNavProps {
+  readonly tab: ReportsTab;
+  readonly category?: string;
+  /** "/lab/reports" or "/reports". */
+  readonly basePath: string;
+  /** The tag reports under the Reports menu. */
+  readonly categories: readonly { readonly id: string; readonly label: string }[];
+  /** Tabs shown; the live app hides the ones not built yet (3R-iv). */
+  readonly tabs?: readonly ReportsTab[];
+  /** Query to carry across tabs (the URL's filters and date range). */
+  readonly query?: string;
+}
+
+const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", "compare", "calendar", "recaps"];
 
 const tabClass = (active: boolean) =>
   cn(
@@ -20,40 +34,50 @@ const tabClass = (active: boolean) =>
  * Reports tabs (design-direction §2.8): Performance · Overview · Reports ▾ · Compare · Calendar ·
  * Recaps & Insights. The Reports menu lists the tag reports (TradeZella's list is not captured);
  */
-export function ReportsNav({ tab, category }: { tab: ReportsTab; category?: string }) {
+export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "" }: ReportsNavProps) {
   const router = useRouter();
-  const current = TAG_CATEGORIES.find((c) => c.id === category);
+  const current = categories.find((c) => c.id === category);
+  const q = query ? `?${query}` : "";
+  const href = (path: string) => `${basePath}/${path}${q}`;
+  const shows = (t: ReportsTab) => tabs.includes(t);
   return (
     <nav aria-label="Reports" className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border">
-      <Link href="/lab/reports/performance" aria-current={tab === "performance" ? "page" : undefined} className={tabClass(tab === "performance")}>
+      <Link href={href("performance")} aria-current={tab === "performance" ? "page" : undefined} className={tabClass(tab === "performance")}>
         Performance
       </Link>
-      <Link href="/lab/reports/overview" aria-current={tab === "overview" ? "page" : undefined} className={tabClass(tab === "overview")}>
+      <Link href={href("overview")} aria-current={tab === "overview" ? "page" : undefined} className={tabClass(tab === "overview")}>
         Overview
       </Link>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-current={tab === "tags" ? "page" : undefined} className={tabClass(tab === "tags")}>
-          {tab === "tags" && current ? `Reports: Tags · ${current.label}` : "Reports"}
+        <DropdownMenuTrigger aria-current={tab === "tags" || tab === "models" ? "page" : undefined} className={tabClass(tab === "tags" || tab === "models")}>
+          {tab === "tags" && current ? `Reports: Tags · ${current.label}` : tab === "models" ? "Reports: Models and rules" : "Reports"}
           <ChevronDown aria-hidden strokeWidth={1.5} className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
-          {TAG_CATEGORIES.map((c) => (
-            <DropdownMenuItem key={c.id} onClick={() => router.push(`/lab/reports/tags/${c.id}`)}>
+          {shows("models") ? <DropdownMenuItem onClick={() => router.push(href("models") as never)}>Models and rules</DropdownMenuItem> : null}
+          {categories.map((c) => (
+            <DropdownMenuItem key={c.id} onClick={() => router.push(href(`tags/${c.id}`) as never)}>
               Tags: {c.label}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Link href="/lab/reports/compare" aria-current={tab === "compare" ? "page" : undefined} className={tabClass(tab === "compare")}>
-        Compare
-      </Link>
-      <Link href="/lab/reports/calendar" aria-current={tab === "calendar" ? "page" : undefined} className={tabClass(tab === "calendar")}>
-        Calendar
-      </Link>
-      <Link href="/lab/reports/recaps" aria-current={tab === "recaps" ? "page" : undefined} className={tabClass(tab === "recaps")}>
-        {/* The owl marks automatic insights (design-direction §6). */}
-        <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
-      </Link>
+      {shows("compare") ? (
+        <Link href={href("compare")} aria-current={tab === "compare" ? "page" : undefined} className={tabClass(tab === "compare")}>
+          Compare
+        </Link>
+      ) : null}
+      {shows("calendar") ? (
+        <Link href={href("calendar")} aria-current={tab === "calendar" ? "page" : undefined} className={tabClass(tab === "calendar")}>
+          Calendar
+        </Link>
+      ) : null}
+      {shows("recaps") ? (
+        <Link href={href("recaps")} aria-current={tab === "recaps" ? "page" : undefined} className={tabClass(tab === "recaps")}>
+          {/* The owl marks automatic insights (design-direction §6). */}
+          <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
+        </Link>
+      ) : null}
     </nav>
   );
 }

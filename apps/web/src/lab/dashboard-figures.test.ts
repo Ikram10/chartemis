@@ -20,9 +20,9 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
     expect(LAB_DASHBOARD.balance!.points.at(-1)!.balance).toBeCloseTo(STARTING_BALANCE + 10_554.45, 2);
   });
 
-  it("finds the realised drawdown fill by fill: −1.14% of peak; its R depth −1.15R over the trades closed in it", () => {
+  it("finds the realised drawdown fill by fill: −1.14% of peak; its R depth −1.18R, each fill its share of R (rules-auditor, 30 Nov)", () => {
     const dd = LAB_DASHBOARD.maxDrawdown!;
-    expect(dd.r).toBeCloseTo(-1.15, 2);
+    expect(dd.r).toBeCloseTo(-1.18, 2);
     expect(dd.money).toBeCloseTo(-1_182.725, 3);
     expect(dd.pct).toBeCloseTo(-1.139, 3);
     expect(dd.from).toBe("5 Nov");

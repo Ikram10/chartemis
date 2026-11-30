@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/reports/performance", "/lab/reports/overview", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend"] as const;
+const ROUTES = ["/lab/reports/performance", "/lab/reports/overview", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend", "/lab/reports/models"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -43,7 +43,7 @@ test("Overview: R first, then $; privacy shows R but no money; gross only in $, 
   await open(page, "/lab/reports/overview");
   const stats = page.locator("section[aria-labelledby=your-stats]");
   await expect(stats).toContainText("+10.57R");
-  await expect(stats).toContainText("−1.15R");
+  await expect(stats).toContainText("−1.18R");
   await expect(page.getByRole("combobox", { name: "Results showing" })).toBeDisabled();
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();
@@ -100,16 +100,16 @@ test("pips mode labels gross figures as gross", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "First chart: metric" })).toContainText("Gross pips, cumulative");
 });
 
-test("Overview: drawdowns are realised, Sharpe and Sortino are not in V1, streak rule in the tooltip", async ({ page }) => {
+test("Overview: drawdowns are realised, no Sharpe or Sortino rows (not in V1), streak rule in the tooltip", async ({ page }) => {
   await open(page, "/lab/reports/overview");
   const stats = page.locator("section[aria-labelledby=your-stats]");
   await expect(stats).toContainText("Max drawdown, realised");
   await expect(stats).toContainText("Average drawdown, realised, %");
   await expect(stats).toContainText("Max daily drawdown, realised");
   await expect(stats).toContainText("daily stop −2.0%");
-  await expect(stats.getByText("Not in V1")).toHaveCount(2);
-  await expect(stats).toContainText("avg over 12 trading days");
-  await expect(stats).toContainText("worst 3 Nov −1.1%");
+  await expect(stats).not.toContainText("Sharpe");
+  await expect(stats).toContainText("(12 days)");
+  await expect(stats).toContainText("(3 Nov; daily stop −2.0%)");
   await stats.getByRole("button", { name: "About Max wins in a row" }).hover();
   await expect(page.getByText("A breakeven trade neither extends nor breaks a run.")).toBeVisible();
 });
@@ -117,7 +117,8 @@ test("Overview: drawdowns are realised, Sharpe and Sortino are not in V1, streak
 test("Mistakes: a mistake that outperformed carries the neutral note", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
   const row = page.locator("section[aria-labelledby=tag-summary]").getByRole("row", { name: /entry can be refined/ });
-  await expect(row).toContainText("Outperformed clean trades (n = 1). Execution is graded separately from outcome.");
+  await expect(row).toContainText("Outperformed clean trades (n = 1)");
+  await expect(page.getByText(/Execution is graded separately from outcome/).first()).toBeVisible();
 });
 
 test("privacy masks lots in the page, not only on screen (Overview and Performance)", async ({ page }) => {
@@ -127,4 +128,27 @@ test("privacy masks lots in the page, not only on screen (Overview and Performan
   const avgLots = await page.locator("section[aria-labelledby=your-stats] dt", { hasText: "Average daily volume" }).locator("xpath=..").innerText();
   expect(avgLots).toMatch(/•••\s*lots/);
   expect(html).not.toMatch(/\d+\.\d{2}<\/span> lots/);
+});
+
+test("Overview: the realised drawdown is fill by fill (5C), as the Dashboard and Health read it", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  const stats = page.locator("section[aria-labelledby=your-stats]");
+  await expect(stats).toContainText("Max drawdown, realised(5 Nov → 12 Nov)");
+  await expect(stats).toContainText("−1.1%");
+  await expect(stats).toContainText("(5 episodes)");
+  await expect(stats).toContainText("Recovery factor8.92");
+  await expect(stats).toContainText("Average hold, breakeven (±0.1R)");
+});
+
+test("Models and rules: each model's figures, each rule's follow rate and cost; privacy keeps R", async ({ page }) => {
+  await open(page, "/lab/reports/models");
+  await expect(page.getByRole("heading", { name: "Traditional SMC" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SLQ" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Reports" })).toContainText("Reports: Models");
+  await expect(page.getByText(/Discretionary trades are left out/)).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Rule cost" }).first()).toBeVisible();
+  const card = page.locator("section[aria-labelledby=model-smc]");
+  await expect(card).toContainText("+12.01R");
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await expect(card).toContainText("+12.01R");
 });

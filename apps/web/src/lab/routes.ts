@@ -230,6 +230,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "An SMC-only category: only the SMC trades carry it.",
   },
   {
+    path: "/lab/reports/models" as Route,
+    title: "Reports: Models and rules",
+    description: "Each model's figures over its rule-following trades, and each rule's follow rate, figures when kept and cost, from the stored grades (5C).",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",

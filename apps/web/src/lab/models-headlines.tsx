@@ -2,6 +2,7 @@
 
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { AmountText, pct, PlainText } from "@/components/reports/stat-parts";
+import { STARTING_BALANCE } from "./fixtures";
 import { ModelIcon } from "@/components/models/model-icon";
 import { cn } from "@/lib/utils";
 import { modelHeadline, modelHeadlineTies, STRATEGIES } from "./models-data";
@@ -42,7 +43,7 @@ export function Headlines() {
                   <span className="sr-only"> {plural(row.trades)}</span>
                 </span>
               ) : (
-                <AmountText amount={row.net} muted={isSmallSample(row.trades)} className={i === 0 ? "type-kpi-hero" : "type-kpi"} />
+                <AmountText amount={row.net} startBalance={STARTING_BALANCE} muted={isSmallSample(row.trades)} className={i === 0 ? "type-kpi-hero" : "type-kpi"} />
               )}
             </SampleSized>
           </section>
