@@ -34,6 +34,8 @@ export const reportsPath = (tab: LiveTab, category?: string) => (tab === "tags" 
 const isBucket = (tab: LiveTab): tab is BucketTab => BUCKET_TABS.some((b) => b.id === tab);
 /** Compare and Recaps choose their own trades: the header's filters and date range don't apply there. */
 const ownSet = (tab: LiveTab) => tab === "compare" || tab === "recaps";
+const monthKeyOf = (m: { year: number; month: number }) => `${m.year}-${String(m.month).padStart(2, "0")}`;
+const monthEndOf = (m: { year: number; month: number }) => new Date(Date.UTC(m.year, m.month, 0)).toISOString().slice(0, 10);
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
 
 /** The menu's tag reports, from your library and models. A failed read lists none (Models and rules stays). */
@@ -159,7 +161,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   const notes: string[] = dataset.capped ? [`Reports cover your newest ${MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.`] : [];
   const ledgersRead = tab === "performance" || tab === "overview" || tab === "calendar" || tab === "risk";
   const [ledgers, fills, saved, logged] = ledgersRead
-    ? await Promise.all([optional(accountTradesFor(pathname)), loadFills(trades), optional(loadTradingSettings(pathname)), optional(journalDayCount(range))])
+    ? await Promise.all([optional(accountTradesFor(pathname)), loadFills(trades), optional(loadTradingSettings(pathname)), optional(journalDayCount(calendarMonth ? { from: `${monthKeyOf(calendarMonth)}-01`, to: monthEndOf(calendarMonth) } : range))])
     : [null, null, null, null];
   // An unread ledger leaves every balance figure out, never guessed from the base balance.
   const balances = liveBalances(dataset, trades, ledgers && !ledgers.failed ? ledgers.trades : null, filtered);
@@ -232,6 +234,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       library: library.library,
       modelNames: new Map(library.entries.map((e) => [e.model.id, e.model.name])),
       grades: dataset.grades,
+      riskChecks: dataset.riskChecks,
       breakevenR: balances.breakevenR,
       hrefBase: "/reports/recaps/",
       tradeHrefBase: "/trades/",
@@ -271,7 +274,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
 
   return (
     <LiveReportsView
-      value={{ figures, startBalance: balances.startBalance, periodLabel: range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
+      value={{ figures, startBalance: balances.startBalance, periodLabel: calendarMonth ? `${MONTHS[calendarMonth.month - 1]} ${calendarMonth.year}` : range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
       body={body}
       scope={narrowed ? { trades: trades.length, rangeLabel: range.label } : null}
       notes={notes}

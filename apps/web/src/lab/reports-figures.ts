@@ -119,7 +119,9 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
   const value = { figures, startBalance: balances.startBalance, periodLabel: range.preset === "all" ? "All time" : range.label, tradeHrefBase: "/lab/app-shell/trade/", dayHrefBase: "/lab/app-shell/trades/day#day-", dayAnchor: "key" as const };
   const categories = LAB_LIVE_CATEGORIES;
   const modelNames = new Map(LAB_MODELS.map((m) => [m.id, m.name]));
-  const riskChecks = new Map(LAB_GRADED_BY_TRADE.map(([id, g]) => [id, { riskPct: g.snapshot.riskPct ?? null, capPct: g.snapshot.riskCapPct ?? null }]));
+  const riskChecks = new Map(
+    LAB_GRADED_BY_TRADE.map(([id, g]) => [id, { riskPct: g.snapshot.riskPct ?? null, capPct: g.snapshot.riskCapPct ?? null, score: { passed: g.snapshot.score.passed, total: g.snapshot.score.total }, passMark: g.snapshot.model.passMark }]),
+  );
   const recapInput = {
     today: LAB_FILTER_TODAY,
     viewed: new Set<string>(["weekly-2026-11-02"]),
@@ -127,6 +129,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
     library: LAB_LIBRARY,
     modelNames,
     grades: dataset.grades,
+    riskChecks,
     breakevenR: balances.breakevenR,
     hrefBase: "/lab/app-shell/reports/recaps/",
     tradeHrefBase: "/lab/app-shell/trade/",

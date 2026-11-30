@@ -8,7 +8,7 @@
  * - A trade sits on the day it closed (Q126 applied); its day's mood, sleep and confidence are that
  *   day's (Q163 applied).
  */
-import { dueRecaps, isDayKey, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
+import { dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
 import type { Dataset, LiveTrade } from "@/lib/analytics/dataset";
 import type { ParamsInput, SpecCategory } from "@/lib/analytics/filter-params";
 import { filterFromParams } from "@/lib/analytics/filter-params";
@@ -71,6 +71,8 @@ export interface LiveRecapInput {
   readonly library: TagLibrary;
   readonly modelNames: ReadonlyMap<string, string>;
   readonly grades: Dataset["grades"];
+  /** Each graded trade's risk % and the cap it was graded against (Q120, Q121), for a rule break's reason. */
+  readonly riskChecks?: Dataset["riskChecks"];
   readonly breakevenR: number;
   /** "/reports/recaps/" or the lab twin's. */
   readonly hrefBase: string;
@@ -101,14 +103,36 @@ const isWeekday = (key: string) => {
   return d >= 1 && d <= 5;
 };
 
-/** Why a graded trade is a rule break, from its stored snapshot: its missed hard rules, else its failed sections. */
-function breakReason(groups: readonly { readonly title: string; readonly graded: boolean; readonly rules: readonly { readonly text: string; readonly kind: string; readonly result: string }[] }[] | undefined): string {
+const pct = (v: number) => `${Number(v.toFixed(2))}%`;
+
+/**
+ * Why a graded trade is a rule break, from its stored snapshot (non-negotiable 2): its missed hard
+ * rules first, then a risk above the cap it was graded against (Q120; exactly on it is within), then
+ * a score below the model's pass mark as graded, naming the failed sections. A score at the pass mark
+ * is never given as the reason (a 4/5 with one failed section is within it).
+ */
+export function breakReason(
+  groups: readonly { readonly title: string; readonly graded: boolean; readonly rules: readonly { readonly text: string; readonly kind: string; readonly result: string }[] }[] | undefined,
+  check: { readonly riskPct: number | null; readonly capPct: number | null; readonly score?: { readonly passed: number; readonly total: number } | null; readonly passMark?: number | null } | undefined,
+): string {
   if (!groups) return "Rule break";
   const hard = groups.flatMap((g) => g.rules.filter((r) => r.kind === "hard" && r.result === "missed").map((r) => r.text));
   if (hard.length) return hard.map((t) => `Hard rule missed: ${t}`).join(" · ");
-  const failed = groups.filter((g) => g.graded && g.rules.some((r) => r.result === "missed")).map((g) => g.title);
-  return failed.length ? `Failed: ${failed.join(", ")}` : "Below the pass mark, or above your risk cap";
+  const reasons: string[] = [];
+  if (check && check.riskPct !== null && check.capPct !== null && check.riskPct - check.capPct > 1e-9) reasons.push(`Risk above your cap (${pct(check.riskPct)} > ${pct(check.capPct)})`);
+  const score = check?.score;
+  if (score && check?.passMark !== undefined && !meetsPassMark(score, check.passMark ?? null)) {
+    const failed = groups.filter((g) => g.graded && g.rules.some((r) => r.result === "missed")).map((g) => g.title);
+    reasons.push(`Below the pass mark (${score.passed} of ${score.total})${failed.length ? `: ${failed.join(", ")} failed` : ""}`);
+  }
+  return reasons.length ? reasons.join(" · ") : "Rule break";
 }
+
+/**
+ * A recap's Mistakes or Setups category: the active one, else the newest archived one (past trades
+ * keep its tags, Q-D), so an archived library never reads as "no mistakes".
+ */
+const categoryOf = (library: TagLibrary, kind: "mistakes" | "setups") => library.find((c) => c.kind === kind && !c.archived) ?? [...library].reverse().find((c) => c.kind === kind);
 
 const line = (l: GroupLine): RepRecapLine => ({ name: l.name, trades: l.trades, winRatePct: l.winRatePct, avgR: l.avgR });
 
@@ -118,8 +142,8 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
   const period = dueRecaps(trades, input.today).find((p) => recapId(p.kind, p.from) === id);
   if (!summary || !period || !isDayKey(period.from)) return null;
   const inPeriod = trades.filter((t) => t.day >= period.from && t.day <= period.to && (period.kind === "monthly" || isWeekday(t.day)));
-  const mistakes = input.library.find((c) => c.kind === "mistakes" && !c.archived);
-  const setups = input.library.find((c) => c.kind === "setups" && !c.archived);
+  const mistakes = categoryOf(input.library, "mistakes");
+  const setups = categoryOf(input.library, "setups");
   const name = (m: string | null) => (m ? (input.modelNames.get(m) ?? "Deleted model") : null);
   const f = recapFigures(inPeriod, {
     mistakesCategory: mistakes?.id ?? "",
@@ -128,9 +152,10 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
     setupOf: (t) => (setups ? (t.tags.find((x) => x.category === setups.id)?.value ?? null) : null),
     breakevenR: input.breakevenR,
   });
+  // Discretionary trades are shown apart (Q140): out of the score and out of its count.
   const graded = inPeriod.flatMap((t) => {
     const g = input.grades.get(t.id);
-    return g ? [g] : [];
+    return g && !g.snapshot.discretionary ? [g] : [];
   });
   const descriptions = new Map(mistakes ? mistakes.tags.flatMap((t) => (t.description ? [[t.value, t.description] as const] : [])) : []);
   const values = [...f.recurringMistakes.map((m) => m.value), ...(f.fixFirst.kind === "cost" ? [f.fixFirst.value] : f.fixFirst.kind === "none" ? f.fixFirst.outperformed.map((m) => m.value) : [])];
@@ -153,7 +178,7 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
         href: `${input.tradeHrefBase}${t.id}`,
         title: `${dayLabel(t.day)} · ${t.symbol} ${t.direction} · ${t.discretionary ? "Discretionary" : (name(t.model) ?? "No model")}`,
         r: t.r,
-        reason: breakReason(input.grades.get(t.id)?.snapshot.groups),
+        reason: breakReason(input.grades.get(t.id)?.snapshot.groups, input.riskChecks?.get(t.id)),
       })),
       netR: f.ruleBreaks.netR,
     },
@@ -204,7 +229,7 @@ export function liveBuckets(tab: LiveBucketBody["tab"], trades: readonly LiveTra
         }),
       };
     case "wins-losses": {
-      const mistakes = input.library.find((c) => c.kind === "mistakes" && !c.archived);
+      const mistakes = categoryOf(input.library, "mistakes");
       return {
         tab,
         winsLosses: winsLossesView(trades, {
