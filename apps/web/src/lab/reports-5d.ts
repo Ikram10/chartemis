@@ -134,10 +134,6 @@ export const LAB_SYMBOLS: readonly BucketSection[] = symbolSections(LAB_TRADES, 
  */
 export const LAB_RISK: RiskView = riskView(LAB_TRADES, {
   breakevenR: 0.1,
-  riskPctOf: (t) => {
-    const before = t.row.fixture.balanceAfter - t.row.fixture.net;
-    return t.risk !== null && before > 0 ? (t.risk / before) * 100 : null;
-  },
   checkOf: (t) => {
     if (!t.graded || t.risk === null) return null;
     const before = t.row.fixture.balanceAfter - t.row.fixture.net;
@@ -151,3 +147,23 @@ export const LAB_WINS_LOSSES: WinsLossesView = winsLossesView(LAB_TRADES, { brea
 
 /** The fixtures hold no mood, sleep, confidence or emotion, so the lab shows the empty state (no invented values). */
 export const LAB_PSYCHOLOGY: PsychologyView = psychologyView(LAB_TRADES, () => ({ mood: null, sleep: null, confidence: null, emotion: null }), 0.1);
+
+/**
+ * The populated report, for review only (ui-reviewer, 30 Nov): sample scores spread over the month
+ * and sample emotions on some trades, labelled "Sample values" on the page. They are not fixture
+ * data and nothing else reads them.
+ */
+const SAMPLE_EMOTIONS = ["Calm", "Focused", "Patient", "Impatient", "FOMO", "Confident"] as const;
+export const LAB_PSYCHOLOGY_SAMPLE: PsychologyView = psychologyView(
+  LAB_TRADES,
+  (t) => {
+    const dom = Number(t.day.slice(8, 10));
+    return {
+      mood: (dom % 10) + 1,
+      sleep: ((dom * 3) % 10) + 1,
+      confidence: dom % 4 === 0 ? null : ((dom * 7) % 10) + 1,
+      emotion: dom % 3 === 0 ? null : SAMPLE_EMOTIONS[dom % SAMPLE_EMOTIONS.length]!,
+    };
+  },
+  0.1,
+);

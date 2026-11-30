@@ -260,6 +260,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The empty state: the fixtures hold no mood, sleep, confidence or emotion (5D).",
   },
   {
+    path: "/lab/reports/psychology/sample" as Route,
+    title: "Reports: Mood & psychology, sample",
+    description: "The populated report on sample scores and emotions, labelled as such (5D).",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",

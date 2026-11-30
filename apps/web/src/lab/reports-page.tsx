@@ -13,7 +13,7 @@ import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { TAG_CATEGORIES } from "./reports-data";
-import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
+import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/components/reports/bucket-report";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
@@ -26,7 +26,7 @@ async function LabCompare({ params, empty }: { params: Promise<ParamsInput>; emp
   return <CompareTab spec={LAB_COMPARE_SPEC} groups={compare.groups} sides={compare.sides} resetHref="/lab/reports/compare/empty" />;
 }
 
-export function ReportsPage({ tab, category, recapId, compareGenerated = true, params }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput> }) {
+export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean }) {
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
   const recap = recapId ? labRecap(recapId) : null;
   return (
@@ -56,7 +56,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "wins-losses" ? (
             <WinsLossesReport view={LAB_WINS_LOSSES} />
           ) : tab === "psychology" ? (
-            <PsychologyReport view={LAB_PSYCHOLOGY} />
+            <PsychologyReport view={psychologySample ? LAB_PSYCHOLOGY_SAMPLE : LAB_PSYCHOLOGY} sample={psychologySample} closeHref="/lab/start-my-day/review" />
           ) : tab === "compare" ? (
             <Suspense fallback={<div aria-busy className="card-surface h-[480px]" />}>
               <LabCompare params={params ?? Promise.resolve({})} empty={!compareGenerated} />

@@ -5,6 +5,8 @@
  */
 import {
   bucketBy,
+  CAP_BANDS,
+  capBandOf,
   dayTimeBuckets,
   daysPastStop,
   psychologyBuckets,
@@ -42,6 +44,8 @@ export interface RepBucket {
   readonly avgWin: RepAmount | null;
   readonly avgLoss: RepAmount | null;
   readonly volume: number;
+  /** A size band's values (lots), formatted and masked on the page (Q49). */
+  readonly range?: { readonly lo: number; readonly hi: number };
 }
 
 export function repBucket(b: Bucket): RepBucket {
@@ -61,6 +65,7 @@ export function repBucket(b: Bucket): RepBucket {
     avgWin: b.avgWin ? amount(b.avgWin, 1) : null,
     avgLoss: b.avgLoss ? amount(b.avgLoss, 1) : null,
     volume: b.volume,
+    ...(b.range ? { range: b.range } : {}),
   };
 }
 
@@ -68,7 +73,13 @@ export function repBucket(b: Bucket): RepBucket {
 export interface BucketSection {
   readonly id: string;
   readonly title: string;
+  /** The table's first column ("Day", "Hour", "Instrument"). */
+  readonly column: string;
   readonly description?: string;
+  /** Hidden when it has fewer than two buckets with trades (a single month repeats the page's total). */
+  readonly hideIfSingle?: boolean;
+  /** Band labels are lots ranges: formatted on the page, masked in privacy. */
+  readonly lots?: boolean;
   readonly buckets: readonly RepBucket[];
   readonly variants?: readonly { readonly id: string; readonly label: string; readonly buckets: readonly RepBucket[] }[];
 }
@@ -80,10 +91,11 @@ const reps = (list: readonly Bucket[]) => list.map(repBucket);
 export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: number): BucketSection[] {
   const d = dayTimeBuckets(trades, { breakevenR });
   return [
-    { id: "weekday", title: "Day of the week", description: "By the day each trade closed, in your time zone.", buckets: reps(d.weekday) },
+    { id: "weekday", title: "Day of the week", column: "Day", description: "By the day each trade closed, in your time zone.", buckets: reps(d.weekday) },
     {
       id: "time",
       title: "Time of day",
+      column: "Open time",
       description: "By the time each trade opened, in your time zone.",
       buckets: reps(d.hour),
       variants: [
@@ -93,16 +105,16 @@ export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: n
         { id: "5", label: "5 minutes", buckets: reps(d.slot5) },
       ],
     },
-    { id: "hold", title: "Hold time", description: "From open to close.", buckets: reps(d.hold) },
-    { id: "week", title: "Week", description: "Monday weeks, by close day.", buckets: reps(d.week) },
-    { id: "month", title: "Month", description: "By close day.", buckets: reps(d.month) },
+    { id: "hold", title: "Hold time", column: "Hold time", description: "From open to close.", buckets: reps(d.hold) },
+    { id: "week", title: "Week", column: "Week", description: "Monday weeks, by close day.", buckets: reps(d.week), hideIfSingle: true },
+    { id: "month", title: "Month", column: "Month", description: "By close day.", buckets: reps(d.month), hideIfSingle: true },
   ];
 }
 
 /* --------------------------------------------------------------------- Symbols -------------------------------------------------------------------- */
 
 export function symbolSections(trades: readonly AnalyticsTrade[], breakevenR: number): BucketSection[] {
-  return [{ id: "symbol", title: "Instruments", description: "Most traded first.", buckets: reps(symbolBuckets(trades, { breakevenR })) }];
+  return [{ id: "symbol", title: "Instruments", column: "Instrument", description: "Most traded first.", buckets: reps(symbolBuckets(trades, { breakevenR })) }];
 }
 
 /* ----------------------------------------------------------------------- Risk --------------------------------------------------------------------- */
@@ -123,15 +135,12 @@ export interface RiskInput<T extends AnalyticsTrade> {
   readonly breakevenR: number;
   /** The trade's risk % and the cap it was graded against; null when not graded. */
   readonly checkOf: (t: T) => RiskCheck | null;
-  /** The trade's planned risk as a % of the balance before it; null when unknown. */
-  readonly riskPctOf: (t: T) => number | null;
   /** Each trading day's worst realised dip, % of its starting balance (≤ 0); omit when not known. */
   readonly dayDips?: readonly { readonly label: string; readonly pct: number }[];
   readonly dailyStopPct?: number | null;
 }
 
-const lotsLabel = (v: number) => `${Number(v.toFixed(2))} lots`;
-const pctLabel = (v: number) => `${Number(v.toFixed(2))}%`;
+const lotsLabel = (v: number) => v.toFixed(2);
 
 export function riskView<T extends AnalyticsTrade>(trades: readonly T[], input: RiskInput<T>): RiskView {
   const { breakevenR } = input;
@@ -143,15 +152,24 @@ export function riskView<T extends AnalyticsTrade>(trades: readonly T[], input: 
       {
         id: "r",
         title: "R-multiple",
+        column: "Net R",
         description: "Each trade's net R; breakeven is your account's threshold. A trade with no stop has no R.",
         buckets: reps(bucketBy(trades, R_BANDS, (t) => rBandOf(t.r, t.breakevenR ?? breakevenR), { breakevenR, noneLabel: "No R (no stop)" })),
       },
-      { id: "lots", title: "Position size", description: "Quarters of your own trades by lots, so the bands fit your account.", buckets: reps(quartileBuckets(trades, (t) => t.lots, lotsLabel, { breakevenR })) },
       {
         id: "risk",
-        title: "Risk per trade",
-        description: "Quarters of your own trades by planned risk, % of the balance before the trade.",
-        buckets: reps(quartileBuckets(trades, input.riskPctOf, pctLabel, { breakevenR, noneLabel: "Not known" })),
+        title: "Risk against your cap",
+        column: "Planned risk",
+        description: "Each graded trade's planned risk as a share of the cap it was graded against. Exactly on the cap is within it.",
+        buckets: reps(bucketBy(trades, CAP_BANDS, (t) => capBandOf(input.checkOf(t)), { breakevenR, noneLabel: "Not checked" })),
+      },
+      {
+        id: "lots",
+        title: "Position size",
+        column: "Lots",
+        lots: true,
+        description: "Bands by lots from your own trades (up to four); equal sizes stay together.",
+        buckets: reps(quartileBuckets(trades, (t) => t.lots, lotsLabel, { breakevenR })),
       },
     ],
     adherence: {
@@ -228,10 +246,10 @@ export function psychologyView<T extends AnalyticsTrade>(trades: readonly T[], i
     recorded: p.recorded,
     trades: trades.length,
     sections: [
-      { id: "mood", title: "Mood before the session", description: "Your day's pre-session mood, 1–10.", buckets: reps(p.mood) },
-      { id: "sleep", title: "Sleep", description: "Your day's sleep score, 1–10.", buckets: reps(p.sleep) },
-      { id: "confidence", title: "Confidence", description: "Your day's confidence, 1–10.", buckets: reps(p.confidence) },
-      { id: "emotion", title: "Emotion on the trade", description: "The emotion you tagged when you graded it.", buckets: reps(p.emotion) },
+      { id: "mood", title: "Mood before the session", column: "Mood", description: "Your day's pre-session mood, 1–10.", buckets: reps(p.mood) },
+      { id: "sleep", title: "Sleep", column: "Sleep", description: "Your day's sleep score, 1–10.", buckets: reps(p.sleep) },
+      { id: "confidence", title: "Confidence", column: "Confidence", description: "Your day's confidence, 1–10.", buckets: reps(p.confidence) },
+      { id: "emotion", title: "Emotion on the trade", column: "Emotion", description: "The emotion you tagged when you graded it.", buckets: reps(p.emotion) },
     ],
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import { CalendarDays, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -14,6 +14,7 @@ import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { chipLabel, keysFromParams, paramsFromKeys, RANGE_PRESETS, type SpecCategory } from "@/lib/analytics/filter-params";
 import { COMPARE_GROUPS, withGroupParams, withoutGroups, type CompareGroupId, type RepCompareSide } from "@/lib/reports/compare";
@@ -27,6 +28,8 @@ const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const plural = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 const diff = (x: RepAmount, y: RepAmount): RepAmount => ({ r: x.r !== null && y.r !== null ? x.r - y.r : null, usd: x.usd - y.usd, pips: x.pips - y.pips });
+
+const RANGES = [...RANGE_PRESETS.map((p) => ({ value: p.id as string, label: p.label })), { value: "custom", label: "Custom" }];
 
 /** One group's draft: its filter keys (the panel's) and its date range. */
 interface GroupDraft {
@@ -93,11 +96,19 @@ function GroupCard({ title, spec, draft, onChange }: { title: string; spec: read
           </Popover>
           {draft.keys.length ? (
             <ul className="flex flex-wrap gap-1.5" aria-label={`${title} filters`}>
-              {draft.keys.map((k) => (
-                <li key={k} className="type-label rounded-sm bg-raised px-2 py-0.5">
-                  {chipLabel(k, spec)}
-                </li>
-              ))}
+              {draft.keys.map((k) => {
+                const label = chipLabel(k, spec);
+                return (
+                  <li key={k}>
+                    <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5">
+                      {label}
+                      <Button variant="ghost" size="icon-xs" aria-label={`Remove ${label} from ${title}`} onClick={() => onChange({ ...draft, keys: draft.keys.filter((x) => x !== k) })}>
+                        <X aria-hidden strokeWidth={1.5} />
+                      </Button>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </div>
@@ -107,20 +118,18 @@ function GroupCard({ title, spec, draft, onChange }: { title: string; spec: read
           Date range
         </p>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby={`${id}-range`}>
-          <CalendarDays aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
-          <select
-            aria-label={`${title} date range`}
-            value={draft.range}
-            onChange={(e) => onChange({ ...draft, range: e.target.value })}
-            className="h-9 rounded-md border border-input bg-surface px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {RANGE_PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-            <option value="custom">Custom</option>
-          </select>
+          <Select items={RANGES} value={draft.range} onValueChange={(v) => v && onChange({ ...draft, range: v })}>
+            <SelectTrigger aria-label={`${title} date range`} className="h-9 w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {RANGES.map((r) => (
+                <SelectItem key={r.value} value={r.value}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {draft.range === "custom" ? (
             <>
               <Input type="date" aria-label={`${title} start date`} value={draft.from} max={draft.to || undefined} onChange={(e) => onChange({ ...draft, from: e.target.value })} className="h-9 w-40" />
@@ -353,11 +362,14 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
     go(p);
   };
   // Drafts that differ from the URL: the report below is for the groups as last generated.
+  // Two identical groups compare a set with itself: Generate waits until they differ.
+  const same = paramsOf(drafts.a, spec).toString() === paramsOf(drafts.b, spec).toString();
   const stale = sides !== null && COMPARE_GROUPS.some((g) => paramsOf(drafts[g], spec).toString() !== paramsOf(draftOf(groups[g], spec), spec).toString());
 
   return (
     <div className={cn("flex flex-col gap-6 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <p className="type-label text-muted-foreground">Each group has its own filters and date range; the Filters and date range at the top of the page don&rsquo;t apply here.</p>
+      <div className="grid max-w-[2000px] gap-6 lg:grid-cols-2">
         <GroupCard title="Group #1" spec={spec} draft={drafts.a} onChange={(d) => setDrafts((x) => ({ ...x, a: d }))} />
         <GroupCard title="Group #2" spec={spec} draft={drafts.b} onChange={(d) => setDrafts((x) => ({ ...x, b: d }))} />
       </div>
@@ -370,8 +382,15 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
         <Button variant="secondary" onClick={reset}>
           Reset
         </Button>
-        <Button onClick={generate}>Generate report</Button>
+        <Button onClick={generate} disabled={same} aria-describedby={same ? "compare-same" : undefined}>
+          Generate report
+        </Button>
       </div>
+      {same ? (
+        <p id="compare-same" className="type-label -mt-4 text-right text-muted-foreground">
+          The two groups are the same: change either one to compare.
+        </p>
+      ) : null}
 
       {!sides ? (
         <div className="card-surface flex flex-col items-center gap-3 px-6 py-14 text-center">

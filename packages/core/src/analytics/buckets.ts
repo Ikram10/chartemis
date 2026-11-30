@@ -23,8 +23,10 @@ import { netOf, tagsIn, type AnalyticsTrade } from "./trade";
 export interface BucketDef {
   readonly key: string;
   readonly label: string;
-  /** Shown even with no trades (e.g. Monday–Friday). */
+  /** Shown even with no trades (e.g. Monday–Friday): a gap in a distribution is information. */
   readonly always?: boolean;
+  /** The values a band holds (quartile bands), so a screen can format or mask them (lots are private, Q49). */
+  readonly range?: { readonly lo: number; readonly hi: number };
 }
 
 export interface Bucket<T extends AnalyticsTrade = AnalyticsTrade> {
@@ -32,6 +34,7 @@ export interface Bucket<T extends AnalyticsTrade = AnalyticsTrade> {
   readonly label: string;
   /** The bucket of trades the key function couldn't place (No R, Not recorded, …). */
   readonly none: boolean;
+  readonly range?: { readonly lo: number; readonly hi: number };
   readonly trades: number;
   readonly withR: number;
   readonly wins: number;
@@ -63,6 +66,7 @@ function bucketOf<T extends AnalyticsTrade>(def: BucketDef, none: boolean, rows:
     key: def.key,
     label: def.label,
     none,
+    ...(def.range ? { range: def.range } : {}),
     trades: s.trades,
     withR: s.withR,
     wins: s.wins,
@@ -162,13 +166,18 @@ const shortDay = (key: string) => {
 
 export function dayTimeBuckets<T extends AnalyticsTrade>(trades: readonly T[], options: { readonly breakevenR?: number } = {}): DayTimeBuckets<T> {
   const o = { breakevenR: options.breakevenR };
-  const slots = (size: SlotMinutes) =>
-    bucketBy(
-      trades,
-      sortedKeys(trades.map((t) => slotOf(t, size))).map((key) => ({ key, label: slotLabel(key, size) })),
-      (t) => slotOf(t, size),
-      o,
-    );
+  // Every slot from the first traded to the last is shown, so a quiet stretch reads as a gap.
+  const slots = (size: SlotMinutes) => {
+    const used = sortedKeys(trades.map((t) => slotOf(t, size)));
+    const toMin = (k: string) => Number(k.slice(0, 2)) * 60 + Number(k.slice(3, 5));
+    const defs: BucketDef[] = [];
+    if (used.length)
+      for (let m = toMin(used[0]!); m <= toMin(used.at(-1)!); m += size) {
+        const key = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+        defs.push({ key, label: slotLabel(key, size), always: true });
+      }
+    return bucketBy(trades, defs, (t) => slotOf(t, size), o);
+  };
   return {
     weekday: bucketBy(trades, WEEKDAY_NAMES.map((label, i) => ({ key: String(i), label, always: i < 5 })), (t) => String(weekdayOf(t.day)), o),
     month: bucketBy(
@@ -202,15 +211,16 @@ export function symbolBuckets<T extends AnalyticsTrade>(trades: readonly T[], op
 
 // ─── Risk ──────────────────────────────────────────────────────────────────────
 
+/** Every band is shown, traded or not: an empty band is part of the distribution. */
 export const R_BANDS: readonly BucketDef[] = [
-  { key: "le-2", label: "−2R or worse" },
-  { key: "-2to-1", label: "−2R to −1R" },
-  { key: "-1tobe", label: "−1R to breakeven" },
-  { key: "be", label: "Breakeven" },
-  { key: "beto1", label: "Breakeven to 1R" },
-  { key: "1to2", label: "1R to 2R" },
-  { key: "2to3", label: "2R to 3R" },
-  { key: "ge3", label: "3R or better" },
+  { key: "le-2", label: "−2R or worse", always: true },
+  { key: "-2to-1", label: "−2R to −1R", always: true },
+  { key: "-1tobe", label: "−1R to breakeven", always: true },
+  { key: "be", label: "Breakeven", always: true },
+  { key: "beto1", label: "Breakeven to 1R", always: true },
+  { key: "1to2", label: "1R to 2R", always: true },
+  { key: "2to3", label: "2R to 3R", always: true },
+  { key: "ge3", label: "3R or better", always: true },
 ];
 
 /**
@@ -254,7 +264,7 @@ export function quartileBuckets<T extends AnalyticsTrade>(
     if (!inBand.length) continue;
     const lo = inBand[0]!;
     const hi = inBand.at(-1)!;
-    defs.push({ key: String(i), label: lo === hi ? format(lo) : `${format(lo)}–${format(hi)}` });
+    defs.push({ key: String(i), label: lo === hi ? format(lo) : `${format(lo)}–${format(hi)}`, range: { lo, hi } });
   }
   return bucketBy(
     trades,
@@ -282,6 +292,24 @@ export interface RiskAdherence<T extends AnalyticsTrade = AnalyticsTrade> {
   readonly within: Bucket<T> | null;
   /** Risk or cap unknown, so not checked. */
   readonly unchecked: number;
+}
+
+/**
+ * Risk bands against the cap each trade was checked on (proposed at 5D Checkpoint A): planned risk as
+ * a share of its own cap, so the bands mean the same whatever the cap. Exactly on the cap is within it.
+ */
+export const CAP_BANDS: readonly BucketDef[] = [
+  { key: "lt50", label: "Under half your cap", always: true },
+  { key: "50to90", label: "Half to 90% of your cap", always: true },
+  { key: "90to100", label: "90% of your cap to the cap", always: true },
+  { key: "above", label: "Above your cap", always: true },
+];
+
+export function capBandOf(c: RiskCheck | null): string | null {
+  if (!c || c.riskPct === null || c.capPct === null || !(c.capPct > 0)) return null;
+  const share = c.riskPct / c.capPct;
+  if (c.riskPct - c.capPct > 1e-9) return "above";
+  return share < 0.5 ? "lt50" : share < 0.9 ? "50to90" : "90to100";
 }
 
 export function riskAdherence<T extends AnalyticsTrade>(trades: readonly T[], checkOf: (t: T) => RiskCheck | null, options: { readonly breakevenR?: number } = {}): RiskAdherence<T> {

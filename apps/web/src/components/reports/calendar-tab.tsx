@@ -166,7 +166,8 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
     const v = amount ? shownValue(amount, mode, base) : null;
     // Colour follows the day's net R; a day with no R keeps its money and pips, uncoloured.
     const r = cell.net?.r;
-    days[cell.dayOfMonth] = { ...(r !== null && r !== undefined ? { r } : {}), ...(v !== null ? { value: v } : {}), trades: cell.trades, journaled: cell.journaled };
+    // The day's result as the builder decided it, on the selection's breakeven band (Q46).
+    days[cell.dayOfMonth] = { ...(r !== null && r !== undefined ? { r, result: cell.result } : {}), ...(v !== null ? { value: v } : {}), trades: cell.trades, journaled: cell.journaled };
   }
 
   const cumulative: CumulativePoint[] = [{ day: "Start", r: 0, value: 0, cumulative: 0 }];
