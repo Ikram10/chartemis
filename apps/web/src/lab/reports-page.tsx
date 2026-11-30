@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { CalendarTab } from "@/components/reports/calendar-tab";
 import { CompareTab } from "@/components/reports/compare-tab";
@@ -19,9 +20,14 @@ import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS
 import { FILTER_CATEGORIES } from "./system-data";
 
 /** The Reports lab screen (design-direction §2.8) on the fixture month, through the shared builder (5C). */
-export function ReportsPage({ tab, category, recapId, compareGenerated = true, params = {} }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: ParamsInput }) {
+/** Compare reads its groups from the URL, so it streams in behind a placeholder (Cache Components). */
+async function LabCompare({ params, empty }: { params: Promise<ParamsInput>; empty: boolean }) {
+  const compare = labCompare(await params, empty);
+  return <CompareTab spec={LAB_COMPARE_SPEC} groups={compare.groups} sides={compare.sides} resetHref="/lab/reports/compare/empty" />;
+}
+
+export function ReportsPage({ tab, category, recapId, compareGenerated = true, params }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput> }) {
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
-  const compare = tab === "compare" ? labCompare(params, !compareGenerated) : null;
   const recap = recapId ? labRecap(recapId) : null;
   return (
     <AppShell active="reports" now={LAB_NOW}>
@@ -52,7 +58,9 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "psychology" ? (
             <PsychologyReport view={LAB_PSYCHOLOGY} />
           ) : tab === "compare" ? (
-            compare ? <CompareTab spec={LAB_COMPARE_SPEC} groups={compare.groups} sides={compare.sides} resetHref="/lab/reports/compare/empty" /> : null
+            <Suspense fallback={<div aria-busy className="card-surface h-[480px]" />}>
+              <LabCompare params={params ?? Promise.resolve({})} empty={!compareGenerated} />
+            </Suspense>
           ) : tab === "calendar" ? (
             <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />
           ) : tab === "recaps" ? (
