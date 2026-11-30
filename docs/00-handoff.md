@@ -1441,13 +1441,17 @@
 - **5C-ii approved by Ikram (30 Nov)** on PR #66. Q158–Q160 stay as built until he answers (combined daily drawdown; discretionary trades under their model in the Model tag report; the menu order). **5C is built and approved.**
 - **Not done (minor, from the reviews):** a 2560 capture and wider Overview layout; Performance's cumulative chart has no Start point; the PF / avg win-loss sublines of the Dashboard; "Best/Lowest month" with one month; the Models report's model nets compete with the hero; one count format in the cross grid; an account missing from the ledger map still opens on its base balance (inherited from 5B-ii); Tags and Models build the summary figures they don't show. The docs-sync auditor and the full e2e suite weren't run (the affected specs were: 81 passed).
 
+## Phase 5B and 5C live (30 Nov)
+- **PRs #63–#66 merged** into `main` in order with merge commits, on Ikram's go-ahead ("merge when green"): #63 (`28b9daa`), #64 (`331ee4f`), #65 (`1a931e5`), #66 (`6708690`). Each stacked PR was retargeted to `main` first; CI was green on each before the retarget (the re-runs the retarget started for #65 and #66 were still pending at merge). `main`'s files equal the tested #66 head (`9b02e1f`). No migration.
+- **Phase 5B and 5C are complete.** Next: 5D (Reports part two: Compare, Calendar, Recaps with 0026 `recap_views`, and the new reports, lab first).
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Test 5B-ii on its PR preview against staging (the real Dashboard with your trades); then merge #63 and #64.
-6. Merge the stack #63–#66 in order (on Ikram's go-ahead); then 5D (Reports part two, 0026).
+5. Look at the live Dashboard and Reports with your trades.
+6. 5D: Reports part two (lab first, Checkpoint A).
 
 ## Open questions (ask Ikram when they matter)
 
