@@ -1480,6 +1480,8 @@
 - **Labels are our own plain words**, replacing TradeZella's names (ui-reviewer). The fixture month gives Closed in parts on 5, 12, 17 Nov and 11 perfect days (`fixtures.md` "Insights").
 - **Reviews:** ui-reviewer and rules-auditor findings fixed (phase-5.md "Done in 5E-i").
 - **For Checkpoint A (Ikram):** the labels and thresholds table in phase-5.md, and Q167–Q170.
+- **Not done (minor):** no capture of the Filters panel on Insights; recap insight rows don't link to their trades yet (5E-ii).
+- **PR #70** opened (30 Nov), stacked on #69.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
