@@ -209,7 +209,8 @@ async function read(pathname: string): Promise<Dataset> {
         session: t.session,
         window: t.window,
         tags: tagsOf.get(t.id) ?? [],
-        graded: review !== undefined,
+        // An unreadable snapshot can't show a hard miss, so it never counts as a clean graded trade (Q154).
+        graded: review !== undefined && review.schema === 1 && sectionsOf(review.groups) !== null,
         ruleBreak: review?.verdict === "rule-break",
         // Only a schema 1 snapshot is read (as `snapshotFrom`, non-negotiable 3).
         hardRuleMissed: review && review.schema === 1 ? hardMissed(review.groups) : false,

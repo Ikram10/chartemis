@@ -16,7 +16,7 @@ export function FilterScope({ trades, rangeLabel, note }: { trades: number; rang
 
 /** design-direction §4: a filtered set under 10 trades is greyed, whatever its colours say. Text is recoloured to muted (AA holds); only shapes fade. */
 export function Greyed({ when, children }: { when: boolean; children: ReactNode }) {
-  return when ? <div className="[&_.tabular-nums]:text-muted-foreground! [&_.type-kpi]:text-muted-foreground! [&_.type-kpi-hero]:text-muted-foreground! [&_svg_text]:fill-muted-foreground [&_svg_path]:opacity-60 [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60 [&_svg_rect]:opacity-60">{children}</div> : <>{children}</>;
+  return when ? <div className="[&_.tabular-nums]:text-muted-foreground! [&_.type-kpi]:text-muted-foreground! [&_.type-kpi-hero]:text-muted-foreground! [&_svg_text]:fill-muted-foreground [&_svg:not(.lucide)_path]:opacity-60 [&_svg:not(.lucide)_polygon]:opacity-60 [&_svg:not(.lucide)_circle]:opacity-60 [&_svg:not(.lucide)_rect]:opacity-60">{children}</div> : <>{children}</>;
 }
 
 /** No trade matches: say so, with the one next step. */

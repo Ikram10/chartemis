@@ -58,6 +58,13 @@ describe("the live Reports figures (5C-ii)", () => {
     expect(f.dailyDrawdown).toBeNull();
   });
 
+  it("with a filter other than dates the daily drawdown is left out (a day's start counts every trade that day)", () => {
+    const balances = liveBalances(dataset([account("a", "USD")]), trades, ledger, true);
+    const f = liveReportsFigures(trades, balances, { fills, filtered: true });
+    expect(f.dailyDrawdown).toBeNull();
+    expect(f.drawdown).not.toBeNull();
+  });
+
   it("logged days are left out when the journal isn't read", () => {
     const f = liveReportsFigures(trades, liveBalances(dataset([account("a", "USD")]), trades, ledger), { fills });
     expect(f.days.loggedDays).toBeNull();
@@ -124,6 +131,14 @@ describe("the live Models report (5C-ii)", () => {
     const slq = report[0]!;
     expect(slq.trades).toBe(2);
     expect(slq.graded).toBe(3);
+  });
+
+  it("kept-rule figures use each trade's own breakeven band", () => {
+    const wide = [trade("t5", "m1", 0.15, { breakevenR: 0.2 }), trade("t6", "m1", 0.15)];
+    const g = new Map<string, GradedItem>([["t5", snapshot("m1", "met", 0.15)], ["t6", snapshot("m1", "met", 0.15)]]);
+    const r1 = liveModelsReport(dataset([account("a", "USD")], g), wide, [model("m1", "SLQ")], 0.1)[0]!.rules.find((r) => r.id === "r1")!;
+    // t5 is a breakeven on its ±0.2R band, t6 a win on ±0.1R: one win of two with an R.
+    expect(r1.keptWinRatePct).toBe(50);
   });
 
   it("rules come from the snapshots; an archived rule is marked no longer in the model (Q-D)", () => {

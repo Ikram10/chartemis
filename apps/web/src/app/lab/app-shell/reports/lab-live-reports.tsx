@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { NoMatches } from "@/components/filters/filter-scope";
-import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
+import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips, NoTradesPeriod } from "@/components/filters/live-filter-bar";
 import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty } from "@/components/reports/live-reports-view";
 import { ReportsNav } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
@@ -36,21 +36,27 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           slogan={tab === "empty" ? undefined : <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p>}
           dateRange=""
           controls={
+            tab === "empty" ? (
+              <NoTradesPeriod />
+            ) : (
             <Suspense fallback={<FilterBarPlaceholder />}>
               <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} />
             </Suspense>
+            )
           }
           chips={
+            tab === "empty" ? null : (
             <Suspense fallback={null}>
               <LiveFilterChips spec={SPEC} />
             </Suspense>
+            )
           }
           account={<AccountSelector accounts={options} value="all" />}
           viewMode={<ViewModeSwitch currency="USD" />}
           actions={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} />}
         />
         {tab === "empty" ? (
-          <ReportsEmpty importHref="/lab/import" addHref="/lab/add-trade" canAdd />
+          <ReportsEmpty importHref="/lab/import" addAccountHref="/lab/settings/accounts/add" hasAccount />
         ) : !live?.value || !live.body ? (
           <NoMatches />
         ) : (

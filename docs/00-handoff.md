@@ -1430,7 +1430,15 @@
 - **Checkpoint A (5C-i) approved by Ikram (30 Nov)** on the PR #65 preview: the Reports pages, the Models and rules report and the drawdown fill by fill (−1.18R, 5 → 12 Nov, 5 episodes, average −0.86%, recovery factor 8.92; written into `fixtures.md`). Q155 (recovery factor on the net since a reset) and Q156 (every dip counts as an episode) kept as built.
 
 ## Done on 30 Nov (5C-ii so far, branch `phase-5c-ii-reports-live`, stacked on #65; no migration)
-- Work in progress; see below as it lands.
+- **Live `/reports`** (Performance, Overview, Reports ▾ → Tags and Models and rules) on the URL's filters and date range, on the selected accounts less backtest ones (Q125), through the 5C-i builders. Compare, Calendar and Recaps stay hidden until 5D; no Export button (3R-iv). `/reports` opens Performance; Reports is in the sidebar. The slogan shows once trades exist (Q92).
+- **Data:** `liveBalances` split out of `liveDashboardFigures` (opening balance, day starts, a reset inside the period, Q93); the dataset's grades carry R as graded and the grade time, and a rule needs its id, text and kind to be read; `lib/reports/live-figures.ts`, `live-categories.ts` (Model, your categories, Execution window, Session, then Mistakes; "No model / window / session" buckets) and `live.ts` (a head count of journal days in the range).
+- **Lab twin:** `/lab/app-shell/reports/{performance,overview,models,empty}` and `/tags/<category>`, on the fixture month through the same live builders; a test shows the live path equals the approved lab figures to the cent.
+- **Reviews fixed:**
+  - server-code: a failed library read on a tag report no longer takes the page down; a note when the daily stop can't be read;
+  - rules: the daily drawdown is left out with a filter other than dates (a day's start counts every trade that day), with a note; kept-rule win rate and PF use each trade's own breakeven band; an unreadable grade never counts as a clean trade, and the Mistakes report says so; the Q93 note on every tab;
+  - ui: greying fades chart marks only, never control icons (Marble contrast; also the Dashboard); any set under 10 trades is greyed and says so, filtered or not (Reports only); the empty state shows the plain period and one action (Import trades, or Add an account with none).
+- **Questions for Ikram:** Q158–Q160.
+- **Not done (minor, from the reviews):** a 2560 capture and wider Overview layout; Performance's cumulative chart has no Start point; the PF / avg win-loss sublines of the Dashboard; "Best/Lowest month" with one month; the Models report's model nets compete with the hero; one count format in the cross grid; an account missing from the ledger map still opens on its base balance (inherited from 5B-ii); Tags and Models build the summary figures they don't show. The docs-sync auditor and the full e2e suite weren't run (the affected specs were: 81 passed).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1505,6 +1513,9 @@
 | 155 | *(closed 30 Nov: the net since the reset, kept as built, Ikram)* After a reset inside the period, the recovery factor now uses the net since the reset, to match its drawdown (applied on Reports and in Health). Keep that, or the period's whole net? | 5C-i Checkpoint A |
 | 156 | *(closed 30 Nov: every dip counts, kept as built, Ikram)* Fill by fill, a dip made only of an entry's commission counts as a drawdown episode (Start → 2 Nov, −0.035%), so the average drawdown reads −0.86% (close-only −1.04%). Keep every dip, or count an episode only once an exit has closed in it? | 5C-i Checkpoint A |
 | 157 | A rule's follow rate counts graded trades with an R only (as rule cost does). A graded trade can't lack R today, so it changes nothing yet. Count every graded trade for the follow rate? | Any time |
+| 158 | With several accounts in one currency selected, the Reports daily drawdown is the combined balance's day. Should it be the worst single account's day, as Progress "Max loss per day" reads it? | 5C-ii staging test |
+| 159 | The Model tag report counts a discretionary trade under the model it names; Models and rules leaves it out (Q140). Leave it out of the tag report too, or show it in its own row? | 5C-ii staging test |
+| 160 | The live menu lists Model, your categories, Execution window, Session, then Mistakes (the lab followed TradeZella's order, Execution window after Setups). Keep this order? | 5C-ii staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

@@ -20,17 +20,22 @@ export interface LiveReportsOptions {
   readonly fills?: ReadonlyMap<string, RealisedTrade> | null;
   /** The user's daily stop, ≤ 0; null when off. */
   readonly dailyStopPct?: number | null;
+  /**
+   * A filter other than dates is on: the daily drawdown is left out, since a day's starting balance
+   * counts every trade that day and the dip only these (rules-auditor, 30 Nov), as the balance line is.
+   */
+  readonly filtered?: boolean;
   /** Days with a journal entry in the range; omit when the journal couldn't be read. */
   readonly loggedDays?: number;
 }
 
-export function liveReportsFigures(trades: readonly LiveTrade[], balances: LiveBalances, { fills = null, dailyStopPct = null, loggedDays }: LiveReportsOptions = {}): ReportsFigures {
+export function liveReportsFigures(trades: readonly LiveTrade[], balances: LiveBalances, { fills = null, filtered = false, dailyStopPct = null, loggedDays }: LiveReportsOptions = {}): ReportsFigures {
   return reportsFigures({
     trades,
     ...(fills ? { fills } : {}),
     openingBalance: balances.openingBalance,
     drawdownFrom: balances.drawdownFrom,
-    ...(balances.balanceBefore ? { dayStartBalance: balances.balanceBefore } : {}),
+    ...(balances.balanceBefore && !filtered ? { dayStartBalance: balances.balanceBefore } : {}),
     dailyStopPct,
     ...(loggedDays !== undefined ? { loggedDays } : {}),
     breakevenR: balances.breakevenR,
@@ -54,9 +59,10 @@ export function liveModelsReport(dataset: Pick<Dataset, "grades">, trades: reado
       id: m.id,
       name: m.name,
       trades: trades.filter((t) => t.model === m.id),
+      // Each grade carries its trade's own breakeven band (the kept-rule win rate and PF).
       graded: trades.flatMap((t) => {
         const g = dataset.grades.get(t.id);
-        return g && g.snapshot.model.id === m.id ? [g] : [];
+        return g && g.snapshot.model.id === m.id ? [{ ...g, breakevenR: t.breakevenR }] : [];
       }),
       current: new Set(m.groups.filter((g) => !g.archived).flatMap((g) => g.rules.filter((r) => !r.archived).map((r) => r.id))),
     })),

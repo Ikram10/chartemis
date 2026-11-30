@@ -12,8 +12,7 @@ export default function ReportsIndex({ searchParams }: PageProps<"/reports">) {
   );
 }
 
-async function ToPerformance({ searchParams }: { searchParams: PageProps<"/reports">["searchParams"] }) {
+async function ToPerformance({ searchParams }: { searchParams: PageProps<"/reports">["searchParams"] }): Promise<never> {
   const q = carriedQuery(await searchParams);
   redirect(`/reports/performance${q ? `?${q}` : ""}` as Route);
-  return null;
 }

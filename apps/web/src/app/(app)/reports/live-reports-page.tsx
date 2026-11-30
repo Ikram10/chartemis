@@ -135,7 +135,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     return <FiguresUnavailable label="Reports" what="Your reports" />;
   }
   const { dataset, trades, filtered, range } = scoped;
-  if (!dataset.trades.length) return <ReportsEmpty importHref="/import" addHref="/add-trade" canAdd={dataset.accounts.length > 0} />;
+  if (!dataset.trades.length) return <ReportsEmpty importHref="/import" addAccountHref="/settings/accounts/add" hasAccount={dataset.accounts.length > 0} />;
   if (!trades.length) return <NoMatches />;
   const narrowed = filtered || range.preset !== "all";
   const notes: string[] = dataset.capped ? [`Reports cover your newest ${MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.`] : [];
@@ -146,13 +146,17 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   // An unread ledger leaves every balance figure out, never guessed from the base balance.
   const balances = liveBalances(dataset, trades, ledgers && !ledgers.failed ? ledgers.trades : null, filtered);
   const figures = ledgersRead
-    ? liveReportsFigures(trades, balances, { fills, dailyStopPct: saved?.settings?.risk.dailyStopPct ?? null, ...(logged !== null ? { loggedDays: logged } : {}) })
+    ? liveReportsFigures(trades, balances, { fills, filtered, dailyStopPct: saved?.settings?.risk.dailyStopPct ?? null, ...(logged !== null ? { loggedDays: logged } : {}) })
     : // Tags and Models read no balance: the summary figures are only the provider's frame.
       reportsFigures({ trades, openingBalance: null, breakevenR: balances.breakevenR });
+  if (!balances.single) notes.push(ledgersRead ? "Your selected accounts use different currencies, so money, % and the drawdown aren't shown. Pick accounts in one currency." : "Your selected accounts use different currencies, so money and % aren't shown. Pick accounts in one currency.");
   if (ledgersRead) {
-    if (!balances.single) notes.push("Your selected accounts use different currencies, so money, % and the drawdown aren't shown. Pick accounts in one currency.");
-    else if (!ledgers || ledgers.failed) notes.push("Your balance couldn't be read just now, so the drawdown isn't shown. Reload the page to try again.");
+    if (!balances.single) {
+      // Said above (Q93).
+    } else if (!ledgers || ledgers.failed) notes.push("Your balance couldn't be read just now, so the drawdown isn't shown. Reload the page to try again.");
     if (!fills) notes.push("Your fills couldn't be read just now, so the drawdown counts each trade at its close.");
+    if (filtered) notes.push("The daily drawdown shows with no filters other than dates: it compares a whole day with your daily stop.");
+    if (!saved) notes.push("Your daily stop couldn't be read just now, so the daily drawdown isn't compared with it.");
     if (balances.drawdownFrom) notes.push(`Drawdown counts from the reset on ${balances.drawdownFrom.at.toISOString().slice(0, 10)}.`);
   }
 
@@ -168,6 +172,8 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       return <FiguresUnavailable label="Tag report" what="Your tag report" />;
     }
     const report = liveTagReport(trades, categories, category ?? "", balances.breakevenR);
+    if (report?.mistakes && dataset.unreadableGrades)
+      notes.push(`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so ${dataset.unreadableGrades === 1 ? "its trade is" : "their trades are"} left out of the clean baseline.`);
     if (!report) return <FiguresUnavailable label="Tag report" what="This tag category" />;
     body = { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/reports/tags/", descriptions, query: carriedQuery(await searchParams) };
   } else if (tab === "models") {

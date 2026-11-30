@@ -97,7 +97,7 @@ export function labLiveReports(params: ParamsInput, tab: "performance" | "overvi
   const balances = liveBalances(dataset, trades, ledger, filtered);
   const scope = narrowed ? { trades: trades.length, rangeLabel: range.label } : null;
   if (!trades.length) return { trades: 0, scope, value: null, body: null } as const;
-  const figures = liveReportsFigures(trades, balances, { fills: LAB_FILLS, dailyStopPct: LAB_SETTINGS.risk.dailyStopPct, loggedDays: dayStats().loggedDays });
+  const figures = liveReportsFigures(trades, balances, { fills: LAB_FILLS, filtered, dailyStopPct: LAB_SETTINGS.risk.dailyStopPct, loggedDays: dayStats().loggedDays });
   const value = { figures, startBalance: balances.startBalance, periodLabel: range.preset === "all" ? "All time" : range.label, tradeHrefBase: "/lab/app-shell/trade/", dayHrefBase: "/lab/app-shell/trades/day#day-", dayAnchor: "key" as const };
   const categories = LAB_LIVE_CATEGORIES;
   const body: LiveReportsBody | null =

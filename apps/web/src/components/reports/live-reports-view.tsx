@@ -50,9 +50,15 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
   return (
     <ReportsProvider value={value}>
       <div className="flex flex-col gap-4">
-        {scope || notes.length ? (
+        {scope || notes.length || isSmallSample(trades) ? (
           <div className="flex flex-col gap-1">
-            {scope ? <FilterScope trades={scope.trades} rangeLabel={scope.rangeLabel} /> : null}
+            {scope ? (
+              <FilterScope trades={scope.trades} rangeLabel={scope.rangeLabel} />
+            ) : isSmallSample(trades) ? (
+              <p className="type-label text-muted-foreground" role="status">
+                {value.periodLabel}: {trades} {trades === 1 ? "trade" : "trades"} · under 10 trades, so the figures are greyed
+              </p>
+            ) : null}
             {notes.map((n) => (
               <p key={n} className="type-label text-muted-foreground" role="status">
                 {n}
@@ -60,7 +66,7 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
             ))}
           </div>
         ) : null}
-        <Greyed when={scope !== null && isSmallSample(trades)}>
+        <Greyed when={isSmallSample(trades)}>
           {body.tab === "performance" ? (
             <PerformanceTab />
           ) : body.tab === "overview" ? (
@@ -77,24 +83,23 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
 }
 
 /** Reports before the first trade: one plain message and the next step (Q20: no slogan). */
-export function ReportsEmpty({ importHref, addHref, canAdd }: { importHref: string; addHref: string; canAdd: boolean }): ReactNode {
+export function ReportsEmpty({ importHref, addAccountHref, hasAccount }: { importHref: string; addAccountHref: string; hasAccount: boolean }): ReactNode {
   return (
     <EmptyState
       title="Reports fill in after your first trades"
       description="Every figure needs trades behind it. Figures under 10 trades are greyed, so the first reports will be marked as a small sample."
       action={
-        canAdd ? (
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link href={importHref as Route} className={buttonVariants()}>
-              <FileUp aria-hidden strokeWidth={1.5} />
-              Import trades
-            </Link>
-            <Link href={addHref as Route} className={buttonVariants({ variant: "outline" })}>
-              <Plus aria-hidden strokeWidth={1.5} />
-              Add trade
-            </Link>
-          </div>
-        ) : undefined
+        hasAccount ? (
+          <Link href={importHref as Route} className={buttonVariants()}>
+            <FileUp aria-hidden strokeWidth={1.5} />
+            Import trades
+          </Link>
+        ) : (
+          <Link href={addAccountHref as Route} className={buttonVariants()}>
+            <Plus aria-hidden strokeWidth={1.5} />
+            Add an account
+          </Link>
+        )
       }
     />
   );
