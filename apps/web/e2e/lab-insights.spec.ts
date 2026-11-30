@@ -27,11 +27,11 @@ for (const theme of THEMES) {
 
 test("Trade page: the Insights button opens from the keyboard and lists the trade's and the day's insights", async ({ page }) => {
   await open(page, "/lab/trade/17-nov");
-  const button = page.getByRole("button", { name: "Insights for this trade: 2" }).filter({ visible: true });
+  const button = page.getByRole("button", { name: "Insights for this trade: 1, and 1 on the day" }).filter({ visible: true });
   await button.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText(/^Scale out ·/)).toBeVisible();
+  await expect(dialog.getByText(/^Closed in parts ·/)).toBeVisible();
   await expect(dialog.getByText("Closed in 2 fills.")).toBeVisible();
   await expect(dialog.getByText(/^Perfect day ·/)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -40,8 +40,8 @@ test("Trade page: the Insights button opens from the keyboard and lists the trad
 
 test("Trade page: a trade with no insights says so", async ({ page }) => {
   await open(page, "/lab/trade/19-nov");
-  await page.getByRole("button", { name: "Insights for this trade: 0" }).filter({ visible: true }).click();
-  await expect(page.getByRole("dialog").getByText("No insights for this trade.")).toBeVisible();
+  await page.getByRole("button", { name: "Insights for this trade: 0, and 0 on the day" }).filter({ visible: true }).click();
+  await expect(page.getByRole("dialog").getByText("None on this trade.")).toBeVisible();
 });
 
 test("Day cards: the owl opens the day's insights; a day without any shows no owl", async ({ page }) => {
@@ -56,7 +56,7 @@ test("Recap: Insights and the weekly edge scan, with a rule that outperformed wh
   const scan = page.locator("section[aria-labelledby=edge-scan]:visible");
   await expect(scan.getByRole("row", { name: /No breakeven before target/ })).toContainText("Outperformed when missed");
   const insights = page.locator("section[aria-labelledby=recap-insights]:visible");
-  await expect(insights.getByText("× 4")).toBeVisible();
+  await expect(insights.getByText("4 days")).toBeVisible();
 });
 
 test("Catalogue: privacy leaves lots out of the sentences", async ({ page }) => {

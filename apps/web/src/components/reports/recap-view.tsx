@@ -4,6 +4,7 @@ import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
+import { INSIGHTS } from "@chartemis/core";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import type { RepEdgeScan, RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
 
+const INSIGHTS_LEVEL = Object.fromEntries(Object.values(INSIGHTS).map((m) => [m.key, m.level]));
 const TONE_CLASS = { warning: "text-ochre", positive: "text-laurel", info: "text-moonlight" } as const;
 const TONE_WORD = { warning: "Watch", positive: "Good", info: "Note" } as const;
 
@@ -30,7 +32,7 @@ function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] })
               <span>
                 {i.label} <span className={cn("type-label", TONE_CLASS[i.tone])}>· {TONE_WORD[i.tone]}</span>
               </span>
-              <span className="tabular-nums text-muted-foreground">× {i.count}</span>
+              <span className="tabular-nums text-muted-foreground">{i.count} {INSIGHTS_LEVEL[i.key] === "day" ? (i.count === 1 ? "day" : "days") : i.count === 1 ? "trade" : "trades"}</span>
             </li>
           ))}
         </ul>
@@ -53,7 +55,7 @@ function EdgeCost({ costR, applied, missed }: { costR: number | null; applied: n
     <span className="inline-flex flex-col items-end gap-0.5">
       <span className="tabular-nums text-muted-foreground">{signedR(costR)}</span>
       <span className="type-label whitespace-normal text-right text-muted-foreground">
-        {sign > 0 ? "Outperformed when missed" : "Same as when kept"} (n = {missed})
+        {sign > 0 ? "Outperformed when missed" : "Same as when kept"} <span className="whitespace-nowrap">(n = {missed})</span>
       </span>
     </span>
   );
@@ -67,8 +69,7 @@ function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
         Edge scan
       </h2>
       <p className="type-label text-muted-foreground">
-        What each missed rule cost this week: (average R when missed − average R when kept) × misses, over {scan.graded} graded{" "}
-        {scan.graded === 1 ? "trade" : "trades"}, discretionary left out.
+        Rule cost = (average R when missed − average R when kept) × misses. Over {scan.graded} graded {scan.graded === 1 ? "trade" : "trades"}, discretionary left out.
       </p>
       {scan.rows.length ? (
         <Table className="text-[13px]">
@@ -83,8 +84,12 @@ function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
             {scan.rows.map((row) => (
               <TableRow key={row.id} className="h-10">
                 <TableCell className="whitespace-normal">{row.text}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {row.missed} of {row.applied}
+                <TableCell className="text-right">
+                  <SampleSized trades={row.applied} className="justify-end">
+                    <span className="tabular-nums">
+                      {row.missed} of {row.applied}
+                    </span>
+                  </SampleSized>
                 </TableCell>
                 <TableCell className="text-right">
                   <EdgeCost costR={row.costR} applied={row.applied} missed={row.missed} />

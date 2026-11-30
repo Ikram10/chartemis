@@ -9,7 +9,7 @@ import { LAB_INSIGHTS, SAMPLE_FACTS } from "@/lab/insights-data";
 export default function LabInsightsPage() {
   const counts = Object.fromEntries(insightCounts(LAB_INSIGHTS).map((c) => [c.key, c.count]));
   return (
-    <AppShell active="reports" now={LAB_NOW}>
+    <AppShell active={null} now={LAB_NOW}>
       <div className="flex flex-col gap-6">
         <PageHeader title="Insights" soon dateRange="" account={null} />
         <InsightsCatalogue counts={counts} sampleFacts={SAMPLE_FACTS} countsLabel="Fixture month" />

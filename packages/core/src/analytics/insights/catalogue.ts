@@ -5,6 +5,8 @@
  * typed) MAE / MFE. Price-path insights (green to breakeven, green to red, red to green, most time in
  * drawdown, not strong) wait for price data in V2 and are not listed here.
  *
+ * Labels are Chartemis's own plain words (no TradeZella copy, non-negotiables 5–6; proposed at Checkpoint A);
+ * keys keep the feature-parity §10 names.
  * The thresholds are app constants proposed at Checkpoint A (TradeZella's are undocumented), not a
  * user's trading rules: the daily stop and the perfect day come from the user's own settings.
  */
@@ -62,32 +64,32 @@ export interface InsightMeta {
 const meta = (key: InsightKey, level: InsightLevel, label: string, tone: InsightTone, needs: readonly InsightNeeds[] = ["fills"]): InsightMeta => ({ key, level, label, tone, needs });
 
 export const INSIGHTS: Readonly<Record<InsightKey, InsightMeta>> = {
-  "exceeded-average-hold": meta("exceeded-average-hold", "trade", "Exceeded average hold time", "info", ["fills", "history"]),
-  "held-loser-long": meta("held-loser-long", "trade", "Held loser long", "warning", ["fills", "history"]),
-  "loss-streak-short-gap": meta("loss-streak-short-gap", "trade", "Loss streak, short gap", "warning"),
-  "scale-in": meta("scale-in", "trade", "Scale in", "info"),
-  "scale-out": meta("scale-out", "trade", "Scale out", "info"),
-  "unusual-volume": meta("unusual-volume", "trade", "Unusual volume", "info", ["fills", "history"]),
-  "peak-above-average-win": meta("peak-above-average-win", "trade", "Peak above average win, closed below", "warning", ["mfe", "history"]),
-  "maximise-profit": meta("maximise-profit", "trade", "Maximise your profit", "info", ["mfe"]),
-  "no-drawdown": meta("no-drawdown", "trade", "No drawdown", "positive", ["mae"]),
-  "drawdown-exceeds-profit": meta("drawdown-exceeds-profit", "trade", "Drawdown exceeds profit", "warning", ["mae"]),
-  "drawdown-vs-profit-positive": meta("drawdown-vs-profit-positive", "trade", "Small drawdown for the profit", "positive", ["mae"]),
-  "average-loss-exceeds-average-win": meta("average-loss-exceeds-average-win", "day", "Average loss exceeds average win", "warning"),
-  "deep-in-drawdown": meta("deep-in-drawdown", "day", "Deep in drawdown", "warning", ["fills", "daily-stop"]),
-  "flip-flop-red": meta("flip-flop-red", "day", "Flip-flop, ended red", "warning"),
-  "flip-flop-green": meta("flip-flop-green", "day", "Flip-flop, ended green", "info"),
-  "gave-back-peak": meta("gave-back-peak", "day", "Gave back peak profit", "warning"),
-  "high-conviction": meta("high-conviction", "day", "High conviction", "info", ["fills", "history"]),
-  overconfidence: meta("overconfidence", "day", "Overconfidence", "warning"),
-  overtrading: meta("overtrading", "day", "Overtrading vs 60-day average", "warning", ["fills", "history"]),
+  "exceeded-average-hold": meta("exceeded-average-hold", "trade", "Held longer than usual", "info", ["fills", "history"]),
+  "held-loser-long": meta("held-loser-long", "trade", "Loss held longer than your winners", "warning", ["fills", "history"]),
+  "loss-streak-short-gap": meta("loss-streak-short-gap", "trade", "Second loss soon after a loss", "warning"),
+  "scale-in": meta("scale-in", "trade", "Added to the position", "info"),
+  "scale-out": meta("scale-out", "trade", "Closed in parts", "info"),
+  "unusual-volume": meta("unusual-volume", "trade", "Unusual size", "info", ["fills", "history"]),
+  "peak-above-average-win": meta("peak-above-average-win", "trade", "Passed your average win, closed below it", "warning", ["mfe", "history"]),
+  "maximise-profit": meta("maximise-profit", "trade", "Kept under half the move", "info", ["mfe"]),
+  "no-drawdown": meta("no-drawdown", "trade", "Never went against you", "positive", ["mae"]),
+  "drawdown-exceeds-profit": meta("drawdown-exceeds-profit", "trade", "Went against you more than it made", "warning", ["mae"]),
+  "drawdown-vs-profit-positive": meta("drawdown-vs-profit-positive", "trade", "Small dip for the result", "positive", ["mae"]),
+  "average-loss-exceeds-average-win": meta("average-loss-exceeds-average-win", "day", "Losses bigger than wins", "warning"),
+  "deep-in-drawdown": meta("deep-in-drawdown", "day", "Near your daily stop", "warning", ["fills", "daily-stop"]),
+  "flip-flop-red": meta("flip-flop-red", "day", "Result swung, ended down", "warning"),
+  "flip-flop-green": meta("flip-flop-green", "day", "Result swung, ended up", "info"),
+  "gave-back-peak": meta("gave-back-peak", "day", "Gave back much of the day's peak", "warning"),
+  "high-conviction": meta("high-conviction", "day", "Larger size than usual", "info", ["fills", "history"]),
+  overconfidence: meta("overconfidence", "day", "Sized up after a win", "warning"),
+  overtrading: meta("overtrading", "day", "Many more trades than usual", "warning", ["fills", "history"]),
   "unusual-trade-count": meta("unusual-trade-count", "day", "Unusual number of trades", "info", ["fills", "history"]),
-  "patience-paid-off": meta("patience-paid-off", "day", "Patience paid off", "positive", ["fills", "history"]),
+  "patience-paid-off": meta("patience-paid-off", "day", "Held a winner to its planned R", "positive", ["fills", "history"]),
   "perfect-day": meta("perfect-day", "day", "Perfect day", "positive", ["progress"]),
-  "revenge-cycle": meta("revenge-cycle", "day", "Revenge cycle", "warning"),
-  "tilt-session": meta("tilt-session", "day", "Tilt session", "warning"),
-  "left-money-on-table": meta("left-money-on-table", "day", "Left money on the table", "info", ["mfe"]),
-  "low-efficiency": meta("low-efficiency", "day", "Low efficiency", "warning", ["mfe"]),
+  "revenge-cycle": meta("revenge-cycle", "day", "Larger trade soon after a loss", "warning"),
+  "tilt-session": meta("tilt-session", "day", "Several losses close together", "warning"),
+  "left-money-on-table": meta("left-money-on-table", "day", "Winners kept under half the move", "info", ["mfe"]),
+  "low-efficiency": meta("low-efficiency", "day", "Winners kept under a third of the move", "warning", ["mfe"]),
 };
 
 /** The proposed thresholds (Checkpoint A, applied until Ikram decides). */
@@ -96,24 +98,24 @@ export const INSIGHT_THRESHOLDS = {
   baselineDays: 60,
   /** Below this many history trades, comparisons with your average are skipped. */
   baselineMinTrades: 10,
-  /** Exceeded average hold time: hold ≥ this × your average hold. */
+  /** Held longer than usual: hold ≥ this × your average hold. */
   holdMultiple: 2,
-  /** Held loser long: a loss held ≥ this × your average winner's hold. */
+  /** Loss held longer than your winners: a loss held ≥ this × your average winner's hold. */
   loserHoldMultiple: 1.5,
-  /** Loss streak, short gap: a loss opened within this many minutes of the previous loss closing. */
+  /** Second loss soon after a loss: a loss opened within this many minutes of the previous loss closing. */
   lossGapMin: 15,
-  /** Unusual volume: lots ≥ high × or ≤ low × your average lots. */
+  /** Unusual size: lots ≥ high × or ≤ low × your average lots. */
   volumeHigh: 1.5,
   volumeLow: 0.5,
-  /** Maximise your profit: a winner kept less than this share of its MFE (gross R ÷ MFE in R). */
+  /** Kept under half the move: a winner kept less than this share of its MFE (gross R ÷ MFE in R). */
   captureMin: 0.5,
-  /** Small drawdown for the profit: a winner whose MAE in R is at most this share of its net R. */
+  /** Small dip for the result: a winner whose MAE in R is at most this share of its net R. */
   maeShareOfProfit: 0.5,
-  /** Deep in drawdown: the day's worst realised dip reached this share of your daily stop. */
+  /** Near your daily stop: the day's worst realised dip reached this share of your daily stop. */
   deepDrawdownShare: 0.75,
   /** Flip-flop: the day's realised result (after each exit) changed sign at least this many times. */
   flipFlopCrossings: 2,
-  /** Gave back peak profit: a realised peak of at least this many R, then at least this share given back. */
+  /** Gave back much of the day's peak: a realised peak of at least this many R, then at least this share given back. */
   peakMinR: 1,
   giveBackShare: 0.5,
   /** High conviction: the day's average lots ≥ this × your average lots. */
@@ -132,9 +134,9 @@ export const INSIGHT_THRESHOLDS = {
   tiltLosses: 3,
   /** …this many minutes. */
   tiltWindowMin: 60,
-  /** Left money on the table: the day's winners kept less than this share of their MFE… */
+  /** Winners kept under half the move: the day's winners kept less than this share of their MFE… */
   dayCaptureMin: 0.5,
-  /** …low efficiency below this share (replaces Left money on the table). */
+  /** …low efficiency below this share (replaces Winners kept under half the move). */
   dayCaptureLow: 0.33,
 } as const;
 

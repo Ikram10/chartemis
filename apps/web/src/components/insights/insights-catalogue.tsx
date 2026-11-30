@@ -27,7 +27,14 @@ function Section({ title, keys, props }: { title: string; keys: readonly Insight
       <h2 id={id} className="type-card-title">
         {title}
       </h2>
-      <Table className="text-[13px]" scrollLabel={title}>
+      <Table className="table-fixed text-[13px]" scrollLabel={title}>
+        <colgroup>
+          <col className="w-[24%]" />
+          <col className="w-[26%]" />
+          <col className="w-[26%]" />
+          <col className="w-[14%]" />
+          <col className="w-[10%]" />
+        </colgroup>
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Insight</TableHead>
@@ -47,15 +54,15 @@ function Section({ title, keys, props }: { title: string; keys: readonly Insight
                   <span className="inline-flex items-start gap-2">
                     <OwlGlyph size={16} aria-hidden className={cn("mt-0.5 shrink-0", TONE_CLASS[m.tone])} />
                     <span className="flex flex-col">
-                      <span className="font-medium">{m.label}</span>
+                      <span className="whitespace-normal font-medium">{m.label}</span>
                       <span className={cn("type-label", TONE_CLASS[m.tone])}>{TONE_WORD[m.tone]}</span>
                     </span>
                   </span>
                 </TableCell>
-                <TableCell className="max-w-[320px] whitespace-normal align-top">{INSIGHT_RULES[k]}</TableCell>
-                <TableCell className="max-w-[320px] whitespace-normal align-top text-muted-foreground">{insightSentence({ key: k, facts: props.sampleFacts[k] }, { privacy })}</TableCell>
+                <TableCell className="whitespace-normal align-top">{INSIGHT_RULES[k]}</TableCell>
+                <TableCell className="whitespace-normal align-top text-muted-foreground">{insightSentence({ key: k, facts: props.sampleFacts[k] }, { privacy })}</TableCell>
                 <TableCell className="whitespace-normal align-top text-muted-foreground">{needs.length ? needs.join(" · ") : "Fills"}</TableCell>
-                <TableCell className="text-right align-top tabular-nums">{props.counts[k] ?? 0}</TableCell>
+                <TableCell className={cn("text-right align-top tabular-nums", !props.counts[k] && "text-muted-foreground")}>{props.counts[k] ?? 0}</TableCell>
               </TableRow>
             );
           })}

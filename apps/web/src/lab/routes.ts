@@ -272,7 +272,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/trade/17-nov?insights=open" as Route,
     title: "Trade page, Insights open",
-    description: "The header's Insights list on 17 Nov: Scale out and the day's Perfect day (5E).",
+    description: "The header's Insights list on 17 Nov: Closed in parts and the day's Perfect day (5E).",
   },
   {
     path: "/lab/reports/recaps/weekly-2026-11-09" as Route,

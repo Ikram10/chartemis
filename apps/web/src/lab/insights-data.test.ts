@@ -24,7 +24,7 @@ describe("fixture month insights (fixtures.md Insights, 5E)", () => {
     const week = labRecap("weekly-2026-11-09")!;
     expect(week.insights).toEqual([
       { key: "perfect-day", label: "Perfect day", tone: "positive", count: 4 },
-      { key: "scale-out", label: "Scale out", tone: "info", count: 1 },
+      { key: "scale-out", label: "Closed in parts", tone: "info", count: 1 },
     ]);
     expect(week.edgeScan).not.toBeNull();
     expect(week.edgeScan!.graded).toBe(4); // 9, 11, 12, 13 Nov (no trade on the 10th)
