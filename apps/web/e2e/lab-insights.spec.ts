@@ -27,7 +27,7 @@ for (const theme of THEMES) {
 
 test("Trade page: the Insights button opens from the keyboard and lists the trade's and the day's insights", async ({ page }) => {
   await open(page, "/lab/trade/17-nov");
-  const button = page.getByRole("button", { name: "Insights for this trade: 1, and 1 on the day" }).filter({ visible: true });
+  const button = page.getByRole("button", { name: "Insights 1 on this trade, 1 on the day" }).filter({ visible: true });
   await button.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
@@ -40,7 +40,7 @@ test("Trade page: the Insights button opens from the keyboard and lists the trad
 
 test("Trade page: a trade with no insights says so", async ({ page }) => {
   await open(page, "/lab/trade/19-nov");
-  await page.getByRole("button", { name: "Insights for this trade: 0, and 0 on the day" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Insights 0 on this trade, 0 on the day" }).filter({ visible: true }).click();
   await expect(page.getByRole("dialog").getByText("None on this trade.")).toBeVisible();
 });
 

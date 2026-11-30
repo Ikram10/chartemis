@@ -70,7 +70,7 @@ export function InsightsPopover({ insights, defaultOpen = false }: { insights: r
   const day = insights.filter((i) => i.level === "day");
   return (
     <Popover defaultOpen={defaultOpen}>
-      <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights for this trade: ${own.length}, and ${day.length} on the day`} />}>
+      <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${own.length} on this trade, ${day.length} on the day`} />}>
         <OwlGlyph size={18} aria-hidden className="text-bronze" />
         Insights <span className="tabular-nums text-muted-foreground">{own.length}</span>
       </PopoverTrigger>
