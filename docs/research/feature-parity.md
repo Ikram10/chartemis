@@ -155,6 +155,13 @@ Overview stat list: total, avg daily, avg winning-day and losing-day P&L; avg wi
 - consistency's σ is the population σ over the trading days; profit factor is on net R with breakevens left out (as `reportStats`; Q7 still open);
 - each band is interpolated over its whole span ([2.4, 2.6) for 90–99), so 2.59 scores 98.55.
 
+**On the live Dashboard (5B-ii, 29 Nov 2026):**
+- the balance line is the ledger's balance after each close, so payouts and resets inside the period show as they happened (Q81); a payout lowers the peak alike, so it is never a drawdown (Q86);
+- a reset inside the period restarts the drawdown and Health's drawdown and recovery axes from the ledger's balance then, and the page says so;
+- fills are booked in time order across overlapping trades; a stored trade's per-exit gross is its gross split by price move × lots (exact with one exit), and partial closes that offset each other count the trade whole at its close;
+- the drawdown chart is drawn at each trade's close; its "Max" is the fill-by-fill figure (both labelled);
+- with a filter other than dates (symbol, model, tag…) the balance line isn't drawn (the trades aren't the account's whole history); drawdown % and Health read "on these trades" from the same opening balance (to confirm with Ikram).
+
 **% view (Q30, Ikram 29 Nov 2026):** period figures (KPIs, cumulative, daily bars, calendar) are net ÷ the base balance; the balance line in % is the balance ÷ its opening balance; the drawdown chart in % is (balance − peak) ÷ peak. The Trade page's Net ROI stays net ÷ the balance before the trade, labelled so.
 
 Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).

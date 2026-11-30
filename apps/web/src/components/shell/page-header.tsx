@@ -13,7 +13,7 @@ export interface PageHeaderProps {
   readonly breadcrumb?: string;
   readonly title: string;
   /** A slogan in its one home (master-plan §3), e.g. the Dashboard's. */
-  readonly slogan?: string;
+  readonly slogan?: ReactNode;
   readonly filterCategories?: readonly FilterCategory[];
   /** No Filters or Date range: nothing to filter before the first trade. */
   readonly soon?: boolean;
@@ -51,7 +51,7 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
         <div className="flex flex-col gap-1">
           {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
           <h1 className="type-page-title">{title}</h1>
-          {slogan ? <p className="type-label text-muted-foreground">{slogan}</p> : null}
+          {typeof slogan === "string" ? <p className="type-label text-muted-foreground">{slogan}</p> : (slogan ?? null)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}

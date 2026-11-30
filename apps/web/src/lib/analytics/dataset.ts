@@ -1,5 +1,5 @@
 import "server-only";
-import { wallTime, type AnalyticsTrade } from "@chartemis/core";
+import { wallTime, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import type { AccountForm } from "@/lib/accounts/model";
@@ -7,6 +7,7 @@ import { loadForUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
+import type { DisciplineItem } from "@/lib/dashboard/figures";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 
 /**
@@ -37,6 +38,10 @@ export interface Dataset {
   /** What the Filters panel offers, from your own data. */
   readonly sources: FilterSources;
   readonly tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
+  /** Each graded trade's sections as graded, for Discipline (Q139, Q140): from its stored snapshot only. */
+  readonly grades: ReadonlyMap<string, DisciplineItem>;
+  /** Grades whose snapshot couldn't be read: left out of Discipline, and counted so the page says so. */
+  readonly unreadableGrades: number;
 }
 
 type Page<T> = (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -60,25 +65,48 @@ async function pages<T>(page: Page<T>, max: number): Promise<{ rows: T[]; capped
 /** Ids per request: 100 uuids keep the query string near 4 KB (as `lib/grading/reviews`). */
 const CHUNK = 100;
 
-/** Every row for these trade ids, chunk by chunk in parallel; throws on a failed read. */
-async function byTradeIds<T>(ids: readonly string[], page: (ids: string[]) => Page<T>): Promise<T[]> {
+/** Chunks read at once: bounded, so 20,000 trades never fan out to hundreds of requests (server-code-reviewer, 29 Nov). */
+const PARALLEL = 8;
+
+/** Every row for these trade ids, chunk by chunk, `PARALLEL` at a time; throws on a failed read. */
+export async function byTradeIds<T>(ids: readonly string[], page: (ids: string[]) => Page<T>): Promise<T[]> {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
-  const parts = await Promise.all(
-    chunks.map(async (chunk) => {
-      // A chunk of 100 trades has at most a few thousand tag rows: a cap here would be a bug, so it throws.
-      const { rows, capped } = await pages(page(chunk), CHUNK * 100);
-      if (capped) throw new Error("Could not read your trades");
-      return rows;
-    }),
-  );
-  return parts.flat();
+  const out: T[] = [];
+  for (let i = 0; i < chunks.length; i += PARALLEL) {
+    const parts = await Promise.all(
+      chunks.slice(i, i + PARALLEL).map(async (chunk) => {
+        // A chunk of 100 trades has at most a few thousand rows: a cap here would be a bug, so it throws.
+        const { rows, capped } = await pages(page(chunk), CHUNK * 100);
+        if (capped) throw new Error("Could not read your trades");
+        return rows;
+      }),
+    );
+    for (const p of parts) out.push(...p);
+  }
+  return out;
 }
 
 /** A stored snapshot's groups (schema 1): did any hard rule read "missed"? Anything unreadable is no. */
 function hardMissed(groups: unknown): boolean {
   if (!Array.isArray(groups)) return false;
   return groups.some((g) => Array.isArray((g as { rules?: unknown })?.rules) && (g as { rules: unknown[] }).rules.some((r) => (r as { kind?: unknown; result?: unknown })?.kind === "hard" && (r as { result?: unknown }).result === "missed"));
+}
+
+/**
+ * A stored snapshot's groups (schema 1) as Discipline reads them: each group's id, title, whether it
+ * is a graded section, and each rule's result. Null when anything Discipline needs is missing, so an
+ * unreadable grade is left out rather than read wrong (non-negotiable 3).
+ */
+function sectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
+  if (!Array.isArray(groups)) return null;
+  for (const g of groups as unknown[]) {
+    const x = g as { id?: unknown; title?: unknown; graded?: unknown; rules?: unknown };
+    if (typeof x?.id !== "string" || typeof x.title !== "string" || typeof x.graded !== "boolean" || !Array.isArray(x.rules)) return null;
+    if (!(x.rules as unknown[]).every((r) => ["met", "missed", "na", "undecided"].includes((r as { result?: unknown })?.result as string))) return null;
+  }
+  // Checked above for every field Discipline reads (`sectionIn`: id, graded, rules[].result; the radar: title).
+  return groups as GradeSnapshot["groups"];
 }
 
 const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
@@ -104,7 +132,7 @@ async function read(pathname: string): Promise<Dataset> {
     windows: saved.settings?.executionWindows.map((w) => w.label) ?? [],
   };
   const ids = accounts.map((a) => a.id);
-  if (!ids.length) return { ...base, trades: [], capped: false, sources: { symbols: [], models, tagCategories, ...settingsSources } };
+  if (!ids.length) return { ...base, trades: [], capped: false, grades: new Map(), unreadableGrades: 0, sources: { symbols: [], models, tagCategories, ...settingsSources } };
 
   const supabase = await createClient();
   // Newest first, so a cap keeps the recent trades; put back in close order below.
@@ -127,7 +155,7 @@ async function read(pathname: string): Promise<Dataset> {
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups are read, for "hard rule missed" as graded (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, schema:snapshot->schema, groups:snapshot->groups").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
   ]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
@@ -176,10 +204,20 @@ async function read(pathname: string): Promise<Dataset> {
         aPlus: review?.a_plus ?? false,
       };
     });
+  const grades = new Map<string, DisciplineItem>();
+  let unreadableGrades = 0;
+  for (const r of reviews) {
+    const groups = r.schema === 1 ? sectionsOf(r.groups) : null;
+    if (!groups) unreadableGrades++;
+    // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
+    if (groups) grades.set(r.trade_id, { snapshot: { discretionary: r.discretionary, model: { id: r.model_id ?? "" }, groups } });
+  }
   return {
     ...base,
     trades: out,
     capped: trades.capped,
+    grades,
+    unreadableGrades,
     sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources },
   };
 }

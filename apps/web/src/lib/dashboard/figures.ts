@@ -24,7 +24,13 @@ import {
   type RealisedTrade,
   type TradeResult,
 } from "@chartemis/core";
-import { disciplineOf, sectionIn, type GradedItem } from "@/lib/grading/figures";
+import type { GradeSnapshot } from "@chartemis/core";
+import { disciplineOf, sectionIn } from "@/lib/grading/figures";
+
+/** What Discipline reads of a stored grade: whether it was discretionary, its model and its sections as graded. */
+export interface DisciplineItem {
+  readonly snapshot: Pick<GradeSnapshot, "discretionary" | "groups"> & { readonly model: Pick<GradeSnapshot["model"], "id"> };
+}
 
 /** A figure in every unit; R is null when no trade in it has an R. */
 export interface DashAmount {
@@ -108,6 +114,11 @@ export interface DashboardFigures {
   readonly daily: readonly DashDay[];
   /** Balance after each trade, from the base balance; null with mixed currencies (Q93). */
   readonly balance: { readonly start: number; readonly points: readonly { readonly label: string; readonly balance: number }[] } | null;
+  /**
+   * The drawdown chart in % at each trade's close: (balance − peak) ÷ peak on the trades' results only,
+   * so a payout (Q86) never reads as a fall; it restarts at a reset inside the period. Null with no money base.
+   */
+  readonly drawdownPct: readonly { readonly label: string; readonly drawdown: number }[] | null;
   /** The deepest realised fall: R, money, % of peak; null with mixed currencies or no fall. */
   readonly maxDrawdown: { readonly r: number | null; readonly money: number; readonly pct: number; readonly from: string; readonly trough: string } | null;
   readonly scatter: readonly DashScatterPoint[];
@@ -120,22 +131,34 @@ export interface DashboardInput {
   /** The selected trades in close order. */
   readonly trades: readonly AnalyticsTrade[];
   /** Their stored grades (snapshots), for Discipline. */
-  readonly graded: readonly GradedItem[];
+  readonly graded: readonly DisciplineItem[];
   /** The selected accounts' base balances added together, the base for % (Q30); null when their currencies differ (Q93). */
   readonly startBalance: number | null;
   /**
    * The balance just before the set's first trade (the ledger's, so a date range that starts later
    * starts from the real balance, not the base); the balance line, drawdown % and recovery factor
-   * run from it. Defaults to `startBalance`. Payouts and resets inside the period aren't modelled
-   * here yet (5B-ii takes the ledger's path).
+   * run from it. Defaults to `startBalance`.
    */
   readonly openingBalance?: number | null;
+  /**
+   * The ledger's balance just after an instant (5B-ii): the balance line's points, so payouts and
+   * resets inside the period show as they happened (Q81). Without it the line is the opening
+   * balance plus each trade's net.
+   */
+  readonly balanceAt?: (at: Date) => number;
+  /**
+   * A reset inside the period (Q81: the account starts again at its base; the peak restarts): the
+   * drawdown and Health's drawdown and recovery axes run from it, on the trades closed after it,
+   * from `opening` (the ledger's balance then). A payout needs nothing here: it lowers the balance
+   * and the peak alike (Q86), so it is never a drawdown.
+   */
+  readonly drawdownFrom?: { readonly at: Date; readonly opening: number } | null;
   /**
    * Each trade's fills, for the realised drawdown fill by fill (feature-parity "Drawdown": half the
    * commission at entry, each exit as it closes; Ikram 29 Nov 2026). A trade missing here counts
    * whole at its close.
    */
-  readonly fills?: ReadonlyMap<string, RealisedTrade>;
+  readonly fills?: ReadonlyMap<string, RealisedTrade & { readonly at?: readonly string[] }>;
   /** The band the selected accounts share for a day's result, else ±0.1R. */
   readonly breakevenR: number;
   readonly timeZone: string;
@@ -162,7 +185,7 @@ const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgW
 const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 
 /** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
-export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
+export function disciplineView(graded: readonly DisciplineItem[]): DisciplineView {
   const { score } = disciplineOf(graded);
   const kept = graded.filter((g) => !g.snapshot.discretionary);
   const n = kept.length;
@@ -170,7 +193,7 @@ export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
   if (!kept.length) return { score, graded: n, discretionary, axes: null };
   // One radar only when every graded trade has the same graded sections, by title and order (the
   // London/NY FX templates share their five); otherwise the axes wouldn't mean one thing.
-  const sectionsOf = (g: GradedItem) => g.snapshot.groups.filter((x) => x.graded);
+  const sectionsOf = (g: DisciplineItem) => g.snapshot.groups.filter((x) => x.graded);
   const sections = sectionsOf(kept[0]!);
   const shape = sections.map((s) => s.title).join("\u0000");
   if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, discretionary, axes: null };
@@ -188,16 +211,18 @@ export function disciplineView(graded: readonly GradedItem[]): DisciplineView {
 }
 
 /**
- * The realised path as drawdown points: one per fill when the trade's fills are known, else one at
- * its close. Money moves fill by fill; R is booked whole at the trade's last fill (null for a trade
- * with no R), so a fall's R depth counts closed trades only.
+ * The realised path as drawdown points, in time order across trades (rules-auditor, 29 Nov: fills of
+ * overlapping trades interleave): one per fill when the trade's fills and their times are known, else
+ * one at its close. Money moves fill by fill; R is booked whole at the trade's last fill (null for a
+ * trade with no R), so a fall's R depth counts closed trades only.
  */
-export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: ReadonlyMap<string, RealisedTrade>): DrawdownPoint[] {
-  const out: DrawdownPoint[] = [];
+export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: DashboardInput["fills"]): DrawdownPoint[] {
+  const events: { t: number; seq: number; point: DrawdownPoint }[] = [];
+  let seq = 0;
   for (const t of trades) {
     const f = fills?.get(t.id);
     if (!f || !f.fills.length) {
-      out.push({ label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } });
+      events.push({ t: t.closedAt.getTime(), seq: seq++, point: { label: t.id, amount: { r: t.r, money: t.net, pips: t.pips } } });
       continue;
     }
     const path = realisedPath([f]);
@@ -207,16 +232,36 @@ export function realisedPoints(trades: readonly AnalyticsTrade[], fills?: Readon
       // The path ends at gross − commission; the stored net also takes swap, so the last fill closes the gap.
       const money = last ? t.net - prev : cum - prev;
       prev = last ? t.net : cum;
-      out.push({ label: t.id, amount: { r: last ? t.r : null, money, pips: last ? t.pips : 0 } });
+      // A fill with no time (the lab's fixtures) is placed at the trade's close, in trade order.
+      const at = f.at?.[i] ? Date.parse(f.at[i]!) : Number.NaN;
+      events.push({ t: Number.isFinite(at) ? at : t.closedAt.getTime(), seq: seq++, point: { label: t.id, amount: { r: last ? t.r : null, money, pips: last ? t.pips : 0 } } });
     });
   }
-  return out;
+  return events.sort((a, b) => a.t - b.t || a.seq - b.seq).map((e) => e.point);
+}
+
+/**
+ * The deepest realised fall over the trades, from the opening balance; after a reset inside the
+ * period, over the trades closed after it from the ledger's balance then (Q81). Null with no money
+ * base (mixed currencies, an unread ledger) or no trades to measure.
+ */
+function drawdownOf(trades: readonly AnalyticsTrade[], opening: number | null, fills: DashboardInput["fills"], from: DashboardInput["drawdownFrom"]) {
+  const base = from ? from.opening : opening;
+  const list = from ? trades.filter((t) => t.closedAt.getTime() >= from.at.getTime()) : trades;
+  if (base === null || !(base > 0) || !list.length) return null;
+  return maxDrawdown(realisedPoints(list, fills), base);
 }
 
 /** The Health score (feature-parity "Health score", Q9/Q12/Q153), with each axis's value and score. */
-export function healthView(trades: readonly AnalyticsTrade[], startBalance: number | null, breakevenR: number, fills?: ReadonlyMap<string, RealisedTrade>): HealthView {
+export function healthView(
+  trades: readonly AnalyticsTrade[],
+  startBalance: number | null,
+  breakevenR: number,
+  fills?: DashboardInput["fills"],
+  drawdownFrom?: DashboardInput["drawdownFrom"],
+): HealthView {
   const stats = reportStats(trades, breakevenR);
-  const dd = startBalance !== null && startBalance > 0 && trades.length ? maxDrawdown(realisedPoints(trades, fills), startBalance) : null;
+  const dd = drawdownOf(trades, startBalance, fills, drawdownFrom);
   const days = tradeDays(trades, breakevenR);
   const h = healthScore({
     profitFactor: stats.profitFactor,
@@ -239,7 +284,7 @@ export function healthView(trades: readonly AnalyticsTrade[], startBalance: numb
   };
 }
 
-export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, fills, breakevenR, timeZone }: DashboardInput): DashboardFigures {
+export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, balanceAt, drawdownFrom = null, fills, breakevenR, timeZone }: DashboardInput): DashboardFigures {
   // Money figures need one currency: with none for %, there's none for the balance either (Q93).
   const opening = startBalance === null ? null : openingBalance;
   const withR = trades.filter((t) => t.r !== null).length;
@@ -258,14 +303,32 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
 
   let balance: DashboardFigures["balance"] = null;
   let drawdown: DashboardFigures["maxDrawdown"] = null;
+  let drawdownPct: { label: string; drawdown: number }[] | null = null;
   if (opening !== null && opening > 0) {
     let running = opening;
-    balance = { start: opening, points: [{ label: "Start", balance: opening }, ...series.map((p) => ({ label: p.label, balance: (running += p.money) }))] };
-    if (trades.length) {
-      const labels = new Map(series.map((p) => [p.id, p.label]));
-      const dd = maxDrawdown(realisedPoints(trades, fills), opening);
-      if (dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
+    // The ledger's balance after each close when given (payouts and resets in place), else opening + net.
+    balance = {
+      start: opening,
+      points: [{ label: "Start", balance: opening }, ...trades.map((t, i) => ({ label: series[i]!.label, balance: balanceAt ? balanceAt(t.closedAt) : (running += t.net) }))],
+    };
+    drawdownPct = [];
+    let level = opening;
+    let peak = opening;
+    let restarted = false;
+    drawdownPct.push({ label: "Start", drawdown: 0 });
+    for (const [i, t] of trades.entries()) {
+      if (drawdownFrom && !restarted && t.closedAt.getTime() >= drawdownFrom.at.getTime()) {
+        level = drawdownFrom.opening;
+        peak = drawdownFrom.opening;
+        restarted = true;
+      }
+      level += t.net;
+      peak = Math.max(peak, level);
+      drawdownPct.push({ label: series[i]!.label, drawdown: peak > 0 ? ((level - peak) / peak) * 100 : 0 });
     }
+    const labels = new Map(series.map((p) => [p.id, p.label]));
+    const dd = drawdownOf(trades, opening, fills, drawdownFrom);
+    if (dd && dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
   }
 
   const scatter = trades.flatMap((t): DashScatterPoint[] =>
@@ -274,7 +337,8 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
 
   const recent = [...trades]
     .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : 1))
-    .slice(0, 6)
+    // 12, so the two-row card at 3xl fills; below 3xl the grid shows the first 6.
+    .slice(0, 12)
     .map((t): DashRecent => ({ ...point(t), symbol: t.symbol, closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}` }));
 
   return {
@@ -283,10 +347,11 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     series,
     daily,
     balance,
+    drawdownPct,
     maxDrawdown: drawdown,
     scatter,
     recent,
-    health: healthView(trades, opening, breakevenR, fills),
+    health: healthView(trades, opening, breakevenR, fills, drawdownFrom),
     discipline: disciplineView(graded),
   };
 }

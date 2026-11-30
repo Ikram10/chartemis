@@ -77,17 +77,6 @@ function cumulativeOf(series: DashboardFigures["series"], mode: ViewMode, startB
   return out;
 }
 
-/** In %: (balance − peak) ÷ peak, the same measure as the max drawdown (feature-parity "Drawdown"). */
-function drawdownPctOf(points: readonly { readonly label: string; readonly balance: number }[]) {
-  const out: { day: string; drawdown: number }[] = [];
-  let peak = 0;
-  for (const p of points) {
-    peak = Math.max(peak, p.balance);
-    out.push({ day: p.label, drawdown: peak > 0 ? ((p.balance - peak) / peak) * 100 : 0 });
-  }
-  return out;
-}
-
 /** How far the running total sits below its running peak. */
 function drawdownOf(cumulative: readonly CumulativePoint[]) {
   const out: { day: string; drawdown: number }[] = [];
@@ -113,13 +102,19 @@ export interface DashboardGridProps {
   readonly openPositions?: boolean;
   /** The user's zone, for the scatter's definition. */
   readonly zoneLabel: string;
+  /** Shown in place of the balance line when there is none (mixed currencies, an unread ledger, filters). */
+  readonly balanceNote?: string | null;
+  /** A line above the grid (a capped set, fills that couldn't be read). */
+  readonly notes?: readonly string[];
+  /** The Scores card's first tab (the lab captures Health with `?scores=health`). */
+  readonly scoresTab?: "discipline" | "health";
 }
 
 /**
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   const shown: ViewMode = (mode === "currency" || mode === "percent") && startBalance === null ? "r" : mode;
@@ -128,7 +123,10 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const value = (a: DashAmount) => amountIn(a, shown, startBalance);
 
   const cumulative = useMemo(() => cumulativeOf(f.series, shown, startBalance), [f.series, shown, startBalance]);
-  const drawdown = useMemo(() => (shown === "percent" && f.balance ? drawdownPctOf(f.balance.points) : drawdownOf(cumulative)), [shown, f.balance, cumulative]);
+  const drawdown = useMemo(
+    () => (shown === "percent" && f.drawdownPct ? f.drawdownPct.map((p) => ({ day: p.label, drawdown: p.drawdown })) : drawdownOf(cumulative)),
+    [shown, f.drawdownPct, cumulative],
+  );
 
   const daily = f.daily.map((d): DailyPoint => {
     const v = value(d);
@@ -159,14 +157,22 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const recentShownMode = shown === "pips" ? "Gross pips" : "Net";
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+    // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
+    // two columns by three rows, so every row fills (ui-reviewer, 29 Nov).
+    <div className="flex flex-col gap-3">
+      {notes.map((n) => (
+        <p key={n} className="type-label text-muted-foreground" role="status">
+          {n}
+        </p>
+      ))}
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
       {/* Row 2 */}
       <DashboardCard
         id="scores"
         title="Scores"
         definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
       >
-        <Tabs defaultValue="discipline" className="flex flex-col gap-4">
+        <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
           <TabsList>
             <TabsTrigger value="discipline">Discipline</TabsTrigger>
             <TabsTrigger value="health">Health</TabsTrigger>
@@ -196,11 +202,12 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </div>
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
-            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
+            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
               <ScoreRadar
                 title="Health score by axis"
+                size={180}
                 axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? null : Math.round(a.score) }))}
-                size={220}
+                
               />
             </div>
             <dl className="type-label grid w-full grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
@@ -217,9 +224,9 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </dl>
             <div className="flex w-full items-end justify-between gap-6">
               <div className="flex flex-col gap-1">
-                <p className="type-label text-muted-foreground">Health score</p>
+                <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
                 <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
-                <p className="type-label text-muted-foreground">
+                <p className="type-label whitespace-nowrap text-muted-foreground">
                   {h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}
                   {healthGreyed ? " · under 10, so it's greyed" : ""}
                 </p>
@@ -243,7 +250,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
 
-      <DashboardCard id="recent" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
+      <DashboardCard id="recent" className="3xl:row-span-2" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
         <Tabs defaultValue="recent" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="recent">Recent trades</TabsTrigger>
@@ -259,10 +266,11 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {f.recent.map((t) => {
+                {f.recent.map((t, i) => {
                   const v = value(t);
                   return (
-                    <TableRow key={t.id}>
+                    // Six rows in a one-row card; twelve once Recent trades spans two rows (3xl).
+                    <TableRow key={t.id} className={i >= 6 ? "hidden 3xl:table-row" : undefined}>
                       <TableCell className="tabular-nums">{t.closed}</TableCell>
                       <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{t.symbol}</Link> : t.symbol}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
@@ -282,7 +290,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         </Tabs>
       </DashboardCard>
 
-      <DashboardCard id="balance" title="Account balance" definition="Balance after each closed trade, from the base balance (dashed).">
+      <DashboardCard id="balance" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
         {balance ? (
           <>
             <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
@@ -290,13 +298,15 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                 <span className="h-0.5 w-4 rounded-full bg-moonlight" /> Balance
               </li>
               <li className="flex items-center gap-1.5">
-                <span className="w-4 border-t border-dashed border-muted-foreground" /> Base balance
+                <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance
               </li>
             </ul>
             <BalanceChart data={balance.points} start={balance.start} unit={balanceUnit} className="min-h-[230px] flex-1" />
           </>
         ) : (
-          <p className="type-body text-muted-foreground">Your selected accounts use different currencies, so there&apos;s no one balance to draw. Pick accounts in one currency.</p>
+          <p className="type-body text-muted-foreground">
+            {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
+          </p>
         )}
       </DashboardCard>
 
@@ -315,13 +325,13 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </p>
         }
       >
-        <MonthCalendar year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} />
+        <MonthCalendar className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
 
       <DashboardCard
         id="drawdown"
         title="Drawdown, realised"
-        definition="How far the realised result sits below its highest point, trade by trade, after costs. The deepest fall is (peak − current) ÷ peak balance."
+        definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
         aside={
           f.maxDrawdown ? (
             <p className="type-label text-muted-foreground">
@@ -342,6 +352,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
         <TradeDurationScatter data={scatter} unit={unit} />
       </DashboardCard>
+    </div>
     </div>
   );
 }

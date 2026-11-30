@@ -82,6 +82,7 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
   return (
     <AppDashboard
       now={LAB_NOW}
+      slogan="Trust the data. Execute the edge."
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
       period="All time"

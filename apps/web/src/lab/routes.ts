@@ -1,7 +1,8 @@
 import type { Route } from "next";
 
 /** Every lab screen. The index page and the screenshot script (`pnpm screens`) read this list. */
-export const LAB_ROUTES: readonly { path: Route; title: string; description: string }[] = [
+/** `width`: a capture viewport other than 1440 (the ultrawide checks, design-direction "desktop first"). */
+export const LAB_ROUTES: readonly { path: Route; title: string; description: string; width?: number }[] = [
   {
     path: "/lab/system",
     title: "Design system",
@@ -11,6 +12,17 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/dashboard",
     title: "Dashboard",
     description: "App shell and the Dashboard with the fixture month; the view-mode switch drives every amount.",
+  },
+  {
+    path: "/lab/dashboard?scores=health" as Route,
+    title: "Dashboard, Health tab",
+    description: "The Scores card on its Health tab: the computed Health score with each axis's value and score (5B).",
+  },
+  {
+    path: "/lab/dashboard?wide=2560" as Route,
+    title: "Dashboard at 2560px",
+    description: "The ultrawide layout: four columns from 2200px (5B-ii).",
+    width: 2560,
   },
   {
     path: "/lab/dashboard?filters=open" as Route,

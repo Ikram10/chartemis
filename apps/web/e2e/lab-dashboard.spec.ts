@@ -107,13 +107,13 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await page.getByRole("tab", { name: "Health" }).click();
   const card = page.getByRole("region", { name: "Scores" });
   await expect(card.getByText("Placeholder shape, not computed")).toHaveCount(0);
-  await expect(card.locator("p.type-kpi")).toHaveText("93");
+  await expect(card.getByRole("tabpanel", { name: "Health" }).locator("p.type-kpi")).toHaveText("93");
   await expect(card).toContainText("12 trades with R");
   await expect(card).toContainText("3.54");
   await expect(card).toContainText("−1.14%");
   await expect(card).toContainText("8.92");
   await page.getByRole("tab", { name: "Discipline" }).click();
-  await expect(card.locator("p.type-kpi")).toHaveText("91");
+  await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
 test("5B: the live twin draws rows 2–5 on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
@@ -127,6 +127,8 @@ test("5B: the live twin draws rows 2–5 on the fixture month, and the calendar'
   await expect(page.getByRole("region", { name: "Calendar" })).toContainText("October 2026");
   await page.getByRole("link", { name: "This month" }).click();
   await expect(page).toHaveURL(/with-trades\?side=long$/);
+  // On the current month "This month" is marked current, not a link.
+  await expect(page.getByRole("link", { name: "This month" })).toHaveCount(0);
 });
 
 for (const theme of THEMES) {
@@ -136,3 +138,15 @@ for (const theme of THEMES) {
     expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
   });
 }
+
+test("5B-ii: four columns from 2200px (3xl), three at 1440; Recent trades shows 12 rows only there", async ({ page }) => {
+  const tracks = () => page.getByTestId("dashboard-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  const recentRows = () => page.getByRole("region", { name: "Trades", exact: true }).locator("tbody tr:visible").count();
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await openDashboard(page);
+  expect(await tracks()).toBe(4);
+  expect(await recentRows()).toBe(12);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(tracks).toBe(3);
+  await expect.poll(recentRows).toBe(6);
+});

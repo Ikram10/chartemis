@@ -64,14 +64,10 @@ type Event = { readonly at: number; readonly order: number } & (
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function accountLedger(input: LedgerInput): Ledger {
+/** The ledger's events in order (trades at their close, transactions at the start of their date). */
+function ledgerEvents(input: LedgerInput): Event[] {
   if (!(Number.isFinite(input.start) && input.start > 0)) throw new RangeError("The start balance must be above 0");
   const dayOf = (at: Date) => (input.dayReset ? tradingDay(at, input.dayReset.time, input.dayReset.zone).key : dateKeyIn(at, input.timeZone));
-  const dayStartOf = (at: Date): number => {
-    if (input.dayReset) return tradingDay(at, input.dayReset.time, input.dayReset.zone).startsAt.getTime();
-    const [y, m, d] = dateKeyIn(at, input.timeZone).split("-").map(Number) as [number, number, number];
-    return zonedWallTimeToUtc(y, m, d, 0, 0, input.timeZone).getTime();
-  };
   const events: Event[] = [];
   for (const t of input.trades) {
     if (t.tradeType !== "live" || t.closedAt === null || t.net === null) continue;
@@ -93,6 +89,48 @@ export function accountLedger(input: LedgerInput): Ledger {
     // Fees never change the balance (Q81).
   }
   events.sort((a, b) => a.at - b.at || a.order - b.order);
+  return events;
+}
+
+/** The balance after one ledger event, for looking a balance up at any instant (5B-ii). */
+export interface LedgerStep {
+  /** Epoch ms of the event (a transaction: the start of its date in the user's zone). */
+  readonly at: number;
+  readonly kind: "trade" | "payout" | "reset";
+  /** The realised balance just after it. */
+  readonly balance: number;
+}
+
+/** Every event's balance, in order, computed once (same rules as `accountLedger`; up to `now`). */
+export function ledgerSteps(input: LedgerInput): LedgerStep[] {
+  let balance = input.start;
+  return ledgerEvents(input).map((e) => {
+    if (e.kind === "reset") balance = input.start;
+    else if (e.kind === "payout") balance -= e.amount;
+    else balance += e.net;
+    return { at: e.at, kind: e.kind, balance };
+  });
+}
+
+/** The balance just after every event at or before `at` (the start balance before any). */
+export function balanceAtStep(steps: readonly LedgerStep[], start: number, at: number): number {
+  let lo = 0;
+  let hi = steps.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (steps[mid]!.at <= at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo ? steps[lo - 1]!.balance : start;
+}
+
+export function accountLedger(input: LedgerInput): Ledger {
+  const dayStartOf = (at: Date): number => {
+    if (input.dayReset) return tradingDay(at, input.dayReset.time, input.dayReset.zone).startsAt.getTime();
+    const [y, m, d] = dateKeyIn(at, input.timeZone).split("-").map(Number) as [number, number, number];
+    return zonedWallTimeToUtc(y, m, d, 0, 0, input.timeZone).getTime();
+  };
+  const events = ledgerEvents(input);
 
   const todayStart = dayStartOf(input.now);
   let balance = input.start;

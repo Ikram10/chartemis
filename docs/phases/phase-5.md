@@ -173,6 +173,8 @@ Open / Closed is not a filter, because stats use closed trades only.
 - Lab first: the Health score on the fixture month, with each axis's value and score, for Ikram's check. The fixture month gets its Health values (closes Q9 in `fixtures.md`).
 - **Q30 closed (29 Nov):** both % bases kept, labelled (feature-parity "% view").
 
+**Done in 5B-ii (29 Nov 2026, branch `phase-5b-ii-dashboard-live`):** the real Dashboard's rows 2–5; see the handoff "Done on 29 Nov (5B-ii)" and feature-parity "On the live Dashboard".
+
 **Done in 5B-i (29 Nov 2026, branch `phase-5b-dashboard`, lab only):** see the handoff "Done on 29 Nov (5B-i)". Decided: Q30 (both bases, labelled), the Health edge cases (feature-parity "Settled at 5B"), drawdown fill by fill. 5B-ii wires the live page: the dataset reads each trade's fills, its grade snapshot and the journal days; the ledger gives the opening balance (and payouts and resets inside a period); missed and sample trades stay out before `dashboardFigures` (with a test).
 
 ### 5C — Reports, part one (`phase-5c-reports-1`; no migration)

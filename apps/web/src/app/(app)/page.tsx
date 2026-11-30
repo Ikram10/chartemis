@@ -22,9 +22,17 @@ import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedTrades } from "@/lib/analytics/scope";
-import { MAX_TRADES } from "@/lib/analytics/dataset";
+import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
+import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
+import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
+import { calendarMonth } from "@/lib/dashboard/figures";
+import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
+import { monthFromParams, monthKey, monthNav } from "@/lib/dashboard/month-param";
+import { loadJournal } from "@/lib/journal/data";
+import type { Route } from "next";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -34,6 +42,11 @@ import { isSmallSample } from "@/components/sample-size";
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <AppDashboard
+      slogan={
+        <Suspense fallback={null}>
+          <Slogan />
+        </Suspense>
+      }
       account={<AccountControl pathname="/" />}
       viewMode={<UnitControl pathname="/" />}
       notice={
@@ -72,6 +85,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       cards={
         <Suspense fallback={<ChallengeCardSkeleton />}>
           <Cards />
+        </Suspense>
+      }
+      widgets={
+        <Suspense fallback={<WidgetsSkeleton />}>
+          <Widgets searchParams={searchParams} />
         </Suspense>
       }
       nextStep={
@@ -128,6 +146,97 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 }
 
 
+
+/** Q92: the Dashboard's slogan shows once the Dashboard has data. */
+async function Slogan() {
+  let has = false;
+  try {
+    has = (await loadDataset("/")).trades.length > 0;
+  } catch (e) {
+    unstable_rethrow(e);
+  }
+  return has ? <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p> : null;
+}
+
+/** Rows 2–5's placeholder: shaped like the grid, so the page doesn't jump when it streams in. */
+function WidgetsSkeleton() {
+  return (
+    <div aria-busy className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
+      <span className="sr-only">Loading your charts and scores</span>
+      {["h-[360px]", "h-[360px]", "h-[360px]", "h-[400px]", "h-[400px] 3xl:row-span-2", "h-[400px]", "h-[900px] xl:col-span-2 xl:row-span-3", "h-[280px]", "h-[280px]", "h-[280px]"].map((c, i) => (
+        <div key={i} aria-hidden className={`card-surface ${c}`} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Rows 2–5 of the Dashboard (Phase 5B-ii) on the trades the URL selects: one dataset read, the
+ * ledgers for the opening balance, the Progress view for its card, and the calendar month's journal
+ * days. Nothing before the first trade (the next-step card leads then).
+ */
+async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  let scoped: Awaited<ReturnType<typeof scopedTrades>>;
+  let ledgers: Awaited<ReturnType<typeof accountTrades>>;
+  try {
+    [scoped, ledgers] = await Promise.all([scopedTrades("/", searchParams), accountTrades()]);
+  } catch (e) {
+    unstable_rethrow(e);
+    return <FiguresUnavailable label="Dashboard charts" what="Your charts and scores" />;
+  }
+  const { dataset, trades, filtered, range, today } = scoped;
+  if (!dataset.trades.length || !trades.length) return null;
+  const params = await searchParams;
+  const shown = monthFromParams(params, today, range.to);
+  const nav = monthNav("/", params, shown);
+  // The Progress card and the calendar's note icons are optional: a failed read hides only them.
+  const [journal, journaled, fills] = await Promise.all([
+    loadJournal("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
+    journaledDays(shown.year, shown.month).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return new Set<string>();
+    }),
+    loadFills(trades),
+  ]);
+  const progress = journal && journal.settings && journal.progress ? journal.progress : null;
+  // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
+  const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
+  const narrowed = filtered || range.preset !== "all";
+  const notes = [
+    ...(dataset.capped ? [`Charts cover your newest ${MAX_TRADES.toLocaleString("en-GB")} closed trades; older ones are left out.`] : []),
+    ...(fills ? [] : ["Your fills couldn't be read just now, so the drawdown counts each trade at its close."]),
+    ...(drawdownNote ? [drawdownNote] : []),
+    ...(dataset.unreadableGrades ? [`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so Discipline leaves ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`] : []),
+  ];
+  return (
+    <Greyed when={narrowed && isSmallSample(trades.length)}>
+      <DashboardGrid
+        figures={figures}
+        startBalance={startBalance}
+        balanceNote={balanceNote}
+        notes={notes}
+        zoneLabel={dataset.timeZone}
+        tradeHrefBase="/trades/"
+        calendar={{
+          month: calendarMonth(figures.daily, shown.year, shown.month, journaled),
+          ...(monthKey(shown) === today.slice(0, 7) ? { today: Number(today.slice(8, 10)) } : {}),
+          nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
+        }}
+        progressAside={<ProgressAside href="/progress" />}
+        progress={
+          progress ? (
+            <ProgressCardBody cells={progress.heatMap} today={progress.today.score} streak={progress.summary.streak} todayHref="/today" />
+          ) : (
+            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+          )
+        }
+      />
+    </Greyed>
+  );
+}
 
 async function Setup() {
   const progress = await loadSetupProgress("/");
