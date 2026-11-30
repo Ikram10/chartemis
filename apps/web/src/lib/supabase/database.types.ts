@@ -721,27 +721,6 @@ export type Database = {
         }
         Relationships: []
       }
-      recap_views: {
-        Row: {
-          kind: string
-          period_start: string
-          user_id: string
-          viewed_at: string
-        }
-        Insert: {
-          kind: string
-          period_start: string
-          user_id?: string
-          viewed_at?: string
-        }
-        Update: {
-          kind?: string
-          period_start?: string
-          user_id?: string
-          viewed_at?: string
-        }
-        Relationships: []
-      }
       prop_transactions: {
         Row: {
           account_id: string
@@ -782,6 +761,27 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
         ]
+      }
+      recap_views: {
+        Row: {
+          kind: string
+          period_start: string
+          user_id: string
+          viewed_at: string
+        }
+        Insert: {
+          kind: string
+          period_start: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Update: {
+          kind?: string
+          period_start?: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Relationships: []
       }
       rule_groups: {
         Row: {
@@ -1587,10 +1587,6 @@ export type Database = {
       folder_name_problem: { Args: { p_name: string }; Returns: string }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
-      mark_recap_viewed: {
-        Args: { p_kind: string; p_period_start: string }
-        Returns: undefined
-      }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
       instrument_shape_ok: {
         Args: { p: Json; p_need_id: boolean }
@@ -1601,6 +1597,10 @@ export type Database = {
         Returns: string
       }
       journal_today: { Args: { p_me: string }; Returns: string }
+      mark_recap_viewed: {
+        Args: { p_kind: string; p_period_start: string }
+        Returns: undefined
+      }
       models_aliases_ok: { Args: { p_aliases: string[] }; Returns: boolean }
       models_check_fields: {
         Args: { p_allowed: string[]; p_fields: Json }
