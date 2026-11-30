@@ -1438,6 +1438,7 @@
   - rules: the daily drawdown is left out with a filter other than dates (a day's start counts every trade that day), with a note; kept-rule win rate and PF use each trade's own breakeven band; an unreadable grade never counts as a clean trade, and the Mistakes report says so; the Q93 note on every tab;
   - ui: greying fades chart marks only, never control icons (Marble contrast; also the Dashboard); any set under 10 trades is greyed and says so, filtered or not (Reports only); the empty state shows the plain period and one action (Import trades, or Add an account with none).
 - **Questions for Ikram:** Q158–Q160.
+- **5C-ii approved by Ikram (30 Nov)** on PR #66. Q158–Q160 stay as built until he answers (combined daily drawdown; discretionary trades under their model in the Model tag report; the menu order). **5C is built and approved.**
 - **Not done (minor, from the reviews):** a 2560 capture and wider Overview layout; Performance's cumulative chart has no Start point; the PF / avg win-loss sublines of the Dashboard; "Best/Lowest month" with one month; the Models report's model nets compete with the hero; one count format in the cross grid; an account missing from the ledger map still opens on its base balance (inherited from 5B-ii); Tags and Models build the summary figures they don't show. The docs-sync auditor and the full e2e suite weren't run (the affected specs were: 81 passed).
 
 ## Next actions, in order
@@ -1446,7 +1447,7 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Test 5B-ii on its PR preview against staging (the real Dashboard with your trades); then merge #63 and #64.
-6. Test 5C-ii on its PR preview against staging (live Reports with your trades).
+6. Merge the stack #63–#66 in order (on Ikram's go-ahead); then 5D (Reports part two, 0026).
 
 ## Open questions (ask Ikram when they matter)
 
