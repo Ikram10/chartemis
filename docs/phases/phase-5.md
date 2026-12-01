@@ -400,6 +400,15 @@ Questions: Q167–Q170 (handoff).
 
 Questions: Q173–Q176 (handoff).
 
+**Checkpoint A (5F-i) approved by Ikram (1 Dec 2026)** on the PR #72 preview: the proposals kept as built; Q173–Q176 kept as built.
+
+**Done in 5F-ii (1 Dec 2026, branch `phase-5f-ii-tools-live`, stacked on #72; no migration):**
+- **Live `/reports/what-if`, `/pivot`, `/custom-stats`** under Tools ▾, on the header's filters and dates and the selected accounts less backtest ones (Q125), through the 5F-i builders; every figure in R.
+- **What-If's price evidence** (`lib/reports/tools-live.ts`): the selected trades' entry, stop, typed MAE/MFE and exit legs, read only when a target is set (at most 5,000 trades). A trade's best exit in stop distances decides "reached"; when the prices can't be read, gross R stands in and the page says so.
+- **Export PDF** is on the live Reports nav too.
+- **Lab twins:** `/lab/app-shell/reports/{what-if,pivot,custom-stats}`; a test shows the live path gives the approved lab figures.
+- **Phase 5 is built** (5A–5F).
+
 ## Fixture oracle (every sub-phase)
 The fixture month through core must reproduce `docs/design/fixtures.md`:
 - net +10.57R, 5 W / 3 BE / 4 L, PF 3.54, expectancy +0.88R;
@@ -423,5 +432,5 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
 | 5E | *(5E-i Checkpoint A approved 1 Dec: thresholds, labels, Q167, Q169, Q170 as built)*; Q168, Q171, Q172 (5E-ii) |
-| 5F | Checkpoint A table (5F-i); Q173–Q176 |
+| 5F | *(5F-i Checkpoint A approved 1 Dec; Q173–Q176 as built)* |
 | Any time | Q124, Q127 (ledger choices applied until answered) |
