@@ -3,6 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
+import { TradeInsights } from "@/components/insights/trade-insights";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { TradeNoteBody } from "@/components/notebook/note-panes";
 import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-page";
@@ -51,6 +52,11 @@ async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }
       saveExcursion={saveExcursion}
       viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
       attachments={<AppAttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
+      insights={
+        <Suspense fallback={null}>
+          <TradeInsights tradeId={trade.id} pathname={`/trades/${trade.id}`} />
+        </Suspense>
+      }
       notes={
         note ? (
           <TradeNoteBody

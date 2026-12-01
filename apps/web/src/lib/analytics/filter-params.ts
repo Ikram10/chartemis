@@ -6,7 +6,7 @@
  * reloaded and reached with Back. The spec built from the user's own data maps one to the other
  * (non-negotiable 1: no hard-coded list). Pure, shared by server pages and the client header.
  */
-import { addDays, type TradeFilter } from "@chartemis/core";
+import { addDays, DAY_INSIGHT_KEYS, INSIGHTS, TRADE_INSIGHT_KEYS, type TradeFilter } from "@chartemis/core";
 
 export interface SpecOption {
   readonly label: string;
@@ -103,11 +103,20 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
       ],
     },
+    {
+      // The app's own insights (5E), not a user rule: the same list for everyone. A day insight finds every trade of its day.
+      id: "insights",
+      label: "Insights",
+      groups: [
+        { id: "insight:trade", label: "On the trade", param: "insight", options: TRADE_INSIGHT_KEYS.map((k) => ({ label: INSIGHTS[k].label, value: k })) },
+        { id: "insight:day", label: "On the day", param: "insight", options: DAY_INSIGHT_KEYS.map((k) => ({ label: INSIGHTS[k].label, value: k })) },
+      ],
+    },
   ];
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "insight"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -244,6 +253,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     ruleBreak: flag(list("rule_break")),
     hardRuleMissed: flag(list("hard_miss")),
     aPlus: flag(list("a_plus")),
+    insights: list("insight").filter((k) => k in INSIGHTS),
   };
 }
 
