@@ -1488,6 +1488,7 @@
 - **Live insights** on the trade page (Insights button), the day cards (owl), recaps (Insights with links, edge scan) and the Insights filter (URL and Compare), from your closed live trades and their stored legs, computed on read. Details in phase-5.md "Done in 5E-ii".
 - The live path gives exactly the approved lab insights on the fixture month (`lib/insights/build.test.ts`).
 - **Reviews:** server-code, rules and ui findings fixed (phase-5.md). Questions for Ikram: Q168 (extended), Q171, Q172.
+- **PR #71** opened (1 Dec), stacked on #70.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
