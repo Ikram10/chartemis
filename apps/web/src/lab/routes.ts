@@ -270,6 +270,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The populated report on sample scores and emotions, labelled as such (5D).",
   },
   {
+    path: "/lab/reports/what-if?target=2" as Route,
+    title: "Reports: What-If",
+    description: "Target 2R on the fixture month: real and hypothetical side by side, the counts line, both curves (5F).",
+  },
+  {
+    path: "/lab/reports/pivot" as Route,
+    title: "Reports: Pivot grid",
+    description: "Net R by model and weekday opened, each cell with its trade count, greyed under 10 (5F).",
+  },
+  {
+    path: "/lab/reports/custom-stats?cond=after-losses&n=1" as Route,
+    title: "Reports: Custom stats",
+    description: "Trades after a loss against all other trades, and the matching trades listed (5F).",
+  },
+  {
     path: "/lab/insights" as Route,
     title: "Insights catalogue",
     description: "Every fill-based insight with its proposed threshold, a sample sentence and the fixture month's count (5E Checkpoint A).",

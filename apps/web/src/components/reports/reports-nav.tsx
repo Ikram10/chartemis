@@ -23,6 +23,8 @@ export interface ReportsNavProps {
   readonly tabs?: readonly ReportsTab[];
   /** Query to carry across tabs (the URL's filters and date range). */
   readonly query?: string;
+  /** Show Export PDF (the lab; the live pages from 5F-ii). */
+  readonly exportPdf?: boolean;
 }
 
 const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
@@ -37,7 +39,7 @@ const tabClass = (active: boolean) =>
  * Reports tabs (design-direction §2.8): Performance · Overview · Reports ▾ · Compare · Calendar ·
  * Recaps & Insights. The Reports menu lists the tag reports (TradeZella's list is not captured);
  */
-export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "" }: ReportsNavProps) {
+export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "", exportPdf = false }: ReportsNavProps) {
   const router = useRouter();
   const current = categories.find((c) => c.id === category);
   const q = query ? `?${query}` : "";
@@ -49,7 +51,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   const tools = TOOL_TABS.filter((b) => shows(b.id));
   return (
     <>
-    <PrintSlogan />
+    {exportPdf ? <PrintSlogan /> : null}
     <nav aria-label="Reports" className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border print:hidden">
       <Link href={href("performance")} aria-current={tab === "performance" ? "page" : undefined} className={tabClass(tab === "performance")}>
         Performance
@@ -107,9 +109,11 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
           <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
         </Link>
       ) : null}
-      <span className="ml-auto pb-1">
-        <ExportPdfButton />
-      </span>
+      {exportPdf ? (
+        <span className="ml-auto pb-1">
+          <ExportPdfButton />
+        </span>
+      ) : null}
     </nav>
     </>
   );

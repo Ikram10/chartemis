@@ -15,6 +15,4 @@ const BAND = 0.1;
 export const labWhatIf = (params: ParamsInput) => whatIfView(TRADES, params, { models: MODELS, breakevenR: BAND });
 export const labPivot = (params: ParamsInput) =>
   pivotView(TRADES, params, { categories: TAG_CATEGORIES.filter((c) => c.id !== "model"), modelName: (id) => id ?? "No model", breakevenR: BAND });
-export const labCustomStats = (params: ParamsInput) => customStatsView(TRADES, params, BAND);
-/** A fixture trade's page, by its row slug. */
-export const labTradeHref = (id: string) => `/lab/trade/${slugOf(TRADES.find((t) => t.id === id)?.row.fixture.day ?? "")}`;
+export const labCustomStats = (params: ParamsInput) => customStatsView(TRADES, params, BAND, (t) => `/lab/trade/${slugOf(t.row.fixture.day)}`);

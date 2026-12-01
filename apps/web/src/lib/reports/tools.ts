@@ -200,7 +200,7 @@ export interface CustomStatsView {
   readonly matching: ToolFigures;
   readonly rest: ToolFigures;
   /** The matching trades, newest first, for the list. */
-  readonly trades: readonly { readonly id: string; readonly day: string; readonly symbol: string; readonly direction: "long" | "short"; readonly r: number | null }[];
+  readonly trades: readonly { readonly id: string; readonly href: string; readonly day: string; readonly symbol: string; readonly direction: "long" | "short"; readonly r: number | null }[];
 }
 
 export function customCondition(params: ParamsInput): SequenceCondition {
@@ -211,13 +211,13 @@ export function customCondition(params: ParamsInput): SequenceCondition {
   return { kind: def.id, n } as SequenceCondition;
 }
 
-export function customStatsView<T extends AnalyticsTrade & { readonly accountId?: string }>(trades: readonly T[], params: ParamsInput, breakevenR: number): CustomStatsView {
+export function customStatsView<T extends AnalyticsTrade & { readonly accountId?: string }>(trades: readonly T[], params: ParamsInput, breakevenR: number, tradeHref: (t: T) => string): CustomStatsView {
   const condition = customCondition(params);
   const { matching, rest } = matchSequence(trades, condition, breakevenR);
   return {
     condition,
     matching: toolFigures(reportStats(matching, breakevenR)),
     rest: toolFigures(reportStats(rest, breakevenR)),
-    trades: [...matching].reverse().map((t) => ({ id: t.id, day: t.day, symbol: t.symbol, direction: t.direction, r: t.r })),
+    trades: [...matching].reverse().map((t) => ({ id: t.id, href: tradeHref(t), day: t.day, symbol: t.symbol, direction: t.direction, r: t.r })),
   };
 }

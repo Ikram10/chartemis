@@ -311,7 +311,7 @@ export function PivotReport({ view }: { view: PivotView }) {
 
 /* ------------------------------------------------------------------ Custom stats ------------------------------------------------------------------ */
 
-export function CustomStatsReport({ view, tradeHref }: { view: CustomStatsView; tradeHref: (id: string) => string }) {
+export function CustomStatsReport({ view }: { view: CustomStatsView }) {
   const set = useSetParams(["cond", "n"]);
   const id = useId();
   const def = CONDITIONS.find((c) => c.id === view.condition.kind)!;
@@ -342,7 +342,7 @@ export function CustomStatsReport({ view, tradeHref }: { view: CustomStatsView; 
           <ul className="flex flex-col gap-1.5">
             {view.trades.slice(0, 100).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                <Link href={tradeHref(t.id) as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                <Link href={t.href as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                   {t.day} · {t.symbol} {t.direction}
                 </Link>
                 <SignedRText value={t.r} />

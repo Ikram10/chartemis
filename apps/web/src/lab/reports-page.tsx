@@ -19,7 +19,7 @@ import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
 import { FILTER_CATEGORIES } from "./system-data";
 import { CustomStatsReport, PivotReport, WhatIfReport } from "@/components/reports/tools";
-import { labCustomStats, labPivot, labTradeHref, labWhatIf } from "./reports-tools";
+import { labCustomStats, labPivot, labWhatIf } from "./reports-tools";
 
 /** The Reports lab screen (design-direction §2.8) on the fixture month, through the shared builder (5C). */
 /** Compare reads its groups from the URL, so it streams in behind a placeholder (Cache Components). */
@@ -33,7 +33,7 @@ async function LabTool({ tab, params }: { tab: "what-if" | "pivot" | "custom-sta
   const p = await params;
   if (tab === "what-if") return <WhatIfReport view={labWhatIf(p)} />;
   if (tab === "pivot") return <PivotReport view={labPivot(p)} />;
-  return <CustomStatsReport view={labCustomStats(p)} tradeHref={labTradeHref} />;
+  return <CustomStatsReport view={labCustomStats(p)} />;
 }
 
 export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean }) {
@@ -49,7 +49,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"
-            actions={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} />}
+            actions={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} exportPdf />}
           />
           {tab === "performance" ? (
             <PerformanceTab />
