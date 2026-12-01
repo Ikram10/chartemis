@@ -53,7 +53,7 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
           <h1 className="type-page-title">{title}</h1>
           {typeof slogan === "string" ? <p className="type-label text-muted-foreground">{slogan}</p> : (slogan ?? null)}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
           {soon && period ? (
             <span className="type-label px-1 text-muted-foreground">{period}</span>

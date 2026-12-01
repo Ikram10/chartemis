@@ -18,12 +18,22 @@ import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
 import { FILTER_CATEGORIES } from "./system-data";
+import { CustomStatsReport, PivotReport, WhatIfReport } from "@/components/reports/tools";
+import { labCustomStats, labPivot, labTradeHref, labWhatIf } from "./reports-tools";
 
 /** The Reports lab screen (design-direction §2.8) on the fixture month, through the shared builder (5C). */
 /** Compare reads its groups from the URL, so it streams in behind a placeholder (Cache Components). */
 async function LabCompare({ params, empty }: { params: Promise<ParamsInput>; empty: boolean }) {
   const compare = labCompare(await params, empty);
   return <CompareTab spec={LAB_COMPARE_SPEC} groups={compare.groups} sides={compare.sides} resetHref="/lab/reports/compare/empty" />;
+}
+
+/** The tools read their controls from the URL, so they stream in behind a placeholder. */
+async function LabTool({ tab, params }: { tab: "what-if" | "pivot" | "custom-stats"; params: Promise<ParamsInput> }) {
+  const p = await params;
+  if (tab === "what-if") return <WhatIfReport view={labWhatIf(p)} />;
+  if (tab === "pivot") return <PivotReport view={labPivot(p)} />;
+  return <CustomStatsReport view={labCustomStats(p)} tradeHref={labTradeHref} />;
 }
 
 export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean }) {
@@ -60,6 +70,10 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "compare" ? (
             <Suspense fallback={<div aria-busy className="card-surface h-[480px]" />}>
               <LabCompare params={params ?? Promise.resolve({})} empty={!compareGenerated} />
+            </Suspense>
+          ) : tab === "what-if" || tab === "pivot" || tab === "custom-stats" ? (
+            <Suspense fallback={<div aria-busy className="card-surface h-[480px]" />}>
+              <LabTool tab={tab} params={params ?? Promise.resolve({})} />
             </Suspense>
           ) : tab === "calendar" ? (
             <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />

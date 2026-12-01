@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
+import { ExportPdfButton, PrintSlogan } from "./export-pdf";
 import { cn } from "@/lib/utils";
 
-import { BUCKET_TABS, isBucketTab, type ReportsTab } from "@/lib/reports/tabs";
+import { BUCKET_TABS, isBucketTab, isToolTab, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
 
-export type { BucketTab, ReportsTab } from "@/lib/reports/tabs";
+export type { BucketTab, ReportsTab, ToolTab } from "@/lib/reports/tabs";
 
 export interface ReportsNavProps {
   readonly tab: ReportsTab;
@@ -24,7 +25,7 @@ export interface ReportsNavProps {
   readonly query?: string;
 }
 
-const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 const tabClass = (active: boolean) =>
   cn(
@@ -44,8 +45,12 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   const shows = (t: ReportsTab) => tabs.includes(t);
   const inMenu = tab === "tags" || tab === "models" || isBucketTab(tab);
   const bucket = BUCKET_TABS.find((b) => b.id === tab);
+  const tool = TOOL_TABS.find((b) => b.id === tab);
+  const tools = TOOL_TABS.filter((b) => shows(b.id));
   return (
-    <nav aria-label="Reports" className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border">
+    <>
+    <PrintSlogan />
+    <nav aria-label="Reports" className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border print:hidden">
       <Link href={href("performance")} aria-current={tab === "performance" ? "page" : undefined} className={tabClass(tab === "performance")}>
         Performance
       </Link>
@@ -71,6 +76,21 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      {tools.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-current={isToolTab(tab) ? "page" : undefined} className={tabClass(isToolTab(tab))}>
+            {tool ? `Tools: ${tool.label}` : "Tools"}
+            <ChevronDown aria-hidden strokeWidth={1.5} className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            {tools.map((b) => (
+              <DropdownMenuItem key={b.id} onClick={() => router.push(href(b.id) as never)}>
+                {b.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       {shows("compare") ? (
         <Link href={href("compare")} aria-current={tab === "compare" ? "page" : undefined} className={tabClass(tab === "compare")}>
           Compare
@@ -87,6 +107,10 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
           <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
         </Link>
       ) : null}
+      <span className="ml-auto pb-1">
+        <ExportPdfButton />
+      </span>
     </nav>
+    </>
   );
 }

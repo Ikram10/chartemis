@@ -71,9 +71,11 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
 
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar now={now} variant={variant} collapsed={collapsed} onToggleSidebar={toggle} />
+      <div className="contents print:hidden">
+        <TopBar now={now} variant={variant} collapsed={collapsed} onToggleSidebar={toggle} />
+      </div>
       <div className="flex flex-1">
-        {nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} variant={variant} />}
+        <div className="contents print:hidden">{nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} variant={variant} />}</div>
         <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
       </div>
     </div>
