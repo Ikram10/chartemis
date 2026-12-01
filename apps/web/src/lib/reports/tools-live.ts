@@ -41,6 +41,7 @@ export async function loadToolPrices(trades: readonly LiveTrade[]): Promise<Tool
       if (!(distance > 0)) continue;
       const sign = r.direction === "short" ? -1 : 1;
       const x = (sign * (l.price - r.entry)) / distance;
+      if (!Number.isFinite(x)) continue;
       exitR.set(l.trade_id, Math.max(exitR.get(l.trade_id) ?? -Infinity, x));
     }
     for (const r of rows) {

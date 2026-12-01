@@ -407,6 +407,7 @@ Questions: Q173–Q176 (handoff).
 - **What-If's price evidence** (`lib/reports/tools-live.ts`): the selected trades' entry, stop, typed MAE/MFE and exit legs, read only when a target is set (at most 5,000 trades). A trade's best exit in stop distances decides "reached"; when the prices can't be read, gross R stands in and the page says so.
 - **Export PDF** is on the live Reports nav too.
 - **Lab twins:** `/lab/app-shell/reports/{what-if,pivot,custom-stats}`; a test shows the live path gives the approved lab figures.
+- **Reviews:** server-code (no high; fixed: a builder that throws shows the tool's "couldn't be read" state, never takes the page down; past 5,000 trades the page says prices weren't read for that reason; a finite check on exit prices; "leave out" takes only your own model ids; URL parsing tested).
 - **Phase 5 is built** (5A–5F).
 
 ## Fixture oracle (every sub-phase)

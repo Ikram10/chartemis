@@ -18,7 +18,7 @@ import { parseRecapId } from "@/lib/reports/recaps";
 import { addDays, daysInMonth, filterTrades } from "@chartemis/core";
 import { COMPARE_GROUPS, compareGroupInput } from "@/lib/reports/compare";
 import { customStatsView, pivotView, whatIfControls, whatIfView } from "@/lib/reports/tools";
-import { loadToolPrices } from "@/lib/reports/tools-live";
+import { loadToolPrices, MAX_PRICE_TRADES } from "@/lib/reports/tools-live";
 import { isToolTab } from "@/lib/reports/tabs";
 import type { LiveTrade } from "@/lib/analytics/dataset";
 import { loadInsights } from "@/lib/insights/live";
@@ -289,16 +289,19 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   } else if (isToolTab(tab)) {
     // The tools (5F-ii) take the header's filters and dates, and their own controls from the URL; every figure is in R.
     const modelNames = new Map(dataset.sources.models.map((m) => [m.id, m.name] as const));
+    // A builder that throws on odd data shows the tool's "couldn't be read" state, never takes the page down.
+    try {
     if (tab === "what-if") {
       const controls = whatIfControls(params);
-      const prices = controls.targetR !== null ? await loadToolPrices(trades) : null;
-      if (controls.targetR !== null && !prices) notes.push("Exit prices couldn't be read just now, so the target is judged on each trade's gross R.");
+      const prices = controls.targetR !== null ? (trades.length > MAX_PRICE_TRADES ? "too-many" : await loadToolPrices(trades)) : null;
+      if (prices === "too-many") notes.push(`Exit prices are read for up to ${MAX_PRICE_TRADES.toLocaleString("en-GB")} trades, so this target is judged on each trade's gross R. Narrow the dates to judge it on prices.`);
+      else if (controls.targetR !== null && !prices) notes.push("Exit prices couldn't be read just now, so the target is judged on each trade's gross R.");
       body = {
         tab,
         view: whatIfView(trades, params, {
           models: dataset.sources.models,
           breakevenR: balances.breakevenR,
-          ...(prices ? { exitR: (t: LiveTrade) => prices.exitR.get(t.id) ?? null, mfeR: (t: LiveTrade) => prices.mfeR.get(t.id) ?? null } : {}),
+          ...(prices && prices !== "too-many" ? { exitR: (t: LiveTrade) => prices.exitR.get(t.id) ?? null, mfeR: (t: LiveTrade) => prices.mfeR.get(t.id) ?? null } : {}),
         }),
       };
     } else if (tab === "pivot") {
@@ -311,6 +314,10 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
         }),
       };
     } else body = { tab, view: customStatsView(trades, params, balances.breakevenR, (t) => `/trades/${t.id}`) };
+    } catch (e) {
+      unstable_rethrow(e);
+      return <FiguresUnavailable label="Reports" what="This tool" />;
+    }
   } else if (isBucket(tab)) {
     let library: Awaited<ReturnType<typeof loadLibrary>>;
     try {
