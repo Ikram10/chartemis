@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/insights", "/lab/trade/17-nov?insights=open", "/lab/reports/recaps/weekly-2026-11-09", "/lab/trades/day"] as const;
+const ROUTES = ["/lab/insights", "/lab/trade/17-nov?insights=open", "/lab/reports/recaps/weekly-2026-11-09", "/lab/trades/day", "/lab/app-shell/trade/17-nov", "/lab/app-shell/trades/day"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -62,4 +62,23 @@ test("Recap: Insights and the weekly edge scan, with a rule that outperformed wh
 test("Catalogue: privacy leaves lots out of the sentences", async ({ page }) => {
   await open(page, "/lab/insights");
   await expect(page.getByText("9.20 lots, 1.6× your 60-day average of 5.60 lots.")).toBeVisible();
+});
+
+test("Live twin: the trade page's Insights button lists the trade's and the day's insights", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/17-nov");
+  await page.getByRole("button", { name: "Insights 1 on this trade, 1 on the day" }).filter({ visible: true }).click();
+  await expect(page.getByRole("dialog").getByText("Closed in 2 fills.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();
+});
+
+test("Live twin: day cards carry the owl from the live path", async ({ page }) => {
+  await open(page, "/lab/app-shell/trades/day");
+  await page.getByRole("button", { name: /^Insights for .*17 Nov 2026: 2/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();
+});
+
+test("Live twin: a recap counts its insights", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/recaps/weekly-2026-11-09");
+  const insights = page.locator("section[aria-labelledby=recap-insights]:visible");
+  await expect(insights.getByText("4 days")).toBeVisible();
 });

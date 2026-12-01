@@ -19,6 +19,15 @@ describe("filter params", () => {
     expect(keys.map((k) => chipLabel(k, spec))).toEqual(["Symbol: EUR/USD", "Side: Short", "Mistakes: market chased", "Model: No model", "Session: Outside every session", "R-multiple ≥ 1.5 R", "Discretionary: Leave out discretionary"]);
   });
 
+  it("Insights (5E-ii): keys in the URL by insight key, chips by label, unknown keys dropped", () => {
+    const keys = ["insight:trade:Closed in parts", "insight:day:Perfect day"];
+    const params = paramsFromKeys(keys, spec);
+    expect(params.toString()).toBe("insight=scale-out&insight=perfect-day");
+    expect(keysFromParams(params, spec)).toEqual(keys);
+    expect(keys.map((k) => chipLabel(k, spec))).toEqual(["On the trade: Closed in parts", "On the day: Perfect day"]);
+    expect(filterFromParams(new URLSearchParams("insight=perfect-day&insight=nope")).insights).toEqual(["perfect-day"]);
+  });
+
   it("drops unknown values and bad numbers", () => {
     expect(keysFromParams(new URLSearchParams("side=up&r_min=abc&r_max=0x10&tag=nope&symbol=EUR/USD"), spec)).toEqual(["symbol:EUR/USD"]);
   });
