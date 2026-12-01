@@ -2,8 +2,10 @@
  * What-If (Phase 5F, docs/phases/phase-5.md): the report figures had the trades been run another
  * way, beside the real ones. Hypothetical only: it never changes a trade.
  *
- * - **Target at X R:** a trade changes only with evidence its price reached X: it closed at or past
- *   X (gross R ≥ X, capped to X) or a typed MFE reached X (raised to X). Its own costs stay, so the
+ * - **Target at X R:** a trade changes only with evidence its price reached X: its best exit was at
+ *   or past X stop distances (capped to X), or a typed MFE reached X (raised to X). The exit's
+ *   distance is read from prices (`exitR`), never from money, which converts at each exit's rate on
+ *   a USD/CAD trade (rules-auditor, 1 Dec); without prices, gross R stands in. Its own costs stay, so the
  *   new net R = X − (gross R − net R), and R stays after costs (non-negotiable 2). Every other trade
  *   is left as it was and counted.
  * - **Skip models:** trades on the chosen models are left out (`null` = no model; discretionary
@@ -31,6 +33,8 @@ export interface WhatIfResult<T extends AnalyticsTrade> {
   /** The trades as they would have been, in close order (the changed ones rewritten). */
   readonly trades: readonly T[];
   readonly changed: { readonly capped: number; readonly raised: number };
+  /** Under a target: trades whose best exit was exactly at it (nothing to change). */
+  readonly atTarget: number;
   readonly leftOut: { readonly model: number; readonly cutoff: number };
   /** Under a target: trades left as they were because nothing shows the target was reached, and trades with no R. */
   readonly unchanged: { readonly noEvidence: number; readonly noR: number };
@@ -51,16 +55,22 @@ function atTarget<T extends AnalyticsTrade>(t: T, x: number): T {
 }
 
 /**
- * `mfeR` gives a trade's typed MFE in R of its stop distance (core `excursionInR`), or null.
+ * `mfeR` gives a trade's typed MFE in R of its stop distance (core `excursionInR`), or null;
+ * `exitR` its best exit's distance from entry in stop distances, from prices, or null.
  * `breakevenR` is the band for figures when a trade has none of its own.
  */
-export function whatIf<T extends AnalyticsTrade>(trades: readonly T[], scenario: WhatIfScenario, opts: { readonly mfeR?: (t: T) => number | null; readonly breakevenR?: number } = {}): WhatIfResult<T> {
+export function whatIf<T extends AnalyticsTrade>(
+  trades: readonly T[],
+  scenario: WhatIfScenario,
+  opts: { readonly mfeR?: (t: T) => number | null; readonly exitR?: (t: T) => number | null; readonly breakevenR?: number } = {},
+): WhatIfResult<T> {
   const band = opts.breakevenR ?? DEFAULT_BREAKEVEN_R;
   const cut = scenario.cutoff ? minutesOf(scenario.cutoff) : null;
   const skip = new Set(scenario.skipModels ?? []);
   const leftOut = { model: 0, cutoff: 0 };
   const changed = { capped: 0, raised: 0 };
   const unchanged = { noEvidence: 0, noR: 0 };
+  let atTargetCount = 0;
   const out: T[] = [];
   for (const t of trades) {
     if ((skip.size && skip.has(t.model)) || (scenario.skipDiscretionary && t.discretionary)) {
@@ -81,10 +91,13 @@ export function whatIf<T extends AnalyticsTrade>(trades: readonly T[], scenario:
       out.push(t);
       continue;
     }
-    const grossR = t.gross / t.risk;
+    const reached = opts.exitR?.(t) ?? t.gross / t.risk;
     const mfe = opts.mfeR?.(t) ?? null;
-    if (grossR >= x - 1e-9) {
-      changed.capped += Math.abs(grossR - x) > 1e-9 ? 1 : 0;
+    if (Math.abs(reached - x) <= 1e-6) {
+      atTargetCount++;
+      out.push(t);
+    } else if (reached > x) {
+      changed.capped++;
       out.push(atTarget(t, x));
     } else if (mfe !== null && mfe >= x - 1e-9) {
       changed.raised++;
@@ -94,5 +107,5 @@ export function whatIf<T extends AnalyticsTrade>(trades: readonly T[], scenario:
       out.push(t);
     }
   }
-  return { real: reportStats(trades, band), hypothetical: reportStats(out, band), trades: out, changed, leftOut, unchanged };
+  return { real: reportStats(trades, band), hypothetical: reportStats(out, band), trades: out, changed, atTarget: atTargetCount, leftOut, unchanged };
 }

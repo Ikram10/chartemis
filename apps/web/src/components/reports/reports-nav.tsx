@@ -51,7 +51,6 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   const tools = TOOL_TABS.filter((b) => shows(b.id));
   return (
     <>
-    {exportPdf ? <PrintSlogan /> : null}
     <nav aria-label="Reports" className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border print:hidden">
       <Link href={href("performance")} aria-current={tab === "performance" ? "page" : undefined} className={tabClass(tab === "performance")}>
         Performance
@@ -115,6 +114,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
         </span>
       ) : null}
     </nav>
+    {exportPdf ? <PrintSlogan /> : null}
     </>
   );
 }

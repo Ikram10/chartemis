@@ -366,7 +366,7 @@ Questions: Q167–Q170 (handoff).
 
 ### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
 - **What-If:**
-  - change the target (exits capped at a chosen R, only where the planned target or a typed MFE shows it was reachable; otherwise left as is and counted);
+  - change the target (exits capped at a chosen R, only where prices show it was reached: the best exit at or past it, or a typed MFE; otherwise left as is and counted; new net R = target − the trade's own costs in R) *(reworded 1 Dec to the approved plan: a planned target alone doesn't show the price got there)*;
   - skip a model;
   - add a time cut-off.
   It shows the changed figures against the real ones, never writes to trades, and is labelled hypothetical.
@@ -376,6 +376,29 @@ Questions: Q167–Q170 (handoff).
 - Lab first (Checkpoint A).
 
 ---
+
+**Done in 5F-i (1 Dec 2026, branch `phase-5f-tools`, stacked on #71; lab only, no migration):**
+- **Core `analytics/tools/`:** `whatIf` (target with price evidence: capped, raised by a typed MFE, at the target already, or unchanged and counted; skip models and discretionary; cut-off), `pivot` (row × column, one metric, counts, totals; a trade counts once per tag), `matchSequence` (five conditions, per account, from results known by the trade's open).
+- **Builders** `lib/reports/tools.ts` (shared with 5F-ii), every figure in R, net.
+- **Lab:** `/lab/reports/what-if`, `/pivot`, `/custom-stats` under a **Tools ▾** menu, controls in the URL. What-If leads with the hypothetical net R as its hero, the hypothetical column uncoloured and labelled, one cumulative chart with your trades gold and the What-If dashed. Pivot cells carry sign colour and counts, greyed under 10. Custom stats lists the matching trades, linked.
+- **Export PDF** (lab; live in 5F-ii): the browser's print. Printing hides the bars, the header's controls and slogan, the nav and the tool controls, writes the period out, and puts "Your strategy, immortalized." at the end (its one home). The view mode stays, so privacy stays masked.
+- **Fixture month** (`fixtures.md` "Tools"): target 2R +4.32R; leave out SLQ +10.89R over 6; cut-off 13:00 +7.73R over 9; pivot model × result; after a loss 5, 11, 12, 17, 19 Nov +13.98R.
+- **Reviews:** rules-auditor (oracle checked by hand; fixed: custom stats read only results known by each open, so an overlapping trade isn't "after a loss"; What-If decides "reached" on the exit's price, not on money, which converts at each exit's rate on USD/CAD; trades already at the target counted; the cut-off copy) and ui-reviewer (no blocker; fixed: the What-If hero and one shared-axis chart with a dashed hypothetical line, the hypothetical column uncoloured and labelled, empty reasons "— no wins" / "— no losses", pivot sign colour and "—" for empty cells, the condition picker's width and label, commit-on-blur for N, resting link underlines, U+2212 in differences, the printed page's period and a single slogan).
+- **Not done (minor):** the view-mode switch stays live on tool tabs that show R only; no 2560 or print captures; Midnight printing isn't forced to Marble; pivot "None" lumps "not used on this model" with "untagged"; a raised trade's pips aren't rescaled (no pips shown).
+
+**Proposed at Checkpoint A (applied until Ikram decides):**
+
+| Item | Proposal |
+|---|---|
+| What-If target | Changed only with price evidence (the best exit at or past it, or a typed MFE); costs kept; the rest counted, unchanged |
+| What-If cut-off | Trades opened at or after the time are left out |
+| What-If leaving out a model | A discretionary trade that names the model is left out too (Q173) |
+| Pivot | Dimensions: symbol, side, model, session, window, weekday, hour, result, each tag category; metrics: net R, trades, win %, expectancy, PF; one per grid |
+| Custom stats | After N losses / N wins (at least N in a row), later the same day as a loss, trade N of the day or later, right after a rule break; per account; only results known by the open |
+| Custom stats saving | Not saved: the URL holds them (no 0027) |
+| Export | Browser print to PDF, privacy kept, slogan at the end of the printed page |
+
+Questions: Q173–Q176 (handoff).
 
 ## Fixture oracle (every sub-phase)
 The fixture month through core must reproduce `docs/design/fixtures.md`:
@@ -400,5 +423,5 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
 | 5E | *(5E-i Checkpoint A approved 1 Dec: thresholds, labels, Q167, Q169, Q170 as built)*; Q168, Q171, Q172 (5E-ii) |
-| 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
+| 5F | Checkpoint A table (5F-i); Q173–Q176 |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

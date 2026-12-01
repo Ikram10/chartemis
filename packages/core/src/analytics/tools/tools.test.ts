@@ -6,7 +6,7 @@ import { pivot } from "./pivot";
 import { whatIf } from "./what-if";
 
 let seq = 0;
-type T = AnalyticsTrade & { accountId?: string };
+type T = AnalyticsTrade & { accountId: string };
 /** A long on `day` opened at `at`, $1,000 risk, $50 costs (0.05R), gross R = r + 0.05. */
 function trade(day: string, r: number | null, o: Partial<T> & { at?: string } = {}): T {
   const { at = "08:00", ...rest } = o;
@@ -38,6 +38,7 @@ function trade(day: string, r: number | null, o: Partial<T> & { at?: string } = 
     ruleBreak: false,
     hardRuleMissed: false,
     aPlus: false,
+    accountId: "a",
     ...rest,
   };
 }
@@ -63,10 +64,19 @@ describe("whatIf", () => {
     expect(w.unchanged.noEvidence).toBe(1);
   });
 
-  it("a trade that closed exactly at the target stays the same and isn't counted as capped", () => {
+  it("a trade that closed exactly at the target stays the same and is counted as at the target", () => {
     const w = whatIf([trade(D, 1.95)], { targetR: 2 });
     expect(w.trades[0]!.r).toBeCloseTo(1.95);
     expect(w.changed.capped).toBe(0);
+    expect(w.atTarget).toBe(1);
+  });
+
+  it("decides 'reached' on prices when given: a USD/CAD exit at 2R whose money reads 1.997R counts", () => {
+    const t = { ...trade(D, 1.947), gross: 1997 }; // gross R 1.997 (exit-rate conversion)
+    expect(whatIf([t], { targetR: 2 }).unchanged.noEvidence).toBe(1); // money alone misses it
+    const w = whatIf([t], { targetR: 2 }, { exitR: () => 2 });
+    expect(w.atTarget).toBe(1);
+    expect(whatIf([t], { targetR: 1.5 }, { exitR: () => 2 }).changed.capped).toBe(1);
   });
 
   it("leaves no-R trades as they were, counted", () => {
@@ -116,13 +126,21 @@ describe("pivot", () => {
 });
 
 describe("matchSequence", () => {
-  const day = (d: string, at: string, r: number | null, o: Partial<T> = {}) => trade(d, r, { at, ...o });
+  const day = (d: string, at: string, r: number | null, o: Partial<T> = {}) => trade(d, r, { at, accountId: "a", ...o });
 
   it("after N consecutive losses: breakevens and no-R trades don't break the run", () => {
     const list = [day(D, "08:00", -1), day(D, "09:00", 0.05), day(D, "10:00", -1), day(D, "11:00", null), day(D, "12:00", 1), day(D, "13:00", 1)];
     const m = matchSequence(list, { kind: "after-losses", n: 2 });
     expect(m.matching.map((t) => t.opened.hour)).toEqual([11, 12]);
     expect(m.rest).toHaveLength(4);
+  });
+
+  it("only results known by the trade's open count: a trade opened while a loser was still open is not after a loss", () => {
+    const loser = trade(D, -1, { at: "08:00", accountId: "a" }); // closes 08:30
+    const overlapping = trade(D, 0.05, { at: "08:10", accountId: "a" }); // a breakeven: the run of one loss stands
+    const after = trade(D, 1, { at: "09:00", accountId: "a" });
+    expect(matchSequence([loser, overlapping, after], { kind: "after-losses", n: 1 }).matching).toEqual([after]);
+    expect(matchSequence([loser, overlapping, after], { kind: "after-loss-same-day" }).matching).toEqual([after]);
   });
 
   it("after N wins, per account", () => {

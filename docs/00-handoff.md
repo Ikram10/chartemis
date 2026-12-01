@@ -1491,6 +1491,13 @@
 - **PR #71** opened (1 Dec), stacked on #70.
 - **5E-ii approved by Ikram (1 Dec)** on PR #71; Q168, Q171 and Q172 kept as built. **5E is built and approved.**
 
+## Done on 1 Dec (5F-i, branch `phase-5f-tools`, stacked on #71; lab only, no migration)
+- **Plan approved by Ikram (1 Dec):** two stacked PRs, 5F-i (core and lab, Checkpoint A) then 5F-ii (live); custom stats in the URL, not saved (no 0027).
+- **Core `analytics/tools/`:** What-If (target with price evidence, skip models, cut-off), the pivot grid, custom stats (five sequence conditions, from results known by each open).
+- **Lab:** What-If, Pivot grid and Custom stats under Reports → Tools ▾, controls in the URL, all in R; Export PDF (browser print, privacy kept, "Your strategy, immortalized." on the printed page).
+- **Fixture oracle** in `fixtures.md` "Tools". **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5F-i").
+- **For Checkpoint A (Ikram):** the proposals table in phase-5.md, and Q173–Q176.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
@@ -1498,7 +1505,7 @@
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
 6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead).
-7. 5F (tools and export, lab first). Merge #68 → #69 → #70 → #71 once CI runs again (each on Ikram's go-ahead).
+7. 5F-i Checkpoint A on its PR preview (proposals, Q173–Q176); then 5F-ii (live tools). Merge #68 → #69 → #70 → #71 → 5F once CI runs again (each on Ikram's go-ahead).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1580,6 +1587,10 @@
 | 172 | *(closed 1 Dec: kept as built, Progress, Ikram)* Perfect day comes from Progress: all active non-backtest accounts, the last 13 weeks (older days are undecided), and trades on the day they **opened**, while insights use the day they **closed** (Q126). Should it follow the header's selection and the close day? | 5E-ii |
 | 169 | *(closed 1 Dec: keep both, Ikram)* "Second loss soon after a loss" (on the trade) and "Larger trade soon after a loss" (on the day) can both fire on one trade. Keep both, or drop the first when the second fires? | 5E-i Checkpoint A |
 | 170 | *(closed 1 Dec: approved as built, Ikram)* The insight labels are our own plain words, not TradeZella's (e.g. "Sized up after a win" for Overconfidence, "Several losses close together" for Tilt session). Approve them, or rename any? | 5E-i Checkpoint A |
+| 173 | What-If "leave out a model": a discretionary trade that names that model is left out too (applied). Or should it go only with the Discretionary switch (Q140, "shown apart")? | 5F-i Checkpoint A |
+| 174 | Custom stats "right after a rule break": yesterday's last trade counts for today's first (applied, across days). Keep that? And should a discretionary trade that missed a hard rule count as a rule break (today it doesn't, its verdict is Discretionary)? | 5F-i Checkpoint A |
+| 175 | "Trade N of the day" and "later the same day as a loss" are per account (applied). Or across all your accounts (your day as a trader)? | 5F-i Checkpoint A |
+| 176 | "After N losses" means at least N in a row (applied), so "after 1 loss" includes trades after 3 losses. Keep, or exactly N? | 5F-i Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

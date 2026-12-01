@@ -30,6 +30,9 @@ export interface ToolFigures {
   readonly avgWinR: number | null;
   readonly avgLossR: number | null;
   readonly maxConsecutiveLosses: number;
+  /** For the empty reasons: "— no wins", "— no losses". */
+  readonly wins: number;
+  readonly losses: number;
 }
 
 export function toolFigures(s: ReportStats): ToolFigures {
@@ -43,8 +46,26 @@ export function toolFigures(s: ReportStats): ToolFigures {
     avgWinR: s.avgWin?.r ?? null,
     avgLossR: s.avgLoss?.r ?? null,
     maxConsecutiveLosses: s.maxConsecutiveLosses,
+    wins: s.wins,
+    losses: s.losses,
   };
 }
+
+/** Both sets' running net R at the end of each day either traded (one chart, one R axis). */
+export interface PairPoint {
+  readonly label: string;
+  readonly real: number;
+  readonly hypothetical: number;
+}
+const dayLabel = (key: string) => {
+  const d = new Date(`${key}T00:00:00Z`);
+  return `${d.getUTCDate()} ${d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}`;
+};
+const pairCurve = (a: readonly CurvePoint[], b: readonly CurvePoint[]): PairPoint[] => {
+  const keys = [...new Set([...a, ...b].map((p) => p.day))].sort();
+  const at = (c: readonly CurvePoint[], k: string) => c.filter((p) => p.day <= k).at(-1)?.cumulative ?? 0;
+  return [{ label: "Start", real: 0, hypothetical: 0 }, ...keys.map((k) => ({ label: dayLabel(k), real: at(a, k), hypothetical: at(b, k) }))];
+};
 
 /** Cumulative net R after each trade with an R, in close order, as the cumulative chart reads it. */
 export interface CurvePoint {
@@ -76,8 +97,10 @@ export interface WhatIfView {
   readonly models: readonly { readonly id: string; readonly name: string }[];
   readonly real: ToolFigures;
   readonly hypothetical: ToolFigures;
-  readonly curves: { readonly real: readonly CurvePoint[]; readonly hypothetical: readonly CurvePoint[] };
+  readonly curve: readonly PairPoint[];
   readonly changed: { readonly capped: number; readonly raised: number };
+  /** Under a target: trades that closed exactly at it (nothing to change). */
+  readonly atTarget: number;
   readonly leftOut: { readonly model: number; readonly cutoff: number };
   readonly unchanged: { readonly noEvidence: number; readonly noR: number };
   /** No control is set: the two sides are the same. */
@@ -100,7 +123,7 @@ export function whatIfControls(input: ParamsInput): WhatIfControls {
 export function whatIfView<T extends AnalyticsTrade>(
   trades: readonly T[],
   params: ParamsInput,
-  opts: { readonly models: readonly { readonly id: string; readonly name: string }[]; readonly mfeR?: (t: T) => number | null; readonly breakevenR: number },
+  opts: { readonly models: readonly { readonly id: string; readonly name: string }[]; readonly mfeR?: (t: T) => number | null; readonly exitR?: (t: T) => number | null; readonly breakevenR: number },
 ): WhatIfView {
   const c = whatIfControls(params);
   const w = whatIf(
@@ -111,15 +134,16 @@ export function whatIfView<T extends AnalyticsTrade>(
       skipDiscretionary: c.skipDiscretionary,
       ...(c.cutoff ? { cutoff: c.cutoff } : {}),
     },
-    { ...(opts.mfeR ? { mfeR: opts.mfeR } : {}), breakevenR: opts.breakevenR },
+    { ...(opts.mfeR ? { mfeR: opts.mfeR } : {}), ...(opts.exitR ? { exitR: opts.exitR } : {}), breakevenR: opts.breakevenR },
   );
   return {
     controls: c,
     models: opts.models,
     real: toolFigures(w.real),
     hypothetical: toolFigures(w.hypothetical),
-    curves: { real: curveOf(trades), hypothetical: curveOf(w.trades) },
+    curve: pairCurve(curveOf(trades), curveOf(w.trades)),
     changed: w.changed,
+    atTarget: w.atTarget,
     leftOut: w.leftOut,
     unchanged: w.unchanged,
     idle: c.targetR === null && !c.skip.length && !c.skipDiscretionary && !c.cutoff,
@@ -211,7 +235,7 @@ export function customCondition(params: ParamsInput): SequenceCondition {
   return { kind: def.id, n } as SequenceCondition;
 }
 
-export function customStatsView<T extends AnalyticsTrade & { readonly accountId?: string }>(trades: readonly T[], params: ParamsInput, breakevenR: number, tradeHref: (t: T) => string): CustomStatsView {
+export function customStatsView<T extends AnalyticsTrade & { readonly accountId: string }>(trades: readonly T[], params: ParamsInput, breakevenR: number, tradeHref: (t: T) => string): CustomStatsView {
   const condition = customCondition(params);
   const { matching, rest } = matchSequence(trades, condition, breakevenR);
   return {
