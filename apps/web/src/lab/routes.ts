@@ -285,6 +285,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Trades after a loss against all other trades, and the matching trades listed (5F).",
   },
   {
+    path: "/lab/app-shell/reports/what-if?target=2" as Route,
+    title: "App shell: Reports What-If",
+    description: "The live What-If on the fixture month through the live builders, with Export PDF on the nav (5F-ii).",
+  },
+  {
+    path: "/lab/app-shell/reports/pivot" as Route,
+    title: "App shell: Reports Pivot grid",
+    description: "The live pivot grid on the fixture month (5F-ii).",
+  },
+  {
+    path: "/lab/app-shell/reports/custom-stats?cond=after-losses&n=1" as Route,
+    title: "App shell: Reports Custom stats",
+    description: "The live custom stats on the fixture month, the trades linked to the twin's trade pages (5F-ii).",
+  },
+  {
     path: "/lab/insights" as Route,
     title: "Insights catalogue",
     description: "Every fill-based insight with its proposed threshold, a sample sentence and the fixture month's count (5E Checkpoint A).",

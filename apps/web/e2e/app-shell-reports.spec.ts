@@ -35,14 +35,15 @@ for (const theme of THEMES) {
   }
 }
 
-test("every tab is live since 5D-ii; no Export button (5F)", async ({ page }) => {
+test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
   await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Compare" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Calendar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Recaps/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Export PDF" })).toHaveCount(0);
+  await expect(nav.getByRole("button", { name: "Tools" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export PDF" }).filter({ visible: true })).toBeEnabled();
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 

@@ -43,3 +43,20 @@ describe("tools on the fixture month (fixtures.md Tools, 5F)", () => {
     expect(c.rest.trades).toBe(7);
   });
 });
+
+describe("the live tools path equals the approved lab figures (5F-ii)", () => {
+  const live = async (tab: "what-if" | "pivot" | "custom-stats", q: string) => (await import("./reports-figures")).labLiveReports(new URLSearchParams(q), tab).body;
+  it("What-If, pivot and custom stats", async () => {
+    const w = await live("what-if", "target=2");
+    if (w?.tab !== "what-if") throw new Error("no What-If body");
+    expect(r2(w.view.hypothetical.netR)).toBe(4.32);
+    expect(w.view.changed).toEqual(labWhatIf(new URLSearchParams("target=2")).changed);
+    const p = await live("pivot", "rows=model&cols=result&metric=trades");
+    if (p?.tab !== "pivot") throw new Error("no pivot body");
+    expect(p.view.grid.cells.map((r) => r.map((c) => c.trades))).toEqual(labPivot(new URLSearchParams("rows=model&cols=result&metric=trades")).grid.cells.map((r) => r.map((c) => c.trades)));
+    const c = await live("custom-stats", "cond=after-losses&n=1");
+    if (c?.tab !== "custom-stats") throw new Error("no custom stats body");
+    expect(c.view.trades.map((t) => t.day)).toEqual(["2026-11-19", "2026-11-17", "2026-11-12", "2026-11-11", "2026-11-05"]);
+    expect(c.view.trades[0]!.href).toBe("/lab/app-shell/trade/19-nov");
+  });
+});

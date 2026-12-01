@@ -17,6 +17,9 @@ import { withInsightKeys } from "@/lib/insights/build";
 import { parseRecapId } from "@/lib/reports/recaps";
 import { addDays, daysInMonth, filterTrades } from "@chartemis/core";
 import { COMPARE_GROUPS, compareGroupInput } from "@/lib/reports/compare";
+import { customStatsView, pivotView, whatIfControls, whatIfView } from "@/lib/reports/tools";
+import { loadToolPrices } from "@/lib/reports/tools-live";
+import { isToolTab } from "@/lib/reports/tabs";
 import type { LiveTrade } from "@/lib/analytics/dataset";
 import { loadInsights } from "@/lib/insights/live";
 import { accountTradesFor } from "@/lib/dashboard/views";
@@ -110,7 +113,7 @@ async function Nav({ tab, category, pathname, searchParams }: { tab: LiveTab; ca
   } catch (e) {
     unstable_rethrow(e);
   }
-  return <ReportsNav tab={tab} category={category} basePath="/reports" categories={categories} tabs={LIVE_REPORTS_TABS} query={query} />;
+  return <ReportsNav tab={tab} category={category} basePath="/reports" categories={categories} tabs={LIVE_REPORTS_TABS} query={query} exportPdf />;
 }
 
 /** The whole page's placeholder, for a page that must read before it can draw its frame (a tag report checks its category). */
@@ -283,6 +286,31 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     } else body = { tab, recaps: liveRecapList(trades, input) };
     if (!viewed) notes.push("Which recaps you\u2019ve opened couldn\u2019t be read just now, so every recap shows as New.");
     notes.push("Recaps cover the accounts you\u2019ve selected, whatever the filters; each covers its own week or month.");
+  } else if (isToolTab(tab)) {
+    // The tools (5F-ii) take the header's filters and dates, and their own controls from the URL; every figure is in R.
+    const modelNames = new Map(dataset.sources.models.map((m) => [m.id, m.name] as const));
+    if (tab === "what-if") {
+      const controls = whatIfControls(params);
+      const prices = controls.targetR !== null ? await loadToolPrices(trades) : null;
+      if (controls.targetR !== null && !prices) notes.push("Exit prices couldn't be read just now, so the target is judged on each trade's gross R.");
+      body = {
+        tab,
+        view: whatIfView(trades, params, {
+          models: dataset.sources.models,
+          breakevenR: balances.breakevenR,
+          ...(prices ? { exitR: (t: LiveTrade) => prices.exitR.get(t.id) ?? null, mfeR: (t: LiveTrade) => prices.mfeR.get(t.id) ?? null } : {}),
+        }),
+      };
+    } else if (tab === "pivot") {
+      body = {
+        tab,
+        view: pivotView(trades, params, {
+          categories: dataset.sources.tagCategories.map((c) => ({ id: c.id, label: c.label })),
+          modelName: (id) => (id ? (modelNames.get(id) ?? "Deleted model") : "No model"),
+          breakevenR: balances.breakevenR,
+        }),
+      };
+    } else body = { tab, view: customStatsView(trades, params, balances.breakevenR, (t) => `/trades/${t.id}`) };
   } else if (isBucket(tab)) {
     let library: Awaited<ReturnType<typeof loadLibrary>>;
     try {
