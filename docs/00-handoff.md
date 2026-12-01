@@ -1497,6 +1497,7 @@
 - **Lab:** What-If, Pivot grid and Custom stats under Reports → Tools ▾, controls in the URL, all in R; Export PDF (browser print, privacy kept, "Your strategy, immortalized." on the printed page).
 - **Fixture oracle** in `fixtures.md` "Tools". **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5F-i").
 - **For Checkpoint A (Ikram):** the proposals table in phase-5.md, and Q173–Q176.
+- **PR #72** opened (1 Dec), stacked on #71.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
