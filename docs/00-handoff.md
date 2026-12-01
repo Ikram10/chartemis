@@ -1484,6 +1484,11 @@
 - **PR #70** opened (30 Nov), stacked on #69.
 - **Checkpoint A (5E-i) approved by Ikram (1 Dec)** on the PR #70 preview: the labels and thresholds kept as proposed; Q167, Q169 and Q170 kept as built. CI on #70 didn't run (GitHub Actions billing; Ikram expects it to reset on 1 Dec).
 
+## Done on 1 Dec (5E-ii, branch `phase-5e-ii-insights-live`, stacked on #70; no migration)
+- **Live insights** on the trade page (Insights button), the day cards (owl), recaps (Insights with links, edge scan) and the Insights filter (URL and Compare), from your closed live trades and their stored legs, computed on read. Details in phase-5.md "Done in 5E-ii".
+- The live path gives exactly the approved lab insights on the fixture month (`lib/insights/build.test.ts`).
+- **Reviews:** server-code, rules and ui findings fixed (phase-5.md). Questions for Ikram: Q168 (extended), Q171, Q172.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
@@ -1568,7 +1573,9 @@
 | 165 | A weekly recap covers Monday–Friday closes, so a trade closed at the weekend shows only in the monthly recap. Keep that, or count a weekend close in the week before? | 5D-ii staging test |
 | 166 | Risk's "Above your risk cap" counts discretionary trades above their 0.5% cap, though their verdict stays "Discretionary" (Q120). Show them apart, as Q140 does elsewhere? | 5D-ii staging test |
 | 167 | *(closed 1 Dec: kept as built, no insight, Ikram)* A day whose result swung (changed sign twice or more) and ended within ±0.1R gets no insight (neither "ended down" nor "ended up"). Keep that, or add "Result swung, ended flat"? | 5E-i Checkpoint A |
-| 168 | "Near your daily stop" adds every selected account's trades on the day against one start balance. Combined accounts, or the worst single account (ties to Q158)? | 5E-ii |
+| 168 | "Near your daily stop" adds every selected account's trades on the day against one start balance (applied). Combined accounts, or the worst single account (ties to Q158)? And is the start the balance before the day's first entry (applied; for an overnight trade that is yesterday's balance) or the start of the day in your zone? | 5E-ii |
+| 171 | "Your average" and the previous trade read only the accounts selected in the header, so a trade's insights change when you pick other accounts. Keep that, or read every non-backtest account, as Today and Progress do (Q145, Q152)? | 5E-ii |
+| 172 | Perfect day comes from Progress: all active non-backtest accounts, the last 13 weeks (older days are undecided), and trades on the day they **opened**, while insights use the day they **closed** (Q126). Should it follow the header's selection and the close day? | 5E-ii |
 | 169 | *(closed 1 Dec: keep both, Ikram)* "Second loss soon after a loss" (on the trade) and "Larger trade soon after a loss" (on the day) can both fire on one trade. Keep both, or drop the first when the second fires? | 5E-i Checkpoint A |
 | 170 | *(closed 1 Dec: approved as built, Ikram)* The insight labels are our own plain words, not TradeZella's (e.g. "Sized up after a win" for Overconfidence, "Several losses close together" for Tilt session). Approve them, or rename any? | 5E-i Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
