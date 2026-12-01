@@ -454,10 +454,10 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {insights}
         <Link href={links.all as Route} className={buttonVariants({ variant: "ghost" })}>
           All trades
         </Link>
+        {insights}
         {viewMode}
       </div>
     </div>

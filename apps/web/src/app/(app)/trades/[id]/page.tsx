@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { TradeInsights } from "@/components/insights/trade-insights";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { TradeNoteBody } from "@/components/notebook/note-panes";
 import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-page";
@@ -53,7 +54,7 @@ async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }
       viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
       attachments={<AppAttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
       insights={
-        <Suspense fallback={null}>
+        <Suspense fallback={<Skeleton aria-hidden className="h-8 w-28" />}>
           <TradeInsights tradeId={trade.id} pathname={`/trades/${trade.id}`} />
         </Suspense>
       }

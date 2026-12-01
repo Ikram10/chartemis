@@ -15,8 +15,13 @@ export interface Scoped {
   readonly filtered: boolean;
   /** Today in the user's zone. */
   readonly today: string;
-  /** The URL asks for insights that couldn't be worked out: no trade is shown as matching them. */
-  readonly insightsUnread?: boolean;
+}
+
+/** The URL asks for insights that couldn't be worked out: the page shows its "couldn't be read" state, never "no matches". */
+export class InsightsUnavailable extends Error {
+  constructor() {
+    super("Insights couldn't be worked out");
+  }
 }
 
 /**
@@ -31,15 +36,17 @@ export async function scopedTrades(pathname: string, searchParams: Promise<Param
   const base = filterFromParams(params, dataset.tagIndex);
   const filter: TradeFilter = { ...base, from: range.from, to: range.to };
   const common = { dataset, filter, range, filtered: !isEmptyFilter(base), today };
-  const { trades, unread } = await filterWithInsights(pathname, dataset, filter);
-  return { ...common, trades, ...(unread ? { insightsUnread: true } : {}) };
+  return { ...common, trades: await filterWithInsights(pathname, dataset, filter) };
 }
 
-/** `filterTrades` on the dataset, with the insights worked out first when the filter asks for some (none match when they can't be). */
-export async function filterWithInsights(pathname: string, dataset: Dataset, filter: TradeFilter): Promise<{ trades: LiveTrade[]; unread: boolean }> {
-  if (!filter.insights?.length) return { trades: filterTrades(dataset.trades, filter), unread: false };
+/**
+ * `filterTrades` on the dataset, with the insights worked out first when the filter asks for some.
+ * Throws `InsightsUnavailable` when they can't be, or when an asked insight couldn't be decided.
+ */
+export async function filterWithInsights(pathname: string, dataset: Dataset, filter: TradeFilter): Promise<LiveTrade[]> {
+  if (!filter.insights?.length) return filterTrades(dataset.trades, filter);
   const candidates = filterTrades(dataset.trades, { ...filter, insights: undefined });
   const insights = await loadInsights(pathname, dataset, candidates);
-  if (!insights) return { trades: [], unread: true };
-  return { trades: filterTrades(withInsightKeys(candidates, insights), filter), unread: false };
+  if (!insights || filter.insights.some((k) => (insights.undecided as readonly string[]).includes(k))) throw new InsightsUnavailable();
+  return filterTrades(withInsightKeys(candidates, insights.list), filter);
 }

@@ -351,6 +351,8 @@ Fill-based insights only, from feature-parity §10. Each insight is a pure core 
 
 Questions: Q167–Q170 (handoff).
 
+**Checkpoint A (5E-i) approved by Ikram (1 Dec 2026)** on the PR #70 preview: the labels and thresholds above kept as proposed; Q167 (no insight for a swung day that ends flat), Q169 (both loss insights may fire on one trade) and Q170 (the plain labels) kept as built.
+
 ### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
 - **What-If:**
   - change the target (exits capped at a chosen R, only where the planned target or a typed MFE shows it was reachable; otherwise left as is and counted);
@@ -386,6 +388,6 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5B | *(Q30 closed 29 Nov)* |
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
-| 5E | Insight thresholds and labels (Checkpoint A); Q167–Q170 |
+| 5E | *(5E-i Checkpoint A approved 1 Dec: thresholds, labels, Q167, Q169, Q170 as built)*; Q168 (5E-ii) |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

@@ -70,8 +70,6 @@ export interface Narrowed {
 export async function narrowedFor(pathname: string, rows: readonly TradeListRow[], timeZone: string, searchParams: Promise<ParamsInput>): Promise<Narrowed> {
   try {
     const scoped = await scopedTrades(pathname, searchParams);
-    // Insights asked for but not worked out: say the filters couldn't be applied, never "no matches".
-    if (scoped.insightsUnread) return { rows: [], failed: true, scope: null };
     const narrowed = scoped.filtered || scoped.range.preset !== "all";
     return { rows: narrowRows(rows, scoped, timeZone), failed: false, scope: narrowed ? { label: `${scoped.range.label}${scoped.filtered ? " · filtered" : ""}` } : null };
   } catch (e) {
@@ -137,7 +135,7 @@ async function dayInsights(pathname: string, rows: readonly TradeListRow[]): Pro
     const ids = new Set(rows.map((r) => r.id));
     const shown = dataset.trades.filter((t) => ids.has(t.id));
     const insights = await loadInsights(pathname, dataset, shown);
-    return insights ? insightsByDay(insights) : undefined;
+    return insights ? insightsByDay(insights.list) : undefined;
   } catch (e) {
     unstable_rethrow(e);
     return undefined;

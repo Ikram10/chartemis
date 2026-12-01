@@ -253,7 +253,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     ruleBreak: flag(list("rule_break")),
     hardRuleMissed: flag(list("hard_miss")),
     aPlus: flag(list("a_plus")),
-    insights: list("insight").filter((k) => k in INSIGHTS),
+    insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
   };
 }
 

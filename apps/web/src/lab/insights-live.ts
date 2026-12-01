@@ -21,7 +21,7 @@ const LEGS = new Map<string, LegRow[]>(
     const day = row.fixture.openedAt.slice(0, 10);
     return [
       row.slug,
-      row.page.executions.map((e, i) => ({ side: e.side === "Buy" ? "buy" : "sell", at: ukAt(`${day}T${e.time.slice(0, 5)}`).toISOString(), price: e.price, lots: e.lots, sort: i })),
+      row.page.executions.map((e, i) => ({ side: e.side === "Buy" ? "buy" : "sell", at: ukAt(`${day}T${e.time}`).toISOString(), price: e.price, lots: e.lots, sort: i })),
     ];
   }),
 );

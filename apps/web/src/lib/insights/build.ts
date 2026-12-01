@@ -21,13 +21,21 @@ export function insightFillsOf(t: AnalyticsTrade, legs: readonly LegRow[] | unde
     { at: t.closedAt, side: "exit", lots: t.lots, gross: t.gross },
   ];
   if (!legs?.length) return whole;
-  const split = realisedTradeOf({ direction: t.direction, lots: t.lots, gross: t.gross, commission: t.commission }, legs);
-  if (!split) return whole;
   const opening = t.direction === "long" ? "buy" : "sell";
-  const entries = [...legs].filter((l) => l.side === opening).sort((a, b) => a.at.localeCompare(b.at) || a.sort - b.sort);
+  const ordered = [...legs].sort((a, b) => a.at.localeCompare(b.at) || a.sort - b.sort);
+  const entries = ordered.filter((l) => l.side === opening);
+  const exits = ordered.filter((l) => l.side !== opening);
+  const sum = (xs: readonly LegRow[]) => xs.reduce((s, l) => s + l.lots, 0);
+  // The legs must cover the position; otherwise the trade counts whole.
+  if (!entries.length || !exits.length || Math.abs(sum(entries) - t.lots) > 1e-6 || Math.abs(sum(exits) - t.lots) > 1e-6) return whole;
+  // Each exit's gross as the realised drawdown splits it; when that split can't be made honestly (an
+  // add after a partial close, offsetting partials), by lots. Every leg stays a fill either way, so
+  // Added to the position and Closed in parts still count (rules-auditor D2).
+  const split = realisedTradeOf({ direction: t.direction, lots: t.lots, gross: t.gross, commission: t.commission }, legs);
+  const grossOf = (i: number) => (split ? split.fills[i + 1]!.gross! : t.gross * (exits[i]!.lots / t.lots));
   return [
     ...entries.map((l) => ({ at: new Date(l.at), side: "entry" as const, lots: l.lots, gross: null })),
-    ...split.fills.slice(1).map((f, i) => ({ at: new Date(split.at[i + 1]!), side: "exit" as const, lots: f.lots, gross: f.gross })),
+    ...exits.map((l, i) => ({ at: new Date(l.at), side: "exit" as const, lots: l.lots, gross: grossOf(i) })),
   ];
 }
 

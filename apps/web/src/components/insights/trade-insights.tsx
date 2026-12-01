@@ -12,7 +12,7 @@ async function insightsFor(tradeId: string, pathname: string): Promise<Insight[]
     const trade = dataset.trades.find((t) => t.id === tradeId);
     if (!trade) return null;
     const insights = await loadInsights(pathname, dataset, [trade]);
-    return insights ? insightsOfTrade(insights, trade) : null;
+    return insights ? insightsOfTrade(insights.list, trade) : null;
   } catch (e) {
     unstable_rethrow(e);
     return null;

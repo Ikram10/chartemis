@@ -52,6 +52,24 @@ describe("live insights path (5E-ii)", () => {
     expect(buildInsights({ history: [t], trades: [t], legs: new Map([["a", legs]]), dailyStopPct: null }).map((i) => i.key)).toEqual(["scale-in"]);
   });
 
+  it("an add after a partial close keeps every leg (both insights), the gross split by lots", () => {
+    const t = trade("a", "2026-11-20", "08:00", 1, 2);
+    const legs = [
+      { side: "buy", at: "2026-11-20T08:00:00Z", price: 1.1, lots: 1, sort: 0 },
+      { side: "sell", at: "2026-11-20T08:05:00Z", price: 1.102, lots: 1, sort: 1 },
+      { side: "buy", at: "2026-11-20T08:10:00Z", price: 1.101, lots: 1, sort: 2 },
+      { side: "sell", at: "2026-11-20T08:20:00Z", price: 1.105, lots: 1, sort: 3 },
+    ];
+    const fills = insightFillsOf(t, legs);
+    expect(fills.map((f) => [f.side, f.gross])).toEqual([
+      ["entry", null],
+      ["entry", null],
+      ["exit", 505],
+      ["exit", 505],
+    ]);
+    expect(buildInsights({ history: [t], trades: [t], legs: new Map([["a", legs]]), dailyStopPct: null }).map((i) => i.key)).toEqual(["scale-in", "scale-out"]);
+  });
+
   it("counts a trade whole (one entry, one exit) when its legs can't be read", () => {
     const t = trade("a", "2026-11-20", "08:00", 1);
     expect(insightFillsOf(t, undefined).map((f) => [f.side, f.gross])).toEqual([
