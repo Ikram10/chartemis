@@ -1504,6 +1504,7 @@
 - **Live tools:** What-If, Pivot grid and Custom stats on `/reports` (Tools ▾), on the header's filters and dates; What-If judges the target on each trade's stored exit prices and typed MFE (read only when a target is set, at most 5,000 trades). Export PDF on the live Reports nav.
 - The live path gives the approved lab figures on the fixture month (`lab/reports-tools.test.ts`).
 - **Phase 5 is built** (5A–5F). Next: Phase 6 (backtest ledger), after merging #68–#73 once CI runs.
+- **PR #73** opened (1 Dec), stacked on #72.
 
 
 ## Next actions, in order
