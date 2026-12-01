@@ -362,6 +362,7 @@ Questions: Q167–Q170 (handoff).
 - **Reviews:** server-code (no high; fixed: a failed insights read is never "no matches", undecided insights, Compare over its groups' candidates, a 5,000-trade bound, `Object.hasOwn` on the param), rules (fixed: every leg kept so Added to the position and Closed in parts survive an add after a partial close, Perfect day undecided outside Progress's window, the Calendar's throw caught, full fill times in the twin) and ui (fixed: one warning signal, header order, a placeholder while streaming, recap links, the Insights card's height, the edge scan's count).
 - **Not done (minor):** no capture of the Filters panel on Insights or of the live popover open; the MAE/MFE insights are always offered in the filter; the twin day curve still omits partial closes (from 4B-iii-b-2); the Calendar works insights out twice with an insight filter (loaders are cached); "Near your daily stop" says nothing when it's off (mixed currencies, no daily stop).
 - **Questions:** Q168 (now also: start of day or first entry), Q171, Q172.
+- **5E-ii approved by Ikram (1 Dec 2026)** on PR #71; Q168, Q171 and Q172 kept as built. **5E is built and approved.**
 
 ### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
 - **What-If:**
