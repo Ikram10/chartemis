@@ -125,7 +125,10 @@ export function whatIfView<T extends AnalyticsTrade>(
   params: ParamsInput,
   opts: { readonly models: readonly { readonly id: string; readonly name: string }[]; readonly mfeR?: (t: T) => number | null; readonly exitR?: (t: T) => number | null; readonly breakevenR: number },
 ): WhatIfView {
-  const c = whatIfControls(params);
+  const parsed = whatIfControls(params);
+  // Only your own models (and "no model") can be left out; anything else in the URL is dropped.
+  const known = new Set([...opts.models.map((m) => m.id), NONE]);
+  const c = { ...parsed, skip: parsed.skip.filter((s) => known.has(s)) };
   const w = whatIf(
     trades,
     {

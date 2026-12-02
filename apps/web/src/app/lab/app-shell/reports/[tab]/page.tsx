@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LabLiveReports, type LabLiveTab } from "../lab-live-reports";
 
-const TABS: readonly LabLiveTab[] = ["performance", "overview", "models", "day-time", "symbols", "risk", "wins-losses", "psychology", "compare", "calendar", "recaps", "empty"];
+const TABS: readonly LabLiveTab[] = ["performance", "overview", "models", "day-time", "symbols", "risk", "wins-losses", "psychology", "what-if", "pivot", "custom-stats", "compare", "calendar", "recaps", "empty"];
 
 export function generateStaticParams() {
   return TABS.map((tab) => ({ tab }));

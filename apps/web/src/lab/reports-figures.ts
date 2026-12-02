@@ -23,7 +23,8 @@ import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "./filter-data";
 import { FTMO_ACCOUNT } from "./settings-data";
 import { gradedTrades, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { dayStats, labTradeOf, realisedTradeOf, TAG_CATEGORIES } from "./reports-data";
-import { MODEL_ID } from "./trade-page-data";
+import { MODEL_ID, slugOf } from "./trade-page-data";
+import { customStatsView, pivotView, whatIfView } from "@/lib/reports/tools";
 import { TRADE_ROWS } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
 
@@ -88,7 +89,7 @@ export const LAB_TAG_DESCRIPTIONS: Readonly<Record<string, string>> = Object.fro
  * same live builders as `/reports` (`liveBalances`, `liveReportsFigures`, `liveTagReport`,
  * `liveModelsReport`). The fixture's own balances stand in for the ledger. Nothing is read.
  */
-export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "risk" | "wins-losses" | "psychology" | "compare" | "calendar" | "recaps";
+export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "risk" | "wins-losses" | "psychology" | "what-if" | "pivot" | "custom-stats" | "compare" | "calendar" | "recaps";
 
 /** The fixture categories as the live page reads its library: only Mistakes and Setups are looked up by kind. */
 const LAB_LIBRARY = [
@@ -155,6 +156,23 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
       return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false } as LiveReportsBody) : null } as const;
     }
     return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput) } as LiveReportsBody } as const;
+  }
+  if (tab === "what-if" || tab === "pivot" || tab === "custom-stats") {
+    // The tools (5F-ii) through the live builders; the fixture's exits stand in for the stored legs' prices.
+    const rowOf = (t: LiveTrade) => (t as LiveTrade & { row: (typeof LAB_TRADES)[number]["row"] }).row;
+    const exitR = (t: LiveTrade) => {
+      const f = rowOf(t).fixture;
+      const sign = f.direction === "Long" ? 1 : -1;
+      const distance = Math.abs(f.entry - f.stop);
+      return Math.max(...f.exits.map((e) => (sign * (e.price - f.entry)) / distance));
+    };
+    const body: LiveReportsBody =
+      tab === "what-if"
+        ? { tab, view: whatIfView(trades, params, { models: LAB_MODELS.map((m) => ({ id: m.id, name: m.name })), breakevenR: balances.breakevenR, exitR }) }
+        : tab === "pivot"
+          ? { tab, view: pivotView(trades, params, { categories: LAB_FILTER_SOURCES.tagCategories.map((c) => ({ id: c.id, label: c.label })), modelName: (id) => (id ? (new Map<string, string>(modelNames).get(id) ?? "Deleted model") : "No model"), breakevenR: balances.breakevenR }) }
+          : { tab, view: customStatsView(trades, params, balances.breakevenR, (t) => `/lab/app-shell/trade/${slugOf(rowOf(t).fixture.day)}`) };
+    return { trades: trades.length, scope, value, body } as const;
   }
   if (tab === "day-time" || tab === "symbols" || tab === "risk" || tab === "wins-losses" || tab === "psychology") {
     const body: LiveReportsBody = {

@@ -1498,6 +1498,14 @@
 - **Fixture oracle** in `fixtures.md` "Tools". **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5F-i").
 - **For Checkpoint A (Ikram):** the proposals table in phase-5.md, and Q173–Q176.
 - **PR #72** opened (1 Dec), stacked on #71.
+- **Checkpoint A (5F-i) approved by Ikram (1 Dec)** on the PR #72 preview; Q173–Q176 kept as built.
+
+## Done on 1 Dec (5F-ii, branch `phase-5f-ii-tools-live`, stacked on #72; no migration)
+- **Live tools:** What-If, Pivot grid and Custom stats on `/reports` (Tools ▾), on the header's filters and dates; What-If judges the target on each trade's stored exit prices and typed MFE (read only when a target is set, at most 5,000 trades). Export PDF on the live Reports nav.
+- The live path gives the approved lab figures on the fixture month (`lab/reports-tools.test.ts`).
+- **Phase 5 is built** (5A–5F). Next: Phase 6 (backtest ledger), after merging #68–#73 once CI runs.
+- **PR #73** opened (1 Dec), stacked on #72.
+
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1506,7 +1514,7 @@
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
 6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead).
-7. 5F-i Checkpoint A on its PR preview (proposals, Q173–Q176); then 5F-ii (live tools). Merge #68 → #69 → #70 → #71 → 5F once CI runs again (each on Ikram's go-ahead).
+7. 5F-ii on its PR preview; then merge #68 → #69 → #70 → #71 → #72 → 5F-ii once CI runs again, and 0026 on prod (each on Ikram's go-ahead). Then Phase 6 (backtest ledger): spec in plan mode.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1588,10 +1596,10 @@
 | 172 | *(closed 1 Dec: kept as built, Progress, Ikram)* Perfect day comes from Progress: all active non-backtest accounts, the last 13 weeks (older days are undecided), and trades on the day they **opened**, while insights use the day they **closed** (Q126). Should it follow the header's selection and the close day? | 5E-ii |
 | 169 | *(closed 1 Dec: keep both, Ikram)* "Second loss soon after a loss" (on the trade) and "Larger trade soon after a loss" (on the day) can both fire on one trade. Keep both, or drop the first when the second fires? | 5E-i Checkpoint A |
 | 170 | *(closed 1 Dec: approved as built, Ikram)* The insight labels are our own plain words, not TradeZella's (e.g. "Sized up after a win" for Overconfidence, "Several losses close together" for Tilt session). Approve them, or rename any? | 5E-i Checkpoint A |
-| 173 | What-If "leave out a model": a discretionary trade that names that model is left out too (applied). Or should it go only with the Discretionary switch (Q140, "shown apart")? | 5F-i Checkpoint A |
-| 174 | Custom stats "right after a rule break": yesterday's last trade counts for today's first (applied, across days). Keep that? And should a discretionary trade that missed a hard rule count as a rule break (today it doesn't, its verdict is Discretionary)? | 5F-i Checkpoint A |
-| 175 | "Trade N of the day" and "later the same day as a loss" are per account (applied). Or across all your accounts (your day as a trader)? | 5F-i Checkpoint A |
-| 176 | "After N losses" means at least N in a row (applied), so "after 1 loss" includes trades after 3 losses. Keep, or exactly N? | 5F-i Checkpoint A |
+| 173 | *(closed 1 Dec: kept as built, left out too, Ikram)* What-If "leave out a model": a discretionary trade that names that model is left out too (applied). Or should it go only with the Discretionary switch (Q140, "shown apart")? | 5F-i Checkpoint A |
+| 174 | *(closed 1 Dec: kept as built, Ikram)* Custom stats "right after a rule break": yesterday's last trade counts for today's first (applied, across days). Keep that? And should a discretionary trade that missed a hard rule count as a rule break (today it doesn't, its verdict is Discretionary)? | 5F-i Checkpoint A |
+| 175 | *(closed 1 Dec: kept as built, per account, Ikram)* "Trade N of the day" and "later the same day as a loss" are per account (applied). Or across all your accounts (your day as a trader)? | 5F-i Checkpoint A |
+| 176 | *(closed 1 Dec: kept as built, at least N, Ikram)* "After N losses" means at least N in a row (applied), so "after 1 loss" includes trades after 3 losses. Keep, or exactly N? | 5F-i Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

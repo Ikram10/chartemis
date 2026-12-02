@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/reports/what-if?target=2", "/lab/reports/pivot", "/lab/reports/custom-stats?cond=after-losses&n=1"] as const;
+const ROUTES = ["/lab/reports/what-if?target=2", "/lab/reports/pivot", "/lab/reports/custom-stats?cond=after-losses&n=1", "/lab/app-shell/reports/what-if?target=2", "/lab/app-shell/reports/pivot", "/lab/app-shell/reports/custom-stats?cond=after-losses&n=1"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -63,4 +63,12 @@ test("Export PDF: printing hides the bars and controls and shows the export slog
   expect(await page.locator("main").innerText()).not.toMatch(/\$\d/);
   await expect(page.getByRole("navigation", { name: "Reports" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Export PDF" })).toBeHidden();
+});
+
+test("Live twin: What-If with a target judged on exit prices, and Export PDF on the nav", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/what-if?target=2");
+  const table = page.locator("section[aria-labelledby=what-if-figures]:visible");
+  await expect(table.getByRole("row", { name: /^Net R/ })).toContainText("+4.32R");
+  await expect(table.getByText(/1 closed at the target already/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export PDF" }).filter({ visible: true })).toBeEnabled();
 });

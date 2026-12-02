@@ -23,11 +23,13 @@ import { ModelsReport } from "./models-report";
 import { OverviewTab } from "./overview-tab";
 import { PerformanceTab } from "./performance-tab";
 import { ReportsProvider, type ReportsValue } from "./reports-context";
-import { BUCKET_TABS, type ReportsTab } from "@/lib/reports/tabs";
+import { BUCKET_TABS, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
+import type { CustomStatsView, PivotView, WhatIfView } from "@/lib/reports/tools";
+import { CustomStatsReport, PivotReport, WhatIfReport } from "./tools";
 import { TagReport } from "./tag-report";
 
-/** The tabs the live app shows (3R-iv: unbuilt ones stay hidden); all are built since 5D-ii. */
-export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+/** The tabs the live app shows (3R-iv: unbuilt ones stay hidden); every one is built since 5F-ii. */
+export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 export type LiveReportsBody =
   | { readonly tab: "performance" }
@@ -45,7 +47,10 @@ export type LiveReportsBody =
   | { readonly tab: "calendar"; readonly view: CalendarView; readonly statsLabel: string }
   | { readonly tab: "recaps"; readonly recaps: readonly RepRecapSummary[] }
   | { readonly tab: "recap"; readonly recap: RepRecap; readonly markViewed: boolean }
-  | (LiveBucketBody & { readonly closeHref?: string });
+  | (LiveBucketBody & { readonly closeHref?: string })
+  | { readonly tab: "what-if"; readonly view: WhatIfView }
+  | { readonly tab: "pivot"; readonly view: PivotView }
+  | { readonly tab: "custom-stats"; readonly view: CustomStatsView };
 
 /** Tabs whose groups are not the header's selection, so a small selection doesn't grey them (Compare, Recaps). */
 const OWN_SET = new Set(["compare", "recaps", "recap"]);
@@ -85,7 +90,7 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
             ))}
           </div>
         ) : null}
-        <Greyed when={isSmallSample(trades) && !OWN_SET.has(body.tab) && !BUCKET_TABS.some((b) => b.id === body.tab)}>
+        <Greyed when={isSmallSample(trades) && !OWN_SET.has(body.tab) && !BUCKET_TABS.some((b) => b.id === body.tab) && !TOOL_TABS.some((b) => b.id === body.tab)}>
           {body.tab === "performance" ? (
             <PerformanceTab />
           ) : body.tab === "overview" ? (
@@ -105,6 +110,12 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
               {body.markViewed ? <MarkRecapViewed id={body.recap.id} /> : null}
               <RecapView recap={body.recap} />
             </>
+          ) : body.tab === "what-if" ? (
+            <WhatIfReport view={body.view} />
+          ) : body.tab === "pivot" ? (
+            <PivotReport view={body.view} />
+          ) : body.tab === "custom-stats" ? (
+            <CustomStatsReport view={body.view} />
           ) : body.tab === "risk" ? (
             <RiskReport view={body.risk} />
           ) : body.tab === "wins-losses" ? (
