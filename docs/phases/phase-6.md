@@ -1,6 +1,6 @@
 # Phase 6 — Backtest ledger
 
-**Plan approved by Ikram on 1 Dec 2026** (plan mode), with Q177, Q178 and Q180–Q182 decided as their defaults (Q179 waits on the FX Replay header) and three guardrails added. The docs-sync audit (2 Dec) added guardrails 4–6 and Q183 to close gaps in that plan; they are marked "to confirm". This spec is the written form of that plan, for his approval in the spec PR. Sub-phases 6A–6C, stacked; each ends with Ikram's approval on its preview.
+**Plan approved by Ikram on 1 Dec 2026** (plan mode), with Q177, Q178 and Q180–Q182 decided as their defaults (Q179 waits on the FX Replay header) and three guardrails added. The docs-sync audit (2 Dec) added guardrails 4–6 and Q183 to close gaps in that plan. **Spec approved by Ikram on 2 Dec 2026** on PR #74, guardrails 4–6 and Q183 included. This spec is the written form of that plan, for his approval in the spec PR. Sub-phases 6A–6C, stacked; each ends with Ikram's approval on its preview.
 
 **Code gate (Ikram, 1 Dec 2026):** no Phase 6 code until PRs #68–#73 are merged into `main` and migration 0026 is on prod. The spec branch `phase-6-spec` sits on the #73 head (`phase-5f-ii-tools-live`) so its handoff edits don't conflict; retarget it to `main` once the stack is merged.
 
@@ -67,7 +67,7 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - So R stays after costs (non-negotiable 2), with no lots or fees to type.
   - **Fallback (guardrail 1):** with no balance, or a risk % unset or zero, the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk %, it is **1.00 lot**. Lots are never 0, and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
   - **Pip value (Q115):** a trade needs a pip value in the account's currency. On a non-USD backtest account without one, the preview says so and Save is off, as Add trade does.
-- **Grading a backtest trade (Q183, to confirm):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
+- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
 
 ### Migration 0027 (`backtest_sessions`)
 - **`backtest_sessions`:**
@@ -75,14 +75,14 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - RLS `user_id = auth.uid()` and select-only grants;
   - writes go through `save_backtest_session` and `set_backtest_session_archived`: security definer, each checks the caller, refusals in core's words (a drift test), as every table since 0012.
 - **Guardrail 3:** `save_backtest_session` refuses a `model_id` change once the session has trades. Session rollups then never drift from the trades' `model_id` / `rule_hash` cohorts.
-- **Guardrail 4 (to confirm):** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions.
+- **Guardrail 4:** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions.
 - **`trades.backtest_session_id`** (nullable foreign key, null only on trades saved before 0027):
   - set only on a backtest account's trades;
   - the session's account must equal the trade's account;
   - a trade on a live account can never carry one;
-  - **Guardrail 5 (Q181, to confirm):** a new trade on a backtest account must carry a session. `save_trade` and `import_trades` refuse one without. Add trade and the plain Import screen ask for the session when a backtest account is picked;
+  - **Guardrail 5 (Q181):** a new trade on a backtest account must carry a session. `save_trade` and `import_trades` refuse one without. Add trade and the plain Import screen ask for the session when a backtest account is picked;
   - `save_trade` and `import_trades` are replaced with only these changes.
-- **Guardrail 6 (to confirm):** a session trade's `model_id` is the session's. Quick entry and an import into a session set it on save, so imported trades don't wait for a model. `save_review` refuses another model on a session trade, and the grading panel's model picker is locked to the session's model.
+- **Guardrail 6:** a session trade's `model_id` is the session's. Quick entry and an import into a session set it on save, so imported trades don't wait for a model. `save_review` refuses another model on a session trade, and the grading panel's model picker is locked to the session's model.
 - **`imports.backtest_session_id`:** an import into a session tags every trade it adds. Undo works as today.
 - **Notebook:**
   - `note_folders.kind` gains `backtest`, and `ensure_notebook` adds the built-in "Backtesting" folder once;
@@ -192,7 +192,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - ui-reviewer and ux-reviewer after `pnpm screens`;
 - docs-sync-auditor at the end.
 
-## Questions (Ikram, 1 Dec 2026; Q179 open, Q183 to confirm)
+## Questions (Ikram, 1–2 Dec 2026; Q179 open)
 
 | # | Question | Decision |
 |---|---|---|
@@ -200,16 +200,16 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 178 | Friction unit on Compare? | **R per trade** |
 | 179 | FX Replay import? | **Open.** cTrader CSV now; an FX Replay parser is added once Ikram shares its header row (no real rows in the repo). Needed by 6B |
 | 180 | Compare's default live side? | **Live trades graded on the matching `rule_hash`**, switchable to "All live trades on model" |
-| 181 | Must a new backtest trade belong to a session? | **Yes.** Enforced on every path, Add trade and plain Import included (guardrail 5, to confirm). Trades saved before 0027 group under "No session" |
+| 181 | Must a new backtest trade belong to a session? | **Yes.** Enforced on every path, Add trade and plain Import included (guardrail 5). Trades saved before 0027 group under "No session" |
 | 182 | Do firm rules apply to backtest accounts? | **No.** Challenge cards and buffers are hidden on backtest accounts |
-| 183 | *(to confirm)* How is a backtest trade's risk checked when grading? | The balance it was sized on (ledger, else notional 10,000); no −5% drawdown cut on backtest accounts |
+| 183 | How is a backtest trade's risk checked when grading? | The balance it was sized on (ledger, else notional 10,000); no −5% drawdown cut on backtest accounts |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
 2. **`sequenceCurve`:** sorted by `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
 3. **`save_backtest_session` (0027):** refuses a `model_id` change once the session has trades, so session rollups never drift from the trades' `model_id` / `rule_hash` cohorts.
 
-Added by the docs-sync audit (2 Dec 2026), to confirm:
+Added by the docs-sync audit (2 Dec 2026), approved by Ikram the same day:
 
 4. **Account lock:** no `account_id` change on a session with trades, and no type change away from backtest on an account with sessions.
 5. **Session required (Q181):** every new trade on a backtest account carries a session, on every save path.

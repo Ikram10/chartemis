@@ -1522,7 +1522,7 @@
   - quick-entry sizing falls back to a notional 10,000 balance, or 1.00 lot, so lots are never 0;
   - the curve order is `opened_at, closed_at, id`;
   - `save_backtest_session` refuses a model change once the session has trades.
-- **Added by the docs-sync audit (2 Dec), to confirm (Ikram):**
+- **Added by the docs-sync audit (2 Dec), approved by Ikram with the spec (2 Dec, PR #74):**
   - guardrail 4: a session's account is locked once it has trades, and an account with sessions can't stop being backtest;
   - guardrail 5 (Q181 on every path): `save_trade` and `import_trades` refuse a new backtest trade with no session; Add trade and plain Import ask for one;
   - guardrail 6: a session trade's model is the session's, set at save and enforced in `save_review`;
@@ -1530,6 +1530,7 @@
   - `backtest_sessions` has no notes column (the session note is in the Notebook); 6B reads the session list and running strip from the session's own trades, before the dataset scope in 6C.
 - **Sub-phases:** 6A core and lab (Checkpoint A), 6B sessions and recording (0027), 6C stats and comparison.
 - master-plan §4–§5 and feature-parity "Backtest" updated.
+- **Spec approved by Ikram (2 Dec)** on PR #74, with guardrails 4–6 and Q183. He chose to merge #69–#73 and apply 0026 to prod before any Phase 6 code (the code gate).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1628,9 +1629,9 @@
 | 178 | *(closed 1 Dec: R per trade, Ikram)* Compare's friction unit: R per trade, or pips? | — |
 | 179 | FX Replay import: share its export's header row (no real rows), so its parser can be written. Until then only cTrader imports into a session | 6B |
 | 180 | *(closed 1 Dec: the matching `rule_hash`, switchable to all live trades on the model, Ikram)* Compare's default live side? | — |
-| 181 | *(closed 1 Dec: yes; older backtest trades under "No session", Ikram)* Must a new backtest trade belong to a session? Enforced on every save path (guardrail 5, to confirm) | — |
+| 181 | *(closed 1 Dec: yes; older backtest trades under "No session", Ikram)* Must a new backtest trade belong to a session? Enforced on every save path (guardrail 5, approved 2 Dec) | — |
 | 182 | *(closed 1 Dec: no; challenge cards and buffers hidden, Ikram)* Do firm rules apply to backtest accounts? | — |
-| 183 | *(applied, to confirm)* Grading a backtest trade: check the risk cap on the balance it was sized on (the ledger, else the notional 10,000), and skip the −5% drawdown cut on backtest accounts? | 6A Checkpoint A |
+| 183 | *(closed 2 Dec: yes, Ikram)* Grading a backtest trade: check the risk cap on the balance it was sized on (the ledger, else the notional 10,000), and skip the −5% drawdown cut on backtest accounts? | 6A Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
