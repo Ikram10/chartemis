@@ -178,7 +178,7 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 ### Backtest (Phase 6, Ikram 1 Dec 2026; `docs/phases/phase-6.md`)
 - **Separation:** backtest trades are trades on a backtest account. They never enter a live figure, and live trades never enter a backtest figure (one dataset scope each).
 - **Dates:** `opened_at` / `closed_at` are the replayed market times; the study date and the tested range sit on the backtest session.
-- **`rule_hash`:** a hash of a graded trade's snapshot structure: model id, pass mark, each group's id and graded flag, each rule's id, kind and applies-to. Not rule text (Q177), so a rewording keeps the cohort (Q-D). Computed on read.
+- **`rule_hash`:** a hash of the parts of a graded trade's snapshot that can change a score or verdict (Q184): model id, pass mark, each graded section and each ungraded group holding a scored rule (id, graded flag), and each scored rule's (Check, Hard rule) id, kind and applies-to. Info rules, Mistakes tags, rule text (Q177) and order are not in it, so a rewording keeps the cohort (Q-D). Computed on read.
 - **Cohort:** graded trades on one model with one `rule_hash`.
 - **Sequence curve:** cumulative net R by trade number #1…#N, ordered `opened_at, closed_at, id`; drawdown = the fall from the curve's highest point, starting at 0. A trade with no R is left out and counted.
 - **Friction:** R per trade (Q178), subtracted from each backtest trade with R on Compare only; never stored.

@@ -117,7 +117,7 @@ describe("fixtures.md Backtest", () => {
     expect(row).toMatchObject({ retired: true, lowSample: true, live: { met: 4, decided: 5 }, backtest: { met: 18, decided: 20 } });
   });
 
-  it("the workbench row: 7.14 lots on 14 pips, $35.70 commission, +1.97R after costs, London, window 9–10am (a DST-mismatch week)", () => {
+  it("the workbench row: 7.14 lots on 14 pips, $35.70 commission, +1.96R after costs, London, window 9–10am (a DST-mismatch week)", () => {
     // 1% of 100,000 = $1,000; 14 pips × $10 = $140 per lot → 7.142… → 7.14 lots; $5 × 7.14 = $35.70.
     // Gross 28 pips × $10 × 7.14 = $1,999.20; net $1,963.50; risk $999.60 → +1.9643R.
     const p = workbenchPreview(WORKBENCH_ROW);

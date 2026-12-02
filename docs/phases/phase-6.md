@@ -132,7 +132,8 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Entry row:**
   - inputs: market date and time, direction (B / S), entry, stop, target, exit;
   - the symbol defaults from the session;
-  - each new row starts at the last trade's market date, since replay moves forward.
+  - each new row starts at the last trade's market date, since replay moves forward;
+  - as built in the 6A lab (ux-reviewer, 2 Dec): focus starts in the row (and returns there after each save); one date field, then open and close typed as HH:MM in your time zone, named on the label; B and S set the side anywhere in the row (a radio group, one Tab stop); each problem shows on its own field once it is left or Save is pressed, and Save moves focus to the first one; a target on the loss side, a price more than 5% from entry and a date outside the session's range warn but still save; a close before the open is refused (a trade held past midnight is a 6B question).
 - **Live preview:** R after costs, lots (and any fallback in use), and the derived session and execution window.
 - **The loop:**
   - **Enter** saves the trade into the session and opens the grading panel for it inline, with the 3R-iii keys: the Met → Missed → N/A cycle, tags and emotion;
@@ -176,6 +177,11 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - `backtest/` core with tests;
   - lab routes `/lab/backtest`, `/lab/backtest/session` and `/lab/backtest/compare` on a fixture backtest cohort;
   - a new `docs/design/fixtures.md` "Backtest" section, hand calculated: sequence curves, friction, drift, hashes across one rule edit and one rewording.
+- **Done in 6A (2 Dec 2026, branch `phase-6a-backtest-core`):**
+  - core `backtest/` (`ruleHash`, `cohorts`, `currentCohort`, `sequenceOrder`, `sequenceCurve`, `adherenceDrift`, `quickEntryForm`), 38 tests; rules-auditor findings fixed; Q184–Q187 decided;
+  - lab data `apps/web/src/lab/backtest-data.ts` (two SLQ sessions, two rule sets, two live sets) with 12 tests against fixtures.md "Backtest";
+  - `/lab/backtest` (the current set as the hero, sessions, earlier sets, discretionary and ungraded trades apart), `/lab/backtest/session` (running strip, keyboard entry row with a live preview, the session's trades with Grade #N), `/lab/backtest/compare` (the expectancy gap as the hero, figures beside the curves from 1600px, drawdown as step areas, rules kept equally folded away, friction kept on a bad value); 2560 captures; Backtesting sits below the sidebar divider;
+  - ui-reviewer and ux-reviewer findings fixed. Left as minor: (i) definitions on the figures; the Jan session isn't a link in the lab; the header's account selector shows on Compare (the live side comes from other accounts); no Undo or Keys help on the workbench yet (6B, with grading).
 - **6B — sessions and recording live (0027):**
   - sessions and New session;
   - the workbench (quick entry and inline grading);
