@@ -330,6 +330,18 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6A: SLQ's current rule set against live trades on the same rules: figures with the difference, curves by trade number and the rule-by-rule gaps.",
   },
   {
+    path: "/lab/backtest?wide=2560" as Route,
+    title: "Backtesting at 2560px",
+    description: "Phase 6A: the sessions table and the earlier rule sets side by side from 2200px.",
+    width: 2560,
+  },
+  {
+    path: "/lab/backtest/compare?wide=2560" as Route,
+    title: "Live vs Backtest at 2560px",
+    description: "Phase 6A: figures beside the two charts, the charts side by side from 2200px.",
+    width: 2560,
+  },
+  {
     path: "/lab/backtest/compare?friction=0.1" as Route,
     title: "Live vs Backtest, friction 0.10R",
     description: "Phase 6A: 0.10R of friction per backtest trade, with the line before friction dashed (Q178).",

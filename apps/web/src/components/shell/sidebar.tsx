@@ -29,7 +29,6 @@ const MAIN: readonly NavItem[] = [
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
   { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
-  { id: "backtest", label: "Backtesting", icon: History, href: "/lab/backtest" as Route },
   { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
 ];
 /**
@@ -47,7 +46,10 @@ const APP_HREFS: Partial<Record<NavId, Route>> = {
   progress: "/progress" as Route,
 };
 
-const SECONDARY: readonly NavItem[] = [{ id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" }];
+const SECONDARY: readonly NavItem[] = [
+  { id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" },
+  { id: "backtest", label: "Backtesting", icon: History, href: "/lab/backtest" as Route },
+];
 
 function NavLink({ item, active, collapsed, variant }: { item: NavItem; active: boolean; collapsed: boolean; variant: ShellVariant }) {
   const Icon = item.icon;

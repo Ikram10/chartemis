@@ -315,6 +315,8 @@ export interface BtCohortCard {
   readonly key: string;
   readonly hash: string;
   readonly label: string;
+  /** The day the first trade in it was graded. */
+  readonly since: string;
   readonly current: boolean;
   readonly figures: BtFigures;
   /** The change that started this cohort, in words (sample). */
@@ -330,6 +332,7 @@ export const BT_COHORT_CARDS: readonly BtCohortCard[] = BT_COHORTS.cohorts.map((
   key: c.key,
   hash: c.hash,
   label: cohortLabel(c),
+  since: dateLabel(c.firstGradedAt),
   current: currentCohort(BT_COHORTS, "slq")?.key === c.key,
   figures: figuresOf(c.trades),
   note: c.hash === HASH_V2 ? "After the sample edit of 20 Nov: “Limit order.” archived." : "Version 1, including the sample rewording of 18 Nov (same rules, same cohort).",
@@ -357,6 +360,10 @@ export const WORKBENCH_SESSION_SIZING = { riskPct: 1, commissionPerLot: 5 } as c
 export const WORKBENCH_BALANCE = 100_000;
 
 /** The entry row's preview, through core quick entry and `deriveEntry` (R after costs). */
+/** The workbench's instrument and settings: the London/NY FX template (lab only). */
+export const WORKBENCH_INSTRUMENT = templateInstrument("EURUSD");
+export const WORKBENCH_SETTINGS = TRADING_TEMPLATE_LONDON_NY;
+
 export function workbenchPreview(row: QuickEntryRow, balance: number | null = WORKBENCH_BALANCE) {
   const q = quickEntryForm(row, WORKBENCH_SESSION_SIZING, { instrument: templateInstrument("EURUSD"), accountCurrency: "USD", balance });
   const derived = q.form ? deriveEntry(q.form, { accountCurrency: "USD", settings: TRADING_TEMPLATE_LONDON_NY }) : null;

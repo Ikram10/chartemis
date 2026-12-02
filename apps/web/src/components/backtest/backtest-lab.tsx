@@ -1,11 +1,11 @@
 "use client";
 
-import { deriveEntry, quickEntryForm, templateInstrument, TRADING_TEMPLATE_LONDON_NY, type DriftRow, type QuickEntryRow } from "@chartemis/core";
+import { deriveEntry, quickEntryForm, type DriftRow, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
@@ -100,12 +100,12 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
   const current = cohorts.find((c) => c.current)!;
   const earlier = cohorts.filter((c) => !c.current).reverse();
   return (
-    <div className="flex max-w-[1600px] flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <section aria-labelledby="bt-current" className="card-surface flex flex-col gap-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="bt-current" className="type-label text-muted-foreground">
-              SLQ · current rules · {current.label}
+              {`SLQ · current rules (since ${current.since}) · ${trades(current.figures.trades)}`}
             </h2>
             <SignedRText value={current.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(current.figures.trades)} />
             <p className="type-label text-muted-foreground">Net R after costs, backtest only. Discretionary trades are counted apart.</p>
@@ -117,6 +117,7 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
         <FigureRow f={current.figures} />
       </section>
 
+      <div className="grid gap-6 min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section aria-labelledby="bt-sessions" className="card-surface flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <h2 id="bt-sessions" className="type-card-title">
@@ -156,11 +157,7 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
                   <TableCell className="text-muted-foreground">{s.range}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {s.trades}
-                    {s.discretionary || s.toGrade ? (
-                      <span className="type-label block font-normal text-muted-foreground">
-                        {[s.discretionary ? `${s.discretionary} discretionary` : null, s.toGrade ? `${s.toGrade} to grade` : null].filter(Boolean).join(" · ")}
-                      </span>
-                    ) : null}
+                    {s.discretionary || s.toGrade ? <span className="type-label font-normal text-muted-foreground">{` (${s.trades - s.discretionary - s.toGrade} rule-following)`}</span> : null}
                   </TableCell>
                   <TableCell className="text-right">
                     <SignedRText value={s.figures.netR} bySign muted={small} />
@@ -181,22 +178,25 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
           </TableBody>
         </Table>
         <p className="type-label text-muted-foreground">Figures count rule-following graded trades. The sample goal counts the same trades.</p>
+        <p className="type-label border-t border-border pt-3 text-muted-foreground">
+          <span className="font-medium text-foreground">
+            Apart from every rule set:
+          </span>{" "}
+          {trades(discretionary.trades)} discretionary (<SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />) · {trades(notGraded)} not graded yet
+        </p>
       </section>
 
-      <section aria-labelledby="bt-cohorts" className="flex flex-col gap-3">
+      <section aria-labelledby="bt-cohorts" className="card-surface flex flex-col gap-3 p-5">
         <h2 id="bt-cohorts" className="type-card-title">
-          SLQ by rule set
+          Earlier SLQ rule sets
         </h2>
-        <p className="type-label -mt-1 text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one.</p>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[current, ...earlier].map((c) => (
-            <article key={c.key} className="card-surface flex flex-col gap-4 p-5" aria-labelledby={`cohort-${c.hash}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 id={`cohort-${c.hash}`} className="type-body font-medium">
-                  {c.label}
-                </h3>
-                {c.current ? <Badge variant="secondary">Current rules</Badge> : null}
-              </div>
+        <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. The current set is above.</p>
+        <div className="grid gap-4 lg:grid-cols-2 min-[2200px]:grid-cols-1">
+          {earlier.map((c) => (
+            <article key={c.key} className="flex flex-col gap-4 rounded-md bg-raised p-4" aria-labelledby={`cohort-${c.hash}`}>
+              <h3 id={`cohort-${c.hash}`} className="type-body font-medium">
+                {c.label}
+              </h3>
               <p className="type-label text-muted-foreground">{c.note}</p>
               <dl className="grid grid-cols-3 gap-x-6 gap-y-3">
                 <Fig label="Net R">
@@ -209,31 +209,14 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
                   <SignedRText value={c.figures.maxDrawdownR} muted={isSmallSample(c.figures.trades)} />
                 </Fig>
               </dl>
-              <Link href={(c.current ? "/lab/backtest/compare" : "/lab/backtest/compare?bt=earlier") as Route} className="type-label self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Link href={"/lab/backtest/compare?bt=earlier" as Route} className="type-label self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Compare this set with live
               </Link>
             </article>
           ))}
         </div>
       </section>
-
-      <section aria-labelledby="bt-apart" className="grid gap-4 lg:grid-cols-2">
-        <div className="card-surface flex flex-col gap-2 p-5">
-          <h2 id="bt-apart" className="type-card-title">
-            Discretionary
-          </h2>
-          <p className="type-label text-muted-foreground">Kept out of every model figure and rule set, so the account&apos;s trades all show.</p>
-          <p className="flex items-baseline gap-3">
-            <span className="text-base font-semibold tabular-nums">{trades(discretionary.trades)}</span>
-            <SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />
-          </p>
-        </div>
-        <div className="card-surface flex flex-col gap-2 p-5">
-          <h2 className="type-card-title">Not graded yet</h2>
-          <p className="type-label text-muted-foreground">A trade joins a rule set once it is graded.</p>
-          <p className="text-base font-semibold tabular-nums">{trades(notGraded)}</p>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }
@@ -256,27 +239,30 @@ const PROBLEM_TEXT = {
 } as const;
 
 const num = (s: string): number | null => (s.trim() === "" ? null : Number(s));
+/** EUR/USD prices to five decimals, as a platform shows them. */
+const price = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(5));
 
-export function EntryRow({ start, session, balance, riskCapPct }: { start: QuickEntryRow; session: { riskPct: number; commissionPerLot: number }; balance: number; riskCapPct: number }) {
+/** The instrument and settings come from the caller (the lab passes its fixtures; 6B, the user's own). */
+export function EntryRow({ start, session, balance, riskCapPct, instrument, settings }: { start: QuickEntryRow; session: { riskPct: number; commissionPerLot: number }; balance: number; riskCapPct: number; instrument: Instrument; settings: TradingSettings }) {
   const [row, setRow] = useState({
     open: start.openTime,
     close: start.closeTime,
     direction: start.direction,
-    entry: String(start.entry ?? ""),
-    stop: String(start.stop ?? ""),
-    target: String(start.target ?? ""),
-    exit: String(start.exit ?? ""),
+    entry: price(start.entry),
+    stop: price(start.stop),
+    target: price(start.target),
+    exit: price(start.exit),
   });
   const [status, setStatus] = useState<string | null>(null);
   const id = useId();
   const input: QuickEntryRow = { openTime: row.open, closeTime: row.close, direction: row.direction, entry: num(row.entry), stop: num(row.stop), target: num(row.target), exit: num(row.exit) };
-  const q = quickEntryForm(input, session, { instrument: templateInstrument("EURUSD"), accountCurrency: "USD", balance });
-  const d = q.form ? deriveEntry(q.form, { accountCurrency: "USD", settings: TRADING_TEMPLATE_LONDON_NY }) : null;
+  const q = quickEntryForm(input, session, { instrument, accountCurrency: "USD", balance });
+  const d = q.form ? deriveEntry(q.form, { accountCurrency: "USD", settings }) : null;
   const overCap = q.sizing ? q.sizing.riskPct > riskCapPct : false;
   const field = (key: "entry" | "stop" | "target" | "exit", label: string) => (
     <label className="flex flex-col gap-1">
       <span className="type-label text-muted-foreground">{label}</span>
-      <Input inputMode="decimal" value={row[key]} onChange={(e) => setRow({ ...row, [key]: e.target.value })} className="h-9 w-28 font-mono" aria-invalid={q.problem === (key === "stop" ? "stop" : "prices") && key !== "target" ? true : undefined} />
+      <Input inputMode="decimal" value={row[key]} onChange={(e) => setRow({ ...row, [key]: e.target.value })} onBlur={() => { const v = num(row[key]); if (v !== null && Number.isFinite(v)) setRow((r) => ({ ...r, [key]: price(v) })); }} className="h-9 w-28 font-mono" aria-invalid={q.problem === (key === "stop" ? "stop" : "prices") && key !== "target" ? true : undefined} />
     </label>
   );
   return (
@@ -308,8 +294,16 @@ export function EntryRow({ start, session, balance, riskCapPct }: { start: Quick
           <legend className="type-label mb-1 text-muted-foreground">Side</legend>
           <div className="flex gap-1">
             {(["long", "short"] as const).map((dir) => (
-              <Button key={dir} type="button" variant={row.direction === dir ? "default" : "secondary"} size="sm" aria-pressed={row.direction === dir} onClick={() => setRow({ ...row, direction: dir })}>
-                {dir === "long" ? "Buy" : "Sell"}
+              <Button
+                key={dir}
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-pressed={row.direction === dir}
+                onClick={() => setRow({ ...row, direction: dir })}
+                className={cn(row.direction === dir ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground")}
+              >
+                {dir === "long" ? "Long" : "Short"}
               </Button>
             ))}
           </div>
@@ -321,9 +315,11 @@ export function EntryRow({ start, session, balance, riskCapPct }: { start: Quick
         <Button type="submit">Save</Button>
       </form>
 
-      <div className="flex flex-wrap items-start gap-x-10 gap-y-3 rounded-md bg-raised px-4 py-3" aria-live="polite">
+      <div className="flex flex-wrap items-start gap-x-10 gap-y-3 rounded-md bg-raised px-4 py-3">
         {q.problem || !q.sizing || !d ? (
-          <p className="type-label text-ochre">{PROBLEM_TEXT[q.problem ?? "prices"]}</p>
+          <p className="type-label text-ochre" role="status">
+            {PROBLEM_TEXT[q.problem ?? "prices"]}
+          </p>
         ) : (
           <>
             <Fig label="R after costs">
@@ -335,7 +331,7 @@ export function EntryRow({ start, session, balance, riskCapPct }: { start: Quick
             </Fig>
             <Fig label="Risk">
               {`${q.sizing.riskPct.toFixed(2)}%`}
-              <span className="type-label block font-normal text-muted-foreground">of {q.sizing.balanceUsed.toLocaleString("en-GB")}</span>
+              <span className="type-label block font-normal text-muted-foreground">of ${q.sizing.balanceUsed.toLocaleString("en-GB")}</span>
             </Fig>
             <Fig label="Commission">{`$${q.sizing.commission.toFixed(2)}`}</Fig>
             <Fig label="Session · window">{`${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}`}</Fig>
@@ -408,18 +404,17 @@ export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) 
   );
 }
 
-export function RunningStrip({ session }: { session: BtSessionRow }) {
+export function RunningStrip({ session, description }: { session: BtSessionRow; description: string }) {
   const f = session.figures;
   const small = isSmallSample(f.trades);
   return (
-    <section aria-label="This session so far" className="card-surface flex flex-wrap items-end gap-x-10 gap-y-3 p-5">
-      <Fig label="Trades">
-        {session.trades}
-        <span className="type-label block font-normal text-muted-foreground">{`${f.trades} rule-following · ${session.discretionary} discretionary · ${session.toGrade} to grade`}</span>
-      </Fig>
-      <Fig label="Net R after costs">
-        <SignedRText value={f.netR} bySign muted={small} />
-      </Fig>
+    <section aria-label="This session so far" className="card-surface flex flex-col gap-3 p-5">
+      <div className="flex flex-wrap items-start gap-x-10 gap-y-3">
+      <div className="flex flex-col gap-1">
+        <span className="type-label text-muted-foreground">Net R after costs</span>
+        <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
+      </div>
+      <Fig label="Trades">{session.trades}</Fig>
       <Fig label="W / BE / L" muted={small}>
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
@@ -427,6 +422,8 @@ export function RunningStrip({ session }: { session: BtSessionRow }) {
         {discipline(f.discipline)}
       </Fig>
       <Fig label="Sample goal">{`${f.trades} of ${session.goal}`}</Fig>
+      </div>
+      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades; ${session.discretionary} discretionary and ${session.toGrade} to grade are apart.`}</p>
     </section>
   );
 }
@@ -457,15 +454,17 @@ function CompareControls({ view }: { view: CompareView }) {
   ];
   const btValue = view.cohortOptions.find((o) => view.backtestLabel.endsWith(o.label.replace(" · current", "")))?.value ?? "current";
   const liveValue = view.liveLabel.startsWith("Live · all") ? "all" : "same";
+  const frictionNum = friction.trim() === "" ? 0 : Number(friction);
+  const frictionBad = !Number.isFinite(frictionNum) || frictionNum < 0 || frictionNum > 1;
   const commit = () => {
-    const v = Number(friction);
-    set("friction", Number.isFinite(v) && v > 0 && v <= 1 ? String(v) : null);
+    if (frictionBad) return;
+    set("friction", frictionNum > 0 ? String(frictionNum) : null);
   };
   return (
     <section aria-label="Sides" className={cn("card-surface flex flex-wrap items-end gap-4 p-5 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
       <div className="flex flex-col gap-1">
         <span className="type-label text-muted-foreground">Model</span>
-        <span className="type-body inline-flex h-9 items-center rounded-md bg-raised px-3">SLQ</span>
+        <span className="type-body inline-flex h-9 items-center font-medium">SLQ</span>
       </div>
       <div className="flex flex-col gap-1">
         <span className="type-label text-muted-foreground" id="bt-side">
@@ -501,20 +500,30 @@ function CompareControls({ view }: { view: CompareView }) {
           </SelectContent>
         </Select>
       </div>
-      <label className="flex flex-col gap-1">
-        <span className="type-label text-muted-foreground">Friction (R per backtest trade)</span>
-        <Input
-          inputMode="decimal"
-          value={friction}
-          onChange={(e) => setFriction(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-          }}
-          className="h-9 w-28 font-mono"
-        />
-      </label>
-      <p className="type-label max-w-80 pb-2 text-muted-foreground">Friction stands for slippage and fills a replay can&apos;t show. It is taken off each backtest trade here only, never saved on trades.</p>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="bt-friction" className="type-label text-muted-foreground">
+          Friction per backtest trade
+        </label>
+        <div className="flex items-center gap-2">
+          <Input
+            id="bt-friction"
+            inputMode="decimal"
+            value={friction}
+            onChange={(e) => setFriction(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+            }}
+            aria-invalid={frictionBad || undefined}
+            aria-describedby="bt-friction-help"
+            className="h-9 w-24 font-mono"
+          />
+          <span className="type-label text-muted-foreground">R</span>
+        </div>
+      </div>
+      <p id="bt-friction-help" className={cn("type-label max-w-96 pb-2", frictionBad ? "text-ochre" : "text-muted-foreground")} role={frictionBad ? "status" : undefined}>
+        {frictionBad ? "Friction is between 0 and 1R per trade." : "Slippage and fills a replay can't show, taken off each backtest trade here only."}
+      </p>
     </section>
   );
 }
@@ -539,20 +548,23 @@ function FiguresTable({ view }: { view: CompareView }) {
     { label: "Average win", l: <SignedRText value={live.avgWinR} muted={sl} />, b: <SignedRText value={backtest.avgWinR} muted={sb} />, d: delta(live.avgWinR, backtest.avgWinR, formatR) },
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },
     { label: "Deepest fall (by trade number)", l: <SignedRText value={live.maxDrawdownR} muted={sl} />, b: <SignedRText value={backtest.maxDrawdownR} muted={sb} />, d: delta(live.maxDrawdownR, backtest.maxDrawdownR, formatR) },
-    { label: "Discipline", l: discipline(live.discipline), b: discipline(backtest.discipline), d: delta(live.discipline, backtest.discipline, signedPts) },
+    { label: "Discipline", l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
   ];
   return (
     <section aria-labelledby="cmp-figures" className="card-surface flex flex-col gap-3 p-5">
-      <h2 id="cmp-figures" className="type-card-title">
-        Side by side
-      </h2>
-      <Table className="text-[13px]">
+      <div className="flex flex-col gap-1">
+        <h2 id="cmp-figures" className="type-card-title">
+          Side by side
+        </h2>
+        <p className="type-label text-muted-foreground">{`${view.liveLabel} · ${view.backtestLabel}`}</p>
+      </div>
+      <Table className="text-[13px]" scrollLabel="Side by side">
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Figure</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">{view.liveLabel}</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">{view.backtestLabel}</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Live − backtest</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Live</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Backtest</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Difference</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -566,33 +578,56 @@ function FiguresTable({ view }: { view: CompareView }) {
           ))}
         </TableBody>
       </Table>
-      {view.frictionR ? <p className="type-label text-muted-foreground">{`Backtest figures are after ${formatR(view.frictionR).replace("+", "")} of friction per trade.`}</p> : null}
+      <p className="type-label text-muted-foreground">
+        {view.frictionR ? `Backtest figures are after ${formatR(view.frictionR).replace("+", "")} of friction per trade. ` : ""}Differences use unrounded figures.
+      </p>
     </section>
   );
 }
 
 function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "drawdown" }) {
   const reducedMotion = useReducedMotion();
+  const gid = useId().replace(/:/g, "");
   const data = view.points.map((p) => (kind === "equity" ? { n: p.n, backtest: p.backtest, raw: p.backtestRaw, live: p.live } : { n: p.n, backtest: p.backtestDd, raw: null, live: p.liveDd }));
   const values = data.flatMap((d) => [d.backtest, d.raw, d.live].filter((v): v is number => v !== null));
   const y = rAxis(values);
-  const title = kind === "equity" ? "Cumulative net R by trade number" : "Drawdown by trade number";
-  const showRaw = kind === "equity" && view.frictionR > 0;
+  const equity = kind === "equity";
+  const title = equity ? "Cumulative net R by trade number" : "Drawdown by trade number";
+  const showRaw = equity && view.frictionR > 0;
   const titleId = `seq-${kind}`;
+  const btColor = equity ? colors.cumulative : "var(--color-bronze)";
+  const liveColor = equity ? colors.info : colors.loss;
+  const ticks = data.map((d) => d.n).filter((n) => n === 0 || n % 2 === 1 || n === data.length - 1);
+  const anim = { isAnimationActive: !reducedMotion, animationDuration: chartTheme.drawInMs, animationEasing: "ease-out" as const };
   return (
     <section aria-labelledby={titleId} className="card-surface flex flex-col gap-3 p-5">
-      <h2 id={titleId} className="type-card-title">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id={titleId} className="type-card-title">
+          {title}
+        </h2>
+        {equity ? null : (
+          <p className="type-label tabular-nums text-muted-foreground">{`Deepest: live ${formatR(view.liveCurve.maxDrawdownR)} · backtest ${formatR(view.backtestCurve.maxDrawdownR)}`}</p>
+        )}
+      </div>
       <div
         className="h-[260px]"
         role="img"
-        aria-label={`${title}: live ends at ${formatR((kind === "equity" ? view.liveCurve.totalR : view.liveCurve.maxDrawdownR))}, backtest at ${formatR(kind === "equity" ? view.backtestCurve.totalR : view.backtestCurve.maxDrawdownR)}`}
+        aria-label={`${title}: live ${equity ? "ends at" : "deepest"} ${formatR(equity ? view.liveCurve.totalR : view.liveCurve.maxDrawdownR)}, backtest ${formatR(equity ? view.backtestCurve.totalR : view.backtestCurve.maxDrawdownR)}`}
       >
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={chartTheme.margin}>
+          <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }}>
+            <defs>
+              <linearGradient id={`${gid}-bt`} x1="0" y1={equity ? "0" : "1"} x2="0" y2={equity ? "1" : "0"}>
+                <stop offset="0%" stopColor={btColor} stopOpacity={chartTheme.area.topOpacity} />
+                <stop offset="100%" stopColor={btColor} stopOpacity={chartTheme.area.bottomOpacity} />
+              </linearGradient>
+              <linearGradient id={`${gid}-live`} x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stopColor={liveColor} stopOpacity={chartTheme.area.topOpacity} />
+                <stop offset="100%" stopColor={liveColor} stopOpacity={chartTheme.area.bottomOpacity} />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
-            <XAxis dataKey="n" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} tickFormatter={(n: number) => (n === 0 ? "Start" : `#${n}`)} minTickGap={12} />
+            <XAxis dataKey="n" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} ticks={ticks} interval={0} tickFormatter={(n: number) => (n === 0 ? "Start" : `#${n}`)} />
             <YAxis width={56} interval={0} tickLine={false} axisLine={false} tick={tick} domain={y.domain} ticks={y.ticks} tickFormatter={(v: number) => R.tick(v, stepOf(y.ticks))} />
             <ReferenceLine y={0} stroke={colors.cursor} strokeDasharray="2 4" />
             <Tooltip
@@ -610,18 +645,27 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
                 );
               }}
             />
-            {showRaw ? <Line type="linear" dataKey="raw" stroke={colors.cumulative} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls={false} isAnimationActive={!reducedMotion} /> : null}
-            <Line type="linear" dataKey="backtest" stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} dot={false} connectNulls={false} isAnimationActive={!reducedMotion} />
-            <Line type="linear" dataKey="live" stroke={colors.info} strokeWidth={chartTheme.line.strokeWidth} dot={false} connectNulls={false} isAnimationActive={!reducedMotion} />
-          </LineChart>
+            {showRaw ? <Line type="linear" dataKey="raw" stroke={colors.cumulative} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls={false} {...anim} /> : null}
+            {equity ? (
+              <>
+                <Area type="linear" dataKey="backtest" baseValue={0} stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-bt)`} dot={false} connectNulls={false} {...anim} />
+                <Line type="linear" dataKey="live" stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} dot={false} connectNulls={false} {...anim} />
+              </>
+            ) : (
+              <>
+                <Area type="stepAfter" dataKey="backtest" baseValue={0} stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-bt)`} dot={false} connectNulls={false} {...anim} />
+                <Area type="stepAfter" dataKey="live" baseValue={0} stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-live)`} dot={false} connectNulls={false} {...anim} />
+              </>
+            )}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
       <ul className="type-label flex flex-wrap justify-center gap-5 text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: colors.info }} /> Live
+          <span className="h-0.5 w-4 rounded-full" style={{ background: liveColor }} /> Live
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: colors.cumulative }} /> Backtest{view.frictionR ? " (after friction)" : ""}
+          <span className="h-0.5 w-4 rounded-full" style={{ background: btColor }} /> Backtest{view.frictionR ? " (after friction)" : ""}
         </li>
         {showRaw ? (
           <li className="flex items-center gap-1.5">
@@ -633,15 +677,40 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
   );
 }
 
-function DriftTable({ rows }: { rows: readonly DriftRow[] }) {
+const isLevel = (r: DriftRow) => r.deltaPts !== null && Math.round(r.deltaPts * 10) === 0;
+
+function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) => string }) {
+  const wide = !r.lowSample && r.deltaPts !== null && Math.abs(r.deltaPts) >= 5;
+  return (
+    <TableRow className={cn("h-10", r.lowSample && "text-muted-foreground")}>
+      <TableCell className="max-w-[560px] whitespace-normal">
+        {r.text}
+        {r.retired ? <span className="type-label ml-2 text-muted-foreground">· no longer in the model</span> : null}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        {rate(r.live)} <span className="type-label text-muted-foreground">{`n = ${r.live.decided}`}</span>
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
+      </TableCell>
+      <TableCell className={cn("text-right tabular-nums", wide && "text-ochre")}>{r.deltaPts === null ? "—" : signedPts(r.deltaPts)}</TableCell>
+    </TableRow>
+  );
+}
+
+function DriftTable({ rows: all }: { rows: readonly DriftRow[] }) {
   const rate = (x: DriftRow["live"]) => (x.ratePct === null ? "—" : `${Math.round(x.ratePct)}%`);
+  const ordered = [...all.filter((r) => !r.lowSample), ...all.filter((r) => r.lowSample)];
+  const rows = ordered.filter((r) => !isLevel(r));
+  const level = ordered.filter(isLevel);
+  const [showLevel, setShowLevel] = useState(false);
   return (
     <section aria-labelledby="cmp-drift" className="card-surface flex flex-col gap-3 p-5">
       <div className="flex flex-col gap-1">
         <h2 id="cmp-drift" className="type-card-title">
           Rule by rule
         </h2>
-        <p className="type-label text-muted-foreground">How often each rule was kept live and in backtest, over graded trades with R. Biggest gaps first; under 10 graded trades on a side is greyed.</p>
+        <p className="type-label text-muted-foreground">How often each rule was kept live and in backtest, over graded trades with R. Biggest gaps first; a gap of 5 points or more is marked; under 10 graded trades on a side is greyed and listed last.</p>
       </div>
       <Table className="text-[13px]">
         <TableHeader>
@@ -654,39 +723,67 @@ function DriftTable({ rows }: { rows: readonly DriftRow[] }) {
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
-            <TableRow key={r.ruleId} className={cn("h-10", r.lowSample && "text-muted-foreground")}>
-              <TableCell className="max-w-[560px] whitespace-normal">
-                {r.text}
-                {r.retired ? <span className="type-label ml-2 text-muted-foreground">· no longer in the model</span> : null}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {rate(r.live)} <span className="type-label text-muted-foreground">{`n = ${r.live.decided}`}</span>
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
-              </TableCell>
-              <TableCell className={cn("text-right tabular-nums", !r.lowSample && r.deltaPts !== null && Math.round(r.deltaPts * 10) < 0 && "text-terracotta")}>{r.deltaPts === null ? "—" : signedPts(r.deltaPts)}</TableCell>
-            </TableRow>
+            <DriftRowView key={r.ruleId} r={r} rate={rate} />
           ))}
+          {showLevel ? level.map((r) => <DriftRowView key={r.ruleId} r={r} rate={rate} />) : null}
         </TableBody>
       </Table>
+      {level.length ? (
+        <button
+          type="button"
+          aria-expanded={showLevel}
+          onClick={() => setShowLevel(!showLevel)}
+          className="type-label self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {showLevel ? "Hide the rules kept equally" : `${level.length} rules kept equally on both sides`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function GapHero({ view }: { view: CompareView }) {
+  const { live, backtest } = view;
+  const gap = live.expectancyR === null || backtest.expectancyR === null ? null : live.expectancyR - backtest.expectancyR;
+  const small = isSmallSample(Math.min(live.trades, backtest.trades));
+  return (
+    <section aria-labelledby="cmp-gap" className="card-surface flex flex-wrap items-end justify-between gap-6 p-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="cmp-gap" className="type-label text-muted-foreground">
+          Live − backtest, expectancy per trade
+        </h2>
+        <SignedRText value={gap} bySign muted={small} className="type-kpi-hero" />
+        <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest`}</p>
+      </div>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        <Fig label="Net R, live − backtest">{delta(live.netR, backtest.netR, formatR)}</Fig>
+        <Fig label="Expectancy, live">
+          <SignedRText value={live.expectancyR} bySign muted={isSmallSample(live.trades)} />
+        </Fig>
+        <Fig label="Expectancy, backtest">
+          <SignedRText value={backtest.expectancyR} bySign muted={isSmallSample(backtest.trades)} />
+        </Fig>
+      </dl>
+      {view.smallSample ? (
+        <p className="type-label basis-full text-muted-foreground" role="note">
+          Fewer than 30 trades a side: differences may be noise. Figures under 10 trades are greyed.
+        </p>
+      ) : null}
     </section>
   );
 }
 
 export function BacktestCompare({ view }: { view: CompareView }) {
   return (
-    <div className="flex max-w-[1600px] flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <CompareControls view={view} />
-      {view.smallSample ? (
-        <p className="type-label rounded-md bg-raised px-4 py-3 text-muted-foreground" role="note">
-          Small sample: differences may be noise. Each side has fewer than 30 trades.
-        </p>
-      ) : null}
-      <FiguresTable view={view} />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <SequenceChart view={view} kind="equity" />
-        <SequenceChart view={view} kind="drawdown" />
+      <GapHero view={view} />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <FiguresTable view={view} />
+        <div className="grid gap-6 min-[2200px]:grid-cols-2">
+          <SequenceChart view={view} kind="equity" />
+          <SequenceChart view={view} kind="drawdown" />
+        </div>
       </div>
       <DriftTable rows={view.drift} />
     </div>
