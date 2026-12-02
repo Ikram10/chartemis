@@ -1,0 +1,227 @@
+# Phase 6 — Backtest ledger
+
+**Plan approved by Ikram on 1 Dec 2026** (plan mode), with Q177, Q178 and Q180–Q182 decided as their defaults (Q179 waits on the FX Replay header) and three guardrails added. The docs-sync audit (2 Dec) added guardrails 4–6 and Q183 to close gaps in that plan. **Spec approved by Ikram on 2 Dec 2026** on PR #74, guardrails 4–6 and Q183 included. This spec is the written form of that plan, for his approval in the spec PR. Sub-phases 6A–6C, stacked; each ends with Ikram's approval on its preview.
+
+**Code gate (Ikram, 1 Dec 2026):** no Phase 6 code until PRs #68–#73 are merged into `main` and migration 0026 is on prod. The spec branch `phase-6-spec` sits on the #73 head (`phase-5f-ii-tools-live`) so its handoff edits don't conflict; retarget it to `main` once the stack is merged.
+
+## Context
+Phases 1–5 are built. Backtest accounts already exist (type category `backtest`, 0017). Their trades are saved, imported and graded like any other trade (`trade_type = 'live'` on a backtest account). Every analytics screen leaves them out: the Dashboard and Reports (Q125), Today and Progress (Q145), insights. They still show wherever a screen follows the header's account selection without that filter: the Trades views, the trade page, Notebook trade notes and a model's Trades tab.
+
+So "backtest never mixes with live" already holds. Phase 6 adds:
+- a fast way to record backtest trades;
+- a home for their stats;
+- an honest live vs backtest comparison.
+
+**Exit (master-plan §5):** backtest never mixes with live, and the comparison matches a hand calculation.
+
+## Decided (Ikram, 1 Dec 2026)
+- **Two ways in, both required:**
+  1. a fast, keyboard-first **quick entry and grading** flow, pre-bound to a model and a backtest account. It is for TradingView Bar Replay, which saves no trades after closing;
+  2. **CSV import** into a backtest account and session, through the existing import pipeline (cTrader now; FX Replay once its header is known, Q179).
+- **Dates:** a backtest trade's `opened_at` / `closed_at` are the **replayed market times**, so sessions, execution windows, time-of-day scatters and hold times stay correct. The study (run) date and the tested market range live on a lightweight **`backtest_sessions`** row, scoped to `model_id` + `account_id`.
+- **Cohorts by `rule_hash`:** a deterministic structural hash of each graded trade's immutable rule snapshot. A structural rule edit starts a new cohort.
+- **Live vs Backtest comparison:**
+  - equity and drawdown curves aligned by trade sequence (#1…#N), not by date;
+  - rule-by-rule adherence drift, Δ = Live − Backtest;
+  - a configurable per-trade friction (slippage) offset on the backtest cohort.
+- **Q177, Q178, Q180–Q182:** decided as the defaults below. Q179 is open.
+
+## Approach
+The same pattern as Phase 5: pure core functions feed shared, presentational components through props. The lab runs fixtures through them, and the app runs the server dataset. No new builder where one exists.
+
+**Reused:**
+
+| Need | Existing code |
+|---|---|
+| Trade maths and save | core `deriveEntry` (`packages/core/src/trade/entry.ts`), `tradePayload` / `tradeProblems` (`trade/save.ts`), `save_trade` (0018) |
+| Derived tags | core `sessionAt`, `executionWindowAt` (`time/sessions.ts`) |
+| Import | core `import/ctrader.ts` and `import/payload.ts`; `lib/imports/actions.ts` (`previewImportFile`, `importFile`, `undoImport`); `import_trades` (0018, replaced in 0021) |
+| Grading | `lib/grading/engine.ts`, `GradePanel` (`components/grading/grade-panel.tsx`) and `GRADE_KEYS` (`components/grading/keys.ts`), `save_review` (0021), core `snapshotOf` (`models/snapshot.ts`) |
+| Stats | `lib/reports/figures.ts` (`reportsFigures`), `lib/reports/models.ts` (`modelsReport`), `lib/grading/figures.ts` (`ruleStats`, `disciplineOf`), core `stats/*` with nullable R |
+| Comparison | `lib/reports/compare.ts` (`compareSideFigures`); `CumulativeRChart` (`components/charts/cumulative-r-chart.tsx`), `DrawdownChart` (`components/charts/series-charts.tsx`) |
+| Data | `lib/analytics/dataset.ts`, which today drops backtest accounts |
+| Notebook | the 0024 folders (their kind check has no `backtest` yet) and the 0025 attachments gallery |
+
+### Core: `packages/core/src/backtest/`
+- **`ruleHash(snapshot)`** hashes the snapshot's **structure**, in order:
+  - model id and pass mark;
+  - each group: id and graded flag;
+  - each rule: id, kind and applies-to.
+
+  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag.
+- **`cohorts(trades)`** groups by model + `rule_hash`. Each cohort is labelled "Rules as of <first graded date> · N trades". Ungraded trades sit in "Not graded yet" and never join a cohort.
+- **`sequenceCurve(trades, frictionR)`** gives the cumulative net R and its drawdown in R by trade number (#1…#N).
+  - **Order (guardrail 2):** `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
+  - The friction is subtracted from each trade with R on the side it is applied to (the backtest side on Compare).
+  - A trade with no R is left out of the curve and counted under it ("of N with R").
+  - Drawdown = the fall from the curve's highest point, starting at 0 before #1.
+- **`adherenceDrift(live, backtest)`** works per rule id:
+  - it takes the follow rate on each side over decided results only, as `ruleStats` does;
+  - Δ = live − backtest, in percentage points, with n on each side;
+  - a rule on one side only shows "—" for the other;
+  - a rule no longer in the model is marked so (Q-D);
+  - rows are greyed under 10 decided trades on either side and sorted by |Δ|.
+- **`quickEntryForm(input, session)`** turns quick-entry prices into a core `EntryForm` (one entry fill, one exit fill), so `deriveEntry` and `tradePayload` work unchanged.
+  - **Lots:** the balance × the session's risk % ÷ (stop pips × pip value), rounded down to 0.01 lot, so risk never exceeds the session's risk % (the fixture month's $1,000 cap is not used).
+  - **Commission:** the session's cost per lot × lots.
+  - So R stays after costs (non-negotiable 2), with no lots or fees to type.
+  - **Fallback (guardrail 1):** with no balance, or a risk % unset or zero, the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk %, it is **1.00 lot**. Lots are never 0, and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
+  - **Pip value (Q115):** a trade needs a pip value in the account's currency. On a non-USD backtest account without one, the preview says so and Save is off, as Add trade does.
+- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
+
+### Migration 0027 (`backtest_sessions`)
+- **`backtest_sessions`:**
+  - columns: `user_id`, `account_id` (must be a backtest account), `model_id`, `name`, `studied_on` (date), `range_from` / `range_to` (market dates tested), `symbol` (optional default), `risk_pct` and `commission_per_lot` (the quick-entry cost model), `target_trades` (optional sample goal), `archived_at`, `rev`. No notes column: the session's note lives in the Notebook (below);
+  - RLS `user_id = auth.uid()` and select-only grants;
+  - writes go through `save_backtest_session` and `set_backtest_session_archived`: security definer, each checks the caller, refusals in core's words (a drift test), as every table since 0012.
+- **Guardrail 3:** `save_backtest_session` refuses a `model_id` change once the session has trades. Session rollups then never drift from the trades' `model_id` / `rule_hash` cohorts.
+- **Guardrail 4:** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions.
+- **`trades.backtest_session_id`** (nullable foreign key, null only on trades saved before 0027):
+  - set only on a backtest account's trades;
+  - the session's account must equal the trade's account;
+  - a trade on a live account can never carry one;
+  - **Guardrail 5 (Q181):** a new trade on a backtest account must carry a session. `save_trade` and `import_trades` refuse one without. Add trade and the plain Import screen ask for the session when a backtest account is picked;
+  - `save_trade` and `import_trades` are replaced with only these changes.
+- **Guardrail 6:** a session trade's `model_id` is the session's. Quick entry and an import into a session set it on save, so imported trades don't wait for a model. `save_review` refuses another model on a session trade, and the grading panel's model picker is locked to the session's model.
+- **`imports.backtest_session_id`:** an import into a session tags every trade it adds. Undo works as today.
+- **Notebook:**
+  - `note_folders.kind` gains `backtest`, and `ensure_notebook` adds the built-in "Backtesting" folder once;
+  - `notes.backtest_session_id` links a note to a session, one note per session.
+- **`supabase/tests/backtest_rls.sql`** covers:
+  - isolation, and no direct writes;
+  - a session on a live account refused;
+  - a trade whose account differs from its session's refused;
+  - a model or account change on a session with trades refused, and a type change away from backtest on an account with sessions;
+  - a new backtest trade with no session refused (`save_trade`, `import_trades`);
+  - a session trade graded on another model refused (`save_review`);
+  - archived sessions read only;
+  - import into a session, and Undo;
+  - the Backtesting folder created once.
+
+  The same rules as the other checks: it rolls back and passes only on `ALL_CHECKS_PASSED`.
+
+### The dataset gets a scope
+`lib/analytics/dataset.ts` takes `scope: "live" | "backtest"`:
+- the default is live, so every current screen is unchanged;
+- `"backtest"` reads only backtest accounts' trades, optionally one session, one model or one cohort.
+
+The two scopes never share one query result, which is how "never mixes" is held in code. A test asserts that no live trade can enter a backtest dataset, and no backtest trade a live one.
+
+## Screens
+**Sidebar: Backtesting**, after Models (design-direction §2.1 lists Backtesting as V2; update it in 6B). Routes:
+- **`/backtest`:**
+  - your sessions: name, model, account, studied on, market range, trades, net R, Discipline, sample-goal progress;
+  - New session;
+  - headline cards per model cohort;
+  - legacy backtest trades with no session grouped under **"No session"** (Q181).
+- **`/backtest/new`:**
+  - model and backtest account, with "Add a backtest account" when there is none;
+  - name, market range, risk %, cost per lot, optional symbol and sample goal;
+  - prefilled from your last session.
+- **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes.
+- **`/backtest/compare`:** Live vs Backtest.
+
+**Backtest accounts elsewhere (Q182):** firm rules don't apply to backtest accounts, so the challenge cards and buffers are hidden for them on the Dashboard and the Today card.
+
+### The workbench (quick entry and grading in one loop)
+- **Entry row:**
+  - inputs: market date and time, direction (B / S), entry, stop, target, exit;
+  - the symbol defaults from the session;
+  - each new row starts at the last trade's market date, since replay moves forward.
+- **Live preview:** R after costs, lots (and any fallback in use), and the derived session and execution window.
+- **The loop:**
+  - **Enter** saves the trade into the session and opens the grading panel for it inline, with the 3R-iii keys: the Met → Missed → N/A cycle, tags and emotion;
+  - **Enter** again saves the grade and returns focus to a fresh entry row;
+  - **Esc** skips grading, and the trade waits in the session's "to grade" count.
+- **Screenshots:** paste at any point (the 4E-ii gallery on the trade).
+- **Running strip:** trades, net R after costs, W / BE / L, Discipline and "N of target", greyed under 10 trades.
+- **Import CSV:** opens the existing import screen with the session's account preselected and the session attached.
+
+### Stats tab (a session, a model or a cohort)
+- The Reports builders on the backtest dataset:
+  - net R, expectancy, win %, PF, average win / loss and max drawdown in R;
+  - sessions and windows;
+  - Day & Time;
+  - Models and rules.
+- In R only by default, since a backtest balance is notional. Money shows only if you set a balance.
+
+### Live vs Backtest (`/backtest/compare`)
+- **Sides:** pick a model.
+  - The backtest side defaults to its **current** `rule_hash` cohort.
+  - The live side defaults to live trades graded on the **same** hash, switchable to "All live trades on model" (Q180).
+  - Either side can be switched to any cohort.
+- **Figures:** side-by-side figures (`compareSideFigures`), with Δ.
+- **Curves:** equity and drawdown by trade number, both sides on one R axis. The backtest line is after friction, with the raw line dashed.
+- **Friction:** R per trade (Q178), default 0, kept in the URL and never stored on trades.
+- **Adherence drift table:** rule, live follow rate, backtest follow rate, Δ in points, n on each side, sorted by |Δ|.
+- **Small samples:** a note when either side is under 30 trades: "Small sample: differences may be noise."
+
+## What makes it seamless
+1. **One loop, no page changes:** enter → grade → next, all on the workbench.
+2. **No lots or fees to type:** the session's risk % and cost per lot size each trade and keep R after costs.
+3. **The replay clock carries forward:** each new row starts at the last trade's market date.
+4. **A sample goal per session** ("34 of 100"), with figures greyed under 10 and the small-sample note under 30 on Compare.
+5. **Reports on backtest for free:** the dataset scope lets the Stats tab reuse every Phase 5 builder.
+6. **A Backtesting Notebook folder**, with one note per session for findings and what to change.
+7. **The hash is computed on read:** cohorts work on every grade already saved, with no backfill.
+8. **Out of scope: "Promote these rules".** A cohort can't edit a model. You edit the model as usual (live edit, Q-D).
+
+## Sub-phases (stacked; each ends with Ikram's approval on its preview)
+- **6A — core and lab (Checkpoint A), no migration:**
+  - `backtest/` core with tests;
+  - lab routes `/lab/backtest`, `/lab/backtest/session` and `/lab/backtest/compare` on a fixture backtest cohort;
+  - a new `docs/design/fixtures.md` "Backtest" section, hand calculated: sequence curves, friction, drift, hashes across one rule edit and one rewording.
+- **6B — sessions and recording live (0027):**
+  - sessions and New session;
+  - the workbench (quick entry and inline grading);
+  - import into a session;
+  - the Backtesting folder;
+  - the session list's figures and the workbench's running strip, read from the session's own trades through core stats (`periodStats`, `disciplineOf`), not the dataset scope; cohort cards wait for 6C;
+  - `backtest_rls.sql`, and its line in CLAUDE.md Commands;
+  - challenge cards and buffers hidden on backtest accounts (Q182).
+- **6C — stats and comparison live:**
+  - the dataset scope;
+  - the Stats tab, and the `/backtest` cohorts;
+  - `/backtest/compare`;
+  - a test that the live path gives the lab figures on the fixtures.
+
+**Reviews in each sub-phase:**
+- rules-auditor for core and stats;
+- db-security-auditor and the staging checks for 0027;
+- server-code-reviewer for actions and the dataset;
+- ui-reviewer and ux-reviewer after `pnpm screens`;
+- docs-sync-auditor at the end.
+
+## Questions (Ikram, 1–2 Dec 2026; Q179 open)
+
+| # | Question | Decision |
+|---|---|---|
+| 177 | Does rewording a rule's text start a new cohort? | **No.** `rule_hash` covers the model id, pass mark, group ids and graded flags, and rule ids, kinds and applies-to; not text |
+| 178 | Friction unit on Compare? | **R per trade** |
+| 179 | FX Replay import? | **Open.** cTrader CSV now; an FX Replay parser is added once Ikram shares its header row (no real rows in the repo). Needed by 6B |
+| 180 | Compare's default live side? | **Live trades graded on the matching `rule_hash`**, switchable to "All live trades on model" |
+| 181 | Must a new backtest trade belong to a session? | **Yes.** Enforced on every path, Add trade and plain Import included (guardrail 5). Trades saved before 0027 group under "No session" |
+| 182 | Do firm rules apply to backtest accounts? | **No.** Challenge cards and buffers are hidden on backtest accounts |
+| 183 | How is a backtest trade's risk checked when grading? | The balance it was sized on (ledger, else notional 10,000); no −5% drawdown cut on backtest accounts |
+
+## Guardrails (Ikram, 1 Dec 2026)
+1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
+2. **`sequenceCurve`:** sorted by `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
+3. **`save_backtest_session` (0027):** refuses a `model_id` change once the session has trades, so session rollups never drift from the trades' `model_id` / `rule_hash` cohorts.
+
+Added by the docs-sync audit (2 Dec 2026), approved by Ikram the same day:
+
+4. **Account lock:** no `account_id` change on a session with trades, and no type change away from backtest on an account with sessions.
+5. **Session required (Q181):** every new trade on a backtest account carries a session, on every save path.
+6. **Session model:** a session trade's model is the session's, at save and at grading.
+
+## Verification
+- **Core:** `pnpm test`:
+  - the hash is stable across key order and rewording, and changes on a structural edit;
+  - drift, friction and the sequence order on hand-calculated fixtures;
+  - the sizing fallback.
+- **Database:** `backtest_rls.sql` gives `ALL_CHECKS_PASSED` on PGlite, then on staging, with the other checks and the 33 allowlist checks still passing.
+- **Screens:**
+  - e2e for the workbench keyboard loop (enter → grade → next, Esc to skip) and for Compare (friction in the URL, cohort switch);
+  - axe in both themes.
+- **Separation:** a test that live and backtest datasets never share a trade.
