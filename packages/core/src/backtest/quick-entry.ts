@@ -19,7 +19,8 @@
 import type { Instrument } from "../settings/types";
 import type { EntryForm, FillSide } from "../trade/entry";
 import { pipValueFor } from "../trade/pip";
-import type { Direction } from "../trade/stop";
+import { validateStop, type Direction } from "../trade/stop";
+import { parseWallTime } from "../time/zones";
 
 export const NOTIONAL_BALANCE = 10_000;
 export const FALLBACK_LOTS = 1;
@@ -61,7 +62,8 @@ export interface QuickEntrySizing {
   readonly commission: number;
 }
 
-export type QuickEntryProblem = "prices" | "stop" | "pip-value" | "cost";
+/** "times": a time that doesn't read as a wall time, or a close before the open. */
+export type QuickEntryProblem = "times" | "prices" | "stop" | "pip-value" | "cost";
 
 export interface QuickEntryResult {
   readonly form: EntryForm | null;
@@ -77,10 +79,15 @@ const floorLots = (v: number): number => Math.floor(v * 100 + 1e-9) / 100;
 export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, ctx: QuickEntryContext): QuickEntryResult {
   const none = (problem: QuickEntryProblem): QuickEntryResult => ({ form: null, sizing: null, problem });
   if (!finite(session.commissionPerLot) || session.commissionPerLot < 0) return none("cost");
+  // Wall times in one zone keep their order in UTC, so the user's zone isn't needed to order them;
+  // deriveEntry still reads them in that zone (skipped and repeated hours are refused there).
+  const opened = parseWallTime(row.openTime, "UTC");
+  const closed = parseWallTime(row.closeTime, "UTC");
+  if (!opened.ok || !closed.ok || closed.at.getTime() < opened.at.getTime()) return none("times");
   if (!finite(row.entry) || !finite(row.exit) || row.entry <= 0 || row.exit <= 0) return none("prices");
   if (!finite(row.stop) || row.stop <= 0) return none("stop");
-  const stopOnLossSide = row.direction === "long" ? row.stop < row.entry : row.stop > row.entry;
-  if (!stopOnLossSide) return none("stop");
+  // The same check deriveEntry makes, so a stop it would refuse is never sized.
+  if (!validateStop(row.direction, row.entry, row.stop).ok) return none("stop");
 
   const perLot = pipValueFor(ctx.instrument, ctx.accountCurrency, row.entry);
   if (perLot === null || !(perLot > 0)) return none("pip-value");

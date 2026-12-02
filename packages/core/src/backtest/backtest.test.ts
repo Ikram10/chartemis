@@ -127,6 +127,15 @@ describe("cohorts", () => {
     expect(all.notGraded.map((t) => t.id)).toEqual(["b"]);
   });
 
+  it("compares grade times as instants, not text (fractions, +00:00)", () => {
+    const mixed = [
+      { id: "x", snapshot: { ...v1, gradedAt: "2026-12-01T10:00:00.500Z" } },
+      { id: "y", snapshot: { ...v1, gradedAt: "2026-12-01T10:00:00Z" } },
+      { id: "z", snapshot: { ...v1, gradedAt: "2026-12-01T11:00:00+00:00" } },
+    ];
+    expect(cohorts(mixed).cohorts[0]).toMatchObject({ firstGradedAt: "2026-12-01T10:00:00Z", lastGradedAt: "2026-12-01T11:00:00+00:00" });
+  });
+
   it("the current cohort is the one graded most recently", () => {
     expect(currentCohort(cohorts(trades), "m1")?.trades.map((t) => t.id)).toEqual(["c"]);
     expect(currentCohort(cohorts(trades), "m2")).toBeNull();
@@ -188,7 +197,7 @@ describe("adherenceDrift", () => {
   const backtest = Array.from({ length: 20 }, (_, i) => graded(i < 19 ? "met" : "missed", i < 10 ? "met" : "missed"));
 
   it("Δ = live − backtest in points over decided trades with R, sorted by |Δ| (hand calculated)", () => {
-    const rows = adherenceDrift(live, backtest);
+    const rows = adherenceDrift(live, backtest, new Set(["A", "B"]));
     expect(rows.map((r) => [r.ruleId, r.live.ratePct, r.backtest.ratePct, r.deltaPts])).toEqual([
       ["A", 80, 95, -15],
       ["B", 50, 50, 0],
@@ -212,7 +221,7 @@ describe("adherenceDrift", () => {
     const renamed = {
       snapshot: { gradedAt: "2026-12-03T00:00:00.000Z", r: 1, groups: [{ id: "g", title: "G", graded: true, rules: [rule("A", { text: "Rule A, reworded" })] }] },
     };
-    expect(adherenceDrift([old], [renamed]).find((r) => r.ruleId === "A")!.text).toBe("Rule A, reworded");
+    expect(adherenceDrift([old], [renamed], new Set(["A", "B"])).find((r) => r.ruleId === "A")!.text).toBe("Rule A, reworded");
   });
 });
 
@@ -296,5 +305,14 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     expect(quickEntryForm({ ...row, stop: null }, session, c).problem).toBe("stop");
     expect(quickEntryForm({ ...row, exit: null }, session, c).problem).toBe("prices");
     expect(quickEntryForm(row, { riskPct: 1, commissionPerLot: -1 }, c).problem).toBe("cost");
+    // A stop core validateStop calls equal to entry is never sized (it would be ~2×10⁷ lots).
+    expect(quickEntryForm({ ...row, stop: 1.1 - 5e-10 }, session, c).problem).toBe("stop");
+  });
+
+  it("refuses a close before the open and a time that doesn't read", () => {
+    const c = { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 };
+    expect(quickEntryForm({ ...row, openTime: "2026-03-03T10:40", closeTime: "2026-03-03T08:15" }, session, c).problem).toBe("times");
+    expect(quickEntryForm({ ...row, closeTime: "03/03/2026 10:40" }, session, c).problem).toBe("times");
+    expect(quickEntryForm({ ...row, closeTime: row.openTime }, session, c).problem).toBeNull();
   });
 });

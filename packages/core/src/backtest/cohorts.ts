@@ -3,10 +3,20 @@
  *
  * Everything here reads stored grade snapshots only (non-negotiable 3) and nullable R: a trade with
  * no R is left out of every R figure and counted beside it, never read as 0R (non-negotiable 2).
+ *
+ * Callers' duty: leave out missed and sample trades, and discretionary grades (Q140: shown apart),
+ * before calling. Hash the full stored snapshot (with its pass mark and applies-to), never a rebuilt one.
+ * Grade times are compared as instants, so "…Z" and "+00:00" strings mix safely.
  */
 
 import type { GradeSnapshot } from "../models/snapshot";
 import { ruleHash } from "./hash";
+
+const at = (iso: string): number => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) throw new RangeError(`Not a time: ${iso}`);
+  return t;
+};
 
 // ---------------------------------------------------------------- cohorts
 
@@ -51,20 +61,20 @@ export function cohorts<T extends CohortTrade>(trades: readonly T[]): Cohorts<T>
     if (!c) map.set(key, { modelId: s.model.id, hash, first: s.gradedAt, last: s.gradedAt, trades: [t] });
     else {
       c.trades.push(t);
-      if (s.gradedAt < c.first) c.first = s.gradedAt;
-      if (s.gradedAt > c.last) c.last = s.gradedAt;
+      if (at(s.gradedAt) < at(c.first)) c.first = s.gradedAt;
+      if (at(s.gradedAt) > at(c.last)) c.last = s.gradedAt;
     }
   }
   const list = [...map.entries()]
     .map(([key, c]) => ({ key, modelId: c.modelId, hash: c.hash, firstGradedAt: c.first, lastGradedAt: c.last, trades: c.trades }))
-    .sort((a, b) => (a.firstGradedAt < b.firstGradedAt ? -1 : a.firstGradedAt > b.firstGradedAt ? 1 : a.key < b.key ? -1 : 1));
+    .sort((a, b) => at(a.firstGradedAt) - at(b.firstGradedAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { cohorts: list, notGraded };
 }
 
 /** A model's current cohort: the one graded most recently, or null when the model has none. */
 export function currentCohort<T extends CohortTrade>(all: Cohorts<T>, modelId: string): Cohort<T> | null {
   let best: Cohort<T> | null = null;
-  for (const c of all.cohorts) if (c.modelId === modelId && (!best || c.lastGradedAt > best.lastGradedAt)) best = c;
+  for (const c of all.cohorts) if (c.modelId === modelId && (!best || at(c.lastGradedAt) > at(best.lastGradedAt))) best = c;
   return best;
 }
 
@@ -101,16 +111,10 @@ export interface SequenceCurve {
   readonly totalR: number;
 }
 
-const instant = (iso: string): number => {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) throw new RangeError(`Not a time: ${iso}`);
-  return t;
-};
-
 /** Guardrail 2: `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N. */
 export function sequenceOrder<T extends Pick<SequenceTrade, "id" | "openedAt" | "closedAt">>(trades: readonly T[]): T[] {
   return [...trades].sort(
-    (a, b) => instant(a.openedAt) - instant(b.openedAt) || instant(a.closedAt) - instant(b.closedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    (a, b) => at(a.openedAt) - at(b.openedAt) || at(a.closedAt) - at(b.closedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 }
 
@@ -172,14 +176,15 @@ export interface DriftRow {
 /** Figures with fewer decided trades than this are greyed (design-direction §4). */
 export const DRIFT_MIN_DECIDED = 10;
 
-function rates(trades: readonly DriftTrade[], texts: Map<string, { text: string; at: string }>): Map<string, { met: number; decided: number }> {
+function rates(trades: readonly DriftTrade[], texts: Map<string, { text: string; at: number }>): Map<string, { met: number; decided: number }> {
   const out = new Map<string, { met: number; decided: number }>();
   for (const t of trades) {
     const s = t.snapshot;
     for (const g of s.groups)
       for (const rule of g.rules) {
+        const when = at(s.gradedAt);
         const seen = texts.get(rule.id);
-        if (!seen || s.gradedAt >= seen.at) texts.set(rule.id, { text: rule.text, at: s.gradedAt });
+        if (!seen || when >= seen.at) texts.set(rule.id, { text: rule.text, at: when });
         if (s.r === null) continue;
         if (rule.result !== "met" && rule.result !== "missed") continue;
         const c = out.get(rule.id) ?? { met: 0, decided: 0 };
@@ -196,11 +201,11 @@ const rateOf = (c: { met: number; decided: number } | undefined): FollowRate =>
 
 /**
  * Rule-by-rule adherence drift, Δ = live − backtest. Rows are sorted by |Δ| (largest first), rows
- * with no Δ last, then by text. `currentRuleIds` marks rules no longer in the model; leave it out to
- * mark none.
+ * with no Δ last, then by text. `currentRuleIds` (the model's rules now) marks the others "no longer
+ * in the model" (Q-D).
  */
-export function adherenceDrift(live: readonly DriftTrade[], backtest: readonly DriftTrade[], currentRuleIds?: ReadonlySet<string>): DriftRow[] {
-  const texts = new Map<string, { text: string; at: string }>();
+export function adherenceDrift(live: readonly DriftTrade[], backtest: readonly DriftTrade[], currentRuleIds: ReadonlySet<string>): DriftRow[] {
+  const texts = new Map<string, { text: string; at: number }>();
   const l = rates(live, texts);
   const b = rates(backtest, texts);
   const rows: DriftRow[] = [];
@@ -215,7 +220,7 @@ export function adherenceDrift(live: readonly DriftTrade[], backtest: readonly D
       backtest: br,
       deltaPts: lr.ratePct !== null && br.ratePct !== null ? lr.ratePct - br.ratePct : null,
       lowSample: lr.decided < DRIFT_MIN_DECIDED || br.decided < DRIFT_MIN_DECIDED,
-      retired: currentRuleIds ? !currentRuleIds.has(ruleId) : false,
+      retired: !currentRuleIds.has(ruleId),
     });
   }
   return rows.sort((x, y) => {

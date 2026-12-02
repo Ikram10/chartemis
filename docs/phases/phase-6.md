@@ -48,7 +48,8 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - each group: id and graded flag;
   - each rule: id, kind and applies-to.
 
-  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag.
+  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag. **Order is not part of the hash** (groups and rules are sorted by id: reordering changes no score or verdict), and neither is a rule's Mistakes tag (built 2 Dec; Q184). It must be computed from the full stored snapshot, never one rebuilt without its pass mark or applies-to.
+- **Callers leave out** missed and sample trades, and discretionary grades (Q140), before cohorts, curves and drift (built 2 Dec; Q186 asks whether to show them apart).
 - **`cohorts(trades)`** groups by model + `rule_hash`. Each cohort is labelled "Rules as of <first graded date> · N trades". Ungraded trades sit in "Not graded yet" and never join a cohort.
 - **`sequenceCurve(trades, frictionR)`** gives the cumulative net R and its drawdown in R by trade number (#1…#N).
   - **Order (guardrail 2):** `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
@@ -61,13 +62,13 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - a rule on one side only shows "—" for the other;
   - a rule no longer in the model is marked so (Q-D);
   - rows are greyed under 10 decided trades on either side and sorted by |Δ|.
-- **`quickEntryForm(input, session)`** turns quick-entry prices into a core `EntryForm` (one entry fill, one exit fill), so `deriveEntry` and `tradePayload` work unchanged.
+- **`quickEntryForm(input, session)`** refuses a close before the open, or a time that doesn't read ("times"), and checks the stop with core `validateStop`. It turns quick-entry prices into a core `EntryForm` (one entry fill, one exit fill), so `deriveEntry` and `tradePayload` work unchanged.
   - **Lots:** the balance × the session's risk % ÷ (stop pips × pip value), rounded down to 0.01 lot, so risk never exceeds the session's risk % (the fixture month's $1,000 cap is not used).
-  - **Commission:** the session's cost per lot × lots.
+  - **Commission:** the session's cost per lot × lots, on the exit fill (as a cTrader file books it on the close).
   - So R stays after costs (non-negotiable 2), with no lots or fees to type.
-  - **Fallback (guardrail 1):** with no balance, or a risk % unset or zero, the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk %, it is **1.00 lot**. Lots are never 0, and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
+  - **Fallback (guardrail 1):** with no balance (or one at or below 0), the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk % (or 0), it is **1.00 lot**. Lots are never 0: a stop so wide that 0.01 lot is above the risk % uses **0.01 lot** and says so (so here the risk can exceed the risk %, and the trade then grades as a Rule break under Q120 when it is above the cap; Q185), and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
   - **Pip value (Q115):** a trade needs a pip value in the account's currency. On a non-USD backtest account without one, the preview says so and Save is off, as Add trade does.
-- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
+- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. Built in 6B by the grading caller (`sizing.balanceUsed`, `reducedRisk: false`), with a test. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
 
 ### Migration 0027 (`backtest_sessions`)
 - **`backtest_sessions`:**
