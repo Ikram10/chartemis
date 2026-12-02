@@ -55,7 +55,7 @@ export interface PeriodStats {
 /** A core amount in the lab's units ($ is the account currency, USD). */
 export const labAmount = (a: StatAmount): Amount => ({ r: a.r, usd: a.money, pips: a.pips });
 
-const ukAt = (wall: string) => {
+export const ukAt = (wall: string) => {
   const p = parseWallTime(wall, TZ_UK);
   if (!p.ok) throw new Error(`Fixture time "${wall}" is not a UK time`);
   return p.at;

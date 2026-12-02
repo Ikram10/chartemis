@@ -81,7 +81,7 @@ Global: date range, accounts, General (instrument, intraday/multiday, open/close
 ### 10. Insights
 Trade-level (16): drawdown exceeds profit, drawdown vs profit positive, exceeded average hold time, peak above avg win but closed below, green to breakeven, green to red, held loser long, loss streak short gap, maximise your profit, most time in drawdown, no drawdown, not strong, red to green, scale in, scale out, unusual volume.
 Day-level (15): average loss exceeds average win, deep in drawdown, flip-flop red, flip-flop green, high conviction, left money on table, low efficiency, gave back peak profit, overconfidence, overtrading vs 60-day average, patience paid off, perfect day, revenge cycle, tilt session, unusual number of trades.
-**Phase 5** for fill-based ones (and those reading a hand-entered MAE/MFE, where recorded); price-path ones are **V2** (no price data in Phase 5, Ikram 29 Nov 2026). The per-rule list is in `docs/phases/phase-5.md` 5E.
+**Phase 5** for fill-based ones (and those reading a hand-entered MAE/MFE, where recorded); price-path ones are **V2** (no price data in Phase 5, Ikram 29 Nov 2026). The per-rule list is in `docs/phases/phase-5.md` 5E. **Built in 5E-i (30 Nov 2026):** 11 trade and 15 day insights in core `analytics/insights/`, with Chartemis's own plain labels (the names above are TradeZella's and stay only as keys) and thresholds proposed at Checkpoint A (phase-5.md "Proposed at Checkpoint A").
 
 ### 11. Imports and accounts
 cTrader CSV (4) · broker auto-sync (V2) · manual entry (4) · commissions, fees, swap, multi-currency (4) · breakeven threshold (2) · prop fees, resets, payouts by hand (2).

@@ -8,3 +8,4 @@ export * from "./recaps";
 export * from "./health";
 export * from "./filter";
 export * from "./buckets";
+export * from "./insights";

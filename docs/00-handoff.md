@@ -1470,13 +1470,27 @@
   - db-security-auditor re-check on staging: no blocker or major. `mark_recap_viewed` matches the file (md5), definer with `search_path=''`, execute for signed-in users only; `recap_views` has RLS, its one SELECT policy, select-only grants, the four checks (the 2000 floor included), the key and the cascade; `journal_today` stays out of reach. Minor: the project-wide `service_role` TRUNCATE item now covers `recap_views` too (Q112 list). The CLI's banner calls staging "production" (its environment label): check the project ref before any push.
 - **5D-ii approved by Ikram (30 Nov)** after his staging test on the PR #69 preview. Q165 and Q166 stay as built until he answers. **5D is built and approved.** Not yet: merging #68 and #69, and 0026 on prod (each on his go-ahead).
 
+## Decided on 30 Nov (order)
+- **Finish Phase 5 before Phase 6** (Ikram): 5E, then 5F, then the backtest ledger.
+
+## Done on 30 Nov (5E-i, branch `phase-5e-insights`, stacked on #69; lab only, no migration)
+- **Plan approved by Ikram (30 Nov):** two stacked PRs, 5E-i (core and lab, Checkpoint A) then 5E-ii (live).
+- **Core `analytics/insights/`:** 11 trade and 15 day fill-based insights, computed on read; "your average" over your closed trades in the 60 days before the day (10 needed), never the filtered view. Price-path insights stay V2.
+- **Lab:** the trade header's Insights button, the day-card owl, Insights in the Filters panel, the recap's Insights and weekly Edge scan, and `/lab/insights` (every insight, its proposed rule, a sample sentence, the fixture month's count).
+- **Labels are our own plain words**, replacing TradeZella's names (ui-reviewer). The fixture month gives Closed in parts on 5, 12, 17 Nov and 11 perfect days (`fixtures.md` "Insights").
+- **Reviews:** ui-reviewer and rules-auditor findings fixed (phase-5.md "Done in 5E-i").
+- **For Checkpoint A (Ikram):** the labels and thresholds table in phase-5.md, and Q167–Q170.
+- **Not done (minor):** no capture of the Filters panel on Insights; recap insight rows don't link to their trades yet (5E-ii).
+- **PR #70** opened (30 Nov), stacked on #69.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead). Then 5E (insights, lab first).
+6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead).
+7. 5E-i Checkpoint A on its PR preview (labels, thresholds, Q167–Q170); then 5E-ii (live insights), then 5F.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1552,6 +1566,10 @@
 | 164 | The headline row ranks buckets even when all are under 10 trades (greyed, marked Low sample). Keep it, or hide the row until a bucket has 10 trades? | 5D-i Checkpoint A |
 | 165 | A weekly recap covers Monday–Friday closes, so a trade closed at the weekend shows only in the monthly recap. Keep that, or count a weekend close in the week before? | 5D-ii staging test |
 | 166 | Risk's "Above your risk cap" counts discretionary trades above their 0.5% cap, though their verdict stays "Discretionary" (Q120). Show them apart, as Q140 does elsewhere? | 5D-ii staging test |
+| 167 | A day whose result swung (changed sign twice or more) and ended within ±0.1R gets no insight (neither "ended down" nor "ended up"). Keep that, or add "Result swung, ended flat"? | 5E-i Checkpoint A |
+| 168 | "Near your daily stop" adds every selected account's trades on the day against one start balance. Combined accounts, or the worst single account (ties to Q158)? | 5E-ii |
+| 169 | "Second loss soon after a loss" (on the trade) and "Larger trade soon after a loss" (on the day) can both fire on one trade. Keep both, or drop the first when the second fires? | 5E-i Checkpoint A |
+| 170 | The insight labels are our own plain words, not TradeZella's (e.g. "Sized up after a win" for Overconfidence, "Several losses close together" for Tilt session). Approve them, or rename any? | 5E-i Checkpoint A |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

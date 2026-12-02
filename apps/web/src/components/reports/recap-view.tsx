@@ -4,12 +4,109 @@ import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
+import { INSIGHTS } from "@chartemis/core";
+import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { shownSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { RepRecap, RepRecapLine } from "@/lib/reports/recaps";
+import type { RepEdgeScan, RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
+
+const INSIGHTS_LEVEL = Object.fromEntries(Object.values(INSIGHTS).map((m) => [m.key, m.level]));
+const TONE_CLASS = { warning: "text-ochre", positive: "text-laurel", info: "text-moonlight" } as const;
+const TONE_WORD = { warning: "Watch", positive: "Good", info: "Note" } as const;
+
+/** The period's insights, counted (5E). */
+function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] }) {
+  return (
+    <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 p-5">
+      <h2 id="recap-insights" className="type-card-title inline-flex items-center gap-2">
+        <OwlGlyph size={18} aria-hidden className="text-bronze" /> Insights
+      </h2>
+      {insights.length ? (
+        <ul className="flex flex-col gap-1.5">
+          {insights.map((i) => (
+            <li key={i.key} className="flex items-center justify-between gap-3 text-sm">
+              <span>
+                {i.label} <span className={cn("type-label", TONE_CLASS[i.tone])}>· {TONE_WORD[i.tone]}</span>
+              </span>
+              <span className="tabular-nums text-muted-foreground">{i.count} {INSIGHTS_LEVEL[i.key] === "day" ? (i.count === 1 ? "day" : "days") : i.count === 1 ? "trade" : "trades"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="type-label text-muted-foreground">No insights in this period.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * A rule's cost this week, as on Models and rules: below zero it cost R (terracotta; greyed under ~10
+ * decided trades); above zero it outperformed when missed, which is luck, not a gain (muted, said so).
+ */
+function EdgeCost({ costR, applied, missed }: { costR: number | null; applied: number; missed: number }) {
+  if (costR === null) return <span className="type-label text-muted-foreground">— none kept</span>;
+  const sign = shownSign(costR);
+  if (sign < 0) return <span className={cn("tabular-nums", isSmallSample(applied) ? "text-muted-foreground" : "text-terracotta")}>{signedR(costR)}</span>;
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <span className="tabular-nums text-muted-foreground">{signedR(costR)}</span>
+      <span className="type-label whitespace-normal text-right text-muted-foreground">
+        {sign > 0 ? "Outperformed when missed" : "Same as when kept"} <span className="whitespace-nowrap">(n = {missed})</span>
+      </span>
+    </span>
+  );
+}
+
+/** Weekly edge scan: what missing each rule cost this week, from the grades' snapshots. */
+function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
+  return (
+    <section aria-labelledby="edge-scan" className="card-surface flex flex-col gap-3 p-5">
+      <h2 id="edge-scan" className="type-card-title">
+        Edge scan
+      </h2>
+      <p className="type-label text-muted-foreground">
+        Rule cost = (average R when missed − average R when kept) × misses. Over {scan.graded} graded {scan.graded === 1 ? "trade" : "trades"}, discretionary left out.
+      </p>
+      {scan.rows.length ? (
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
+              <TableHead className="type-micro text-right text-muted-foreground">Missed</TableHead>
+              <TableHead className="type-micro text-right text-muted-foreground">Rule cost</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {scan.rows.map((row) => (
+              <TableRow key={row.id} className="h-10">
+                <TableCell className="whitespace-normal">
+                  {row.model ? <span className="text-muted-foreground">{row.model} · </span> : null}
+                  {row.text}
+                </TableCell>
+                <TableCell className="text-right">
+                  <SampleSized trades={row.applied} className="justify-end">
+                    <span className="tabular-nums">
+                      {row.missed} of {row.applied}
+                    </span>
+                  </SampleSized>
+                </TableCell>
+                <TableCell className="text-right">
+                  <EdgeCost costR={row.costR} applied={row.applied} missed={row.missed} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="type-label text-muted-foreground">{scan.graded ? "Every rule kept on the graded trades." : "No graded trades this week."}</p>
+      )}
+    </section>
+  );
+}
 
 function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRecapLine[]; id: string }) {
   return (
@@ -206,6 +303,11 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
             <p className="type-label text-muted-foreground">No mistake appeared on more than one trade.</p>
           )}
         </section>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        {r.edgeScan ? <EdgeScanSection scan={r.edgeScan} /> : null}
+        <InsightsSection insights={r.insights} />
       </div>
     </div>
   );

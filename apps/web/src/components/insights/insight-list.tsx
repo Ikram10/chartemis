@@ -1,0 +1,89 @@
+"use client";
+
+import type { Insight, InsightTone } from "@chartemis/core";
+import { OwlGlyph } from "@/components/glyphs/glyphs";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { insightLabel, insightSentence } from "@/lib/insights/copy";
+import { useViewMode } from "@/lib/view-mode";
+import { cn } from "@/lib/utils";
+
+/** Tone → token colour (never gold). A word goes with the colour, so it never carries meaning alone. */
+const TONE: Record<InsightTone, { className: string; word: string }> = {
+  warning: { className: "text-ochre", word: "Watch" },
+  positive: { className: "text-laurel", word: "Good" },
+  info: { className: "text-moonlight", word: "Note" },
+};
+
+/** Automatic insights (Phase 5E), each with the owl, its name, a tone word and one plain sentence. */
+export function InsightList({ insights, empty = "No insights." }: { insights: readonly Insight[]; empty?: string }) {
+  const privacy = useViewMode((s) => s.mode) === "privacy";
+  if (!insights.length) return <p className="type-body text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="flex flex-col gap-3">
+      {insights.map((i, n) => {
+        const tone = TONE[i.tone];
+        return (
+          <li key={`${i.key}-${i.tradeId ?? i.day}-${n}`} className="flex gap-2">
+            <OwlGlyph size={16} aria-hidden className={cn("mt-0.5 shrink-0", tone.className)} />
+            <div className="flex flex-col gap-0.5">
+              <p className="type-body font-medium">
+                {insightLabel(i.key)} <span className={cn("type-label", tone.className)}>· {tone.word}</span>
+              </p>
+              <p className="type-label text-muted-foreground">{insightSentence(i, { privacy })}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A day card's insights: the owl opens the day's list (its own and its trades'). The button leads
+ * with the warnings ("1 to watch", ochre) so a warning never hides among good days; with none, the
+ * total is muted. Nothing with no insights.
+ */
+export function DayInsightsButton({ insights, dayLabel }: { insights: readonly Insight[]; dayLabel: string }) {
+  if (!insights.length) return null;
+  const watch = insights.filter((i) => i.tone === "warning").length;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Insights for ${dayLabel}: ${insights.length}${watch ? `, ${watch} to watch` : ""}`} />}>
+        <OwlGlyph size={16} aria-hidden className={watch ? "text-ochre" : "text-bronze"} />
+        {watch ? <span className="tabular-nums text-ochre">{watch} to watch</span> : <span className="tabular-nums text-muted-foreground">{insights.length}</span>}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 p-4">
+        <p className="type-label text-muted-foreground">Insights · {dayLabel}</p>
+        <InsightList insights={insights} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * The trade header's Insights button: "Insights" and the count of this trade's own insights; the
+ * list shows the trade's, then its day's under their own heading.
+ */
+export function InsightsPopover({ insights, defaultOpen = false }: { insights: readonly Insight[]; defaultOpen?: boolean }) {
+  const own = insights.filter((i) => i.level === "trade");
+  const day = insights.filter((i) => i.level === "day");
+  return (
+    <Popover defaultOpen={defaultOpen}>
+      <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${own.length} on this trade, ${day.length} on the day`} />}>
+        <OwlGlyph size={18} aria-hidden className="text-bronze" />
+        Insights <span className="tabular-nums text-muted-foreground">{own.length}</span>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 gap-3 p-4">
+        <p className="type-label text-muted-foreground">Insights · from your fills</p>
+        <InsightList insights={own} empty="None on this trade." />
+        {day.length ? (
+          <>
+            <p className="type-label border-t border-border pt-3 text-muted-foreground">On the day</p>
+            <InsightList insights={day} />
+          </>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}

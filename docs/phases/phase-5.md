@@ -288,7 +288,7 @@ Fill-based insights only, from feature-parity §10. Each insight is a pure core 
 | High conviction | Yes | Size above your average |
 | Overconfidence | Yes | Size up after a win |
 | Overtrading vs 60-day average | Yes | Trade count vs 60-day average |
-| Patience paid off | Yes | Hold time or a wait before entry |
+| Patience paid off | Yes | Winner hold time vs your average winner's, reached its planned R |
 | Perfect day | Yes | Progress Tracker's perfect day |
 | Revenge cycle | Yes | Quick re-entry after a loss, larger size |
 | Tilt session | Yes | Several losses in a short span |
@@ -304,6 +304,52 @@ Fill-based insights only, from feature-parity §10. Each insight is a pure core 
   - a section in recaps;
   - a **weekly edge scan** in the weekly recap: rule cost over the week's graded trades (feature-parity "Added from other journals").
 - Lab first (Checkpoint A).
+
+**Done in 5E-i (30 Nov 2026, branch `phase-5e-insights`, stacked on #69; lab only, no migration):**
+- **Core `analytics/insights/`:** `INSIGHTS` (11 trade, 15 day; key, label, tone, needs), `INSIGHT_THRESHOLDS`, `baselineFor`, `tradeInsights`, `dayInsights`, `insightsFor`, `insightsOfTrade`, `insightCounts`, `excursionInR`. Core `TradeFilter.insights` and `AnalyticsTrade.insights`.
+  - "Your average" reads your closed trades in the 60 days before the trade's close day (that day left out, whatever the filters), and needs 10; with fewer, those insights wait.
+  - Days are close days (Q126 applied). Each trade's result uses its own breakeven band; a trade with no R never enters an R rule.
+  - The day path books half the commission at entry, half with each exit's lots (Q47) and the swap with the last exit.
+- **Labels are Chartemis's own plain words**, not TradeZella's (non-negotiables 5–6, ui-reviewer). The keys keep the feature-parity §10 names.
+- **Lab:** the trade header's **Insights** button (the trade's own count; the list shows the trade's, then the day's under its own heading), the day-card owl (leads with "N to watch" in ochre), Insights in the Filters panel, the recap's **Insights** and weekly **Edge scan** (rule cost per missed rule over the week's graded trades, discretionary left out, named by model when a week mixes models; a rule that did better when missed is muted, as on Models and rules), and `/lab/insights`, the catalogue below.
+- **Live recaps** already carry the edge scan; their insights are empty until 5E-ii.
+- **Fixture month** (`fixtures.md` "Insights"): Closed in parts on 5, 12 and 17 Nov, and 11 perfect days. Nothing else fires: only 18 and 19 Nov have 10 trades of history, and neither trips a comparison.
+- **Reviews:**
+  - ui-reviewer (no blocker; fixed: TradeZella's insight names replaced, "Insights" on the button with the trade's own count, day cards lead with warnings, catalogue columns and muted zeros, the edge scan's n kept together and greyed under 10, recap counts in days or trades);
+  - rules-auditor (oracle confirmed by hand; fixed: Sized up after a win needs the next trade opened after the win closed; a flip-flop day ends on summed net R with its breakeven band, so a breakeven day is neither; MFE meets your average win gross with gross; swap on the day path; a no-R trade stays out of the R path only; edge-scan rows name their model).
+  - Not done (minor): a capture of the Filters panel on Insights; recap insight rows don't link to their trades yet (5E-ii, once the live filter takes insights).
+- **For 5E-ii (callers' duty):** history must hold closed **live** trades only (no missed, sample or backtest, Q125, Q145); Near your daily stop needs the day's start balance for the selected accounts (Q168).
+
+**Proposed at Checkpoint A (applied until Ikram decides).** `/lab/insights` shows each with a sample sentence:
+
+| Label (key) | Fires when | Tone |
+|---|---|---|
+| Held longer than usual (`exceeded-average-hold`) | Hold ≥ 2× your average hold | Note |
+| Loss held longer than your winners (`held-loser-long`) | A loss held ≥ 1.5× your average winner's hold | Watch |
+| Second loss soon after a loss (`loss-streak-short-gap`) | A loss opened ≤ 15 min after the previous loss closed | Watch |
+| Added to the position (`scale-in`) / Closed in parts (`scale-out`) | > 1 entry fill / > 1 exit fill | Note |
+| Unusual size (`unusual-volume`) | Lots ≥ 1.5× or ≤ 0.5× your average | Note |
+| Passed your average win, closed below it (`peak-above-average-win`) | Typed MFE above your average win, closed below it (gross R) | Watch |
+| Kept under half the move (`maximise-profit`) | A winner kept < 50% of its typed MFE (gross R) | Note |
+| Never went against you (`no-drawdown`) | Typed MAE at entry | Good |
+| Went against you more than it made (`drawdown-exceeds-profit`) | A winner's typed MAE in R > its net R | Watch |
+| Small dip for the result (`drawdown-vs-profit-positive`) | A winner's typed MAE ≤ 50% of its net R | Good |
+| Losses bigger than wins (`average-loss-exceeds-average-win`) | Wins and losses that day, average loss R > average win R | Watch |
+| Near your daily stop (`deep-in-drawdown`) | The day's worst realised point ≥ 75% of your daily stop | Watch |
+| Result swung, ended down / up (`flip-flop-red` / `-green`) | The result after each exit changed sign ≥ 2 times; the day a loss / win on summed net R (a breakeven day is neither) | Watch / Note |
+| Gave back much of the day's peak (`gave-back-peak`) | A realised peak ≥ 1R, then ≥ 50% of it given back | Watch |
+| Larger size than usual (`high-conviction`) | The day's average lots ≥ 1.5× your average | Note |
+| Sized up after a win (`overconfidence`) | The next trade opened after a win closed, ≥ 25% larger | Watch |
+| Many more trades than usual (`overtrading`) | Trades ≥ 2× your average per trading day | Watch |
+| Unusual number of trades (`unusual-trade-count`) | ≥ average + 2 SD, or one trade when you average ≥ 3 | Note |
+| Held a winner to its planned R (`patience-paid-off`) | A winner held ≥ your average winner's hold that reached its planned R (gross) | Good |
+| Perfect day (`perfect-day`) | Progress's perfect day | Good |
+| Larger trade soon after a loss (`revenge-cycle`) | A larger trade opened ≤ 15 min after a loss closed | Watch |
+| Several losses close together (`tilt-session`) | 3 losses closed within 60 min | Watch |
+| Winners kept under half / a third of the move (`left-money-on-table` / `low-efficiency`) | The day's winners with a typed MFE kept < 50% / < 33% of it | Note / Watch |
+| History | Closed trades in the 60 days before the day, at least 10 | — |
+
+Questions: Q167–Q170 (handoff).
 
 ### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
 - **What-If:**
@@ -340,6 +386,6 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5B | *(Q30 closed 29 Nov)* |
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
-| 5E | Insight thresholds (Checkpoint A) |
+| 5E | Insight thresholds and labels (Checkpoint A); Q167–Q170 |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

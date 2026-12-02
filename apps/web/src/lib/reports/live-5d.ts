@@ -8,6 +8,7 @@
  * - A trade sits on the day it closed (Q126 applied); its day's mood, sleep and confidence are that
  *   day's (Q163 applied).
  */
+import type { Insight } from "@chartemis/core";
 import { dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
 import type { Dataset, LiveTrade } from "@/lib/analytics/dataset";
 import type { ParamsInput, SpecCategory } from "@/lib/analytics/filter-params";
@@ -18,7 +19,7 @@ import { disciplineOf } from "@/lib/grading/figures";
 import { dayTimeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
 import { calendarView, type CalendarView } from "./calendar";
 import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComparison, type CompareGroupId, type RepCompareSide } from "./compare";
-import { recapId, type RepRecap, type RepRecapLine, type RepRecapSummary } from "./recaps";
+import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapLine, type RepRecapSummary } from "./recaps";
 
 /* ----------------------------------------------------------------- Compare ---------------------------------------------------------------- */
 
@@ -77,6 +78,8 @@ export interface LiveRecapInput {
   /** "/reports/recaps/" or the lab twin's. */
   readonly hrefBase: string;
   readonly tradeHrefBase: string;
+  /** The insights over these trades (5E); none until the live pages compute them (5E-ii). */
+  readonly insights?: readonly Insight[];
 }
 
 /** The recaps due by today, newest first. */
@@ -186,6 +189,8 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
     fixFirst: f.fixFirst,
     mistakeDescriptions: Object.fromEntries(values.flatMap((v) => (descriptions.has(v) ? [[v, descriptions.get(v)!]] : []))),
     backHref: input.backHref,
+    insights: recapInsights((input.insights ?? []).filter((i) => i.day >= period.from && i.day <= period.to && (period.kind === "monthly" || isWeekday(i.day)))),
+    edgeScan: period.kind === "weekly" ? edgeScan(graded) : null,
   };
 }
 

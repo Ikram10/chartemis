@@ -51,6 +51,8 @@ export interface TradeFilter {
   readonly sessions?: readonly (string | null)[];
   /** Execution window labels; null = outside every window. */
   readonly windows?: readonly (string | null)[];
+  /** Insight keys (5E): a trade matches when it carries any of them (its own or its day's, `AnalyticsTrade.insights`). */
+  readonly insights?: readonly string[];
 }
 
 const inRange = (v: number | null, r: NumberRange | undefined) => !r || (v !== null && (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
@@ -88,6 +90,7 @@ export function matchesFilter(t: AnalyticsTrade, f: TradeFilter, breakevenR: num
   if (!listed(f.hours, t.opened.hour)) return false;
   if (!listed(f.sessions, t.session)) return false;
   if (!listed(f.windows, t.window)) return false;
+  if (f.insights?.length && !f.insights.some((k) => t.insights?.includes(k))) return false;
   return true;
 }
 
