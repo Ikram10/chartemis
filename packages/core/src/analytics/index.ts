@@ -9,3 +9,4 @@ export * from "./health";
 export * from "./filter";
 export * from "./buckets";
 export * from "./insights";
+export * from "./tools";

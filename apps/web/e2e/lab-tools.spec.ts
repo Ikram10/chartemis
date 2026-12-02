@@ -1,0 +1,66 @@
+import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
+import { expect, test, type Page } from "@playwright/test";
+
+const THEMES = ["midnight", "marble"] as const;
+const ROUTES = ["/lab/reports/what-if?target=2", "/lab/reports/pivot", "/lab/reports/custom-stats?cond=after-losses&n=1"] as const;
+
+async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await expect(page.locator("h1").filter({ visible: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+for (const theme of THEMES) {
+  for (const path of ROUTES) {
+    test(`axe: no accessibility violations on ${path} in ${theme}`, async ({ page }) => {
+      await open(page, path, theme);
+      const results = await new AxeBuilder({ page: await settled(page) }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
+    });
+  }
+}
+
+test("What-If: target 2R from the URL, labelled hypothetical, with the counts", async ({ page }) => {
+  await open(page, "/lab/reports/what-if?target=2");
+  await expect(page.getByText("Hypothetical: your trades aren't changed.").filter({ visible: true })).toBeVisible();
+  const table = page.locator("section[aria-labelledby=what-if-figures]:visible");
+  await expect(table.getByRole("row", { name: /^Net R/ })).toContainText("+10.57R");
+  await expect(table.getByRole("row", { name: /^Net R/ })).toContainText("+4.32R");
+  await expect(table.getByText(/3 capped at the target/)).toBeVisible();
+});
+
+test("What-If: leaving out a model writes it to the URL", async ({ page }) => {
+  await open(page, "/lab/reports/what-if");
+  await page.getByRole("checkbox", { name: "SLQ" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/skip=SLQ/);
+  await expect(page.locator("section[aria-labelledby=what-if-figures]:visible").getByText(/6 left out by model/)).toBeVisible();
+});
+
+test("Custom stats: after a loss lists the five trades, linked", async ({ page }) => {
+  await open(page, "/lab/reports/custom-stats?cond=after-losses&n=1");
+  const list = page.locator("section[aria-labelledby=custom-trades]:visible");
+  await expect(list.getByRole("link")).toHaveCount(5);
+});
+
+test("Tools menu: the three tools are reachable from the Reports nav", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  await page.getByRole("button", { name: "Tools" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Pivot grid" }).click();
+  await expect(page).toHaveURL(/\/lab\/reports\/pivot/);
+});
+
+test("Export PDF: printing hides the bars and controls and shows the export slogan; privacy stays", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  await expect(page.getByRole("button", { name: "Export PDF" }).filter({ visible: true })).toBeEnabled();
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText("Your strategy, immortalized.")).toBeVisible();
+  // The page prints what's on screen: with privacy on, money stays masked.
+  expect(await page.locator("main").innerText()).not.toMatch(/\$\d/);
+  await expect(page.getByRole("navigation", { name: "Reports" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Export PDF" })).toBeHidden();
+});

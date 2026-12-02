@@ -1,10 +1,7 @@
 "use client";
 
-import { Download } from "lucide-react";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
-import { Button } from "@/components/ui/button";
 import { useLots, useViewMode } from "@/lib/view-mode";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MetricChart } from "./metric-chart";
 import { dayHref, useReports } from "./reports-context";
@@ -26,14 +23,6 @@ export function PerformanceTab() {
           </h2>
           <AmountText amount={s.net} className="type-kpi-hero" />
         </section>
-        {reports.exportSoon ? (
-          <Tooltip>
-            <TooltipTrigger render={<Button variant="secondary" disabled aria-disabled="true" />}>
-              <Download aria-hidden strokeWidth={1.5} /> Export PDF
-            </TooltipTrigger>
-            <TooltipContent>Export comes in Phase 5</TooltipContent>
-          </Tooltip>
-        ) : null}
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />

@@ -51,9 +51,11 @@ export function PageHeader({ breadcrumb, title, slogan, filterCategories = [], s
         <div className="flex flex-col gap-1">
           {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
           <h1 className="type-page-title">{title}</h1>
-          {typeof slogan === "string" ? <p className="type-label text-muted-foreground">{slogan}</p> : (slogan ?? null)}
+          {typeof slogan === "string" ? <p className="type-label text-muted-foreground print:hidden">{slogan}</p> : slogan ? <div className="print:hidden">{slogan}</div> : null}
+          {/* On a printed page the controls are hidden, so the period they set is written out (5F). */}
+          {period || dateRange ? <p className="type-label hidden text-muted-foreground print:block">{period || dateRange}</p> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
           {soon && period ? (
             <span className="type-label px-1 text-muted-foreground">{period}</span>

@@ -3,7 +3,8 @@
  * value read from a "use client" module on the server is only a reference, 3R-0a B1).
  */
 export type BucketTab = "day-time" | "symbols" | "risk" | "wins-losses" | "psychology";
-export type ReportsTab = "performance" | "overview" | "tags" | "models" | BucketTab | "compare" | "calendar" | "recaps";
+export type ToolTab = "what-if" | "pivot" | "custom-stats";
+export type ReportsTab = "performance" | "overview" | "tags" | "models" | BucketTab | ToolTab | "compare" | "calendar" | "recaps";
 
 /** The bucket reports under the Reports menu (5D), in menu order. */
 export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: string }[] = [
@@ -15,3 +16,12 @@ export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: str
 ];
 
 export const isBucketTab = (t: string): t is BucketTab => BUCKET_TABS.some((b) => b.id === t);
+
+/** The tools (5F), under their own menu, in menu order. */
+export const TOOL_TABS: readonly { readonly id: ToolTab; readonly label: string }[] = [
+  { id: "what-if", label: "What-If" },
+  { id: "pivot", label: "Pivot grid" },
+  { id: "custom-stats", label: "Custom stats" },
+];
+
+export const isToolTab = (t: string): t is ToolTab => TOOL_TABS.some((b) => b.id === t);

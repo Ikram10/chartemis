@@ -138,6 +138,17 @@ Core `insightsFor` on the month, the month being its own history (`apps/web/src/
 
 Nothing else fires: the comparisons with "your average" need 10 trades in the 60 days before a day, so only 18 and 19 Nov are compared, and neither trips one; the month has no typed MAE/MFE, one trade a day and no losses close together. Weekly recaps: 2–6 Nov counts 4 perfect days and 1 "Closed in parts"; 9–13 Nov the same. Edge scan over 9–13 Nov's 4 graded trades: "No breakeven before target." missed once, +1.01R (outperformed when missed). Over 2–6 Nov (SLQ and Traditional SMC, so each row names its model): SLQ "Limit order." −1.99R, "No early exit." +1.99R (outperformed when missed), "V2: M5 manipulation after the session opens." — none kept.
 
+### Tools (Phase 5F, 1 Dec 2026; for Checkpoint A)
+Worked by hand from the rows above (`apps/web/src/lab/reports-tools.test.ts`):
+
+| Tool | Result |
+|---|---|
+| What-If, target 2R | 5, 12 and 17 Nov capped at 2R gross, each keeping its own costs (+1.95R, +1.93R, +1.94R); 19 Nov closed at 2R already; 8 unchanged (nothing shows 2R was reached; the month has no typed MFE). Net +10.57R → **+4.32R** |
+| What-If, leave out SLQ | 6 left out (2, 3, 9, 11, 16, 19 Nov); **+10.89R** over the other 6 |
+| What-If, cut-off 13:00 | 3 Nov 13:40, 11 Nov 14:22 and 17 Nov 13:18 left out; **+7.73R** over 9 |
+| Pivot, model × result, trades | SLQ 2 W / 1 BE / 3 L · Traditional SMC 3 / 1 / 0 · SMC 2.0 0 / 1 / 1 |
+| Custom stats, after 1 loss | 5, 11, 12, 17, 19 Nov (11 Nov's breakeven doesn't break the run): **+13.98R** over 5; 7 others |
+
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
 12 Oct 2026, EUR/USD long, **Session Liquidity model**, setup `slq frankfurt sweep asia`, `pro trend`, no `pd swept`, `no news`, 5★ review, 16 lots, $160 per pip, entry **07:17:05 UK** at 1.12016, exit **07:30:44 UK** at 1.12086 (7.0 pips), window `7 - 8am`, session `london`, commission $80, swap $0, gross $1,120, net $1,040.
