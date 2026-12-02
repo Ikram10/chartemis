@@ -4,7 +4,7 @@ import { deriveEntry, quickEntryForm, type DriftRow, type Instrument, type Quick
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { RValue } from "@/components/r-value";
@@ -37,14 +37,15 @@ export function SampleBadge() {
 }
 
 /** Sessions · Live vs Backtest, as links (each is its own page). */
-export function BacktestNav({ active }: { active: "sessions" | "compare" }) {
+export function BacktestNav({ active }: { active: "sessions" | "session" | "compare" }) {
   const item = (id: "sessions" | "compare", href: string, label: string) => (
     <Link
       href={href as Route}
       aria-current={active === id ? "page" : undefined}
+      aria-label={active === "session" && id === "sessions" ? "Back to all sessions" : undefined}
       className={cn(
         "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active === id ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+        active === id || (active === "session" && id === "sessions") ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {label}
@@ -52,7 +53,7 @@ export function BacktestNav({ active }: { active: "sessions" | "compare" }) {
   );
   return (
     <nav aria-label="Backtesting" className="flex items-center gap-1">
-      {item("sessions", "/lab/backtest", "Sessions")}
+      {item("sessions", "/lab/backtest", active === "session" ? "← Sessions" : "Sessions")}
       {item("compare", "/lab/backtest/compare", "Live vs Backtest")}
     </nav>
   );
@@ -117,8 +118,8 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
         <FigureRow f={current.figures} />
       </section>
 
-      <div className="grid gap-6 min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <section aria-labelledby="bt-sessions" className="card-surface flex flex-col gap-3 p-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section aria-labelledby="bt-sessions" className="card-surface flex min-w-0 flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <h2 id="bt-sessions" className="type-card-title">
             Your sessions
@@ -127,7 +128,7 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
             New session
           </Button>
         </div>
-        <Table className="text-[13px]">
+        <Table className="text-[13px]" scrollLabel="Your sessions">
           <TableHeader>
             <TableRow>
               {["Session", "Model", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
@@ -182,7 +183,9 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
           <span className="font-medium text-foreground">
             Apart from every rule set:
           </span>{" "}
-          {trades(discretionary.trades)} discretionary (<SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />) · {trades(notGraded)} not graded yet
+          {trades(discretionary.trades)} discretionary (<SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />) · <Link href={"/lab/backtest/session" as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {trades(notGraded)} not graded yet
+          </Link>
         </p>
       </section>
 
@@ -230,41 +233,165 @@ const KIND_TEXT = {
   minimum: "0.01 lot, the smallest size",
 } as const;
 
-const PROBLEM_TEXT = {
-  times: "The close is before the open, or a time doesn't read as day and time.",
-  prices: "Type the entry and exit prices.",
-  stop: "The stop must sit on the loss side of entry.",
-  "pip-value": "This instrument has no pip value in the account's currency.",
-  cost: "The session's cost per lot can't be below 0.",
-} as const;
+type FieldKey = "date" | "open" | "close" | "entry" | "stop" | "target" | "exit";
+const FIELD_ORDER: readonly FieldKey[] = ["date", "open", "close", "entry", "stop", "target", "exit"];
 
-const num = (s: string): number | null => (s.trim() === "" ? null : Number(s));
+/** A price as typed: a comma reads as a decimal point; anything else that isn't a number is "bad". */
+const readPrice = (s: string): number | null | "bad" => {
+  const t = s.trim().replace(",", ".");
+  if (t === "") return null;
+  const v = Number(t);
+  return Number.isFinite(v) && v > 0 ? v : "bad";
+};
 /** EUR/USD prices to five decimals, as a platform shows them. */
 const price = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(5));
+const HHMM = /^([01]?\d|2[0-3]):?([0-5]\d)$/;
+/** "0820", "8:20" or "08:20" → "08:20"; null when it doesn't read as a time. */
+const readTime = (s: string): string | null => {
+  const m = HHMM.exec(s.trim());
+  return m ? `${m[1]!.padStart(2, "0")}:${m[2]}` : null;
+};
 
-/** The instrument and settings come from the caller (the lab passes its fixtures; 6B, the user's own). */
-export function EntryRow({ start, session, balance, riskCapPct, instrument, settings }: { start: QuickEntryRow; session: { riskPct: number; commissionPerLot: number }; balance: number; riskCapPct: number; instrument: Instrument; settings: TradingSettings }) {
-  const [row, setRow] = useState({
-    open: start.openTime,
-    close: start.closeTime,
+interface RowState {
+  date: string;
+  open: string;
+  close: string;
+  direction: "long" | "short";
+  entry: string;
+  stop: string;
+  target: string;
+  exit: string;
+}
+
+/** One problem per field, in the row's words; the first one in the row is the one Save moves to. */
+function rowProblems(row: RowState): Partial<Record<FieldKey, string>> {
+  const p: Partial<Record<FieldKey, string>> = {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) p.date = "Pick the market date.";
+  const open = readTime(row.open);
+  const close = readTime(row.close);
+  if (!open) p.open = "Type the open as HH:MM, e.g. 08:20.";
+  if (!close) p.close = "Type the close as HH:MM, e.g. 10:05.";
+  else if (open && close < open) p.close = "The close is before the open. A trade held past midnight waits for 6B's next-day close.";
+  const entry = readPrice(row.entry);
+  const stop = readPrice(row.stop);
+  const target = readPrice(row.target);
+  const exit = readPrice(row.exit);
+  const bad = "Type a price with a dot for decimals, e.g. 1.08620.";
+  if (entry === null) p.entry = "Type the entry price.";
+  else if (entry === "bad") p.entry = bad;
+  if (stop === null) p.stop = "Type the stop.";
+  else if (stop === "bad") p.stop = bad;
+  else if (typeof entry === "number" && (row.direction === "long" ? stop >= entry : stop <= entry)) p.stop = "The stop must sit on the loss side of entry.";
+  if (target === "bad") p.target = bad;
+  if (exit === null) p.exit = "Type the exit price.";
+  else if (exit === "bad") p.exit = bad;
+  return p;
+}
+
+/** Warnings that never block Save: a target on the loss side, a price far from entry (a likely typo). */
+function rowWarnings(row: RowState): string[] {
+  const entry = readPrice(row.entry);
+  if (typeof entry !== "number") return [];
+  const w: string[] = [];
+  const target = readPrice(row.target);
+  if (typeof target === "number" && (row.direction === "long" ? target <= entry : target >= entry)) w.push("The target sits on the loss side of entry, so planned R is left out.");
+  const far = (["stop", "target", "exit"] as const).filter((k) => {
+    const v = readPrice(row[k]);
+    return typeof v === "number" && Math.abs(v - entry) / entry > 0.05;
+  });
+  if (far.length) w.push(`${far.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(" and ")} ${far.length === 1 ? "is" : "are"} more than 5% from entry. A typo?`);
+  return w;
+}
+
+/**
+ * The quick-entry row (Phase 6A lab): keyboard first for bar replay. Focus starts in the row; the date is
+ * carried from the last trade; open and close are typed as HH:MM in your zone; B and S set the side; each
+ * problem shows on its own field once the field is left or Save is pressed, and Save moves focus there.
+ * The instrument and settings come from the caller (the lab passes its fixtures; 6B, the user's own).
+ */
+export function EntryRow({ start, session, balance, riskCapPct, instrument, settings, sessionRange }: { start: QuickEntryRow; session: { riskPct: number; commissionPerLot: number }; balance: number; riskCapPct: number; instrument: Instrument; settings: TradingSettings; sessionRange: { from: string; to: string; label: string } }) {
+  const [row, setRow] = useState<RowState>({
+    date: start.openTime.slice(0, 10),
+    open: start.openTime.slice(11, 16),
+    close: start.closeTime.slice(11, 16),
     direction: start.direction,
     entry: price(start.entry),
     stop: price(start.stop),
     target: price(start.target),
     exit: price(start.exit),
   });
+  const [touched, setTouched] = useState<ReadonlySet<FieldKey>>(new Set());
   const [status, setStatus] = useState<string | null>(null);
   const id = useId();
-  const input: QuickEntryRow = { openTime: row.open, closeTime: row.close, direction: row.direction, entry: num(row.entry), stop: num(row.stop), target: num(row.target), exit: num(row.exit) };
-  const q = quickEntryForm(input, session, { instrument, accountCurrency: "USD", balance });
-  const d = q.form ? deriveEntry(q.form, { accountCurrency: "USD", settings }) : null;
-  const overCap = q.sizing ? q.sizing.riskPct > riskCapPct : false;
-  const field = (key: "entry" | "stop" | "target" | "exit", label: string) => (
-    <label className="flex flex-col gap-1">
-      <span className="type-label text-muted-foreground">{label}</span>
-      <Input inputMode="decimal" value={row[key]} onChange={(e) => setRow({ ...row, [key]: e.target.value })} onBlur={() => { const v = num(row[key]); if (v !== null && Number.isFinite(v)) setRow((r) => ({ ...r, [key]: price(v) })); }} className="h-9 w-28 font-mono" aria-invalid={q.problem === (key === "stop" ? "stop" : "prices") && key !== "target" ? true : undefined} />
-    </label>
+  const refs = useRef<Partial<Record<FieldKey, HTMLInputElement | null>>>({});
+  const zone = settings.timeZone;
+
+  const problems = rowProblems(row);
+  const shown = (k: FieldKey) => (touched.has(k) ? problems[k] : undefined);
+  const ok = Object.keys(problems).length === 0;
+  const input: QuickEntryRow | null = ok
+    ? {
+        openTime: `${row.date}T${readTime(row.open)}`,
+        closeTime: `${row.date}T${readTime(row.close)}`,
+        direction: row.direction,
+        entry: readPrice(row.entry) as number,
+        stop: readPrice(row.stop) as number,
+        target: (readPrice(row.target) as number | null) ?? null,
+        exit: readPrice(row.exit) as number,
+      }
+    : null;
+  const q = input ? quickEntryForm(input, session, { instrument, accountCurrency: "USD", balance }) : null;
+  const d = q?.form ? deriveEntry(q.form, { accountCurrency: "USD", settings }) : null;
+  const sizing = q?.sizing ?? null;
+  const overCap = sizing ? sizing.riskPct > riskCapPct : false;
+  const outOfRange = /^\d{4}-\d{2}-\d{2}$/.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
+  const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
+
+  const change = (k: keyof RowState, v: string) => {
+    setRow((r) => ({ ...r, [k]: v }));
+    setStatus(null);
+  };
+  const leave = (k: FieldKey) => {
+    setTouched((t) => new Set(t).add(k));
+    if (k === "entry" || k === "stop" || k === "target" || k === "exit") {
+      const v = readPrice(row[k]);
+      if (typeof v === "number") setRow((r) => ({ ...r, [k]: price(v) }));
+    }
+    if (k === "open" || k === "close") {
+      const t = readTime(row[k]);
+      if (t) setRow((r) => ({ ...r, [k]: t }));
+    }
+  };
+  const setSide = (dir: "long" | "short") => {
+    setRow((r) => ({ ...r, direction: dir }));
+    setStatus(null);
+  };
+
+  const describedBy = (k: FieldKey) => (shown(k) ? `${id}-${k}-problem` : undefined);
+  const text = (k: FieldKey, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
+        {label}
+      </label>
+      <Input
+        id={`${id}-${k}`}
+        ref={(el) => {
+          refs.current[k] = el;
+        }}
+        inputMode={opts.mono ? "decimal" : "numeric"}
+        autoComplete="off"
+        autoFocus={opts.autoFocus}
+        placeholder={opts.placeholder}
+        value={row[k as Exclude<FieldKey, "date">]}
+        onChange={(e) => change(k, e.target.value)}
+        onBlur={() => leave(k)}
+        aria-invalid={shown(k) ? true : undefined}
+        aria-describedby={describedBy(k)}
+        className={cn("h-9", opts.width, opts.mono && "font-mono")}
+      />
+    </div>
   );
+
   return (
     <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -272,85 +399,146 @@ export function EntryRow({ start, session, balance, riskCapPct, instrument, sett
           Next trade · EUR/USD
         </h2>
         <p className="type-label text-muted-foreground">
-          <kbd className="font-mono">Enter</kbd> saves and opens grading · <kbd className="font-mono">Esc</kbd> skips grading
+          <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">Enter</kbd> saves and opens grading · <kbd className="font-mono">Esc</kbd> saves without grading
         </p>
       </div>
       <form
         className="flex flex-wrap items-end gap-3"
+        onKeyDown={(e) => {
+          const key = e.key.toLowerCase();
+          if ((key === "b" || key === "s") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            setSide(key === "b" ? "long" : "short");
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setStatus(ok ? "Lab: nothing is saved. In 6B, Esc saves the trade without grading; it waits in this session's to-grade list." : "Fix the marked fields first.");
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
-          setStatus(q.problem ? PROBLEM_TEXT[q.problem] : "Lab: nothing is saved. In 6B, Enter saves the trade and opens the grading panel here.");
+          setTouched(new Set(FIELD_ORDER));
+          const first = FIELD_ORDER.find((k) => problems[k]);
+          if (first) {
+            setStatus(null);
+            refs.current[first]?.focus();
+            return;
+          }
+          setStatus("Lab: nothing is saved. In 6B, Enter saves the trade, opens the grading panel here, and the next row starts on this date.");
         }}
       >
-        <label className="flex flex-col gap-1">
-          <span className="type-label text-muted-foreground">Open (market time)</span>
-          <Input type="datetime-local" value={row.open} onChange={(e) => setRow({ ...row, open: e.target.value })} className="h-9 w-52" aria-invalid={q.problem === "times" ? true : undefined} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="type-label text-muted-foreground">Close</span>
-          <Input type="datetime-local" value={row.close} onChange={(e) => setRow({ ...row, close: e.target.value })} className="h-9 w-52" aria-invalid={q.problem === "times" ? true : undefined} />
-        </label>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="type-label mb-1 text-muted-foreground">Side</legend>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
+            Market date
+          </label>
+          <Input
+            id={`${id}-date`}
+            ref={(el) => {
+              refs.current.date = el;
+            }}
+            type="date"
+            value={row.date}
+            onChange={(e) => change("date", e.target.value)}
+            onBlur={() => leave("date")}
+            aria-invalid={shown("date") ? true : undefined}
+            aria-describedby={describedBy("date")}
+            className="h-9 w-40"
+          />
+        </div>
+        {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM", autoFocus: true })}
+        {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}
+        <div role="radiogroup" aria-label="Side" className="flex flex-col gap-1">
+          <span className="type-label text-muted-foreground" aria-hidden>
+            Side
+          </span>
           <div className="flex gap-1">
-            {(["long", "short"] as const).map((dir) => (
-              <Button
-                key={dir}
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-pressed={row.direction === dir}
-                onClick={() => setRow({ ...row, direction: dir })}
-                className={cn(row.direction === dir ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground")}
-              >
-                {dir === "long" ? "Long" : "Short"}
-              </Button>
-            ))}
+            {(["long", "short"] as const).map((dir) => {
+              const on = row.direction === dir;
+              return (
+                <button
+                  key={dir}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => setSide(dir)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      const next = dir === "long" ? "short" : "long";
+                      setSide(next);
+                      (e.currentTarget.parentElement?.querySelector(`[data-dir="${next}"]`) as HTMLElement | null)?.focus();
+                    }
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  data-dir={dir}
+                  className={cn(
+                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {dir === "long" ? "Long (B)" : "Short (S)"}
+                </button>
+              );
+            })}
           </div>
-        </fieldset>
-        {field("entry", "Entry")}
-        {field("stop", "Stop")}
-        {field("target", "Target")}
-        {field("exit", "Exit")}
-        <Button type="submit">Save</Button>
+        </div>
+        {text("entry", "Entry", { mono: true, width: "w-28" })}
+        {text("stop", "Stop", { mono: true, width: "w-28" })}
+        {text("target", "Target (optional)", { mono: true, width: "w-28" })}
+        {text("exit", "Exit", { mono: true, width: "w-28" })}
+        <Button type="submit">
+          Save <kbd className="type-micro ml-1 font-mono opacity-80">Enter</kbd>
+        </Button>
       </form>
 
-      <div className="flex flex-wrap items-start gap-x-10 gap-y-3 rounded-md bg-raised px-4 py-3">
-        {q.problem || !q.sizing || !d ? (
-          <p className="type-label text-ochre" role="status">
-            {PROBLEM_TEXT[q.problem ?? "prices"]}
-          </p>
-        ) : (
-          <>
-            <Fig label="R after costs">
-              {d.r ? <RValue value={d.r} /> : "—"}
-            </Fig>
-            <Fig label="Lots">
-              <span className="font-mono">{q.sizing.lots.toFixed(2)}</span>
-              <span className="type-label block font-normal text-muted-foreground">{KIND_TEXT[q.sizing.kind]}</span>
-            </Fig>
-            <Fig label="Risk">
-              {`${q.sizing.riskPct.toFixed(2)}%`}
-              <span className="type-label block font-normal text-muted-foreground">of ${q.sizing.balanceUsed.toLocaleString("en-GB")}</span>
-            </Fig>
-            <Fig label="Commission">{`$${q.sizing.commission.toFixed(2)}`}</Fig>
-            <Fig label="Session · window">{`${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}`}</Fig>
-            {q.sizing.aboveSessionRisk || overCap ? (
-              <p className="type-label basis-full text-ochre" role="status">
-                {q.sizing.aboveSessionRisk
-                  ? `Even 0.01 lot risks ${q.sizing.riskPct.toFixed(2)}%, above the session's ${session.riskPct}%.`
-                  : `This size risks ${q.sizing.riskPct.toFixed(2)}%, above your ${riskCapPct}% cap.`}{" "}
-                It saves, and its grade will read Rule break.
-              </p>
-            ) : null}
-          </>
-        )}
+      {FIELD_ORDER.some((k) => shown(k)) ? (
+        <ul className="type-label flex flex-col gap-1 text-ochre">
+          {FIELD_ORDER.filter((k) => shown(k)).map((k) => (
+            <li key={k} id={`${id}-${k}-problem`}>
+              {shown(k)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="flex min-h-[76px] flex-wrap items-start gap-x-10 gap-y-3 rounded-md bg-raised px-4 py-3" aria-label="Preview">
+        <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
+        <Fig label="Lots">
+          <span className="font-mono">{sizing ? sizing.lots.toFixed(2) : "—"}</span>
+          {sizing ? <span className="type-label block font-normal text-muted-foreground">{KIND_TEXT[sizing.kind]}</span> : null}
+        </Fig>
+        <Fig label="Risk">
+          {sizing ? `${sizing.riskPct.toFixed(2)}%` : "—"}
+          {sizing ? <span className="type-label block font-normal text-muted-foreground">of ${sizing.balanceUsed.toLocaleString("en-GB")}</span> : null}
+        </Fig>
+        <Fig label="Commission">{sizing ? `$${sizing.commission.toFixed(2)}` : "—"}</Fig>
+        <Fig label="Session · window">{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
+        <p className="type-label basis-full text-muted-foreground">
+          {`Session and window come from the open time in ${zone}. In a week when the US and UK clocks change on different dates, the windows move by an hour.`}
+        </p>
       </div>
-      {status ? (
-        <p className="type-label text-muted-foreground" role="status">
-          {status}
+      {sizing && (sizing.aboveSessionRisk || overCap) ? (
+        <p className="type-label text-ochre">
+          {sizing.aboveSessionRisk
+            ? `Even 0.01 lot risks ${sizing.riskPct.toFixed(2)}%, above the session's ${session.riskPct}%.`
+            : `This size risks ${sizing.riskPct.toFixed(2)}%, above your ${riskCapPct}% cap.`}{" "}
+          It saves, and its grade will read Rule break.
         </p>
       ) : null}
+      {warnings.length ? (
+        <ul className="type-label flex flex-col gap-1 text-ochre">
+          {warnings.map((w) => (
+            <li key={w}>{w} It still saves.</li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="type-label text-muted-foreground" role="status">
+        {status ?? ""}
+      </p>
     </section>
   );
 }
@@ -358,15 +546,16 @@ export function EntryRow({ start, session, balance, riskCapPct, instrument, sett
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
-function gradeText(t: BtTrade): { text: string; tone?: string } {
+function gradeText(t: BtTrade): { text: string; tone?: string; toGrade?: boolean } {
   const s = t.snapshot;
-  if (!s) return { text: "To grade", tone: "text-ochre" };
+  if (!s) return { text: "To grade", tone: "text-ochre", toGrade: true };
   if (s.discretionary) return { text: "Discretionary" };
   const score = `${s.score.passed} of ${s.score.total} sections`;
   return s.verdict === "rule-break" ? { text: `${score} · Rule break`, tone: "text-crimson" } : { text: score };
 }
 
 export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) {
+  const [note, setNote] = useState<string | null>(null);
   return (
     <section aria-labelledby="session-trades" className="card-surface flex flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
@@ -394,12 +583,27 @@ export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) 
                 <TableCell className="text-right">
                   <RValue value={t.r} />
                 </TableCell>
-                <TableCell className={g.tone}>{g.text}</TableCell>
+                <TableCell className={g.tone}>
+                  {g.toGrade ? (
+                    <button
+                      type="button"
+                      onClick={() => setNote(`Lab: in 6B, this opens the grading panel for trade #${t.n} here.`)}
+                      className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Grade #{t.n}
+                    </button>
+                  ) : (
+                    g.text
+                  )}
+                </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
+      <p className="type-label text-muted-foreground" role="status">
+        {note ?? ""}
+      </p>
     </section>
   );
 }
@@ -414,7 +618,7 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
         <span className="type-label text-muted-foreground">Net R after costs</span>
         <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
       </div>
-      <Fig label="Trades">{session.trades}</Fig>
+      <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
       <Fig label="W / BE / L" muted={small}>
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
@@ -448,16 +652,22 @@ function useUrlParam() {
 function CompareControls({ view }: { view: CompareView }) {
   const { set, pending } = useUrlParam();
   const [friction, setFriction] = useState(view.frictionR ? String(view.frictionR) : "0");
+  const [kept, setKept] = useState<string | null>(view.frictionNote ?? null);
   const liveItems = [
     { value: "same", label: "Live trades on the same rules" },
     { value: "all", label: "All live trades on SLQ" },
   ];
   const btValue = view.cohortOptions.find((o) => view.backtestLabel.endsWith(o.label.replace(" · current", "")))?.value ?? "current";
   const liveValue = view.liveLabel.startsWith("Live · all") ? "all" : "same";
-  const frictionNum = friction.trim() === "" ? 0 : Number(friction);
+  const frictionNum = friction.trim() === "" ? 0 : Number(friction.trim().replace(",", "."));
   const frictionBad = !Number.isFinite(frictionNum) || frictionNum < 0 || frictionNum > 1;
   const commit = () => {
-    if (frictionBad) return;
+    if (frictionBad) {
+      setFriction(String(view.frictionR));
+      setKept(`Kept ${view.frictionR}R: friction is between 0 and 1R per trade.`);
+      return;
+    }
+    setKept(null);
     set("friction", frictionNum > 0 ? String(frictionNum) : null);
   };
   return (
@@ -509,7 +719,10 @@ function CompareControls({ view }: { view: CompareView }) {
             id="bt-friction"
             inputMode="decimal"
             value={friction}
-            onChange={(e) => setFriction(e.target.value)}
+            onChange={(e) => {
+              setFriction(e.target.value);
+              setKept(null);
+            }}
             onBlur={commit}
             onKeyDown={(e) => {
               if (e.key === "Enter") commit();
@@ -521,8 +734,8 @@ function CompareControls({ view }: { view: CompareView }) {
           <span className="type-label text-muted-foreground">R</span>
         </div>
       </div>
-      <p id="bt-friction-help" className={cn("type-label max-w-96 pb-2", frictionBad ? "text-ochre" : "text-muted-foreground")} role={frictionBad ? "status" : undefined}>
-        {frictionBad ? "Friction is between 0 and 1R per trade." : "Slippage and fills a replay can't show, taken off each backtest trade here only."}
+      <p id="bt-friction-help" className={cn("type-label max-w-96 pb-2", frictionBad || kept ? "text-ochre" : "text-muted-foreground")} role="status">
+        {frictionBad ? "Friction is between 0 and 1R per trade." : (kept ?? "Slippage and fills a replay can't show, taken off each backtest trade here only.")}
       </p>
     </section>
   );
@@ -615,7 +828,7 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
         aria-label={`${title}: live ${equity ? "ends at" : "deepest"} ${formatR(equity ? view.liveCurve.totalR : view.liveCurve.maxDrawdownR)}, backtest ${formatR(equity ? view.backtestCurve.totalR : view.backtestCurve.maxDrawdownR)}`}
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }}>
+          <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }} accessibilityLayer={false} tabIndex={-1}>
             <defs>
               <linearGradient id={`${gid}-bt`} x1="0" y1={equity ? "0" : "1"} x2="0" y2={equity ? "1" : "0"}>
                 <stop offset="0%" stopColor={btColor} stopOpacity={chartTheme.area.topOpacity} />
@@ -752,7 +965,7 @@ function GapHero({ view }: { view: CompareView }) {
         <h2 id="cmp-gap" className="type-label text-muted-foreground">
           Live − backtest, expectancy per trade
         </h2>
-        <SignedRText value={gap} bySign muted={small} className="type-kpi-hero" />
+        <span className={cn("type-kpi-hero tabular-nums", small && "text-muted-foreground")}>{gap === null ? "—" : formatR(gap)}</span>
         <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest`}</p>
       </div>
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
@@ -778,7 +991,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
     <div className="flex flex-col gap-6">
       <CompareControls view={view} />
       <GapHero view={view} />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid items-start gap-6 min-[1600px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <FiguresTable view={view} />
         <div className="grid gap-6 min-[2200px]:grid-cols-2">
           <SequenceChart view={view} kind="equity" />

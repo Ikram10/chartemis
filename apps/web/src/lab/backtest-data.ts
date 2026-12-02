@@ -335,7 +335,7 @@ export const BT_COHORT_CARDS: readonly BtCohortCard[] = BT_COHORTS.cohorts.map((
   since: dateLabel(c.firstGradedAt),
   current: currentCohort(BT_COHORTS, "slq")?.key === c.key,
   figures: figuresOf(c.trades),
-  note: c.hash === HASH_V2 ? "After the sample edit of 20 Nov: “Limit order.” archived." : "Version 1, including the sample rewording of 18 Nov (same rules, same cohort).",
+  note: c.hash === HASH_V2 ? "After the sample edit of 20 Nov: “Limit order.” archived." : "The first rule set, including the sample rewording of 18 Nov (a rewording keeps the set).",
 }));
 
 export const BT_DISCRETIONARY = { trades: BT_COHORTS.discretionary.length, netR: BT_COHORTS.discretionary.reduce((a, t) => a + t.r, 0) };
@@ -388,6 +388,8 @@ export interface CompareView {
   readonly backtestLabel: string;
   readonly liveLabel: string;
   readonly frictionR: number;
+  /** Set when the URL asked for friction outside 0–1R, so the page says what it used instead. */
+  readonly frictionNote: string | null;
   readonly backtest: BtFigures;
   readonly live: BtFigures;
   readonly points: readonly ComparePoint[];
@@ -433,6 +435,7 @@ export function compareView(params: { bt?: string; live?: string; friction?: str
     backtestLabel: `Backtest · ${cohortLabel(cohort)}`,
     liveLabel: livePick === "same" ? `Live · same rules · ${live.length} trades` : `Live · all trades on SLQ · ${live.length} trades`,
     frictionR,
+    frictionNote: params.friction !== undefined && frictionR !== f ? `Friction ${params.friction} is outside 0–1R per trade, so 0R is used.` : null,
     backtest: figuresOf(backtest, frictionR),
     live: figuresOf(live),
     points,
