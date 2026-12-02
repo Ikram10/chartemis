@@ -4,8 +4,9 @@
  * Everything here reads stored grade snapshots only (non-negotiable 3) and nullable R: a trade with
  * no R is left out of every R figure and counted beside it, never read as 0R (non-negotiable 2).
  *
- * Callers' duty: leave out missed and sample trades, and discretionary grades (Q140: shown apart),
- * before calling. Hash the full stored snapshot (with its pass mark and applies-to), never a rebuilt one.
+ * Discretionary grades (Q186, Ikram, 2 Dec 2026) never join a cohort or the drift: `cohorts` lists
+ * them apart, so a page can show them in their own "Discretionary" bucket. Callers' duty: leave out
+ * missed and sample trades, and discretionary trades before `sequenceCurve`. Hash the full stored snapshot (with its pass mark and applies-to), never a rebuilt one.
  * Grade times are compared as instants, so "…Z" and "+00:00" strings mix safely.
  */
 
@@ -23,7 +24,7 @@ const at = (iso: string): number => {
 export interface CohortTrade {
   readonly id: string;
   /** The stored grade, or null for a trade not graded yet. */
-  readonly snapshot: Pick<GradeSnapshot, "model" | "groups" | "gradedAt"> | null;
+  readonly snapshot: Pick<GradeSnapshot, "model" | "groups" | "gradedAt" | "discretionary"> | null;
 }
 
 export interface Cohort<T extends CohortTrade> {
@@ -43,16 +44,23 @@ export interface Cohorts<T extends CohortTrade> {
   readonly cohorts: readonly Cohort<T>[];
   /** "Not graded yet": never in a cohort. */
   readonly notGraded: readonly T[];
+  /** Graded as discretionary (Q186): shown apart, never in a cohort. */
+  readonly discretionary: readonly T[];
 }
 
 /** Groups graded trades by model and `rule_hash`. The trades keep their input order inside a cohort. */
 export function cohorts<T extends CohortTrade>(trades: readonly T[]): Cohorts<T> {
   const map = new Map<string, { modelId: string; hash: string; first: string; last: string; trades: T[] }>();
   const notGraded: T[] = [];
+  const discretionary: T[] = [];
   for (const t of trades) {
     const s = t.snapshot;
     if (!s) {
       notGraded.push(t);
+      continue;
+    }
+    if (s.discretionary) {
+      discretionary.push(t);
       continue;
     }
     const hash = ruleHash(s);
@@ -68,7 +76,7 @@ export function cohorts<T extends CohortTrade>(trades: readonly T[]): Cohorts<T>
   const list = [...map.entries()]
     .map(([key, c]) => ({ key, modelId: c.modelId, hash: c.hash, firstGradedAt: c.first, lastGradedAt: c.last, trades: c.trades }))
     .sort((a, b) => at(a.firstGradedAt) - at(b.firstGradedAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  return { cohorts: list, notGraded };
+  return { cohorts: list, notGraded, discretionary };
 }
 
 /** A model's current cohort: the one graded most recently, or null when the model has none. */
@@ -148,7 +156,7 @@ export function sequenceCurve(trades: readonly SequenceTrade[], frictionR = 0): 
 // ---------------------------------------------------------------- adherence drift
 
 export interface DriftTrade {
-  readonly snapshot: Pick<GradeSnapshot, "groups" | "gradedAt" | "r">;
+  readonly snapshot: Pick<GradeSnapshot, "groups" | "gradedAt" | "r" | "discretionary">;
 }
 
 export interface FollowRate {
@@ -180,6 +188,7 @@ function rates(trades: readonly DriftTrade[], texts: Map<string, { text: string;
   const out = new Map<string, { met: number; decided: number }>();
   for (const t of trades) {
     const s = t.snapshot;
+    if (s.discretionary) continue; // Q186: shown apart, never in the drift.
     for (const g of s.groups)
       for (const rule of g.rules) {
         const when = at(s.gradedAt);

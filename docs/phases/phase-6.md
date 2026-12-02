@@ -43,13 +43,15 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
 | Notebook | the 0024 folders (their kind check has no `backtest` yet) and the 0025 attachments gallery |
 
 ### Core: `packages/core/src/backtest/`
-- **`ruleHash(snapshot)`** hashes the snapshot's **structure**, in order:
+- **`ruleHash(snapshot)`** hashes only what can change a score or verdict (**Q184**, Ikram, 2 Dec):
   - model id and pass mark;
-  - each group: id and graded flag;
-  - each rule: id, kind and applies-to.
+  - each graded section (id), and each other group that holds a scored rule (id, not graded: a hard rule there still makes a Rule break, and a model with no sections scores "% of rules followed");
+  - each scored rule (Check or Hard rule): id, kind and applies-to.
 
-  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag. **Order is not part of the hash** (groups and rules are sorted by id: reordering changes no score or verdict), and neither is a rule's Mistakes tag (built 2 Dec; Q184). It must be computed from the full stored snapshot, never one rebuilt without its pass mark or applies-to.
-- **Callers leave out** missed and sample trades, and discretionary grades (Q140), before cohorts, curves and drift (built 2 Dec; Q186 asks whether to show them apart).
+  **Info rules and Mistakes tags are left out**, so adding a diagnostic prompt or tag never splits an active cohort; an ungraded group with only Info rules is left out too. Turning an Info rule into a Check or Hard rule (or back) counts as a change.
+
+  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A scored rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag. **Order is not part of the hash** (groups and rules are sorted by id: reordering changes no score or verdict). It must be computed from the full stored snapshot: one with no pass mark is refused.
+- **Discretionary trades (Q186, Ikram, 2 Dec):** left out of every model figure, `rule_hash` cohorts, the drift and `/backtest/compare`. `cohorts` lists them apart, and `/backtest` shows them in their own **"Discretionary"** bucket, so the account's trade count stays visible. Callers leave out missed and sample trades.
 - **`cohorts(trades)`** groups by model + `rule_hash`. Each cohort is labelled "Rules as of <first graded date> · N trades". Ungraded trades sit in "Not graded yet" and never join a cohort.
 - **`sequenceCurve(trades, frictionR)`** gives the cumulative net R and its drawdown in R by trade number (#1…#N).
   - **Order (guardrail 2):** `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
@@ -114,10 +116,12 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - your sessions: name, model, account, studied on, market range, trades, net R, Discipline, sample-goal progress;
   - New session;
   - headline cards per model cohort;
-  - legacy backtest trades with no session grouped under **"No session"** (Q181).
+  - legacy backtest trades with no session grouped under **"No session"** (Q181);
+  - discretionary backtest trades in their own **"Discretionary"** bucket (count, net R), never in a model's cohort or figures (Q186).
 - **`/backtest/new`:**
   - model and backtest account, with "Add a backtest account" when there is none;
   - name, market range, risk %, cost per lot, optional symbol and sample goal;
+  - a risk % above your Risk per trade is allowed, with a non-blocking warning that its trades will grade as a Rule break (**Q187**, Ikram, 2 Dec: no cap, so you can test other sizing);
   - prefilled from your last session.
 - **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes.
 - **`/backtest/compare`:** Live vs Backtest.

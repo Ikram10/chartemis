@@ -2,18 +2,20 @@
  * `rule_hash` (Phase 6, Q177): a deterministic hash of a graded trade's rule **structure**, so
  * graded trades can be grouped into cohorts "graded on the same rules".
  *
- * It covers, from the stored snapshot (never the model as it is now, non-negotiable 3):
+ * It covers only what can change a score or verdict, from the stored snapshot (never the model as it
+ * is now, non-negotiable 3):
  * - the model id and its pass mark;
- * - each group's id and graded flag;
- * - each rule's id, kind and applies-to, and the group it sits in.
+ * - the scored rules (Check and Hard rule): id, kind, applies-to and the group they sit in;
+ * - each graded section (id), and each other group that holds a scored rule (id, not graded), since
+ *   a hard rule there still makes a Rule break and a model with no sections scores "% of rules followed".
  *
- * Left out on purpose:
- * - rule and group text (Q177): a reworded rule keeps its history (Q-D);
- * - order: groups and rules are sorted by id, since reordering changes no grade;
- * - results, reasons, Mistakes tags and the model's name.
+ * Left out on purpose (Q184, Ikram, 2 Dec 2026): Info rules and Mistakes tags, so adding a diagnostic
+ * prompt or tag never splits an active cohort; an ungraded group with no scored rule; rule and group
+ * text (Q177; a reworded rule keeps its history, Q-D); order (sorted by id); results, reasons and the
+ * model's name.
  *
- * A rule added, archived, moved to another group, or changed in kind or applies-to gives a new hash;
- * so does a changed pass mark or graded flag. It is computed on read, so grades saved before Phase 6
+ * A scored rule added, archived, moved, or changed in kind (Info to scored included) or applies-to
+ * gives a new hash; so does a changed pass mark or graded flag. It is computed on read, so grades saved before Phase 6
  * need no backfill. Pure TypeScript (no Node crypto), so it runs in the browser and in tests.
  */
 
@@ -25,12 +27,18 @@ const byId = <T extends { readonly id: string }>(a: T, b: T): number => (a.id < 
 
 /** The canonical text the hash is taken of. Exported for tests and for debugging a cohort split. */
 export function ruleStructure(snapshot: HashableSnapshot): string {
-  const groups = [...snapshot.groups].sort(byId).map((g) => [
-    g.id,
-    g.graded ? 1 : 0,
-    [...g.rules].sort(byId).map((r) => [r.id, r.kind, r.appliesTo]),
-  ]);
-  return JSON.stringify(["rule_hash/1", snapshot.model.id, snapshot.model.passMark ?? null, groups]);
+  // A snapshot rebuilt without its pass mark would hash as "no pass mark" and hide a pass-mark edit.
+  if (snapshot.model.passMark === undefined) throw new TypeError("rule_hash needs the stored snapshot's pass mark");
+  const groups = [...snapshot.groups]
+    .sort(byId)
+    .map((g) => {
+      const scored = g.rules.filter((r) => r.kind !== "info");
+      if (!g.graded && scored.length === 0) return null;
+      if (scored.some((r) => r.appliesTo === undefined)) throw new TypeError("rule_hash needs each rule's applies-to");
+      return [g.id, g.graded ? 1 : 0, [...scored].sort(byId).map((r) => [r.id, r.kind, r.appliesTo])];
+    })
+    .filter((g) => g !== null);
+  return JSON.stringify(["rule_hash/2", snapshot.model.id, snapshot.model.passMark, groups]);
 }
 
 /** A short hex digest (the first 16 hex characters of SHA-256) of the snapshot's rule structure. */

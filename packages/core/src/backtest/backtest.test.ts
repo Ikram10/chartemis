@@ -105,7 +105,30 @@ describe("ruleHash (Q177)", () => {
   });
 
   it("names its structure in a versioned canonical text", () => {
-    expect(ruleStructure(base)).toBe('["rule_hash/1","m1",4,[["g1",1,[["r1","check","always"],["r2","hard","always"]]],["g2",1,[["r3","check","winner"]]]]]');
+    expect(ruleStructure(base)).toBe('["rule_hash/2","m1",4,[["g1",1,[["r1","check","always"],["r2","hard","always"]]],["g2",1,[["r3","check","winner"]]]]]');
+  });
+
+  it("Q184: Info rules, Mistakes tags and an ungraded group with no scored rule don't count", () => {
+    const withInfo = snap({
+      groups: [
+        { ...base.groups[0]!, rules: [...base.groups[0]!.rules, rule("i1", { kind: "info", result: "na" })] },
+        { ...base.groups[1]!, rules: [rule("r3", { appliesTo: "winner", mistakeTag: { id: "t", value: "late entry" } })] },
+        { id: "g9", title: "Notes", graded: false, rules: [rule("i2", { kind: "info", result: "na" })] },
+      ],
+    });
+    expect(ruleHash(withInfo)).toBe(h);
+    // An Info rule turned into a Check counts.
+    const promoted = snap({ groups: [...withInfo.groups.slice(0, 2), { id: "g9", title: "Notes", graded: false, rules: [rule("i2")] }] });
+    expect(ruleHash(promoted)).not.toBe(h);
+  });
+
+  it("keeps an ungraded group's hard rule (it still makes a Rule break)", () => {
+    const extra = snap({ groups: [...base.groups, { id: "g9", title: "Hard", graded: false, rules: [rule("h1", { kind: "hard" })] }] });
+    expect(ruleHash(extra)).not.toBe(h);
+  });
+
+  it("refuses a rebuilt snapshot with no pass mark", () => {
+    expect(() => ruleHash({ model: { id: "m1" } as Snap["model"], groups: base.groups })).toThrow(TypeError);
   });
 });
 
@@ -125,6 +148,13 @@ describe("cohorts", () => {
     expect(all.cohorts[0]).toMatchObject({ modelId: "m1", firstGradedAt: "2026-11-01T09:00:00.000Z", lastGradedAt: "2026-11-02T09:00:00.000Z" });
     expect(all.cohorts[0]!.key).toBe(`m1:${ruleHash(v1)}`);
     expect(all.notGraded.map((t) => t.id)).toEqual(["b"]);
+    expect(all.discretionary).toEqual([]);
+  });
+
+  it("Q186: discretionary grades sit apart, never in a cohort", () => {
+    const all = cohorts([...trades, { id: "e", snapshot: { ...v1, discretionary: true } }]);
+    expect(all.discretionary.map((t) => t.id)).toEqual(["e"]);
+    expect(all.cohorts.flatMap((c) => c.trades.map((t) => t.id))).not.toContain("e");
   });
 
   it("compares grade times as instants, not text (fractions, +00:00)", () => {
@@ -186,7 +216,7 @@ describe("sequenceCurve", () => {
 
 describe("adherenceDrift", () => {
   const graded = (r1: "met" | "missed", r2: "met" | "missed" | "na", r: number | null = 1, at = "2026-12-01T10:00:00.000Z") =>
-    ({ snapshot: { gradedAt: at, r, groups: [{ id: "g", title: "G", graded: true, rules: [rule("A", { result: r1, text: "Rule A" }), rule("B", { result: r2, text: "Rule B" })] }] } });
+    ({ snapshot: { gradedAt: at, r, discretionary: false, groups: [{ id: "g", title: "G", graded: true, rules: [rule("A", { result: r1, text: "Rule A" }), rule("B", { result: r2, text: "Rule B" })] }] } });
 
   // Live: A met 8 of 10 (80%), B met 5 of 10 (50%); one live trade with no R is left out.
   const live = [
@@ -207,7 +237,7 @@ describe("adherenceDrift", () => {
 
   it("greys under 10 decided on either side, shows — for a rule on one side, marks retired rules", () => {
     const small = live.slice(0, 9);
-    const onlyLive = [{ snapshot: { gradedAt: "2026-12-02T10:00:00.000Z", r: 1, groups: [{ id: "g", title: "G", graded: true, rules: [rule("C", { text: "Rule C" })] }] } }];
+    const onlyLive = [{ snapshot: { gradedAt: "2026-12-02T10:00:00.000Z", r: 1, discretionary: false, groups: [{ id: "g", title: "G", graded: true, rules: [rule("C", { text: "Rule C" })] }] } }];
     const rows = adherenceDrift([...small, ...onlyLive], backtest, new Set(["A", "C"]));
     expect(rows.find((r) => r.ruleId === "A")).toMatchObject({ lowSample: true, retired: false });
     expect(rows.find((r) => r.ruleId === "B")).toMatchObject({ retired: true });
@@ -216,10 +246,15 @@ describe("adherenceDrift", () => {
     expect(rows[rows.length - 1]!.ruleId).toBe("C");
   });
 
+  it("Q186: leaves out discretionary grades", () => {
+    const disc = Array.from({ length: 5 }, () => ({ snapshot: { ...graded("missed", "missed").snapshot, discretionary: true } }));
+    expect(adherenceDrift([...live, ...disc], backtest, new Set(["A", "B"]))[0]).toMatchObject({ live: { met: 8, decided: 10 } });
+  });
+
   it("names a rule by its text as last graded on either side (Q-D)", () => {
     const old = { snapshot: { ...graded("met", "met").snapshot, gradedAt: "2026-01-01T00:00:00.000Z" } };
     const renamed = {
-      snapshot: { gradedAt: "2026-12-03T00:00:00.000Z", r: 1, groups: [{ id: "g", title: "G", graded: true, rules: [rule("A", { text: "Rule A, reworded" })] }] },
+      snapshot: { gradedAt: "2026-12-03T00:00:00.000Z", r: 1, discretionary: false, groups: [{ id: "g", title: "G", graded: true, rules: [rule("A", { text: "Rule A, reworded" })] }] },
     };
     expect(adherenceDrift([old], [renamed], new Set(["A", "B"])).find((r) => r.ruleId === "A")!.text).toBe("Rule A, reworded");
   });
