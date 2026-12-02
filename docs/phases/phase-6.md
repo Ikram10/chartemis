@@ -201,13 +201,17 @@ The two scopes never share one query result, which is how "never mixes" is held 
 
 | # | Question | Decision |
 |---|---|---|
-| 177 | Does rewording a rule's text start a new cohort? | **No.** `rule_hash` covers the model id, pass mark, group ids and graded flags, and rule ids, kinds and applies-to; not text |
+| 177 | Does rewording a rule's text start a new cohort? | **No.** `rule_hash` covers the model id, pass mark, the graded groups and groups holding scored rules (ids, graded flags), and scored rules' ids, kinds and applies-to; not text, order or Mistakes tags (Q184) |
 | 178 | Friction unit on Compare? | **R per trade** |
 | 179 | FX Replay import? | **Open.** cTrader CSV now; an FX Replay parser is added once Ikram shares its header row (no real rows in the repo). Needed by 6B |
 | 180 | Compare's default live side? | **Live trades graded on the matching `rule_hash`**, switchable to "All live trades on model" |
 | 181 | Must a new backtest trade belong to a session? | **Yes.** Enforced on every path, Add trade and plain Import included (guardrail 5). Trades saved before 0027 group under "No session" |
 | 182 | Do firm rules apply to backtest accounts? | **No.** Challenge cards and buffers are hidden on backtest accounts |
 | 183 | How is a backtest trade's risk checked when grading? | The balance it was sized on (ledger, else notional 10,000); no −5% drawdown cut on backtest accounts |
+| 184 | Do Info rules and Mistakes tags count in `rule_hash`? | **No** (Ikram, 2 Dec). Only scored rules (Check, Hard rule) and graded sections. An ungraded group holding a scored rule still counts, since a hard rule can make a Rule break |
+| 185 | Quick entry above the session's risk (0.01 lot minimum, or the 1.00-lot fallback)? | **Save with a warning** (Ikram, 2 Dec); the grade decides the verdict |
+| 186 | Discretionary backtest trades? | **Shown apart** (Ikram, 2 Dec): a "Discretionary" bucket on `/backtest`, out of model figures, cohorts and Compare |
+| 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.

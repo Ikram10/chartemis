@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, History, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ShellVariant } from "./app-shell";
 
-export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "accounts" | "progress" | "help";
+export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "backtest" | "accounts" | "progress" | "help";
 
 interface NavItem {
   readonly id: NavId;
@@ -29,6 +29,7 @@ const MAIN: readonly NavItem[] = [
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
   { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
+  { id: "backtest", label: "Backtesting", icon: History, href: "/lab/backtest" as Route },
   { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
 ];
 /**

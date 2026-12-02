@@ -437,6 +437,6 @@ export function compareView(params: { bt?: string; live?: string; friction?: str
       CURRENT_RULE_IDS,
     ),
     smallSample: backtest.length < 30 || live.length < 30,
-    cohortOptions: BT_COHORTS.cohorts.map((c) => ({ value: c.key === current.key ? "current" : "earlier", label: `${cohortLabel(c)}${c.key === current.key ? " (current)" : ""}` })),
+    cohortOptions: BT_COHORTS.cohorts.map((c) => ({ value: c.key === current.key ? "current" : "earlier", label: `${cohortLabel(c)}${c.key === current.key ? " · current" : ""}` })),
   };
 }

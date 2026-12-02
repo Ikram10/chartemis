@@ -149,6 +149,40 @@ Worked by hand from the rows above (`apps/web/src/lab/reports-tools.test.ts`):
 | Pivot, model × result, trades | SLQ 2 W / 1 BE / 3 L · Traditional SMC 3 / 1 / 0 · SMC 2.0 0 / 1 / 1 |
 | Custom stats, after 1 loss | 5, 11, 12, 17, 19 Nov (11 Nov's breakeven doesn't break the run): **+13.98R** over 5; 7 others |
 
+## Backtest (Phase 6A, 2 Dec 2026; sample data, for Checkpoint A)
+Sample SLQ backtest data on the London/NY FX template's SLQ rules, separate from the fixture month. Built in `apps/web/src/lab/backtest-data.ts`; every figure below is checked in `apps/web/src/lab/backtest-data.test.ts`. R is after costs; breakeven ±0.1R.
+
+**Rule sets (`rule_hash`, Q177, Q184):**
+- Version 1: the template's scored rules. 14 of the January trades were graded on it; the last 6 on a **reworded** "No early exit" rule. The rewording keeps the same set (text is not in the hash).
+- Version 2: "Limit order" archived, so a new set. The March session is graded on it.
+
+**Sessions:**
+
+| Session | Market range | Studied on | Trades | Rule-following | Discretionary | To grade | Goal |
+|---|---|---|---|---|---|---|---|
+| SLQ London · Jan 2026 | from 5 Jan | 10–19 Nov | 20 | 20 (version 1) | 0 | 0 | 20 |
+| SLQ London · Mar 2026 | from 2 Mar | 23 Nov–1 Dec | 15 | 12 (version 2) | 2 (+0.15R, shown apart, Q186) | 1 | 30 |
+
+**Backtest cohorts:**
+
+| Set | Trades | Net R | W / BE / L | Win % | PF | Expectancy | Deepest fall | Discipline |
+|---|---|---|---|---|---|---|---|---|
+| Version 1 (rules as of 10 Nov) | 20 | +9.95R | 9 / 2 / 9 | 45% | 2.11 | +0.50R | −2.10R | 97 |
+| Version 2 (rules as of 23 Nov, current) | 12 | +5.13R | 5 / 1 / 6 | 41.7% | 1.86 | +0.43R | −2.10R | 95 |
+
+**Live sets:** version 1, 5 trades from 2 Nov, +1.76R; version 2, 12 trades from 16 Nov, +1.04R, 4 / 1 / 7, deepest fall −3.15R, Discipline 86.7 (52 of 60 sections). All live SLQ: 17 trades, +2.80R.
+
+**Live vs Backtest (default: the current set against live on the same rules):**
+- Small-sample note (each side under 30 trades). Curves by trade number; at #3 backtest −0.20R, live −0.30R.
+- Friction 0.10R per backtest trade (Q178): +3.93R, PF 1.61, deepest fall −2.30R; the line before friction stays +5.13R (dashed).
+- Adherence drift (live − backtest), by rule id: `s5.no-early-exit` −25 pts, `s1.window` −16.7, `s2.dxy-confirmed` (hard) −8.3, `s3.entry-fvg-ob` +8.3, the rest 0.
+- Earlier set against all live: "Limit order" is marked "no longer in the model" (Q-D), live 4 of 5, backtest 18 of 20, low sample.
+
+**Quick-entry row** (23 Mar 2026 08:20–10:05, long, entry 1.0862, stop 1.0848, target and exit 1.0890; 1% risk on 100,000, $5 per lot):
+- 1% = $1,000; 14 pips × $10 = $140 per lot → 7.14 lots (rounded down); commission $35.70.
+- Gross 28 pips × $10 × 7.14 = $1,999.20; net $1,963.50; risk $999.60 → **+1.96R**.
+- Session London; window `9 - 10am` (8–29 Mar is a DST-mismatch week, audit_rubric §4).
+
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
 12 Oct 2026, EUR/USD long, **Session Liquidity model**, setup `slq frankfurt sweep asia`, `pro trend`, no `pd swept`, `no news`, 5★ review, 16 lots, $160 per pip, entry **07:17:05 UK** at 1.12016, exit **07:30:44 UK** at 1.12086 (7.0 pips), window `7 - 8am`, session `london`, commission $80, swap $0, gross $1,120, net $1,040.
