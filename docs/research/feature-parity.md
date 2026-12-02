@@ -87,7 +87,7 @@ Day-level (15): average loss exceeds average win, deep in drawdown, flip-flop re
 cTrader CSV (4) · broker auto-sync (V2) · manual entry (4) · commissions, fees, swap, multi-currency (4) · breakeven threshold (2) · prop fees, resets, payouts by hand (2).
 
 ### 12. Replay and backtesting
-Trade/Day replay, manual backtesting, scenarios (V2) · automated backtesting (N/A) · backtest ledger (6).
+Trade/Day replay, scenarios (V2) · automated backtesting (N/A) · backtest ledger with manual backtesting (6: quick entry and grading for bar replay, CSV import into a session; `docs/phases/phase-6.md`).
 
 ### 13. AI — V2. ### 14. Social (mentor spaces, groups) — V2.
 
@@ -174,6 +174,19 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 | Win % | 15% | (win % ÷ 60) × 100, capped at 100 |
 | Recovery factor | 10% | 3.5+ = 100 (and a profit with no fall) · 3.0–3.49 = 70–89 · 2.5–2.99 = 60–69 · 2.0–2.49 = 50–59 · 1.5–1.99 = 30–49 · 1.0–1.49 = 1–29 · <1.0 = 0 |
 | Consistency | 10% | 100 − consistency value |
+
+### Backtest (Phase 6, Ikram 1 Dec 2026; `docs/phases/phase-6.md`)
+- **Separation:** backtest trades are trades on a backtest account. They never enter a live figure, and live trades never enter a backtest figure (one dataset scope each).
+- **Dates:** `opened_at` / `closed_at` are the replayed market times; the study date and the tested range sit on the backtest session.
+- **`rule_hash`:** a hash of a graded trade's snapshot structure: model id, pass mark, each group's id and graded flag, each rule's id, kind and applies-to. Not rule text (Q177), so a rewording keeps the cohort (Q-D). Computed on read.
+- **Cohort:** graded trades on one model with one `rule_hash`.
+- **Sequence curve:** cumulative net R by trade number #1…#N, ordered `opened_at, closed_at, id`; drawdown = the fall from the curve's highest point, starting at 0. A trade with no R is left out and counted.
+- **Friction:** R per trade (Q178), subtracted from each backtest trade with R on Compare only; never stored.
+- **Adherence drift:** per rule, follow rate (met ÷ decided) live − backtest, in points, with n on each side; greyed under 10 decided trades on either side.
+- **Quick-entry sizing:** lots = balance × risk % ÷ (stop pips × pip value), rounded down to 0.01; commission = cost per lot × lots, so R stays after costs. With no balance (or a zero one) a notional 10,000; with no risk %, 1.00 lot.
+- **Firm rules** don't apply to backtest accounts (Q182).
+- **Grading a backtest trade (Q183, to confirm):** the risk cap is checked on the balance the trade was sized on (the ledger, else the notional 10,000); the −5% drawdown cut doesn't apply on backtest accounts.
+- **Sessions:** every new backtest trade belongs to a session (Q181), and its model is the session's.
 
 ## Added from other journals
 | Feature | From | Phase |
