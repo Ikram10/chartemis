@@ -1,5 +1,4 @@
 import "server-only";
-import { filterTrades } from "@chartemis/core";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
@@ -11,9 +10,15 @@ import { ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
-import { buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
+import { buildFilterSpec, carriedQuery, filterFromParams, type ParamsInput } from "@/lib/analytics/filter-params";
 import { loadFills } from "@/lib/analytics/fills-read";
-import { scopedTrades } from "@/lib/analytics/scope";
+import { filterWithInsights, scopedTrades } from "@/lib/analytics/scope";
+import { withInsightKeys } from "@/lib/insights/build";
+import { parseRecapId } from "@/lib/reports/recaps";
+import { addDays, daysInMonth, filterTrades } from "@chartemis/core";
+import { COMPARE_GROUPS, compareGroupInput } from "@/lib/reports/compare";
+import type { LiveTrade } from "@/lib/analytics/dataset";
+import { loadInsights } from "@/lib/insights/live";
 import { accountTradesFor } from "@/lib/dashboard/views";
 import { liveBalances } from "@/lib/dashboard/live-figures";
 import { loadLibrary } from "@/lib/models/data";
@@ -154,7 +159,15 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   // Compare and Recaps take every trade (each group, each period picks its own); Calendar takes the
   // filters over its own month; every other tab the filters and the date range.
   const calendarMonth = tab === "calendar" ? monthFromParams(params, today) : null;
-  const unranged = filterTrades(dataset.trades, { ...scoped.filter, from: undefined, to: undefined });
+  let unranged: LiveTrade[] = [];
+  if (tab === "calendar") {
+    try {
+      unranged = await filterWithInsights(pathname, dataset, { ...scoped.filter, from: undefined, to: undefined });
+    } catch (e) {
+      unstable_rethrow(e);
+      return <FiguresUnavailable label="Reports" what="Your calendar" />;
+    }
+  }
   const trades = ownSet(tab) ? dataset.trades : calendarMonth ? monthTrades(unranged, calendarMonth) : scoped.trades;
   if (!trades.length && !ownSet(tab) && tab !== "calendar") return <NoMatches />;
   const narrowed = ownSet(tab) ? false : tab === "calendar" ? filtered : filtered || range.preset !== "all";
@@ -209,7 +222,18 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     body = { tab, models: liveModelsReport(dataset, trades, library.entries.map((e) => e.model), balances.breakevenR) };
   } else if (tab === "compare") {
     const spec = buildFilterSpec(dataset.sources);
-    body = { tab, spec, ...liveCompare(trades, params, { spec, tagIndex: dataset.tagIndex, today, breakevenR: balances.breakevenR }) };
+    // A group that asks for insights (5E-ii): the trades its other filters and dates select carry their insight keys first.
+    const groups = COMPARE_GROUPS.map((g) => compareGroupInput(params, g, today, (p) => filterFromParams(p, dataset.tagIndex), spec));
+    const asking = groups.filter((g) => g.filter.insights?.length);
+    let compared: readonly LiveTrade[] = trades;
+    if (asking.length) {
+      const ids = new Set(asking.flatMap((g) => filterTrades(trades, { ...g.filter, insights: undefined, from: g.range.from, to: g.range.to }).map((t) => t.id)));
+      const insights = await loadInsights(pathname, dataset, trades.filter((t) => ids.has(t.id)));
+      const asked = asking.flatMap((g) => g.filter.insights ?? []);
+      if (!insights || asked.some((k) => (insights.undecided as readonly string[]).includes(k))) notes.push("Insights couldn't be worked out just now, so a group that asks for one matches no trades.");
+      else compared = withInsightKeys(trades, insights.list);
+    }
+    body = { tab, spec, ...liveCompare(compared, params, { spec, tagIndex: dataset.tagIndex, today, breakevenR: balances.breakevenR }) };
   } else if (tab === "calendar") {
     const shown = calendarMonth!;
     const journaledRead = await optional(journaledDays(shown.year, shown.month));
@@ -239,7 +263,20 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       tradeHrefBase: "/trades/",
     };
     if (category) {
-      const recap = liveRecap(trades, category, { ...input, backHref: "/reports/recaps" });
+      // The recap's insights (5E-ii): worked out over its period's trades; left out if they can't be read.
+      const period = parseRecapId(category);
+      // A weekly recap covers Monday–Friday closes (Q165); a monthly one the whole month.
+      const until = period ? (period.kind === "weekly" ? addDays(period.from, 4) : addDays(`${period.from.slice(0, 7)}-01`, daysInMonth(Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7))) - 1)) : "";
+      const inPeriod = period ? trades.filter((t) => t.day >= period.from && t.day <= until) : [];
+      const insights = inPeriod.length ? await loadInsights(pathname, dataset, inPeriod) : { list: [], undecided: [] };
+      if (insights === null) notes.push("Insights couldn't be worked out just now, so this recap leaves them out.");
+      else if (insights.undecided.length) notes.push("Some insights (Near your daily stop, Perfect day) couldn't be decided just now, so the counts may leave them out.");
+      const recap = liveRecap(trades, category, {
+        ...input,
+        backHref: "/reports/recaps",
+        insights: insights?.list ?? [],
+        insightHref: (key, from, to) => `/trades?${new URLSearchParams({ insight: key, range: "custom", from, to }).toString()}`,
+      });
       // Not due (or no such period): a page that doesn't exist, never a read failure.
       if (!recap) notFound();
       body = { tab: "recap", recap, markViewed: !recap.viewed };

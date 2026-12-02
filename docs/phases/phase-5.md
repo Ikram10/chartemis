@@ -351,6 +351,18 @@ Fill-based insights only, from feature-parity §10. Each insight is a pure core 
 
 Questions: Q167–Q170 (handoff).
 
+**Checkpoint A (5E-i) approved by Ikram (1 Dec 2026)** on the PR #70 preview: the labels and thresholds above kept as proposed; Q167 (no insight for a swung day that ends flat), Q169 (both loss insights may fire on one trade) and Q170 (the plain labels) kept as built.
+
+**Done in 5E-ii (1 Dec 2026, branch `phase-5e-ii-insights-live`, stacked on #70; no migration):**
+- **Builder** `lib/insights/build.ts` (pure, shared with the lab twin): stored legs as insight fills (every entry and exit leg kept; each exit's gross as the realised drawdown splits it, or by lots when that split can't be made; a trade whose legs don't cover it counts whole), the history = every closed live trade on the selected accounts (the analytics dataset: missed, sample and backtest left out), the balance before each day's first entry summed over the accounts (Q168 applied), Progress's perfect days.
+- **Loader** `lib/insights/live.ts`: reads the legs and typed MAE/MFE of the trades on the wanted close days (at most 5,000), your settings, the ledgers and Progress. A failed optional read leaves its insights **undecided** (Near your daily stop, Perfect day), as does a day outside Progress's 13 weeks.
+- **Live screens:** the trade page's Insights button (streamed in, after All trades), the day cards' owl, recap Insights (rows link to the period's trades carrying the insight) and the edge scan, and the **Insights filter** (`insight=` in the URL; Compare groups too). Both buttons lead with "N to watch" in ochre when the trade or its day has a warning.
+- **The filter:** insights are worked out over the trades the other filters and dates select; averages always read the whole history. Insights that can't be worked out, or an asked insight left undecided, show the page's "couldn't be read" state, never "no matches".
+- **Lab twins:** `/lab/app-shell/trade/17-nov`, `/lab/app-shell/trades/day`, the twin recap; `lib/insights/build.test.ts` checks the live path gives the approved lab insights on the fixture month. `/lab/insights` gains a labelled sample of the warning state.
+- **Reviews:** server-code (no high; fixed: a failed insights read is never "no matches", undecided insights, Compare over its groups' candidates, a 5,000-trade bound, `Object.hasOwn` on the param), rules (fixed: every leg kept so Added to the position and Closed in parts survive an add after a partial close, Perfect day undecided outside Progress's window, the Calendar's throw caught, full fill times in the twin) and ui (fixed: one warning signal, header order, a placeholder while streaming, recap links, the Insights card's height, the edge scan's count).
+- **Not done (minor):** no capture of the Filters panel on Insights or of the live popover open; the MAE/MFE insights are always offered in the filter; the twin day curve still omits partial closes (from 4B-iii-b-2); the Calendar works insights out twice with an insight filter (loaders are cached); "Near your daily stop" says nothing when it's off (mixed currencies, no daily stop).
+- **Questions:** Q168 (now also: start of day or first entry), Q171, Q172.
+
 ### 5F — Tools and export (`phase-5f-tools`; maybe migration 0027)
 - **What-If:**
   - change the target (exits capped at a chosen R, only where the planned target or a typed MFE shows it was reachable; otherwise left as is and counted);
@@ -386,6 +398,6 @@ The fixture month through core must reproduce `docs/design/fixtures.md`:
 | 5B | *(Q30 closed 29 Nov)* |
 | 5C | Q7, Q43, Q45, Q77 |
 | 5D | Q126; the Wins vs Losses definition and the proposals table (Checkpoint A); Q161, Q162, Q164 (Checkpoint A); Q163 (5D-ii) |
-| 5E | Insight thresholds and labels (Checkpoint A); Q167–Q170 |
+| 5E | *(5E-i Checkpoint A approved 1 Dec: thresholds, labels, Q167, Q169, Q170 as built)*; Q168, Q171, Q172 (5E-ii) |
 | 5F | Whether custom stats are saved (0027); What-If's rule for capping an exit at a target (reachable only by planned target or typed MFE, proposed) |
 | Any time | Q124, Q127 (ledger choices applied until answered) |

@@ -8,6 +8,7 @@ import { LivePeriodsView, LiveViewTabs } from "@/components/trades/live-periods"
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
 import { periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 
 const HREFS = { day: "/lab/app-shell/trades/day", week: "/lab/app-shell/trades/week", table: "/lab/trades/table" } as const;
@@ -29,6 +30,7 @@ export function LabLiveTrades({ view }: { view: "day" | "week" }) {
           today="2026-11-19"
           table={{ timeZone: TZ, currencyOf: { [FTMO_ACCOUNT.id]: "USD" } }}
           dayHref={HREFS.day}
+          insights={LAB_LIVE_INSIGHTS_BY_DAY}
         />
       </div>
     </AppShell>

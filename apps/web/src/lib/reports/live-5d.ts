@@ -78,8 +78,10 @@ export interface LiveRecapInput {
   /** "/reports/recaps/" or the lab twin's. */
   readonly hrefBase: string;
   readonly tradeHrefBase: string;
-  /** The insights over these trades (5E); none until the live pages compute them (5E-ii). */
+  /** The insights over these trades (5E-ii). */
   readonly insights?: readonly Insight[];
+  /** Where an insight's row links: the period's trades carrying it; absent in the lab. */
+  readonly insightHref?: (key: string, from: string, to: string) => string;
 }
 
 /** The recaps due by today, newest first. */
@@ -189,7 +191,10 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
     fixFirst: f.fixFirst,
     mistakeDescriptions: Object.fromEntries(values.flatMap((v) => (descriptions.has(v) ? [[v, descriptions.get(v)!]] : []))),
     backHref: input.backHref,
-    insights: recapInsights((input.insights ?? []).filter((i) => i.day >= period.from && i.day <= period.to && (period.kind === "monthly" || isWeekday(i.day)))),
+    insights: recapInsights(
+      (input.insights ?? []).filter((i) => i.day >= period.from && i.day <= period.to && (period.kind === "monthly" || isWeekday(i.day))),
+      input.insightHref ? (key) => input.insightHref!(key, period.from, period.to) : undefined,
+    ),
     edgeScan: period.kind === "weekly" ? edgeScan(graded) : null,
   };
 }

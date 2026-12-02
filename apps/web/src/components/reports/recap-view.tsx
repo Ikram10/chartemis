@@ -21,7 +21,7 @@ const TONE_WORD = { warning: "Watch", positive: "Good", info: "Note" } as const;
 /** The period's insights, counted (5E). */
 function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] }) {
   return (
-    <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 p-5">
+    <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 self-start p-5">
       <h2 id="recap-insights" className="type-card-title inline-flex items-center gap-2">
         <OwlGlyph size={18} aria-hidden className="text-bronze" /> Insights
       </h2>
@@ -30,7 +30,14 @@ function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] })
           {insights.map((i) => (
             <li key={i.key} className="flex items-center justify-between gap-3 text-sm">
               <span>
-                {i.label} <span className={cn("type-label", TONE_CLASS[i.tone])}>· {TONE_WORD[i.tone]}</span>
+                {i.href ? (
+                  <Link href={i.href as Route} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    {i.label}
+                  </Link>
+                ) : (
+                  i.label
+                )}{" "}
+                <span className={cn("type-label", TONE_CLASS[i.tone])}>· {TONE_WORD[i.tone]}</span>
               </span>
               <span className="tabular-nums text-muted-foreground">{i.count} {INSIGHTS_LEVEL[i.key] === "day" ? (i.count === 1 ? "day" : "days") : i.count === 1 ? "trade" : "trades"}</span>
             </li>
@@ -87,12 +94,8 @@ function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
                   {row.model ? <span className="text-muted-foreground">{row.model} · </span> : null}
                   {row.text}
                 </TableCell>
-                <TableCell className="text-right">
-                  <SampleSized trades={row.applied} className="justify-end">
-                    <span className="tabular-nums">
-                      {row.missed} of {row.applied}
-                    </span>
-                  </SampleSized>
+                <TableCell className={cn("text-right tabular-nums", isSmallSample(row.applied) && "text-muted-foreground")}>
+                  {row.missed} of {row.applied}
                 </TableCell>
                 <TableCell className="text-right">
                   <EdgeCost costR={row.costR} applied={row.applied} missed={row.missed} />

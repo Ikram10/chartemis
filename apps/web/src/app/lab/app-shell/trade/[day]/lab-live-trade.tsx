@@ -8,6 +8,8 @@ import { LAB_TRADE_LINKS } from "@/lab/app-shell-trade";
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
+import { InsightsPopover } from "@/components/insights/insight-list";
+import { labLiveInsightsOfTrade } from "@/lab/insights-live";
 import type { LiveTrade } from "@/lib/trades/trade-page";
 
 // 16 Nov's trade has two sample screenshots; nothing is uploaded in the lab.
@@ -33,6 +35,7 @@ export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultT
         defaultTab={defaultTab}
         notes={notes}
         attachments={<AttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
+        insights={<InsightsPopover insights={labLiveInsightsOfTrade(trade.id)} />}
       />
     </AttachmentBackendProvider>
   );

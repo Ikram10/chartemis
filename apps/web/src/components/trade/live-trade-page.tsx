@@ -79,6 +79,7 @@ export function LiveTradePage({
   defaultTab,
   notes,
   attachments,
+  insights,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -87,10 +88,11 @@ export function LiveTradePage({
   defaultTab?: "stats" | "strategy" | "notes" | "attachments";
   notes?: ReactNode;
   attachments?: ReactNode;
+  insights?: ReactNode;
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} />
     </AppShell>
   );
 }
@@ -131,6 +133,7 @@ export function LiveTradeBody({
   defaultTab = "stats",
   notes,
   attachments,
+  insights,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -142,6 +145,8 @@ export function LiveTradeBody({
   notes?: ReactNode;
   /** The trade's screenshots (4E-ii); no tab without it. */
   attachments?: ReactNode;
+  /** The header's Insights button (5E-ii), streamed in; none for a missed trade. */
+  insights?: ReactNode;
 }) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
@@ -183,7 +188,7 @@ export function LiveTradeBody({
 
   return (
     <div className="flex flex-col gap-5">
-      <Header trade={trade} viewMode={viewMode} links={links} />
+      <Header trade={trade} viewMode={viewMode} links={links} insights={insights} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <Tabs defaultValue={defaultTab === "notes" ? "stats" : defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
@@ -420,7 +425,7 @@ function ExcursionRowLive({
   );
 }
 
-function Header({ trade, viewMode, links }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks }) {
+function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft) =>
     id ? (
@@ -452,6 +457,7 @@ function Header({ trade, viewMode, links }: { trade: LiveTrade; viewMode: ReactN
         <Link href={links.all as Route} className={buttonVariants({ variant: "ghost" })}>
           All trades
         </Link>
+        {insights}
         {viewMode}
       </div>
     </div>

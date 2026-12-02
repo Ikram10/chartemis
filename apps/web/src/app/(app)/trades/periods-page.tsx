@@ -3,7 +3,10 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Plus, Upload } from "lucide-react";
 import { Suspense } from "react";
-import { dateKeyIn } from "@chartemis/core";
+import { dateKeyIn, type Insight } from "@chartemis/core";
+import { loadDataset } from "@/lib/analytics/dataset";
+import { insightsByDay } from "@/lib/insights/build";
+import { loadInsights } from "@/lib/insights/live";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -108,6 +111,7 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
   // shown is whole (server-code-reviewer, 27 Nov).
   const trades = capped ? withoutOldestWeek(read, timeZone) : read;
   const periodAccounts = selection.accounts.map((a) => ({ id: a.id, currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance }));
+  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades) : undefined;
   return (
     <LivePeriodsView
       view={view}
@@ -119,8 +123,23 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
       today={dateKeyIn(new Date(), timeZone)}
       table={{ timeZone, currencyOf: Object.fromEntries(accounts.map((a) => [a.id, a.currency])) }}
       dayHref={TRADES_VIEWS.day}
+      insights={insights}
     />
   );
+}
+
+/** The day cards' insights (5E-ii), by close day; none when they can't be worked out (the cards show without them). */
+async function dayInsights(pathname: string, rows: readonly TradeListRow[]): Promise<Record<string, Insight[]> | undefined> {
+  try {
+    const dataset = await loadDataset(pathname);
+    const ids = new Set(rows.map((r) => r.id));
+    const shown = dataset.trades.filter((t) => ids.has(t.id));
+    const insights = await loadInsights(pathname, dataset, shown);
+    return insights ? insightsByDay(insights.list) : undefined;
+  } catch (e) {
+    unstable_rethrow(e);
+    return undefined;
+  }
 }
 
 /** The trades without the oldest Monday-start week among them. */

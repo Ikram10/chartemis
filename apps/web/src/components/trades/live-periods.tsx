@@ -4,7 +4,9 @@ import type { Route } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { Insight } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
+import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -154,7 +156,7 @@ interface TableProps {
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
-export function LiveDayCard({ day, defaultOpen = false, table }: { day: LiveDay; defaultOpen?: boolean; table: TableProps }) {
+export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: { day: LiveDay; defaultOpen?: boolean; table: TableProps; insights?: readonly Insight[] }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -191,6 +193,9 @@ export function LiveDayCard({ day, defaultOpen = false, table }: { day: LiveDay;
         <p className="type-label text-muted-foreground">
           Net <Net f={day.figures} byResult className="text-base font-semibold" />
         </p>
+        <div className="ml-auto">
+          <DayInsightsButton insights={insights} dayLabel={day.dateLabel} />
+        </div>
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)] lg:items-center">
         <figure className="flex flex-col gap-1">
@@ -436,6 +441,7 @@ export function LivePeriodsView({
   today,
   table,
   dayHref,
+  insights,
 }: {
   view: "day" | "week";
   days: readonly LiveDay[];
@@ -447,6 +453,8 @@ export function LivePeriodsView({
   today: string;
   table: TableProps;
   dayHref: string;
+  /** The day cards' insights by close day (5E-ii); absent when they couldn't be worked out. */
+  insights?: Readonly<Record<string, readonly Insight[]>>;
 }) {
   return (
     <Mixed.Provider value={total.currency === null}>
@@ -458,7 +466,7 @@ export function LivePeriodsView({
         </aside>
         <div className="flex flex-col gap-4 xl:col-start-1 xl:row-start-1">
           {view === "day"
-            ? days.map((d, i) => <LiveDayCard key={d.key} day={d} defaultOpen={i === 0} table={table} />)
+            ? days.map((d, i) => <LiveDayCard key={d.key} day={d} defaultOpen={i === 0} table={table} insights={insights?.[d.key]} />)
             : weeks.map((w, i) => <LiveWeekCard key={w.key} week={w} defaultOpen={i === 0} today={today} table={table} />)}
         </div>
       </div>

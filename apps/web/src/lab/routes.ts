@@ -95,6 +95,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Not graded yet: one next step, Grade (4C-ii).",
   },
   {
+    path: "/lab/app-shell/trade/17-nov" as Route,
+    title: "App shell: trade page with insights",
+    description: "The real trade page on 17 Nov with the header's Insights button from the live path (5E-ii).",
+  },
+  {
     path: "/lab/app-shell/trade/12-oct" as Route,
     title: "Real trade page, no R",
     description: "12 Oct on the real trade page: stop at entry (No stop, money shown), a stored MAE / MFE that breaks Q6.",

@@ -85,6 +85,8 @@ export interface RepRecapInsight {
   readonly label: string;
   readonly tone: InsightTone;
   readonly count: number;
+  /** The period's trades carrying it (the Trades list, filtered); null in the lab. */
+  readonly href: string | null;
 }
 
 export interface RepEdgeScanRow {
@@ -107,8 +109,8 @@ export interface RepEdgeScan {
 }
 
 /** The period's insights as the recap lists them. */
-export const recapInsights = (insights: readonly Insight[]): RepRecapInsight[] =>
-  insightCounts(insights).map(({ key, count }) => ({ key, label: INSIGHTS[key].label, tone: INSIGHTS[key].tone, count }));
+export const recapInsights = (insights: readonly Insight[], hrefOf?: (key: InsightKey) => string): RepRecapInsight[] =>
+  insightCounts(insights).map(({ key, count }) => ({ key, label: INSIGHTS[key].label, tone: INSIGHTS[key].tone, count, href: hrefOf ? hrefOf(key) : null }));
 
 /**
  * The weekly edge scan: what not following each rule cost over the week's graded trades, from

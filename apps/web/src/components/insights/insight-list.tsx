@@ -62,17 +62,20 @@ export function DayInsightsButton({ insights, dayLabel }: { insights: readonly I
 }
 
 /**
- * The trade header's Insights button: "Insights" and the count of this trade's own insights; the
- * list shows the trade's, then its day's under their own heading.
+ * The trade header's Insights button. Like a day card's, it leads with the warnings ("Insights · 1 to
+ * watch", ochre) across the trade's and its day's insights, so a warning never looks like a note;
+ * with none, the total is muted. The list shows the trade's, then its day's under their own heading.
  */
 export function InsightsPopover({ insights, defaultOpen = false }: { insights: readonly Insight[]; defaultOpen?: boolean }) {
   const own = insights.filter((i) => i.level === "trade");
   const day = insights.filter((i) => i.level === "day");
+  const watch = insights.filter((i) => i.tone === "warning").length;
+  const count = watch ? `${watch} to watch` : String(insights.length);
   return (
     <Popover defaultOpen={defaultOpen}>
-      <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${own.length} on this trade, ${day.length} on the day`} />}>
-        <OwlGlyph size={18} aria-hidden className="text-bronze" />
-        Insights <span className="tabular-nums text-muted-foreground">{own.length}</span>
+      <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${count}: ${own.length} on this trade, ${day.length} on the day`} />}>
+        <OwlGlyph size={18} aria-hidden className={watch ? "text-ochre" : "text-bronze"} />
+        Insights <span className={cn("tabular-nums", watch ? "text-ochre" : "text-muted-foreground")}>{count}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 gap-3 p-4">
         <p className="type-label text-muted-foreground">Insights · from your fills</p>
