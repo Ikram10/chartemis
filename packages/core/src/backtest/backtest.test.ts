@@ -245,7 +245,8 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     // Gross 40 pips × $10 × 5 = $2,000; net $1,975; risk $1,000 → +1.975R.
     const q = quickEntryForm(row, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });
     expect(q.problem).toBeNull();
-    expect(q.sizing).toEqual({ lots: 5, kind: "risk", balanceUsed: 100_000, commission: 25 });
+    expect(q.sizing).toMatchObject({ lots: 5, kind: "risk", balanceUsed: 100_000, commission: 25, aboveSessionRisk: false });
+    expect(q.sizing!.riskPct).toBeCloseTo(1, 12);
     const d = deriveEntry(q.form!, ctx);
     expect(d.net).toBeCloseTo(1975, 6);
     expect(d.r).toMatchObject({ kind: "ok", r: expect.closeTo(1.975, 9) });
@@ -268,19 +269,20 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     });
     expect(quickEntryForm(row, session, { instrument: EURUSD, accountCurrency: "USD", balance: 0 }).sizing?.kind).toBe("notional");
     for (const riskPct of [null, 0]) {
-      expect(quickEntryForm(row, { riskPct, commissionPerLot: 5 }, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 }).sizing).toEqual({
-        lots: FALLBACK_LOTS,
-        kind: "fixed",
-        balanceUsed: 100_000,
-        commission: 5,
-      });
+      // 1.00 lot × 20 pips × $10 = $200 = 0.2% of 100,000; the cap check is the preview's.
+      const sizing = quickEntryForm(row, { riskPct, commissionPerLot: 5 }, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 }).sizing!;
+      expect(sizing).toMatchObject({ lots: FALLBACK_LOTS, kind: "fixed", balanceUsed: 100_000, commission: 5, aboveSessionRisk: false });
+      expect(sizing.riskPct).toBeCloseTo(0.2, 12);
     }
   });
 
   it("never sizes 0 lots: a stop too wide for 0.01 lot uses 0.01 and says so", () => {
     // 1% of 1,000 = $10; 200 pips × $10 = $2,000 per lot → 0.005 → 0.01 (minimum).
     const q = quickEntryForm({ ...row, stop: 1.08 }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 1_000 });
-    expect(q.sizing).toMatchObject({ lots: MIN_LOTS, kind: "minimum" });
+    // Q185: 0.01 × 200 pips × $10 = $20 = 2% of 1,000, above the 1%: saved, with a warning.
+    expect(q.problem).toBeNull();
+    expect(q.sizing).toMatchObject({ lots: MIN_LOTS, kind: "minimum", aboveSessionRisk: true });
+    expect(q.sizing!.riskPct).toBeCloseTo(2, 9);
   });
 
   it("prices a quote-divided pair at the entry rate, and a short with its sides reversed", () => {

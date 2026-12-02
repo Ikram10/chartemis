@@ -60,6 +60,14 @@ export interface QuickEntrySizing {
   /** The balance the trade was sized on (Q183): the account's, else the notional 10,000. */
   readonly balanceUsed: number;
   readonly commission: number;
+  /** The risk these lots take, in % of `balanceUsed` (before costs). */
+  readonly riskPct: number;
+  /**
+   * Q185 (Ikram, 2 Dec 2026): the trade saves, with a warning, when the lots risk more than the
+   * session's risk % (0.01 lot on a very wide stop). The preview also warns when `riskPct` is above
+   * your cap (the 1.00-lot fallback); the grade then reads Rule break (Q120).
+   */
+  readonly aboveSessionRisk: boolean;
 }
 
 /** "times": a time that doesn't read as a wall time, or a close before the open. */
@@ -100,8 +108,8 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     lots = FALLBACK_LOTS;
     kind = "fixed";
   } else {
-    const stopPips = Math.abs(row.entry - row.stop) / ctx.instrument.pipSize;
-    lots = floorLots((balanceUsed * session.riskPct) / 100 / (stopPips * perLot));
+    const pips = Math.abs(row.entry - row.stop) / ctx.instrument.pipSize;
+    lots = floorLots((balanceUsed * session.riskPct) / 100 / (pips * perLot));
     kind = ownBalance === null ? "notional" : "risk";
     if (lots < MIN_LOTS) {
       lots = MIN_LOTS;
@@ -109,6 +117,9 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     }
   }
   const commission = cents(session.commissionPerLot * lots);
+  const stopPips = Math.abs(row.entry - row.stop) / ctx.instrument.pipSize;
+  const riskPct = ((lots * stopPips * perLot) / balanceUsed) * 100;
+  const aboveSessionRisk = kind === "minimum" && finite(session.riskPct) && riskPct > session.riskPct;
   const [open, close]: [FillSide, FillSide] = row.direction === "long" ? ["Buy", "Sell"] : ["Sell", "Buy"];
   const form: EntryForm = {
     instrument: ctx.instrument,
@@ -123,5 +134,5 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     missed: false,
     planned: { time: row.openTime, side: open, entry: row.entry },
   };
-  return { form, sizing: { lots, kind, balanceUsed, commission }, problem: null };
+  return { form, sizing: { lots, kind, balanceUsed, commission, riskPct, aboveSessionRisk }, problem: null };
 }
