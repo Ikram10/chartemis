@@ -6,17 +6,28 @@ import { FilterScope, Greyed } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
+import type { SpecCategory } from "@/lib/analytics/filter-params";
+import type { CalendarView } from "@/lib/reports/calendar";
+import type { CompareGroupId, RepCompareSide } from "@/lib/reports/compare";
 import type { RepTagReport } from "@/lib/reports/figures";
+import type { LiveBucketBody } from "@/lib/reports/live-5d";
+import type { RepRecap, RepRecapSummary } from "@/lib/reports/recaps";
+import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "./bucket-report";
+import { CalendarTab } from "./calendar-tab";
+import { CompareTab } from "./compare-tab";
+import { MarkRecapViewed } from "./mark-recap-viewed";
+import { RecapView } from "./recap-view";
+import { RecapsTab } from "./recaps-tab";
 import type { ModelReportLine } from "@/lib/reports/models";
 import { ModelsReport } from "./models-report";
 import { OverviewTab } from "./overview-tab";
 import { PerformanceTab } from "./performance-tab";
 import { ReportsProvider, type ReportsValue } from "./reports-context";
-import type { ReportsTab } from "./reports-nav";
+import { BUCKET_TABS, type ReportsTab } from "@/lib/reports/tabs";
 import { TagReport } from "./tag-report";
 
-/** The tabs the live app shows (3R-iv: unbuilt ones stay hidden). Compare, Calendar and Recaps come with 5D. */
-export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models"];
+/** The tabs the live app shows (3R-iv: unbuilt ones stay hidden); all are built since 5D-ii. */
+export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 export type LiveReportsBody =
   | { readonly tab: "performance" }
@@ -29,7 +40,15 @@ export type LiveReportsBody =
       readonly basePath: string;
       readonly descriptions: Readonly<Record<string, string>>;
       readonly query: string;
-    };
+    }
+  | { readonly tab: "compare"; readonly spec: readonly SpecCategory[]; readonly groups: Readonly<Record<CompareGroupId, string>>; readonly sides: readonly [RepCompareSide, RepCompareSide] | null }
+  | { readonly tab: "calendar"; readonly view: CalendarView; readonly statsLabel: string }
+  | { readonly tab: "recaps"; readonly recaps: readonly RepRecapSummary[] }
+  | { readonly tab: "recap"; readonly recap: RepRecap; readonly markViewed: boolean }
+  | (LiveBucketBody & { readonly closeHref?: string });
+
+/** Tabs whose groups are not the header's selection, so a small selection doesn't grey them (Compare, Recaps). */
+const OWN_SET = new Set(["compare", "recaps", "recap"]);
 
 export interface LiveReportsViewProps {
   readonly value: ReportsValue;
@@ -66,15 +85,34 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
             ))}
           </div>
         ) : null}
-        <Greyed when={isSmallSample(trades)}>
+        <Greyed when={isSmallSample(trades) && !OWN_SET.has(body.tab) && !BUCKET_TABS.some((b) => b.id === body.tab)}>
           {body.tab === "performance" ? (
             <PerformanceTab />
           ) : body.tab === "overview" ? (
             <OverviewTab />
           ) : body.tab === "models" ? (
             <ModelsReport models={body.models} />
-          ) : (
+          ) : body.tab === "tags" ? (
             <TagReport report={body.report} categories={body.categories} basePath={body.basePath} descriptions={body.descriptions} query={body.query} />
+          ) : body.tab === "compare" ? (
+            <CompareTab spec={body.spec} groups={body.groups} sides={body.sides} />
+          ) : body.tab === "calendar" ? (
+            <CalendarTab view={body.view} statsLabel={body.statsLabel} />
+          ) : body.tab === "recaps" ? (
+            <RecapsTab recaps={body.recaps} />
+          ) : body.tab === "recap" ? (
+            <>
+              {body.markViewed ? <MarkRecapViewed id={body.recap.id} /> : null}
+              <RecapView recap={body.recap} />
+            </>
+          ) : body.tab === "risk" ? (
+            <RiskReport view={body.risk} />
+          ) : body.tab === "wins-losses" ? (
+            <WinsLossesReport view={body.winsLosses} />
+          ) : body.tab === "psychology" ? (
+            <PsychologyReport view={body.psychology} closeHref={body.closeHref ?? "/today/close"} />
+          ) : (
+            <BucketReport sections={body.sections} />
           )}
         </Greyed>
       </div>

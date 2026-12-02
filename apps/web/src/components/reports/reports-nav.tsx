@@ -7,18 +7,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { cn } from "@/lib/utils";
 
-export type BucketTab = "day-time" | "symbols" | "risk" | "wins-losses" | "psychology";
-export type ReportsTab = "performance" | "overview" | "tags" | "models" | BucketTab | "compare" | "calendar" | "recaps";
+import { BUCKET_TABS, isBucketTab, type ReportsTab } from "@/lib/reports/tabs";
 
-/** The bucket reports under the Reports menu (5D), in menu order. */
-export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: string }[] = [
-  { id: "day-time", label: "Day & time" },
-  { id: "symbols", label: "Symbols" },
-  { id: "risk", label: "Risk" },
-  { id: "wins-losses", label: "Wins vs losses" },
-  { id: "psychology", label: "Mood & psychology" },
-];
-const isBucketTab = (t: ReportsTab): t is BucketTab => BUCKET_TABS.some((b) => b.id === t);
+export type { BucketTab, ReportsTab } from "@/lib/reports/tabs";
 
 export interface ReportsNavProps {
   readonly tab: ReportsTab;

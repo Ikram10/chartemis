@@ -79,6 +79,8 @@ export interface LiveFilterBarProps {
   readonly today: string;
   /** The page's default range (no param). */
   readonly defaultRange?: Exclude<RangePreset, "custom">;
+  /** Hide the Date range (a page that picks its own period, the Calendar). */
+  readonly noRange?: boolean;
 }
 
 /**
@@ -86,7 +88,7 @@ export interface LiveFilterBarProps {
  * server works the figures out, a view can be shared and Back works. The Filters panel edits a draft
  * applied with "Apply filters"; Cancel drops it.
  */
-export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterBarProps) {
+export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = false }: LiveFilterBarProps) {
   const params = useSearchParams();
   const { go, pending } = useNavigate();
   const keys = useMemo(() => keysFromParams(params, spec), [params, spec]);
@@ -131,6 +133,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterB
           </Button>
         ) : null}
       </span>
+      {noRange ? null : (
       <Popover
         open={rangeOpen}
         onOpenChange={(open) => {
@@ -175,6 +178,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all" }: LiveFilterB
           </form>
         </PopoverContent>
       </Popover>
+      )}
     </div>
   );
 }

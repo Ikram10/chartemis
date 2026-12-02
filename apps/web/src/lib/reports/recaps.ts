@@ -4,7 +4,7 @@
  * with 4 or more trades; a monthly recap once the month has ended (core `dueRecaps`). These are the
  * shapes the list and the recap page draw, shared by the lab (fixture month) and the app.
  */
-import type { FixFirst } from "@chartemis/core";
+import { isDayKey, type FixFirst } from "@chartemis/core";
 import type { RepAmount } from "./figures";
 
 export type RecapKind = "weekly" | "monthly";
@@ -14,7 +14,7 @@ export const recapId = (kind: RecapKind, from: string) => `${kind}-${from}`;
 const ID = /^(weekly|monthly)-(\d{4}-\d{2}-\d{2})$/;
 export function parseRecapId(id: string): { readonly kind: RecapKind; readonly from: string } | null {
   const m = ID.exec(id);
-  return m ? { kind: m[1] as RecapKind, from: m[2]! } : null;
+  return m && isDayKey(m[2]!) ? { kind: m[1] as RecapKind, from: m[2]! } : null;
 }
 
 export interface RepRecapSummary {

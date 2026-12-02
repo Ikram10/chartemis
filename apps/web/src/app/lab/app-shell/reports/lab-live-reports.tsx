@@ -10,13 +10,13 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "@/lab/filter-data";
-import { LAB_LIVE_CATEGORIES, labLiveReports } from "@/lab/reports-figures";
+import { LAB_LIVE_CATEGORIES, labLiveReports, type LabLiveReportsTab } from "@/lab/reports-figures";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 
 const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 export const LAB_LIVE_REPORTS_BASE = "/lab/app-shell/reports";
 
-export type LabLiveTab = "performance" | "overview" | "models" | "tags" | "empty";
+export type LabLiveTab = LabLiveReportsTab | "empty";
 
 /**
  * The live Reports page (5C-ii) on the fixture month: the same header, tabs (Compare, Calendar and
@@ -28,6 +28,8 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   const navTab = tab === "empty" ? "performance" : tab;
   const live = tab === "empty" ? null : labLiveReports(params, tab, category);
+  // Compare and Recaps choose their own trades: no header filters there, as on /reports.
+  const own = tab === "compare" || tab === "recaps";
   return (
     <AppShell active="reports" variant="app" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
@@ -35,17 +37,19 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           title="Reports"
           slogan={tab === "empty" ? undefined : <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p>}
           dateRange=""
+          soon={own}
+          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
           controls={
-            tab === "empty" ? (
+            own ? undefined : tab === "empty" ? (
               <NoTradesPeriod />
             ) : (
             <Suspense fallback={<FilterBarPlaceholder />}>
-              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} />
+              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} />
             </Suspense>
             )
           }
           chips={
-            tab === "empty" ? null : (
+            tab === "empty" || own ? null : (
             <Suspense fallback={null}>
               <LiveFilterChips spec={SPEC} />
             </Suspense>

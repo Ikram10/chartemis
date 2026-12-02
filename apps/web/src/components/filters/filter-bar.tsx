@@ -20,7 +20,7 @@ async function dataset(pathname: string) {
   }
 }
 
-async function Controls({ pathname, defaultRange }: { pathname: string; defaultRange: Preset }) {
+async function Controls({ pathname, defaultRange, noRange }: { pathname: string; defaultRange: Preset; noRange: boolean }) {
   const d = await dataset(pathname);
   if (!d)
     return (
@@ -30,7 +30,7 @@ async function Controls({ pathname, defaultRange }: { pathname: string; defaultR
     );
   // Before the first trade there is nothing to filter (3R-iv): the period as plain text.
   if (!d.trades.length) return <NoTradesPeriod />;
-  return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} />;
+  return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} noRange={noRange} />;
 }
 
 async function Chips({ pathname }: { pathname: string }) {
@@ -40,10 +40,10 @@ async function Chips({ pathname }: { pathname: string }) {
 }
 
 /** The header's live Filters and Date range (Phase 5A); the frame shows inert buttons until your options load. */
-export function FilterControls({ pathname, defaultRange = "all" }: { pathname: string; defaultRange?: Preset }) {
+export function FilterControls({ pathname, defaultRange = "all", noRange = false }: { pathname: string; defaultRange?: Preset; noRange?: boolean }) {
   return (
     <Suspense fallback={<FilterBarPlaceholder />}>
-      <Controls pathname={pathname} defaultRange={defaultRange} />
+      <Controls pathname={pathname} defaultRange={defaultRange} noRange={noRange} />
     </Suspense>
   );
 }

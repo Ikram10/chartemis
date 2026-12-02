@@ -41,7 +41,7 @@ function useBucketLabel(section: BucketSection) {
 function LowSample({ trades }: { trades: number }) {
   return (
     <UiTooltip>
-      <TooltipTrigger className="type-micro cursor-help rounded-sm bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">Low sample</TooltipTrigger>
+      <TooltipTrigger className="type-micro cursor-help whitespace-nowrap rounded-sm bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">Low sample</TooltipTrigger>
       <TooltipContent>{plural(trades)}: fewer than 10, so the figures are greyed.</TooltipContent>
     </UiTooltip>
   );
@@ -56,7 +56,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   const data = buckets.map((b, i) => {
     const raw = metric === "net" ? (b.trades ? shownValue(b.net, mode, base) : null) : metric === "winRate" ? b.winRatePct : metric === "avgR" ? b.avgR : b.trades;
     const v = raw ?? 0;
-    return { label: labelOf(b, i), v, missing: raw === null, sign: shownSign(v), trades: b.trades, small: isSmallSample(b.trades) };
+    return { label: labelOf(b, i), v, missing: raw === null, sign: shownSign(v), trades: b.trades, small: isSmallSample(b.trades), breakeven: b.key === "be" };
   });
   const amount = metric === "net";
   const xAxis = metric === "winRate" ? { domain: [0, 100] as [number, number], ticks: [0, 20, 40, 60, 80, 100] } : amount ? axisFor(unit, data.map((d) => d.v)) : niceAxis(data.map((d) => d.v));
@@ -64,11 +64,12 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   const signed = metric === "net" || metric === "avgR";
   const fill = (d: (typeof data)[number]) => {
     if (d.small || d.missing) return colors.axis;
-    if (signed) return d.sign > 0 ? colors.win : d.sign < 0 ? colors.loss : colors.axis;
+    if (signed) return d.breakeven ? colors.axis : d.sign > 0 ? colors.win : d.sign < 0 ? colors.loss : colors.axis;
     return colors.info;
   };
   // A greyed loss keeps a cue beyond its direction: a terracotta outline.
-  const stroke = (d: (typeof data)[number]) => (signed && d.small && !d.missing && d.sign < 0 ? colors.loss : undefined);
+  // A greyed bar keeps its sign as an outline (laurel or terracotta); the breakeven band stays neutral.
+  const stroke = (d: (typeof data)[number]) => (signed && d.small && !d.missing && !d.breakeven && d.sign !== 0 ? (d.sign > 0 ? colors.win : colors.loss) : undefined);
   const height = Math.max(160, data.length * 30 + 40);
   return (
     <div style={{ height }} role="img" aria-label={`${title}: ${metric === "net" ? "net result" : metric === "winRate" ? "win %" : metric === "avgR" ? "average R" : "trade count"} for ${data.length} buckets; buckets under 10 trades are muted`}>
@@ -216,15 +217,16 @@ function Section({ section }: { section: BucketSection }) {
 }
 
 /** One headline card: the bucket, its figure and its count; greyed under ~10 trades. */
-function HeadlineCard({ label, bucket, name, hero = false, children }: { label: string; bucket: RepBucket; name: string; hero?: boolean; children: ReactNode }) {
+function HeadlineCard({ label, bucket, name, hero = false, countShown = false, children }: { label: string; bucket: RepBucket; name: string; hero?: boolean; countShown?: boolean; children: ReactNode }) {
   const small = isSmallSample(bucket.trades);
   return (
+    // The hero card leads even on a small sample: its name stays full colour, only the figures grey.
     <section aria-label={label} className="card-surface flex flex-col gap-1.5 p-5">
       <p className="type-label text-muted-foreground">{label}</p>
-      <p className={cn("text-base font-semibold", small && "text-muted-foreground")}>{name}</p>
+      <p className={cn("text-base font-semibold", small && !hero && "text-muted-foreground")}>{name}</p>
       <div className={cn(hero ? "type-kpi-hero" : "type-kpi")}>{children}</div>
       <p className="type-label flex items-center gap-2 text-muted-foreground">
-        {plural(bucket.trades)}
+        {countShown ? null : plural(bucket.trades)}
         {small ? <LowSample trades={bucket.trades} /> : null}
       </p>
     </section>
@@ -254,7 +256,7 @@ function Headline({ section }: { section: BucketSection }) {
       <HeadlineCard label="Lowest by net R" bucket={lowest.b} name={lowest.name}>
         <AmountText amount={lowest.b.net} muted={isSmallSample(lowest.b.trades)} />
       </HeadlineCard>
-      <HeadlineCard label="Most active" bucket={active.b} name={active.name}>
+      <HeadlineCard label="Most active" bucket={active.b} name={active.name} countShown>
         <span className={cn("tabular-nums", isSmallSample(active.b.trades) && "text-muted-foreground")}>{plural(active.b.trades)}</span>
       </HeadlineCard>
       {rated ? (
@@ -287,17 +289,19 @@ export function RiskReport({ view }: { view: RiskView }) {
   const mode = useViewMode((s) => s.mode);
   const a = view.adherence;
   const stop = a.daysPastStop;
+  // Ranking R bands by net says nothing (the best band always wins), so Risk leads with your rules.
   return (
     <BucketReport
       sections={view.sections}
+      headline={null}
       intro={
         <section aria-labelledby="risk-rules" className="card-surface flex flex-col gap-4 p-5">
           <h2 id="risk-rules" className="type-card-title">
             Your risk rules
           </h2>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Figure label="Trades above your risk cap" definition="Graded trades whose planned risk was above the cap they were graded against. Exactly on the cap is within it. A warning, never a block (Q120).">
-              <span className={cn("tabular-nums", a.above ? "text-crimson" : undefined)}>{a.above?.trades ?? 0}</span>
+            <Figure label="Trades above your risk cap" definition="Graded trades whose planned risk was above the cap they were graded against. Exactly on the cap is within it. A warning, never a block.">
+              <span className={cn("type-kpi-hero tabular-nums", a.above ? "text-crimson" : undefined)}>{a.above?.trades ?? 0}</span>
               <span className="type-label ml-1 font-normal text-muted-foreground">of {a.checked} checked</span>
             </Figure>
             {a.above ? (

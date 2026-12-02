@@ -1455,13 +1455,28 @@
 - **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5D-i"). The ux-reviewer isn't available on this machine.
 - **For Checkpoint A (Ikram):** the proposals table in phase-5.md (Wins vs losses, the R, risk, lots, hold and score bands, the headline row, Compare's groups), and Q161–Q164.
 
+## Done on 30 Nov (5D-ii so far, branch `phase-5d-ii-reports-live`, stacked on #68; 0026 on staging, prod untouched)
+- **Checkpoint A (5D-i) approved by Ikram (30 Nov)** on the PR #68 preview: the proposals kept as built. Q161, Q162 and Q164 stay as built until he answers.
+- **Migration 0026** `recap_views` and `mark_recap_viewed`, with `supabase/tests/recaps_rls.sql` (passes on PGlite).
+- **Live Reports part two:** Compare, Calendar, Recaps (list and recap) and the five bucket reports at `/reports/*`, on the same builders as the lab. Details in phase-5.md "Done in 5D-ii".
+- **Applied, to confirm (Ikram):** Compare and Recaps ignore the header's filters (each group and each period chooses its own trades); the Calendar ignores the date range (it shows its own month, and the header shows Filters only); a recap is marked viewed once it has drawn in the browser; Risk leads with your rules, not an R-band ranking.
+- **Reviews:** db-security, server-code, rules and ui findings fixed (phase-5.md "Done in 5D-ii"). Questions for Ikram: Q165, Q166.
+- **PR #69** opened (30 Nov), stacked on #68.
+- **0026 on staging (30 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0026 was pending; this CLI (v3.1) needs `--remote` on `db push` and `db query`, or it targets a local stack (nothing was applied by the first try);
+  - `recaps_rls.sql`, `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 recap views), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
+  - the security advisor lists 41 user functions (the 40 before, plus `mark_recap_viewed`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. `mark_recap_viewed` matches the file (md5), definer with `search_path=''`, execute for signed-in users only; `recap_views` has RLS, its one SELECT policy, select-only grants, the four checks (the 2000 floor included), the key and the cascade; `journal_today` stays out of reach. Minor: the project-wide `service_role` TRUNCATE item now covers `recap_views` too (Q112 list). The CLI's banner calls staging "production" (its environment label): check the project ref before any push.
+- **5D-ii approved by Ikram (30 Nov)** after his staging test on the PR #69 preview. Q165 and Q166 stay as built until he answers. **5D is built and approved.** Not yet: merging #68 and #69, and 0026 on prod (each on his go-ahead).
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D-i Checkpoint A on the PR preview: the proposals in phase-5.md and Q161–Q164; then 5D-ii (live, 0026).
+6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead). Then 5E (insights, lab first).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1535,6 +1550,8 @@
 | 162 | The spec lists "position size, volume" for Risk; only lots bands are built. Is volume the same as position size? | 5D-i Checkpoint A |
 | 163 | Mood, sleep and confidence are the day's: should a trade take them from the day it opened or the day it closed (relates to Q126)? | 5D-ii |
 | 164 | The headline row ranks buckets even when all are under 10 trades (greyed, marked Low sample). Keep it, or hide the row until a bucket has 10 trades? | 5D-i Checkpoint A |
+| 165 | A weekly recap covers Monday–Friday closes, so a trade closed at the weekend shows only in the monthly recap. Keep that, or count a weekend close in the week before? | 5D-ii staging test |
+| 166 | Risk's "Above your risk cap" counts discretionary trades above their 0.5% cap, though their verdict stays "Discretionary" (Q120). Show them apart, as Q140 does elsewhere? | 5D-ii staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

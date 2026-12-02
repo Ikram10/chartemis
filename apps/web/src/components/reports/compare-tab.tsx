@@ -231,7 +231,7 @@ function Results({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
   const dash = (why: string) => <span className="type-label text-muted-foreground">— {why}</span>;
   const smallNote = [smallA ? a.label : null, smallB ? b.label : null].filter(Boolean);
   const amount = (x: RepAmount | null, small: boolean, why: string) => (x ? <AmountText amount={x} muted={small} /> : dash(why));
-  const amountDiff = (x: RepAmount | null, y: RepAmount | null) => (x && y ? <AmountText amount={diff(x, y)} muted /> : dash(""));
+  const amountDiff = (x: RepAmount | null, y: RepAmount | null) => (x && y ? <AmountText amount={diff(x, y)} muted={diffSmall} /> : dash(""));
   const rate = (x: number | null) => (x === null ? dash("no trades with R") : <PlainText>{pct(x)}</PlainText>);
   const fall = (x: number | null, small: boolean) => (x === null ? dash("no trades with R") : <SignedRText value={x} muted={small} />);
 
@@ -273,7 +273,7 @@ function Results({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            <Row label="Trades" a={a.trades} b={b.trades} diff={a.trades - b.trades} smallA={false} smallB={false} />
+            <Row label="Trades" a={a.trades} b={b.trades} diff={<span className="tabular-nums">{`${a.trades - b.trades > 0 ? "+" : a.trades - b.trades < 0 ? "\u2212" : ""}${Math.abs(a.trades - b.trades)}`}</span>} smallA={false} smallB={false} />
             <Row label="Net result" a={<AmountText amount={a.net} muted={smallA} />} b={<AmountText amount={b.net} muted={smallB} />} diff={amountDiff(a.net, b.net)} smallA={smallA} smallB={smallB} />
             <Row
               label="Win %"
@@ -368,7 +368,6 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
 
   return (
     <div className={cn("flex flex-col gap-6 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
-      <p className="type-label text-muted-foreground">Each group has its own filters and date range; the Filters and date range at the top of the page don&rsquo;t apply here.</p>
       <div className="grid max-w-[2000px] gap-6 lg:grid-cols-2">
         <GroupCard title="Group #1" spec={spec} draft={drafts.a} onChange={(d) => setDrafts((x) => ({ ...x, a: d }))} />
         <GroupCard title="Group #2" spec={spec} draft={drafts.b} onChange={(d) => setDrafts((x) => ({ ...x, b: d }))} />
@@ -399,7 +398,9 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
           <p className="type-label text-muted-foreground">Each group takes any of your filters and its own date range.</p>
         </div>
       ) : (
-        <Results a={sides[0]} b={sides[1]} />
+        <div className="flex max-w-[1600px] flex-col gap-6">
+          <Results a={sides[0]} b={sides[1]} />
+        </div>
       )}
     </div>
   );

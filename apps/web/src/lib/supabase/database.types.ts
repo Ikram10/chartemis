@@ -762,6 +762,27 @@ export type Database = {
           },
         ]
       }
+      recap_views: {
+        Row: {
+          kind: string
+          period_start: string
+          user_id: string
+          viewed_at: string
+        }
+        Insert: {
+          kind: string
+          period_start: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Update: {
+          kind?: string
+          period_start?: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Relationships: []
+      }
       rule_groups: {
         Row: {
           archived_at: string | null
@@ -1576,6 +1597,10 @@ export type Database = {
         Returns: string
       }
       journal_today: { Args: { p_me: string }; Returns: string }
+      mark_recap_viewed: {
+        Args: { p_kind: string; p_period_start: string }
+        Returns: undefined
+      }
       models_aliases_ok: { Args: { p_aliases: string[] }; Returns: boolean }
       models_check_fields: {
         Args: { p_allowed: string[]; p_fields: Json }
