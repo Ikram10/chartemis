@@ -40,6 +40,10 @@ export interface Option {
 export interface SessionOption extends Option {
   readonly accountId: string;
   readonly modelId: string;
+  /** The session's default instrument (its id here), when it is one of yours. */
+  readonly pair?: string | null;
+  /** Its costs per lot, shown as a reminder ("$5 per lot"). */
+  readonly costLabel?: string | null;
 }
 
 export interface EntryContext {

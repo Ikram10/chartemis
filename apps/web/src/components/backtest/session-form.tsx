@@ -132,7 +132,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     />
   );
   const select = (k: "modelId" | "accountId", items: readonly { id: string; name: string }[], placeholder: string) => (
-    <Select value={v[k] || undefined} onValueChange={(x) => set(k)(typeof x === "string" ? x : "")} disabled={locked}>
+    <Select items={items.map((i) => ({ value: i.id, label: i.name }))} value={v[k] || undefined} onValueChange={(x) => set(k)(typeof x === "string" ? x : "")} disabled={locked}>
       <SelectTrigger
         id={fid(k)}
         ref={(el) => {
@@ -156,7 +156,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
   const lockHint = locked ? "Locked: this session has trades." : undefined;
 
   return (
-    <form onSubmit={submit} noValidate className="card-surface mx-auto flex w-full max-w-[720px] flex-col gap-6 p-6" aria-busy={pending || undefined}>
+    <form onSubmit={submit} noValidate className="card-surface flex w-full max-w-[720px] flex-col gap-6 p-6" aria-busy={pending || undefined}>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-3">What you test</legend>
         {field("modelId", "Model", select("modelId", models, "Choose a model"), lockHint)}
@@ -173,7 +173,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         <legend className="type-card-title mb-1">Sizing for quick entry</legend>
         <p className="type-label text-muted-foreground sm:col-span-2">Each trade you type is sized from these: lots from the risk % on the account&apos;s balance, costs per lot taken off its result.</p>
         {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1.00 lot a trade.")}
-        {field("commissionPerLot", "Costs per lot", text("commissionPerLot", { inputMode: "decimal", placeholder: "0", hint: true }), "Commission per lot, round turn.")}
+        {field("commissionPerLot", "Costs per lot (account currency)", text("commissionPerLot", { inputMode: "decimal", placeholder: "0", hint: true }), "Commission per lot, round turn.")}
         {warning ? (
           <p className="type-label text-ochre sm:col-span-2" role="status">
             {warning}
@@ -182,7 +182,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-3">Optional</legend>
-        {field("symbol", "Default symbol", text("symbol", { placeholder: "e.g. EURUSD", hint: true }), "Quick entry starts on it.")}
+        {field("symbol", "Default symbol", text("symbol", { placeholder: "e.g. EUR/USD", hint: true }), "Quick entry starts on it.")}
         {field("targetTrades", "Sample goal (trades)", text("targetTrades", { inputMode: "numeric", placeholder: "e.g. 100", hint: true }), "Rule-following graded trades.")}
       </fieldset>
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">

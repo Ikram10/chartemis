@@ -13,6 +13,7 @@ const session = (s: Pick<LiveSession, "id" | "name" | "studiedOn" | "rangeFrom" 
   ...s,
   accountId: ACCOUNT,
   accountName: BT_ACCOUNT,
+  moneySymbol: "$",
   modelId: MODEL,
   modelName: "SLQ",
   symbol: "EURUSD",

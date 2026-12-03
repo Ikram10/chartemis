@@ -4,6 +4,7 @@ import { cache } from "react";
 import { assertAllowedUser, requireUser } from "@/lib/auth/user";
 import { NOTE_TEMPLATE_OFFERS } from "@/lib/models/templates";
 import { loadTradingSettings } from "@/lib/settings/data";
+import { rangeLabel } from "@/lib/backtest/view";
 import { createClient } from "@/lib/supabase/server";
 import { journalAccounts } from "@/lib/journal/data";
 import { loadTrades } from "@/lib/trades/data";
@@ -195,6 +196,8 @@ export interface OpenNote {
   readonly folderId: string;
   readonly tradeId: string | null;
   readonly sessionId: string | null;
+  /** A session note's context: "SLQ · 5–30 Jan 2026" (its model and market range). */
+  readonly sessionMeta?: string | null;
   readonly title: string;
   readonly body: NoteDoc;
   readonly favorite: boolean;
@@ -222,7 +225,17 @@ export async function loadNote(id: string): Promise<OpenNote | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("notes").select(NOTE_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw new Error("Could not read the note");
-  return data ? toOpen(data) : null;
+  if (!data) return null;
+  const note = toOpen(data);
+  return note.sessionId ? { ...note, sessionMeta: await sessionMetaOf(supabase, note.sessionId) } : note;
+}
+
+/** A session's model and market range for its note's header; null when it can't be read (the note still opens). */
+async function sessionMetaOf(supabase: Awaited<ReturnType<typeof createClient>>, sessionId: string): Promise<string | null> {
+  const { data: s } = await supabase.from("backtest_sessions").select("model_id, range_from, range_to").eq("id", sessionId).maybeSingle();
+  if (!s) return null;
+  const { data: m } = await supabase.from("models").select("name").eq("id", s.model_id).maybeSingle();
+  return [m?.name, rangeLabel(s.range_from, s.range_to)].filter(Boolean).join(" · ");
 }
 
 /** A trade's note with its body; null until one is written. */

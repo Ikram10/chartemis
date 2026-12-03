@@ -261,7 +261,7 @@ export function OwnNotePane({
   return (
     <>
       <NoteEditor
-        meta={folder?.name ?? "Note"}
+        meta={note.sessionMeta ? `${folder?.name ?? "Backtesting"} · ${note.sessionMeta}` : (folder?.name ?? "Note")}
         // A move is a save from the editor, with its latest text and rev (server review, 28 Nov).
         headerActions={
           <>

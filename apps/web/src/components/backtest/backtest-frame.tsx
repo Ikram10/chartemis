@@ -4,15 +4,17 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/app-shell";
-import { BacktestNav } from "./backtest-lab";
+import { ArrowLeft } from "lucide-react";
 
 /**
- * The frame of the Backtesting pages (Phase 6B): the app shell, the title, "In R" (a backtest balance
- * is notional) and the Sessions link. Live vs Backtest joins the nav in 6C. The workbench (a session's
+ * The frame of the Backtesting pages (Phase 6B): the app shell, a back link on child pages, the title and "In R" (a
+ * backtest balance is notional). The Sessions · Live vs Backtest nav joins in 6C, with Compare. The workbench (a session's
  * page) opens with the sidebar collapsed (design-direction §2.1).
  */
-export function BacktestFrame({ title, active, collapsed, variant = "app", base = "/backtest", actions, children }: {
+export function BacktestFrame({ title, active, collapsed, variant = "app", base = "/backtest", actions, unit = true, children }: {
   title: string;
+  /** "In R · a backtest balance is notional", on pages with figures only. */
+  unit?: boolean;
   active: "sessions" | "session";
   collapsed?: boolean;
   variant?: "app" | "lab";
@@ -25,12 +27,16 @@ export function BacktestFrame({ title, active, collapsed, variant = "app", base 
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
+            {active === "session" ? (
+              <Link href={base as Route} className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> Sessions
+              </Link>
+            ) : null}
             <h1 className="type-page-title">{title}</h1>
-            <p className="type-label text-muted-foreground">In R · a backtest balance is notional</p>
+            {unit ? <p className="type-label text-muted-foreground">In R · a backtest balance is notional</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {actions}
-            <BacktestNav active={active} base={base} compare={false} />
           </div>
         </div>
         {children}

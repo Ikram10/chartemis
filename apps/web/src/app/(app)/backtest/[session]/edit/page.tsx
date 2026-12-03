@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Edit session · Backtesting" };
 /** Edit a session (Phase 6B). An archived one is read only: restore it first. Once it has trades, its model and account are locked. */
 export default function EditSessionRoute({ params }: PageProps<"/backtest/[session]/edit">) {
   return (
-    <BacktestFrame title="Edit session" active="session">
-      <Suspense fallback={<div aria-busy className="card-surface mx-auto h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
+    <BacktestFrame title="Edit session" active="session" unit={false}>
+      <Suspense fallback={<div aria-busy className="card-surface h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
         <Form params={params} />
       </Suspense>
     </BacktestFrame>

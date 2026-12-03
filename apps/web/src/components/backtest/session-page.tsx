@@ -13,45 +13,50 @@ import { SessionNoteButton } from "./session-note-button";
  * strip and the session's trades (each opens its trade page, where it is graded). Quick entry and
  * grading in one loop come in 6B-ii; the Stats tab in 6C.
  */
-export function SessionPage({
+type SessionLinks = { readonly addTrade: string; readonly importCsv: string; readonly edit: string; readonly tradeBase?: string; readonly notePath?: string };
+
+/** The session's actions, in the frame's header beside its name. */
+export function SessionActions({
   view,
-  gradesRead,
   archive,
   openNote,
   links,
 }: {
   view: SessionPageView;
-  gradesRead: boolean;
   archive: (id: unknown, archived: unknown, rev: unknown) => Promise<SessionResult>;
   openNote: (sessionId: unknown) => Promise<CreatedResult>;
-  links: { readonly addTrade: string; readonly importCsv: string; readonly edit: string; readonly tradeBase?: string; readonly notePath?: string };
+  links: SessionLinks;
 }) {
   const { session } = view;
   return (
+    <>
+      {session.archived ? null : (
+        <>
+          <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm" })}>
+            Add trade
+          </Link>
+          <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Import CSV
+          </Link>
+          <Link href={links.edit as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Edit session
+          </Link>
+        </>
+      )}
+      <SessionNoteButton sessionId={session.id} open={openNote} notePath={links.notePath} />
+      <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={archive} />
+    </>
+  );
+}
+
+/** The frame's title for a session: its name (archived ones say so). */
+export const sessionTitle = (view: SessionPageView) => (view.session.archived ? `${view.session.name} · archived` : view.session.name);
+
+/** A session's page body: notes, the running strip and its trades (each opens its trade page). */
+export function SessionPage({ view, gradesRead, links }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks }) {
+  const { session } = view;
+  return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="type-section-title">
-          {session.name}
-          {session.archived ? <span className="type-label font-normal text-muted-foreground"> · archived</span> : null}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {session.archived ? null : (
-            <>
-              <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm" })}>
-                Add trade
-              </Link>
-              <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-                Import CSV
-              </Link>
-              <Link href={links.edit as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-                Edit session
-              </Link>
-            </>
-          )}
-          <SessionNoteButton sessionId={session.id} open={openNote} notePath={links.notePath} />
-          <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={archive} />
-        </div>
-      </div>
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-ochre">{view.riskWarning}</p> : null}
       {!gradesRead ? <p className="type-label text-ochre">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}

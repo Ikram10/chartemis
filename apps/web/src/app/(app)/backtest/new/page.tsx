@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "New session · Backtesting" };
 /** New session (Phase 6B): prefilled from your last session; one id per form, so a retry saves once. */
 export default function NewSessionRoute() {
   return (
-    <BacktestFrame title="New session" active="session">
-      <Suspense fallback={<div aria-busy className="card-surface mx-auto h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
+    <BacktestFrame title="New session" active="session" unit={false}>
+      <Suspense fallback={<div aria-busy className="card-surface h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
         <Form />
       </Suspense>
     </BacktestFrame>

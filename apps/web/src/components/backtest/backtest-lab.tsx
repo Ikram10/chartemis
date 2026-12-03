@@ -125,7 +125,7 @@ function BucketR({ bucket }: { bucket: Bucket }) {
 
 export interface BacktestHomeProps {
   readonly sessions: readonly BtSessionRow[];
-  /** The hero: the current rule set (lab), or every session's rule-following trades (app, until 6C). Null with no graded trades. */
+  /** The hero: the current rule set (lab). Null in the app until the 6C cohorts, and with no graded trades. */
   readonly hero: BacktestHero | null;
   /** Earlier rule sets (lab; the app shows them in 6C). */
   readonly earlier?: readonly BtCohortCard[];
@@ -161,7 +161,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
         </section>
       ) : null}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", earlier.length > 0 && "min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
       <section aria-labelledby="bt-sessions" className="card-surface flex min-w-0 flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <h2 id="bt-sessions" className="type-card-title">
@@ -180,8 +180,8 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
         <Table className="text-[13px]" scrollLabel="Your sessions">
           <TableHeader>
             <TableRow>
-              {["Session", "Model", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
-                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 4 && "text-right")}>
+              {["Session", "Model", "Account", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
+                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 5 && "text-right")}>
                   {h}
                 </TableHead>
               ))}
@@ -204,6 +204,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
                     {s.archived ? <span className="type-label font-normal text-muted-foreground"> · archived</span> : null}
                   </TableCell>
                   <TableCell>{s.model}</TableCell>
+                  <TableCell className="text-muted-foreground">{s.account}</TableCell>
                   <TableCell className="text-muted-foreground">{s.studiedOn}</TableCell>
                   <TableCell className="text-muted-foreground">{s.range}</TableCell>
                   <TableCell className="text-right tabular-nums">
@@ -236,7 +237,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
         <p className="type-label text-muted-foreground">Figures count rule-following graded trades. The sample goal counts the same trades.</p>
         <p className="type-label border-t border-border pt-3 text-muted-foreground">
           <span className="font-medium text-foreground">
-            Apart from every rule set:
+            {hero || earlier.length ? "Apart from every rule set:" : "Counted apart:"}
           </span>{" "}
           {trades(discretionary.trades)} discretionary <BucketR bucket={discretionary} /> ·{" "}
           {notGradedHref && notGraded > 0 ? (
@@ -631,7 +632,7 @@ export function SessionTrades({ trades: list, tradeBase }: { trades: readonly Ba
   const gradeHref = tradeHref;
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section aria-labelledby="session-trades" className="card-surface flex flex-col gap-3 p-5">
+    <section aria-labelledby="session-trades" className="card-surface flex w-full max-w-[1200px] flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
         Trades in this session
       </h2>
@@ -639,7 +640,7 @@ export function SessionTrades({ trades: list, tradeBase }: { trades: readonly Ba
         <TableHeader>
           <TableRow>
             {["#", "Market date", "Open", "Side", "Net R", "Grade"].map((h, i) => (
-              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 4 && "text-right")}>
+              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 4 && "text-right", i === 5 && "pl-6")}>
                 {h}
               </TableHead>
             ))}
@@ -665,7 +666,7 @@ export function SessionTrades({ trades: list, tradeBase }: { trades: readonly Ba
                 <TableCell className="text-right">
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
-                <TableCell className={g.tone}>
+                <TableCell className={cn("pl-6", g.tone)}>
                   {g.toGrade && gradeHref ? (
                     <Link href={gradeHref(t) as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Grade #{t.n}

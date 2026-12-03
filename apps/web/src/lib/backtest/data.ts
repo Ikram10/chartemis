@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
@@ -18,6 +19,8 @@ export interface LiveSession {
   readonly name: string;
   readonly accountId: string;
   readonly accountName: string;
+  /** The account's currency symbol, for the costs per lot. */
+  readonly moneySymbol: string;
   readonly modelId: string;
   readonly modelName: string;
   readonly studiedOn: string;
@@ -67,6 +70,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const symbolOf = new Map(accounts.map((a) => [a.id, CURRENCY_SYMBOL[a.currency]]));
   const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
   const modelName = new Map(models.data.map((m) => [m.id, m.name]));
 
@@ -138,6 +142,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
       name: s.name,
       accountId: s.account_id,
       accountName: accountName.get(s.account_id) ?? "—",
+      moneySymbol: symbolOf.get(s.account_id) ?? "",
       modelId: s.model_id,
       modelName: modelName.get(s.model_id) ?? "—",
       studiedOn: s.studied_on,

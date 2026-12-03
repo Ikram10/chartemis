@@ -82,7 +82,7 @@ export function sessionView(data: BacktestData, id: string, base = "/backtest"):
     session,
     row,
     trades: data.trades.filter((t) => t.session === id),
-    description: `${session.modelName} on ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot} per lot in costs.`,
+    description: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.moneySymbol}${session.commissionPerLot} per lot in costs.`,
     riskWarning: sessionRiskWarning(session.riskPct, data.yourRiskPct),
   };
 }

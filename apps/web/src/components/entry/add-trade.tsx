@@ -195,13 +195,16 @@ export function AddTrade({
               </Field>
               {backtest ? (
                 accountSessions.length ? (
-                  <Field id={`${id}-session`} label="Session" required hint="A backtest trade belongs to a session and uses its model.">
+                  <Field id={`${id}-session`} label="Session" required hint={session?.costLabel ? `Its costs: ${session.costLabel}, round turn.` : "A backtest trade belongs to a session."}>
                     <Pick
                       id={`${id}-session`}
                       value={session?.id ?? null}
                       items={ids(accountSessions)}
                       labels={labelsOf(accountSessions)}
-                      onChange={(backtestSessionId) => set({ backtestSessionId, model: accountSessions.find((x) => x.id === backtestSessionId)?.modelId ?? null, setup: null })}
+                      onChange={(backtestSessionId) => {
+                        const s = accountSessions.find((x) => x.id === backtestSessionId);
+                        set({ backtestSessionId, model: s?.modelId ?? null, setup: null, ...(s?.pair && !form.pair ? { pair: s.pair } : {}) });
+                      }}
                       placeholder="Choose session"
                       required
                     />

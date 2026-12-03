@@ -14,7 +14,7 @@ export function AppAddTrade({ context, accountId, session }: { context: EntryCon
   const [id] = useState(() => crypto.randomUUID());
   return (
     <AddTrade
-      initial={{ ...EMPTY_FORM, accountId, ...(session ? { backtestSessionId: session.id, model: session.modelId } : {}) }}
+      initial={{ ...EMPTY_FORM, accountId, ...(session ? { backtestSessionId: session.id, model: session.modelId, pair: context.sessions?.find((s) => s.id === session.id)?.pair ?? null } : {}) }}
       context={context}
       note={`Times in your time zone (${context.zoneLabel}).`}
       onSave={(form) => saveTrade(form, id)}
