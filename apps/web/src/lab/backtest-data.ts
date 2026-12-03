@@ -21,7 +21,6 @@ import {
   deriveEntry,
   MODEL_TEMPLATES,
   quickEntryForm,
-  reportStats,
   ruleHash,
   sequenceCurve,
   snapshotOf,
@@ -29,14 +28,12 @@ import {
   TRADING_TEMPLATE_LONDON_NY,
   type Cohort,
   type DriftRow,
-  type GradeSnapshot,
   type QuickEntryRow,
   type RuleResults,
   type SequenceCurve,
-  type StatTrade,
   type TradingModel,
 } from "@chartemis/core";
-import { figuresOf, sessionRowOf, isRuleFollowing, type BacktestTrade, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+import { figuresOf, sessionRowOf, type BacktestTrade, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
 export { figuresOf, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
 import { tagValue } from "./grading-lab";
 
@@ -210,8 +207,6 @@ export const HASH_V2 = ruleHash(SESSION_MAR[0]!.snapshot!);
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
 export const dateLabel = (iso: string) => DATE.format(new Date(iso));
-
-const ruleFollowing = isRuleFollowing;
 
 // ---------------------------------------------------------------- /lab/backtest
 
