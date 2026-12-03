@@ -360,7 +360,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                   ) : g.toGrade ? (
                     <button
                       type="button"
-                      onClick={() => setNote(`Lab: in 6B, this opens the grading panel for trade #${t.n} here.`)}
+                      onClick={() => setNote(`Lab: in the app, this opens the grading panel for trade #${t.n} and returns here.`)}
                       className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Grade #{t.n}

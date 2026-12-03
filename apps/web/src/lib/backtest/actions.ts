@@ -161,7 +161,7 @@ export async function undoQuickTrade(id: unknown, rev: unknown): Promise<QuickTr
   ]);
   if (t.error || graded.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
   if (!t.data?.backtest_session_id) return { ok: false, message: "This trade is no longer available. Reload the page." };
-  if (graded.count) return { ok: false, message: "This trade has been graded since, so Undo is off. Archive it from Trades." };
+  if (graded.count) return { ok: false, message: "This trade has been graded since, so Undo is off." };
   const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: true, p_rev: rev });
   if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
   revalidatePath("/backtest", "layout");

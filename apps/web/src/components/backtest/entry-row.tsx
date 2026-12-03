@@ -134,6 +134,8 @@ function rowWarnings(row: RowState): string[] {
   return w;
 }
 
+/** "2026-03-25" → "Wed 25 Mar", as the session's trade list writes dates. */
+const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const noSubscribe = () => () => {};
 const storedDate = (key: string | undefined): string | null => {
   if (!key || typeof window === "undefined") return null;
@@ -263,13 +265,17 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       );
       return;
     }
-    if (busy || !input || !q?.form) return;
+    if (busy || !input) return;
+    if (!q?.form) {
+      setFailed(q?.problem === "pip-value" ? "This pair has no pip value in the account's currency yet (Settings → Instruments), so it can't be sized." : "This row can't be sized yet. Check its prices.");
+      return;
+    }
     setBusy(true);
     setFailed(null);
     rowId.current ??= crypto.randomUUID();
     const res = await persist.save(instrument.symbol, input, rowId.current);
-    setBusy(false);
     if (!res.ok) {
+      setBusy(false);
       setFailed(res.message);
       return;
     }
@@ -278,16 +284,19 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     } catch {
       // A tab that can't store the date starts the next row on the session's latest trade.
     }
-    rowId.current = null;
     if (grade) {
+      // The row stays busy, with its id, until grading opens: a second Enter or Esc meanwhile can't
+      // save a second copy.
       setStatus("Saved. Opening its grading…");
       persist.grade(res.id);
       return;
     }
+    rowId.current = null;
+    setBusy(false);
     setLast({ id: res.id, rev: res.rev });
     setRow(blank(row.date, row.direction));
     setTouched(new Set());
-    setStatus("Saved. It waits under To grade below.");
+    setStatus("Saved. It waits in the Grade column below.");
     persist.refresh();
     refs.current.open?.focus();
   };
@@ -502,7 +511,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           <Fig label="Session · window">{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
         </dl>
         <p className="type-label text-muted-foreground">
-          {`Session and window come from the open time in ${zone}.${row.nextDay ? ` Closes on ${closeDate}.` : ""}`}
+          {`Session and window come from the open time in ${zone}.${row.nextDay ? ` Closes on ${dayLabel(closeDate)}.` : ""}`}
         </p>
       </div>
       {q?.problem === "pip-value" ? <p className="type-label text-ochre">This pair has no pip value in the account&apos;s currency yet (Settings → Instruments), so it can&apos;t be sized.</p> : null}

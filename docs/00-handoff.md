@@ -1561,13 +1561,21 @@
   - db-security-auditor re-check on staging: no blocker or major. All 14 function bodies match the file (md5); grants, RLS, the one SELECT policy, keys, the session columns, the guard and Q188 triggers and the `backtest` folder kind are as designed. Minors, for a later migration: an index on `imports.backtest_session_id`; the session id check in `trade_owner_problem` and `import_trades` is case-sensitive (core sends lower case); the guard triggers run as invoker, safe while the tables stay select-only; the project-wide `service_role` TRUNCATE item now covers `backtest_sessions` (Q112 list).
 - **6B-i approved by Ikram (3 Dec)** after his staging test on the PR #76 preview. Q188 and Q189 stay as built until he answers. Not yet: merging #75 and #76, and 0027 on prod (each on his go-ahead).
 
+## Done on 3 Dec (6B-ii so far, branch `phase-6b-ii-workbench`, stacked on #76; no migration)
+- **6B-i approved by Ikram (3 Dec)**; 6B-ii started on his "progress to the next step".
+- **The session workbench:** quick entry on the session page saves into the session (`saveQuickTrade`), sized on the same balance grading checks (Q183), on the session's model. Enter saves and opens grading on `/backtest/<session>/grade/<id>`, which returns to the session; Esc saves to grade later; Undo archives the last Esc save while ungraded; N for a next-day close. Details in phase-6.md "Done in 6B-ii so far".
+- **Lab twin** `/lab/app-shell/backtest/mar` (with a 2560 capture) and `e2e/lab-backtest.spec.ts`.
+- **Reviews:** server-code, rules, ui, ux and docs-sync findings fixed (the ux blocker: a second Enter while grading opened could save a copy); minors listed in phase-6.md.
+- **Questions for Ikram:** Q190–Q192.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. Answer Q188 and Q189. Share the FX Replay export's header row when you can (Q179).
+6. Merge #75, #76 and (once approved) the 6B-ii PR, and apply 0027 to prod (each on Ikram's go-ahead).
+7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1666,6 +1674,9 @@
 | 187 | *(closed 2 Dec: no cap; a non-blocking warning, Ikram)* A session's risk % above your Risk per trade makes every trade in it a Rule break. Cap a session's risk % at your Risk per trade when it is saved (0027)? | 6B |
 | 188 | 0027 refuses changing the type of an account **with trades** between live and backtest, either way (the spec only asked for "away from backtest on an account with sessions"), so backtest trades never turn live and live trades never turn backtest. Keep it? | 6B-i staging test |
 | 189 | A cTrader position is matched by account and Position ID, so importing a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? (Check one real export; if so, match per session.) | 6B-ii |
+| 190 | A backtest trade is sized on its account's ledger in market time (every session's trades there, payouts and resets), recomputed when graded; an earlier trade added between saving and grading changes it (Q183). Size each session on its own running balance, and store the balance used on the trade (a migration)? | 6B-ii staging test |
+| 191 | Esc saves the workbench row to grade later (the spec), while Esc cancels elsewhere in the app. Keep it, or Shift+Enter to save for later and Esc to clear the row? | 6B-ii staging test |
+| 192 | A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list, now or in 6C? | 6B-ii staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

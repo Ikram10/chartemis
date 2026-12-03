@@ -136,9 +136,10 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - as built in the 6A lab (ux-reviewer, 2 Dec): focus starts in the row (and returns there after each save); one date field, then open and close typed as HH:MM in your time zone, named on the label; B and S set the side anywhere in the row (a radio group, one Tab stop); each problem shows on its own field once it is left or Save is pressed, and Save moves focus to the first one; a target on the loss side, a price more than 5% from entry and a date outside the session's range warn but still save; a close before the open is refused (a trade held past midnight is a 6B question).
 - **Live preview:** R after costs, lots (and any fallback in use), and the derived session and execution window.
 - **The loop:**
-  - **Enter** saves the trade into the session and opens the grading panel for it inline, with the 3R-iii keys: the Met → Missed → N/A cycle, tags and emotion;
+  - **Enter** saves the trade into the session and opens the grading panel for it (inline in the plan; on its own page as built, see below), with the 3R-iii keys: the Met → Missed → N/A cycle, tags and emotion;
   - **Enter** again saves the grade and returns focus to a fresh entry row;
   - **Esc** skips grading, and the trade waits in the session's "to grade" count.
+  - *As built in 6B-ii (3 Dec):* Enter opens the grading panel on its own page (`/backtest/<session>/grade/<id>`), which returns to the session after Save, with the next row on the same market date. This reuses the 3R-iii panel with its screenshot gallery instead of a second panel under the row. Undo archives the last trade saved with Esc while it is ungraded.
 - **Screenshots:** paste at any point (the 4E-ii gallery on the trade).
 - **Running strip:** trades, net R after costs, W / BE / L, Discipline and "N of target", greyed under 10 trades.
 - **Import CSV:** opens the existing import screen with the session's account preselected and the session attached.
@@ -163,7 +164,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Small samples:** a note when either side is under 30 trades: "Small sample: differences may be noise."
 
 ## What makes it seamless
-1. **One loop, no page changes:** enter → grade → next, all on the workbench.
+1. **One loop:** enter → grade → next. *(6B-ii: grading opens on its own page and returns to the workbench, so the loop changes page twice.)*
 2. **No lots or fees to type:** the session's risk % and cost per lot size each trade and keep R after costs.
 3. **The replay clock carries forward:** each new row starts at the last trade's market date.
 4. **A sample goal per session** ("34 of 100"), with figures greyed under 10 and the small-sample note under 30 on Compare.
@@ -181,10 +182,10 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - core `backtest/` (`ruleHash`, `cohorts`, `currentCohort`, `sequenceOrder`, `sequenceCurve`, `adherenceDrift`, `quickEntryForm`), 38 tests; rules-auditor findings fixed; Q184–Q187 decided;
   - lab data `apps/web/src/lab/backtest-data.ts` (two SLQ sessions, two rule sets, two live sets) with 12 tests against fixtures.md "Backtest";
   - `/lab/backtest` (the current set as the hero, sessions, earlier sets, discretionary and ungraded trades apart), `/lab/backtest/session` (running strip, keyboard entry row with a live preview, the session's trades with Grade #N), `/lab/backtest/compare` (the expectancy gap as the hero, figures beside the curves from 1600px, drawdown as step areas, rules kept equally folded away, friction kept on a bad value); 2560 captures; Backtesting sits below the sidebar divider;
-  - ui-reviewer and ux-reviewer findings fixed. Left as minor: (i) definitions on the figures; the Jan session isn't a link in the lab; the header's account selector shows on Compare (the live side comes from other accounts); no Undo or Keys help on the workbench yet (6B, with grading).
+  - ui-reviewer and ux-reviewer findings fixed. Left as minor: (i) definitions on the figures; the Jan session isn't a link in the lab; the header's account selector shows on Compare (the live side comes from other accounts); no Undo or Keys help on the workbench yet (6B, with grading; done in 6B-ii).
 - **6B — sessions and recording live (0027):**
   - sessions and New session;
-  - the workbench (quick entry and inline grading);
+  - the workbench (quick entry, and grading that returns to the session);
   - import into a session;
   - the Backtesting folder;
   - the session list's figures and the workbench's running strip, read from the session's own trades through core stats (`periodStats`, `disciplineOf`), not the dataset scope; cohort cards wait for 6C;
@@ -203,6 +204,13 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - ui and ux reviews: fixed — the session form names its model and account (not ids), Default pair picked from your instruments, blank dates say which day is missing, required fields marked; the session's name is the page title with its actions beside it and a text back link; an Account column (Account, Studied on and W/BE/L fold away below 1280px); costs show their currency; outline buttons (and links styled as buttons, which had lost their border) on `--control-border` app-wide for 3:1; Add trade prefills the session's pair and offers **Apply session costs** (lots × cost per lot on the exit fills, editable); no Missed trade on a backtest account; Grade #N opens the grading panel and returns to the session after Save; the archive confirm closes on Escape and gives focus back; a session note shows its model and market range. Left: no "Trade #N added" message after Add trade (the workbench in 6B-ii replaces it); no lab twin of Edit or the empty states.
   - lab twins `/lab/app-shell/backtest`, `/new`, `/mar` (a session), `/add-trade` and `/lab/app-shell/notebook/session`;
   - 0027 on staging (3 Dec, Ikram's go-ahead): all 11 SQL checks and the 33 allowlist checks pass; types regenerated; the advisor lists 43 signed-in functions; db-security-auditor re-check: no blocker or major, all 14 bodies match (md5). Minors for a later migration: index `imports.backtest_session_id`, a case-insensitive session id check in `trade_owner_problem` / `import_trades`, the guard triggers stay invoker (tables select-only), `service_role` TRUNCATE (Q112 list).
+- **Done in 6B-ii so far (3 Dec 2026, branch `phase-6b-ii-workbench`, stacked on #76; no migration):**
+  - the session page's **workbench**: the 6A entry row (`components/backtest/entry-row.tsx`) saving through `saveQuickTrade`: the row is rebuilt on the server (`lib/backtest/quick-input.ts`), sized on the account's balance just before the open (`balanceBefore`, the same function grading uses for Q183; else the notional 10,000 or 1.00 lot), costed from the session, on the session's model, then `save_trade` (idempotent on the row's id; a retry is recognised by that id in the session);
+  - Enter saves and opens grading on `/backtest/<session>/grade/<id>` (any of your accounts, not just the header's; Save returns to the session); Esc saves to grade later and clears the row on the same market date; Undo archives the last Esc save while it is ungraded; N puts the close on the next day; a time in a skipped clock-change hour is named on the row;
+  - a loss-side target is left out (no planned R) so the row saves; the risk note says Rule break only above your cap, decided as grading does (`isOverRiskCap`, Q120, Q185);
+  - lab twin: `/lab/app-shell/backtest/mar` (pretend saves; Enter opens `/lab/grade/19-nov`) and a 2560 capture; `e2e/lab-backtest.spec.ts` (keys, problems, next day, Esc and Undo, Enter; axe on six routes in both themes);
+  - reviews: server-code (retry by id, Undo only on an ungraded session trade, the grade route refuses another session's trade), rules (D1 loss-side target, D2–D3 risk note, D6 skipped hour, grading one trade reads only its account's ledger) and ui (one gold action, outlined toggles, Enter on Next day saves, keys in the Pair list left to it, the session strip as a `dl`) findings fixed. Left: past 5,000 closed trades or transactions on one account the workbench can't read the balance and says so (sum it in SQL later); no 2200px two-column layout for the session page; the zone label shows its IANA id; the strip's sentence repeats the model; money in the preview isn't masked in privacy (the page has no view-mode switch); Q190–Q192 below.
+  - ux review: fixed — Enter keeps the row busy, with its id, until grading opens, so a second Enter or Esc can't save a copy; Enter with no pip value says why; a next-day close is written "Wed 25 Mar"; the status names the Grade column; the lab's Grade #N note. Left (minor): no "Grade next" for trades saved with Esc (find them in the Grade column); the row has no Clear, and Undo doesn't put the typed values back; Next day and Side are tab stops before Entry; problems aren't announced when focus is already on the first; warnings share the problems' ochre; the grade route's button reads "Save & next" though it returns to the session; the lab twin's Enter opens the practice queue, not a session twin.
 - **6C — stats and comparison live:**
   - the dataset scope;
   - the Stats tab, and the `/backtest` cohorts;
@@ -216,7 +224,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - ui-reviewer and ux-reviewer after `pnpm screens`;
 - docs-sync-auditor at the end.
 
-## Questions (Ikram, 1–2 Dec 2026; Q179, Q188 and Q189 open)
+## Questions (Ikram, 1–3 Dec 2026; Q179 and Q188–Q192 open)
 
 | # | Question | Decision |
 |---|---|---|
@@ -233,6 +241,9 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
 | 188 | Refuse switching an account with trades between live and backtest (either way)? | **Open** (built as yes in 0027, from the db-security audit) |
 | 189 | A cTrader position is matched by account and Position ID, so a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? If so, match per session | **Open**: check one real export's ids (needed by 6B-ii) |
+| 190 | A backtest trade is sized on the account's ledger in **market** time (every session's trades on that account, plus payouts and resets), and grading recomputes that balance when it grades. A trade added earlier in market time (another session replaying an earlier period, an import, an Undo) between saving and grading changes it, so Q183's "the balance it was sized on" holds only if nothing earlier changed. Size each session on its own running balance (base + that session's earlier trades), and store the balance used on the trade (a migration after 0027)? | **Open** (built: the whole account's ledger, recomputed when graded) |
+| 192 | A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list (archive, with a confirm), now or in 6C? | **Open** |
+| 191 | Esc saves the row to grade later (as the spec says), while Esc cancels everywhere else in the app. Keep Esc, or move "save, grade later" to Shift+Enter and let Esc clear the row? | **Open** (built as the spec: Esc saves, with Undo) |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
@@ -252,6 +263,6 @@ Added by the docs-sync audit (2 Dec 2026), approved by Ikram the same day:
   - the sizing fallback.
 - **Database:** `backtest_rls.sql` gives `ALL_CHECKS_PASSED` on PGlite, then on staging, with the other checks and the 33 allowlist checks still passing.
 - **Screens:**
-  - e2e for the workbench keyboard loop (enter → grade → next, Esc to skip) and for Compare (friction in the URL, cohort switch);
+  - e2e for the workbench keyboard loop (enter → grade → next, Esc to skip; 6B-ii: on the lab twin, nothing saved) and for Compare (friction in the URL, cohort switch);
   - axe in both themes.
 - **Separation:** a test that live and backtest datasets never share a trade.

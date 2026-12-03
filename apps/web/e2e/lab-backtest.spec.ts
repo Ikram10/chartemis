@@ -68,7 +68,7 @@ test("the workbench: Esc saves to grade later, clears the row on the same date, 
   await expect(r.getByLabel("Preview")).toContainText("R after costs");
   await expect(r.getByLabel("Preview")).not.toContainText("R after costs—");
   await page.keyboard.press("Escape");
-  await expect(r.getByRole("status")).toHaveText("Saved. It waits under To grade below.");
+  await expect(r.getByRole("status")).toHaveText("Saved. It waits in the Grade column below.");
   await expect(r.getByLabel(/^Open/)).toHaveValue("");
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await expect(r.getByLabel("Market date")).toHaveValue(date);
