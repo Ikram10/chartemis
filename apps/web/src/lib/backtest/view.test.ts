@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAB_BACKTEST, LAB_BT_BASE } from "@/lab/app-shell-backtest";
-import { BT_SESSIONS } from "@/lab/backtest-data";
+import { BT_SESSIONS, HASH_V1, HASH_V2 } from "@/lab/backtest-data";
 import { homeView, rangeLabel, sessionView } from "./view";
 
 describe("the live Backtesting views on the lab's sessions (6B-i)", () => {
@@ -14,8 +14,23 @@ describe("the live Backtesting views on the lab's sessions (6B-i)", () => {
     }
   });
 
-  it("has no headline mixing models and rule sets until the cohorts (6C)", () => {
-    expect(home.hero).toBeNull();
+  it("the hero is SLQ's current rule set; the earlier set is a card (6C, fixtures.md \"Backtest\")", () => {
+    expect(home.hero!.title).toBe("SLQ · current rules (since 23 Nov 2026)");
+    expect(Math.round(home.hero!.figures.netR * 100) / 100).toBe(5.13);
+    expect(home.hero!.figures.trades).toBe(12);
+    expect(home.hero!.statsHref).toContain(`cohort=${HASH_V2}`);
+    expect(home.hero!.compareHref).toBeNull();
+    expect(home.earlier!.map((c) => [c.hash, c.current, c.figures.trades, Math.round(c.figures.netR * 100) / 100])).toEqual([[HASH_V1, false, 20, 9.95]]);
+    expect(home.earlierTitle).toBe("Earlier SLQ rule sets");
+  });
+
+  it("never mixes two models in a set: each model's current set is apart", () => {
+    const other = { ...LAB_BACKTEST.trades[0]!, id: "x-1", snapshot: { ...LAB_BACKTEST.trades[0]!.snapshot!, model: { ...LAB_BACKTEST.trades[0]!.snapshot!.model, id: "other", name: "Other" }, gradedAt: "2026-12-02T18:00:00Z" } };
+    const v = homeView({ ...LAB_BACKTEST, trades: [...LAB_BACKTEST.trades, other] }, LAB_BT_BASE);
+    expect(v.hero!.title).toBe("Other · current rules (since 2 Dec 2026)");
+    expect(v.hero!.figures.trades).toBe(1);
+    expect(v.earlier!.map((c) => [c.label.split(" · ")[0], c.current])).toEqual([["SLQ", false], ["SLQ", true]]);
+    expect(v.earlierTitle).toBe("Other rule sets");
   });
 
   it("counts discretionary and ungraded trades apart, and links the first to grade", () => {

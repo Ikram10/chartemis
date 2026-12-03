@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionTabs } from "@/components/backtest/backtest-stats";
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import { sessionView } from "@/lib/backtest/view";
@@ -21,6 +22,7 @@ export function LabSession({ id }: { id: string }) {
       gradesRead
       links={LINKS}
       timeZone={LAB_BACKTEST.timeZone}
+      tabs={<SessionTabs base={LAB_BT_BASE} id={id} active="trades" />}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" /> : null}
     />
   );

@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { backtestStats } from "@/lib/backtest/stats";
+import { HASH_V1, HASH_V2, SESSION_MAR } from "./backtest-data";
+import { labCohortStats, labSessionStats, labStatsInput } from "./backtest-stats";
+
+/** fixtures.md "Backtest": the Stats tab gives the approved 6A figures through the 6C builder. */
+const r2 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
+
+describe("the Stats tab on the lab backtest", () => {
+  it("the March session: version 2's figures, discretionary and ungraded trades apart (Q186)", () => {
+    const v = labSessionStats("mar");
+    expect(v.counts).toEqual({ trades: 15, ruleFollowing: 12, discretionary: 2, notGraded: 1, withoutR: 0 });
+    const f = v.figures;
+    expect(r2(f.netR)).toBe(5.13);
+    expect([f.wins, f.breakevens, f.losses]).toEqual([5, 1, 6]);
+    expect(r2(f.winRatePct)).toBe(41.67);
+    expect(r2(f.profitFactor)).toBe(1.86);
+    expect(r2(f.expectancyR)).toBe(0.43);
+    expect(r2(f.maxDrawdownR)).toBe(-2.1);
+    expect(Math.round(f.discipline!)).toBe(95);
+  });
+
+  it("the January session: version 1's figures", () => {
+    const f = labSessionStats("jan").figures;
+    expect([f.trades, r2(f.netR), f.wins, f.breakevens, f.losses]).toEqual([20, 9.95, 9, 2, 9]);
+    expect(r2(f.expectancyR)).toBe(0.5);
+    expect(Math.round(f.discipline!)).toBe(97);
+  });
+
+  it("a cohort's Stats: the current set by default, an earlier one by its hash", () => {
+    expect(labCohortStats(undefined).hash).toBe(HASH_V2);
+    expect(r2(labCohortStats(undefined).view.figures.netR)).toBe(5.13);
+    expect(labCohortStats("not-a-hash").hash).toBe(HASH_V2);
+    const v1 = labCohortStats(HASH_V1);
+    expect([v1.hash, v1.view.counts.ruleFollowing, r2(v1.view.figures.netR)]).toEqual([HASH_V1, 20, 9.95]);
+  });
+
+  it("every bucket section counts each rule-following trade once", () => {
+    const v = labSessionStats("mar");
+    for (const s of v.sections.filter((x) => ["session", "window", "weekday", "hold"].includes(x.id))) expect(s.buckets.reduce((a, b) => a + b.trades, 0)).toBe(12);
+    expect(v.sections.find((s) => s.id === "session")!.buckets.filter((b) => b.trades).map((b) => b.label)).toEqual(["London"]);
+  });
+
+  it("Models and rules: SLQ's Discipline and rules from the snapshots; the archived rule marked (Q-D)", () => {
+    const [m] = labSessionStats("mar").models;
+    expect(m!.name).toBe("SLQ");
+    expect(m!.trades).toBe(12);
+    expect(Math.round(m!.discipline!)).toBe(95);
+    const fvg = m!.rules.find((r) => r.id === "slq.s3.entry-fvg-ob")!;
+    expect([fvg.kept, fvg.missed]).toEqual([10, 2]);
+    const jan = labSessionStats("jan").models[0]!;
+    expect(jan.rules.find((r) => r.id === "slq.s4.limit-order")!.retired).toBe(true);
+  });
+
+  it("a trade with no R counts apart from every R figure, never 0R", () => {
+    const input = labStatsInput(SESSION_MAR);
+    const trades = input.trades.map((t, i) => (i === 0 ? { ...t, r: null } : t));
+    const v = backtestStats({ ...input, trades });
+    expect(v.counts.withoutR).toBe(1);
+    expect(v.figures.trades).toBe(12);
+    expect(r2(v.figures.netR)).toBe(r2(5.13 - 1.9));
+  });
+});

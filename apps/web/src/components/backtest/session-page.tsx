@@ -11,8 +11,8 @@ import { SessionNoteButton } from "./session-note-button";
 
 /**
  * A session's page body (Phase 6B), shared by the app and its lab twin: the actions, the running
- * strip, the workbench (quick entry and grading in one loop, 6B-ii) and the session's trades. The
- * Stats tab comes in 6C.
+ * strip, the workbench (quick entry and grading in one loop, 6B-ii) and the session's trades, under
+ * the Trades · Stats tabs (6C).
  */
 type SessionLinks = { readonly addTrade: string; readonly importCsv: string; readonly edit: string; readonly tradeBase?: string; readonly notePath?: string };
 
@@ -55,10 +55,11 @@ export function SessionActions({
 export const sessionTitle = (view: SessionPageView) => (view.session.archived ? `${view.session.name} · archived` : view.session.name);
 
 /** A session's page body: notes, the running strip and its trades (each opens its trade page). */
-export function SessionPage({ view, gradesRead, links, workbench, timeZone }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string }) {
+export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode }) {
   const { session } = view;
   return (
     <div className="flex flex-col gap-6">
+      {tabs}
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-ochre">{view.riskWarning}</p> : null}
       {!gradesRead ? <p className="type-label text-ochre">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}

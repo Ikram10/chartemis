@@ -1,7 +1,7 @@
 import "server-only";
 import { wallTime, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
 import { cache } from "react";
-import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import type { AccountForm } from "@/lib/accounts/model";
 import { loadForUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
@@ -9,13 +9,17 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import type { GradedItem } from "@/lib/grading/figures";
 import { tagIndexOf, type FilterSources } from "./filter-params";
+import { inScope, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
+export { LIVE_SCOPE, type DatasetScope } from "./dataset-scope";
 
 /**
  * The analytics dataset (Phase 5A, docs/phases/phase-5.md "Approach"): one read per request of the
  * closed live trades on the selected accounts, with what reports group and filter by (model,
  * session, window, tags, the stored grade). Reads only, after the sign-in check, scoped by RLS.
  *
- * - Backtest accounts are left out (Q125, as Q145 does for Today and Progress).
+ * - Backtest accounts are left out (Q125, as Q145 does for Today and Progress), unless the scope is
+ *   backtest (Phase 6C): then only your backtest accounts are read, whatever the header selects, and
+ *   optionally one session. The two scopes never share a read (`./dataset-scope`).
  * - Missed and sample trades never reach a figure (feature-parity decision 4).
  * - Day keys are in the user's zone; a trade belongs to the day it closed (Q126 open).
  * - At most `MAX_TRADES` trades, newest kept; past that `capped` is set and the pages say so.
@@ -30,7 +34,7 @@ export interface LiveTrade extends AnalyticsTrade {
 
 export interface Dataset {
   readonly trades: readonly LiveTrade[];
-  /** The accounts the trades come from: the selection, less backtest accounts (Q125). */
+  /** The accounts the trades come from: the selection less backtest accounts (Q125), or every backtest account (backtest scope). */
   readonly accounts: readonly AccountForm[];
   readonly timeZone: string;
   /** More than `MAX_TRADES` closed trades: the oldest were left out. */
@@ -139,10 +143,10 @@ const gradedR = (v: unknown): number | null | undefined => (v === null ? null : 
 
 const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 
-async function read(pathname: string): Promise<Dataset> {
-  const [{ selection }, types, saved, library] = await Promise.all([loadSelection(), loadAccountTypes(), loadTradingSettings(pathname), loadLibrary(pathname)]);
+async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
+  const [{ selection }, all, types, saved, library] = await Promise.all([loadSelection(), loadAccounts(), loadAccountTypes(), loadTradingSettings(pathname), loadLibrary(pathname)]);
   const backtest = new Set(types.filter((t) => t.isBacktest || t.category === "backtest").map((t) => t.id));
-  const accounts = selection.accounts.filter((a) => !backtest.has(a.typeId));
+  const accounts = scopeAccounts(selection.accounts, all, backtest, scope);
   const timeZone = saved.settings?.timeZone ?? "UTC";
   const tagCategories = library.library
     .filter((c) => !c.archived)
@@ -165,21 +169,27 @@ async function read(pathname: string): Promise<Dataset> {
   const supabase = await createClient();
   // Newest first, so a cap keeps the recent trades; put back in close order below.
   const trades = await pages(
-    (f, t) =>
-      supabase
+    (f, t) => {
+      const q = supabase
         .from("trades")
-        .select("id, account_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window")
-        .in("account_id", ids)
+        .select("id, account_id, backtest_session_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window")
+        .in("account_id", ids);
+      return (scope.kind === "backtest" && scope.session ? q.eq("backtest_session_id", scope.session) : q)
         .is("archived_at", null)
         .eq("trade_type", "live")
         .not("closed_at", "is", null)
         .not("net", "is", null)
         .order("closed_at", { ascending: false })
         .order("id")
-        .range(f, t),
+        .range(f, t);
+    },
     MAX_TRADES,
   );
-  const tradeIds = trades.rows.map((t) => t.id);
+  // The query already scopes the rows; this keeps a live dataset free of backtest trades (and the
+  // reverse) whatever the query, as the separation test checks (`./dataset-scope`).
+  const scopeIds = new Set(ids);
+  const rows = trades.rows.filter((t) => inScope(t, scopeIds, scope));
+  const tradeIds = rows.map((t) => t.id);
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups and R as graded are read (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
@@ -193,7 +203,7 @@ async function read(pathname: string): Promise<Dataset> {
     if (tag) tagsOf.set(row.trade_id, [...(tagsOf.get(row.trade_id) ?? []), tag]);
   }
   const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
-  const out: LiveTrade[] = trades.rows
+  const out: LiveTrade[] = rows
     .slice()
     .reverse()
     .map((t) => {
@@ -269,5 +279,7 @@ async function read(pathname: string): Promise<Dataset> {
   };
 }
 
-/** The dataset for this request (one read, however many parts of the page use it). */
-export const loadDataset = cache(async (pathname: string): Promise<Dataset> => (await loadForUser(pathname, () => read(pathname))).data);
+const cachedDataset = cache(async (pathname: string, key: string): Promise<Dataset> => (await loadForUser(pathname, () => read(pathname, scopeFromKey(key)))).data);
+
+/** The dataset for this request and scope (one read, however many parts of the page use it); live by default. */
+export const loadDataset = (pathname: string, scope: DatasetScope = LIVE_SCOPE): Promise<Dataset> => cachedDataset(pathname, scopeKey(scope));

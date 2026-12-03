@@ -19,6 +19,7 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
+import { useROnly } from "./reports-context";
 import { AmountText, Figure, pct, PlainText, ratio, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
 
 const { colors, axis } = chartTheme;
@@ -119,6 +120,8 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
 function BucketTable({ section, buckets, labelOf }: { section: BucketSection; buckets: readonly RepBucket[]; labelOf: (b: RepBucket, i: number) => string }) {
   const netLabel = useNetLabel();
   const lots = useLots();
+  // A backtest page reads in R only: lots there are sized on a notional balance (6C).
+  const showLots = !useROnly();
   const dash = <span className="text-muted-foreground">—</span>;
   return (
     <Table className="text-[13px]" scrollLabel={`${section.title} table`}>
@@ -130,7 +133,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
           <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Profit factor (R)</TableHead>
-          <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead>
+          {showLots ? <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -154,7 +157,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell className="text-right">
                 {!b.trades ? dash : b.profitFactor === null ? <span className="type-label text-muted-foreground">— no losses</span> : <PlainText className={cn(small && "text-muted-foreground")}>{ratio(b.profitFactor)}</PlainText>}
               </TableCell>
-              <TableCell className="text-right tabular-nums">{b.trades ? lots(b.volume) : dash}</TableCell>
+              {showLots ? <TableCell className="text-right tabular-nums">{b.trades ? lots(b.volume) : dash}</TableCell> : null}
             </TableRow>
           );
         })}

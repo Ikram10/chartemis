@@ -354,7 +354,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/backtest" as Route,
     title: "Backtesting (live)",
-    description: "Phase 6B-i: the live Backtesting home on the two sample sessions, with discretionary and ungraded trades apart.",
+    description: "Phase 6B-i, 6C-i: the live Backtesting home on the two sample sessions: SLQ's current rule set as the hero and the earlier set as a card (each with View stats), discretionary and ungraded trades apart.",
   },
   {
     path: "/lab/app-shell/backtest/new" as Route,
@@ -370,6 +370,22 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/app-shell/backtest/mar?wide=2560" as Route,
     title: "Session (live) at 2560px",
     description: "Phase 6B-ii: the session page and its workbench on an ultrawide screen.",
+    width: 2560,
+  },
+  {
+    path: "/lab/app-shell/backtest/mar/stats" as Route,
+    title: "Session Stats (live)",
+    description: "Phase 6C-i: a session's Stats tab in R only: net R and the figure row over rule-following graded trades, the model's rules with follow rate and cost, Sessions, Execution windows and Day & Time; discretionary and ungraded trades counted apart.",
+  },
+  {
+    path: "/lab/app-shell/backtest/stats" as Route,
+    title: "Rule set Stats (live)",
+    description: "Phase 6C-i: SLQ's current rule set (cohort) across sessions, with the rule-set picker.",
+  },
+  {
+    path: "/lab/app-shell/backtest/stats?wide=2560" as Route,
+    title: "Rule set Stats (live) at 2560px",
+    description: "Phase 6C-i: a rule set's Stats on an ultrawide screen.",
     width: 2560,
   },
   {

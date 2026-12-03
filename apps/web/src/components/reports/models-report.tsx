@@ -59,7 +59,7 @@ function RuleRow({ r }: { r: RuleReportLine }) {
 /** Worst cost first; a rule with no cost last. */
 const byCost = (a: RuleReportLine, b: RuleReportLine) => (a.costR ?? Number.POSITIVE_INFINITY) - (b.costR ?? Number.POSITIVE_INFINITY);
 
-function ModelCard({ m }: { m: ModelReportLine }) {
+function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: boolean }) {
   const small = isSmallSample(m.withR);
   // Rules missed at least once lead; rules kept on every graded trade fold away (ui-reviewer, 30 Nov).
   const missed = m.rules.filter((r) => r.missed > 0);
@@ -79,49 +79,58 @@ function ModelCard({ m }: { m: ModelReportLine }) {
   );
   return (
     <section aria-labelledby={`model-${m.id}`} className="card-surface flex min-w-0 flex-col gap-4 p-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {rulesOnly ? (
         <div className="flex flex-col gap-1">
           <h2 id={`model-${m.id}`} className="type-card-title">
-            {m.name}
+            {`${m.name} · rules`}
           </h2>
-          <SampleSized trades={m.trades}>
-            <AmountText amount={m.net} className="type-kpi" muted={small} />
-          </SampleSized>
+          <p className="type-label text-muted-foreground">Each rule&rsquo;s follow rate and cost from the trades graded on it, as graded. Under 10 trades a rule&rsquo;s figures are greyed.</p>
         </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2">
-          <div className="flex flex-col gap-0.5">
-            <dt className="type-label text-muted-foreground">W / BE / L</dt>
-            <dd className="text-sm font-semibold tabular-nums">
-              {m.wins} / {m.breakevens} / {m.losses}
-            </dd>
+      ) : (
+      <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id={`model-${m.id}`} className="type-card-title">
+              {m.name}
+            </h2>
+            <SampleSized trades={m.trades}>
+              <AmountText amount={m.net} className="type-kpi" muted={small} />
+            </SampleSized>
           </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="type-label text-muted-foreground">Win %</dt>
-            <dd className={cn("text-sm font-semibold", small && "text-muted-foreground")}>
-              <PlainText>{pct(m.winRatePct)}</PlainText>
-            </dd>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="type-label text-muted-foreground">Profit factor</dt>
-            <dd className={cn("text-sm font-semibold", small && "text-muted-foreground")}>
-              <PlainText>{noLosses(m.profitFactor, m.losses)}</PlainText>
-            </dd>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="type-label text-muted-foreground">Expectancy</dt>
-            <dd className="text-sm font-semibold">
-              <SignedRText value={m.expectancyR} bySign muted={small} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="type-label text-muted-foreground">Discipline</dt>
-            <dd className="text-sm font-semibold">
-              {m.discipline === null ? "—" : <PlainText className={cn(isSmallSample(m.graded) && "text-muted-foreground")}>{pct(m.discipline)}</PlainText>}
-              <span className="type-label ml-1 font-normal text-muted-foreground">of {m.graded} graded</span>
-            </dd>
-          </div>
-        </dl>
-      </div>
+          <dl className="flex flex-wrap gap-x-8 gap-y-2">
+            <div className="flex flex-col gap-0.5">
+              <dt className="type-label text-muted-foreground">W / BE / L</dt>
+              <dd className="text-sm font-semibold tabular-nums">
+                {m.wins} / {m.breakevens} / {m.losses}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="type-label text-muted-foreground">Win %</dt>
+              <dd className={cn("text-sm font-semibold", small && "text-muted-foreground")}>
+                <PlainText>{pct(m.winRatePct)}</PlainText>
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="type-label text-muted-foreground">Profit factor</dt>
+              <dd className={cn("text-sm font-semibold", small && "text-muted-foreground")}>
+                <PlainText>{noLosses(m.profitFactor, m.losses)}</PlainText>
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="type-label text-muted-foreground">Expectancy</dt>
+              <dd className="text-sm font-semibold">
+                <SignedRText value={m.expectancyR} bySign muted={small} />
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="type-label text-muted-foreground">Discipline</dt>
+              <dd className="text-sm font-semibold">
+                {m.discipline === null ? "—" : <PlainText className={cn(isSmallSample(m.graded) && "text-muted-foreground")}>{pct(m.discipline)}</PlainText>}
+                <span className="type-label ml-1 font-normal text-muted-foreground">of {m.graded} graded</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
       {m.rules.length ? (
         <div className="flex max-w-[1280px] flex-col gap-3">
           {missed.length ? (
@@ -167,6 +176,11 @@ function ModelCard({ m }: { m: ModelReportLine }) {
       )}
     </section>
   );
+}
+
+/** One model's rules only (follow rate, cost, net when kept), for a page that shows the model's figures itself (the backtest Stats tab, 6C). */
+export function ModelRules({ m }: { m: ModelReportLine }) {
+  return <ModelCard m={m} rulesOnly />;
 }
 
 function Headline({ label, name, children, hero = false }: { label: string; name: string | null; children?: ReactNode; hero?: boolean }) {

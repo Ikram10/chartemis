@@ -19,8 +19,8 @@ import { formatR } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
-import type { BacktestTrade, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
-import type { BtCohortCard, CompareView } from "@/lab/backtest-data";
+import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
+import type { CompareView } from "@/lab/backtest-data";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -71,7 +71,7 @@ export function Fig({ label, children, muted }: { label: string; children: React
   );
 }
 
-function FigureRow({ f }: { f: BtFigures }) {
+export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);
   return (
     <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -103,8 +103,10 @@ export interface BacktestHero {
   readonly title: string;
   readonly figures: BtFigures;
   readonly note: string;
-  /** "Compare with live", or null until Compare is built (6C). */
+  /** "Compare with live", or null until Compare is built (6C-ii). */
   readonly compareHref: string | null;
+  /** The rule set's Stats page (6C); null where there is none. */
+  readonly statsHref?: string | null;
 }
 
 /** Trades counted apart: their count, net R over those with an R, and how many have none (4A). */
@@ -125,10 +127,12 @@ function BucketR({ bucket }: { bucket: Bucket }) {
 
 export interface BacktestHomeProps {
   readonly sessions: readonly BtSessionRow[];
-  /** The hero: the current rule set (lab). Null in the app until the 6C cohorts, and with no graded trades. */
+  /** The hero: a model's current rule set (the one graded most recently). Null with no rule-following graded trade. */
   readonly hero: BacktestHero | null;
-  /** Earlier rule sets (lab; the app shows them in 6C). */
+  /** The other rule sets: the model's earlier ones, and other models' (6C). */
   readonly earlier?: readonly BtCohortCard[];
+  /** The rule-set cards' heading ("Earlier SLQ rule sets", "Other rule sets"). */
+  readonly earlierTitle?: string;
   readonly discretionary: Bucket;
   readonly notGraded: number;
   readonly notGradedHref: string | null;
@@ -138,7 +142,7 @@ export interface BacktestHomeProps {
   readonly newSessionHref: string | null;
 }
 
-export function BacktestHome({ sessions, hero, earlier = [], discretionary, notGraded, notGradedHref, noSession, newSessionHref }: BacktestHomeProps) {
+export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Earlier SLQ rule sets", discretionary, notGraded, notGradedHref, noSession, newSessionHref }: BacktestHomeProps) {
   return (
     <div className="flex flex-col gap-6">
       {hero ? (
@@ -151,10 +155,19 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
               <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} />
               <p className="type-label text-muted-foreground">{hero.note}</p>
             </div>
-            {hero.compareHref ? (
-              <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary" })}>
-                Compare with live
-              </Link>
+            {hero.statsHref || hero.compareHref ? (
+              <div className="flex flex-wrap gap-2">
+                {hero.statsHref ? (
+                  <Link href={hero.statsHref as Route} className={buttonVariants({ variant: "outline" })}>
+                    View stats
+                  </Link>
+                ) : null}
+                {hero.compareHref ? (
+                  <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary" })}>
+                    Compare with live
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
           </div>
           <FigureRow f={hero.figures} />
@@ -259,7 +272,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
       {earlier.length ? (
       <section aria-labelledby="bt-cohorts" className="card-surface flex flex-col gap-3 p-5">
         <h2 id="bt-cohorts" className="type-card-title">
-          Earlier SLQ rule sets
+          {earlierTitle}
         </h2>
         <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. The current set is above.</p>
         <div className="grid gap-4 lg:grid-cols-2 min-[2200px]:grid-cols-1">
@@ -280,9 +293,20 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
                   <SignedRText value={c.figures.maxDrawdownR} muted={isSmallSample(c.figures.trades)} />
                 </Fig>
               </dl>
-              <Link href={"/lab/backtest/compare?bt=earlier" as Route} className="type-label self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Compare this set with live
-              </Link>
+              {c.statsHref || c.compareHref ? (
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {c.statsHref ? (
+                    <Link href={c.statsHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      View stats<span className="sr-only">{` for ${c.label}`}</span>
+                    </Link>
+                  ) : null}
+                  {c.compareHref ? (
+                    <Link href={c.compareHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      Compare this set with live
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </article>
           ))}
         </div>
