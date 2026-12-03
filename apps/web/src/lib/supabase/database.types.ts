@@ -24,10 +24,11 @@ export type Database = {
           from_account_id: string | null
           id: string
           name: string
-          rules: Json
+          rules: NonNullable<Json>
           size: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           breakeven_r?: number
           category: string
@@ -37,7 +38,7 @@ export type Database = {
           from_account_id?: string | null
           id?: string
           name: string
-          rules?: Json
+          rules?: NonNullable<Json>
           size: number
           user_id?: string
         }
@@ -50,7 +51,7 @@ export type Database = {
           from_account_id?: string | null
           id?: string
           name?: string
-          rules?: Json
+          rules?: NonNullable<Json>
           size?: number
           user_id?: string
         }
@@ -87,6 +88,7 @@ export type Database = {
           weekly_target_amount: number | null
           weekly_target_pct: number | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           daily_loss_amount?: number | null
@@ -151,6 +153,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -189,6 +192,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_type_id: string
           base_balance: number
@@ -245,6 +249,7 @@ export type Database = {
           created_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -265,6 +270,7 @@ export type Database = {
           trade_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           day?: string | null
           expires_at: string
@@ -312,6 +318,7 @@ export type Database = {
           trade_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day?: string | null
@@ -370,6 +377,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           archived_at?: string | null
@@ -406,7 +414,22 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "backtest_sessions_account_id_user_id_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "backtest_sessions_model_id_user_id_fkey"
+            columns: ["model_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "models"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       daily_entries: {
         Row: {
@@ -424,6 +447,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           confidence?: number | null
@@ -467,6 +491,7 @@ export type Database = {
           time_basis: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           at: string
           currency: string
@@ -491,14 +516,14 @@ export type Database = {
       }
       imports: {
         Row: {
-          backtest_session_id: string | null
           account_id: string
+          backtest_session_id: string | null
           blocked: number
           closes_added: number
           created_at: string
           file_name: string
           id: string
-          restore: Json
+          restore: NonNullable<Json>
           seq: number
           skipped: number
           source: string
@@ -506,15 +531,16 @@ export type Database = {
           undone_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          backtest_session_id?: string | null
           account_id: string
+          backtest_session_id?: string | null
           blocked?: number
           closes_added?: number
           created_at?: string
           file_name: string
           id?: string
-          restore?: Json
+          restore?: NonNullable<Json>
           seq?: never
           skipped?: number
           source: string
@@ -523,14 +549,14 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          backtest_session_id?: string | null
           account_id?: string
+          backtest_session_id?: string | null
           blocked?: number
           closes_added?: number
           created_at?: string
           file_name?: string
           id?: string
-          restore?: Json
+          restore?: NonNullable<Json>
           seq?: never
           skipped?: number
           source?: string
@@ -545,6 +571,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "imports_backtest_session_fk"
+            columns: ["backtest_session_id", "account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_sessions"
+            referencedColumns: ["id", "account_id", "user_id"]
           },
         ]
       }
@@ -564,6 +597,7 @@ export type Database = {
           symbol: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           asset_class: string
@@ -613,6 +647,7 @@ export type Database = {
           template_key: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           colour?: string | null
@@ -659,6 +694,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_template_id?: string | null
@@ -694,7 +730,7 @@ export type Database = {
       notes: {
         Row: {
           backtest_session_id: string | null
-          body: Json
+          body: NonNullable<Json>
           body_text: string
           created_at: string
           favorite: boolean
@@ -708,16 +744,17 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           backtest_session_id?: string | null
-          body: Json
+          body: NonNullable<Json>
           body_text?: string
           created_at?: string
           favorite?: boolean
           folder_id: string
           id: string
           rev?: number
-          search_text?: string | null
+          search_text?: never
           title?: string
           trade_id?: string | null
           trashed_at?: string | null
@@ -726,14 +763,14 @@ export type Database = {
         }
         Update: {
           backtest_session_id?: string | null
-          body?: Json
+          body?: NonNullable<Json>
           body_text?: string
           created_at?: string
           favorite?: boolean
           folder_id?: string
           id?: string
           rev?: number
-          search_text?: string | null
+          search_text?: never
           title?: string
           trade_id?: string | null
           trashed_at?: string | null
@@ -741,6 +778,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notes_backtest_session_fk"
+            columns: ["backtest_session_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_sessions"
+            referencedColumns: ["id", "user_id"]
+          },
           {
             foreignKeyName: "notes_folder_id_user_id_fkey"
             columns: ["folder_id", "user_id"]
@@ -766,6 +810,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           key: string
@@ -795,6 +840,7 @@ export type Database = {
           occurred_on: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
@@ -832,6 +878,7 @@ export type Database = {
           user_id: string
           viewed_at: string
         }
+        ComputedFields: never
         Insert: {
           kind: string
           period_start: string
@@ -857,6 +904,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           graded?: boolean
@@ -902,6 +950,7 @@ export type Database = {
           text: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           applies_to?: string
           archived_at?: string | null
@@ -962,6 +1011,7 @@ export type Database = {
           template_key: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           description?: string | null
@@ -998,6 +1048,7 @@ export type Database = {
           model_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           model_id: string
@@ -1031,6 +1082,7 @@ export type Database = {
           tag_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           model_id: string
           tag_id: string
@@ -1072,6 +1124,7 @@ export type Database = {
           user_id: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[]
           archived_at?: string | null
@@ -1120,6 +1173,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1160,6 +1214,7 @@ export type Database = {
           trade_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           at: string
@@ -1234,6 +1289,7 @@ export type Database = {
           user_id: string
           verdict: string
         }
+        ComputedFields: never
         Insert: {
           a_plus?: boolean
           discretionary?: boolean
@@ -1297,6 +1353,7 @@ export type Database = {
           trade_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           reason?: string | null
           result: string
@@ -1334,6 +1391,7 @@ export type Database = {
           trade_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           tag_id: string
           trade_id: string
@@ -1363,9 +1421,9 @@ export type Database = {
       }
       trades: {
         Row: {
-          backtest_session_id: string | null
           account_id: string
           archived_at: string | null
+          backtest_session_id: string | null
           closed_at: string | null
           commission: number
           created_at: string
@@ -1405,10 +1463,11 @@ export type Database = {
           user_id: string
           window: string | null
         }
+        ComputedFields: never
         Insert: {
-          backtest_session_id?: string | null
           account_id: string
           archived_at?: string | null
+          backtest_session_id?: string | null
           closed_at?: string | null
           commission?: number
           created_at?: string
@@ -1449,9 +1508,9 @@ export type Database = {
           window?: string | null
         }
         Update: {
-          backtest_session_id?: string | null
           account_id?: string
           archived_at?: string | null
+          backtest_session_id?: string | null
           closed_at?: string | null
           commission?: number
           created_at?: string
@@ -1500,6 +1559,13 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
           {
+            foreignKeyName: "trades_backtest_session_fk"
+            columns: ["backtest_session_id", "account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_sessions"
+            referencedColumns: ["id", "account_id", "user_id"]
+          },
+          {
             foreignKeyName: "trades_import_id_user_id_fkey"
             columns: ["import_id", "user_id"]
             isOneToOne: false
@@ -1530,22 +1596,23 @@ export type Database = {
           drawdown_reduced_pct: number | null
           drawdown_restore_fraction: number | null
           drawdown_trigger_pct: number | null
-          execution_windows: Json
+          execution_windows: NonNullable<Json>
           instruments_rev: number
           max_open_risk_pct: number | null
           max_risk_pct: number | null
           max_trades_per_day: number | null
-          news: Json
+          news: NonNullable<Json>
           order_type: string
           rev: number
           risk_cap_mistake_tag_id: string | null
-          sessions: Json
+          sessions: NonNullable<Json>
           stop_never_widened: boolean
           template_key: string | null
           time_zone: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           anchor_zone?: string | null
           daily_stop_pct?: number | null
@@ -1553,16 +1620,16 @@ export type Database = {
           drawdown_reduced_pct?: number | null
           drawdown_restore_fraction?: number | null
           drawdown_trigger_pct?: number | null
-          execution_windows?: Json
+          execution_windows?: NonNullable<Json>
           instruments_rev?: number
           max_open_risk_pct?: number | null
           max_risk_pct?: number | null
           max_trades_per_day?: number | null
-          news?: Json
+          news?: NonNullable<Json>
           order_type?: string
           rev?: number
           risk_cap_mistake_tag_id?: string | null
-          sessions?: Json
+          sessions?: NonNullable<Json>
           stop_never_widened?: boolean
           template_key?: string | null
           time_zone: string
@@ -1576,16 +1643,16 @@ export type Database = {
           drawdown_reduced_pct?: number | null
           drawdown_restore_fraction?: number | null
           drawdown_trigger_pct?: number | null
-          execution_windows?: Json
+          execution_windows?: NonNullable<Json>
           instruments_rev?: number
           max_open_risk_pct?: number | null
           max_risk_pct?: number | null
           max_trades_per_day?: number | null
-          news?: Json
+          news?: NonNullable<Json>
           order_type?: string
           rev?: number
           risk_cap_mistake_tag_id?: string | null
-          sessions?: Json
+          sessions?: NonNullable<Json>
           stop_never_widened?: boolean
           template_key?: string | null
           time_zone?: string
@@ -1615,6 +1682,12 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       attachment_owner_problem: { Args: { p: Json }; Returns: string }
+      backtest_date_ok: { Args: { p: Json }; Returns: boolean }
+      backtest_num_ok: {
+        Args: { p: Json; p_max: number; p_min: number; p_open: boolean }
+        Returns: boolean
+      }
+      backtest_session_problem: { Args: { p: Json }; Returns: string }
       blueprint_limit_problem: {
         Args: {
           p_amount: Json
@@ -1646,16 +1719,26 @@ export type Database = {
         Args: { p_id: string; p_source: string }
         Returns: string
       }
-      empty_note_trash: { Args: never; Returns: Json }
-      ensure_notebook: { Args: never; Returns: undefined }
-      ensure_progress_rules: { Args: never; Returns: undefined }
-      ensure_user_defaults: { Args: never; Returns: undefined }
+      empty_note_trash: { Args: Record<PropertyKey, never>; Returns: Json }
+      ensure_notebook: { Args: Record<PropertyKey, never>; Returns: undefined }
+      ensure_progress_rules: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      ensure_user_defaults: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       folder_name_problem: { Args: { p_name: string }; Returns: string }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
       instrument_shape_ok: {
         Args: { p: Json; p_need_id: boolean }
+        Returns: boolean
+      }
+      is_backtest_account: {
+        Args: { me: string; p_account: string }
         Returns: boolean
       }
       journal_day_problem: {
@@ -1791,7 +1874,10 @@ export type Database = {
         Args: { p_rev: number; p_settings: Json }
         Returns: number
       }
-      seed_account_types: { Args: never; Returns: undefined }
+      seed_account_types: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       set_backtest_session_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number
