@@ -33,7 +33,8 @@ export function SessionActions({
     <>
       {session.archived ? null : (
         <>
-          <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm" })}>
+          {/* The workbench's Save is this page's one primary action; the full form is secondary. */}
+          <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Add trade
           </Link>
           <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>

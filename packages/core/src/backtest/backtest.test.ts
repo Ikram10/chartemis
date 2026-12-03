@@ -289,6 +289,17 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     expect(d.session).toBe("london");
   });
 
+  it("leaves out a target on the loss side, so the trade still saves (no planned R)", () => {
+    for (const target of [1.0985, 1.1]) {
+      const q = quickEntryForm({ ...row, target }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });
+      expect(q.form!.target).toBeNull();
+      expect(deriveEntry(q.form!, ctx).missing).toEqual([]);
+    }
+    const short = quickEntryForm({ ...row, direction: "short", stop: 1.102, target: 1.103, exit: 1.099 }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });
+    expect(short.form!.target).toBeNull();
+    expect(deriveEntry(short.form!, ctx).missing).toEqual([]);
+  });
+
   it("rounds lots down, so the risk never exceeds the session's risk %", () => {
     // 1% of 50,000 = $500; 17 pips × $10 = $170 per lot → 2.941… → 2.94 lots.
     const q = quickEntryForm({ ...row, stop: 1.0983 }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 50_000 });

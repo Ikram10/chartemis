@@ -364,7 +364,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/backtest/mar" as Route,
     title: "Session (live)",
-    description: "Phase 6B-i: a session's page with Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
+    description: "Phase 6B-ii: a session's page with the workbench (quick entry, Enter to grade, Esc to grade later, Undo), Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
+  },
+  {
+    path: "/lab/app-shell/backtest/mar?wide=2560" as Route,
+    title: "Session (live) at 2560px",
+    description: "Phase 6B-ii: the session page and its workbench on an ultrawide screen.",
+    width: 2560,
   },
   {
     path: "/lab/app-shell/backtest/add-trade" as Route,

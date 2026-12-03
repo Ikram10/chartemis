@@ -318,7 +318,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
   const TIME = timeIn(timeZone);
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section aria-labelledby="session-trades" className="card-surface flex w-full max-w-[1200px] flex-col gap-3 p-5">
+    <section aria-labelledby="session-trades" className="card-surface flex w-full flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
         Trades in this session
       </h2>

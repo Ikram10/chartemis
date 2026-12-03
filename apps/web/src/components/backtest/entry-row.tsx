@@ -1,6 +1,6 @@
 "use client";
 
-import { deriveEntry, parseWallTime, quickEntryForm, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { deriveEntry, isOverRiskCap, parseWallTime, quickEntryForm, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { RValue } from "@/components/r-value";
 import { Button } from "@/components/ui/button";
@@ -202,10 +202,21 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const q = input && instrument ? quickEntryForm(input, session, { instrument, accountCurrency, balance }) : null;
   const d = q?.form ? deriveEntry(q.form, { accountCurrency, settings }) : null;
   const sizing = q?.sizing ?? null;
-  const overCap = sizing && riskCapPct !== null ? sizing.riskPct > riskCapPct : false;
+  // As grading decides it (Q120: exactly on the cap is within it).
+  const overCap = sizing ? isOverRiskCap(sizing.riskPct, riskCapPct) : false;
+  // A time that doesn't exist in your zone (the spring-forward hour) can't be saved.
+  const closed = input ? parseWallTime(input.closeTime, zone) : null;
+  const clockProblem = (opened && !opened.ok) || (closed && !closed.ok) ? `${opened && !opened.ok ? "The open" : "The close"} falls in the hour skipped by a clock change in ${zone}. Pick another minute.` : null;
   const outOfRange = DATE.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
   const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
   const money = (v: number) => `${moneySymbol}${v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  // Q185: above the session's risk % (even at 0.01 lot) still saves; only above your cap is it a Rule break.
+  const riskNote = (z: NonNullable<typeof sizing>) => {
+    const pct = `${z.riskPct.toFixed(2)}%`;
+    const first = z.aboveSessionRisk ? `Even 0.01 lot risks ${pct}, above the session's ${session.riskPct}%.` : `This size risks ${pct}.`;
+    return overCap ? `${first} That is above your ${riskCapPct}% cap, so it saves and its grade will read Rule break.` : `${first} It still saves.`;
+  };
 
   const change = (k: keyof RowState, v: string) => {
     setRow((r) => ({ ...r, [k]: v }));
@@ -336,6 +347,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         className="flex flex-wrap items-end gap-3"
         aria-busy={busy || undefined}
         onKeyDown={(e) => {
+          // Keys inside the Pair list (its typeahead, Esc to close it) belong to the list.
+          const t = e.target as HTMLElement;
+          if (t.closest('[role="listbox"],[role="combobox"]') || refs.current.symbol?.getAttribute("aria-expanded") === "true") return;
           const key = e.key.toLowerCase();
           if ((key === "b" || key === "s" || key === "n") && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
@@ -401,9 +415,16 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           type="button"
           aria-pressed={row.nextDay}
           onClick={toggleNextDay}
+          onKeyDown={(e) => {
+            // Enter saves, as everywhere in the row; Space toggles.
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
           className={cn(
             "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground hover:text-foreground",
+            row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
           )}
         >
           Next day (N)
@@ -438,7 +459,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   data-dir={dir}
                   className={cn(
                     "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground hover:text-foreground",
+                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
                   )}
                 >
                   {dir === "long" ? "Long (B)" : "Short (S)"}
@@ -451,8 +472,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {text("stop", "Stop", { mono: true, width: "w-28" })}
         {text("target", "Target (optional)", { mono: true, width: "w-28" })}
         {text("exit", "Exit", { mono: true, width: "w-28" })}
-        <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save"} <kbd className="type-micro ml-1 font-mono opacity-80">Enter</kbd>
+        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
+          {busy ? "Saving…" : "Save"} <kbd aria-hidden className="type-micro ml-1 font-mono">Enter</kbd>
         </Button>
       </form>
 
@@ -485,12 +506,10 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </p>
       </div>
       {q?.problem === "pip-value" ? <p className="type-label text-ochre">This pair has no pip value in the account&apos;s currency yet (Settings → Instruments), so it can&apos;t be sized.</p> : null}
+      {clockProblem ? <p className="type-label text-ochre">{clockProblem}</p> : null}
       {sizing && (sizing.aboveSessionRisk || overCap) ? (
         <p className="type-label text-ochre">
-          {sizing.aboveSessionRisk
-            ? `Even 0.01 lot risks ${sizing.riskPct.toFixed(2)}%, above the session's ${session.riskPct}%.`
-            : `This size risks ${sizing.riskPct.toFixed(2)}%, above your ${riskCapPct}% cap.`}{" "}
-          It saves, and its grade will read Rule break.
+          {riskNote(sizing)}
         </p>
       ) : null}
       {warnings.length ? (

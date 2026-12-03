@@ -23,7 +23,8 @@ export default async function SessionGradePage({ params }: PageProps<"/backtest/
   if (!isUuid(session) || !isUuid(id)) notFound();
   // The trade must be one of this session's, so "Back to the session" leads where it came from.
   const [data, owner] = await Promise.all([loadGradingData(id), createClient().then((s) => s.from("trades").select("backtest_session_id").eq("id", id).maybeSingle())]);
-  if (owner.data && owner.data.backtest_session_id !== session) notFound();
+  if (owner.error) throw new Error("Could not read the trade to grade");
+  if (!owner.data || owner.data.backtest_session_id !== session) notFound();
   const back = { href: `/backtest/${session}`, label: "Back to the session" };
   if (!data.trades[id]) {
     return (
