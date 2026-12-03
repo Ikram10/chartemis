@@ -43,6 +43,8 @@ export function scopeAccounts<A extends ScopedAccount>(selected: readonly A[], a
  */
 export function inScope(row: { readonly account_id: string; readonly backtest_session_id: string | null }, accountIds: ReadonlySet<string>, scope: DatasetScope): boolean {
   if (!accountIds.has(row.account_id)) return false;
+  // Live trades never have a session (0027, guardrail 5 and Q188 keep sessions on backtest accounts).
   if (scope.kind === "live") return row.backtest_session_id === null;
-  return scope.session === undefined || row.backtest_session_id === scope.session;
+  // An empty session means every session, as the query and `scopeKey` read it.
+  return !scope.session || row.backtest_session_id === scope.session;
 }

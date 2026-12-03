@@ -51,6 +51,7 @@ describe("the separation of live and backtest", () => {
     expect(read([], { kind: "backtest" })).toEqual(["t-bt-a", "t-bt-b", "t-bt-none"]);
     expect(read([], { kind: "backtest", session: "s-a" })).toEqual(["t-bt-a"]);
     expect(read([], { kind: "backtest", session: "s-c" })).toEqual([]);
+    expect(read([], { kind: "backtest", session: "" })).toEqual(["t-bt-a", "t-bt-b", "t-bt-none"]);
   });
 });
 
