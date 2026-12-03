@@ -1567,7 +1567,7 @@
 - **Lab twin** `/lab/app-shell/backtest/mar` (with a 2560 capture) and `e2e/lab-backtest.spec.ts`.
 - **Reviews:** server-code, rules, ui, ux and docs-sync findings fixed (the ux blocker: a second Enter while grading opened could save a copy); minors listed in phase-6.md.
 - **Questions for Ikram:** Q190–Q192.
-- **PR #77** opened (3 Dec), stacked on #76; awaiting Ikram's staging test.
+- **PR #77** opened (3 Dec), stacked on #76. **6B-ii approved by Ikram (3 Dec)** on the PR #77 preview, with grading on its own page (not inline). Q190–Q192 stay as built until he answers. **6B is built and approved.** Not yet: merging #75–#77, and 0027 on prod (each on his go-ahead).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
