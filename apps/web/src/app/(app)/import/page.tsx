@@ -11,21 +11,23 @@ import { loadEntryContext } from "@/lib/trades/data";
 /** Import (Phase 4B-ii): a cTrader history export into one of the user's accounts. */
 export const metadata: Metadata = { title: "Import trades" };
 
-export default function ImportPage() {
+export default function ImportPage({ searchParams }: PageProps<"/import">) {
   return (
     <AppShell active={null} variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Import trades" soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
         <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
-          <Body />
+          <Body searchParams={searchParams} />
         </Suspense>
       </div>
     </AppShell>
   );
 }
 
-async function Body() {
-  const { accounts, instruments, hasSettings, settings, selectedAccountId } = await loadEntryContext("/import");
+async function Body({ searchParams }: { searchParams: PageProps<"/import">["searchParams"] }) {
+  const [{ accounts, instruments, hasSettings, settings, selectedAccountId, sessions, newSessionHref }, query] = await Promise.all([loadEntryContext("/import"), searchParams]);
+  // From a session's page (`?session=`): the import starts on its account and session.
+  const session = typeof query.session === "string" ? sessions?.find((x) => x.id === query.session) : undefined;
   const missing = !accounts.length
     ? { text: "Add an account first: every trade belongs to one.", href: "/settings/accounts/add", action: "Add an account" }
     : !instruments.length
@@ -43,5 +45,14 @@ async function Body() {
       </div>
     );
   }
-  return <AppImport accounts={accounts.map((a) => ({ id: a.id, label: a.label }))} accountId={selectedAccountId} zone={settings.timeZone} />;
+  return (
+    <AppImport
+      accounts={accounts.map((a) => ({ id: a.id, label: a.label, backtest: a.backtest }))}
+      accountId={session?.accountId ?? selectedAccountId}
+      zone={settings.timeZone}
+      sessions={sessions}
+      sessionId={session?.id ?? null}
+      newSessionHref={newSessionHref}
+    />
+  );
 }

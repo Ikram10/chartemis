@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
-import { deriveTradeForm, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
+import { deriveTradeForm, sessionFor, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
 
 /** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
 const STOP_WORDS: Record<StopRejection, string> = {
@@ -121,6 +121,9 @@ export function AddTrade({
   const addRef = useRef<HTMLButtonElement>(null);
   const full: TradeForm = { ...form, fills: rows };
   const d = deriveTradeForm(full, context);
+  const backtest = !!context.accounts.find((a) => a.id === form.accountId)?.backtest;
+  const accountSessions = (context.sessions ?? []).filter((x) => x.accountId === form.accountId);
+  const session = sessionFor(form, context);
 
   useEffect(() => {
     if (focusKey !== null) document.getElementById(`${id}-fill-${focusKey}-time`)?.focus();
@@ -188,8 +191,35 @@ export function AddTrade({
           {context.accounts.length ? (
             <div className="grid gap-4 sm:grid-cols-3">
               <Field id={`${id}-account`} label="Account" required>
-                <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => set({ accountId })} placeholder="Choose account" required />
+                <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => set({ accountId, backtestSessionId: null })} placeholder="Choose account" required />
               </Field>
+              {backtest ? (
+                accountSessions.length ? (
+                  <Field id={`${id}-session`} label="Session" required hint="A backtest trade belongs to a session and uses its model.">
+                    <Pick
+                      id={`${id}-session`}
+                      value={session?.id ?? null}
+                      items={ids(accountSessions)}
+                      labels={labelsOf(accountSessions)}
+                      onChange={(backtestSessionId) => set({ backtestSessionId, model: accountSessions.find((x) => x.id === backtestSessionId)?.modelId ?? null, setup: null })}
+                      placeholder="Choose session"
+                      required
+                    />
+                  </Field>
+                ) : (
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <span className="type-label text-muted-foreground">Session · required</span>
+                    <p className="type-label text-muted-foreground">
+                      This is a backtest account: its trades belong to a session, and it has none open.{" "}
+                      {context.newSessionHref ? (
+                        <Link href={context.newSessionHref as Route} className="text-foreground underline underline-offset-2">
+                          Start a session
+                        </Link>
+                      ) : null}
+                    </p>
+                  </div>
+                )
+              ) : null}
             </div>
           ) : null}
 
@@ -197,8 +227,8 @@ export function AddTrade({
             <Field id={`${id}-pair`} label="Pair" required>
               <Pick id={`${id}-pair`} value={form.pair} items={ids(context.instruments)} labels={labelsOf(context.instruments)} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
-            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
-              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" required={!(context.allowDiscretionary && form.discretionary)} />
+            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={backtest ? "The session's model." : context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
+              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder={backtest ? "Set by the session" : "Choose model"} required={!(context.allowDiscretionary && form.discretionary)} disabled={backtest} />
             </Field>
             <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
               <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />

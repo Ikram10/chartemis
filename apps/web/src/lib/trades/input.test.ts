@@ -19,7 +19,10 @@ const FORM = {
 
 describe("parseTradeForm (Add trade's input, rebuilt on the server)", () => {
   it("reads a well-formed form back as it was", () => {
-    expect(parseTradeForm(JSON.parse(JSON.stringify(FORM)))).toEqual({ ...FORM, fills: FORM.fills.map((f) => ({ ...f, swap: 0 })) });
+    expect(parseTradeForm(JSON.parse(JSON.stringify(FORM)))).toEqual({ ...FORM, backtestSessionId: null, fills: FORM.fills.map((f) => ({ ...f, swap: 0 })) });
+    // A backtest session id (Q181) is read as a uuid, or refused.
+    expect(parseTradeForm({ ...FORM, backtestSessionId: ID })?.backtestSessionId).toBe(ID);
+    expect(parseTradeForm({ ...FORM, backtestSessionId: "not-a-uuid" })).toBeNull();
     const swapped = { ...FORM, fills: [FORM.fills[0], { ...FORM.fills[1], swap: -6 }] };
     expect(parseTradeForm(swapped)?.fills[1]).toMatchObject({ swap: -6 });
     expect(parseTradeForm({ ...FORM, fills: [{ ...FORM.fills[0], swap: "1" }] })).toBeNull();

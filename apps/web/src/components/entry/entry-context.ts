@@ -18,6 +18,8 @@ export interface TradeForm {
   readonly model: string | null;
   /** Partly or wholly outside the model's rules (Q101): it may name no model. */
   readonly discretionary?: boolean;
+  /** The backtest session (Phase 6B, Q181): required on a backtest account, and it sets the model. */
+  readonly backtestSessionId?: string | null;
   readonly fills: readonly Fill[];
   readonly stop: number | null;
   readonly target: number | null;
@@ -34,8 +36,19 @@ export interface Option {
   readonly label: string;
 }
 
+/** A backtest session a trade can be added to: its account, and the model its trades use. */
+export interface SessionOption extends Option {
+  readonly accountId: string;
+  readonly modelId: string;
+}
+
 export interface EntryContext {
-  readonly accounts: readonly (Option & { readonly currency: string })[];
+  /** `backtest`: the account's trades belong to a session (Q181). */
+  readonly accounts: readonly (Option & { readonly currency: string; readonly backtest?: boolean })[];
+  /** The backtest sessions open for new trades (the app); none in the lab. */
+  readonly sessions?: readonly SessionOption[];
+  /** Where to start one when a backtest account has none. */
+  readonly newSessionHref?: string;
   /** The instruments offered, with their pip size and value (id = the form's `pair`). */
   readonly instruments: readonly (Pick<Instrument, "symbol" | "pipSize" | "pipValue"> & Option)[];
   readonly models: readonly Option[];
@@ -93,6 +106,13 @@ export function deriveTradeForm(form: TradeForm, ctx: EntryContext): Derived {
     entryFormOf(form, ctx),
     { accountCurrency: currency, settings: ctx.settings, requireModel: !(ctx.allowDiscretionary && form.discretionary) },
   );
-  const missing = ctx.accounts.length && !ctx.accounts.some((a) => a.id === form.accountId) ? ["Account", ...derived.missing] : derived.missing;
+  const account = ctx.accounts.find((a) => a.id === form.accountId);
+  const needsSession = !!account?.backtest && !sessionFor(form, ctx);
+  const missing = [...(ctx.accounts.length && !account ? ["Account"] : []), ...(needsSession ? ["Session"] : []), ...derived.missing];
   return { ...derived, missing, setups: form.model ? (ctx.setups[form.model] ?? []) : [] };
+}
+
+/** The form's session, when it is one of the chosen account's open sessions. */
+export function sessionFor(form: Pick<TradeForm, "accountId" | "backtestSessionId">, ctx: Pick<EntryContext, "sessions">): SessionOption | null {
+  return ctx.sessions?.find((s) => s.id === form.backtestSessionId && s.accountId === form.accountId) ?? null;
 }
