@@ -12,7 +12,7 @@ const CONTEXT = {
     { id: "bt", label: "Backtest · SLQ", currency: "USD", backtest: true },
   ],
   sessions: [
-    { id: "mar", label: "SLQ London · Mar 2026", accountId: "bt", modelId: "SLQ", pair: "EUR/USD", costLabel: "$5 per lot" },
+    { id: "mar", label: "SLQ London · Mar 2026", accountId: "bt", modelId: "SLQ", pair: "EUR/USD", costLabel: "$5 per lot", costPerLot: 5 },
     { id: "jan", label: "SLQ London · Jan 2026", accountId: "bt", modelId: "SLQ" },
   ],
   allowDiscretionary: true,

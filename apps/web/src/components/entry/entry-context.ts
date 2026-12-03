@@ -44,6 +44,8 @@ export interface SessionOption extends Option {
   readonly pair?: string | null;
   /** Its costs per lot, shown as a reminder ("$5 per lot"). */
   readonly costLabel?: string | null;
+  /** Its costs per lot, round turn, booked on the exit fills by "Apply session costs". */
+  readonly costPerLot?: number;
 }
 
 export interface EntryContext {

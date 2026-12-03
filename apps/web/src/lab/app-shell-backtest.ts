@@ -34,6 +34,10 @@ export const LAB_BACKTEST: BacktestData = {
   trades: BACKTEST_TRADES,
   capped: false,
   gradesRead: true,
+  instruments: [
+    { symbol: "EURUSD", label: "EUR/USD" },
+    { symbol: "USDCAD", label: "USD/CAD" },
+  ],
   yourRiskPct: 1,
   timeZone: "Europe/London",
 };

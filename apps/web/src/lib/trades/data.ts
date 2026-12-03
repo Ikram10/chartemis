@@ -47,6 +47,7 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
         modelId: r.model_id,
         pair: r.symbol ? (pairOf.get(r.symbol.replace(/\W/g, "").toUpperCase()) ?? null) : null,
         costLabel: `${moneyOf.get(r.account_id) ?? ""}${r.commission_per_lot} per lot`,
+        costPerLot: Number(r.commission_per_lot),
       })),
     newSessionHref: "/backtest/new",
     instruments: instruments.map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue })),

@@ -181,7 +181,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
           <TableHeader>
             <TableRow>
               {["Session", "Model", "Account", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
-                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 5 && "text-right")}>
+                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 5 && "text-right", (i === 2 || i === 3) && "hidden xl:table-cell", i === 7 && "hidden lg:table-cell")}>
                   {h}
                 </TableHead>
               ))}
@@ -204,8 +204,8 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
                     {s.archived ? <span className="type-label font-normal text-muted-foreground"> · archived</span> : null}
                   </TableCell>
                   <TableCell>{s.model}</TableCell>
-                  <TableCell className="text-muted-foreground">{s.account}</TableCell>
-                  <TableCell className="text-muted-foreground">{s.studiedOn}</TableCell>
+                  <TableCell className="hidden text-muted-foreground xl:table-cell">{s.account}</TableCell>
+                  <TableCell className="hidden text-muted-foreground xl:table-cell">{s.studiedOn}</TableCell>
                   <TableCell className="text-muted-foreground">{s.range}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {s.trades}
@@ -215,7 +215,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
                     {/* No rule-following graded trade yet: "—", never 0.00R (non-negotiable 2). */}
                     {s.figures.trades ? <SignedRText value={s.figures.netR} bySign muted={small} /> : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{s.figures.trades ? `${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}` : "—"}</TableCell>
+                  <TableCell className={cn("hidden text-right tabular-nums lg:table-cell", small && "text-muted-foreground")}>{s.figures.trades ? `${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}` : "—"}</TableCell>
                   <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{s.figures.trades ? discipline(s.figures.discipline) : "—"}</TableCell>
                   <TableCell className="text-right">
                     {done === null ? (
@@ -629,7 +629,8 @@ function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: b
  */
 export function SessionTrades({ trades: list, tradeBase }: { trades: readonly BacktestTrade[]; tradeBase?: string }) {
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
-  const gradeHref = tradeHref;
+  // The grading panel, which returns to this session after Save.
+  const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/grade/${t.id}?return=${encodeURIComponent(`/backtest/${t.session}`)}` : `/grade/${t.id}`) : undefined;
   const [note, setNote] = useState<string | null>(null);
   return (
     <section aria-labelledby="session-trades" className="card-surface flex w-full max-w-[1200px] flex-col gap-3 p-5">
@@ -714,7 +715,7 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
       </Fig>
       <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
       </div>
-      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades; ${session.discretionary} discretionary and ${session.toGrade} to grade are apart.`}</p>
+      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades${apart(session.discretionary, session.toGrade)}.`}</p>
     </section>
   );
 }
@@ -1088,4 +1089,10 @@ export function BacktestCompare({ view }: { view: CompareView }) {
       <DriftTable rows={view.drift} />
     </div>
   );
+}
+
+/** "; 2 discretionary and 1 to grade are apart", or nothing when both are 0. */
+function apart(discretionary: number, toGrade: number): string {
+  const parts = [discretionary ? `${discretionary} discretionary` : null, toGrade ? `${toGrade} to grade` : null].filter(Boolean);
+  return parts.length ? `; ${parts.join(" and ")} ${parts.length > 1 || discretionary + toGrade > 1 ? "are" : "is"} apart` : "";
 }

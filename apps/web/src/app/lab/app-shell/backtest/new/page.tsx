@@ -7,7 +7,7 @@ import { LabSessionForm } from "./lab-session-form";
 export default function LabAppShellNewSession() {
   return (
     <BacktestFrame title="New session" active="session" unit={false} base={LAB_BT_BASE}>
-      <LabSessionForm initial={newFormValues(LAB_BACKTEST, "2026-12-02")} accounts={LAB_BACKTEST.accounts} models={LAB_BACKTEST.models} yourRiskPct={LAB_BACKTEST.yourRiskPct} />
+      <LabSessionForm initial={newFormValues(LAB_BACKTEST, "2026-12-02")} accounts={LAB_BACKTEST.accounts} models={LAB_BACKTEST.models} yourRiskPct={LAB_BACKTEST.yourRiskPct} instruments={LAB_BACKTEST.instruments} />
     </BacktestFrame>
   );
 }

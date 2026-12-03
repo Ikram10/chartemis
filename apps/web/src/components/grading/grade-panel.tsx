@@ -421,6 +421,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     }
     store().commit(slug, prepared.grade, newRev);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
+    // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
+    const back = returnPath();
+    if (back) return router.push(back as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
     router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);
   };
@@ -964,4 +967,11 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       </section>
     </div>
   );
+}
+
+/** `?return=` when it is a backtest session's page (nothing else, so the link can't send you off-site). */
+function returnPath(): string | null {
+  if (typeof window === "undefined") return null;
+  const r = new URLSearchParams(window.location.search).get("return");
+  return r && /^\/backtest\/[0-9a-f-]{36}$/i.test(r) ? r : null;
 }

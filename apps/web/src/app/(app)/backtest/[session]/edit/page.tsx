@@ -40,6 +40,7 @@ async function Form({ params }: { params: PageProps<"/backtest/[session]/edit">[
       models={models}
       locked={s.hasTrades}
       yourRiskPct={data.yourRiskPct}
+      instruments={data.instruments}
       cancelHref={`/backtest/${s.id}`}
       save={saveSession}
       doneBase="/backtest"

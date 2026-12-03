@@ -78,7 +78,7 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
       pane: <TradeNotePane trade={LAB_TRADE_19} currency="USD" timeZone="Europe/London" note={null} folderId={trade.id} templates={LAB_NOTEBOOK.templates} defaultTemplateId={null} actions={NOTE_ACTIONS} />,
     },
     note: { view: { kind: "note", id: LAB_NB_NOTES[1]!.id }, pane: <OwnNotePane note={LAB_NB_NOTES[1]!} folders={LAB_NOTEBOOK.folders} templates={LAB_NOTEBOOK.templates} actions={NOTE_ACTIONS} /> },
-    session: { view: { kind: "note", id: LAB_NB_NOTES[3]!.id }, pane: <OwnNotePane note={LAB_NB_NOTES[3]!} folders={LAB_NOTEBOOK.folders} templates={LAB_NOTEBOOK.templates} actions={NOTE_ACTIONS} sessionHref="/lab/backtest/session" /> },
+    session: { view: { kind: "note", id: LAB_NB_NOTES[3]!.id }, pane: <OwnNotePane note={LAB_NB_NOTES[3]!} folders={LAB_NOTEBOOK.folders} templates={LAB_NOTEBOOK.templates} actions={NOTE_ACTIONS} sessionHref="/lab/app-shell/backtest/mar" /> },
     trash: { view: { kind: "note", id: LAB_NB_NOTES[2]!.id }, pane: <OwnNotePane note={LAB_NB_NOTES[2]!} folders={LAB_NOTEBOOK.folders} templates={LAB_NOTEBOOK.templates} actions={NOTE_ACTIONS} /> },
     day: {
       view: { kind: "day", day: "2026-11-19" },

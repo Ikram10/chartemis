@@ -48,6 +48,8 @@ export interface BacktestData {
   /** False when the grades couldn't be read: the trades show without them. */
   readonly gradesRead: boolean;
   readonly yourRiskPct: number | null;
+  /** Your active instruments, for a session's default symbol. */
+  readonly instruments: readonly { readonly symbol: string; readonly label: string }[];
   readonly timeZone: string;
 }
 
@@ -160,6 +162,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
     capped,
     gradesRead: reviews !== null,
     yourRiskPct: saved.risk.maxRiskPct,
+    instruments: (settings?.instruments ?? []).filter((i) => !i.archived).map((i) => ({ symbol: i.symbol, label: i.label })),
     timeZone: saved.timeZone,
   };
 });
