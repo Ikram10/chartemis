@@ -11,9 +11,9 @@ import { ArrowLeft } from "lucide-react";
  * backtest balance is notional). The Sessions · Live vs Backtest nav joins in 6C, with Compare. The workbench (a session's
  * page) opens with the sidebar collapsed (design-direction §2.1).
  */
-export function BacktestFrame({ title, active, collapsed, variant = "app", base = "/backtest", backLabel = "Sessions", actions, unit = true, children }: {
+export function BacktestFrame({ title, active, collapsed, variant = "app", base = "/backtest", backLabel = "Backtesting", actions, unit = true, children }: {
   title: string;
-  /** The back link's label on child pages ("Sessions"; "Backtesting" on a rule set's Stats). */
+  /** The back link's label on child pages: the Backtesting home they return to. */
   backLabel?: string;
   /** "In R · a backtest balance is notional", on pages with figures only. */
   unit?: boolean;

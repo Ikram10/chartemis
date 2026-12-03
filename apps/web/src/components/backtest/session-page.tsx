@@ -22,11 +22,8 @@ export function SessionActions({
   archive,
   openNote,
   links,
-  tab = "trades",
 }: {
   view: SessionPageView;
-  /** On the Stats tab, the workbench actions (Add trade, Import CSV) stay on Trades. */
-  tab?: "trades" | "stats";
   archive: (id: unknown, archived: unknown, rev: unknown) => Promise<SessionResult>;
   openNote: (sessionId: unknown) => Promise<CreatedResult>;
   links: SessionLinks;
@@ -37,16 +34,12 @@ export function SessionActions({
       {session.archived ? null : (
         <>
           {/* The workbench's Save is this page's one primary action; the full form is secondary. */}
-          {tab === "trades" ? (
-            <>
-              <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-                Add trade
-              </Link>
-              <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-                Import CSV
-              </Link>
-            </>
-          ) : null}
+          <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Add trade
+          </Link>
+          <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Import CSV
+          </Link>
           <Link href={links.edit as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Edit session
           </Link>

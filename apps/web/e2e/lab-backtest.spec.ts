@@ -100,13 +100,29 @@ test("6C: a session's Trades · Stats tabs, its figures in R only, and the rule 
 
   await page.goto("/lab/app-shell/backtest");
   await settled(page);
-  await expect(page.getByRole("heading", { name: /SLQ · latest rules graded \(since 23 Nov 2026\)/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /SLQ · latest rules \(graded since 23 Nov 2026\)/ })).toBeVisible();
   await page.getByRole("link", { name: /View stats for SLQ · Rules as of/ }).click();
   await expect(page).toHaveURL(/cohort=/);
   const sets = page.getByRole("navigation", { name: "Rule sets" });
   await expect(sets.getByRole("link", { name: /SLQ · rules as of 10 Nov 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+9.95R");
-  await sets.getByRole("link", { name: /latest rules graded/ }).click();
-  await expect(sets.getByRole("link", { name: /latest rules graded/ })).toHaveAttribute("aria-current", "page");
+  await sets.getByRole("link", { name: /SLQ · latest rules ·/ }).click();
+  await expect(sets.getByRole("link", { name: /SLQ · latest rules ·/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+5.13R");
+});
+
+test("6C: Trades ↔ Stats keeps the header and focus on the tab; a stale rule-set link says so", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await settled(page);
+  const tabs = page.getByRole("navigation", { name: "Session" });
+  await tabs.getByRole("link", { name: "Stats" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/mar\/stats$/);
+  await expect(tabs.getByRole("link", { name: "Stats" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Stats" })).toBeFocused();
+  // The same actions on both tabs.
+  await expect(page.getByRole("link", { name: "Add trade" }).last()).toBeVisible();
+  await page.goto("/lab/app-shell/backtest/stats?model=x&cohort=bogus");
+  await settled(page);
+  await expect(page.getByRole("status").filter({ hasText: "That rule set isn't in your backtest" })).toBeVisible();
 });

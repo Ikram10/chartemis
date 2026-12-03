@@ -15,7 +15,7 @@ describe("the live Backtesting views on the lab's sessions (6B-i)", () => {
   });
 
   it("the hero is SLQ's current rule set; the earlier set is a card (6C, fixtures.md \"Backtest\")", () => {
-    expect(home.hero!.title).toBe("SLQ · latest rules graded (since 23 Nov 2026)");
+    expect(home.hero!.title).toBe("SLQ · latest rules (graded since 23 Nov 2026)");
     expect(Math.round(home.hero!.figures.netR * 100) / 100).toBe(5.13);
     expect(home.hero!.figures.trades).toBe(12);
     expect(home.hero!.statsHref).toContain(`cohort=${HASH_V2}`);
@@ -27,7 +27,7 @@ describe("the live Backtesting views on the lab's sessions (6B-i)", () => {
   it("never mixes two models in a set: each model's current set is apart", () => {
     const other = { ...LAB_BACKTEST.trades[0]!, id: "x-1", snapshot: { ...LAB_BACKTEST.trades[0]!.snapshot!, model: { ...LAB_BACKTEST.trades[0]!.snapshot!.model, id: "other", name: "Other" }, gradedAt: "2026-12-02T18:00:00Z" } };
     const v = homeView({ ...LAB_BACKTEST, trades: [...LAB_BACKTEST.trades, other] }, LAB_BT_BASE);
-    expect(v.hero!.title).toBe("Other · latest rules graded (since 2 Dec 2026)");
+    expect(v.hero!.title).toBe("Other · latest rules (graded since 2 Dec 2026)");
     expect(v.hero!.figures.trades).toBe(1);
     expect(v.earlier!.map((c) => [c.model, c.current])).toEqual([["SLQ", false], ["SLQ", true]]);
     expect(v.earlierTitle).toBe("Other rule sets");
@@ -56,5 +56,18 @@ describe("the rule-set picker's order (rules-auditor, 3 Dec)", () => {
     const trades = [mk("a1", "A", "2026-11-01T10:00:00Z", "1"), mk("b5", "B", "2026-11-05T10:00:00Z", "1"), mk("a9", "A", "2026-11-09T10:00:00Z", "2"), mk("b2", "B", "2026-11-02T10:00:00Z", "2")];
     const pick = pickCohort(trades, [], LAB_BACKTEST.timeZone, {}, LAB_BT_BASE);
     expect(pick.options.map((o) => o.label.split(" · ")[0] + ":" + o.label.includes("latest"))).toEqual(["A:true", "A:false", "B:true", "B:false"]);
+  });
+});
+
+describe("a rule-set link that no longer matches (ux-reviewer, 3 Dec)", () => {
+  const pick = (p: { model?: string; cohort?: string }) => pickCohort(LAB_BACKTEST.trades, LAB_BACKTEST.models, LAB_BACKTEST.timeZone, p, LAB_BT_BASE);
+  const model = LAB_BACKTEST.trades.find((t) => t.snapshot)!.snapshot!.model.id;
+  it("an empty query falls back quietly; a stale or bad one says so", () => {
+    expect(pick({}).missing).toBe(false);
+    expect(pick({ model }).missing).toBe(false);
+    expect(pick({ model, cohort: HASH_V1 }).missing).toBe(false);
+    expect(pick({ model, cohort: "bogus" }).missing).toBe(true);
+    expect(pick({ model: "bogus" }).missing).toBe(true);
+    expect(pick({ cohort: HASH_V2 }).missing).toBe(true);
   });
 });

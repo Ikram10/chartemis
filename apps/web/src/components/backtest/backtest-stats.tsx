@@ -2,7 +2,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useId } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef } from "react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { BucketReport } from "@/components/reports/bucket-report";
@@ -24,8 +25,9 @@ const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const trades = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 
-/** Trades · Stats on a session's page (6C): each its own route, so the URL says which is open. */
-export function SessionTabs({ base, id, active }: { base: string; id: string; active: "trades" | "stats" }) {
+/** Trades · Stats on a session's page (6C): each its own route, drawn once in the session's layout so focus stays on the tab. */
+export function SessionTabs({ base, id }: { base: string; id: string }) {
+  const active = usePathname().endsWith("/stats") ? "stats" : "trades";
   const tab = (key: "trades" | "stats", href: string, label: string) => (
     <Link
       href={href as Route}
@@ -48,12 +50,18 @@ export function SessionTabs({ base, id, active }: { base: string; id: string; ac
 
 /** The rule sets a cohort Stats page can show, as links (the active one marked). */
 export function CohortPicker({ options }: { options: readonly { key: string; label: string; href: string; active: boolean }[] }) {
+  const activeRef = useRef<HTMLAnchorElement>(null);
+  // Arriving from Backtesting (View stats), focus starts on the set shown, not at the top of the shell (ux-reviewer).
+  useEffect(() => {
+    if (document.activeElement === document.body) activeRef.current?.focus({ preventScroll: true });
+  }, []);
   if (options.length < 2) return null;
   return (
     <nav aria-label="Rule sets" className="flex flex-wrap gap-1 self-start rounded-md bg-raised p-1">
       {options.map((o) => (
         <Link
           key={o.key}
+          ref={o.active ? activeRef : undefined}
           href={o.href as Route}
           aria-current={o.active ? "page" : undefined}
           className={cn(
@@ -68,12 +76,28 @@ export function CohortPicker({ options }: { options: readonly { key: string; lab
   );
 }
 
-/** "Every figure counts the 12 trades graded on the model's rules. Counted apart: 2 discretionary, 1 not graded yet." */
-function countsNote(c: BtStatsView["counts"], ruleSets: number): string {
-  const apart = [c.discretionary ? `${c.discretionary} discretionary` : null, c.notGraded ? `${c.notGraded} not graded yet` : null].filter(Boolean);
+/** "Every figure counts the 12 trades graded on the model's rules. Counted apart: 2 discretionary, 1 not graded yet." (that one a link to grade it). */
+function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["counts"]; ruleSets: number; greyed: boolean; notGradedHref?: string | null }) {
   const noR = c.withoutR ? ` ${trades(c.withoutR)} without R (no usable stop) count here but in no R figure.` : "";
   const sets = ruleSets > 1 ? ` They were graded on ${ruleSets} rule sets (the model changed during the session), pooled here; each set has its own Stats from Backtesting.` : "";
-  return `Every figure counts the ${trades(c.ruleFollowing)} graded on the model's rules.${sets}${apart.length ? ` Counted apart: ${apart.join(", ")}.` : ""}${noR} Rule figures use R as graded. Under 10 trades figures are greyed.`;
+  const notGraded = c.notGraded ? `${c.notGraded} not graded yet` : null;
+  return (
+    <p className="type-label text-muted-foreground">
+      {`Every figure counts the ${trades(c.ruleFollowing)} graded on the model's rules.${sets}`}
+      {c.discretionary || notGraded ? " Counted apart: " : null}
+      {c.discretionary ? `${c.discretionary} discretionary` : null}
+      {c.discretionary && notGraded ? ", " : null}
+      {notGraded && notGradedHref ? (
+        <Link href={notGradedHref as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {notGraded}
+        </Link>
+      ) : (
+        notGraded
+      )}
+      {c.discretionary || notGraded ? "." : null}
+      {`${noR} Rule figures use R as graded.${greyed ? " Under 10 trades figures are greyed." : ""}`}
+    </p>
+  );
 }
 
 /** Cumulative net R by trade number (#1…#N, replay order), with its drawdown shaded: the shape behind "Deepest fall". */
@@ -125,21 +149,23 @@ function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: bool
   );
 }
 
-/** A section whose trades all fall in one bucket says no more than the hero: it joins one "All trades" line instead of a card. */
-const single = (s: BucketSection) => !s.variants && s.buckets.filter((b) => b.trades > 0).length === 1;
+/** A section whose trades all fall in one bucket (its first grain, for Time of day) says no more than the hero: it joins one "All trades" line. */
+const single = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).filter((b) => b.trades > 0).length === 1;
+const onlyBucket = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).find((b) => b.trades > 0)!;
 
 /**
  * A backtest Stats tab (6C): the set's figures in R (the page's one hero is its net R) beside its curve,
  * the model's rules with their follow rate and cost, then Sessions, Execution windows and Day & Time,
  * through the Reports parts in R only (a backtest balance is notional), two up from 2200px (each card needs its table's width).
  */
-export function BacktestStats({ view, gradeHref }: { view: BtStatsView; gradeHref?: string | null }) {
+export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notGradedHref?: string | null }) {
   const { counts, figures } = view;
   const small = isSmallSample(figures.trades);
   const hasR = figures.withR > 0;
   const singles = view.sections.filter(single);
   const shown = view.sections.filter((s) => !single(s));
-  const allLine = singles.map((s) => `${s.column}: ${s.buckets.find((b) => b.trades > 0)!.label}`).join(" · ");
+  const allLine = singles.map((s) => `${s.column}: ${onlyBucket(s).label}`).join(" · ");
+  const greyed = small || shown.some((s) => s.buckets.some((b) => b.trades > 0 && isSmallSample(b.trades)));
   return (
     <ROnly>
       <div className="flex flex-col gap-6">
@@ -156,7 +182,7 @@ export function BacktestStats({ view, gradeHref }: { view: BtStatsView; gradeHre
               )}
             </div>
             {figures.trades ? <FigureRow f={figures} /> : null}
-            <p className="type-label text-muted-foreground">{countsNote(counts, view.ruleSets)}</p>
+            <CountsNote c={counts} ruleSets={view.ruleSets} greyed={greyed} notGradedHref={notGradedHref} />
           </div>
           <StatsCurve curve={view.curve} small={small} />
         </section>
@@ -165,8 +191,8 @@ export function BacktestStats({ view, gradeHref }: { view: BtStatsView; gradeHre
           <section className="card-surface flex flex-col items-start gap-3 p-5">
             <h2 className="type-card-title">No graded trades yet</h2>
             <p className="type-label text-muted-foreground">Stats count the trades graded on the model&rsquo;s rules. Grade a trade and its figures show here.</p>
-            {gradeHref ? (
-              <Link href={gradeHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {notGradedHref ? (
+              <Link href={notGradedHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Grade the next trade
               </Link>
             ) : null}
@@ -206,9 +232,11 @@ export function CohortStatsBody({ pick, view }: { pick: CohortPick; view: BtStat
       </section>
     );
   const many = pick.options.length > 1;
+  const missing = pick.missing ? <p role="status" className="type-label text-ochre">{`That rule set isn't in your backtest; showing ${pick.title}.`}</p> : null;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
+        {missing}
         {many ? <CohortPicker options={pick.options} /> : <h2 className="type-section-title">{pick.title}</h2>}
         <p className="type-label text-muted-foreground">
           {pick.description}

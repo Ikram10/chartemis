@@ -1,6 +1,5 @@
 "use client";
 
-import { SessionTabs } from "@/components/backtest/backtest-stats";
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import { sessionView } from "@/lib/backtest/view";
@@ -22,21 +21,19 @@ export function LabSession({ id }: { id: string }) {
       gradesRead
       links={LINKS}
       timeZone={LAB_BACKTEST.timeZone}
-      tabs={<SessionTabs base={LAB_BT_BASE} id={id} active="trades" />}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" /> : null}
     />
   );
 }
 
 /** The session's actions with pretend saves (archive saves nothing; the note opens the lab's sample). */
-export function LabSessionActions({ id, tab = "trades" }: { id: string; tab?: "trades" | "stats" }) {
+export function LabSessionActions({ id }: { id: string }) {
   return (
     <SessionActions
       view={sessionView(LAB_BACKTEST, id, LAB_BT_BASE)!}
       archive={async (_id, _archived, rev) => ({ ok: true, id, rev: Number(rev) + 1 })}
       openNote={async () => ({ ok: true, id: "session" })}
       links={LINKS}
-      tab={tab}
     />
   );
 }
