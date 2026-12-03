@@ -5,10 +5,12 @@ import { Suspense } from "react";
 import { ArchiveSession } from "@/components/backtest/archive-session";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { RunningStrip, SessionTrades } from "@/components/backtest/backtest-lab";
+import { SessionNoteButton } from "@/components/backtest/session-note-button";
 import { buttonVariants } from "@/components/ui/button";
 import { setSessionArchived } from "@/lib/backtest/actions";
 import { loadBacktest } from "@/lib/backtest/data";
 import { isUuid } from "@/lib/backtest/input";
+import { openSessionNote } from "@/lib/notebook/actions";
 import { sessionView } from "@/lib/backtest/view";
 
 export const metadata: Metadata = { title: "Session · Backtesting" };
@@ -55,6 +57,7 @@ async function Session({ params }: { params: PageProps<"/backtest/[session]">["p
               </Link>
             </>
           )}
+          <SessionNoteButton sessionId={session.id} open={openSessionNote} />
           <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={setSessionArchived} />
         </div>
       </div>

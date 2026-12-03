@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Ellipsis, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,7 +46,7 @@ interface Entry {
   readonly sub?: string;
 }
 
-const ICON: Record<NoteFolder["kind"], LucideIcon> = { trade: ListChecks, day: CalendarDays, recap: NotebookPen, free: Folder, custom: Folder };
+const ICON: Record<NoteFolder["kind"], LucideIcon> = { trade: ListChecks, day: CalendarDays, recap: NotebookPen, free: Folder, backtest: History, custom: Folder };
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -109,7 +109,7 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
     [byKind("day").id]: dayEntries,
     [byKind("recap").id]: recapEntries,
   };
-  for (const f of data.folders) if (f.kind === "free" || f.kind === "custom") out[f.id] = own(f.id);
+  for (const f of data.folders) if (f.kind === "free" || f.kind === "backtest" || f.kind === "custom") out[f.id] = own(f.id);
   for (const k of Object.keys(out)) out[k]!.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
   return out;
 }
@@ -442,7 +442,7 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
   const entries = useMemo(() => buildEntries(data), [data]);
   const folder = folderKeyOf(view, data);
   const current = view.kind === "folder" ? null : view.kind === "note" ? (data.notes.find((n) => n.id === view.id)?.tradeId ? `/notebook/trade/${data.notes.find((n) => n.id === view.id)!.tradeId}` : `/notebook/note/${view.id}`) : `/notebook/${view.kind}/${view.kind === "trade" ? view.id : view.day}`;
-  const builtIn = (["trade", "day", "recap", "free"] as const).map((k) => data.folders.find((f) => f.kind === k)!).filter(Boolean);
+  const builtIn = (["trade", "day", "recap", "free", "backtest"] as const).map((k) => data.folders.find((f) => f.kind === k)!).filter(Boolean);
   const custom = data.folders.filter((f) => f.kind === "custom");
   const items: TreeItem[] = [
     { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },

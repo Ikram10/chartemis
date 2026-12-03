@@ -18,7 +18,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
  * is copied (Ikram, 28 Nov). Note bodies are read one at a time, for the open note only.
  */
 
-export type FolderKind = "trade" | "day" | "recap" | "free" | "custom";
+export type FolderKind = "trade" | "day" | "recap" | "free" | "backtest" | "custom";
 
 export interface NoteFolder {
   readonly id: string;
@@ -42,6 +42,8 @@ export interface NoteSummary {
   readonly id: string;
   readonly folderId: string;
   readonly tradeId: string | null;
+  /** A backtest session's note (0027): it lives in Backtesting, one per session. */
+  readonly sessionId: string | null;
   readonly title: string;
   /** The first 2,000 characters of the text a reader sees (the list's preview and search). */
   readonly text: string;
@@ -122,7 +124,7 @@ const DAYS_READ = 366;
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-const kindOf = (k: string): FolderKind => (["trade", "day", "recap", "free", "custom"] as const).find((x) => x === k) ?? "custom";
+const kindOf = (k: string): FolderKind => (["trade", "day", "recap", "free", "backtest", "custom"] as const).find((x) => x === k) ?? "custom";
 
 async function readFolders(supabase: Client) {
   return supabase.from("note_folders").select("id, name, kind, sort, default_template_id, rev").order("sort").order("name");
@@ -132,7 +134,8 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
   await requireUser(pathname);
   const supabase = await createClient();
   let folders = await readFolders(supabase);
-  if (!folders.error && (folders.data ?? []).filter((f) => f.kind !== "custom").length < 4) {
+  // Five built-in folders since 0027 (Backtesting); ensure_notebook adds only the missing ones.
+  if (!folders.error && (folders.data ?? []).filter((f) => f.kind !== "custom").length < 5) {
     await assertAllowedUser();
     const seeded = await supabase.rpc("ensure_notebook");
     if (seeded.error) throw new Error("Could not set up your Notebook");
@@ -144,7 +147,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     supabase.from("templates").select("id, name, kind, body, template_key, rev").order("name"),
     supabase
       .from("notes")
-      .select("id, folder_id, trade_id, title, search_text, favorite, trashed_at, updated_at, rev")
+      .select("id, folder_id, trade_id, backtest_session_id, title, search_text, favorite, trashed_at, updated_at, rev")
       .order("updated_at", { ascending: false })
       .order("id")
       .limit(NOTES_READ + 1),
@@ -165,6 +168,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
       id: n.id,
       folderId: n.folder_id,
       tradeId: n.trade_id,
+      sessionId: n.backtest_session_id,
       title: n.title,
       text: n.search_text ?? "",
       favorite: n.favorite,
@@ -190,6 +194,7 @@ export interface OpenNote {
   readonly id: string;
   readonly folderId: string;
   readonly tradeId: string | null;
+  readonly sessionId: string | null;
   readonly title: string;
   readonly body: NoteDoc;
   readonly favorite: boolean;
@@ -197,10 +202,11 @@ export interface OpenNote {
   readonly rev: number;
 }
 
-const toOpen = (n: { id: string; folder_id: string; trade_id: string | null; title: string; body: unknown; favorite: boolean; trashed_at: string | null; rev: number }): OpenNote => ({
+const toOpen = (n: { id: string; folder_id: string; trade_id: string | null; backtest_session_id: string | null; title: string; body: unknown; favorite: boolean; trashed_at: string | null; rev: number }): OpenNote => ({
   id: n.id,
   folderId: n.folder_id,
   tradeId: n.trade_id,
+  sessionId: n.backtest_session_id,
   title: n.title,
   body: n.body as NoteDoc,
   favorite: n.favorite,
@@ -208,7 +214,7 @@ const toOpen = (n: { id: string; folder_id: string; trade_id: string | null; tit
   rev: n.rev,
 });
 
-const NOTE_COLUMNS = "id, folder_id, trade_id, title, body, favorite, trashed_at, rev";
+const NOTE_COLUMNS = "id, folder_id, trade_id, backtest_session_id, title, body, favorite, trashed_at, rev";
 
 /** One note with its body; null when there is none (or it isn't yours: RLS). */
 export async function loadNote(id: string): Promise<OpenNote | null> {

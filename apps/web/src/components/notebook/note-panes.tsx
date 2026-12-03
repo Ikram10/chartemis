@@ -228,8 +228,24 @@ function NoteMenu({
   );
 }
 
-/** One of your own notes: a title, the editor, favourite, move and trash. */
-export function OwnNotePane({ note, folders, templates, actions }: { note: OpenNote; folders: readonly NoteFolder[]; templates: readonly NoteTemplate[]; actions: NoteActions }) {
+/**
+ * One of your own notes: a title, the editor, favourite, move and trash. A backtest session's note
+ * (0027) stays in Backtesting (no Move) and links to its session.
+ */
+export function OwnNotePane({
+  note,
+  folders,
+  templates,
+  actions,
+  sessionHref = note.sessionId ? `/backtest/${note.sessionId}` : null,
+}: {
+  note: OpenNote;
+  folders: readonly NoteFolder[];
+  templates: readonly NoteTemplate[];
+  actions: NoteActions;
+  /** The session's page, for a session note (the lab passes its own). */
+  sessionHref?: string | null;
+}) {
   const router = useRouter();
   const [folderId, setFolderId] = useState(note.folderId);
   const folder = folders.find((f) => f.id === folderId);
@@ -247,13 +263,23 @@ export function OwnNotePane({ note, folders, templates, actions }: { note: OpenN
       <NoteEditor
         meta={folder?.name ?? "Note"}
         // A move is a save from the editor, with its latest text and rev (server review, 28 Nov).
-        headerActions={<NoteMenu note={note} folders={folders} actions={actions} folderId={folderId} revRef={revRef} onMove={setFolderId} />}
+        headerActions={
+          <>
+            {sessionHref ? (
+              <Link href={sessionHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Open the session
+              </Link>
+            ) : null}
+            <NoteMenu note={note} folders={folders} actions={actions} folderId={folderId} revRef={revRef} onMove={note.sessionId ? undefined : setFolderId} />
+          </>
+        }
         key={note.id}
         id={note.id}
         rev={note.rev}
         revRef={revRef}
         folderId={folderId}
         tradeId={null}
+        sessionId={note.sessionId}
         title={note.title}
         body={note.body}
         templates={choices(templates.filter((t) => t.kind === "note"))}

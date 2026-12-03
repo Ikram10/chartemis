@@ -22,6 +22,7 @@ export function NoteEditor({
   rev,
   folderId,
   tradeId,
+  sessionId = null,
   title: initialTitle,
   body,
   templates,
@@ -39,6 +40,8 @@ export function NoteEditor({
   rev: number;
   folderId: string;
   tradeId: string | null;
+  /** A backtest session's note (0027): saved with its session. */
+  sessionId?: string | null;
   title: string;
   /** Null: no note yet (a trade note before its first save). */
   body: NoteDoc | null;
@@ -63,7 +66,7 @@ export function NoteEditor({
   const current = useRef<NoteDoc>(initial);
   const [empty, setEmpty] = useState(() => isNoteEmpty(initial));
   const [picking, setPicking] = useState(false);
-  const { status, schedule, flush } = useNoteSave({ id, rev, tradeId, save, revRef });
+  const { status, schedule, flush } = useNoteSave({ id, rev, tradeId, sessionId, save, revRef });
   // A move (a new folderId from the pane) goes out at once, with the text as it stands.
   const lastFolder = useRef(folderId);
   useEffect(() => {
