@@ -123,7 +123,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - name, market range, risk %, cost per lot, optional symbol and sample goal;
   - a risk % above your Risk per trade is allowed, with a non-blocking warning that its trades will grade as a Rule break (**Q187**, Ikram, 2 Dec: no cap, so you can test other sizing);
   - prefilled from your last session.
-- **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes. *6B-i:* the trades list and a **Session note** button (opens the note in Backtesting); Stats in 6C.
+- **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats, and a **Session note** button (opens the note in Backtesting; not a tab). *6B-i:* the trades list; Stats in 6C.
 - **`/backtest/compare`:** Live vs Backtest.
 
 **Backtest accounts elsewhere (Q182):** firm rules don't apply to backtest accounts, so the challenge cards and buffers are hidden for them on the Dashboard and the Today card.
@@ -150,7 +150,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - sessions and windows;
   - Day & Time;
   - Models and rules.
-- In R only by default, since a backtest balance is notional. Money shows only if you set a balance.
+- In R only by default, since a backtest balance is notional. Money shows only if you set a balance (6C-i: R only; no balance setting yet).
 
 ### Live vs Backtest (`/backtest/compare`)
 - **Sides:** pick a model.
@@ -216,6 +216,13 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - the Stats tab, and the `/backtest` cohorts;
   - `/backtest/compare`;
   - a test that the live path gives the lab figures on the fixtures.
+  - *Plan approved by Ikram (3 Dec 2026):* two stacked PRs, **6C-i** (the scope, the Stats tab, the `/backtest` cohorts; lab twins for Checkpoint A, then the live pages) and **6C-ii** (live Compare). No migration.
+- **Done in 6C-i so far (3 Dec 2026, branch `phase-6c-stats`, stacked on #77; no migration; for Checkpoint A):**
+  - **the dataset scope** (`lib/analytics/dataset-scope.ts`): `loadDataset(pathname, scope)`, live by default (every Phase 5 caller unchanged). Live = the header's selection less backtest accounts (Q125); backtest = every backtest account, whatever the header selects, optionally one session. Each scope has its own cached read, and every row is filtered through `inScope` after the query; tests show no backtest trade enters a live dataset and no live trade a backtest one, whatever is selected;
+  - **the Stats builder** (`lib/backtest/stats.ts`, `backtestStats`): a session's trades or a rule set's, in R only, over **rule-following graded trades** (discretionary, Q186, and ungraded counted apart; a trade with no R counted, never 0R): the figure row (`figuresOf`, now on any trade with a grade), the model's rules (`modelsReport`: follow rate, cost, retired rules marked, Q-D), Sessions and Execution windows (your order, then any other label, "No session" / "No window"), and Day & Time (`dayTimeSections`). The March session gives fixtures.md "Backtest" version 2 (+5.13R, 5/1/6, PF 1.86, expectancy +0.43R, deepest fall −2.10R, Discipline 95) and January version 1 (+9.95R, Discipline 97);
+  - **rule sets on `/backtest`** (`cohortsView`): the sessions' graded rule-following trades grouped by model and `rule_hash`; the hero is the current set of the model graded most recently ("SLQ · current rules (since 23 Nov 2026)"); every other set (earlier ones, other models' current ones) is a card ("Earlier SLQ rule sets", or "Other rule sets" with several models). This replaces 6B-i's "no headline". Live now, with the Stats links off until the live Stats pages land;
+  - **screens** (`components/backtest/backtest-stats.tsx`): a session's **Trades · Stats** tabs; a rule set's Stats page with a rule-set picker (`pickCohort`: the URL's model and hash, else that model's current set, else the hero's); the Reports parts read in R only inside `ROnly` (no money, %, pips or Lots column; privacy kept); the rules card without the model's figures (`ModelRules`); no headline row on the buckets (one hero per screen);
+  - **lab twins** `/lab/app-shell/backtest/mar/stats` (and `/jan/stats`), `/lab/app-shell/backtest/stats` (`?model=&cohort=`), and the twin home with View stats; captures at 1440 and 2560; e2e (tabs, R only, rule-set picker; axe in both themes).
 
 **Reviews in each sub-phase:**
 - rules-auditor for core and stats;
@@ -224,7 +231,14 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - ui-reviewer and ux-reviewer after `pnpm screens`;
 - docs-sync-auditor at the end.
 
-## Questions (Ikram, 1–3 Dec 2026; Q179 and Q188–Q192 open)
+### 6C-i review fixes (3 Dec 2026)
+- **Wording:** a rule set is "latest rules graded" (its model's newest grade), never "current rules": the model may have changed since (Q193).
+- **Rule sets in a session:** `backtestStats` counts the rule sets its trades were graded on (`ruleSetOf`); with more than one the note says so (Q194).
+- **No R:** `BtFigures.withR`; with none, net R and the deepest fall read "—".
+- **Picker order:** models by first grade, newest set first within each.
+- **Screen:** the cumulative R curve by trade number beside the hero; a section in one bucket joins an "All trades in one bucket" line; cards two up from 2200px; greyed bars fade their colour with a full-colour outline (shared with Reports); Add trade and Import CSV only on Trades.
+
+## Questions (Ikram, 1–3 Dec 2026; Q179 and Q188–Q194 open)
 
 | # | Question | Decision |
 |---|---|---|
@@ -244,6 +258,8 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 190 | A backtest trade is sized on the account's ledger in **market** time (every session's trades on that account, plus payouts and resets), and grading recomputes that balance when it grades. A trade added earlier in market time (another session replaying an earlier period, an import, an Undo) between saving and grading changes it, so Q183's "the balance it was sized on" holds only if nothing earlier changed. Size each session on its own running balance (base + that session's earlier trades), and store the balance used on the trade (a migration after 0027)? | **Open** (built: the whole account's ledger, recomputed when graded) |
 | 192 | A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list (archive, with a confirm), now or in 6C? | **Open** |
 | 191 | Esc saves the row to grade later (as the spec says), while Esc cancels everywhere else in the app. Keep Esc, or move "save, grade later" to Shift+Enter and let Esc clear the row? | **Open** (built as the spec: Esc saves, with Undo) |
+| 193 | The `/backtest` hero is the rule set of the model's newest grade ("latest rules graded"); after a model edit with nothing graded on the new rules it is still the older set. Keep it, or show "No trades graded on your present rules yet"? | **Open** (built: latest graded, labelled) |
+| 194 | A session graded across a model edit: keep its Stats pooled with "graded on N rule sets", or split it by rule set? | **Open** (built: pooled, with the note) |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
