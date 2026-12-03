@@ -31,6 +31,7 @@ export const LAB_BACKTEST: BacktestData = {
     session({ id: "jan", name: "SLQ London · Jan 2026", studiedOn: "2026-11-10", rangeFrom: "2026-01-05", rangeTo: "2026-01-30", targetTrades: 20 }),
   ],
   trades: BACKTEST_TRADES,
+  capped: false,
   gradesRead: true,
   yourRiskPct: 1,
   timeZone: "Europe/London",

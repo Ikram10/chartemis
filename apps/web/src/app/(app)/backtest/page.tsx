@@ -19,8 +19,14 @@ export default function BacktestRoute() {
 }
 
 async function Home() {
-  const { hasAccount, ...view } = homeView(await loadBacktest("/backtest"));
+  const data = await loadBacktest("/backtest");
+  const { hasAccount, ...view } = homeView(data);
   if (!hasAccount) return <BacktestStart kind="account" />;
   if (!view.sessions.length && !view.noSession?.trades) return <BacktestStart kind="session" newHref={view.newSessionHref} />;
-  return <BacktestHome {...view} />;
+  return (
+    <>
+      {data.capped ? <p className="type-label text-ochre">Your newest 5,000 backtest trades are read; older ones aren&apos;t in these figures.</p> : null}
+      <BacktestHome {...view} />
+    </>
+  );
 }

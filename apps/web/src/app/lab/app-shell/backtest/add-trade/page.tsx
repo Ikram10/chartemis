@@ -16,7 +16,7 @@ const CONTEXT = {
     { id: "jan", label: "SLQ London · Jan 2026", accountId: "bt", modelId: "SLQ" },
   ],
   newSessionHref: "/lab/app-shell/backtest/new",
-  backHref: "/lab/app-shell/backtest/session",
+  backHref: "/lab/app-shell/backtest/mar",
 };
 
 export default function LabBacktestAddTrade() {

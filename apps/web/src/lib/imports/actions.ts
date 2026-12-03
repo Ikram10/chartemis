@@ -217,5 +217,7 @@ export async function undoImport(importId: unknown): Promise<UndoResult> {
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");
   revalidatePath("/");
+  // An import into a backtest session: its pages read the trades too.
+  revalidatePath("/backtest", "layout");
   return { ok: true };
 }

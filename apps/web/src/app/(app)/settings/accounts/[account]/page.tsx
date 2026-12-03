@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isBacktestType } from "@/lib/backtest/input";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppAccountStatus } from "@/components/accounts/add-flow/app-flow";
@@ -69,7 +70,9 @@ async function AccountBody({ params, searchParams }: { params: PageProps<"/setti
     previous && previous.status === "archived" ? `${account.name} created; ${previous.name} archived.` : query.created === "1" ? `${account.name} created.` : undefined;
   // Q94, Q96: no trades yet, so today's balance is the base balance and no day has been traded.
   const base = account.baseBalance;
-  const view = challengeView({ account, balance: base, equity: base, dayStartBalance: base, highestBalance: base, tradingDays: 0, now: new Date(), maxRiskPct: saved.settings?.risk.maxRiskPct ?? null });
+  const challenge = challengeView({ account, balance: base, equity: base, dayStartBalance: base, highestBalance: base, tradingDays: 0, now: new Date(), maxRiskPct: saved.settings?.risk.maxRiskPct ?? null });
+  // Q182: firm rules don't apply to a backtest account, so it shows no challenge card.
+  const view = type && isBacktestType(type) ? { ...challenge, empty: true } : challenge;
   return (
     <>
       {archived ? (

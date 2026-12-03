@@ -5,8 +5,8 @@ import { requireUser } from "@/lib/auth/user";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
-import { readAll } from "@/lib/trades/ledger";
 import { byReplay, type BacktestTrade } from "./figures";
+import { isBacktestType } from "./input";
 
 /**
  * Backtesting reads (Phase 6B): your backtest accounts, your sessions (0027) and the trades on those
@@ -40,6 +40,8 @@ export interface BacktestData {
   readonly sessions: readonly LiveSession[];
   /** Every live trade on a backtest account, in replay order, numbered within its session. */
   readonly trades: readonly BacktestTrade[];
+  /** More than BACKTEST_TRADES_CAP backtest trades: the oldest aren't read. */
+  readonly capped: boolean;
   /** False when the grades couldn't be read: the trades show without them. */
   readonly gradesRead: boolean;
   readonly yourRiskPct: number | null;
@@ -48,6 +50,8 @@ export interface BacktestData {
 
 /** The most backtest trades one page reads. */
 export const BACKTEST_TRADES_CAP = 5000;
+const PAGE = 1000;
+type TradeRow = { id: string; account_id: string; backtest_session_id: string | null; symbol: string; direction: string; opened_at: string; closed_at: string | null; r: number | null };
 
 export const loadBacktest = cache(async (pathname: string): Promise<BacktestData> => {
   await requireUser(pathname);
@@ -60,27 +64,35 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
     supabase.from("backtest_sessions").select("*").order("created_at", { ascending: false }).limit(1000),
   ]);
   if (models.error || sessions.error) throw new Error("Could not read your backtest sessions");
-  const backtestTypes = new Set(types.filter((t) => t.isBacktest).map((t) => t.id));
+  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const modelName = new Map(models.data.map((m) => [m.id, m.name]));
 
   const ids = btAccounts.map((a) => a.id);
-  const rows = ids.length
-    ? await readAll((from, to) =>
-        supabase
-          .from("trades")
-          .select("id, account_id, backtest_session_id, symbol, direction, opened_at, closed_at, r")
-          .in("account_id", ids)
-          .eq("trade_type", "live")
-          .is("archived_at", null)
-          .not("closed_at", "is", null)
-          .order("opened_at")
-          .order("id")
-          .range(from, Math.min(to, BACKTEST_TRADES_CAP - 1)),
-      )
-    : [];
-  if (!rows) throw new Error("Could not read your backtest trades");
+  // Newest first, page by page (PostgREST's 1000-row cap), one row past the cap so "more" can be told
+  // from exactly the cap; past it the oldest trades are left out and the page says so.
+  const rows: TradeRow[] = [];
+  let capped = false;
+  for (let from = 0; ids.length && from <= BACKTEST_TRADES_CAP; from += PAGE) {
+    const { data, error } = await supabase
+      .from("trades")
+      .select("id, account_id, backtest_session_id, symbol, direction, opened_at, closed_at, r")
+      .in("account_id", ids)
+      .eq("trade_type", "live")
+      .is("archived_at", null)
+      .not("closed_at", "is", null)
+      .order("opened_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, Math.min(from + PAGE - 1, BACKTEST_TRADES_CAP));
+    if (error || !data) throw new Error("Could not read your backtest trades");
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
+  if (rows.length > BACKTEST_TRADES_CAP) {
+    rows.length = BACKTEST_TRADES_CAP;
+    capped = true;
+  }
   const reviews = await tryLoadReviews(rows.map((t) => t.id));
 
   const counter = new Map<string, number>();
@@ -131,6 +143,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
       hasTrades: used.has(s.id),
     })),
     trades,
+    capped,
     gradesRead: reviews !== null,
     yourRiskPct: saved.risk.maxRiskPct,
     timeZone: saved.timeZone,

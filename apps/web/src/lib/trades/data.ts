@@ -3,6 +3,7 @@ import { tagsForTrade } from "@chartemis/core";
 import { cache } from "react";
 import type { EntryContext } from "@/components/entry/entry-context";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { isBacktestType } from "@/lib/backtest/input";
 import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
@@ -25,7 +26,7 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     supabase.from("backtest_sessions").select("id, name, account_id, model_id").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
   ]);
   if (sessionRows.error) throw new Error("Could not read your backtest sessions");
-  const backtestTypes = new Set(types.filter((t) => t.isBacktest).map((t) => t.id));
+  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   const active = accounts.filter((a) => a.status === "active");
   const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
   const liveModels = new Set(models.map((m) => m.id));

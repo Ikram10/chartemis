@@ -362,7 +362,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6B-i: the session form prefilled from the last session (model, account, sizing, goal); nothing is saved.",
   },
   {
-    path: "/lab/app-shell/backtest/session" as Route,
+    path: "/lab/app-shell/backtest/mar" as Route,
     title: "Session (live)",
     description: "Phase 6B-i: a session's page with Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
   },

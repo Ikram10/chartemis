@@ -100,6 +100,8 @@ export async function saveReview(tradeId: unknown, rev: unknown, input: unknown)
   revalidatePath(`/trades/${tradeId}`);
   revalidatePath("/trades");
   revalidatePath("/");
+  // A backtest trade's grade feeds its session and the Backtesting figures.
+  revalidatePath("/backtest", "layout");
   return { ok: true, rev: saved };
 }
 

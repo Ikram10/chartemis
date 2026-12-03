@@ -198,7 +198,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - Add trade and Import ask for a session on a backtest account and use its model; from a session's page (`?session=`) they start on it;
   - the Notebook's Backtesting folder, one note per session (Session note on the session page; no Move);
   - Q182: challenge cards leave out backtest accounts;
-  - lab twins `/lab/app-shell/backtest`, `/new`, `/session`, `/add-trade` and `/lab/app-shell/notebook/session`.
+  - lab twins `/lab/app-shell/backtest`, `/new`, `/mar` (a session), `/add-trade` and `/lab/app-shell/notebook/session`.
 - **6C — stats and comparison live:**
   - the dataset scope;
   - the Stats tab, and the `/backtest` cohorts;
