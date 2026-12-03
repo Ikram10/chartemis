@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import { readAll } from "@/lib/trades/ledger";
 import type { GradeTrade, PreviousGrade } from "./engine";
-import { reducedRiskAt, type EquityEvent } from "./equity";
+import { balanceBefore, reducedRiskAt, type EquityEvent } from "./equity";
 import { changedSince } from "./stored";
 
 /** Ungraded trades in the queue at most; recent graded ones kept for re-grading (Q136). */
@@ -161,12 +161,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     const opened = new Date(t.opened_at);
     const events = eventsOf.get(account.id) ?? [];
     // The balance just before this trade opened, on the ledger's rules (payouts, resets; fees never).
-    let balance = account.baseBalance;
-    for (const e of [...events].filter((e) => e.at < opened.getTime()).sort((a, b) => a.at - b.at)) {
-      if (e.kind === "trade") balance += e.amount;
-      else if (e.kind === "payout") balance -= e.amount;
-      else if (e.kind === "reset") balance = account.baseBalance;
-    }
+    // The workbench sizes a backtest trade on the same balance (lib/backtest/workbench, Q183).
+    const balance = balanceBefore(account.baseBalance, events, opened.getTime());
     const fills = legsOf.get(t.id) ?? [];
     const opening = t.direction === "long" ? "buy" : "sell";
     const entries = fills.filter((f) => f.side === opening).map((f) => f.price);

@@ -133,6 +133,8 @@ export interface GradingSource {
   readonly practiceQueue?: readonly string[];
   /** "/lab/grade" or "/grade". */
   readonly basePath: string;
+  /** Where Save goes back to (a backtest session's workbench), in place of the next trade in the queue. */
+  readonly returnPath?: string;
   /** The lab's pasted screenshot, kept in the tab. */
   readonly screenshots: boolean;
   /** The trade's saved screenshots (the app, 4E-ii): a pasted one uploads at once, apart from Save (Q137). */

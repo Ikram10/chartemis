@@ -1,5 +1,8 @@
+import { dateKeyIn } from "@chartemis/core";
 import type { BacktestData, LiveSession } from "@/lib/backtest/data";
-import { BACKTEST_TRADES, BT_ACCOUNT, WORKBENCH_SESSION_SIZING } from "./backtest-data";
+import { rangeLabel } from "@/lib/backtest/view";
+import type { WorkbenchData } from "@/lib/backtest/workbench";
+import { BACKTEST_TRADES, BT_ACCOUNT, WORKBENCH_BALANCE, WORKBENCH_INSTRUMENT, WORKBENCH_SESSION_SIZING, WORKBENCH_SETTINGS } from "./backtest-data";
 
 /**
  * The live Backtesting pages on the lab's sample sessions (Phase 6B-i twins): the two 6A sessions as
@@ -41,3 +44,28 @@ export const LAB_BACKTEST: BacktestData = {
   yourRiskPct: 1,
   timeZone: "Europe/London",
 };
+
+/**
+ * A sample session's workbench (6B-ii twin): EUR/USD on the London/NY FX template, sized on a flat
+ * $100,000 (no balance events), starting on the session's latest trade. Nothing is saved.
+ */
+export function labWorkbench(id: string): WorkbenchData | null {
+  const s = LAB_BACKTEST.sessions.find((x) => x.id === id);
+  if (!s) return null;
+  const last = LAB_BACKTEST.trades.filter((t) => t.session === id).at(-1);
+  return {
+    sessionId: s.id,
+    accountCurrency: "USD",
+    moneySymbol: "$",
+    baseBalance: WORKBENCH_BALANCE,
+    events: [],
+    instruments: [WORKBENCH_INSTRUMENT],
+    defaultSymbol: WORKBENCH_INSTRUMENT.symbol,
+    settings: WORKBENCH_SETTINGS,
+    riskCapPct: WORKBENCH_SETTINGS.risk.maxRiskPct,
+    sizing: { riskPct: s.riskPct, commissionPerLot: s.commissionPerLot },
+    range: { from: s.rangeFrom, to: s.rangeTo, label: rangeLabel(s.rangeFrom, s.rangeTo) },
+    startDate: last ? dateKeyIn(new Date(last.openedAt), LAB_BACKTEST.timeZone) : s.rangeFrom,
+    blocked: null,
+  };
+}

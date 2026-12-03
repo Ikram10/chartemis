@@ -5,13 +5,18 @@
  * field, checks it with core `sessionProblems` on the user's own backtest accounts and models, and
  * calls one 0027 function. A refusal comes back in plain words.
  */
-import { sessionProblems } from "@chartemis/core";
+import { deriveEntry, parseWallTime, quickEntryForm, sessionProblems, tradePayload, tradeProblems, type QuickEntryProblem } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
+import { loadAccount } from "@/lib/accounts/data";
 import { requireUser } from "@/lib/auth/user";
+import { balanceBefore } from "@/lib/grading/equity";
+import { loadTradingSettings } from "@/lib/settings/data";
 import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, parseSessionForm, sessionPayloadOf } from "./input";
+import { parseQuickRow } from "./quick-input";
+import { accountEvents } from "./workbench";
 
 /** The embedded `account_types` row (one, or a one-row list) is a backtest type. */
 const isBacktestRow = (v: unknown): boolean => {
@@ -67,5 +72,81 @@ export async function setSessionArchived(id: unknown, archived: unknown, rev: un
     return { ok: false, message: r.message, conflict: r.conflict };
   }
   revalidatePath("/backtest", "layout");
+  return { ok: true, id, rev: res.data };
+}
+
+export type QuickTradeResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string };
+
+const QUICK_PROBLEM: Record<QuickEntryProblem, string> = {
+  times: "The close is before the open.",
+  prices: "Type the entry and exit prices.",
+  stop: "The stop must sit on the loss side of entry.",
+  "pip-value": "This pair has no pip value in the account's currency yet (Settings → Instruments).",
+  cost: "This session's cost per lot can't be read. Edit the session.",
+};
+
+/**
+ * Save the workbench's row as a trade in the session (Phase 6B-ii). The row is rebuilt, then worked out
+ * again here through core: sized on the account's balance just before it opens (else a notional 10,000,
+ * guardrail 1; the balance grading checks it on, Q183), costed from the session, on the session's model
+ * (guardrail 6). `id` is made once per row in the browser, so a retry saves it once.
+ */
+export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unknown): Promise<QuickTradeResult> {
+  await requireUser("/backtest");
+  const input = parseQuickRow(row);
+  if (!input || !isUuid(sessionId) || !isUuid(id)) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, archived_at").eq("id", sessionId).maybeSingle();
+  if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
+  if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
+  if (s.data.archived_at) return { ok: false, message: "This session is archived. Restore it to add trades." };
+  const [account, saved] = await Promise.all([loadAccount(s.data.account_id), loadTradingSettings(`/backtest/${s.data.id}`)]);
+  if (!account) return { ok: false, message: "This session's account is no longer available. Reload the page." };
+  if (!saved.settings) return { ok: false, message: "Set your time zone and sessions first (Settings → Sessions & windows), so your times are read right." };
+  const settings = saved.settings;
+  const instrument = saved.instruments.find((i) => i.symbol === input.symbol && !i.archived);
+  if (!instrument) return { ok: false, message: "That pair is no longer one of your instruments. Reload the page." };
+  const opened = parseWallTime(input.row.openTime, settings.timeZone);
+  if (!opened.ok) return { ok: false, message: "The open time doesn't exist in your time zone (a clock change). Pick another minute." };
+  const events = await accountEvents(supabase, account.id, settings.timeZone);
+  if (!events) return { ok: false, message: "The account's balance couldn't be read just now. Try again." };
+  const q = quickEntryForm(
+    input.row,
+    { riskPct: s.data.risk_pct, commissionPerLot: s.data.commission_per_lot },
+    { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
+  );
+  if (!q.form) return { ok: false, message: QUICK_PROBLEM[q.problem ?? "prices"] };
+  const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings });
+  if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
+  const payload = tradePayload({
+    id,
+    accountId: account.id,
+    instrumentId: instrument.id,
+    modelId: s.data.model_id,
+    discretionary: false,
+    tradeType: "live",
+    form: q.form,
+    derived,
+    timeZone: settings.timeZone,
+    backtestSessionId: s.data.id,
+  });
+  const problem = tradeProblems(payload)[0];
+  if (problem) return { ok: false, message: problem };
+  const res = await supabase.rpc("save_trade", { p_trade: payload as unknown as Json, p_rev: 0 });
+  if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
+  revalidatePath("/backtest", "layout");
+  revalidatePath("/trades");
+  return { ok: true, id, rev: res.data };
+}
+
+/** Undo the workbench's last save: the trade is archived (out of every figure), as Trades archives one. */
+export async function undoQuickTrade(id: unknown, rev: unknown): Promise<QuickTradeResult> {
+  await requireUser("/backtest");
+  if (!isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: true, p_rev: rev });
+  if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
+  revalidatePath("/backtest", "layout");
+  revalidatePath("/trades");
   return { ok: true, id, rev: res.data };
 }
