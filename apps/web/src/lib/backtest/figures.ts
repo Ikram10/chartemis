@@ -41,6 +41,8 @@ export interface BtFigures {
   readonly avgLossR: number | null;
   readonly maxDrawdownR: number;
   readonly discipline: number | null;
+  /** Trades with an R: with none, net R and the deepest fall read "—", never 0R (non-negotiable 2). */
+  readonly withR: number;
 }
 
 /**
@@ -98,6 +100,7 @@ export function figuresOf(trades: readonly FigureTrade[], frictionR = 0): BtFigu
     avgLossR: s.avgLoss?.r ?? null,
     maxDrawdownR: curve.maxDrawdownR,
     discipline: disciplineOf(graded).score,
+    withR: curve.withR,
   };
 }
 
@@ -148,6 +151,8 @@ export interface BtCohortCard {
   readonly key: string;
   readonly hash: string;
   readonly label: string;
+  /** Its model's name (the card sits under a heading that names it; screen readers hear it). */
+  readonly model?: string;
   /** The day the first trade in it was graded. */
   readonly since: string;
   /** The model's current rule set (its newest grade). */

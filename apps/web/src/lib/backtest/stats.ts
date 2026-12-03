@@ -10,7 +10,7 @@
  *   under its last text (Q-D).
  * - Under 10 trades the page greys every figure (design-direction §4).
  */
-import { bucketBy, type AnalyticsTrade } from "@chartemis/core";
+import { bucketBy, sequenceCurve, type AnalyticsTrade, type SequencePoint } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
 import { dayTimeSections, repBucket, type BucketSection } from "@/lib/reports/buckets";
 import { modelsReport, type ModelReportLine } from "@/lib/reports/models";
@@ -34,6 +34,8 @@ export interface BtStatsInput {
   /** Your sessions and execution windows in your order, so empty ones read as gaps; trades' own labels follow. */
   readonly sessionLabels?: readonly string[];
   readonly windowLabels?: readonly string[];
+  /** Each graded trade's rule set (`rule_hash` with its model), to say when a set pools several; absent = not known. */
+  readonly ruleSetOf?: (tradeId: string) => string | null;
 }
 
 export interface BtStatsView {
@@ -47,6 +49,13 @@ export interface BtStatsView {
     readonly withoutR: number;
   };
   readonly figures: BtFigures;
+  /** Cumulative net R and its drawdown by trade number (#1…#N, replay order), rule-following trades with R. */
+  readonly curve: readonly SequencePoint[];
+  /**
+   * How many rule sets (`rule_hash`, Q177/Q184) the rule-following trades were graded on: a session graded
+   * across a model edit pools them, and the page says so (rules-auditor, 3 Dec).
+   */
+  readonly ruleSets: number;
   /** Sessions, execution windows, then Day & Time (day of the week, time of day, hold time). */
   readonly sections: readonly BucketSection[];
   /** The model's figures, Discipline and each rule's follow rate and cost. */
@@ -103,6 +112,8 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
       withoutR: following.filter((t) => t.r === null).length,
     },
     figures: figuresOf(following.map(figureTrade)),
+    curve: sequenceCurve(following.map((t) => ({ id: t.id, openedAt: iso(t.openedAt), closedAt: iso(t.closedAt), r: t.r }))).points,
+    ruleSets: input.ruleSetOf ? new Set(following.flatMap((t) => input.ruleSetOf!(t.id) ?? [])).size : 0,
     sections,
     models: modelsReport(
       input.models

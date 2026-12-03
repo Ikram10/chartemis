@@ -29,13 +29,14 @@ export function LabSession({ id }: { id: string }) {
 }
 
 /** The session's actions with pretend saves (archive saves nothing; the note opens the lab's sample). */
-export function LabSessionActions({ id }: { id: string }) {
+export function LabSessionActions({ id, tab = "trades" }: { id: string; tab?: "trades" | "stats" }) {
   return (
     <SessionActions
       view={sessionView(LAB_BACKTEST, id, LAB_BT_BASE)!}
       archive={async (_id, _archived, rev) => ({ ok: true, id, rev: Number(rev) + 1 })}
       openNote={async () => ({ ok: true, id: "session" })}
       links={LINKS}
+      tab={tab}
     />
   );
 }

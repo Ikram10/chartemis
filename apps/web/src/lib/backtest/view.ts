@@ -77,7 +77,7 @@ export function cohortsView(trades: readonly BacktestTrade[], models: BacktestDa
   const compare = (c: Cohort<BacktestTrade>) => (compareBase ? `${compareBase}?model=${encodeURIComponent(c.modelId)}&cohort=${c.hash}` : null);
   const hero: BacktestHero | null = lead
     ? {
-        title: `${nameOf(lead)} · current rules (since ${at(lead.firstGradedAt)})`,
+        title: `${nameOf(lead)} · latest rules graded (since ${at(lead.firstGradedAt)})`,
         figures: figuresOf(lead.trades),
         note: "Net R after costs, on the trades graded on these rules. Discretionary trades and trades not graded yet are counted apart.",
         compareHref: compare(lead),
@@ -91,11 +91,12 @@ export function cohortsView(trades: readonly BacktestTrade[], models: BacktestDa
       (c): BtCohortCard => ({
         key: c.key,
         hash: c.hash,
-        label: `${nameOf(c)} · rules as of ${at(c.firstGradedAt)} · ${c.trades.length} ${c.trades.length === 1 ? "trade" : "trades"}`,
+        label: `Rules as of ${at(c.firstGradedAt)} · ${c.trades.length} ${c.trades.length === 1 ? "trade" : "trades"}`,
+        model: nameOf(c),
         since: at(c.firstGradedAt),
         current: isCurrent.has(c.key),
         figures: figuresOf(c.trades),
-        note: isCurrent.has(c.key) ? `${nameOf(c)}'s current rules.` : `Graded ${at(c.firstGradedAt)} to ${at(c.lastGradedAt)}; ${nameOf(c)}'s rules have changed since.`,
+        note: isCurrent.has(c.key) ? `${nameOf(c)}'s latest rules graded.` : `Graded ${at(c.firstGradedAt)} to ${at(c.lastGradedAt)}; ${nameOf(c)}'s rules have changed since.`,
         statsHref: statsLinks ? cohortStatsHref(base, c.modelId, c.hash) : null,
         compareHref: compare(c),
       }),
@@ -107,7 +108,7 @@ export function cohortsView(trades: readonly BacktestTrade[], models: BacktestDa
 export interface CohortPick {
   /** The rule set shown; null with no rule-following graded trade in any session. */
   readonly cohort: Cohort<BacktestTrade> | null;
-  /** The page title: "SLQ · current rules" or "SLQ · rules as of 10 Nov 2026". */
+  /** The page title: "SLQ · latest rules graded" or "SLQ · rules as of 10 Nov 2026". */
   readonly title: string;
   /** "Graded 23 Nov–1 Dec 2026 · 12 trades". */
   readonly description: string;
@@ -130,10 +131,12 @@ export function pickCohort(trades: readonly BacktestTrade[], models: BacktestDat
     all.cohorts.find((c) => c.modelId === params.model && c.hash === params.cohort) ??
     (params.model ? currentCohort(all, params.model) : null) ??
     lead;
-  const labelOf = (c: Cohort<BacktestTrade>) => (currentKeys.has(c.key) ? `${nameOf(c)} · current rules` : `${nameOf(c)} · rules as of ${at(c.firstGradedAt)}`);
+  const labelOf = (c: Cohort<BacktestTrade>) => (currentKeys.has(c.key) ? `${nameOf(c)} · latest rules graded` : `${nameOf(c)} · rules as of ${at(c.firstGradedAt)}`);
   const n = (c: Cohort<BacktestTrade>) => `${c.trades.length} ${c.trades.length === 1 ? "trade" : "trades"}`;
-  // Newest first within a model; models in the order they were first graded.
-  const ordered = [...all.cohorts].sort((a, b) => (a.modelId === b.modelId ? Date.parse(b.firstGradedAt) - Date.parse(a.firstGradedAt) : 0));
+  // Newest first within a model; models in the order they were first graded (rules-auditor, 3 Dec).
+  const firstOf = new Map<string, number>();
+  for (const c of all.cohorts) firstOf.set(c.modelId, Math.min(firstOf.get(c.modelId) ?? Infinity, Date.parse(c.firstGradedAt)));
+  const ordered = [...all.cohorts].sort((a, b) => firstOf.get(a.modelId)! - firstOf.get(b.modelId)! || a.modelId.localeCompare(b.modelId) || Date.parse(b.firstGradedAt) - Date.parse(a.firstGradedAt));
   return {
     cohort: chosen,
     title: chosen ? labelOf(chosen) : "Rule sets",

@@ -23,7 +23,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 /** A model's rule set (cohort) Stats (6C, for Checkpoint A) on the lab's sample backtest; `?model=&cohort=` picks an earlier set. */
 export default function LabAppShellCohortStats({ searchParams }: { searchParams: Search }) {
   return (
-    <BacktestFrame title="Rule set stats" active="session" base={LAB_BT_BASE}>
+    <BacktestFrame title="Rule set stats" active="session" base={LAB_BT_BASE} backLabel="Backtesting">
       <Suspense fallback={<div aria-busy className="card-surface h-[480px]"><span className="sr-only">Loading the rule set</span></div>}>
         <Body searchParams={searchParams} />
       </Suspense>

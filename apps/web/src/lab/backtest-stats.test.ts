@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backtestStats } from "@/lib/backtest/stats";
-import { HASH_V1, HASH_V2, SESSION_MAR } from "./backtest-data";
+import { BACKTEST_TRADES, HASH_V1, HASH_V2, SESSION_MAR } from "./backtest-data";
 import { labCohortStats, labSessionStats, labStatsInput } from "./backtest-stats";
 
 /** fixtures.md "Backtest": the Stats tab gives the approved 6A figures through the 6C builder. */
@@ -50,6 +50,24 @@ describe("the Stats tab on the lab backtest", () => {
     expect([fvg.kept, fvg.missed]).toEqual([10, 2]);
     const jan = labSessionStats("jan").models[0]!;
     expect(jan.rules.find((r) => r.id === "slq.s4.limit-order")!.retired).toBe(true);
+  });
+
+  it("a session on one rule set says so; every lab trade together pools two sets (rules-auditor, 3 Dec)", () => {
+    expect(labSessionStats("mar").ruleSets).toBe(1);
+    expect(backtestStats(labStatsInput(BACKTEST_TRADES)).ruleSets).toBe(2);
+  });
+
+  it("the curve: one point per rule-following trade with R, ending at the net", () => {
+    const v = labSessionStats("mar");
+    expect(v.curve.length).toBe(12);
+    expect(r2(v.curve.at(-1)!.cumR)).toBe(5.13);
+    expect(r2(Math.min(...v.curve.map((p) => p.drawdownR)))).toBe(-2.1);
+  });
+
+  it("no trade with R: net R and the deepest fall are flagged by withR 0, never shown as 0R", () => {
+    const input = labStatsInput(SESSION_MAR);
+    const v = backtestStats({ ...input, trades: input.trades.map((t) => ({ ...t, r: null })) });
+    expect([v.figures.trades, v.figures.withR, v.curve.length]).toEqual([12, 0, 0]);
   });
 
   it("a trade with no R counts apart from every R figure, never 0R", () => {

@@ -100,12 +100,13 @@ test("6C: a session's Trades · Stats tabs, its figures in R only, and the rule 
 
   await page.goto("/lab/app-shell/backtest");
   await settled(page);
-  await expect(page.getByRole("heading", { name: /SLQ · current rules \(since 23 Nov 2026\)/ })).toBeVisible();
-  await page.getByRole("link", { name: /View stats for SLQ · rules as of/ }).click();
+  await expect(page.getByRole("heading", { name: /SLQ · latest rules graded \(since 23 Nov 2026\)/ })).toBeVisible();
+  await page.getByRole("link", { name: /View stats for SLQ · Rules as of/ }).click();
   await expect(page).toHaveURL(/cohort=/);
-  await expect(page.getByRole("heading", { name: "SLQ · rules as of 10 Nov 2026" })).toBeVisible();
+  const sets = page.getByRole("navigation", { name: "Rule sets" });
+  await expect(sets.getByRole("link", { name: /SLQ · rules as of 10 Nov 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+9.95R");
-  await page.getByRole("navigation", { name: "Rule sets" }).getByRole("link", { name: /current rules/ }).click();
-  await expect(page.getByRole("heading", { name: "SLQ · current rules" })).toBeVisible();
+  await sets.getByRole("link", { name: /latest rules graded/ }).click();
+  await expect(sets.getByRole("link", { name: /latest rules graded/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+5.13R");
 });

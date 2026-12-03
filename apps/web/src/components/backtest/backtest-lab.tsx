@@ -74,7 +74,7 @@ export function Fig({ label, children, muted }: { label: string; children: React
 export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);
   return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+    <dl className="grid max-w-[1100px] grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
       <Fig label={`Expectancy (of ${f.trades})`}>
         <SignedRText value={f.expectancyR} bySign muted={small} />
       </Fig>
@@ -88,7 +88,7 @@ export function FigureRow({ f }: { f: BtFigures }) {
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
       <Fig label="Deepest fall">
-        <SignedRText value={f.maxDrawdownR} muted={small} />
+        {f.withR ? <SignedRText value={f.maxDrawdownR} muted={small} /> : "—"}
       </Fig>
       <Fig label="Discipline" muted={small}>
         {discipline(f.discipline)}
@@ -152,18 +152,18 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
               <h2 id="bt-current" className="type-label text-muted-foreground">
                 {`${hero.title} · ${trades(hero.figures.trades)}`}
               </h2>
-              <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} />
+              {hero.figures.withR ? <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} /> : <span className="type-kpi-hero text-muted-foreground">—</span>}
               <p className="type-label text-muted-foreground">{hero.note}</p>
             </div>
             {hero.statsHref || hero.compareHref ? (
               <div className="flex flex-wrap gap-2">
                 {hero.statsHref ? (
-                  <Link href={hero.statsHref as Route} className={buttonVariants({ variant: "outline" })}>
+                  <Link href={hero.statsHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
                     View stats
                   </Link>
                 ) : null}
                 {hero.compareHref ? (
-                  <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary" })}>
+                  <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     Compare with live
                   </Link>
                 ) : null}
@@ -181,7 +181,7 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
             Your sessions
           </h2>
           {newSessionHref ? (
-            <Link href={newSessionHref as Route} className={buttonVariants()}>
+            <Link href={newSessionHref as Route} className={buttonVariants({ variant: "secondary" })}>
               New session
             </Link>
           ) : (
@@ -294,10 +294,10 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
                 </Fig>
               </dl>
               {c.statsHref || c.compareHref ? (
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {c.statsHref ? (
-                    <Link href={c.statsHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      View stats<span className="sr-only">{` for ${c.label}`}</span>
+                    <Link href={c.statsHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      View stats<span className="sr-only">{` for ${c.model ? `${c.model} · ` : ""}${c.label}`}</span>
                     </Link>
                   ) : null}
                   {c.compareHref ? (

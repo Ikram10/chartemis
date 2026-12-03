@@ -18,7 +18,7 @@ export default async function LabAppShellSessionStats({ params }: PageProps<"/la
   if (!view || (session !== "mar" && session !== "jan")) notFound();
   const firstToGrade = view.trades.find((t) => !t.snapshot);
   return (
-    <BacktestFrame title={sessionTitle(view)} active="session" base={LAB_BT_BASE} actions={<LabSessionActions id={session} />}>
+    <BacktestFrame title={sessionTitle(view)} active="session" base={LAB_BT_BASE} actions={<LabSessionActions id={session} tab="stats" />}>
       <div className="flex flex-col gap-6">
         <SessionTabs base={LAB_BT_BASE} id={session} active="stats" />
         <BacktestStats view={labSessionStats(session)} gradeHref={firstToGrade ? `${LAB_BT_BASE}/${session}` : null} />

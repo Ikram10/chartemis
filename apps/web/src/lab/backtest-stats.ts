@@ -4,7 +4,7 @@
  * template, day keys in Europe/London, R only with a notional $100 risk), through the same
  * `backtestStats` as the app. No database.
  */
-import { cohorts, currentCohort, dateKeyIn, executionWindowAt, sessionAt, TRADING_TEMPLATE_LONDON_NY, wallTime, type AnalyticsTrade } from "@chartemis/core";
+import { cohorts, currentCohort, dateKeyIn, ruleHash, executionWindowAt, sessionAt, TRADING_TEMPLATE_LONDON_NY, wallTime, type AnalyticsTrade } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
 import { backtestStats, type BtStatsInput, type BtStatsView } from "@/lib/backtest/stats";
 import { BACKTEST_TRADES, CURRENT_RULE_IDS, type BtTrade } from "./backtest-data";
@@ -59,6 +59,10 @@ export function labStatsInput(trades: readonly BtTrade[]): BtStatsInput {
     breakevenR: 0.1,
     sessionLabels: SETTINGS.sessions.map((s) => s.label),
     windowLabels: SETTINGS.executionWindows.map((w) => w.label),
+    ruleSetOf: (id) => {
+      const s = trades.find((t) => t.id === id)?.snapshot;
+      return s ? `${s.model.id}:${ruleHash(s)}` : null;
+    },
   };
 }
 
