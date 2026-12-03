@@ -1,0 +1,119 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Migration 0027 (backtest sessions) on PGlite with Supabase's auth schema, Storage and roles stubbed:
+ * backtest_rls.sql ends in ALL_CHECKS_PASSED, and core sessionProblems gives 0027
+ * backtest_session_problem's first problem, word for word.
+ */
+const ROOT = fileURLToPath(new URL("../../../../supabase/", import.meta.url));
+const MIGRATIONS = path.join(ROOT, "migrations");
+
+const STUBS = `
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+create role supabase_auth_admin nologin;
+grant anon, authenticated, service_role to postgres;
+create schema auth;
+create table auth.users (id uuid primary key, email text);
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text not null, owner_id text, metadata jsonb, created_at timestamptz default now(), unique (bucket_id, name));
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, delete on storage.objects to authenticated;
+grant execute on function storage.foldername(text) to anon, authenticated;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
+grant usage on schema auth to anon, authenticated;
+grant execute on all functions in schema auth to anon, authenticated;
+grant usage on schema public to anon, authenticated;
+`;
+
+let db: PGlite;
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(STUBS);
+  for (const f of readdirSync(MIGRATIONS).filter((n) => n.endsWith(".sql")).sort()) await db.exec(readFileSync(path.join(MIGRATIONS, f), "utf8"));
+}, 120_000);
+
+describe("backtest_rls.sql", () => {
+  for (const file of ["backtest_rls.sql", "notebook_rls.sql"]) {
+    it(`${file} ends in ALL_CHECKS_PASSED`, async () => {
+      await expect(db.exec(readFileSync(path.join(ROOT, "tests", file), "utf8"))).rejects.toThrow(/^ALL_CHECKS_PASSED$/);
+    }, 60_000);
+  }
+});
+
+const GOOD: BacktestSessionPayload = {
+  name: "Jan 2026 London",
+  account_id: "11111111-1111-4111-8111-111111111111",
+  model_id: "22222222-2222-4222-8222-222222222222",
+  studied_on: "2026-12-02",
+  range_from: "2026-01-05",
+  range_to: "2026-01-30",
+  symbol: "EURUSD",
+  risk_pct: 1,
+  commission_per_lot: 5,
+  target_trades: 100,
+};
+
+const CASES: [string, Partial<Record<keyof BacktestSessionPayload, unknown>>][] = [
+  ["good", {}],
+  ["no limits", { symbol: null, risk_pct: null, target_trades: null }],
+  ["blank name", { name: "   " }],
+  ["padded name", { name: "  Jan  " }],
+  ["name with a line break", { name: "a\nb" }],
+  ["name with U+2028", { name: "a b" }],
+  ["80 characters", { name: "é".repeat(80) }],
+  ["81 characters", { name: "é".repeat(81) }],
+  ["account upper case", { account_id: "11111111-1111-4111-8111-11111111111A" }],
+  ["account not a uuid", { account_id: "x" }],
+  ["model not a uuid", { model_id: "" }],
+  ["31 Feb", { range_to: "2026-02-31" }],
+  ["29 Feb leap", { range_from: "2024-02-29", range_to: "2024-03-01" }],
+  ["29 Feb not leap", { range_to: "2026-02-29" }],
+  ["1999", { studied_on: "1999-12-31" }],
+  ["2100-12-31", { studied_on: "2100-12-31" }],
+  ["2101", { range_to: "2101-01-01" }],
+  ["short date", { range_from: "2026-1-5" }],
+  ["backwards", { range_from: "2026-02-01" }],
+  ["one day", { range_from: "2026-01-30" }],
+  ["bad date beats backwards", { range_from: "2026-02-01", studied_on: "x" }],
+  ["symbol with a dot", { symbol: "EURUSD.raw" }],
+  ["symbol with a space", { symbol: "EUR USD" }],
+  ["symbol 21", { symbol: "A".repeat(21) }],
+  ["empty symbol", { symbol: "" }],
+  ["risk 0", { risk_pct: 0 }],
+  ["risk 0.01", { risk_pct: 0.01 }],
+  ["risk 100", { risk_pct: 100 }],
+  ["risk 100.01", { risk_pct: 100.01 }],
+  ["risk 0.1+0.2", { risk_pct: 0.1 + 0.2 }],
+  ["risk 3 decimals", { risk_pct: 1.005 }],
+  ["risk negative", { risk_pct: -1 }],
+  ["cost 0", { commission_per_lot: 0 }],
+  ["cost 1000", { commission_per_lot: 1000 }],
+  ["cost 1000.01", { commission_per_lot: 1000.01 }],
+  ["cost 3.5", { commission_per_lot: 3.5 }],
+  ["cost 3 decimals", { commission_per_lot: 3.125 }],
+  ["goal 1", { target_trades: 1 }],
+  ["goal 0", { target_trades: 0 }],
+  ["goal 10000", { target_trades: 10000 }],
+  ["goal 10001", { target_trades: 10001 }],
+  ["goal 2.5", { target_trades: 2.5 }],
+  ["every problem", { name: "", account_id: "x", model_id: "y", studied_on: "x", symbol: "a b", risk_pct: 0, commission_per_lot: -1, target_trades: 0 }],
+];
+
+describe("0027 backtest_session_problem = core sessionProblems", () => {
+  it.each(CASES)("%s", async (_label, change) => {
+    const p = { ...GOOD, ...change } as BacktestSessionPayload;
+    const res = await db.query<{ problem: string | null }>("select public.backtest_session_problem($1::jsonb) as problem", [JSON.stringify(p)]);
+    expect(res.rows[0]!.problem).toBe(sessionProblems(p)[0] ?? null);
+  });
+});
