@@ -1550,6 +1550,7 @@
 - **Migration 0027:** backtest sessions with Q181 and guardrails 3–6 on every save path, archived sessions (no new trades, imports or edits; their trades can still be graded), the Backtesting folder and one note per session. `supabase/tests/backtest_rls.sql` passes on PGlite; db-security-auditor findings fixed (no blocker, no cross-user leak).
 - **Live:** `/backtest`, New session, a session's page and Edit; Add trade and Import ask for a session on a backtest account and take its model; the Notebook's Backtesting folder and Session note; challenge cards leave out backtest accounts (Q182). Lab twins under `/lab/app-shell/backtest` and `/lab/app-shell/notebook/session`. Details in phase-6.md "Done in 6B-i so far".
 - **Reviews:** db-security, server-code and rules findings fixed; grading a session's trade applies Q183 (sized-on balance, no −5% cut, the session's model only).
+- **Left (minor):** the session note's title doesn't follow a rename; no mocked-client action tests; no `save_review` call in `backtest_rls.sql` (guardrail 6 is checked through `review_problem`). Lab twins: `/lab/app-shell/backtest*` and `/lab/app-shell/notebook/session`.
 - **Questions for Ikram:** Q188, Q189.
 
 ## Next actions, in order
@@ -1558,7 +1559,7 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6B-i: approve 0027 on staging (`db push`), answer Q188 and Q189, then test sessions, Add trade and Import into a session, and the session note on the PR preview.
+6. 6B-i: approve 0027 on staging (`db push`), answer Q188 and Q189, then test sessions, Add trade and Import into a session, and the session note on the PR preview. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 

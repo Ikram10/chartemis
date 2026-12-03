@@ -77,7 +77,7 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - columns: `user_id`, `account_id` (must be a backtest account), `model_id`, `name`, `studied_on` (date), `range_from` / `range_to` (market dates tested), `symbol` (optional default), `risk_pct` and `commission_per_lot` (the quick-entry cost model), `target_trades` (optional sample goal), `archived_at`, `rev`. No notes column: the session's note lives in the Notebook (below);
   - RLS `user_id = auth.uid()` and select-only grants;
   - writes go through `save_backtest_session` and `set_backtest_session_archived`: security definer, each checks the caller, refusals in core's words (a drift test), as every table since 0012.
-- **Guardrail 3:** `save_backtest_session` refuses a `model_id` change once the session has trades. Session rollups then never drift from the trades' `model_id` / `rule_hash` cohorts.
+- **Guardrail 3:** `save_backtest_session` refuses a `model_id` change once the session has trades or imports. Session rollups then never drift from the trades' `model_id` / `rule_hash` cohorts.
 - **Guardrail 4:** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions. *As built:* a trigger on `accounts.account_type_id` and `account_types.is_backtest`, which also refuses switching an account **with trades** between live and backtest either way (db-security audit, 2 Dec; to confirm with Ikram, Q188).
 - **`trades.backtest_session_id`** (nullable foreign key, null only on trades saved before 0027):
   - set only on a backtest account's trades;
@@ -115,7 +115,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **`/backtest`:**
   - your sessions: name, model, account, studied on, market range, trades, net R, Discipline, sample-goal progress;
   - New session;
-  - headline cards per model cohort;
+  - headline cards per model cohort (6C);
   - legacy backtest trades with no session grouped under **"No session"** (Q181);
   - discretionary backtest trades in their own **"Discretionary"** bucket (count, net R), never in a model's cohort or figures (Q186).
 - **`/backtest/new`:**
@@ -230,16 +230,16 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 186 | Discretionary backtest trades? | **Shown apart** (Ikram, 2 Dec): a "Discretionary" bucket on `/backtest`, out of model figures, cohorts and Compare |
 | 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
 | 188 | Refuse switching an account with trades between live and backtest (either way)? | **Open** (built as yes in 0027, from the db-security audit) |
-| 189 | A cTrader position is matched by account and Position ID, so a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? If so, match per session | **Open**: check one real export's ids |
+| 189 | A cTrader position is matched by account and Position ID, so a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? If so, match per session | **Open**: check one real export's ids (needed by 6B-ii) |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
 2. **`sequenceCurve`:** sorted by `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
-3. **`save_backtest_session` (0027):** refuses a `model_id` change once the session has trades, so session rollups never drift from the trades' `model_id` / `rule_hash` cohorts.
+3. **`save_backtest_session` (0027):** refuses a `model_id` change once the session has trades or imports, so session rollups never drift from the trades' `model_id` / `rule_hash` cohorts.
 
 Added by the docs-sync audit (2 Dec 2026), approved by Ikram the same day:
 
-4. **Account lock:** no `account_id` change on a session with trades, and no type change away from backtest on an account with sessions.
+4. **Account lock:** no `account_id` change on a session with trades or imports. *As built:* a trigger keeps an account with trades or sessions on its live or backtest side, in both directions (Q188).
 5. **Session required (Q181):** every new trade on a backtest account carries a session, on every save path.
 6. **Session model:** a session trade's model is the session's, at save and at grading.
 

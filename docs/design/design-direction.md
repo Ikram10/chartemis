@@ -97,7 +97,7 @@ Full-page screen with a slim icon rail and no sidebar. Two tabs:
 - *Not yet seen:* the template picker. Fallback: a list of Ikram's templates with preview.
 
 ### 2.7 Notebook (seen)
-Three columns: folders (All notes, Favorites, Trade Notes, Daily Journal, Sessions Recap, My notes) · note list with search · editor. A trade note shows a header strip with key stats and a **View trade details** button. Ikram's own star table (Star, Result, Reason) is the default review template. *Built in 4E-i (28 Nov 2026):* plus your own folders and Trash; a trade note shows its figures, the stored grade and then your note; Daily Journal and Sessions Recap read the day journal (nothing copied); templates are yours, and the star table (as plain lines), the memo and the full review are London/NY FX templates you add in one click; Notebook → Templates sets each folder's default.
+Three columns: folders (All notes, Favorites, Trade Notes, Daily Journal, Sessions Recap, My notes, Backtesting: one note per backtest session, 0027) · note list with search · editor. A trade note shows a header strip with key stats and a **View trade details** button. Ikram's own star table (Star, Result, Reason) is the default review template. *Built in 4E-i (28 Nov 2026):* plus your own folders and Trash; a trade note shows its figures, the stored grade and then your note; Daily Journal and Sessions Recap read the day journal (nothing copied); templates are yours, and the star table (as plain lines), the memo and the full review are London/NY FX templates you add in one click; Notebook → Templates sets each folder's default.
 
 ### 2.8 Reports (seen)
 Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps & Insights.**
