@@ -78,13 +78,13 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - RLS `user_id = auth.uid()` and select-only grants;
   - writes go through `save_backtest_session` and `set_backtest_session_archived`: security definer, each checks the caller, refusals in core's words (a drift test), as every table since 0012.
 - **Guardrail 3:** `save_backtest_session` refuses a `model_id` change once the session has trades. Session rollups then never drift from the trades' `model_id` / `rule_hash` cohorts.
-- **Guardrail 4:** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions.
+- **Guardrail 4:** it also refuses an `account_id` change once the session has trades, and `save_account` refuses a type change away from backtest on an account that has sessions. *As built:* a trigger on `accounts.account_type_id` and `account_types.is_backtest`, which also refuses switching an account **with trades** between live and backtest either way (db-security audit, 2 Dec; to confirm with Ikram, Q188).
 - **`trades.backtest_session_id`** (nullable foreign key, null only on trades saved before 0027):
   - set only on a backtest account's trades;
   - the session's account must equal the trade's account;
   - a trade on a live account can never carry one;
   - **Guardrail 5 (Q181):** a new trade on a backtest account must carry a session. `save_trade` and `import_trades` refuse one without. Add trade and the plain Import screen ask for the session when a backtest account is picked;
-  - `save_trade` and `import_trades` are replaced with only these changes.
+  - as built: `save_trade`'s checks run through the shared helpers `trade_owner_problem` and `trade_write` (0018), which 0027 replaces with only these changes; `import_trades` is replaced the same way.
 - **Guardrail 6:** a session trade's `model_id` is the session's. Quick entry and an import into a session set it on save, so imported trades don't wait for a model. `save_review` refuses another model on a session trade, and the grading panel's model picker is locked to the session's model.
 - **`imports.backtest_session_id`:** an import into a session tags every trade it adds. Undo works as today.
 - **Notebook:**
@@ -111,7 +111,7 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
 The two scopes never share one query result, which is how "never mixes" is held in code. A test asserts that no live trade can enter a backtest dataset, and no backtest trade a live one.
 
 ## Screens
-**Sidebar: Backtesting**, after Models (design-direction §2.1 lists Backtesting as V2; update it in 6B). Routes:
+**Sidebar: Backtesting**, below the divider (as built in 6A; design-direction §2.1 updated in 6B). Routes:
 - **`/backtest`:**
   - your sessions: name, model, account, studied on, market range, trades, net R, Discipline, sample-goal progress;
   - New session;
@@ -123,7 +123,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - name, market range, risk %, cost per lot, optional symbol and sample goal;
   - a risk % above your Risk per trade is allowed, with a non-blocking warning that its trades will grade as a Rule break (**Q187**, Ikram, 2 Dec: no cap, so you can test other sizing);
   - prefilled from your last session.
-- **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes.
+- **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes. *6B-i:* the trades list and a **Session note** button (opens the note in Backtesting); Stats in 6C.
 - **`/backtest/compare`:** Live vs Backtest.
 
 **Backtest accounts elsewhere (Q182):** firm rules don't apply to backtest accounts, so the challenge cards and buffers are hidden for them on the Dashboard and the Today card.
@@ -190,6 +190,15 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - the session list's figures and the workbench's running strip, read from the session's own trades through core stats (`periodStats`, `disciplineOf`), not the dataset scope; cohort cards wait for 6C;
   - `backtest_rls.sql`, and its line in CLAUDE.md Commands;
   - challenge cards and buffers hidden on backtest accounts (Q182).
+- **Done in 6B-i so far (3 Dec 2026, branch `phase-6b-sessions`, stacked on 6A; 0027 not applied anywhere):**
+  - core `backtest/session.ts` (`sessionPayload`, `sessionProblems`, `sessionRiskWarning` for Q187) with a 43-case drift test against 0027;
+  - migration 0027: `backtest_sessions`, `save_backtest_session`, `set_backtest_session_archived`, the session columns on trades, imports and notes, Q181 and guardrails 3–6 on every save path (a trigger on `trades` keeps a session's model and refuses archived sessions), the Backtesting folder; `supabase/tests/backtest_rls.sql` passes on PGlite; db-security-auditor findings fixed;
+  - archived sessions take no new trades, imports or edits; their trades can still be graded;
+  - `/backtest`, `/backtest/new`, `/backtest/[session]` and `/edit` on the real shell (`lib/backtest/`, figures shared with the lab in `lib/backtest/figures.ts`);
+  - Add trade and Import ask for a session on a backtest account and use its model; from a session's page (`?session=`) they start on it;
+  - the Notebook's Backtesting folder, one note per session (Session note on the session page; no Move);
+  - Q182: challenge cards leave out backtest accounts;
+  - lab twins `/lab/app-shell/backtest`, `/new`, `/session`, `/add-trade` and `/lab/app-shell/notebook/session`.
 - **6C — stats and comparison live:**
   - the dataset scope;
   - the Stats tab, and the `/backtest` cohorts;
@@ -203,7 +212,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - ui-reviewer and ux-reviewer after `pnpm screens`;
 - docs-sync-auditor at the end.
 
-## Questions (Ikram, 1–2 Dec 2026; Q179 open)
+## Questions (Ikram, 1–2 Dec 2026; Q179 and Q188 open)
 
 | # | Question | Decision |
 |---|---|---|
@@ -218,6 +227,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 185 | Quick entry above the session's risk (0.01 lot minimum, or the 1.00-lot fallback)? | **Save with a warning** (Ikram, 2 Dec); the grade decides the verdict |
 | 186 | Discretionary backtest trades? | **Shown apart** (Ikram, 2 Dec): a "Discretionary" bucket on `/backtest`, out of model figures, cohorts and Compare |
 | 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
+| 188 | Refuse switching an account with trades between live and backtest (either way)? | **Open** (built as yes in 0027, from the db-security audit) |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.
