@@ -1559,6 +1559,7 @@
   - `database.types.ts` is regenerated and typechecks;
   - the security advisor lists 43 user functions (the 41 before, plus `save_backtest_session` and `set_backtest_session_archived`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
   - db-security-auditor re-check on staging: no blocker or major. All 14 function bodies match the file (md5); grants, RLS, the one SELECT policy, keys, the session columns, the guard and Q188 triggers and the `backtest` folder kind are as designed. Minors, for a later migration: an index on `imports.backtest_session_id`; the session id check in `trade_owner_problem` and `import_trades` is case-sensitive (core sends lower case); the guard triggers run as invoker, safe while the tables stay select-only; the project-wide `service_role` TRUNCATE item now covers `backtest_sessions` (Q112 list).
+- **6B-i approved by Ikram (3 Dec)** after his staging test on the PR #76 preview. Q188 and Q189 stay as built until he answers. Not yet: merging #75 and #76, and 0027 on prod (each on his go-ahead).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1566,7 +1567,7 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6B-i: answer Q188 and Q189, then test sessions, Add trade and Import into a session, and the session note on the PR preview. Share the FX Replay export's header row when you can (Q179).
+6. Answer Q188 and Q189. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
