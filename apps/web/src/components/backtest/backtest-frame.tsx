@@ -1,4 +1,8 @@
+import type { Route } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { EmptyState } from "@/components/states";
+import { buttonVariants } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/app-shell";
 import { BacktestNav } from "./backtest-lab";
 
@@ -32,5 +36,36 @@ export function BacktestFrame({ title, active, collapsed, variant = "app", base 
         {children}
       </div>
     </AppShell>
+  );
+}
+
+/** Before a backtest account, or before the first session: one next step. */
+export function BacktestStart({ kind, newHref }: { kind: "account" | "session"; newHref?: string | null }) {
+  return kind === "account" ? (
+    <EmptyState
+      title="Add a backtest account first"
+      description="Backtest trades live on their own account, so they never mix with your live figures."
+      action={
+        <Link href={"/settings/accounts/add" as Route} className={buttonVariants()}>
+          Add a backtest account
+        </Link>
+      }
+    />
+  ) : (
+    <EmptyState
+      title="Start your first session"
+      description="A session is one model replayed over a market range on a backtest account. Its trades are sized and graded as you go."
+      action={
+        newHref ? (
+          <Link href={newHref as Route} className={buttonVariants()}>
+            New session
+          </Link>
+        ) : (
+          <Link href={"/settings/accounts" as Route} className={buttonVariants({ variant: "outline" })}>
+            Restore a backtest account
+          </Link>
+        )
+      }
+    />
   );
 }

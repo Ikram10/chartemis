@@ -605,8 +605,13 @@ function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: b
   return s.verdict === "rule-break" ? { text: `${score} · Rule break`, tone: "text-crimson" } : { text: score };
 }
 
-/** The session's trades, newest first. `gradeHref` links "Grade #N" (app); without it the lab says what it will do. */
-export function SessionTrades({ trades: list, gradeHref, tradeHref }: { trades: readonly BacktestTrade[]; gradeHref?: (t: BacktestTrade) => string; tradeHref?: (t: BacktestTrade) => string }) {
+/**
+ * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
+ * graded (app); without it the lab says what "Grade #N" will do.
+ */
+export function SessionTrades({ trades: list, tradeBase }: { trades: readonly BacktestTrade[]; tradeBase?: string }) {
+  const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
+  const gradeHref = tradeHref;
   const [note, setNote] = useState<string | null>(null);
   return (
     <section aria-labelledby="session-trades" className="card-surface flex flex-col gap-3 p-5">

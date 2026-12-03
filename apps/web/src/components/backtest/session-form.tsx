@@ -46,11 +46,12 @@ export interface SessionFormProps {
   readonly yourRiskPct: number | null;
   readonly cancelHref: string;
   /** Saves (the app's server action; the lab's pretends). */
-  readonly save: (form: SessionFormValues, id: string, rev: number) => Promise<SessionResult>;
-  readonly doneHref: (id: string) => string;
+  readonly save: (form: unknown, id: unknown, rev: unknown) => Promise<SessionResult>;
+  /** Where a saved session opens: `${doneBase}/${id}`. */
+  readonly doneBase: string;
 }
 
-export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, cancelHref, save, doneHref }: SessionFormProps) {
+export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, cancelHref, save, doneBase }: SessionFormProps) {
   const router = useRouter();
   const uid = useId();
   const [v, setV] = useState<SessionFormValues>(initial);
@@ -88,7 +89,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     }
     start(async () => {
       const res = await save(v, id, rev);
-      if (res.ok) router.push(doneHref(res.id) as Route);
+      if (res.ok) router.push(`${doneBase}/${res.id}` as Route);
       else setMessage(res.message);
     });
   };

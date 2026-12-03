@@ -44,6 +44,7 @@ const APP_HREFS: Partial<Record<NavId, Route>> = {
   strategies: "/models",
   accounts: "/settings/accounts",
   progress: "/progress" as Route,
+  backtest: "/backtest" as Route,
 };
 
 const SECONDARY: readonly NavItem[] = [

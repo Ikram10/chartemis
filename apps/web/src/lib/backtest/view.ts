@@ -1,6 +1,7 @@
 import { sessionRiskWarning } from "@chartemis/core";
 import type { BacktestHomeProps } from "@/components/backtest/backtest-lab";
 import type { BacktestData, LiveSession } from "./data";
+import type { SessionFormValues } from "./input";
 import { bucketOf, figuresOf, isRuleFollowing, sessionRowOf, type BacktestTrade, type BtSessionRow } from "./figures";
 
 /**
@@ -89,5 +90,45 @@ export function sessionView(data: BacktestData, id: string, base = "/backtest"):
     trades: data.trades.filter((t) => t.session === id),
     description: `${session.modelName} on ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot} per lot in costs.`,
     riskWarning: sessionRiskWarning(session.riskPct, data.yourRiskPct),
+  };
+}
+
+/** The form's values for an existing session. */
+export function formValuesOf(s: LiveSession): SessionFormValues {
+  return {
+    name: s.name,
+    accountId: s.accountId,
+    modelId: s.modelId,
+    studiedOn: s.studiedOn,
+    rangeFrom: s.rangeFrom,
+    rangeTo: s.rangeTo,
+    symbol: s.symbol ?? "",
+    riskPct: s.riskPct === null ? "" : String(s.riskPct),
+    commissionPerLot: String(s.commissionPerLot),
+    targetTrades: s.targetTrades === null ? "" : String(s.targetTrades),
+  };
+}
+
+/**
+ * A new session's values: the last session's model, account, sizing, symbol and goal (a run of
+ * sessions usually shares them), today as the study day, and no name or range. With none before, the
+ * only active backtest account and your Risk per trade.
+ */
+export function newFormValues(data: BacktestData, today: string): SessionFormValues {
+  const active = data.accounts.filter((a) => a.active);
+  const liveModels = data.models.filter((m) => !m.archived);
+  const last = data.sessions.find((s) => active.some((a) => a.id === s.accountId) && liveModels.some((m) => m.id === s.modelId));
+  if (last) return { ...formValuesOf(last), name: "", studiedOn: today, rangeFrom: "", rangeTo: "" };
+  return {
+    name: "",
+    accountId: active.length === 1 ? active[0]!.id : "",
+    modelId: liveModels.length === 1 ? liveModels[0]!.id : "",
+    studiedOn: today,
+    rangeFrom: "",
+    rangeTo: "",
+    symbol: "",
+    riskPct: data.yourRiskPct === null ? "" : String(data.yourRiskPct),
+    commissionPerLot: "",
+    targetTrades: "",
   };
 }

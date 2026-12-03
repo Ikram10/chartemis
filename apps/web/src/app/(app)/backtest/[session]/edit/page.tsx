@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BacktestFrame } from "@/components/backtest/backtest-frame";
+import { SessionForm } from "@/components/backtest/session-form";
+import { saveSession } from "@/lib/backtest/actions";
+import { loadBacktest } from "@/lib/backtest/data";
+import { isUuid } from "@/lib/backtest/input";
+import { formValuesOf } from "@/lib/backtest/view";
+
+export const metadata: Metadata = { title: "Edit session · Backtesting" };
+
+/** Edit a session (Phase 6B). An archived one is read only: restore it first. Once it has trades, its model and account are locked. */
+export default function EditSessionRoute({ params }: PageProps<"/backtest/[session]/edit">) {
+  return (
+    <BacktestFrame title="Edit session" active="session">
+      <Suspense fallback={<div aria-busy className="card-surface mx-auto h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
+        <Form params={params} />
+      </Suspense>
+    </BacktestFrame>
+  );
+}
+
+async function Form({ params }: { params: PageProps<"/backtest/[session]/edit">["params"] }) {
+  const { session: id } = await params;
+  if (!isUuid(id)) notFound();
+  const data = await loadBacktest(`/backtest/${id}/edit`);
+  const s = data.sessions.find((x) => x.id === id);
+  if (!s || s.archived) notFound();
+  // The session's own account and model stay listed, even if archived since.
+  const accounts = data.accounts.filter((a) => a.active || a.id === s.accountId);
+  const models = data.models.filter((m) => !m.archived || m.id === s.modelId);
+  return (
+    <SessionForm
+      mode="edit"
+      id={s.id}
+      rev={s.rev}
+      initial={formValuesOf(s)}
+      accounts={accounts}
+      models={models}
+      locked={s.hasTrades}
+      yourRiskPct={data.yourRiskPct}
+      cancelHref={`/backtest/${s.id}`}
+      save={saveSession}
+      doneBase="/backtest"
+    />
+  );
+}
