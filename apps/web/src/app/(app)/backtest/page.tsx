@@ -20,8 +20,7 @@ export default function BacktestRoute() {
 
 async function Home() {
   const data = await loadBacktest("/backtest");
-  // Rule sets show now; their Stats links join once the live Stats pages land (6C-i, after Checkpoint A).
-  const { hasAccount, ...view } = homeView(data, "/backtest", null, false);
+  const { hasAccount, ...view } = homeView(data, "/backtest");
   if (!hasAccount) return <BacktestStart kind="account" />;
   if (!view.sessions.length && !view.noSession?.trades) return <BacktestStart kind="session" newHref={view.newSessionHref} />;
   return (

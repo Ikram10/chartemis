@@ -216,7 +216,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - the Stats tab, and the `/backtest` cohorts;
   - `/backtest/compare`;
   - a test that the live path gives the lab figures on the fixtures.
-  - *Plan approved by Ikram (3 Dec 2026):* two stacked PRs, **6C-i** (the scope, the Stats tab, the `/backtest` cohorts; lab twins for Checkpoint A, then the live pages) and **6C-ii** (live Compare). No migration.
+  - *Plan approved by Ikram (3 Dec 2026):* two stacked PRs, **6C-i** (the scope, the Stats tab, the `/backtest` cohorts; lab twins for Checkpoint A, then the live pages) and **6C-ii** (live Compare, and New session creating your backtest account, Q195). No migration.
 - **Done in 6C-i so far (3 Dec 2026, branch `phase-6c-stats`, stacked on #77; no migration; for Checkpoint A):**
   - **the dataset scope** (`lib/analytics/dataset-scope.ts`): `loadDataset(pathname, scope)`, live by default (every Phase 5 caller unchanged). Live = the header's selection less backtest accounts (Q125); backtest = every backtest account, whatever the header selects, optionally one session. Each scope has its own cached read, and every row is filtered through `inScope` after the query; tests show no backtest trade enters a live dataset and no live trade a backtest one, whatever is selected;
   - **the Stats builder** (`lib/backtest/stats.ts`, `backtestStats`): a session's trades or a rule set's, in R only, over **rule-following graded trades** (discretionary, Q186, and ungraded counted apart; a trade with no R counted, never 0R): the figure row (`figuresOf`, now on any trade with a grade), the model's rules (`modelsReport`: follow rate, cost, retired rules marked, Q-D), Sessions and Execution windows (your order, then any other label, "No session" / "No window"), and Day & Time (`dayTimeSections`). The March session gives fixtures.md "Backtest" version 2 (+5.13R, 5/1/6, PF 1.86, expectancy +0.43R, deepest fall −2.10R, Discipline 95) and January version 1 (+9.95R, Discipline 97);
@@ -237,6 +237,14 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **No R:** `BtFigures.withR`; with none, net R and the deepest fall read "—".
 - **Picker order:** models by first grade, newest set first within each.
 - **Screen:** the cumulative R curve by trade number beside the hero; a section in one bucket joins an "All trades in one bucket" line; cards two up from 2200px; greyed bars fade their colour with a full-colour outline (shared with Reports); Add trade and Import CSV only on Trades.
+
+### 6C-i live (3 Dec 2026)
+- **Checkpoint A approved by Ikram (3 Dec)** on the `phase-6c-stats` preview; Q193 and Q194 stay as built until he answers.
+- **`/backtest/[session]`** is now a `(tabs)` route group: its layout draws the header, actions and Trades · Stats tabs once (as the lab twin); `/backtest/[session]/stats` reads `loadDataset(path, { kind: "backtest", session })`. A session id that isn't a UUID, or isn't yours, is not-found before the dataset is read. Edit and grading keep their own frames.
+- **`/backtest/stats`** (`?model=&cohort=`): the rule set picked from `loadBacktest`'s snapshots, its trades from the backtest dataset (every backtest account and session, never a live trade).
+- **The input** (`lib/backtest/live-stats.ts`, `live-stats-input.ts`): your models' present rules (Q-D), your sessions and windows in your order, the breakeven band the accounts share (else ±0.1R), each trade's rule set from its full snapshot (`rule_hash`). Tested: the lab session through it equals the approved twin.
+- **The home** links every rule set to its Stats (the `statsLinks` switch is gone).
+- **Caps:** past 20,000 trades in a session, or 5,000 backtest trades for a rule set, the page says the oldest are left out.
 
 ## Questions (Ikram, 1–3 Dec 2026; Q179 and Q188–Q194 open)
 
@@ -260,6 +268,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 191 | Esc saves the row to grade later (as the spec says), while Esc cancels everywhere else in the app. Keep Esc, or move "save, grade later" to Shift+Enter and let Esc clear the row? | **Open** (built as the spec: Esc saves, with Undo) |
 | 193 | The `/backtest` hero is the rule set of the model's newest grade ("latest rules graded"); after a model edit with nothing graded on the new rules it is still the older set. Keep it, or show "No trades graded on your present rules yet"? | **Open** (built: latest graded, labelled) |
 | 194 | A session graded across a model edit: keep its Stats pooled with "graded on N rule sets", or split it by rule set? | **Open** (built: pooled, with the note) |
+| 195 | Why must you add a backtest account before backtesting? | **New session creates it for you** (Ikram, 3 Dec): with no backtest account, New session makes one ("Backtest", 100,000 in your usual currency, editable later). The account stays: it is what keeps backtest trades out of live figures (Q125, Q145) and gives sizing a balance, a currency and a breakeven band. Built in 6C-ii |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.

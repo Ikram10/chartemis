@@ -63,7 +63,7 @@ export interface CohortsView {
  * recently; every other set, earlier ones and other models' current ones, is a card. One model's
  * figures never mix two rule sets, nor two models (rules-auditor, 3 Dec).
  */
-export function cohortsView(trades: readonly BacktestTrade[], models: BacktestData["models"], timeZone: string, base = "/backtest", compareBase: string | null = null, statsLinks = true): CohortsView {
+export function cohortsView(trades: readonly BacktestTrade[], models: BacktestData["models"], timeZone: string, base = "/backtest", compareBase: string | null = null): CohortsView {
   const all = cohorts(trades.filter((t) => t.session !== null));
   const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
   const at = (iso: string) => day.format(new Date(iso));
@@ -81,7 +81,7 @@ export function cohortsView(trades: readonly BacktestTrade[], models: BacktestDa
         figures: figuresOf(lead.trades),
         note: "Net R after costs, on the trades graded on these rules. Discretionary trades and trades not graded yet are counted apart.",
         compareHref: compare(lead),
-        statsHref: statsLinks ? cohortStatsHref(base, lead.modelId, lead.hash) : null,
+        statsHref: cohortStatsHref(base, lead.modelId, lead.hash),
       }
     : null;
   const isCurrent = new Set(currents.map((c) => c.key));
@@ -97,7 +97,7 @@ export function cohortsView(trades: readonly BacktestTrade[], models: BacktestDa
         current: isCurrent.has(c.key),
         figures: figuresOf(c.trades),
         note: isCurrent.has(c.key) ? `${nameOf(c)}'s latest rules (its newest grade).` : `Graded ${at(c.firstGradedAt)} to ${at(c.lastGradedAt)}; ${nameOf(c)}'s rules have changed since.`,
-        statsHref: statsLinks ? cohortStatsHref(base, c.modelId, c.hash) : null,
+        statsHref: cohortStatsHref(base, c.modelId, c.hash),
         compareHref: compare(c),
       }),
     );
@@ -151,17 +151,14 @@ export function pickCohort(trades: readonly BacktestTrade[], models: BacktestDat
   };
 }
 
-/**
- * `statsLinks`: link each rule set to its Stats page. Off in the app until the live Stats pages land
- * (after Checkpoint A, 6C-i); the lab twin has them.
- */
-export function homeView(data: BacktestData, base = "/backtest", compareBase: string | null = null, statsLinks = true): BacktestHomeProps & { readonly hasAccount: boolean } {
+/** The Backtesting home: sessions, rule sets (each linked to its Stats), and the trades counted apart. */
+export function homeView(data: BacktestData, base = "/backtest", compareBase: string | null = null): BacktestHomeProps & { readonly hasAccount: boolean } {
   const inSessions = data.trades.filter((t) => t.session !== null);
   const firstToGrade = inSessions.find((t) => !t.snapshot);
   return {
     hasAccount: data.accounts.length > 0,
     sessions: data.sessions.map((s) => sessionRow(s, data.trades, base)),
-    ...cohortsView(data.trades, data.models, data.timeZone, base, compareBase, statsLinks),
+    ...cohortsView(data.trades, data.models, data.timeZone, base, compareBase),
     discretionary: bucketOf(inSessions.filter((t) => t.snapshot?.discretionary)),
     notGraded: inSessions.filter((t) => !t.snapshot).length,
     notGradedHref: firstToGrade ? `${base}/${firstToGrade.session}` : null,
@@ -232,3 +229,6 @@ export function newFormValues(data: BacktestData, today: string): SessionFormVal
     targetTrades: "",
   };
 }
+
+/** A session's links: Add trade and Import into it, Edit, and its trades' pages. */
+export const sessionLinks = (sid: string) => ({ addTrade: `/add-trade?session=${sid}`, importCsv: `/import?session=${sid}`, edit: `/backtest/${sid}/edit`, tradeBase: "/trades" });

@@ -1578,7 +1578,11 @@
 - **Details** (Q186 apart, Q139 pooled Discipline, Q-D retired rules) are in phase-6.md "Done in 6C-i so far".
 - **Reviews:** rules-auditor (no blocker; fixed: a rule set is called "latest rules graded", not "current rules", since the model may have changed since its newest grade; a session graded on more than one rule set says so; the picker sorts models by first grade; no R reads "—", never 0R; the note says rule figures use R as graded), server-code (an empty session means every session), ui-reviewer (fixed: greyed bars fade their own colour and keep a full-colour outline, also on Reports; a section in one bucket joins an "All trades in one bucket" line; the cumulative R curve by trade number beside the hero; bucket cards two up from 2200px; Add trade and Import CSV only on the Trades tab; New session back to secondary; one View stats style; "Backtesting" back link on the rule-set page; the picker names the set), docs-sync (fixed), ux-reviewer (fixed: the session's header, actions and Trades · Stats tabs drawn once in a `[session]` layout, so focus stays on the tab and the actions never change between tabs; focus lands on the rule set shown after View stats; a stale or bad rule-set link says which set it shows instead; "latest rules (graded since …)"; Time of day in one bucket joins the line; "not graded yet" links to grading; the greying sentence only when something is greyed; "← Backtesting" everywhere; page titles name the session). Left (minor): no link between a session's Stats and its rule set; charts and Low sample chips are tab stops (shared with Reports); no empty-session lab twin.
 - **Applied, to confirm at Checkpoint A (Ikram):** no headline row on the Stats tab; the rule-set page opens on the latest set graded; the `/backtest` hero is the latest rule set of the model graded most recently. Questions: Q193, Q194.
-- **Next in 6C-i (after Checkpoint A):** the live `/backtest/[session]/stats` and `/backtest/stats` on the backtest dataset (a session id that isn't a UUID, or isn't yours, is not-found before the read; past 20,000 backtest trades the page says the oldest are left out), then the PR.
+- **Checkpoint A (6C-i) approved by Ikram (3 Dec)** on the `phase-6c-stats` preview. Q193 and Q194 stay as built until he answers.
+- **Live:** `/backtest/[session]/stats` and `/backtest/stats` on the backtest dataset; the session's header, actions and Trades · Stats tabs drawn once in a `(tabs)` layout; a session id that isn't a UUID, or isn't yours, is not-found before the read; the cap notes; the home links each rule set to its Stats. Details in phase-6.md "6C-i live".
+
+## Decided on 3 Dec (Q195)
+- **New session creates your backtest account** (Ikram): with none, New session makes "Backtest" (100,000 in your usual currency, editable later), so backtesting needs no Settings step. The account itself stays, since it keeps backtest trades out of live figures and gives sizing a balance, currency and breakeven band. Built in 6C-ii, with live Compare.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1587,7 +1591,7 @@
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
 6. Merge #75–#77 and apply 0027 to prod (each on Ikram's go-ahead).
-7. **Checkpoint A (6C-i):** look at the lab Stats twins (`/lab/app-shell/backtest/mar/stats`, `/lab/app-shell/backtest/stats`, the twin home's View stats).
+7. Look at the live Backtesting Stats on the 6C-i PR preview.
 8. Answer Q188–Q194. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
@@ -1692,6 +1696,7 @@
 | 192 | A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list, now or in 6C? | 6B-ii staging test |
 | 193 | The `/backtest` hero is the rule set of the model's **newest grade** ("latest rules graded"). After a model edit with nothing graded on the new rules, it is still that older set. Keep it (labelled), or hash the model's present rules and say "No trades graded on your present rules yet" until one is? | 6C-i Checkpoint A |
 | 194 | A session graded across a model edit pools its rule sets on its Stats tab, and says "graded on N rule sets" (each set has its own Stats). Keep pooled, or split the session's Stats by rule set? | 6C-i Checkpoint A |
+| 195 | *(closed 3 Dec: New session creates the backtest account when you have none, Ikram)* Why must you add a backtest account before backtesting? | — |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
