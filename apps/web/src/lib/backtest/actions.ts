@@ -96,6 +96,14 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   const input = parseQuickRow(row);
   if (!input || !isUuid(sessionId) || !isUuid(id)) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
+  // A retry of a save that went through: the trade is already in this session, so say so. (Its size is
+  // worked out again on each try, and a trade closed in between could change it, so save_trade's
+  // same-payload check can't be relied on here.)
+  const prior = await supabase.from("trades").select("rev, backtest_session_id").eq("id", id).maybeSingle();
+  if (prior.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
+  if (prior.data) {
+    return prior.data.backtest_session_id === sessionId ? { ok: true, id, rev: prior.data.rev } : { ok: false, message: "This row was already saved elsewhere. Reload the page." };
+  }
   const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, archived_at").eq("id", sessionId).maybeSingle();
   if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
@@ -139,11 +147,21 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   return { ok: true, id, rev: res.data };
 }
 
-/** Undo the workbench's last save: the trade is archived (out of every figure), as Trades archives one. */
+/**
+ * Undo the workbench's last save: the trade is archived (out of every figure), as Trades archives one.
+ * Only a session's trade, and only while it is ungraded (a graded trade is archived from Trades).
+ */
 export async function undoQuickTrade(id: unknown, rev: unknown): Promise<QuickTradeResult> {
   await requireUser("/backtest");
   if (!isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
+  const [t, graded] = await Promise.all([
+    supabase.from("trades").select("backtest_session_id").eq("id", id).maybeSingle(),
+    supabase.from("trade_reviews").select("trade_id", { count: "exact", head: true }).eq("trade_id", id),
+  ]);
+  if (t.error || graded.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
+  if (!t.data?.backtest_session_id) return { ok: false, message: "This trade is no longer available. Reload the page." };
+  if (graded.count) return { ok: false, message: "This trade has been graded since, so Undo is off. Archive it from Trades." };
   const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: true, p_rev: rev });
   if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
   revalidatePath("/backtest", "layout");
