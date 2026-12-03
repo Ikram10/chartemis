@@ -28,6 +28,9 @@ declare
   t_old uuid := gen_random_uuid();
   n1 uuid := gen_random_uuid();
   imp uuid;
+  imp2 uuid;
+  ty_live2 uuid := gen_random_uuid();
+  acc_live2 uuid := gen_random_uuid();
   sess jsonb;
   good jsonb;
   trade jsonb;
@@ -64,6 +67,10 @@ begin
   ) then
     raise exception 'FAILED: a 0027 helper can be run by users';
   end if;
+  if has_function_privilege('authenticated', 'public.trade_write(uuid, jsonb, text, uuid, text, jsonb, text)', 'execute')
+    or has_function_privilege('authenticated', 'public.trade_owner_problem(uuid, jsonb, uuid, uuid)', 'execute') then
+    raise exception 'FAILED: a replaced trade helper can be run by users';
+  end if;
   if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
       where ns.nspname = 'public' and pr.proname in ('save_backtest_session', 'set_backtest_session_archived')
         and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')
@@ -78,11 +85,13 @@ begin
   end if;
 
   -- A's accounts (two backtest, one live), instrument and models; B's backtest account (written as postgres).
-  insert into public.account_types (id, user_id, name, is_backtest, category) values (ty_bt, a, 'Backtest', true, 'backtest'), (ty_live, a, 'Evaluation', false, 'prop_challenge');
+  insert into public.account_types (id, user_id, name, is_backtest, category) values (ty_bt, a, 'Backtest', true, 'backtest'), (ty_live, a, 'Evaluation', false, 'prop_challenge'),
+    (ty_live2, a, 'Spare', false, 'custom');
   insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date) values
     (acc_bt, a, ty_bt, 'A backtest', 'USD', 100000, 100000, '2026-11-01'),
     (acc_bt2, a, ty_bt, 'A backtest 2', 'USD', 100000, 100000, '2026-11-01'),
-    (acc_live, a, ty_live, 'A live', 'USD', 100000, 100000, '2026-11-01');
+    (acc_live, a, ty_live, 'A live', 'USD', 100000, 100000, '2026-11-01'),
+    (acc_live2, a, ty_live2, 'A spare', 'USD', 100000, 100000, '2026-11-01');
   insert into public.account_types (id, user_id, name, is_backtest, category) select gen_random_uuid(), b, 'Backtest', true, 'backtest';
   insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
     select acc_b, b, id, 'B backtest', 'USD', 50000, 50000, '2026-11-01' from public.account_types where user_id = b;
@@ -281,6 +290,23 @@ begin
     or (select count(*) from public.trades where import_id = imp and backtest_session_id = s1 and model_id = mdl) <> 1 then
     raise exception 'FAILED: the session import was recorded wrong';
   end if;
+  -- A new close joins the position's trade in its own session; from another session it is refused.
+  file := jsonb_set(file, '{trades,0,legs}', jsonb_build_array((trade -> 'legs' -> 0) || '{"lots": 15}', trade -> 'legs' -> 1,
+    (trade -> 'legs' -> 1) || '{"lots": 5, "at": "2026-01-07T09:30:00Z", "dedupeKey": "8000001|2026-01-07T09:30:00.000Z|5"}'));
+  msg := null;
+  begin
+    perform public.import_trades(file || jsonb_build_object('backtestSessionId', s2));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 8000001: this position is in another session.' then raise exception 'FAILED: a close joined another session''s trade (%)', msg; end if;
+  -- Undo of a session import takes its trade away (the session stays).
+  imp2 := public.import_trades(jsonb_set(file, '{trades,0,positionId}', '"8000009"') || jsonb_build_object('backtestSessionId', s1,
+    'trades', jsonb_build_array((file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000009', 'legs', jsonb_build_array(
+      trade -> 'legs' -> 0, (trade -> 'legs' -> 1) || '{"dedupeKey": "8000009|x"}')))));
+  if (select count(*) from public.trades where import_id = imp2 and backtest_session_id = s1) <> 1 then raise exception 'FAILED: the second session import'; end if;
+  perform public.undo_import(imp2);
+  if exists (select 1 from public.trades where import_id = imp2) or not exists (select 1 from public.backtest_sessions where id = s1) then
+    raise exception 'FAILED: Undo of a session import';
+  end if;
   -- A live account still imports with no session.
   perform public.import_trades(file || jsonb_build_object('accountId', acc_live,
     'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_live))));
@@ -297,22 +323,32 @@ begin
     update public.trades set backtest_session_id = null where id = t1;
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'A trade stays in its session.' then raise exception 'FAILED: a trade left its session (%)', msg; end if;
-  -- Guardrail 4: an account with sessions stays backtest, by its type or the type's flag.
+  msg := null;
+  begin
+    update public.trades set model_id = null, discretionary = true where id = t1;
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A session''s trades use its model.' then raise exception 'FAILED: a session trade lost its model (%)', msg; end if;
+  -- Guardrail 4, and backtest never mixes with live: through the user's own column grants (as
+  -- authenticated, so the trigger runs under RLS), by the account's type or the type's flag.
+  perform set_config('role', 'authenticated', true);
   for tc in select * from (values
-    (format('update public.accounts set account_type_id = %L where id = %L', ty_live, acc_bt)),
-    (format('update public.account_types set is_backtest = false where id = %L', ty_bt))) c(q) loop
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_live, acc_bt), 'This account has trades, so it stays a backtest account.'),
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_bt, acc_live), 'This account has trades, so it stays a live account.'),
+    (format('update public.account_types set is_backtest = false where id = %L', ty_bt), 'Accounts of this type have trades, so it stays a backtest type.'),
+    (format('update public.account_types set is_backtest = true where id = %L', ty_live), 'Accounts of this type have trades, so it stays a live type.')) c(q, want) loop
     msg := null;
     begin
       execute tc.q;
     exception when check_violation then msg := sqlerrm; end;
-    if msg is distinct from 'This account has backtest sessions, so it stays a backtest account.' then
-      raise exception 'FAILED: a backtest account with sessions stopped being one (%)', msg;
-    end if;
+    if msg is distinct from tc.want then raise exception 'FAILED: "%" gave "%"', tc.q, msg; end if;
   end loop;
-  -- An account with no sessions may still change type.
+  -- With neither trades nor sessions an account, or a type, may still change side.
   update public.accounts set account_type_id = ty_live where id = acc_bt2;
   update public.accounts set account_type_id = ty_bt where id = acc_bt2;
+  update public.account_types set is_backtest = true where id = ty_live2;
+  update public.account_types set is_backtest = false where id = ty_live2;
   -- A model a session uses can't be deleted.
+  perform set_config('role', 'postgres', true);
   update public.models set archived_at = now() where id = mdl2;
   perform set_config('role', 'authenticated', true);
   msg := null;
@@ -340,6 +376,8 @@ begin
 
   -- Notebook: Backtesting, one note per session; only session notes there.
   perform public.ensure_notebook();
+  perform public.ensure_notebook();
+  if (select count(*) from public.note_folders where kind = 'backtest') <> 1 then raise exception 'FAILED: Backtesting was added twice'; end if;
   select id into f_bt from public.note_folders where kind = 'backtest';
   select id into f_free from public.note_folders where kind = 'free';
   if f_bt is null or (select name from public.note_folders where id = f_bt) <> 'Backtesting' then raise exception 'FAILED: no Backtesting folder'; end if;
@@ -386,6 +424,21 @@ begin
     perform public.set_backtest_session_archived(s1, true, 4);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B archived A''s session'; end if;
+  perform set_config('role', 'postgres', true);
+  insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
+    values (gen_random_uuid(), b, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);
+  perform set_config('role', 'authenticated', true);
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_b, 'modelId', null, 'discretionary', true,
+      'instrumentId', (select id from public.instruments where user_id = b), 'backtestSessionId', s1), 0);
+  exception when invalid_parameter_value or check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: B saved a trade into A''s session'; end if;
+  ok := false;
+  begin
+    perform public.import_trades(file || jsonb_build_object('accountId', acc_b, 'backtestSessionId', s1, 'trades', '[]'::jsonb));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B imported into A''s session'; end if;
   perform public.ensure_notebook();
   ok := false;
   begin

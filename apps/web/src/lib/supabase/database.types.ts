@@ -351,6 +351,63 @@ export type Database = {
           },
         ]
       }
+      backtest_sessions: {
+        Row: {
+          account_id: string
+          archived_at: string | null
+          commission_per_lot: number
+          created_at: string
+          id: string
+          model_id: string
+          name: string
+          range_from: string
+          range_to: string
+          rev: number
+          risk_pct: number | null
+          studied_on: string
+          symbol: string | null
+          target_trades: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          archived_at?: string | null
+          commission_per_lot?: number
+          created_at?: string
+          id: string
+          model_id: string
+          name: string
+          range_from: string
+          range_to: string
+          rev?: number
+          risk_pct?: number | null
+          studied_on: string
+          symbol?: string | null
+          target_trades?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string
+          archived_at?: string | null
+          commission_per_lot?: number
+          created_at?: string
+          id?: string
+          model_id?: string
+          name?: string
+          range_from?: string
+          range_to?: string
+          rev?: number
+          risk_pct?: number | null
+          studied_on?: string
+          symbol?: string | null
+          target_trades?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_entries: {
         Row: {
           closed_at: string | null
@@ -434,6 +491,7 @@ export type Database = {
       }
       imports: {
         Row: {
+          backtest_session_id: string | null
           account_id: string
           blocked: number
           closes_added: number
@@ -449,6 +507,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          backtest_session_id?: string | null
           account_id: string
           blocked?: number
           closes_added?: number
@@ -464,6 +523,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          backtest_session_id?: string | null
           account_id?: string
           blocked?: number
           closes_added?: number
@@ -633,6 +693,7 @@ export type Database = {
       }
       notes: {
         Row: {
+          backtest_session_id: string | null
           body: Json
           body_text: string
           created_at: string
@@ -648,6 +709,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          backtest_session_id?: string | null
           body: Json
           body_text?: string
           created_at?: string
@@ -663,6 +725,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          backtest_session_id?: string | null
           body?: Json
           body_text?: string
           created_at?: string
@@ -1300,6 +1363,7 @@ export type Database = {
       }
       trades: {
         Row: {
+          backtest_session_id: string | null
           account_id: string
           archived_at: string | null
           closed_at: string | null
@@ -1342,6 +1406,7 @@ export type Database = {
           window: string | null
         }
         Insert: {
+          backtest_session_id?: string | null
           account_id: string
           archived_at?: string | null
           closed_at?: string | null
@@ -1384,6 +1449,7 @@ export type Database = {
           window?: string | null
         }
         Update: {
+          backtest_session_id?: string | null
           account_id?: string
           archived_at?: string | null
           closed_at?: string | null
@@ -1684,6 +1750,10 @@ export type Database = {
         Args: { p_account: Json; p_id?: string; p_rules: Json }
         Returns: string
       }
+      save_backtest_session: {
+        Args: { p: Json; p_id: string; p_rev: number }
+        Returns: number
+      }
       save_blueprint: { Args: { p: Json; p_id: string }; Returns: string }
       save_breakevens: { Args: { p_rows: Json }; Returns: undefined }
       save_daily_entry: {
@@ -1722,6 +1792,10 @@ export type Database = {
         Returns: number
       }
       seed_account_types: { Args: never; Returns: undefined }
+      set_backtest_session_archived: {
+        Args: { p_archived: boolean; p_id: string; p_rev: number }
+        Returns: number
+      }
       set_day_closed: {
         Args: { p_closed: boolean; p_day: string; p_rev: number }
         Returns: number

@@ -7,13 +7,28 @@ import { BT_ACCOUNT, BT_COHORT_CARDS, BT_DISCRETIONARY, BT_NOT_GRADED, BT_SESSIO
 
 export const metadata: Metadata = { title: "Backtesting · Lab" };
 
+const CURRENT = BT_COHORT_CARDS.find((c) => c.current)!;
+
 /** Backtesting (Phase 6A lab): sessions, SLQ by rule set, discretionary trades apart (Q186). */
 export default function LabBacktestPage() {
   return (
     <AppShell active="backtest" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
         <PageHeader title="Backtesting" soon period="In R · a backtest balance is notional" dateRange="" account={BT_ACCOUNT} viewMode={<SampleBadge />} actions={<BacktestNav active="sessions" />} />
-        <BacktestHome sessions={BT_SESSIONS} cohorts={BT_COHORT_CARDS} discretionary={BT_DISCRETIONARY} notGraded={BT_NOT_GRADED} />
+        <BacktestHome
+          sessions={BT_SESSIONS}
+          hero={{
+            title: `SLQ · current rules (since ${CURRENT.since})`,
+            figures: CURRENT.figures,
+            note: "Net R after costs, backtest only. Discretionary trades are counted apart.",
+            compareHref: "/lab/backtest/compare",
+          }}
+          earlier={BT_COHORT_CARDS.filter((c) => !c.current)}
+          discretionary={BT_DISCRETIONARY}
+          notGraded={BT_NOT_GRADED}
+          notGradedHref="/lab/backtest/session"
+          newSessionHref={null}
+        />
       </div>
     </AppShell>
   );

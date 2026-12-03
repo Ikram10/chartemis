@@ -1,9 +1,11 @@
 -- 0027: backtest sessions (Phase 6B, docs/phases/phase-6.md "Migration 0027").
 --
 -- - A session is one model on one backtest account: the market range replayed, the day you studied
---   it, and the quick-entry cost model (risk % and cost per lot). Never deleted: archived, read only.
--- - Guardrail 3: a session's model is locked once it has trades. Guardrail 4: so is its account, and
---   an account with sessions can't stop being a backtest account (its type, or the type's flag).
+--   it, and the quick-entry cost model (risk % and cost per lot). Never deleted: archived, which
+--   closes it (no new trades or imports, no edits to the session); its trades can still be graded.
+-- - Guardrail 3: a session's model is locked once it has trades or imports. Guardrail 4: so is its
+--   account. Backtest never mixes with live: an account with trades or sessions can't change between
+--   backtest and live (its type, or the type's flag).
 -- - Q181 and guardrail 5, on every save path (`save_trade`, `import_trades`, through
 --   `trade_owner_problem`): a NEW trade on a backtest account needs a live session on that account;
 --   a live account's trade never carries one; a trade keeps its session. Older backtest trades keep
@@ -61,7 +63,7 @@ create index trades_backtest_session_idx on public.trades (backtest_session_id) 
 
 alter table public.imports add column backtest_session_id uuid;
 alter table public.imports add constraint imports_backtest_session_fk
-  foreign key (backtest_session_id, user_id) references public.backtest_sessions (id, user_id) on delete no action;
+  foreign key (backtest_session_id, account_id, user_id) references public.backtest_sessions (id, account_id, user_id) on delete no action;
 
 -- Notebook: the Backtesting folder, one note per session.
 alter table public.note_folders drop constraint note_folders_kind_check;
@@ -166,7 +168,10 @@ begin
 end;
 $$;
 
--- Guardrail 6, and a trade keeps its session: on every write to a trade, whatever the path.
+-- Guardrail 6, and a trade keeps its session: on every write to a trade, whatever the path
+-- (save_review included). The session row is share-locked, so a model change or an archive in
+-- another tab waits for this save and then sees its trade (db-security, 3 Dec). Trades are written
+-- only by definer functions, so this runs as their owner.
 create function public.trades_backtest_session_guard()
 returns trigger
 language plpgsql
@@ -174,15 +179,20 @@ set search_path = ''
 as $$
 declare
   v_model uuid;
+  v_archived timestamptz;
 begin
   if tg_op = 'UPDATE' and new.backtest_session_id is distinct from old.backtest_session_id then
     raise exception 'A trade stays in its session.' using errcode = '23514';
   end if;
   if new.backtest_session_id is not null then
-    select model_id into v_model from public.backtest_sessions where id = new.backtest_session_id;
-    if new.model_id is null then
+    select model_id, archived_at into v_model, v_archived from public.backtest_sessions where id = new.backtest_session_id for share;
+    if tg_op = 'INSERT' and v_archived is not null then
+      raise exception 'This session is archived. Restore it to add trades.' using errcode = '23514';
+    end if;
+    -- An imported trade comes without a model and takes the session's; a grade can't take it away.
+    if tg_op = 'INSERT' and new.model_id is null then
       new.model_id := v_model;
-    elsif new.model_id <> v_model then
+    elsif new.model_id is distinct from v_model then
       raise exception 'A session''s trades use its model.' using errcode = '23514';
     end if;
   end if;
@@ -192,8 +202,9 @@ $$;
 create trigger trades_backtest_session_guard before insert or update of backtest_session_id, model_id on public.trades
   for each row execute function public.trades_backtest_session_guard();
 
--- Guardrail 4: an account with sessions stays a backtest account (moving it to another type, or
--- turning its type's backtest flag off, is refused).
+-- Guardrail 4, and backtest never mixes with live (the Phase 6 exit): an account with trades or
+-- sessions keeps its side. Moving it to a type on the other side, or flipping its type's backtest
+-- flag, is refused (db-security, 3 Dec). An account with neither may still change.
 create function public.backtest_account_guard()
 returns trigger
 language plpgsql
@@ -202,13 +213,19 @@ as $$
 begin
   if tg_table_name = 'accounts' then
     if new.account_type_id is distinct from old.account_type_id
-       and exists (select 1 from public.backtest_sessions s where s.account_id = new.id)
-       and not exists (select 1 from public.account_types ty where ty.id = new.account_type_id and ty.is_backtest) then
-      raise exception 'This account has backtest sessions, so it stays a backtest account.' using errcode = '23514';
+       and (select ty.is_backtest from public.account_types ty where ty.id = new.account_type_id)
+           is distinct from (select ty.is_backtest from public.account_types ty where ty.id = old.account_type_id)
+       and (exists (select 1 from public.trades t where t.account_id = new.id)
+            or exists (select 1 from public.backtest_sessions s where s.account_id = new.id)) then
+      raise exception 'This account has trades, so it stays a % account.', case when exists (select 1 from public.account_types ty where ty.id = old.account_type_id and ty.is_backtest) then 'backtest' else 'live' end
+        using errcode = '23514';
     end if;
-  elsif old.is_backtest and not new.is_backtest
-     and exists (select 1 from public.backtest_sessions s join public.accounts a on a.id = s.account_id where a.account_type_id = new.id) then
-    raise exception 'This account has backtest sessions, so it stays a backtest account.' using errcode = '23514';
+  elsif new.is_backtest is distinct from old.is_backtest
+     and exists (select 1 from public.accounts a where a.account_type_id = new.id
+                 and (exists (select 1 from public.trades t where t.account_id = a.id)
+                      or exists (select 1 from public.backtest_sessions s where s.account_id = a.id))) then
+    raise exception 'Accounts of this type have trades, so it stays a % type.', case when old.is_backtest then 'backtest' else 'live' end
+      using errcode = '23514';
   end if;
   return new;
 end;
@@ -272,10 +289,12 @@ begin
   v_account := (p ->> 'account_id')::uuid;
   v_model := (p ->> 'model_id')::uuid;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('backtest:' || me::text, 0));
-  select a.status into v_status from public.accounts a where a.id = v_account and a.user_id = me;
+  -- Share locks: a type change on the account (or its type's flag) can't slip past this save.
+  select a.status into v_status from public.accounts a where a.id = v_account and a.user_id = me for share;
   if not found then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
+  perform 1 from public.account_types ty join public.accounts a on a.account_type_id = ty.id where a.id = v_account for share of ty;
   v_bt := public.is_backtest_account(me, v_account);
   select archived_at into v_model_archived from public.models where id = v_model and user_id = me;
   if not found then
@@ -291,9 +310,10 @@ begin
   if p_rev > 0 and cur.archived_at is not null then
     raise exception 'This session is archived. Restore it to change it.' using errcode = '23514';
   end if;
-  -- Guardrails 3 and 4: a session with trades keeps its account and model.
+  -- Guardrails 3 and 4: a session with trades (or imports) keeps its account and model.
   if p_rev > 0 and (cur.account_id, cur.model_id) is distinct from (v_account, v_model)
-     and exists (select 1 from public.trades t where t.backtest_session_id = p_id) then
+     and (exists (select 1 from public.trades t where t.backtest_session_id = p_id)
+          or exists (select 1 from public.imports i where i.backtest_session_id = p_id)) then
     raise exception 'A session with trades keeps its account and model.' using errcode = '23514';
   end if;
   if v_status <> 'active' and (p_rev = 0 or cur.account_id <> v_account) then
@@ -453,7 +473,8 @@ begin
 end;
 $$;
 
--- trade_owner_problem (0018): plus the session checks, after the account, pair and model.
+-- trade_owner_problem (0018): plus the session checks, after the account, pair and model. An existing
+-- trade in an archived session may still be saved (grading sets its stop through save_review).
 create or replace function public.trade_owner_problem(me uuid, p jsonb, p_existing_model uuid, p_existing_instrument uuid)
 returns text
 language plpgsql
@@ -661,6 +682,11 @@ begin
       -- 0027: and its session (an older backtest trade keeps none).
       x.v := x.v || pg_catalog.jsonb_build_object('id', existing.id, 'modelId', existing.model_id, 'discretionary', existing.discretionary,
                                                   'backtestSessionId', existing.backtest_session_id);
+      -- 0027: a position joins only the session it is in (an older trade with no session, or one
+      -- in another session, is refused by its Position ID).
+      if existing.backtest_session_id is distinct from v_session then
+        raise exception 'Position %: this position is in another session.', x.v ->> 'positionId' using errcode = '23514';
+      end if;
       n_closes := n_closes + n_new_legs;
     else
       if exists (select 1 from public.trades where id = (x.v ->> 'id')::uuid) then

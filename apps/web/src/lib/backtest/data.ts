@@ -1,0 +1,138 @@
+import "server-only";
+import { cache } from "react";
+import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
+import { requireUser } from "@/lib/auth/user";
+import { tryLoadReviews } from "@/lib/grading/reviews";
+import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
+import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/trades/ledger";
+import { byReplay, type BacktestTrade } from "./figures";
+
+/**
+ * Backtesting reads (Phase 6B): your backtest accounts, your sessions (0027) and the trades on those
+ * accounts with their stored grades. Reads only, scoped by RLS; the caller's sign-in is checked first.
+ */
+
+export interface LiveSession {
+  readonly id: string;
+  readonly name: string;
+  readonly accountId: string;
+  readonly accountName: string;
+  readonly modelId: string;
+  readonly modelName: string;
+  readonly studiedOn: string;
+  readonly rangeFrom: string;
+  readonly rangeTo: string;
+  readonly symbol: string | null;
+  readonly riskPct: number | null;
+  readonly commissionPerLot: number;
+  readonly targetTrades: number | null;
+  readonly archived: boolean;
+  readonly rev: number;
+  /** Trades in the session (any, archived ones apart): its model and account are then locked (guardrails 3, 4). */
+  readonly hasTrades: boolean;
+}
+
+export interface BacktestData {
+  readonly accounts: readonly { readonly id: string; readonly name: string; readonly active: boolean }[];
+  readonly models: readonly { readonly id: string; readonly name: string; readonly archived: boolean }[];
+  /** Newest first. */
+  readonly sessions: readonly LiveSession[];
+  /** Every live trade on a backtest account, in replay order, numbered within its session. */
+  readonly trades: readonly BacktestTrade[];
+  /** False when the grades couldn't be read: the trades show without them. */
+  readonly gradesRead: boolean;
+  readonly yourRiskPct: number | null;
+  readonly timeZone: string;
+}
+
+/** The most backtest trades one page reads. */
+export const BACKTEST_TRADES_CAP = 5000;
+
+export const loadBacktest = cache(async (pathname: string): Promise<BacktestData> => {
+  await requireUser(pathname);
+  const supabase = await createClient();
+  const [types, accounts, settings, models, sessions] = await Promise.all([
+    loadAccountTypes(),
+    loadAccounts(),
+    loadTradingSettings(pathname),
+    supabase.from("models").select("id, name, archived_at").order("sort").order("name"),
+    supabase.from("backtest_sessions").select("*").order("created_at", { ascending: false }).limit(1000),
+  ]);
+  if (models.error || sessions.error) throw new Error("Could not read your backtest sessions");
+  const backtestTypes = new Set(types.filter((t) => t.isBacktest).map((t) => t.id));
+  const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
+  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const modelName = new Map(models.data.map((m) => [m.id, m.name]));
+
+  const ids = btAccounts.map((a) => a.id);
+  const rows = ids.length
+    ? await readAll((from, to) =>
+        supabase
+          .from("trades")
+          .select("id, account_id, backtest_session_id, symbol, direction, opened_at, closed_at, r")
+          .in("account_id", ids)
+          .eq("trade_type", "live")
+          .is("archived_at", null)
+          .not("closed_at", "is", null)
+          .order("opened_at")
+          .order("id")
+          .range(from, Math.min(to, BACKTEST_TRADES_CAP - 1)),
+      )
+    : [];
+  if (!rows) throw new Error("Could not read your backtest trades");
+  const reviews = await tryLoadReviews(rows.map((t) => t.id));
+
+  const counter = new Map<string, number>();
+  const trades = rows
+    .map(
+      (t): BacktestTrade => ({
+        id: t.id,
+        side: "backtest",
+        session: t.backtest_session_id,
+        n: 0,
+        symbol: t.symbol,
+        direction: t.direction === "short" ? "short" : "long",
+        openedAt: t.opened_at,
+        closedAt: t.closed_at!,
+        r: t.r,
+        snapshot: reviews?.get(t.id)?.snapshot ?? null,
+      }),
+    )
+    .sort(byReplay)
+    .map((t) => {
+      const key = t.session ?? "none";
+      const n = (counter.get(key) ?? 0) + 1;
+      counter.set(key, n);
+      return { ...t, n };
+    });
+  const used = new Set(trades.flatMap((t) => (t.session ? [t.session] : [])));
+  const saved = settingsOrEmpty(settings);
+
+  return {
+    accounts: btAccounts.map((a) => ({ id: a.id, name: a.name, active: a.status === "active" })),
+    models: models.data.map((m) => ({ id: m.id, name: m.name, archived: m.archived_at !== null })),
+    sessions: sessions.data.map((s) => ({
+      id: s.id,
+      name: s.name,
+      accountId: s.account_id,
+      accountName: accountName.get(s.account_id) ?? "—",
+      modelId: s.model_id,
+      modelName: modelName.get(s.model_id) ?? "—",
+      studiedOn: s.studied_on,
+      rangeFrom: s.range_from,
+      rangeTo: s.range_to,
+      symbol: s.symbol,
+      riskPct: s.risk_pct,
+      commissionPerLot: s.commission_per_lot,
+      targetTrades: s.target_trades,
+      archived: s.archived_at !== null,
+      rev: s.rev,
+      hasTrades: used.has(s.id),
+    })),
+    trades,
+    gradesRead: reviews !== null,
+    yourRiskPct: saved.risk.maxRiskPct,
+    timeZone: saved.timeZone,
+  };
+});
