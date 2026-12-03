@@ -33,6 +33,7 @@ export default async function SessionStatsRoute({ params }: PageProps<"/backtest
   return (
     <>
       {dataset.capped ? <p className="type-label text-ochre">This session has more than 20,000 trades; the oldest aren&apos;t in these figures.</p> : null}
+      {data.capped ? <p className="type-label text-ochre">Only your newest 5,000 backtest trades are checked for their rule set, so older ones aren&apos;t counted in &ldquo;graded on N rule sets&rdquo;.</p> : null}
       <BacktestStats view={backtestStats(statsInputOf(dataset, library, data.trades))} notGradedHref={firstToGrade ? `/backtest/${sid}/grade/${firstToGrade.id}` : null} />
     </>
   );

@@ -26,7 +26,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
   const ids = new Set(pick.cohort.trades.map((t) => t.id));
   return (
     <>
-      {data.capped || dataset.capped ? <p className="type-label text-ochre">Your newest {data.capped ? "5,000" : "20,000"} backtest trades are read; older ones aren&apos;t in these figures.</p> : null}
+      {data.capped || dataset.capped ? <p className="type-label text-ochre">{data.capped ? "Rule sets are found among your newest 5,000 backtest trades" : "Your newest 20,000 backtest trades are read"}; older ones aren&apos;t in these figures.</p> : null}
       <CohortStatsBody pick={pick} view={backtestStats(statsInputOf(dataset, library, data.trades, ids))} />
     </>
   );

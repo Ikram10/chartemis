@@ -244,7 +244,8 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **`/backtest/stats`** (`?model=&cohort=`): the rule set picked from `loadBacktest`'s snapshots, its trades from the backtest dataset (every backtest account and session, never a live trade).
 - **The input** (`lib/backtest/live-stats.ts`, `live-stats-input.ts`): your models' present rules (Q-D), your sessions and windows in your order, the breakeven band the accounts share (else ±0.1R), each trade's rule set from its full snapshot (`rule_hash`). Tested: the lab session through it equals the approved twin.
 - **The home** links every rule set to its Stats (the `statsLinks` switch is gone).
-- **Caps:** past 20,000 trades in a session, or 5,000 backtest trades for a rule set, the page says the oldest are left out.
+- **Caps:** past 20,000 trades in a session (the dataset), or past your newest 5,000 backtest trades (where rule sets are found), the page says what is left out.
+- **server-code-reviewer:** no high; fixed: both caps named on both pages. Checked: a closed live trade always has a net (0018), so Stats and the Trades tab count the same trades. Left (low): a bad session id is not-found before the sign-in check (nothing is read); opening a session draws the generic frame before the real one; an unreadable snapshot has no rule set but still counts in the figures.
 
 ## Questions (Ikram, 1–3 Dec 2026; Q179 and Q188–Q194 open)
 
