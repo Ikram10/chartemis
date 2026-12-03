@@ -1549,7 +1549,8 @@
 - **Core:** `backtest/session.ts` (session payload, problems in 0027's words, the Q187 warning); `tradePayload` carries an optional `backtestSessionId`.
 - **Migration 0027:** backtest sessions with Q181 and guardrails 3–6 on every save path, archived sessions (no new trades, imports or edits; their trades can still be graded), the Backtesting folder and one note per session. `supabase/tests/backtest_rls.sql` passes on PGlite; db-security-auditor findings fixed (no blocker, no cross-user leak).
 - **Live:** `/backtest`, New session, a session's page and Edit; Add trade and Import ask for a session on a backtest account and take its model; the Notebook's Backtesting folder and Session note; challenge cards leave out backtest accounts (Q182). Lab twins under `/lab/app-shell/backtest` and `/lab/app-shell/notebook/session`. Details in phase-6.md "Done in 6B-i so far".
-- **Question for Ikram:** Q188.
+- **Reviews:** db-security, server-code and rules findings fixed; grading a session's trade applies Q183 (sized-on balance, no −5% cut, the session's model only).
+- **Questions for Ikram:** Q188, Q189.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1557,7 +1558,7 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6B-i: approve 0027 on staging (`db push`), answer Q188, then test sessions, Add trade and Import into a session, and the session note on the PR preview.
+6. 6B-i: approve 0027 on staging (`db push`), answer Q188 and Q189, then test sessions, Add trade and Import into a session, and the session note on the PR preview.
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1655,6 +1656,7 @@
 | 186 | *(closed 2 Dec: shown apart, a "Discretionary" bucket on `/backtest`; out of model stats, cohorts and Compare, Ikram)* Discretionary backtest trades are left out of cohorts, curves and drift by the caller (Q140). Leave them out, or show them apart? | 6C |
 | 187 | *(closed 2 Dec: no cap; a non-blocking warning, Ikram)* A session's risk % above your Risk per trade makes every trade in it a Rule break. Cap a session's risk % at your Risk per trade when it is saved (0027)? | 6B |
 | 188 | 0027 refuses changing the type of an account **with trades** between live and backtest, either way (the spec only asked for "away from backtest on an account with sessions"), so backtest trades never turn live and live trades never turn backtest. Keep it? | 6B-i staging test |
+| 189 | A cTrader position is matched by account and Position ID, so importing a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? (Check one real export; if so, match per session.) | 6B-ii |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

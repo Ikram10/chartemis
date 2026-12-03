@@ -86,3 +86,19 @@ describe("the trade's own settings reach the grade (rules-auditor, 27 Nov)", () 
     expect(gradeView(LAB_SOURCE, "19-nov", d).tagIds).toContain(hard.mistakeTagId);
   });
 });
+
+describe("a backtest session's trade (guardrail 6, 6B-i)", () => {
+  const t19 = LAB_SOURCE.trades["19-nov"]!;
+  const other = LAB_SOURCE.models.find((m) => m.id !== t19.loggedModelId)!;
+  const src: GradingSource = { ...LAB_SOURCE, trades: { ...LAB_SOURCE.trades, "19-nov": { ...t19, lockedModelId: other.id, previous: null } } };
+
+  it("starts on the session's model, whatever was logged or suggested", () => {
+    expect(newDraft(src, "19-nov").modelId).toBe(other.id);
+  });
+
+  it("doesn't restart a re-grade from a saved grade on another model", () => {
+    const prev = { modelId: t19.loggedModelId, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, gradedOn: "1 Dec 2026", changedSince: false };
+    const regrade: GradingSource = { ...src, trades: { ...src.trades, "19-nov": { ...src.trades["19-nov"]!, previous: prev } } };
+    expect(newDraft(regrade, "19-nov").modelId).toBe(other.id);
+  });
+});

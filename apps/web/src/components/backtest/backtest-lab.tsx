@@ -107,17 +107,33 @@ export interface BacktestHero {
   readonly compareHref: string | null;
 }
 
+/** Trades counted apart: their count, net R over those with an R, and how many have none (4A). */
+type Bucket = { readonly trades: number; readonly netR: number; readonly withoutR?: number };
+
+/** A bucket's net R in brackets, "—" with no R at all, and the trades left out for having none. */
+function BucketR({ bucket }: { bucket: Bucket }) {
+  const withR = bucket.trades - (bucket.withoutR ?? 0);
+  if (!bucket.trades) return null;
+  return (
+    <>
+      (
+      {withR ? <SignedRText value={bucket.netR} bySign muted={isSmallSample(bucket.trades)} /> : "—"}
+      {bucket.withoutR ? `, ${bucket.withoutR} without R` : ""})
+    </>
+  );
+}
+
 export interface BacktestHomeProps {
   readonly sessions: readonly BtSessionRow[];
   /** The hero: the current rule set (lab), or every session's rule-following trades (app, until 6C). Null with no graded trades. */
   readonly hero: BacktestHero | null;
   /** Earlier rule sets (lab; the app shows them in 6C). */
   readonly earlier?: readonly BtCohortCard[];
-  readonly discretionary: { readonly trades: number; readonly netR: number };
+  readonly discretionary: Bucket;
   readonly notGraded: number;
   readonly notGradedHref: string | null;
   /** Backtest trades from before sessions (Q181), counted apart. */
-  readonly noSession?: { readonly trades: number; readonly netR: number } | null;
+  readonly noSession?: Bucket | null;
   /** New session, or null (the lab's is off). */
   readonly newSessionHref: string | null;
 }
@@ -195,10 +211,11 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
                     {s.discretionary || s.toGrade ? <span className="type-label font-normal text-muted-foreground">{` (${s.trades - s.discretionary - s.toGrade} rule-following)`}</span> : null}
                   </TableCell>
                   <TableCell className="text-right">
-                    <SignedRText value={s.figures.netR} bySign muted={small} />
+                    {/* No rule-following graded trade yet: "—", never 0.00R (non-negotiable 2). */}
+                    {s.figures.trades ? <SignedRText value={s.figures.netR} bySign muted={small} /> : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{`${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}`}</TableCell>
-                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{discipline(s.figures.discipline)}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{s.figures.trades ? `${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}` : "—"}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{s.figures.trades ? discipline(s.figures.discipline) : "—"}</TableCell>
                   <TableCell className="text-right">
                     {done === null ? (
                       <span className="text-muted-foreground">—</span>
@@ -221,7 +238,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
           <span className="font-medium text-foreground">
             Apart from every rule set:
           </span>{" "}
-          {trades(discretionary.trades)} discretionary (<SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />) ·{" "}
+          {trades(discretionary.trades)} discretionary <BucketR bucket={discretionary} /> ·{" "}
           {notGradedHref && notGraded > 0 ? (
             <Link href={notGradedHref as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {trades(notGraded)} not graded yet
@@ -232,7 +249,7 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
           {noSession && noSession.trades > 0 ? (
             <>
               {" · "}
-              {trades(noSession.trades)} with no session, from before sessions (<SignedRText value={noSession.netR} bySign muted={isSmallSample(noSession.trades)} />)
+              {trades(noSession.trades)} with no session, from before sessions <BucketR bucket={noSession} />
             </>
           ) : null}
         </p>

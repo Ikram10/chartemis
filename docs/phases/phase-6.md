@@ -198,6 +198,8 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - Add trade and Import ask for a session on a backtest account and use its model; from a session's page (`?session=`) they start on it;
   - the Notebook's Backtesting folder, one note per session (Session note on the session page; no Move);
   - Q182: challenge cards leave out backtest accounts;
+  - grading a session's trade (from `/grade` or its trade page) applies Q183 now: the sized-on balance (else the notional 10,000), no −5% cut, and only the session's model offered (guardrail 6);
+  - reviews: server-code and rules findings fixed (the 5,000-trade read with a note, light checks and an idempotent create in `saveSession`, Q182 on the account page too, each account's breakeven in the figures, "—" before any graded trade, no `/backtest` headline until the 6C cohorts, the form's lock counts every trade and import as SQL does). Left: a `save_review` call in `backtest_rls.sql` (the trigger it hits is tested), mocked-client action tests (before outside users), the session note's title doesn't follow a rename;
   - lab twins `/lab/app-shell/backtest`, `/new`, `/mar` (a session), `/add-trade` and `/lab/app-shell/notebook/session`.
 - **6C — stats and comparison live:**
   - the dataset scope;
@@ -212,7 +214,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - ui-reviewer and ux-reviewer after `pnpm screens`;
 - docs-sync-auditor at the end.
 
-## Questions (Ikram, 1–2 Dec 2026; Q179 and Q188 open)
+## Questions (Ikram, 1–2 Dec 2026; Q179, Q188 and Q189 open)
 
 | # | Question | Decision |
 |---|---|---|
@@ -228,6 +230,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 186 | Discretionary backtest trades? | **Shown apart** (Ikram, 2 Dec): a "Discretionary" bucket on `/backtest`, out of model figures, cohorts and Compare |
 | 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
 | 188 | Refuse switching an account with trades between live and backtest (either way)? | **Open** (built as yes in 0027, from the db-security audit) |
+| 189 | A cTrader position is matched by account and Position ID, so a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? If so, match per session | **Open**: check one real export's ids |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.

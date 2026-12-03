@@ -23,6 +23,8 @@ export interface BacktestTrade {
   readonly closedAt: string;
   /** Net R after costs; null = no R (no usable stop), counted apart, never 0R. */
   readonly r: number | null;
+  /** The account's breakeven band, ±R (non-negotiable 2; Q70); ±0.1R when not given. */
+  readonly breakevenR?: number;
   readonly snapshot: GradeSnapshot | null;
 }
 
@@ -54,6 +56,7 @@ const statOf = (t: BacktestTrade, frictionR: number): StatTrade => {
     lots: 0.5,
     pips: 0,
     direction: t.direction,
+    ...(t.breakevenR !== undefined ? { breakevenR: t.breakevenR } : {}),
     openedAt: new Date(t.openedAt),
     closedAt: new Date(t.closedAt),
   };

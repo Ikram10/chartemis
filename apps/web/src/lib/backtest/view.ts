@@ -2,12 +2,12 @@ import { sessionRiskWarning } from "@chartemis/core";
 import type { BacktestHomeProps } from "@/components/backtest/backtest-lab";
 import type { BacktestData, LiveSession } from "./data";
 import type { SessionFormValues } from "./input";
-import { bucketOf, figuresOf, isRuleFollowing, sessionRowOf, type BacktestTrade, type BtSessionRow } from "./figures";
+import { bucketOf, sessionRowOf, type BacktestTrade, type BtSessionRow } from "./figures";
 
 /**
  * The Backtesting pages' views from the reads (Phase 6B). Pure, so the lab twin and the tests build
- * the same views as the app. Until cohorts arrive (6C) the hero is every session's rule-following
- * graded trades; discretionary trades (Q186) and trades with no session (Q181) are counted apart.
+ * the same views as the app. Until cohorts arrive (6C) there is no headline; each session's row has
+ * its figures, and discretionary trades (Q186) and trades with no session (Q181) are counted apart.
  */
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -49,19 +49,13 @@ export function sessionRow(s: LiveSession, trades: readonly BacktestTrade[], bas
 
 export function homeView(data: BacktestData, base = "/backtest"): BacktestHomeProps & { readonly hasAccount: boolean } {
   const inSessions = data.trades.filter((t) => t.session !== null);
-  const followed = inSessions.filter(isRuleFollowing);
   const firstToGrade = inSessions.find((t) => !t.snapshot);
   return {
     hasAccount: data.accounts.length > 0,
     sessions: data.sessions.map((s) => sessionRow(s, data.trades, base)),
-    hero: followed.length
-      ? {
-          title: "All sessions · rule-following graded trades",
-          figures: figuresOf(followed),
-          note: "Net R after costs, backtest only, across your models. By model and rule set comes next.",
-          compareHref: null,
-        }
-      : null,
+    // The headline per model and rule set (cohort) comes in 6C; figures mixing models and rule sets
+    // would hide which rules they measure (rules-auditor, 3 Dec), so there is none until then.
+    hero: null,
     discretionary: bucketOf(inSessions.filter((t) => t.snapshot?.discretionary)),
     notGraded: inSessions.filter((t) => !t.snapshot).length,
     notGradedHref: firstToGrade ? `${base}/${firstToGrade.session}` : null,

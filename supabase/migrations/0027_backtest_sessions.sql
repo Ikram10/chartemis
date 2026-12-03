@@ -217,14 +217,14 @@ begin
            is distinct from (select ty.is_backtest from public.account_types ty where ty.id = old.account_type_id)
        and (exists (select 1 from public.trades t where t.account_id = new.id)
             or exists (select 1 from public.backtest_sessions s where s.account_id = new.id)) then
-      raise exception 'This account has trades, so it stays a % account.', case when exists (select 1 from public.account_types ty where ty.id = old.account_type_id and ty.is_backtest) then 'backtest' else 'live' end
+      raise exception 'This account has trades or sessions, so it stays a % account.', case when exists (select 1 from public.account_types ty where ty.id = old.account_type_id and ty.is_backtest) then 'backtest' else 'live' end
         using errcode = '23514';
     end if;
   elsif new.is_backtest is distinct from old.is_backtest
      and exists (select 1 from public.accounts a where a.account_type_id = new.id
                  and (exists (select 1 from public.trades t where t.account_id = a.id)
                       or exists (select 1 from public.backtest_sessions s where s.account_id = a.id))) then
-    raise exception 'Accounts of this type have trades, so it stays a % type.', case when old.is_backtest then 'backtest' else 'live' end
+    raise exception 'Accounts of this type have trades or sessions, so it stays a % type.', case when old.is_backtest then 'backtest' else 'live' end
       using errcode = '23514';
   end if;
   return new;

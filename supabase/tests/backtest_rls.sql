@@ -332,10 +332,10 @@ begin
   -- authenticated, so the trigger runs under RLS), by the account's type or the type's flag.
   perform set_config('role', 'authenticated', true);
   for tc in select * from (values
-    (format('update public.accounts set account_type_id = %L where id = %L', ty_live, acc_bt), 'This account has trades, so it stays a backtest account.'),
-    (format('update public.accounts set account_type_id = %L where id = %L', ty_bt, acc_live), 'This account has trades, so it stays a live account.'),
-    (format('update public.account_types set is_backtest = false where id = %L', ty_bt), 'Accounts of this type have trades, so it stays a backtest type.'),
-    (format('update public.account_types set is_backtest = true where id = %L', ty_live), 'Accounts of this type have trades, so it stays a live type.')) c(q, want) loop
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_live, acc_bt), 'This account has trades or sessions, so it stays a backtest account.'),
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_bt, acc_live), 'This account has trades or sessions, so it stays a live account.'),
+    (format('update public.account_types set is_backtest = false where id = %L', ty_bt), 'Accounts of this type have trades or sessions, so it stays a backtest type.'),
+    (format('update public.account_types set is_backtest = true where id = %L', ty_live), 'Accounts of this type have trades or sessions, so it stays a live type.')) c(q, want) loop
     msg := null;
     begin
       execute tc.q;

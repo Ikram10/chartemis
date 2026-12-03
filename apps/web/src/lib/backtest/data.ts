@@ -67,6 +67,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
   const modelName = new Map(models.data.map((m) => [m.id, m.name]));
 
   const ids = btAccounts.map((a) => a.id);
@@ -108,6 +109,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
         openedAt: t.opened_at,
         closedAt: t.closed_at!,
         r: t.r,
+        breakevenR: breakevenOf.get(t.account_id),
         snapshot: reviews?.get(t.id)?.snapshot ?? null,
       }),
     )
@@ -118,7 +120,14 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
       counter.set(key, n);
       return { ...t, n };
     });
-  const used = new Set(trades.flatMap((t) => (t.session ? [t.session] : [])));
+  // Guardrails 3 and 4 lock a session with any trade (missed, open or archived too) or import, as 0027
+  // counts them: the trades read above, plus the few others and the imports.
+  const [otherTrades, imports] = await Promise.all([
+    supabase.from("trades").select("backtest_session_id").not("backtest_session_id", "is", null).or("archived_at.not.is.null,trade_type.neq.live,closed_at.is.null").limit(1000),
+    supabase.from("imports").select("backtest_session_id").not("backtest_session_id", "is", null).limit(1000),
+  ]);
+  if (otherTrades.error || imports.error) throw new Error("Could not read your backtest sessions");
+  const used = new Set([...trades.flatMap((t) => (t.session ? [t.session] : [])), ...[...otherTrades.data, ...imports.data].flatMap((x) => (x.backtest_session_id ? [x.backtest_session_id] : []))]);
   const saved = settingsOrEmpty(settings);
 
   return {

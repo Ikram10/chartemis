@@ -704,7 +704,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                   buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
                 }}
               >
-                {src.models.map((m) => (
+                {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -734,7 +734,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             <p className="type-label text-muted-foreground">
               {draft.discretionary
                 ? "Graded against the model it partly follows; the verdict reads Discretionary."
-                : modelSource === "logged"
+                : t.lockedModelId
+                  ? "The session's model: a backtest session's trades are graded on it."
+                  : modelSource === "logged"
                   ? "The model you logged before entry. Changing it starts the rules again."
                   : modelSource === "suggested"
                     ? "Suggested from your last graded trade on this pair and session. Check it; changing it starts the rules again."
