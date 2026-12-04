@@ -1614,14 +1614,17 @@
   - **Q197:** discretionary live trades are left out of Compare entirely, with no line of their own (no model rules or backtest set to compare);
   - **Q198:** the account New session makes starts on the session's studied-on day. Nothing warns about a backtest trade opened before an account's start date (none such check exists).
 
+## Phase 6 live (4 Dec)
+- **PRs #79 and #80 merged** into `main` in order with merge commits, on Ikram's go-ahead: #79 (`429331a`), then #80 (`7b90315`), retargeted to `main` first. CI was green on both before the retarget, and `main`'s files equal the tested #80 head (`dcb1e0e`). No migration.
+- **Phase 6 (6A–6C) is complete.** Every phase of the master plan (1–6) is built and live; V2 comes next.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6C-ii-b check on the PR #80 preview, once CI is green: New session with no backtest account makes "Backtest"; a second New session reuses it; grade a trade, edit the model, check the hero; open Compare; a session graded across the edit shows the rule-set filter. Then merge #79 and #80 (no migration). **Phase 6 is then complete.**
-7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
+6. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
