@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoAccount, autoAccountName, usualCurrency } from "./auto-account";
+import { autoAccount, autoAccountFor, autoAccountName, usualCurrency } from "./auto-account";
 
 describe("the backtest account New session makes (Q195)", () => {
   it("usual currency: the most common, the newest on a tie, USD with none", () => {
@@ -22,5 +22,19 @@ describe("the backtest account New session makes (Q195)", () => {
 
   it("labels the account with its balance and currency", () => {
     expect(autoAccount([], "GBP").label).toBe("Backtest · 100,000 GBP");
+  });
+
+  it("from all your accounts: the name among active ones, the currency of active live ones only", () => {
+    const types = [
+      { id: "live", isBacktest: false },
+      { id: "bt", isBacktest: true },
+    ];
+    const accounts = [
+      { name: "Backtest", status: "archived", typeId: "bt", currency: "EUR" },
+      { name: "FTMO", status: "active", typeId: "live", currency: "GBP" },
+      { name: "Old", status: "archived", typeId: "live", currency: "USD" },
+    ];
+    expect(autoAccountFor(accounts, types)).toMatchObject({ name: "Backtest", currency: "GBP" });
+    expect(autoAccountFor([...accounts, { name: "backtest", status: "active", typeId: "live", currency: "GBP" }], types).name).toBe("Backtest 2");
   });
 });

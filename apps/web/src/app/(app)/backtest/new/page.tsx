@@ -3,17 +3,22 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { BacktestFrame, BacktestStart } from "@/components/backtest/backtest-frame";
+import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { SessionForm } from "@/components/backtest/session-form";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
+import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { saveSession } from "@/lib/backtest/actions";
+import { autoAccountFor } from "@/lib/backtest/auto-account";
 import { loadBacktest } from "@/lib/backtest/data";
 import { newFormValues } from "@/lib/backtest/view";
 
 export const metadata: Metadata = { title: "New session · Backtesting" };
 
-/** New session (Phase 6B): prefilled from your last session; one id per form, so a retry saves once. */
+/**
+ * New session (Phase 6B): prefilled from your last session; one id per form, so a retry saves once. With
+ * no active backtest account, it shows the one Save makes (Q195) in place of the account picker.
+ */
 export default function NewSessionRoute() {
   return (
     <BacktestFrame title="New session" active="session" unit={false}>
@@ -29,7 +34,8 @@ async function Form() {
   const data = await loadBacktest("/backtest/new");
   const accounts = data.accounts.filter((a) => a.active);
   const models = data.models.filter((m) => !m.archived);
-  if (!accounts.length) return <BacktestStart kind="account" />;
+  // Q195: the account Save would make, named and in the currency `saveSession` will use.
+  const auto = accounts.length ? null : autoAccountFor(...(await Promise.all([loadAccounts(), loadAccountTypes()])));
   if (!models.length)
     return (
       <EmptyState
@@ -56,6 +62,7 @@ async function Form() {
       cancelHref="/backtest"
       save={saveSession}
       doneBase="/backtest"
+      autoAccount={auto}
     />
   );
 }

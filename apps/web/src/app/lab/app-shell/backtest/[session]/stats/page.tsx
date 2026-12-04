@@ -26,7 +26,7 @@ async function Body({ session, searchParams }: { session: string; searchParams: 
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   const view = sessionView(LAB_BACKTEST_SESSIONS, session, LAB_BT_BASE)!;
   const stats = `${LAB_BT_BASE}/${session}/stats`;
-  const pick = pickCohort(view.trades, LAB_BACKTEST_SESSIONS, { model: one(sp.model), cohort: one(sp.cohort) }, (m, h) => `${stats}?model=${encodeURIComponent(m)}&cohort=${h}`, stats);
+  const pick = pickCohort(view.trades, LAB_BACKTEST_SESSIONS, { model: one(sp.model), cohort: one(sp.cohort) }, (m, h) => `${stats}?model=${encodeURIComponent(m)}&cohort=${h}`, stats, LAB_BACKTEST_SESSIONS.trades);
   // The lab's grading opens on its sample trade; the live page links the first ungraded trade's grading.
   const firstToGrade = view.trades.find((t) => !t.snapshot);
   // One rule set keeps the session's discretionary and ungraded trades, so they're still counted apart (Q186).

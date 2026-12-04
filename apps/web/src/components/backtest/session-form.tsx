@@ -52,7 +52,7 @@ export interface SessionFormProps {
   readonly instruments: readonly { readonly symbol: string; readonly label: string }[];
   readonly cancelHref: string;
   /** Saves (the app's server action; the lab's pretends). */
-  readonly save: (form: unknown, id: unknown, rev: unknown) => Promise<SessionResult>;
+  readonly save: (form: unknown, id: unknown, rev: unknown, auto?: unknown) => Promise<SessionResult>;
   /** Where a saved session opens: `${doneBase}/${id}`. */
   readonly doneBase: string;
   /**
@@ -104,7 +104,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       return;
     }
     start(async () => {
-      const res = await save(v, id, rev);
+      const res = autoAccount ? await save(v, id, rev, true) : await save(v, id, rev);
       if (res.ok) router.push(`${doneBase}/${res.id}` as Route);
       else setMessage(res.message);
     });
