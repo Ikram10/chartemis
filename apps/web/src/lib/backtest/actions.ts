@@ -7,7 +7,9 @@
  */
 import { deriveEntry, parseWallTime, quickEntryForm, sessionProblems, tradePayload, tradeProblems, type QuickEntryProblem } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
-import { loadAccount } from "@/lib/accounts/data";
+import { loadAccount, loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
+import { toSavePayload } from "@/lib/accounts/mapping";
+import { emptyAccount, validateAccount } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { balanceBefore } from "@/lib/grading/equity";
 import { loadTradingSettings } from "@/lib/settings/data";
@@ -16,6 +18,7 @@ import { refused, UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, parseSessionForm, sessionPayloadOf } from "./input";
 import { parseQuickRow } from "./quick-input";
+import { AUTO_ACCOUNT_BALANCE, autoAccountFor } from "./auto-account";
 import { accountEvents } from "./workbench";
 
 /** The embedded `account_types` row (one, or a one-row list) is a backtest type. */
@@ -26,15 +29,73 @@ const isBacktestRow = (v: unknown): boolean => {
 
 export type SessionResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string; readonly conflict?: boolean };
 
-/** Save a new session (rev 0, with an id made once per form) or change one at its rev. */
-export async function saveSession(form: unknown, id: unknown, rev: unknown): Promise<SessionResult> {
-  await requireUser("/backtest");
-  const parsed = parseSessionForm(form);
-  if (!parsed || !isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 0) return { ok: false, message: UNREADABLE };
+type Client = Awaited<ReturnType<typeof createClient>>;
+const NO_ACCOUNT = "Your backtest account couldn't be set up just now. Try again.";
+
+/** Your oldest active backtest account, if any (RLS: yours only). */
+async function activeBacktestAccount(supabase: Client): Promise<{ id: string } | { error: true } | null> {
+  const res = await supabase.from("accounts").select("id, account_types!inner(is_backtest)").eq("status", "active").eq("account_types.is_backtest", true).order("created_at").limit(1);
+  if (res.error) return { error: true };
+  return res.data[0] ? { id: res.data[0].id } : null;
+}
+
+/**
+ * Q195 (Ikram, 3 Dec 2026): with no active backtest account, New session makes "Backtest" (100,000 in
+ * your usual currency, starting on the session's studied-on day, so no time zone is guessed; no firm rules), through the same `save_account`
+ * as Add account. It reads again first, so a retry, or a second tab, reuses the account already made;
+ * a name taken in between is read again too, never a second account.
+ */
+async function ensureBacktestAccount(supabase: Client, userId: string, startDate: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const found = await activeBacktestAccount(supabase);
+  if (found && "error" in found) return { ok: false, message: NO_ACCOUNT };
+  if (found) return { ok: true, id: found.id };
+  const [types, accounts] = await Promise.all([loadAccountTypes(), loadAccounts()]);
+  const backtestType = types.find((t) => t.isBacktest && t.category === "backtest") ?? types.find((t) => t.isBacktest);
+  if (!backtestType) return { ok: false, message: "You have no backtest account type. Add one in Settings → Accounts." };
+  const auto = autoAccountFor(accounts, types);
+  const form = { ...emptyAccount(userId, backtestType.id), name: auto.name, currency: auto.currency, initialBalance: AUTO_ACCOUNT_BALANCE, baseBalance: AUTO_ACCOUNT_BALANCE, startDate };
+  if (validateAccount(form).some((i) => i.level === "error")) return { ok: false, message: NO_ACCOUNT };
+  const { account, rules } = toSavePayload(form);
+  const res = await supabase.rpc("save_account", { p_account: account, p_rules: rules });
+  if (!res.error && typeof res.data === "string") {
+    revalidatePath("/settings", "layout");
+    revalidatePath("/");
+    return { ok: true, id: res.data };
+  }
+  if (res.error?.code !== "23505") {
+    console.error("Backtest account not made", res.error?.code ?? "no id");
+    return { ok: false, message: NO_ACCOUNT };
+  }
+  // Another tab made it first (the name is taken now): use that one.
+  const again = await activeBacktestAccount(supabase);
+  return again && !("error" in again) ? { ok: true, id: again.id } : { ok: false, message: NO_ACCOUNT };
+}
+
+/**
+ * Save a new session (rev 0, with an id made once per form) or change one at its rev. `auto` (a new
+ * session only, Q195): the account is yours to make, so it is found or made here first.
+ */
+export async function saveSession(form: unknown, id: unknown, rev: unknown, auto?: unknown): Promise<SessionResult> {
+  const user = await requireUser("/backtest");
+  let parsed = parseSessionForm(form);
+  if (!parsed || !isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 0 || (auto !== undefined && typeof auto !== "boolean")) return { ok: false, message: UNREADABLE };
+  if (auto === true && rev !== 0) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  if (auto === true) {
+    // Check the rest of the form before making an account, so a typo never leaves one behind.
+    const rest = sessionProblems(sessionPayloadOf({ ...parsed, accountId: "00000000-0000-4000-8000-000000000000" }))[0];
+    if (rest) return { ok: false, message: rest };
+    // And the model, so a stale or archived one never leaves an account behind either.
+    const model = await supabase.from("models").select("id").eq("id", parsed.modelId).is("archived_at", null).maybeSingle();
+    if (model.error) return { ok: false, message: "Your models couldn't be read just now. Try again." };
+    if (!model.data) return { ok: false, message: "That model is no longer available. Reload the page." };
+    const made = await ensureBacktestAccount(supabase, user.id, parsed.studiedOn);
+    if (!made.ok) return made;
+    parsed = { ...parsed, accountId: made.id };
+  }
   const payload = sessionPayloadOf(parsed);
   const problem = sessionProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
-  const supabase = await createClient();
   // Light checks for a plain message: the account is one of yours on a backtest type, the model is
   // yours (RLS). 0027 checks both again.
   const [account, model] = await Promise.all([

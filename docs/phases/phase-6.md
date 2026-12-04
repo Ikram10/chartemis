@@ -264,6 +264,17 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Reviews:** rules-auditor (an empty side read 0R, now "—"; the present-rules fallback says so; small sample on trades with R; a filtered session keeps the trades counted apart), ui-reviewer (one colour per side on both charts, live dashed on drawdown; friction named in the hero; drift gaps of 5 points or more marked with an icon; a next step on the empty hero; the picker's focus ring; one button style), ux-reviewer (one stable name per set; the net R difference over matched counts; focus stays on the Session tabs when switching; stale URL values dropped on the next change; friction normalised).
 - **Left (minor):** the home sessions table may scroll sideways at 1024–1280; the Stats tab link doesn't keep a picked rule set.
 
+### Done in 6C-ii-b (4 Dec 2026, branch `phase-6c-ii-b-live`, stacked on #79; no migration)
+- **Checkpoint A (6C-ii-a) approved by Ikram (4 Dec)** on the PR #79 preview.
+- **Live Compare** (`/backtest/compare`, `?model=&cohort=&live=&friction=`): the backtest side from `loadBacktest`, the live side from `lib/backtest/live-compare.ts`, both through the shared `compareView`.
+  - The live side: your closed live trades on the models you backtest, graded and not discretionary, on every active live account, whatever the header selects (Q196; archived and backtest accounts left out; the page names the count), newest 5,000, with their full snapshots (`rule_hash` needs the pass mark and applies-to). Each trade keeps its own account's breakeven band.
+  - With no graded backtest trade: "Grade a backtest trade first". A failed read says so and never reads as nothing to compare; past either cap, the page says what is left out.
+  - The `/backtest` hero and each earlier rule set link "Compare with live".
+- **Session Stats filter (Q194):** `/backtest/<session>/stats?model=&cohort=`, pooled by default; a picked set keeps the session's discretionary and ungraded trades counted apart. A set is named from every backtest trade, so it reads the same as on `/backtest`.
+- **Q195:** New session with no active backtest account shows the account it will make; `saveSession(…, auto)` checks the form and the model, then finds or makes "Backtest" (100,000 in the usual currency of your active live accounts, no firm rules, breakeven ±0.1R, starting on the session's studied-on day, Q198) through `save_account`, then saves the session on it. A retry or a second tab reuses the account (a name clash re-reads); other refusals are logged. `/backtest` no longer asks for an account first.
+- **Reviews:** server-code (no high; fixed: the model checked before any account is made, only a name clash reuses an account, the start date needs no time zone, the live read shared per request) and rules (fixed: the live cap counts graded, rule-following trades only; no empty state on a failed grade read). ui and ux: the live pages use the 6C-ii-a components approved on the lab twins.
+- **Left:** no mocked-client action test for `saveSession` (the "before outside users" list); Compare's reads (up to 5 pages plus the grades) aren't cached across requests (Q112 list).
+
 ## Questions (Ikram, 1–4 Dec 2026; Q179 and Q188–Q192 open)
 
 | # | Question | Decision |
@@ -287,6 +298,9 @@ The two scopes never share one query result, which is how "never mixes" is held 
 | 193 | The `/backtest` hero is the rule set of the model's newest grade ("latest rules graded"); after a model edit with nothing graded on the new rules it is still the older set. Keep it, or show "No trades graded on your present rules yet"? | **The active rule set** (Ikram, 4 Dec): the hero is the `rule_hash` of the model's present rules, so headline figures reflect the rules you trade now; older sets are counted and linked; with nothing graded on them yet it says so. Built in 6C-ii |
 | 194 | A session graded across a model edit: keep its Stats pooled with "graded on N rule sets", or split it by rule set? | **Pooled by default** (Ikram, 4 Dec), with a rule-set filter on the Stats tab when the session holds more than one. Built in 6C-ii |
 | 195 | Why must you add a backtest account before backtesting? | **New session creates it for you** (Ikram, 3 Dec): with no backtest account, New session makes one ("Backtest", 100,000 in your usual currency, editable later). The account stays: it is what keeps backtest trades out of live figures (Q125, Q145) and gives sizing a balance, a currency and a breakeven band. Built in 6C-ii |
+| 196 | Compare's live side reads every non-backtest account, archived ones too, and ignores the header's account selection. Keep, or follow the header selection like the Dashboard and Reports? | Closed 4 Dec: every **active** live account, whatever the header selects; the count is named on the page |
+| 197 | Discretionary live trades are left out of Compare and its drift (Q140, Q186). Give them their own line on Compare? | Closed 4 Dec: left out entirely, no own line |
+| 198 | The account New session makes (Q195) starts on the session's studied-on day. Keep, or the day you save? | Closed 4 Dec: the studied-on day; replayed trades before it never warn |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.

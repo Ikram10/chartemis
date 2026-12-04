@@ -70,8 +70,14 @@ function activeOf(all: Cohorts<BacktestTrade>, modelId: string, present: CohortC
   return { cohort: all.cohorts.find((c) => c.modelId === modelId && c.hash === hash) ?? null, known: true };
 }
 
-function cohortParts(trades: readonly BacktestTrade[], ctx: CohortContext) {
+/**
+ * `nameFrom`: the trades a set is named from ("rules as of" its first grade). A session passes every
+ * backtest trade, so a set reads the same there as on /backtest (ux-reviewer, 4 Dec).
+ */
+function cohortParts(trades: readonly BacktestTrade[], ctx: CohortContext, nameFrom?: readonly BacktestTrade[]) {
   const all = cohorts(trades.filter((t) => t.session !== null));
+  const named = nameFrom ? cohorts(nameFrom.filter((t) => t.session !== null)) : all;
+  const firstAt = (c: BtCohort) => named.cohorts.find((x) => x.key === c.key)?.firstGradedAt ?? c.firstGradedAt;
   const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: ctx.timeZone });
   const at = (iso: string) => day.format(new Date(iso));
   const nameOf = (modelId: string) => ctx.models.find((m) => m.id === modelId)?.name ?? all.cohorts.find((c) => c.modelId === modelId)?.trades[0]?.snapshot?.model.name ?? "Model";
@@ -80,7 +86,7 @@ function cohortParts(trades: readonly BacktestTrade[], ctx: CohortContext) {
   const isActive = (c: BtCohort) => active.get(c.modelId)?.cohort?.key === c.key;
   /** The model graded most recently: its active set is the headline (Q193). */
   const leadModel = all.cohorts.reduce<BtCohort | null>((b, c) => (!b || Date.parse(c.lastGradedAt) > Date.parse(b.lastGradedAt) ? c : b), null)?.modelId ?? null;
-  const labelOf = (c: BtCohort) => (isActive(c) ? `${nameOf(c.modelId)} · ${active.get(c.modelId)!.known ? "present rules" : "latest rules graded"}` : `${nameOf(c.modelId)} · rules as of ${at(c.firstGradedAt)}`);
+  const labelOf = (c: BtCohort) => (isActive(c) ? `${nameOf(c.modelId)} · ${active.get(c.modelId)!.known ? "present rules" : "latest rules graded"}` : `${nameOf(c.modelId)} · rules as of ${at(firstAt(c))}`);
   const n = (c: BtCohort) => `${c.trades.length} ${c.trades.length === 1 ? "trade" : "trades"}`;
   // Newest first within a model; models in the order they were first graded (rules-auditor, 3 Dec).
   const firstOf = new Map<string, number>();
@@ -176,8 +182,8 @@ export interface CohortPick {
  * default is the hero's: the active set of the model graded most recently, else its newest set. A URL
  * naming a model and hash picks that set; a model alone picks its active set.
  */
-export function pickCohort(trades: readonly BacktestTrade[], ctx: CohortContext, params: { model?: string; cohort?: string }, hrefOf: CohortHref, allHref?: string): CohortPick {
-  const { all, at, active, leadModel, labelOf, n, ordered } = cohortParts(trades, ctx);
+export function pickCohort(trades: readonly BacktestTrade[], ctx: CohortContext, params: { model?: string; cohort?: string }, hrefOf: CohortHref, allHref?: string, nameFrom?: readonly BacktestTrade[]): CohortPick {
+  const { all, at, active, leadModel, labelOf, n, ordered } = cohortParts(trades, ctx, nameFrom);
   const activeOrNewest = (modelId: string) => active.get(modelId)?.cohort ?? currentCohort(all, modelId);
   const exact = all.cohorts.find((c) => c.modelId === params.model && c.hash === params.cohort) ?? null;
   const asked = Boolean(params.model || params.cohort);
@@ -199,7 +205,7 @@ export function pickCohort(trades: readonly BacktestTrade[], ctx: CohortContext,
 }
 
 /** The Backtesting home: sessions, rule sets (each linked to its Stats), and the trades counted apart. */
-export function homeView(data: BacktestData, base = "/backtest", compareBase: string | null = null): BacktestHomeProps & { readonly hasAccount: boolean } {
+export function homeView(data: BacktestData, base = "/backtest", compareBase: string | null = null): BacktestHomeProps {
   const inSessions = data.trades.filter((t) => t.session !== null);
   const firstToGrade = inSessions.find((t) => !t.snapshot);
   const rule = cohortsView(data.trades, data, base, compareBase);
@@ -208,7 +214,6 @@ export function homeView(data: BacktestData, base = "/backtest", compareBase: st
   const open = data.sessions.find((s) => !s.archived);
   const hero = rule.hero && !rule.hero.figures ? { ...rule.hero, next: open ? { href: `${base}/${open.id}`, label: `Open ${open.name}` } : { href: `${base}/new`, label: "New session" } } : rule.hero;
   return {
-    hasAccount: data.accounts.length > 0,
     sessions: data.sessions.map((s) => sessionRow(s, data.trades, base)),
     ...rule,
     hero,
@@ -216,7 +221,8 @@ export function homeView(data: BacktestData, base = "/backtest", compareBase: st
     notGraded: inSessions.filter((t) => !t.snapshot).length,
     notGradedHref: firstToGrade ? `${base}/${firstToGrade.session}` : null,
     noSession: bucketOf(data.trades.filter((t) => t.session === null)),
-    newSessionHref: data.accounts.some((a) => a.active) ? `${base}/new` : null,
+    // New session makes a backtest account when you have none (Q195), so it is always offered.
+    newSessionHref: `${base}/new`,
   };
 }
 
