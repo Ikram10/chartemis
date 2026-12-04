@@ -5,6 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { RValue } from "@/components/r-value";
@@ -20,12 +21,15 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
-import type { CompareView } from "@/lab/backtest-data";
+import type { CompareView } from "@/lib/backtest/compare";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const trades = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
+/** A set's net R and deepest fall, or null with no trade with R: "—", never 0R (non-negotiable 2). */
+const netOf = (f: BtFigures): number | null => (f.withR ? f.netR : null);
+const fallOf = (f: BtFigures): number | null => (f.withR ? f.maxDrawdownR : null);
 const discipline = (v: number | null) => (v === null ? "—" : `${Math.round(v)}`);
 
 /** "Sample" marks every figure on these lab screens as fixture data (fixtures.md "Backtest"). */
@@ -101,12 +105,15 @@ export function FigureRow({ f }: { f: BtFigures }) {
 
 export interface BacktestHero {
   readonly title: string;
-  readonly figures: BtFigures;
+  /** Null when nothing is graded on the model's present rules yet (Q193): no figures, never 0R. */
+  readonly figures: BtFigures | null;
   readonly note: string;
-  /** "Compare with live", or null until Compare is built (6C-ii). */
+  /** "Compare with live", or null where there is no Compare. */
   readonly compareHref: string | null;
   /** The rule set's Stats page (6C); null where there is none. */
   readonly statsHref?: string | null;
+  /** With nothing graded on the present rules yet (Q193): the one next step. */
+  readonly next?: { readonly href: string; readonly label: string } | null;
 }
 
 /** Trades counted apart: their count, net R over those with an R, and how many have none (4A). */
@@ -150,27 +157,32 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
               <h2 id="bt-current" className="type-label text-muted-foreground">
-                {`${hero.title} · ${trades(hero.figures.trades)}`}
+                {hero.figures ? `${hero.title} · ${trades(hero.figures.trades)}` : hero.title}
               </h2>
-              {hero.figures.withR ? <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} /> : <span className="type-kpi-hero text-muted-foreground">—</span>}
+              {!hero.figures ? null : hero.figures.withR ? <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} /> : <span className="type-kpi-hero text-muted-foreground">—</span>}
               <p className="type-label text-muted-foreground">{hero.note}</p>
             </div>
-            {hero.statsHref || hero.compareHref ? (
+            {hero.statsHref || hero.compareHref || hero.next ? (
               <div className="flex flex-wrap gap-2">
+                {hero.next ? (
+                  <Link href={hero.next.href as Route} className={buttonVariants({ size: "sm" })}>
+                    {hero.next.label}
+                  </Link>
+                ) : null}
                 {hero.statsHref ? (
                   <Link href={hero.statsHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
                     View stats
                   </Link>
                 ) : null}
                 {hero.compareHref ? (
-                  <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
                     Compare with live
                   </Link>
                 ) : null}
               </div>
             ) : null}
           </div>
-          <FigureRow f={hero.figures} />
+          {hero.figures ? <FigureRow f={hero.figures} /> : null}
         </section>
       ) : null}
 
@@ -274,9 +286,9 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
         <h2 id="bt-cohorts" className="type-card-title">
           {earlierTitle}
         </h2>
-        <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. The current set is above.</p>
-        <div className="grid gap-4 lg:grid-cols-2 min-[2200px]:grid-cols-1">
-          {[...earlier].reverse().map((c) => (
+        <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. Your present rules are above.</p>
+        <div className={cn("grid gap-4 min-[2200px]:grid-cols-1", earlier.length > 1 ? "lg:grid-cols-2" : "max-w-[640px]")}>
+          {earlier.map((c) => (
             <article key={c.key} className="flex flex-col gap-4 rounded-md bg-raised p-4" aria-labelledby={`cohort-${c.hash}`}>
               <h3 id={`cohort-${c.hash}`} className="type-body font-medium">
                 {c.label}
@@ -284,13 +296,13 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
               <p className="type-label text-muted-foreground">{c.note}</p>
               <dl className="grid grid-cols-3 gap-x-6 gap-y-3">
                 <Fig label="Net R">
-                  <SignedRText value={c.figures.netR} bySign muted={isSmallSample(c.figures.trades)} />
+                  <SignedRText value={netOf(c.figures)} bySign muted={isSmallSample(c.figures.trades)} />
                 </Fig>
                 <Fig label="Expectancy">
                   <SignedRText value={c.figures.expectancyR} bySign muted={isSmallSample(c.figures.trades)} />
                 </Fig>
                 <Fig label="Deepest fall">
-                  <SignedRText value={c.figures.maxDrawdownR} muted={isSmallSample(c.figures.trades)} />
+                  <SignedRText value={fallOf(c.figures)} muted={isSmallSample(c.figures.trades)} />
                 </Fig>
               </dl>
               {c.statsHref || c.compareHref ? (
@@ -301,8 +313,8 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
                     </Link>
                   ) : null}
                   {c.compareHref ? (
-                    <Link href={c.compareHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      Compare this set with live
+                    <Link href={c.compareHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Compare with live<span className="sr-only">{` for ${c.model ? `${c.model} · ` : ""}${c.label}`}</span>
                     </Link>
                   ) : null}
                 </div>
@@ -438,26 +450,43 @@ function useUrlParam() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, start] = useTransition();
-  const set = (key: string, value: string | null) => {
+  const set = (changes: Readonly<Record<string, string | null>>) => {
     const p = new URLSearchParams(params);
-    if (value === null) p.delete(key);
-    else p.set(key, value);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) p.delete(key);
+      else p.set(key, value);
+    }
     const q = p.toString();
     start(() => router.replace(`${pathname}${q ? `?${q}` : ""}` as Route, { scroll: false }));
   };
   return { set, pending };
 }
 
+function SideSelect({ label, items, value, width, onChange }: { label: string; items: readonly { value: string; label: string }[]; value: string; width: string; onChange: (v: string) => void }) {
+  return (
+    <Select items={items} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
+      <SelectTrigger aria-label={label} className={cn("h-9", width)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function CompareControls({ view }: { view: CompareView }) {
-  const { set, pending } = useUrlParam();
+  const url = useUrlParam();
+  const pending = url.pending;
+  // Write the sides as shown, so a stale value from an old link is dropped on the next change.
+  const set = (changes: Readonly<Record<string, string | null>>) =>
+    url.set({ model: view.modelId, cohort: view.cohortValue || null, live: view.liveValue === "same" ? null : view.liveValue, friction: view.frictionR ? String(view.frictionR) : null, ...changes });
   const [friction, setFriction] = useState(view.frictionR ? String(view.frictionR) : "0");
   const [kept, setKept] = useState<string | null>(view.frictionNote ?? null);
-  const liveItems = [
-    { value: "same", label: "Live trades on the same rules" },
-    { value: "all", label: "All live trades on SLQ" },
-  ];
-  const btValue = view.cohortOptions.find((o) => view.backtestLabel.endsWith(o.label.replace(" · current", "")))?.value ?? "current";
-  const liveValue = view.liveLabel.startsWith("Live · all") ? "all" : "same";
   const frictionNum = friction.trim() === "" ? 0 : Number(friction.trim().replace(",", "."));
   const frictionBad = !Number.isFinite(frictionNum) || frictionNum < 0 || frictionNum > 1;
   const commit = () => {
@@ -467,47 +496,33 @@ function CompareControls({ view }: { view: CompareView }) {
       return;
     }
     setKept(null);
-    set("friction", frictionNum > 0 ? String(frictionNum) : null);
+    setFriction(String(frictionNum));
+    set({ friction: frictionNum > 0 ? String(frictionNum) : null });
   };
   return (
-    <section aria-label="Sides" className={cn("card-surface flex flex-wrap items-end gap-4 p-5 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
+    <section aria-label="Sides" className={cn("card-surface flex flex-wrap items-start gap-4 p-5 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
       <div className="flex flex-col gap-1">
-        <span className="type-label text-muted-foreground">Model</span>
-        <span className="type-body inline-flex h-9 items-center font-medium">SLQ</span>
+        <span className="type-label text-muted-foreground" id="cmp-model">
+          Model
+        </span>
+        {view.modelOptions.length > 1 ? (
+          // A new model starts on its own active rule set and same-rules live side.
+          <SideSelect label="Model" items={view.modelOptions} value={view.modelId ?? ""} width="w-56" onChange={(v) => set({ model: v, cohort: null, live: null })} />
+        ) : (
+          <span className="type-body inline-flex h-9 items-center font-medium">{view.modelName}</span>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <span className="type-label text-muted-foreground" id="bt-side">
           Backtest side
         </span>
-        <Select items={view.cohortOptions} value={btValue} onValueChange={(v) => v && set("bt", v === "current" ? null : v)}>
-          <SelectTrigger aria-label="Backtest side" className="h-9 w-96">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {view.cohortOptions.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SideSelect label="Backtest side" items={view.cohortOptions} value={view.cohortValue} width="w-96" onChange={(v) => set({ model: view.modelId, cohort: v })} />
       </div>
       <div className="flex flex-col gap-1">
         <span className="type-label text-muted-foreground" id="live-side">
           Live side
         </span>
-        <Select items={liveItems} value={liveValue} onValueChange={(v) => v && set("live", v === "same" ? null : v)}>
-          <SelectTrigger aria-label="Live side" className="h-9 w-64">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {liveItems.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SideSelect label="Live side" items={view.liveOptions} value={view.liveValue} width="w-80" onChange={(v) => set({ model: view.modelId, live: v === "same" ? null : v })} />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="bt-friction" className="type-label text-muted-foreground">
@@ -532,10 +547,10 @@ function CompareControls({ view }: { view: CompareView }) {
           />
           <span className="type-label text-muted-foreground">R</span>
         </div>
+        <p id="bt-friction-help" className={cn("type-label max-w-64", frictionBad ? "text-ochre" : "text-muted-foreground")} role="status">
+          {frictionBad ? "Friction is between 0 and 1R per trade." : (kept ?? "Slippage and fills a replay can't show, taken off each backtest trade here only.")}
+        </p>
       </div>
-      <p id="bt-friction-help" className={cn("type-label max-w-96 pb-2", frictionBad || kept ? "text-ochre" : "text-muted-foreground")} role="status">
-        {frictionBad ? "Friction is between 0 and 1R per trade." : (kept ?? "Slippage and fills a replay can't show, taken off each backtest trade here only.")}
-      </p>
     </section>
   );
 }
@@ -553,13 +568,13 @@ function FiguresTable({ view }: { view: CompareView }) {
   const sb = isSmallSample(backtest.trades);
   const rows: { label: string; l: ReactNode; b: ReactNode; d: ReactNode }[] = [
     { label: "Trades", l: live.trades, b: backtest.trades, d: signedRatio(live.trades - backtest.trades).replace(".00", "") },
-    { label: "Net R", l: <SignedRText value={live.netR} bySign muted={sl} />, b: <SignedRText value={backtest.netR} bySign muted={sb} />, d: delta(live.netR, backtest.netR, formatR) },
+    { label: "Net R", l: <SignedRText value={netOf(live)} bySign muted={sl} />, b: <SignedRText value={netOf(backtest)} bySign muted={sb} />, d: delta(netOf(live), netOf(backtest), formatR) },
     { label: "Expectancy", l: <SignedRText value={live.expectancyR} bySign muted={sl} />, b: <SignedRText value={backtest.expectancyR} bySign muted={sb} />, d: delta(live.expectancyR, backtest.expectancyR, formatR) },
     { label: "Win %", l: pct(live.winRatePct), b: pct(backtest.winRatePct), d: delta(live.winRatePct, backtest.winRatePct, signedPts) },
     { label: "Profit factor", l: ratio(live.profitFactor), b: ratio(backtest.profitFactor), d: delta(live.profitFactor, backtest.profitFactor, signedRatio) },
     { label: "Average win", l: <SignedRText value={live.avgWinR} muted={sl} />, b: <SignedRText value={backtest.avgWinR} muted={sb} />, d: delta(live.avgWinR, backtest.avgWinR, formatR) },
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },
-    { label: "Deepest fall (by trade number)", l: <SignedRText value={live.maxDrawdownR} muted={sl} />, b: <SignedRText value={backtest.maxDrawdownR} muted={sb} />, d: delta(live.maxDrawdownR, backtest.maxDrawdownR, formatR) },
+    { label: "Deepest fall (by trade number)", l: <SignedRText value={fallOf(live)} muted={sl} />, b: <SignedRText value={fallOf(backtest)} muted={sb} />, d: delta(fallOf(live), fallOf(backtest), formatR) },
     { label: "Discipline", l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
   ];
   return (
@@ -607,8 +622,9 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
   const title = equity ? "Cumulative net R by trade number" : "Drawdown by trade number";
   const showRaw = equity && view.frictionR > 0;
   const titleId = `seq-${kind}`;
-  const btColor = equity ? colors.cumulative : "var(--color-bronze)";
-  const liveColor = equity ? colors.info : colors.loss;
+  // One colour per side in both charts (ui-reviewer, 4 Dec): backtest gold, live moonlight, live dashed in the drawdown.
+  const btColor = colors.cumulative;
+  const liveColor = colors.info;
   const ticks = data.map((d) => d.n).filter((n) => n === 0 || n % 2 === 1 || n === data.length - 1);
   const anim = { isAnimationActive: !reducedMotion, animationDuration: chartTheme.drawInMs, animationEasing: "ease-out" as const };
   return (
@@ -618,7 +634,7 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
           {title}
         </h2>
         {equity ? null : (
-          <p className="type-label tabular-nums text-muted-foreground">{`Deepest: live ${formatR(view.liveCurve.maxDrawdownR)} · backtest ${formatR(view.backtestCurve.maxDrawdownR)}`}</p>
+          <p className="type-label tabular-nums text-muted-foreground">{`Deepest: live ${view.liveCurve.withR ? formatR(view.liveCurve.maxDrawdownR) : "—"} · backtest ${view.backtestCurve.withR ? formatR(view.backtestCurve.maxDrawdownR) : "—"}`}</p>
         )}
       </div>
       <div
@@ -632,10 +648,6 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
               <linearGradient id={`${gid}-bt`} x1="0" y1={equity ? "0" : "1"} x2="0" y2={equity ? "1" : "0"}>
                 <stop offset="0%" stopColor={btColor} stopOpacity={chartTheme.area.topOpacity} />
                 <stop offset="100%" stopColor={btColor} stopOpacity={chartTheme.area.bottomOpacity} />
-              </linearGradient>
-              <linearGradient id={`${gid}-live`} x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0%" stopColor={liveColor} stopOpacity={chartTheme.area.topOpacity} />
-                <stop offset="100%" stopColor={liveColor} stopOpacity={chartTheme.area.bottomOpacity} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
@@ -666,7 +678,7 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
             ) : (
               <>
                 <Area type="stepAfter" dataKey="backtest" baseValue={0} stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-bt)`} dot={false} connectNulls={false} {...anim} />
-                <Area type="stepAfter" dataKey="live" baseValue={0} stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-live)`} dot={false} connectNulls={false} {...anim} />
+                <Line type="stepAfter" dataKey="live" stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 3" dot={false} connectNulls={false} {...anim} />
               </>
             )}
           </ComposedChart>
@@ -674,7 +686,7 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
       </div>
       <ul className="type-label flex flex-wrap justify-center gap-5 text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: liveColor }} /> Live
+          {equity ? <span className="h-0.5 w-4 rounded-full" style={{ background: liveColor }} /> : <span className="w-4 border-t-2 border-dashed" style={{ borderColor: liveColor }} />} Live
         </li>
         <li className="flex items-center gap-1.5">
           <span className="h-0.5 w-4 rounded-full" style={{ background: btColor }} /> Backtest{view.frictionR ? " (after friction)" : ""}
@@ -705,7 +717,11 @@ function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) =>
       <TableCell className="text-right tabular-nums">
         {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
       </TableCell>
-      <TableCell className={cn("text-right tabular-nums", wide && "text-ochre")}>{r.deltaPts === null ? "—" : signedPts(r.deltaPts)}</TableCell>
+      <TableCell className={cn("text-right tabular-nums", wide && "text-ochre")}>
+        {wide ? <TriangleAlert aria-hidden strokeWidth={1.5} className="mr-1 inline size-3 align-[-1px]" /> : null}
+        {r.deltaPts === null ? "—" : signedPts(r.deltaPts)}
+        {wide ? <span className="sr-only"> (marked: a gap of 5 points or more)</span> : null}
+      </TableCell>
     </TableRow>
   );
 }
@@ -765,10 +781,14 @@ function GapHero({ view }: { view: CompareView }) {
           Live − backtest, expectancy per trade
         </h2>
         <span className={cn("type-kpi-hero tabular-nums", small && "text-muted-foreground")}>{gap === null ? "—" : formatR(gap)}</span>
-        <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest`}</p>
+        <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest${view.frictionR ? ` · backtest after ${formatR(view.frictionR).replace("+", "")} of friction per trade` : ""}`}</p>
       </div>
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
-        <Fig label="Net R, live − backtest">{delta(live.netR, backtest.netR, formatR)}</Fig>
+        {view.firstN ? (
+          <Fig label={live.withR === backtest.withR ? "Net R, live − backtest" : `Net R over the first ${view.firstN.n} trades each side, live − backtest`} muted={small}>
+            {formatR(view.firstN.deltaR)}
+          </Fig>
+        ) : null}
         <Fig label="Expectancy, live">
           <SignedRText value={live.expectancyR} bySign muted={isSmallSample(live.trades)} />
         </Fig>
@@ -788,6 +808,11 @@ function GapHero({ view }: { view: CompareView }) {
 export function BacktestCompare({ view }: { view: CompareView }) {
   return (
     <div className="flex flex-col gap-6">
+      {view.missingNote ? (
+        <p className="type-label text-ochre" role="status">
+          {view.missingNote}
+        </p>
+      ) : null}
       <CompareControls view={view} />
       <GapHero view={view} />
       <div className="grid items-start gap-6 min-[1600px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

@@ -3,7 +3,7 @@ import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { SessionTabs } from "@/components/backtest/backtest-stats";
 import { sessionTitle } from "@/components/backtest/session-page";
 import { sessionView } from "@/lib/backtest/view";
-import { LAB_BACKTEST, LAB_BT_BASE } from "@/lab/app-shell-backtest";
+import { LAB_BACKTEST_SESSIONS, LAB_BT_BASE } from "@/lab/app-shell-backtest";
 import { LabSessionActions } from "./lab-session";
 
 /**
@@ -12,7 +12,7 @@ import { LabSessionActions } from "./lab-session";
  */
 export default async function LabSessionLayout({ params, children }: LayoutProps<"/lab/app-shell/backtest/[session]">) {
   const { session } = await params;
-  const view = sessionView(LAB_BACKTEST, session, LAB_BT_BASE);
+  const view = sessionView(LAB_BACKTEST_SESSIONS, session, LAB_BT_BASE);
   if (!view) notFound();
   return (
     <BacktestFrame title={sessionTitle(view)} active="session" base={LAB_BT_BASE} collapsed actions={<LabSessionActions id={session} />}>

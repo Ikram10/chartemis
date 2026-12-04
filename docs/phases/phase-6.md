@@ -248,6 +248,22 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Caps:** past 20,000 trades in a session (the dataset), or past your newest 5,000 backtest trades (where rule sets are found), the page says what is left out.
 - **server-code-reviewer:** no high; fixed: both caps named on both pages. Checked: a closed live trade always has a net (0018), so Stats and the Trades tab count the same trades. Left (low): a bad session id is not-found before the sign-in check (nothing is read); opening a session draws the generic frame before the real one; an unreadable snapshot has no rule set but still counts in the figures.
 
+### Done in 6C-ii-a (4 Dec 2026, branch `phase-6c-ii-compare`; lab only, no migration)
+- **Plan approved by Ikram (4 Dec):** two stacked PRs, 6C-ii-a (shared builders and lab, Checkpoint A), then 6C-ii-b (live).
+- **Core:** `presentRuleHash(model)`, the hash of a model's present rules (Q193): its active groups and rules as `snapshotOf` stores them. A drift test checks it equals `ruleHash` of a snapshot for every template model and an edited one.
+- **Shared Compare builder** (`lib/backtest/compare.ts`, pure): `?model=&cohort=&live=same|all|<hash>&friction=`.
+  - The backtest side defaults to the model's **present rules**, else its newest set, and says so. The live side defaults to the same rule set (Q180), or all live trades on the model, or one live rule set.
+  - A set has **one name** on both sides and every screen: "Present rules", else "Rules as of <its first backtest grade>".
+  - The headline net R difference is over the **first N trades each side** (N = the smaller count), so unequal counts don't drive it.
+  - Small sample counts trades with R. A stale model, set or live side falls back and says which it shows; a set with no model finds its model by hash.
+  - The lab adapter feeds fixtures into it; the approved figures are unchanged.
+- **Q193 hero** (`cohortsView`): the hero is the active rule set of the model graded most recently. Earlier sets are counted and listed below, each with Stats and Compare with live. With nothing graded on the present rules, the hero says so, shows no figures, and offers one next step (the newest open session, else New session).
+- **Q194 session filter** (`pickCohort` with an href builder): a session's Stats are pooled by default; with more than one rule set, a Rule set picker offers "All rule sets" first, then each set. A filtered set keeps the session's discretionary and ungraded trades counted apart. Lab session `may` (8 trades, 4 on each set), kept out of the approved sessions.
+- **Q195 lab state:** `/lab/app-shell/backtest/new?accounts=none` shows the account New session will make ("Backtest · 100,000 USD", in your usual currency, `lib/backtest/auto-account.ts`), named again in the costs label.
+- **Lab routes:** `/lab/app-shell/backtest/compare` (and `?wide=2560`, an earlier set with all live trades and friction), `/lab/app-shell/backtest?rules=edited`, `/new?accounts=none`, `/may/stats` (and one set picked). The 6A `/lab/backtest/compare` takes the same URL.
+- **Reviews:** rules-auditor (an empty side read 0R, now "—"; the present-rules fallback says so; small sample on trades with R; a filtered session keeps the trades counted apart), ui-reviewer (one colour per side on both charts, live dashed on drawdown; friction named in the hero; drift gaps of 5 points or more marked with an icon; a next step on the empty hero; the picker's focus ring; one button style), ux-reviewer (one stable name per set; the net R difference over matched counts; focus stays on the Session tabs when switching; stale URL values dropped on the next change; friction normalised).
+- **Left (minor):** the home sessions table may scroll sideways at 1024–1280; the Stats tab link doesn't keep a picked rule set.
+
 ## Questions (Ikram, 1–4 Dec 2026; Q179 and Q188–Q192 open)
 
 | # | Question | Decision |

@@ -3,7 +3,10 @@ import type { GradeSnapshot } from "../models/snapshot";
 import { templateInstrument, TRADING_TEMPLATE_LONDON_NY } from "../templates/trading";
 import { deriveEntry } from "../trade/entry";
 import { adherenceDrift, cohorts, currentCohort, sequenceCurve, sequenceOrder } from "./cohorts";
-import { ruleHash, ruleStructure, sha256Hex } from "./hash";
+import { presentRuleHash, ruleHash, ruleStructure, sha256Hex } from "./hash";
+import { snapshotOf } from "../models/snapshot";
+import { MODEL_TEMPLATES } from "../templates/models";
+import type { TradingModel } from "../models/types";
 import { FALLBACK_LOTS, MIN_LOTS, NOTIONAL_BALANCE, quickEntryForm, type QuickEntryRow } from "./quick-entry";
 
 type Snap = GradeSnapshot;
@@ -129,6 +132,46 @@ describe("ruleHash (Q177)", () => {
 
   it("refuses a rebuilt snapshot with no pass mark", () => {
     expect(() => ruleHash({ model: { id: "m1" } as Snap["model"], groups: base.groups })).toThrow(TypeError);
+  });
+});
+
+describe("presentRuleHash (Q193)", () => {
+  const graded = (model: TradingModel) =>
+    ruleHash(
+      snapshotOf({
+        model,
+        results: {},
+        outcome: "loser",
+        discretionary: false,
+        gradedAt: "2026-12-04T10:00:00.000Z",
+        riskCapPct: 1,
+        riskPct: 1,
+        r: -1,
+        tagValue: () => "tag",
+      }),
+    );
+
+  it("equals the hash a grade saved on the present rules gets, for every template", () => {
+    for (const t of MODEL_TEMPLATES) {
+      const model = { ...t, id: `user-${t.key}` } as TradingModel;
+      expect(presentRuleHash(model)).toBe(graded(model));
+    }
+  });
+
+  it("leaves out archived rules and groups as grading does, and Info rules as the hash does", () => {
+    const base = MODEL_TEMPLATES[0]! as TradingModel;
+    const [g0, ...rest] = base.groups;
+    const edited: TradingModel = {
+      ...base,
+      groups: [
+        { ...g0!, rules: [...g0!.rules.map((r, i) => (i === 0 ? { ...r, archived: true } : r)), { ...g0!.rules[0]!, id: "new-info", kind: "info", archived: false }] },
+        ...rest,
+        { ...g0!, id: "gone", archived: true },
+        { ...g0!, id: "plain", graded: false, rules: [{ ...g0!.rules[0]!, id: "only-info", kind: "info", archived: false }] },
+      ],
+    };
+    expect(presentRuleHash(edited)).toBe(graded(edited));
+    expect(presentRuleHash(edited)).not.toBe(presentRuleHash(base));
   });
 });
 

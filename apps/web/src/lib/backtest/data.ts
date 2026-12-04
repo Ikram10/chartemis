@@ -1,9 +1,11 @@
 import "server-only";
+import { activeGroups, presentRuleHash, type TradingModel } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { tryLoadReviews } from "@/lib/grading/reviews";
+import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { byReplay, type BacktestTrade } from "./figures";
@@ -39,6 +41,10 @@ export interface LiveSession {
 export interface BacktestData {
   readonly accounts: readonly { readonly id: string; readonly name: string; readonly active: boolean }[];
   readonly models: readonly { readonly id: string; readonly name: string; readonly archived: boolean }[];
+  /** Each model's present-rules hash (Q193), by model id; a model whose rules couldn't be read is absent. */
+  readonly presentHashes: ReadonlyMap<string, string>;
+  /** Each model's present (active) rule ids, for the drift's "no longer in the model" (Q-D). */
+  readonly presentRuleIds: ReadonlyMap<string, ReadonlySet<string>>;
   /** Newest first. */
   readonly sessions: readonly LiveSession[];
   /** Every live trade on a backtest account, in replay order, numbered within its session. */
@@ -61,12 +67,14 @@ type TradeRow = { id: string; account_id: string; backtest_session_id: string | 
 export const loadBacktest = cache(async (pathname: string): Promise<BacktestData> => {
   await requireUser(pathname);
   const supabase = await createClient();
-  const [types, accounts, settings, models, sessions] = await Promise.all([
+  const [types, accounts, settings, models, sessions, library] = await Promise.all([
     loadAccountTypes(),
     loadAccounts(),
     loadTradingSettings(pathname),
     supabase.from("models").select("id, name, archived_at").order("sort").order("name"),
     supabase.from("backtest_sessions").select("*").order("created_at", { ascending: false }).limit(1000),
+    // The models' present rules, for the active rule set (Q193); a failed read only loses that label.
+    loadLibrary(pathname).catch(() => null),
   ]);
   if (models.error || sessions.error) throw new Error("Could not read your backtest sessions");
   const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
@@ -139,6 +147,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   return {
     accounts: btAccounts.map((a) => ({ id: a.id, name: a.name, active: a.status === "active" })),
     models: models.data.map((m) => ({ id: m.id, name: m.name, archived: m.archived_at !== null })),
+    ...presentRulesOf(library?.entries.map((e) => e.model) ?? []),
     sessions: sessions.data.map((s) => ({
       id: s.id,
       name: s.name,
@@ -166,3 +175,18 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
     timeZone: saved.timeZone,
   };
 });
+
+/** Each model's present-rules hash (Q193) and present rule ids; a model whose rules can't be hashed is left out. */
+export function presentRulesOf(models: readonly TradingModel[]): Pick<BacktestData, "presentHashes" | "presentRuleIds"> {
+  const presentHashes = new Map<string, string>();
+  const presentRuleIds = new Map<string, ReadonlySet<string>>();
+  for (const m of models) {
+    presentRuleIds.set(m.id, new Set(activeGroups(m).flatMap((g) => g.rules.map((r) => r.id))));
+    try {
+      presentHashes.set(m.id, presentRuleHash(m));
+    } catch {
+      // Left out: its active set falls back to the newest graded, labelled so.
+    }
+  }
+  return { presentHashes, presentRuleIds };
+}

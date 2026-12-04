@@ -66,7 +66,7 @@ export function labStatsInput(trades: readonly BtTrade[]): BtStatsInput {
   };
 }
 
-export const labSessionStats = (session: "jan" | "mar"): BtStatsView => backtestStats(labStatsInput(BACKTEST_TRADES.filter((t) => t.session === session)));
+export const labSessionStats = (session: "jan" | "mar" | "may"): BtStatsView => backtestStats(labStatsInput(BACKTEST_TRADES.filter((t) => t.session === session)));
 
 /** The sample backtest's cohorts (model SLQ): oldest first. */
 export const LAB_COHORTS = cohorts(BACKTEST_TRADES);

@@ -1597,13 +1597,20 @@
 - **Q193:** the `/backtest` hero shows the model's **active rule set**: the `rule_hash` of its present rules, so the headline reflects the rules you trade now. Older rule sets are counted and linked from it. With no trade graded on the present rules yet, the hero says so.
 - **Q194:** a session's Stats stay **pooled** over the whole session by default. When its trades were graded on more than one rule set, the page shows that and offers a rule-set filter.
 
+## Done on 4 Dec (6C-ii-a, branch `phase-6c-ii-compare`; lab only, no migration)
+- **Plan approved by Ikram (4 Dec):** two stacked PRs, 6C-ii-a (lab, Checkpoint A), then 6C-ii-b (live).
+- **Core `presentRuleHash`** (Q193), with a drift test against `ruleHash`.
+- **Shared builders:** Live vs Backtest Compare (`lib/backtest/compare.ts`), the Q193 hero (present rules, earlier sets listed, "nothing graded on your present rules yet" with one next step), the Q194 session rule-set filter (pooled by default), and the Q195 account New session makes (`lib/backtest/auto-account.ts`).
+- **Lab twins** for Checkpoint A: `/lab/app-shell/backtest/compare`, `/lab/app-shell/backtest?rules=edited`, `/lab/app-shell/backtest/may/stats`, `/lab/app-shell/backtest/new?accounts=none`. Details in phase-6.md "Done in 6C-ii-a".
+- **Reviews:** rules, ui and ux findings fixed. Locally: 1,625 unit tests, lint, typecheck, build, the backtest e2e (34) and `pnpm screens` pass.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6C-ii: live Compare, New session creating your backtest account (Q195), the Q193 hero and the Q194 rule-set filter; lab first for Checkpoint A.
+6. 6C-ii-a Checkpoint A on its preview (Compare, the Q193 hero, the Q194 filter, the Q195 New session); then 6C-ii-b, the live pages.
 7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)

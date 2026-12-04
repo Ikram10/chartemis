@@ -20,6 +20,7 @@
  */
 
 import type { GradeSnapshot } from "../models/snapshot";
+import { activeGroups, type TradingModel } from "../models/types";
 
 export type HashableSnapshot = Pick<GradeSnapshot, "model" | "groups">;
 
@@ -44,6 +45,24 @@ export function ruleStructure(snapshot: HashableSnapshot): string {
 /** A short hex digest (the first 16 hex characters of SHA-256) of the snapshot's rule structure. */
 export function ruleHash(snapshot: HashableSnapshot): string {
   return sha256Hex(ruleStructure(snapshot)).slice(0, 16);
+}
+
+/**
+ * The hash of a model's **present** rules (Q193, Ikram, 4 Dec 2026): the cohort a trade graded now
+ * would fall in. It reads the same parts `snapshotOf` stores (active groups and active rules, the pass
+ * mark), so a grade saved on the present rules always hashes the same (a drift test checks it).
+ * Only for finding the active cohort: cohorts themselves are always hashed from stored snapshots.
+ */
+export function presentRuleHash(model: Pick<TradingModel, "id" | "passMark" | "groups">): string {
+  return ruleHash({
+    model: { id: model.id, name: "", passMark: model.passMark },
+    groups: activeGroups(model as TradingModel).map((g) => ({
+      id: g.id,
+      title: "",
+      graded: g.graded,
+      rules: g.rules.map((r) => ({ id: r.id, text: "", kind: r.kind, appliesTo: r.appliesTo, mistakeTag: null, result: "na" as const })),
+    })),
+  });
 }
 
 // SHA-256 (FIPS 180-4) over the UTF-8 bytes of a string.

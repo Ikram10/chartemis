@@ -113,7 +113,7 @@ describe("fixtures.md Backtest", () => {
   });
 
   it("drift on the earlier cohort marks the archived rule as no longer in the model (Q-D)", () => {
-    const row = compareView({ bt: "earlier" }).drift.find((r) => r.ruleId === ARCHIVED_RULE_ID)!;
+    const row = compareView({ model: "slq", cohort: HASH_V1, live: "all" }).drift.find((r) => r.ruleId === ARCHIVED_RULE_ID)!;
     expect(row).toMatchObject({ retired: true, lowSample: true, live: { met: 4, decided: 5 }, backtest: { met: 18, decided: 20 } });
   });
 

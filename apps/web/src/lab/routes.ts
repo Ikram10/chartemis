@@ -347,14 +347,50 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6A: 0.10R of friction per backtest trade, with the line before friction dashed (Q178).",
   },
   {
-    path: "/lab/backtest/compare?bt=earlier&live=all" as Route,
+    path: "/lab/backtest/compare?model=slq&cohort=77be7c77f7714bd3&live=all" as Route,
     title: "Live vs Backtest, earlier rule set",
     description: "Phase 6A: version 1 against all live SLQ trades; the archived rule is marked no longer in the model (Q-D).",
   },
   {
     path: "/lab/app-shell/backtest" as Route,
     title: "Backtesting (live)",
-    description: "Phase 6B-i, 6C-i: the live Backtesting home on the two sample sessions: SLQ's current rule set as the hero and the earlier set as a card (each with View stats), discretionary and ungraded trades apart.",
+    description: "Phase 6B-i, 6C-i, 6C-ii: the live Backtesting home on the two sample sessions: SLQ's present rules (Q193) as the hero and the earlier set as a card (each with View stats and Compare with live), discretionary and ungraded trades apart.",
+  },
+  {
+    path: "/lab/app-shell/backtest?rules=edited" as Route,
+    title: "Backtesting (live), rules edited since the last grade",
+    description: "Phase 6C-ii (Q193): nothing graded on SLQ's present rules yet: the hero says so with no figures, and both earlier sets are cards.",
+  },
+  {
+    path: "/lab/app-shell/backtest/compare" as Route,
+    title: "Live vs Backtest (live)",
+    description: "Phase 6C-ii: the shared Compare builder: the active rule set against live trades on the same rules (Q180), model, backtest set, live side and friction from the URL.",
+  },
+  {
+    path: "/lab/app-shell/backtest/compare?wide=2560" as Route,
+    title: "Live vs Backtest (live) at 2560px",
+    description: "Phase 6C-ii: Compare on an ultrawide screen.",
+    width: 2560,
+  },
+  {
+    path: "/lab/app-shell/backtest/compare?model=slq&cohort=77be7c77f7714bd3&live=all&friction=0.1" as Route,
+    title: "Live vs Backtest (live), earlier set, all live trades, friction",
+    description: "Phase 6C-ii: version 1 against every live SLQ trade with 0.10R of friction; the archived rule marked no longer in the model (Q-D).",
+  },
+  {
+    path: "/lab/app-shell/backtest/new?accounts=none" as Route,
+    title: "New session (live), no backtest account yet",
+    description: "Phase 6C-ii (Q195): Save makes \"Backtest · 100,000 USD\" in place of the account picker.",
+  },
+  {
+    path: "/lab/app-shell/backtest/may/stats" as Route,
+    title: "Session Stats (live), two rule sets",
+    description: "Phase 6C-ii (Q194): a session graded across a model edit: pooled by default, with All rule sets and each set as a filter.",
+  },
+  {
+    path: "/lab/app-shell/backtest/may/stats?model=slq&cohort=77be7c77f7714bd3" as Route,
+    title: "Session Stats (live), one rule set",
+    description: "Phase 6C-ii (Q194): the same session filtered to its first rule set.",
   },
   {
     path: "/lab/app-shell/backtest/new" as Route,
