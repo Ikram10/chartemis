@@ -24,9 +24,9 @@ function Later({ label, Icon }: { label: string; Icon: typeof Play }) {
 }
 
 /**
- * design-direction §2.4 header: previous / next, symbol and date, Mark as reviewed, Insights,
- * Replay and Share (V2). Mark as reviewed is the screen's one gold action while the trade is
- * unreviewed; a reviewed trade shows a quiet "Reviewed" state instead.
+ * design-direction §2.4 header: previous / next, symbol and date, Grade, Insights, Replay and
+ * Share (V2). A trade is reviewed once it is graded, so Grade is the screen's one primary action
+ * while it is ungraded (V1.1 P0-3); a graded trade shows a quiet "Reviewed" state instead.
  */
 export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: TradePageData; insights: readonly Insight[]; insightsOpen?: boolean }) {
   const index = TRADE_PAGES.findIndex((t) => t.slug === trade.slug);
@@ -68,9 +68,9 @@ export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: 
             <Check aria-hidden strokeWidth={1.5} className="size-4 text-laurel" /> Reviewed
           </span>
         ) : (
-          <Button>
-            <Check aria-hidden strokeWidth={1.5} /> Mark as reviewed
-          </Button>
+          <Link href={`/lab/grade/${trade.slug}` as Route} className={buttonVariants()}>
+            Grade<span className="sr-only"> this trade</span>
+          </Link>
         )}
         <InsightsPopover insights={insights} defaultOpen={insightsOpen} />
         <Later label="Replay" Icon={Play} />

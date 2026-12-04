@@ -41,7 +41,7 @@ for (const theme of THEMES) {
 
 test("19 Nov: unreviewed, net +1.95R in R and +$1,950.00 in $, R without money in privacy", async ({ page }) => {
   await openTrade(page, "/lab/trade/19-nov");
-  await expect(page.getByRole("button", { name: "Mark as reviewed" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grade this trade" })).toHaveAttribute("href", "/lab/grade/19-nov");
   await expect(hero(page)).toContainText("+1.95R");
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();

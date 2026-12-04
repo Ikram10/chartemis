@@ -39,6 +39,8 @@ export function DashboardNextStep({
   accountsPath,
   guided = false,
   hasTrades = false,
+  importPath = "/import",
+  addTradePath = "/add-trade",
 }: {
   activeAccounts: number;
   totalAccounts: number;
@@ -47,6 +49,8 @@ export function DashboardNextStep({
   guided?: boolean;
   /** Trades are in: the dashboard has filled in, so there is no next step to show. */
   hasTrades?: boolean;
+  importPath?: string;
+  addTradePath?: string;
 }) {
   if (hasTrades) return null;
   if (totalAccounts === 0 && !guided) {
@@ -75,7 +79,25 @@ export function DashboardNextStep({
       />
     );
   }
-  return <EmptyState title="No trades yet" description="The dashboard fills in from your first trade." />;
+  // While Getting started shows, it leads; no second primary here (V1.1 P0-3).
+  if (guided) return <EmptyState title="No trades yet" description="The dashboard fills in from your first trade." />;
+  return (
+    <EmptyState
+      title="No trades yet"
+      description="The dashboard fills in from your first trade."
+      action={
+        // The page's one primary while it is empty: the sidebar's Add trade is outline.
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href={importPath as Route} className={buttonVariants()}>
+            Import trades
+          </Link>
+          <Link href={addTradePath as Route} className={buttonVariants({ variant: "outline" })}>
+            Add trade
+          </Link>
+        </div>
+      }
+    />
+  );
 }
 
 /**

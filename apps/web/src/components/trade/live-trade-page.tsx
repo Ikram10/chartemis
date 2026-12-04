@@ -65,11 +65,13 @@ export interface LiveTradeLinks {
   readonly all: string;
   /** The grading panel for this trade. */
   readonly grade: (id: string) => string;
+  /** A backtest session trade's grading page, which returns to the session (app only). */
+  readonly gradeInSession?: (session: string, id: string) => string;
   /** The model's page, by slug. */
   readonly model: (slug: string) => string;
 }
 
-const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, model: (slug) => `/models/${slug}` };
+const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, gradeInSession: (session, id) => `/backtest/${session}/grade/${id}`, model: (slug) => `/models/${slug}` };
 
 export function LiveTradePage({
   trade,
@@ -257,7 +259,7 @@ export function LiveTradeBody({
                       ) : (
                         <span className="flex items-center gap-3">
                           <span className="text-muted-foreground">Not graded</span>
-                          <Link href={links.grade(trade.id) as Route} className="type-label rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <Link href={gradeHref(trade, links) as Route} className="type-label rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             Grade
                           </Link>
                         </span>
@@ -335,7 +337,7 @@ export function LiveTradeBody({
           </TabsContent>
           {missed ? null : (
             <TabsContent value="strategy">
-              <LiveStrategyTab trade={trade} gradeHref={links.grade(trade.id)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
+              <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
             </TabsContent>
           )}
           {missed || !attachments ? null : (
@@ -425,6 +427,10 @@ function ExcursionRowLive({
   );
 }
 
+/** Where Grade goes: a backtest session trade grades in its session, so Save returns there. */
+const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
+  trade.backtestSessionId && links.gradeInSession ? links.gradeInSession(trade.backtestSessionId, trade.id) : links.grade(trade.id);
+
 function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft) =>
@@ -457,6 +463,13 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
         <Link href={links.all as Route} className={buttonVariants({ variant: "ghost" })}>
           All trades
         </Link>
+        {/* The page's one primary action while the trade is ungraded (V1.1 P0-3). */}
+        {trade.tradeType !== "live" || trade.gradeUnread || !trade.accountActive ? null : (
+          <Link href={gradeHref(trade, links) as Route} className={buttonVariants({ variant: trade.grade ? "outline" : "default" })}>
+            {trade.grade ? "Grade again" : "Grade"}
+            <span className="sr-only"> this trade</span>
+          </Link>
+        )}
         {insights}
         {viewMode}
       </div>

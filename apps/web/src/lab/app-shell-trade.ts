@@ -110,7 +110,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
 export const LAB_TRADE_LINKS = {
   trade: (id: string) => `/lab/app-shell/trade/${TRADE_PAGES[Number(id.slice(-12)) - 1]?.slug ?? ""}`,
   all: "/lab/app-shell/with-trades",
-  grade: () => "/lab/grade",
+  grade: (id: string) => `/lab/grade/${TRADE_PAGES[Number(id.slice(-12)) - 1]?.slug ?? ""}`,
   model: (slug: string) => `/lab/models/${slug}`,
 };
 

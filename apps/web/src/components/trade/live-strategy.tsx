@@ -7,7 +7,6 @@ import { AlertTriangle, ChevronDown } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
 import { StarRating } from "@/components/star-rating";
 import { TagChip } from "@/components/tag-chip";
-import { buttonVariants } from "@/components/ui/button";
 import type { ViewRule } from "@/lib/grading/view";
 import type { LiveTrade } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
@@ -50,11 +49,16 @@ const gradedOn = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-
  */
 export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTrade; gradeHref: string; modelHref: string | null }) {
   const grade = trade.grade;
-  const action = (label: string, primary = false) => (
-    <Link href={gradeHref as Route} className={buttonVariants({ variant: primary ? "default" : "outline" })}>
-      {label}
-    </Link>
-  );
+  // A text link: the header holds the Grade button, the page's one primary action (V1.1 P0-3). An
+  // archived account's trade can't be graded (save_review refuses it), so it says so instead.
+  const action = (label: string) =>
+    trade.accountActive ? (
+      <Link href={gradeHref as Route} className="type-label rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {label}
+      </Link>
+    ) : (
+      <span className="type-label text-muted-foreground">Account archived · restore it to grade</span>
+    );
   if (!grade) {
     return (
       <section aria-labelledby="trade-rubric" className="card-surface flex flex-col items-start gap-3 p-5">
@@ -64,7 +68,7 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
         <p className="type-body text-muted-foreground">
           {trade.rStatus === "ok" ? "Grade it against your model's rules, with a reason for each hard rule you missed." : "Set its stop when you grade it: without one it has no R, so no result."}
         </p>
-        {action("Grade", true)}
+        {action("Grade")}
       </section>
     );
   }
