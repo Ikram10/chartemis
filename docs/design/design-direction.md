@@ -31,7 +31,7 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
 | Inter everywhere, flat type scale | Three-voice type system (section 5.2). Big confident KPI numerals, quiet labels |
 | Default-looking charts | Custom chart style: 2px lines, gold cumulative line with fading area, 4px rounded bar ends, recessive grid, styled tooltips |
 | Ornament was tiny icons that read as clip-art | Fewer motifs, drawn properly, used large in the few places they appear |
-| Static | Purposeful motion (count-up, chart draw-in, laurel draw-on); all respects `prefers-reduced-motion` |
+| Static | Purposeful motion (chart draw-in, laurel draw-on; no count-up on figures since V1.1 P0-4, 4 Dec 2026); all respects `prefers-reduced-motion` |
 
 ## 2. Layout spec (verified against TradeZella screenshots)
 
@@ -191,7 +191,7 @@ Radius 12 cards / 8 inputs / 6 chips. 4-pt spacing grid. TradeZella-like density
 Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.
 
 ### 5.5 Motion
-150–220 ms ease-out for UI; KPI count-up 600 ms on first load; chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
 
 ### 5.6 Icons
 Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: crescent-and-arrow (logo), laurel, meander segment, moon phases (5 states), column, owl, bow.
