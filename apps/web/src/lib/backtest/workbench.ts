@@ -1,0 +1,90 @@
+import "server-only";
+import { dateKeyIn, zonedWallTimeToUtc, type Instrument, type TradingSettings } from "@chartemis/core";
+import { loadAccount } from "@/lib/accounts/data";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
+import type { EquityEvent } from "@/lib/grading/equity";
+import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
+import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/trades/ledger";
+import type { LiveSession } from "./data";
+import { rangeLabel } from "./view";
+
+/**
+ * What the workbench's entry row needs (Phase 6B-ii), read on the server: the session's account (its
+ * currency, base balance and the closes and transactions that make its balance before each trade),
+ * your instruments and settings, and the date the next row starts on. The row sizes a trade on the
+ * balance just before it opens, as grading checks it (Q183); the save works it out again here.
+ */
+export interface WorkbenchData {
+  readonly sessionId: string;
+  readonly accountCurrency: string;
+  readonly moneySymbol: string;
+  readonly baseBalance: number;
+  /** The account's closed trades (at their close) and transactions (at the start of their date). */
+  readonly events: readonly EquityEvent[];
+  /** Your active instruments; the session's symbol first when it has one. */
+  readonly instruments: readonly Instrument[];
+  readonly defaultSymbol: string | null;
+  readonly settings: TradingSettings;
+  readonly riskCapPct: number | null;
+  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number };
+  readonly range: { readonly from: string; readonly to: string; readonly label: string };
+  /** The market date the first row starts on: the session's latest trade, else the range's start. */
+  readonly startDate: string;
+  /** Why the row can't save here, or null. */
+  readonly blocked: string | null;
+}
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** The account's balance events (Q81, Q86): live closed trades at their close, transactions at the start of their date. */
+export async function accountEvents(supabase: Supabase, accountId: string, timeZone: string): Promise<EquityEvent[] | null> {
+  const [trades, txs] = await Promise.all([
+    readAll<{ closed_at: string | null; net: number | null }>((from, to) =>
+      supabase.from("trades").select("closed_at, net").eq("account_id", accountId).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("closed_at").order("id").range(from, to),
+    ),
+    readAll<{ kind: string; amount: number; occurred_on: string }>((from, to) => supabase.from("prop_transactions").select("kind, amount, occurred_on").eq("account_id", accountId).order("id").range(from, to)),
+  ]);
+  if (!trades || !txs) return null;
+  const events: EquityEvent[] = [];
+  for (const t of trades) if (t.closed_at && t.net !== null) events.push({ at: new Date(t.closed_at).getTime(), kind: "trade", amount: t.net });
+  for (const x of txs) {
+    const [y, m, d] = x.occurred_on.split("-").map(Number) as [number, number, number];
+    events.push({ at: zonedWallTimeToUtc(y, m, d, 0, 0, timeZone).getTime(), kind: x.kind === "payout" || x.kind === "reset" ? x.kind : "fee", amount: x.amount });
+  }
+  return events;
+}
+
+export async function loadWorkbench(session: LiveSession, lastOpenedAt: string | null): Promise<WorkbenchData | null> {
+  const [account, saved, supabase] = await Promise.all([loadAccount(session.accountId), loadTradingSettings(`/backtest/${session.id}`), createClient()]);
+  if (!account) return null;
+  const settings = settingsOrEmpty(saved);
+  const events = await accountEvents(supabase, account.id, settings.timeZone);
+  const instruments = saved.instruments.filter((i) => !i.archived);
+  const first = session.symbol ? instruments.filter((i) => i.symbol === session.symbol) : [];
+  const blocked = !saved.settings
+    ? "Set your time zone and sessions first (Settings → Sessions & windows), so your times are read right."
+    : account.status !== "active"
+      ? "This account is archived. Restore it to add trades."
+      : !instruments.length
+        ? "Add an instrument first (Settings → Instruments)."
+        : events === null
+          ? "The account's balance couldn't be read just now. Reload to try again."
+          : null;
+  const startDate = lastOpenedAt ? dateKeyIn(new Date(lastOpenedAt), settings.timeZone) : session.rangeFrom;
+  return {
+    sessionId: session.id,
+    accountCurrency: account.currency,
+    moneySymbol: CURRENCY_SYMBOL[account.currency],
+    baseBalance: account.baseBalance,
+    events: events ?? [],
+    instruments: [...first, ...instruments.filter((i) => !first.includes(i))].map(({ id, symbol, label, assetClass, pipSize, pipValue }) => ({ id, symbol, label, assetClass, pipSize, pipValue })),
+    defaultSymbol: first.length ? session.symbol : null,
+    settings,
+    riskCapPct: settings.risk.maxRiskPct,
+    sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot },
+    range: { from: session.rangeFrom, to: session.rangeTo, label: rangeLabel(session.rangeFrom, session.rangeTo) },
+    startDate,
+    blocked,
+  };
+}

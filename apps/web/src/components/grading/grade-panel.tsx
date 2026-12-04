@@ -422,7 +422,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     store().commit(slug, prepared.grade, newRev);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
-    const back = returnPath();
+    const back = src.returnPath ?? returnPath();
     if (back) return router.push(back as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
     router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);

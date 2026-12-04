@@ -11,12 +11,14 @@ import { GradingProvider } from "./grading-context";
  * The real /grade on your own trades: the source from the server, the save through `saveReview`,
  * and drafts kept in this browser until saved (Q137). A pasted screenshot is saved with the trade at once (4E-ii).
  */
-export function LiveGradingProvider({ data, children }: { data: LiveGradingData; children: ReactNode }) {
+/** `back`: a backtest session's workbench, where Save returns (Phase 6B-ii), with its own way home. */
+export function LiveGradingProvider({ data, back, children }: { data: LiveGradingData; back?: { readonly href: string; readonly label: string }; children: ReactNode }) {
   const [value] = useState(() => {
     const src: GradingSource = {
       ...data,
       queue: data.queue,
       basePath: "/grade",
+      returnPath: back?.href,
       screenshots: false,
       // Saved with the trade at once (4E plan decision 6), so a draft kept in the browser never holds an image.
       attachments: (tradeId) => <AppAttachmentGallery key={tradeId} owner={{ kind: "trade", id: tradeId }} label="Screenshots" paste className="card-surface p-4" />,
@@ -32,7 +34,7 @@ export function LiveGradingProvider({ data, children }: { data: LiveGradingData;
           seconds: input.seconds,
         }),
     };
-    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: "/trades", homeLabel: "Back to Trades" };
+    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades" };
   });
   // Drafts kept in this browser come back once the page has hydrated (Q137).
   useEffect(() => {

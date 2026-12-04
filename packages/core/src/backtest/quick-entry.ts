@@ -128,7 +128,8 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
       { time: row.closeTime, side: close, price: row.exit, lots, commission, fee: 0 },
     ],
     stop: row.stop,
-    target: finite(row.target) && row.target > 0 ? row.target : null,
+    // A target on the loss side is left out (no planned R), so the trade still saves (the row warns).
+    target: finite(row.target) && row.target > 0 && (row.direction === "long" ? row.target > row.entry : row.target < row.entry) ? row.target : null,
     hasModel: true,
     noStop: false,
     missed: false,

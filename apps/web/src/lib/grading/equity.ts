@@ -29,6 +29,12 @@ export function equityPath(start: number, events: readonly EquityEvent[], before
   return path;
 }
 
+/** The balance just before `before` (the last point of the path): what a trade opened then is sized and checked on (Q183). */
+export function balanceBefore(start: number, events: readonly EquityEvent[], before: number): number {
+  const path = equityPath(start, events, before);
+  return path[path.length - 1]!;
+}
+
 /** Whether the drawdown rule has cut risk at that moment; false when the rule is off or the path can't be read. */
 export function reducedRiskAt(start: number, events: readonly EquityEvent[], before: number, rule: DrawdownRule | null): boolean {
   if (!rule) return false;

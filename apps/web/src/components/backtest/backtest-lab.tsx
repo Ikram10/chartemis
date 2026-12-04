@@ -1,10 +1,10 @@
 "use client";
 
-import { deriveEntry, quickEntryForm, type DriftRow, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import type { DriftRow } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { RValue } from "@/components/r-value";
@@ -62,7 +62,7 @@ export function BacktestNav({ active, base = "/lab/backtest", compare = true }: 
 }
 
 /** One labelled figure in R. */
-function Fig({ label, children, muted }: { label: string; children: ReactNode; muted?: boolean }) {
+export function Fig({ label, children, muted }: { label: string; children: ReactNode; muted?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="type-label text-muted-foreground">{label}</dt>
@@ -295,325 +295,8 @@ export function BacktestHome({ sessions, hero, earlier = [], discretionary, notG
 
 // ---------------------------------------------------------------- /backtest/[session]
 
-const KIND_TEXT = {
-  risk: "sized on the account's balance",
-  notional: "sized on a notional 10,000 (no balance)",
-  fixed: "1.00 lot (no risk % set)",
-  minimum: "0.01 lot, the smallest size",
-} as const;
-
-type FieldKey = "date" | "open" | "close" | "entry" | "stop" | "target" | "exit";
-const FIELD_ORDER: readonly FieldKey[] = ["date", "open", "close", "entry", "stop", "target", "exit"];
-
-/** A price as typed: a comma reads as a decimal point; anything else that isn't a number is "bad". */
-const readPrice = (s: string): number | null | "bad" => {
-  const t = s.trim().replace(",", ".");
-  if (t === "") return null;
-  const v = Number(t);
-  return Number.isFinite(v) && v > 0 ? v : "bad";
-};
-/** EUR/USD prices to five decimals, as a platform shows them. */
-const price = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(5));
-const HHMM = /^([01]?\d|2[0-3]):?([0-5]\d)$/;
-/** "0820", "8:20" or "08:20" → "08:20"; null when it doesn't read as a time. */
-const readTime = (s: string): string | null => {
-  const m = HHMM.exec(s.trim());
-  return m ? `${m[1]!.padStart(2, "0")}:${m[2]}` : null;
-};
-
-interface RowState {
-  date: string;
-  open: string;
-  close: string;
-  direction: "long" | "short";
-  entry: string;
-  stop: string;
-  target: string;
-  exit: string;
-}
-
-/** One problem per field, in the row's words; the first one in the row is the one Save moves to. */
-function rowProblems(row: RowState): Partial<Record<FieldKey, string>> {
-  const p: Partial<Record<FieldKey, string>> = {};
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) p.date = "Pick the market date.";
-  const open = readTime(row.open);
-  const close = readTime(row.close);
-  if (!open) p.open = "Type the open as HH:MM, e.g. 08:20.";
-  if (!close) p.close = "Type the close as HH:MM, e.g. 10:05.";
-  else if (open && close < open) p.close = "The close is before the open. A trade held past midnight waits for 6B's next-day close.";
-  const entry = readPrice(row.entry);
-  const stop = readPrice(row.stop);
-  const target = readPrice(row.target);
-  const exit = readPrice(row.exit);
-  const bad = "Type a price with a dot for decimals, e.g. 1.08620.";
-  if (entry === null) p.entry = "Type the entry price.";
-  else if (entry === "bad") p.entry = bad;
-  if (stop === null) p.stop = "Type the stop.";
-  else if (stop === "bad") p.stop = bad;
-  else if (typeof entry === "number" && (row.direction === "long" ? stop >= entry : stop <= entry)) p.stop = "The stop must sit on the loss side of entry.";
-  if (target === "bad") p.target = bad;
-  if (exit === null) p.exit = "Type the exit price.";
-  else if (exit === "bad") p.exit = bad;
-  return p;
-}
-
-/** Warnings that never block Save: a target on the loss side, a price far from entry (a likely typo). */
-function rowWarnings(row: RowState): string[] {
-  const entry = readPrice(row.entry);
-  if (typeof entry !== "number") return [];
-  const w: string[] = [];
-  const target = readPrice(row.target);
-  if (typeof target === "number" && (row.direction === "long" ? target <= entry : target >= entry)) w.push("The target sits on the loss side of entry, so planned R is left out.");
-  const far = (["stop", "target", "exit"] as const).filter((k) => {
-    const v = readPrice(row[k]);
-    return typeof v === "number" && Math.abs(v - entry) / entry > 0.05;
-  });
-  if (far.length) w.push(`${far.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(" and ")} ${far.length === 1 ? "is" : "are"} more than 5% from entry. A typo?`);
-  return w;
-}
-
-/**
- * The quick-entry row (Phase 6A lab): keyboard first for bar replay. Focus starts in the row; the date is
- * carried from the last trade; open and close are typed as HH:MM in your zone; B and S set the side; each
- * problem shows on its own field once the field is left or Save is pressed, and Save moves focus there.
- * The instrument and settings come from the caller (the lab passes its fixtures; 6B, the user's own).
- */
-export function EntryRow({ start, session, balance, riskCapPct, instrument, settings, sessionRange }: { start: QuickEntryRow; session: { riskPct: number; commissionPerLot: number }; balance: number; riskCapPct: number; instrument: Instrument; settings: TradingSettings; sessionRange: { from: string; to: string; label: string } }) {
-  const [row, setRow] = useState<RowState>({
-    date: start.openTime.slice(0, 10),
-    open: start.openTime.slice(11, 16),
-    close: start.closeTime.slice(11, 16),
-    direction: start.direction,
-    entry: price(start.entry),
-    stop: price(start.stop),
-    target: price(start.target),
-    exit: price(start.exit),
-  });
-  const [touched, setTouched] = useState<ReadonlySet<FieldKey>>(new Set());
-  const [status, setStatus] = useState<string | null>(null);
-  const id = useId();
-  const refs = useRef<Partial<Record<FieldKey, HTMLInputElement | null>>>({});
-  const zone = settings.timeZone;
-
-  const problems = rowProblems(row);
-  const shown = (k: FieldKey) => (touched.has(k) ? problems[k] : undefined);
-  const ok = Object.keys(problems).length === 0;
-  const input: QuickEntryRow | null = ok
-    ? {
-        openTime: `${row.date}T${readTime(row.open)}`,
-        closeTime: `${row.date}T${readTime(row.close)}`,
-        direction: row.direction,
-        entry: readPrice(row.entry) as number,
-        stop: readPrice(row.stop) as number,
-        target: (readPrice(row.target) as number | null) ?? null,
-        exit: readPrice(row.exit) as number,
-      }
-    : null;
-  const q = input ? quickEntryForm(input, session, { instrument, accountCurrency: "USD", balance }) : null;
-  const d = q?.form ? deriveEntry(q.form, { accountCurrency: "USD", settings }) : null;
-  const sizing = q?.sizing ?? null;
-  const overCap = sizing ? sizing.riskPct > riskCapPct : false;
-  const outOfRange = /^\d{4}-\d{2}-\d{2}$/.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
-  const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
-
-  const change = (k: keyof RowState, v: string) => {
-    setRow((r) => ({ ...r, [k]: v }));
-    setStatus(null);
-  };
-  const leave = (k: FieldKey) => {
-    setTouched((t) => new Set(t).add(k));
-    if (k === "entry" || k === "stop" || k === "target" || k === "exit") {
-      const v = readPrice(row[k]);
-      if (typeof v === "number") setRow((r) => ({ ...r, [k]: price(v) }));
-    }
-    if (k === "open" || k === "close") {
-      const t = readTime(row[k]);
-      if (t) setRow((r) => ({ ...r, [k]: t }));
-    }
-  };
-  const setSide = (dir: "long" | "short") => {
-    setRow((r) => ({ ...r, direction: dir }));
-    setStatus(null);
-  };
-
-  const describedBy = (k: FieldKey) => (shown(k) ? `${id}-${k}-problem` : undefined);
-  const text = (k: FieldKey, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
-        {label}
-      </label>
-      <Input
-        id={`${id}-${k}`}
-        ref={(el) => {
-          refs.current[k] = el;
-        }}
-        inputMode={opts.mono ? "decimal" : "numeric"}
-        autoComplete="off"
-        autoFocus={opts.autoFocus}
-        placeholder={opts.placeholder}
-        value={row[k as Exclude<FieldKey, "date">]}
-        onChange={(e) => change(k, e.target.value)}
-        onBlur={() => leave(k)}
-        aria-invalid={shown(k) ? true : undefined}
-        aria-describedby={describedBy(k)}
-        className={cn("h-9", opts.width, opts.mono && "font-mono")}
-      />
-    </div>
-  );
-
-  return (
-    <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={`${id}-title`} className="type-card-title">
-          Next trade · EUR/USD
-        </h2>
-        <p className="type-label text-muted-foreground">
-          <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">Enter</kbd> saves and opens grading · <kbd className="font-mono">Esc</kbd> saves without grading
-        </p>
-      </div>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onKeyDown={(e) => {
-          const key = e.key.toLowerCase();
-          if ((key === "b" || key === "s") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            e.preventDefault();
-            setSide(key === "b" ? "long" : "short");
-          }
-          if (e.key === "Escape") {
-            e.preventDefault();
-            setStatus(ok ? "Lab: nothing is saved. In 6B, Esc saves the trade without grading; it waits in this session's to-grade list." : "Fix the marked fields first.");
-          }
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          setTouched(new Set(FIELD_ORDER));
-          const first = FIELD_ORDER.find((k) => problems[k]);
-          if (first) {
-            setStatus(null);
-            refs.current[first]?.focus();
-            return;
-          }
-          setStatus("Lab: nothing is saved. In 6B, Enter saves the trade, opens the grading panel here, and the next row starts on this date.");
-        }}
-      >
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
-            Market date
-          </label>
-          <Input
-            id={`${id}-date`}
-            ref={(el) => {
-              refs.current.date = el;
-            }}
-            type="date"
-            value={row.date}
-            onChange={(e) => change("date", e.target.value)}
-            onBlur={() => leave("date")}
-            aria-invalid={shown("date") ? true : undefined}
-            aria-describedby={describedBy("date")}
-            className="h-9 w-40"
-          />
-        </div>
-        {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM", autoFocus: true })}
-        {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}
-        <div role="radiogroup" aria-label="Side" className="flex flex-col gap-1">
-          <span className="type-label text-muted-foreground" aria-hidden>
-            Side
-          </span>
-          <div className="flex gap-1">
-            {(["long", "short"] as const).map((dir) => {
-              const on = row.direction === dir;
-              return (
-                <button
-                  key={dir}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => setSide(dir)}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
-                      e.preventDefault();
-                      const next = dir === "long" ? "short" : "long";
-                      setSide(next);
-                      (e.currentTarget.parentElement?.querySelector(`[data-dir="${next}"]`) as HTMLElement | null)?.focus();
-                    }
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      e.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  data-dir={dir}
-                  className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {dir === "long" ? "Long (B)" : "Short (S)"}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {text("entry", "Entry", { mono: true, width: "w-28" })}
-        {text("stop", "Stop", { mono: true, width: "w-28" })}
-        {text("target", "Target (optional)", { mono: true, width: "w-28" })}
-        {text("exit", "Exit", { mono: true, width: "w-28" })}
-        <Button type="submit">
-          Save <kbd className="type-micro ml-1 font-mono opacity-80">Enter</kbd>
-        </Button>
-      </form>
-
-      {FIELD_ORDER.some((k) => shown(k)) ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
-          {FIELD_ORDER.filter((k) => shown(k)).map((k) => (
-            <li key={k} id={`${id}-${k}-problem`}>
-              {shown(k)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="flex min-h-[76px] flex-wrap items-start gap-x-10 gap-y-3 rounded-md bg-raised px-4 py-3" aria-label="Preview">
-        <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
-        <Fig label="Lots">
-          <span className="font-mono">{sizing ? sizing.lots.toFixed(2) : "—"}</span>
-          {sizing ? <span className="type-label block font-normal text-muted-foreground">{KIND_TEXT[sizing.kind]}</span> : null}
-        </Fig>
-        <Fig label="Risk">
-          {sizing ? `${sizing.riskPct.toFixed(2)}%` : "—"}
-          {sizing ? <span className="type-label block font-normal text-muted-foreground">of ${sizing.balanceUsed.toLocaleString("en-GB")}</span> : null}
-        </Fig>
-        <Fig label="Commission">{sizing ? `$${sizing.commission.toFixed(2)}` : "—"}</Fig>
-        <Fig label="Session · window">{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
-        <p className="type-label basis-full text-muted-foreground">
-          {`Session and window come from the open time in ${zone}. In a week when the US and UK clocks change on different dates, the windows move by an hour.`}
-        </p>
-      </div>
-      {sizing && (sizing.aboveSessionRisk || overCap) ? (
-        <p className="type-label text-ochre">
-          {sizing.aboveSessionRisk
-            ? `Even 0.01 lot risks ${sizing.riskPct.toFixed(2)}%, above the session's ${session.riskPct}%.`
-            : `This size risks ${sizing.riskPct.toFixed(2)}%, above your ${riskCapPct}% cap.`}{" "}
-          It saves, and its grade will read Rule break.
-        </p>
-      ) : null}
-      {warnings.length ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
-          {warnings.map((w) => (
-            <li key={w}>{w} It still saves.</li>
-          ))}
-        </ul>
-      ) : null}
-      <p className="type-label text-muted-foreground" role="status">
-        {status ?? ""}
-      </p>
-    </section>
-  );
-}
-
-const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
-const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone });
+const timeIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
 
 function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: boolean } {
   const s = t.snapshot;
@@ -627,13 +310,15 @@ function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: b
  * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
  * graded (app); without it the lab says what "Grade #N" will do.
  */
-export function SessionTrades({ trades: list, tradeBase }: { trades: readonly BacktestTrade[]; tradeBase?: string }) {
+export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/London" }: { trades: readonly BacktestTrade[]; tradeBase?: string; timeZone?: string }) {
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
-  // The grading panel, which returns to this session after Save.
-  const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/grade/${t.id}?return=${encodeURIComponent(`/backtest/${t.session}`)}` : `/grade/${t.id}`) : undefined;
+  // The session's grading page (any account, not just the header's), which returns here after Save.
+  const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/backtest/${t.session}/grade/${t.id}` : `/grade/${t.id}`) : undefined;
+  const DAY = dayIn(timeZone);
+  const TIME = timeIn(timeZone);
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section aria-labelledby="session-trades" className="card-surface flex w-full max-w-[1200px] flex-col gap-3 p-5">
+    <section aria-labelledby="session-trades" className="card-surface flex w-full flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
         Trades in this session
       </h2>
@@ -675,7 +360,7 @@ export function SessionTrades({ trades: list, tradeBase }: { trades: readonly Ba
                   ) : g.toGrade ? (
                     <button
                       type="button"
-                      onClick={() => setNote(`Lab: in 6B, this opens the grading panel for trade #${t.n} here.`)}
+                      onClick={() => setNote(`Lab: in the app, this opens the grading panel for trade #${t.n} and returns here.`)}
                       className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Grade #{t.n}
@@ -701,20 +386,22 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
   const small = isSmallSample(f.trades);
   return (
     <section aria-label="This session so far" className="card-surface flex flex-col gap-3 p-5">
-      <div className="flex flex-wrap items-start gap-x-10 gap-y-3">
-      <div className="flex flex-col gap-1">
-        <span className="type-label text-muted-foreground">Net R after costs</span>
-        <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
-      </div>
-      <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
-      <Fig label="W / BE / L" muted={small}>
-        {`${f.wins} / ${f.breakevens} / ${f.losses}`}
-      </Fig>
-      <Fig label="Discipline" muted={small}>
-        {discipline(f.discipline)}
-      </Fig>
-      <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
-      </div>
+      <dl className="flex flex-wrap items-start gap-x-10 gap-y-3">
+        <div className="flex flex-col gap-1">
+          <dt className="type-label text-muted-foreground">Net R after costs</dt>
+          <dd>
+            <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
+          </dd>
+        </div>
+        <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
+        <Fig label="W / BE / L" muted={small}>
+          {`${f.wins} / ${f.breakevens} / ${f.losses}`}
+        </Fig>
+        <Fig label="Discipline" muted={small}>
+          {discipline(f.discipline)}
+        </Fig>
+        <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
+      </dl>
       <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades${apart(session.discretionary, session.toGrade)}.`}</p>
     </section>
   );

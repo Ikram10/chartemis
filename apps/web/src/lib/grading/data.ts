@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import { readAll } from "@/lib/trades/ledger";
 import type { GradeTrade, PreviousGrade } from "./engine";
-import { reducedRiskAt, type EquityEvent } from "./equity";
+import { balanceBefore, reducedRiskAt, type EquityEvent } from "./equity";
 import { changedSince } from "./stored";
 
 /** Ungraded trades in the queue at most; recent graded ones kept for re-grading (Q136). */
@@ -119,6 +119,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   rows = rows.filter((t) => t.r_status !== "no-pip-value");
   const ids = rows.map((t) => t.id);
   if (!ids.length) return { ...base, needPipValue };
+  // One trade: only its own account's ledger is needed (a busy backtest account stays under the read cap).
+  const ledgerIds = only ? [rows[0]!.account_id] : accountIds;
 
   const [reviews, results, tagRows, legs, closed, txs] = await Promise.all([
     all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
@@ -131,10 +133,10 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     all<Pick<Tables<"trade_legs">, "trade_id" | "side" | "price">>((f, t) => supabase.from("trade_legs").select("trade_id, side, price").in("trade_id", ids).order("trade_id").order("id").range(f, t)),
     // Every closed live trade on these accounts, for the balance and the drawdown rule before each trade.
     all<Pick<TradeRow, "id" | "account_id" | "closed_at" | "net">>((f, t) =>
-      supabase.from("trades").select("id, account_id, closed_at, net").in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t),
+      supabase.from("trades").select("id, account_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t),
     ),
     all<Pick<Tables<"prop_transactions">, "account_id" | "kind" | "amount" | "occurred_on">>((f, t) =>
-      supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", accountIds).order("id").range(f, t),
+      supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),
     ),
   ]);
 
@@ -161,12 +163,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     const opened = new Date(t.opened_at);
     const events = eventsOf.get(account.id) ?? [];
     // The balance just before this trade opened, on the ledger's rules (payouts, resets; fees never).
-    let balance = account.baseBalance;
-    for (const e of [...events].filter((e) => e.at < opened.getTime()).sort((a, b) => a.at - b.at)) {
-      if (e.kind === "trade") balance += e.amount;
-      else if (e.kind === "payout") balance -= e.amount;
-      else if (e.kind === "reset") balance = account.baseBalance;
-    }
+    // The workbench sizes a backtest trade on the same balance (lib/backtest/workbench, Q183).
+    const balance = balanceBefore(account.baseBalance, events, opened.getTime());
     const fills = legsOf.get(t.id) ?? [];
     const opening = t.direction === "long" ? "buy" : "sell";
     const entries = fills.filter((f) => f.side === opening).map((f) => f.price);
