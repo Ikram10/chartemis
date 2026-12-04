@@ -40,7 +40,7 @@ export default function LabAppShellToday() {
           ))}
         </ChallengeGrid>
       }
-      nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" />}
+      nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" importPath="/lab/import" addTradePath="/lab/add-trade" />}
     />
   );
 }

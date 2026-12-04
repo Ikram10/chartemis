@@ -2,6 +2,7 @@ import { ArrowRight, Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const moonOf = (done: number): MoonPhase => (done >= 3 ? "full" : done === 2 ? "gibbous" : done === 1 ? "crescent" : "new");
@@ -17,6 +18,7 @@ export function TodayBanner({
   ungraded,
   href,
   gradeHref,
+  closeHref = `${href}/close`,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -24,6 +26,8 @@ export function TodayBanner({
   ungraded: number;
   href: string;
   gradeHref: string;
+  /** Today's Close step. */
+  closeHref?: string;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -53,9 +57,17 @@ export function TodayBanner({
           </li>
         ))}
       </ol>
-      <Link href={href as Route} className="type-label ml-auto inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {done === 3 ? "View today" : prepared ? "Continue today" : "Start today"} <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
-      </Link>
+      {/* The step the day is on, in the lab's words: the Dashboard's one primary action (V1.1 P0-3).
+          Prepared with nothing to grade (graded, or a no-trade day, 3R-iv), Close is next. */}
+      {done === 3 ? (
+        <Link href={href as Route} className="type-label ml-auto inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          View today <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
+        </Link>
+      ) : (
+        <Link href={(!prepared ? href : ungraded > 0 ? gradeHref : closeHref) as Route} className={cn(buttonVariants(), "ml-auto")}>
+          {!prepared ? "Start today" : ungraded > 0 ? `Grade ${ungraded === 1 ? "1 trade" : `${ungraded} trades`}` : "Close the day"}
+        </Link>
+      )}
     </section>
   );
 }

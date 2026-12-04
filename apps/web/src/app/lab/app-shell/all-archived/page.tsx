@@ -12,7 +12,7 @@ export default function LabAppShellAllArchived() {
       now={LAB_NOW}
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch />}
-      nextStep={<DashboardNextStep activeAccounts={0} totalAccounts={1} accountsPath="/lab/app-shell/accounts" />}
+      nextStep={<DashboardNextStep activeAccounts={0} totalAccounts={1} accountsPath="/lab/app-shell/accounts" importPath="/lab/import" addTradePath="/lab/add-trade" />}
     />
   );
 }

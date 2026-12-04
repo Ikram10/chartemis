@@ -38,6 +38,8 @@ export interface LiveTrade {
   readonly symbol: string;
   readonly direction: "long" | "short";
   readonly tradeType: "live" | "missed" | "sample";
+  /** The backtest session the trade belongs to (0027): grading it returns there. */
+  readonly backtestSessionId?: string | null;
   readonly accountName: string;
   /** An archived account's trades can't be changed (0020). */
   readonly accountActive: boolean;
@@ -247,6 +249,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     symbol: row.symbol,
     direction,
     tradeType: one(row.trade_type, ["live", "missed", "sample"] as const, "live"),
+    backtestSessionId: row.backtest_session_id ?? null,
     accountName: account.name,
     accountActive: account.status === "active",
     currency: account.currency,

@@ -45,7 +45,7 @@ export default function LabAppShellWithAccount() {
             ))}
           </ChallengeGrid>
         }
-        nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" guided />}
+        nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" importPath="/lab/import" addTradePath="/lab/add-trade" guided />}
       />
     </SessionSettingsProvider>
   );

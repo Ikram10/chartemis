@@ -12,7 +12,7 @@ export default function LabAccountSelector() {
       account={<AccountSelector accounts={LAB_SELECTOR_ACCOUNTS} value={[FTMO_ACCOUNT.id, LAB_GBP_ACCOUNT.id]} defaultOpen />}
       viewMode={<ViewModeSwitch currency="mixed" currencies={["USD", "GBP"]} />}
       notice={<MixedNotice currencies={["USD", "GBP"]} />}
-      nextStep={<DashboardNextStep activeAccounts={2} totalAccounts={3} accountsPath="/lab/app-shell/accounts" />}
+      nextStep={<DashboardNextStep activeAccounts={2} totalAccounts={3} accountsPath="/lab/app-shell/accounts" importPath="/lab/import" addTradePath="/lab/add-trade" />}
     />
   );
 }

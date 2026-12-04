@@ -58,8 +58,8 @@ export function RitualBanner() {
           ))}
         </ol>
       </div>
-      {/* The button opens the step the day is on. */}
-      <Link href={CURRENT_STEP_HREF[current?.id ?? "prepare"]} className={buttonVariants({ variant: "secondary" })}>
+      {/* The button opens the step the day is on: the Dashboard's one primary action (V1.1 P0-3). */}
+      <Link href={CURRENT_STEP_HREF[current?.id ?? "prepare"]} className={buttonVariants()}>
         {current?.id === "grade" ? `Grade ${TODAY_UNGRADED === 1 ? "1 trade" : `${TODAY_UNGRADED} trades`}` : current?.id === "close" ? "Close the day" : "Open Today"}
       </Link>
     </div>

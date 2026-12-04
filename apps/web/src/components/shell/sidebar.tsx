@@ -98,16 +98,17 @@ export function Sidebar({ active, collapsed, variant = "lab" }: { active: NavId 
         collapsed ? "w-[60px] items-center px-2" : "w-60",
       )}
     >
-      {/* Add trade: the lab's form, or the app's from Phase 4B. */}
+      {/* Add trade: the lab's form, or the app's from Phase 4B. Subtle, not primary: each page keeps its
+          own action as the one solid button (V1.1 P0-3). Outline, so it never reads as the active nav row. */}
       {collapsed ? (
         <Tooltip>
-          <TooltipTrigger render={<Link href={addHref} className={cn(buttonVariants({ size: "icon" }), "mb-3")} aria-label="Add trade" />}>
+          <TooltipTrigger render={<Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "icon" }), "mb-3")} aria-label="Add trade" />}>
             <Plus aria-hidden strokeWidth={2} />
           </TooltipTrigger>
           <TooltipContent side="right">Add trade</TooltipContent>
         </Tooltip>
       ) : (
-        <Link href={addHref} className={cn(buttonVariants({ size: "lg" }), "mb-3 w-full justify-center")}>
+        <Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mb-3 w-full justify-center")}>
           <Plus aria-hidden strokeWidth={2} /> Add trade
         </Link>
       )}
