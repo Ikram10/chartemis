@@ -28,4 +28,29 @@ describe("shared controls keep gold and crimson for their meaning", () => {
       expect(source(name), name).not.toMatch(/(text|bg|border|ring)-(destructive|crimson)/);
     }
   });
+
+  it("one-of-many controls and pickable chips have no outline at rest, and keep a focus ring (V1.1 P0-2)", () => {
+    const panel = readFileSync(dir + "../grading/grade-panel.tsx", "utf8");
+    const frame = readFileSync(dir + "../grading/grade-frame.tsx", "utf8");
+    const segments = readFileSync(dir + "../segmented-control.tsx", "utf8");
+    for (const [name, text] of [["grade-panel", panel], ["grade-frame", frame]] as const) {
+      expect(text, name).not.toContain("ring-[var(--control-border)]");
+      expect(text, name).toContain("focus-visible:outline-ring");
+    }
+    expect(segments).toContain("focus-visible:ring-ring");
+    const css = readFileSync(dir + "../../app/globals.css", "utf8");
+    const active = css.slice(css.indexOf("@utility segment-active"), css.indexOf("}", css.indexOf("@utility segment-active")));
+    expect(active).not.toContain("inset 0 0 0 1px var(--control-border)");
+  });
+
+  it("selected segments and chips carry a ring of at least 3:1, never a solid ink fill (P0-2 review)", () => {
+    const css = readFileSync(dir + "../../app/globals.css", "utf8");
+    const block = (name: string) => {
+      const start = css.indexOf(`@utility ${name}`);
+      return css.slice(start, css.indexOf("@utility", start + 1));
+    };
+    expect(block("segment-active")).toContain("inset 0 0 0 1px var(--ct-muted)");
+    expect(block("chip-on")).toContain("inset 0 0 0 1px var(--ct-foreground)");
+    expect(block("chip-on")).not.toMatch(/background-color: var\(--ct-foreground\)/);
+  });
 });
