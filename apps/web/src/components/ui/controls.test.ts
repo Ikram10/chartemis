@@ -53,4 +53,10 @@ describe("shared controls keep gold and crimson for their meaning", () => {
     expect(block("chip-on")).toContain("inset 0 0 0 1px var(--ct-foreground)");
     expect(block("chip-on")).not.toMatch(/background-color: var\(--ct-foreground\)/);
   });
+
+  it("KPI figures show their settled value at once: no count-up (V1.1 P0-4)", () => {
+    const widget = readFileSync(dir + "../stat-widget.tsx", "utf8");
+    expect(widget).not.toContain("requestAnimationFrame");
+    expect(readFileSync(dir + "../../app/globals.css", "utf8")).not.toContain("--duration-count-up");
+  });
 });

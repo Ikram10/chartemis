@@ -1,10 +1,9 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPercent, formatR, formatRatio } from "@/lib/format";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 export type StatFormat = "r" | "percent" | "ratio";
@@ -15,13 +14,10 @@ const FORMATTERS: Record<StatFormat, (value: number) => string> = {
   ratio: (value) => formatRatio(value),
 };
 
-const COUNT_UP_MS = 600;
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
-
 export interface StatWidgetProps {
   readonly label: string;
   readonly value: number;
-  /** A named format, or a formatter (memoise it: a new function restarts the count-up). */
+  /** A named format, or a formatter. */
   readonly format: StatFormat | ((value: number) => string);
   /** Plain-language definition shown from the (i) button. */
   readonly definition: string;
@@ -40,7 +36,8 @@ export interface StatWidgetProps {
 
 /**
  * One KPI: quiet label, large tabular numeral, definition tooltip.
- * The numeral counts up once on first load (600 ms), unless reduced motion is on.
+ * The numeral shows its settled value at once: no count-up, since a figure that moves on its own
+ * reads wrong at first glance (V1.1 P0-4).
  */
 export function StatWidget({
   label,
@@ -54,25 +51,7 @@ export function StatWidget({
   hero = false,
   className,
 }: StatWidgetProps) {
-  const numeral = useRef<HTMLSpanElement>(null);
-  const reducedMotion = useReducedMotion();
   const formatValue = typeof format === "function" ? format : FORMATTERS[format];
-
-  useEffect(() => {
-    const node = numeral.current;
-    if (!node || reducedMotion) return;
-
-    const start = performance.now();
-    let frame = requestAnimationFrame(function tick(now) {
-      const progress = Math.min(1, (now - start) / COUNT_UP_MS);
-      node.textContent = formatValue(value * easeOut(progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      node.textContent = formatValue(value);
-    };
-  }, [value, formatValue, reducedMotion]);
 
   const tone = result
     ? { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" }[result]
@@ -98,13 +77,7 @@ export function StatWidget({
       </header>
       {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. */}
       <div className="col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden">{visual}</div>
-      {/* The settled value is in the markup; the count-up only changes what is painted. */}
-      <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "col-start-1 row-start-2", tone)}>
-        <span ref={numeral} aria-hidden>
-          {formatValue(value)}
-        </span>
-        <span className="sr-only">{formatValue(value)}</span>
-      </p>
+      <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "col-start-1 row-start-2", tone)}>{formatValue(value)}</p>
       {/* One detail line is always reserved, so every card in a row is the same height. */}
       <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground">{detail}</p>
     </section>

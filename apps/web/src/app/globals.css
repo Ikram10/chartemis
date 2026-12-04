@@ -141,7 +141,6 @@
 
   /* Motion (design-direction 5.5) */
   --duration-ui: 150ms;
-  --duration-count-up: 600ms;
   --duration-draw-in: 500ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
