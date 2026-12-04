@@ -47,7 +47,7 @@ export const TINTED_TOKENS = ["ochre", "crimson"] as const;
 export const TINT_STRENGTH = 0.14;
 
 /** Ornament and secondary strokes. Must reach 3:1. */
-export const UI_TOKENS = ["bronze"] as const;
+export const UI_TOKENS = ["bronze", "ring"] as const;
 
 /**
  * Every ground text can sit on, including the worst cases of the page background:

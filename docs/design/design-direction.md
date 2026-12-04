@@ -170,11 +170,11 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 
 ## 5. Visual system
 
-### 5.1 Colour (tokens unchanged; see `docs/master-plan.md` §3 and `tokens.json`)
-- Background: subtle vertical gradient (Midnight #0B1026 → ~#0E1430; Marble #F5F1E8 with faint veining at ≤4% opacity).
+### 5.1 Colour (Midnight Brass, Ikram 4 Dec 2026; values in `docs/master-plan.md` §3 and `tokens.json`)
+- Background: **flat**, near-neutral (Midnight #0A0E19; Marble #F5F6F8, a cool white). No gradient, no veining (`docs/research/v1-trader-review.md` §2.4).
 - Surfaces separate by elevation (`surface` + 1px top highlight in dark, soft shadow in light). Borders only for tables and inputs.
-- Gold: primary buttons, active nav, focus ring, achievements. Never decorative fills, never for profit.
-- Data colours: laurel / terracotta for win / loss, crimson only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
+- Primary (the one action, active nav): **brass** #D8B36A on Midnight, **ink** #0F1626 on Marble. Focus ring: brass on Midnight, **moonlight** #2F58B8 on Marble, so focus never looks like an ink selection. Brass on Marble is the bronze accent only (achievement, ornament). Never decorative fills, never for profit.
+- Data colours: laurel / terracotta for gain / loss, crimson (rose / wine, off the red–green axis) only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
 - Check every chart palette for contrast against its surface and colour-blind separation before shipping.
 
 ### 5.2 Type

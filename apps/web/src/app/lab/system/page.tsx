@@ -187,7 +187,7 @@ export default function LabSystemPage() {
         <section className="card-surface flex flex-col gap-4 p-5">
           <h3 className="type-card-title">Logo mark</h3>
           <p className="type-label text-muted-foreground">
-            Crescent moon pierced by a gold arrow, at 16, 24, 32 and 64 px, and with the wordmark.
+            Crescent moon pierced by an arrow (brass on Midnight, ink on Marble), at 16, 24, 32 and 64 px, and with the wordmark.
           </p>
           <div className="flex flex-wrap items-end gap-8">
             {[16, 24, 32, 64].map((size) => (
@@ -284,7 +284,7 @@ export default function LabSystemPage() {
         </div>
       </Section>
 
-      <Section id="primitives" title="Primitives" note="shadcn/ui on Base UI, restyled to the tokens. Every control is keyboard reachable with a gold focus ring.">
+      <Section id="primitives" title="Primitives" note="shadcn/ui on Base UI, restyled to the tokens. Every control is keyboard reachable with a visible focus ring (brass on Midnight, moonlight on Marble).">
         <PrimitivesDemo />
       </Section>
     </main>

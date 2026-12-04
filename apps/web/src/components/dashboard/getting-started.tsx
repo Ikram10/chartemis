@@ -113,7 +113,7 @@ export function GettingStarted({
               <p className="type-label text-muted-foreground">{step.detail}</p>
               {covered ? <p className="type-label text-muted-foreground">Included in the setup.</p> : null}
               <div className="mt-auto pt-1">
-                {/* One gold action on the card: the setup when offered, else the next step. */}
+                {/* One primary action on the card: the setup when offered, else the next step. */}
                 {isNext && !setupFirst ? (
                   <Link href={step.href} className={buttonVariants({ size: "sm" })}>
                     Set up<span className="sr-only"> {step.title.toLowerCase()}</span>

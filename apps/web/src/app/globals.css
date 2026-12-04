@@ -11,23 +11,24 @@
  */
 [data-theme="midnight"] {
   color-scheme: dark;
-  --ct-background: #0B1026;
-  --ct-background-gradient-end: #0E1430;
-  --ct-surface: #121A36;
-  --ct-raised: #1A2447;
-  --ct-border: #2A3560;
-  --ct-foreground: #ECE6DA;
-  --ct-muted: #9AA2C0;
-  --ct-primary: #C9A55C;
-  --ct-primary-foreground: #0B1026;
-  --ct-bronze: #B98B57;
-  --ct-laurel: #6FA07A;
-  --ct-terracotta: #D9774F;
-  --ct-crimson: #F7909A;
-  --ct-ochre: #E3923A;
-  --ct-moonlight: #8FA3D9;
-  --ct-phase-lit: #ECE6DA;
-  --ct-phase-shadow: #0B1026;
+  --ct-background: #0A0E19;
+  --ct-background-gradient-end: #0A0E19;
+  --ct-surface: #111726;
+  --ct-raised: #182032;
+  --ct-border: #232C42;
+  --ct-foreground: #E7E9EE;
+  --ct-muted: #8D96AA;
+  --ct-primary: #D8B36A;
+  --ct-primary-foreground: #0A0E19;
+  --ct-ring: #D8B36A;
+  --ct-bronze: #B8975A;
+  --ct-laurel: #4FB98A;
+  --ct-terracotta: #EE6A5E;
+  --ct-crimson: #F28AB3;
+  --ct-ochre: #E9A23B;
+  --ct-moonlight: #86A6F0;
+  --ct-phase-lit: #E7E9EE;
+  --ct-phase-shadow: #0A0E19;
   --ct-shadow-card: 0 1px 2px rgba(0,0,0,0.35);
   --ct-shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
   --ct-veining-opacity: 0;
@@ -35,26 +36,27 @@
 
 [data-theme="marble"] {
   color-scheme: light;
-  --ct-background: #F5F1E8;
-  --ct-background-gradient-end: #F5F1E8;
-  --ct-surface: #FFFCF5;
-  --ct-raised: #EDE6D8;
-  --ct-border: #D9CFBC;
-  --ct-foreground: #17204A;
-  --ct-muted: #5B6383;
-  --ct-primary: #7A5B22;
-  --ct-primary-foreground: #FFFCF5;
-  --ct-bronze: #86623A;
-  --ct-laurel: #33694A;
-  --ct-terracotta: #A24A30;
-  --ct-crimson: #7E1D2E;
-  --ct-ochre: #8A4300;
-  --ct-moonlight: #3E5596;
-  --ct-phase-lit: #FFFCF5;
-  --ct-phase-shadow: #17204A;
-  --ct-shadow-card: 0 1px 2px rgba(23,32,74,0.08);
-  --ct-shadow-pop: 0 12px 32px rgba(23,32,74,0.14);
-  --ct-veining-opacity: 0.03;
+  --ct-background: #F5F6F8;
+  --ct-background-gradient-end: #F5F6F8;
+  --ct-surface: #FFFFFF;
+  --ct-raised: #EEF0F3;
+  --ct-border: #E1E4EA;
+  --ct-foreground: #0F1626;
+  --ct-muted: #566074;
+  --ct-primary: #0F1626;
+  --ct-primary-foreground: #FFFFFF;
+  --ct-ring: #2F58B8;
+  --ct-bronze: #8A6A3A;
+  --ct-laurel: #12734F;
+  --ct-terracotta: #B53A27;
+  --ct-crimson: #9E1F54;
+  --ct-ochre: #834B00;
+  --ct-moonlight: #2F58B8;
+  --ct-phase-lit: #FFFFFF;
+  --ct-phase-shadow: #0F1626;
+  --ct-shadow-card: 0 1px 2px rgba(15,22,38,0.08);
+  --ct-shadow-pop: 0 12px 32px rgba(15,22,38,0.14);
+  --ct-veining-opacity: 0;
 }
 
 :root {
@@ -101,7 +103,7 @@
   --color-accent-foreground: var(--ct-foreground);
   --color-destructive: var(--ct-crimson);
   --color-input: var(--control-border);
-  --color-ring: var(--ct-primary);
+  --color-ring: var(--ct-ring);
 
   --radius-sm: var(--ct-radius-sm);
   --radius-md: var(--ct-radius-md);
@@ -327,14 +329,15 @@
   }
 }
 
-/* A+ review: one brief gold shimmer on the laurel (design-direction §6). */
+/* A+ review: one brief brass shimmer on the laurel (design-direction §6). It brightens the bronze
+   towards the card, never towards primary: primary is ink on Marble, so the laurel would dim. */
 @keyframes laurel-shimmer {
   0%,
   100% {
-    color: var(--color-bronze);
+    color: var(--ct-bronze);
   }
   50% {
-    color: var(--color-primary);
+    color: color-mix(in srgb, var(--ct-bronze) 55%, var(--ct-surface));
   }
 }
 @utility laurel-shimmer {

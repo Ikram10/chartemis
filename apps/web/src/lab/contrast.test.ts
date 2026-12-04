@@ -41,7 +41,7 @@ describe.each(THEME_IDS)("%s theme contrast", (theme) => {
     }
   });
 
-  it("text on a gold fill reaches 4.5:1", () => {
+  it("text on a primary fill reaches 4.5:1", () => {
     expect(contrastRatio(colour("primary-foreground", theme), colour("primary", theme))).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
@@ -51,9 +51,8 @@ describe.each(THEME_IDS)("%s theme contrast", (theme) => {
 });
 
 describe("veining", () => {
-  it("stays within the 4% that design-direction §5.1 allows, and only Marble has it", () => {
-    expect(VEINING_OPACITY.marble).toBeGreaterThan(0);
-    expect(VEINING_OPACITY.marble).toBeLessThanOrEqual(0.04);
+  it("is off in both themes (Midnight Brass, 4 Dec 2026: a flat background)", () => {
+    expect(VEINING_OPACITY.marble).toBe(0);
     expect(VEINING_OPACITY.midnight).toBe(0);
   });
 });
