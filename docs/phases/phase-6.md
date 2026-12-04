@@ -239,7 +239,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Screen:** the cumulative R curve by trade number beside the hero; a section in one bucket joins an "All trades in one bucket" line; cards two up from 2200px; greyed bars fade their colour with a full-colour outline (shared with Reports); Add trade and Import CSV only on Trades.
 
 ### 6C-i live (3 Dec 2026)
-- **Checkpoint A approved by Ikram (3 Dec)** on the `phase-6c-stats` preview; Q193 and Q194 stay as built until he answers.
+- **Checkpoint A approved by Ikram (3 Dec)** on the `phase-6c-stats` preview; Q193 and Q194 stay as built until he answers (closed 4 Dec, see 6C-ii-a).
 - **`/backtest/[session]`** is now a `(tabs)` route group: its layout draws the header, actions and Trades · Stats tabs once (as the lab twin); `/backtest/[session]/stats` reads `loadDataset(path, { kind: "backtest", session })`. A session id that isn't a UUID, or isn't yours, is not-found before the dataset is read. Edit and grading keep their own frames.
 - **`/backtest/stats`** (`?model=&cohort=`): the rule set picked from `loadBacktest`'s snapshots, its trades from the backtest dataset (every backtest account and session, never a live trade).
 - **The input** (`lib/backtest/live-stats.ts`, `live-stats-input.ts`): your models' present rules (Q-D), your sessions and windows in your order, the breakeven band the accounts share (else ±0.1R), each trade's rule set from its full snapshot (`rule_hash`). Tested: the lab session through it equals the approved twin.
@@ -254,7 +254,7 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Shared Compare builder** (`lib/backtest/compare.ts`, pure): `?model=&cohort=&live=same|all|<hash>&friction=`.
   - The backtest side defaults to the model's **present rules**, else its newest set, and says so. The live side defaults to the same rule set (Q180), or all live trades on the model, or one live rule set.
   - A set has **one name** on both sides and every screen: "Present rules", else "Rules as of <its first backtest grade>".
-  - The headline net R difference is over the **first N trades each side** (N = the smaller count), so unequal counts don't drive it.
+  - The net R difference figure (beside the expectancy-gap hero) is over the **first N trades each side** (N = the smaller count), so unequal counts don't drive it.
   - Small sample counts trades with R. A stale model, set or live side falls back and says which it shows; a set with no model finds its model by hash.
   - The lab adapter feeds fixtures into it; the approved figures are unchanged.
 - **Q193 hero** (`cohortsView`): the hero is the active rule set of the model graded most recently. Earlier sets are counted and listed below, each with Stats and Compare with live. With nothing graded on the present rules, the hero says so, shows no figures, and offers one next step (the newest open session, else New session).
