@@ -20,7 +20,7 @@ export default function BacktestRoute() {
 
 async function Home() {
   const data = await loadBacktest("/backtest");
-  const { hasAccount, ...view } = homeView(data);
+  const { hasAccount, ...view } = homeView(data, "/backtest");
   if (!hasAccount) return <BacktestStart kind="account" />;
   if (!view.sessions.length && !view.noSession?.trades) return <BacktestStart kind="session" newHref={view.newSessionHref} />;
   return (

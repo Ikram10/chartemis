@@ -1,0 +1,249 @@
+"use client";
+
+import type { Route } from "next";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef } from "react";
+import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
+import { BucketReport } from "@/components/reports/bucket-report";
+import { ModelRules } from "@/components/reports/models-report";
+import { ROnly } from "@/components/reports/reports-context";
+import { SignedRText } from "@/components/reports/stat-parts";
+import { isSmallSample } from "@/components/sample-size";
+import type { BtStatsView } from "@/lib/backtest/stats";
+import { formatR } from "@/lib/format";
+import type { BucketSection } from "@/lib/reports/buckets";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { unitFor } from "@/lib/view-mode";
+import type { CohortPick } from "@/lib/backtest/view";
+import { cn } from "@/lib/utils";
+import { FigureRow } from "./backtest-lab";
+
+const R = unitFor("r");
+const { colors, axis } = chartTheme;
+const tick = { fill: colors.axis, fontSize: axis.fontSize };
+const trades = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
+
+/** Trades · Stats on a session's page (6C): each its own route, drawn once in the session's layout so focus stays on the tab. */
+export function SessionTabs({ base, id }: { base: string; id: string }) {
+  const active = usePathname().endsWith("/stats") ? "stats" : "trades";
+  const tab = (key: "trades" | "stats", href: string, label: string) => (
+    <Link
+      href={href as Route}
+      aria-current={active === key ? "page" : undefined}
+      className={cn(
+        "inline-flex h-8 items-center rounded-sm px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active === key ? "segment-active" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="Session" className="flex self-start rounded-md bg-raised p-1">
+      {tab("trades", `${base}/${id}`, "Trades")}
+      {tab("stats", `${base}/${id}/stats`, "Stats")}
+    </nav>
+  );
+}
+
+/** The rule sets a cohort Stats page can show, as links (the active one marked). */
+export function CohortPicker({ options }: { options: readonly { key: string; label: string; href: string; active: boolean }[] }) {
+  const activeRef = useRef<HTMLAnchorElement>(null);
+  // Arriving from Backtesting (View stats), focus starts on the set shown, not at the top of the shell (ux-reviewer).
+  useEffect(() => {
+    if (document.activeElement === document.body) activeRef.current?.focus({ preventScroll: true });
+  }, []);
+  if (options.length < 2) return null;
+  return (
+    <nav aria-label="Rule sets" className="flex flex-wrap gap-1 self-start rounded-md bg-raised p-1">
+      {options.map((o) => (
+        <Link
+          key={o.key}
+          ref={o.active ? activeRef : undefined}
+          href={o.href as Route}
+          aria-current={o.active ? "page" : undefined}
+          className={cn(
+            "inline-flex h-8 items-center rounded-sm px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            o.active ? "segment-active" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** "Every figure counts the 12 trades graded on the model's rules. Counted apart: 2 discretionary, 1 not graded yet." (that one a link to grade it). */
+function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["counts"]; ruleSets: number; greyed: boolean; notGradedHref?: string | null }) {
+  const noR = c.withoutR ? ` ${trades(c.withoutR)} without R (no usable stop) count here but in no R figure.` : "";
+  const sets = ruleSets > 1 ? ` They were graded on ${ruleSets} rule sets (the model changed during the session), pooled here; each set has its own Stats from Backtesting.` : "";
+  const notGraded = c.notGraded ? `${c.notGraded} not graded yet` : null;
+  return (
+    <p className="type-label text-muted-foreground">
+      {`Every figure counts the ${trades(c.ruleFollowing)} graded on the model's rules.${sets}`}
+      {c.discretionary || notGraded ? " Counted apart: " : null}
+      {c.discretionary ? `${c.discretionary} discretionary` : null}
+      {c.discretionary && notGraded ? ", " : null}
+      {notGraded && notGradedHref ? (
+        <Link href={notGradedHref as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {notGraded}
+        </Link>
+      ) : (
+        notGraded
+      )}
+      {c.discretionary || notGraded ? "." : null}
+      {`${noR} Rule figures use R as graded.${greyed ? " Under 10 trades figures are greyed." : ""}`}
+    </p>
+  );
+}
+
+/** Cumulative net R by trade number (#1…#N, replay order), with its drawdown shaded: the shape behind "Deepest fall". */
+function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const gid = useId().replace(/:/g, "");
+  if (curve.length < 2) return null;
+  const data = [{ n: 0, cum: 0, dd: 0 }, ...curve.map((p) => ({ n: p.n, cum: p.cumR, dd: p.drawdownR }))];
+  const y = rAxis(data.flatMap((d) => [d.cum, d.dd]));
+  const last = curve.at(-1)!;
+  const ticks = data.map((d) => d.n).filter((n) => n === 0 || n === data.length - 1 || (data.length > 12 ? n % 5 === 0 : n % 2 === 1));
+  const anim = { isAnimationActive: !reducedMotion, animationDuration: chartTheme.drawInMs, animationEasing: "ease-out" as const };
+  return (
+    <figure className="flex min-w-0 flex-col gap-2">
+      <figcaption className="type-label text-muted-foreground">Cumulative net R by trade number · drawdown shaded</figcaption>
+      <div className={cn("h-[180px]", small && "opacity-70")} role="img" aria-label={`Cumulative net R by trade number: ends at ${formatR(last.cumR)} after ${trades(curve.length)}`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }} accessibilityLayer={false} tabIndex={-1}>
+            <defs>
+              <linearGradient id={`${gid}-cum`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={colors.cumulative} stopOpacity={chartTheme.area.topOpacity} />
+                <stop offset="100%" stopColor={colors.cumulative} stopOpacity={chartTheme.area.bottomOpacity} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke={colors.grid} />
+            <XAxis dataKey="n" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} ticks={ticks} interval={0} tickFormatter={(n: number) => (n === 0 ? "Start" : `#${n}`)} />
+            <YAxis width={56} interval={0} tickLine={false} axisLine={false} tick={tick} domain={y.domain} ticks={y.ticks} tickFormatter={(v: number) => R.tick(v, stepOf(y.ticks))} />
+            <ReferenceLine y={0} stroke={colors.cursor} strokeDasharray="2 4" />
+            <Tooltip
+              cursor={{ stroke: colors.cursor }}
+              content={({ active, payload }) => {
+                const p = payload?.[0]?.payload as (typeof data)[number] | undefined;
+                if (!active || !p) return null;
+                return (
+                  <div className="flex flex-col gap-1 rounded-md bg-popover px-3 py-2 text-popover-foreground shadow-pop">
+                    <p className="type-micro text-muted-foreground">{p.n === 0 ? "Start" : `Trade #${p.n}`}</p>
+                    <p className="type-label tabular-nums">Net: {formatR(p.cum)}</p>
+                    {p.dd < 0 ? <p className="type-label tabular-nums text-muted-foreground">Below peak: {formatR(p.dd)}</p> : null}
+                  </div>
+                );
+              }}
+            />
+            <Area type="stepAfter" dataKey="dd" baseValue={0} stroke="none" fill={colors.loss} fillOpacity={0.18} dot={false} {...anim} />
+            <Area type="linear" dataKey="cum" baseValue={0} stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-cum)`} dot={false} {...anim} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </figure>
+  );
+}
+
+/** A section whose trades all fall in one bucket (its first grain, for Time of day) says no more than the hero: it joins one "All trades" line. */
+const single = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).filter((b) => b.trades > 0).length === 1;
+const onlyBucket = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).find((b) => b.trades > 0)!;
+
+/**
+ * A backtest Stats tab (6C): the set's figures in R (the page's one hero is its net R) beside its curve,
+ * the model's rules with their follow rate and cost, then Sessions, Execution windows and Day & Time,
+ * through the Reports parts in R only (a backtest balance is notional), two up from 2200px (each card needs its table's width).
+ */
+export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notGradedHref?: string | null }) {
+  const { counts, figures } = view;
+  const small = isSmallSample(figures.trades);
+  const hasR = figures.withR > 0;
+  const singles = view.sections.filter(single);
+  const shown = view.sections.filter((s) => !single(s));
+  const allLine = singles.map((s) => `${s.column}: ${onlyBucket(s).label}`).join(" · ");
+  const greyed = small || shown.some((s) => s.buckets.some((b) => b.trades > 0 && isSmallSample(b.trades)));
+  return (
+    <ROnly>
+      <div className="flex flex-col gap-6">
+        <section aria-labelledby="bt-stats-net" className="card-surface grid gap-6 p-5 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="flex flex-col gap-1">
+              <h2 id="bt-stats-net" className="type-label text-muted-foreground">
+                {`Net R after costs · ${trades(figures.trades)}`}
+              </h2>
+              {figures.trades && hasR ? (
+                <SignedRText value={figures.netR} bySign className="type-kpi-hero" muted={small} />
+              ) : (
+                <span className="type-kpi-hero text-muted-foreground">—{figures.trades ? <span className="type-label ml-2">no trades with R</span> : null}</span>
+              )}
+            </div>
+            {figures.trades ? <FigureRow f={figures} /> : null}
+            <CountsNote c={counts} ruleSets={view.ruleSets} greyed={greyed} notGradedHref={notGradedHref} />
+          </div>
+          <StatsCurve curve={view.curve} small={small} />
+        </section>
+
+        {figures.trades === 0 && counts.ruleFollowing === 0 ? (
+          <section className="card-surface flex flex-col items-start gap-3 p-5">
+            <h2 className="type-card-title">No graded trades yet</h2>
+            <p className="type-label text-muted-foreground">Stats count the trades graded on the model&rsquo;s rules. Grade a trade and its figures show here.</p>
+            {notGradedHref ? (
+              <Link href={notGradedHref as Route} className="type-label rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Grade the next trade
+              </Link>
+            ) : null}
+          </section>
+        ) : (
+          <>
+            {view.models.map((m) => (
+              // The card ends where its table does (1280px), not across an ultrawide page.
+              <div key={m.id} className="max-w-[1322px]">
+                <ModelRules m={m} />
+              </div>
+            ))}
+            {allLine ? (
+              <p className="type-label card-surface px-5 py-3 text-muted-foreground">
+                <span className="font-medium text-foreground">All trades in one bucket:</span> {allLine}
+              </p>
+            ) : null}
+            <div className="grid items-start gap-6 min-[2200px]:grid-cols-2 [&>*]:min-w-0">
+              {shown.map((s) => (
+                <BucketReport key={s.id} sections={[s]} headline={null} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </ROnly>
+  );
+}
+
+/** A rule set's Stats page body (6C): the picker names the set (a heading only when there is one set), its dates, then the Stats. */
+export function CohortStatsBody({ pick, view }: { pick: CohortPick; view: BtStatsView | null }) {
+  if (!pick.cohort || !view)
+    return (
+      <section className="card-surface flex flex-col items-start gap-3 p-5">
+        <h2 className="type-card-title">No rule sets yet</h2>
+        <p className="type-label text-muted-foreground">A rule set is the trades graded on the same rules. Grade a session&rsquo;s trades and its rule set shows here.</p>
+      </section>
+    );
+  const many = pick.options.length > 1;
+  const missing = pick.missing ? <p role="status" className="type-label text-ochre">{`That rule set isn't in your backtest; showing ${pick.title}.`}</p> : null;
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        {missing}
+        {many ? <CohortPicker options={pick.options} /> : <h2 className="type-section-title">{pick.title}</h2>}
+        <p className="type-label text-muted-foreground">
+          {pick.description}
+          <span className="sr-only">{many ? ` · ${pick.title}` : ""}</span>. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one.
+        </p>
+      </div>
+      <BacktestStats view={view} />
+    </div>
+  );
+}

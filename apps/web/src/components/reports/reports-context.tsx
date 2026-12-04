@@ -43,3 +43,15 @@ export function useReportsBase(): { readonly present: boolean; readonly startBal
   const v = useContext(ReportsContext);
   return v ? { present: true, startBalance: v.startBalance } : { present: false, startBalance: null };
 }
+
+const ROnlyContext = createContext(false);
+
+/**
+ * Amounts inside read in R only, whatever the view mode (privacy kept): a backtest balance is
+ * notional, so a backtest page never shows money, % or pips (Phase 6C Stats tab).
+ */
+export function ROnly({ children }: { children: ReactNode }) {
+  return <ROnlyContext.Provider value>{children}</ROnlyContext.Provider>;
+}
+
+export const useROnly = () => useContext(ROnlyContext);

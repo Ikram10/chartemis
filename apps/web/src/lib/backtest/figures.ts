@@ -41,10 +41,26 @@ export interface BtFigures {
   readonly avgLossR: number | null;
   readonly maxDrawdownR: number;
   readonly discipline: number | null;
+  /** Trades with an R: with none, net R and the deepest fall read "—", never 0R (non-negotiable 2). */
+  readonly withR: number;
+}
+
+/**
+ * What a set's figures read from a trade: its times, R, breakeven band and grade (groups and
+ * discretionary only). A `BacktestTrade` is one; so is a Stats-tab trade from the dataset (6C).
+ */
+export interface FigureTrade {
+  readonly id: string;
+  readonly direction: "long" | "short";
+  readonly openedAt: string;
+  readonly closedAt: string;
+  readonly r: number | null;
+  readonly breakevenR?: number;
+  readonly snapshot: Pick<GradeSnapshot, "groups" | "discretionary"> | null;
 }
 
 /** A trade as core stats read it: R only, $100 risk for the shape. */
-const statOf = (t: BacktestTrade, frictionR: number): StatTrade => {
+const statOf = (t: FigureTrade, frictionR: number): StatTrade => {
   const r = t.r === null ? null : t.r - frictionR;
   return {
     r,
@@ -63,10 +79,10 @@ const statOf = (t: BacktestTrade, frictionR: number): StatTrade => {
 };
 
 /** Replay order (guardrail 2): opened, then closed, then id. */
-export const byReplay = (a: BacktestTrade, b: BacktestTrade) => a.openedAt.localeCompare(b.openedAt) || a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id);
+export const byReplay = (a: Pick<FigureTrade, "id" | "openedAt" | "closedAt">, b: Pick<FigureTrade, "id" | "openedAt" | "closedAt">) => a.openedAt.localeCompare(b.openedAt) || a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id);
 
 /** A set's figures in R, after an optional friction per trade (Q178). */
-export function figuresOf(trades: readonly BacktestTrade[], frictionR = 0): BtFigures {
+export function figuresOf(trades: readonly FigureTrade[], frictionR = 0): BtFigures {
   const ordered = [...trades].sort(byReplay);
   const s = reportStats(ordered.map((t) => statOf(t, frictionR)));
   const curve = sequenceCurve(ordered.map((t) => ({ id: t.id, openedAt: t.openedAt, closedAt: t.closedAt, r: t.r })), frictionR);
@@ -84,11 +100,12 @@ export function figuresOf(trades: readonly BacktestTrade[], frictionR = 0): BtFi
     avgLossR: s.avgLoss?.r ?? null,
     maxDrawdownR: curve.maxDrawdownR,
     discipline: disciplineOf(graded).score,
+    withR: curve.withR,
   };
 }
 
 /** Graded on a model, not discretionary: the trades a model's figures count (Q140, Q186). */
-export const isRuleFollowing = (t: BacktestTrade) => t.snapshot !== null && !t.snapshot.discretionary;
+export const isRuleFollowing = (t: Pick<FigureTrade, "snapshot">) => t.snapshot !== null && !t.snapshot.discretionary;
 
 export interface BtSessionRow {
   readonly id: string;
@@ -127,4 +144,24 @@ export function bucketOf(trades: readonly BacktestTrade[]): { readonly trades: n
     netR: trades.reduce((a, t) => a + (t.r ?? 0), 0),
     withoutR: trades.filter((t) => t.r === null).length,
   };
+}
+
+/** A rule set (cohort) as a card on /backtest: trades graded on the same rule structure (Q177, Q184). */
+export interface BtCohortCard {
+  readonly key: string;
+  readonly hash: string;
+  readonly label: string;
+  /** Its model's name (the card sits under a heading that names it; screen readers hear it). */
+  readonly model?: string;
+  /** The day the first trade in it was graded. */
+  readonly since: string;
+  /** The model's current rule set (its newest grade). */
+  readonly current: boolean;
+  readonly figures: BtFigures;
+  /** What sets it apart, in words. */
+  readonly note: string;
+  /** Its Stats page; null where there is none (the 6A lab). */
+  readonly statsHref?: string | null;
+  /** Compare it with live; null until Compare is built (6C-ii). */
+  readonly compareHref?: string | null;
 }

@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { roundTo, shownSign } from "@/lib/format";
-import { useReportsBase } from "./reports-context";
+import { useReportsBase, useROnly } from "./reports-context";
 
 const TONES = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const TONE = (r: number | null) => (r === null ? "text-foreground" : TONES[resultOf(r)]);
@@ -39,7 +39,10 @@ export function shownValue(a: ShownAmount, mode: ViewMode, startBalance: number 
 export function useShownAmountMode(rOnly = false, startBalance?: number | null): { mode: ViewMode; base: number | null } {
   const stored = useViewMode((s) => s.mode);
   const ctx = useReportsBase();
+  const onlyR = useROnly();
   const base = startBalance !== undefined ? startBalance : ctx.startBalance;
+  // A backtest page (ROnly): R, or privacy (which shows R too); never money, % or pips.
+  if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null };
   // Under a Reports provider a null base means mixed currencies: no money at all (Q93). Elsewhere
   // (the Models pages) money shows as it is, and only % needs a base.
   const noMoney = rOnly || (base === null && (startBalance !== undefined || ctx.present));

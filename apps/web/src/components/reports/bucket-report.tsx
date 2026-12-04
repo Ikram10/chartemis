@@ -19,6 +19,7 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
+import { useROnly } from "./reports-context";
 import { AmountText, Figure, pct, PlainText, ratio, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
 
 const { colors, axis } = chartTheme;
@@ -63,12 +64,13 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   const fmt = (d: (typeof data)[number]) => (d.missing ? (d.trades ? "— no trades with R" : "No trades") : amount ? unit.full(d.v) : metric === "avgR" ? signedR(d.v) : metric === "winRate" ? `${Math.round(d.v)}%` : `${d.v}`);
   const signed = metric === "net" || metric === "avgR";
   const fill = (d: (typeof data)[number]) => {
-    if (d.small || d.missing) return colors.axis;
+    if (d.missing) return colors.axis;
     if (signed) return d.breakeven ? colors.axis : d.sign > 0 ? colors.win : d.sign < 0 ? colors.loss : colors.axis;
     return colors.info;
   };
-  // A greyed loss keeps a cue beyond its direction: a terracotta outline.
-  // A greyed bar keeps its sign as an outline (laurel or terracotta); the breakeven band stays neutral.
+  // Under ~10 trades a bar keeps its colour but fades, so it reads lighter than a full one in both themes (§4).
+  const fillOpacity = (d: (typeof data)[number]) => (d.small && !d.missing ? 0.3 : 1);
+  // A greyed bar keeps its sign as a full-colour outline (laurel or terracotta); the breakeven band stays neutral.
   const stroke = (d: (typeof data)[number]) => (signed && d.small && !d.missing && !d.breakeven && d.sign !== 0 ? (d.sign > 0 ? colors.win : colors.loss) : undefined);
   const height = Math.max(160, data.length * 30 + 40);
   return (
@@ -106,7 +108,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
           />
           <Bar dataKey="v" radius={[0, chartTheme.bar.radius, chartTheme.bar.radius, 0]} maxBarSize={20} isAnimationActive={!reducedMotion}>
             {data.map((d) => (
-              <Cell key={d.label} fill={fill(d)} stroke={stroke(d)} strokeWidth={stroke(d) ? 2 : 0} />
+              <Cell key={d.label} fill={fill(d)} fillOpacity={fillOpacity(d)} stroke={stroke(d)} strokeWidth={stroke(d) ? 2 : 0} />
             ))}
           </Bar>
         </BarChart>
@@ -119,6 +121,8 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
 function BucketTable({ section, buckets, labelOf }: { section: BucketSection; buckets: readonly RepBucket[]; labelOf: (b: RepBucket, i: number) => string }) {
   const netLabel = useNetLabel();
   const lots = useLots();
+  // A backtest page reads in R only: lots there are sized on a notional balance (6C).
+  const showLots = !useROnly();
   const dash = <span className="text-muted-foreground">—</span>;
   return (
     <Table className="text-[13px]" scrollLabel={`${section.title} table`}>
@@ -129,8 +133,8 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
           <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
-          <TableHead className="type-micro text-right text-muted-foreground">Profit factor (R)</TableHead>
-          <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead>
+          <TableHead className="type-micro text-right text-muted-foreground">{showLots ? "Profit factor (R)" : "Profit factor"}</TableHead>
+          {showLots ? <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -154,7 +158,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell className="text-right">
                 {!b.trades ? dash : b.profitFactor === null ? <span className="type-label text-muted-foreground">— no losses</span> : <PlainText className={cn(small && "text-muted-foreground")}>{ratio(b.profitFactor)}</PlainText>}
               </TableCell>
-              <TableCell className="text-right tabular-nums">{b.trades ? lots(b.volume) : dash}</TableCell>
+              {showLots ? <TableCell className="text-right tabular-nums">{b.trades ? lots(b.volume) : dash}</TableCell> : null}
             </TableRow>
           );
         })}

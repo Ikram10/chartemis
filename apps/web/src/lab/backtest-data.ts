@@ -33,8 +33,8 @@ import {
   type SequenceCurve,
   type TradingModel,
 } from "@chartemis/core";
-import { figuresOf, sessionRowOf, type BacktestTrade, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
-export { figuresOf, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+import { figuresOf, sessionRowOf, type BacktestTrade, type BtCohortCard, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+export { figuresOf, type BtCohortCard, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
 import { tagValue } from "./grading-lab";
 
 // ---------------------------------------------------------------- the model and its two rule sets
@@ -222,18 +222,6 @@ export const BT_SESSIONS: readonly BtSessionRow[] = [
   ),
 );
 
-export interface BtCohortCard {
-  readonly key: string;
-  readonly hash: string;
-  readonly label: string;
-  /** The day the first trade in it was graded. */
-  readonly since: string;
-  readonly current: boolean;
-  readonly figures: BtFigures;
-  /** The change that started this cohort, in words (sample). */
-  readonly note: string;
-}
-
 const BT_COHORTS = cohorts(BACKTEST_TRADES);
 const LIVE_COHORTS = cohorts(LIVE_TRADES);
 
@@ -247,6 +235,7 @@ export const BT_COHORT_CARDS: readonly BtCohortCard[] = BT_COHORTS.cohorts.map((
   current: currentCohort(BT_COHORTS, "slq")?.key === c.key,
   figures: figuresOf(c.trades),
   note: c.hash === HASH_V2 ? "After the sample edit of 20 Nov: “Limit order.” archived." : "The first rule set, including the sample rewording of 18 Nov (a rewording keeps the set).",
+  compareHref: "/lab/backtest/compare?bt=earlier",
 }));
 
 export const BT_DISCRETIONARY = { trades: BT_COHORTS.discretionary.length, netR: BT_COHORTS.discretionary.reduce((a, t) => a + t.r, 0) };
