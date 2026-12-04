@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { CohortStatsBody } from "@/components/backtest/backtest-stats";
 import { backtestStats } from "@/lib/backtest/stats";
-import { pickCohort } from "@/lib/backtest/view";
+import { cohortStatsHref, pickCohort } from "@/lib/backtest/view";
 import { LAB_BACKTEST, LAB_BT_BASE } from "@/lab/app-shell-backtest";
 import { labStatsInput } from "@/lab/backtest-stats";
 import type { BtTrade } from "@/lab/backtest-data";
@@ -16,7 +16,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 async function Body({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
-  const pick = pickCohort(LAB_BACKTEST.trades, LAB_BACKTEST.models, LAB_BACKTEST.timeZone, { model: one(sp.model), cohort: one(sp.cohort) }, LAB_BT_BASE);
+  const pick = pickCohort(LAB_BACKTEST.trades, LAB_BACKTEST, { model: one(sp.model), cohort: one(sp.cohort) }, (m, h) => cohortStatsHref(LAB_BT_BASE, m, h));
   return <CohortStatsBody pick={pick} view={pick.cohort ? backtestStats(labStatsInput(pick.cohort.trades as readonly BtTrade[])) : null} />;
 }
 

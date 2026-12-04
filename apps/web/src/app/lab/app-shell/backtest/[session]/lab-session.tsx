@@ -3,7 +3,7 @@
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import { sessionView } from "@/lib/backtest/view";
-import { LAB_BACKTEST, LAB_BT_BASE, labWorkbench } from "@/lab/app-shell-backtest";
+import { LAB_BACKTEST_SESSIONS, LAB_BT_BASE, labWorkbench } from "@/lab/app-shell-backtest";
 
 // Lab trades have no trade pages: the rows are not links.
 const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", edit: `${LAB_BT_BASE}/new`, notePath: "/lab/app-shell/notebook" };
@@ -17,10 +17,10 @@ export function LabSession({ id }: { id: string }) {
   const workbench = labWorkbench(id);
   return (
     <SessionPage
-      view={sessionView(LAB_BACKTEST, id, LAB_BT_BASE)!}
+      view={sessionView(LAB_BACKTEST_SESSIONS, id, LAB_BT_BASE)!}
       gradesRead
       links={LINKS}
-      timeZone={LAB_BACKTEST.timeZone}
+      timeZone={LAB_BACKTEST_SESSIONS.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" /> : null}
     />
   );
@@ -30,7 +30,7 @@ export function LabSession({ id }: { id: string }) {
 export function LabSessionActions({ id }: { id: string }) {
   return (
     <SessionActions
-      view={sessionView(LAB_BACKTEST, id, LAB_BT_BASE)!}
+      view={sessionView(LAB_BACKTEST_SESSIONS, id, LAB_BT_BASE)!}
       archive={async (_id, _archived, rev) => ({ ok: true, id, rev: Number(rev) + 1 })}
       openNote={async () => ({ ok: true, id: "session" })}
       links={LINKS}

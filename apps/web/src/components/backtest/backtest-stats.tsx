@@ -49,15 +49,16 @@ export function SessionTabs({ base, id }: { base: string; id: string }) {
 }
 
 /** The rule sets a cohort Stats page can show, as links (the active one marked). */
-export function CohortPicker({ options }: { options: readonly { key: string; label: string; href: string; active: boolean }[] }) {
+export function CohortPicker({ options, focusOnArrival = true, label = "Rule sets" }: { options: readonly { key: string; label: string; href: string; active: boolean }[]; focusOnArrival?: boolean; label?: string }) {
   const activeRef = useRef<HTMLAnchorElement>(null);
   // Arriving from Backtesting (View stats), focus starts on the set shown, not at the top of the shell (ux-reviewer).
   useEffect(() => {
-    if (document.activeElement === document.body) activeRef.current?.focus({ preventScroll: true });
-  }, []);
+    // Not inside a session's Stats tab, where focus stays on the tab (Q194).
+    if (focusOnArrival && document.activeElement === document.body) activeRef.current?.focus({ preventScroll: true });
+  }, [focusOnArrival]);
   if (options.length < 2) return null;
   return (
-    <nav aria-label="Rule sets" className="flex flex-wrap gap-1 self-start rounded-md bg-raised p-1">
+    <nav aria-label={label} className="flex flex-wrap gap-1 self-start rounded-md bg-raised p-1">
       {options.map((o) => (
         <Link
           key={o.key}
@@ -79,7 +80,7 @@ export function CohortPicker({ options }: { options: readonly { key: string; lab
 /** "Every figure counts the 12 trades graded on the model's rules. Counted apart: 2 discretionary, 1 not graded yet." (that one a link to grade it). */
 function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["counts"]; ruleSets: number; greyed: boolean; notGradedHref?: string | null }) {
   const noR = c.withoutR ? ` ${trades(c.withoutR)} without R (no usable stop) count here but in no R figure.` : "";
-  const sets = ruleSets > 1 ? ` They were graded on ${ruleSets} rule sets (the model changed during the session), pooled here; each set has its own Stats from Backtesting.` : "";
+  const sets = ruleSets > 1 ? ` They span ${ruleSets} rule sets, pooled here.` : "";
   const notGraded = c.notGraded ? `${c.notGraded} not graded yet` : null;
   return (
     <p className="type-label text-muted-foreground">
@@ -219,6 +220,26 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
         )}
       </div>
     </ROnly>
+  );
+}
+
+/**
+ * A session's rule sets (Q194, Ikram, 4 Dec 2026): pooled by default; with more than one, "All rule
+ * sets" and each set as links above the Stats, and a stale link says what is shown instead.
+ */
+export function SessionRuleSets({ pick }: { pick: CohortPick }) {
+  if (pick.sets < 2 && !pick.missing) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {pick.missing ? <p role="status" className="type-label text-ochre">{`That rule set isn't in this session; showing ${pick.title.toLowerCase() === "all rule sets" ? "all rule sets, pooled" : pick.title}.`}</p> : null}
+      {pick.sets > 1 ? (
+        <>
+          <span className="type-label text-muted-foreground">Rule set</span>
+          <CohortPicker options={pick.options} focusOnArrival={false} />
+          <p className="type-label text-muted-foreground">{pick.cohort ? pick.description : `${pick.description}: the model changed during the session. Pick a set to see it alone.`}</p>
+        </>
+      ) : null}
+    </div>
   );
 }
 

@@ -183,6 +183,8 @@ Sample SLQ backtest data on the London/NY FX template's SLQ rules, separate from
 - Gross 28 pips × $10 × 7.14 = $1,999.20; net $1,963.50; risk $999.60 → **+1.96R**.
 - Session London; window `9 - 10am` (8–29 Mar is a DST-mismatch week, audit_rubric §4).
 
+Lab-only session "SLQ London · May 2026" (`may`, 8 trades, 4 on each rule set) shows the Q194 rule-set picker. It is kept out of `BACKTEST_TRADES`, so every figure above is unchanged.
+
 ## Data-integrity fixture (real trade, not part of the fixture month)
 Used by `/lab/trade/12-oct` and the `packages/core` tests. Source: Ikram's TradeZella, FTMO account. The account is in **USD** (confirmed 16 Nov 2026): 16 lots × $10 per pip per lot = $160 per pip.
 12 Oct 2026, EUR/USD long, **Session Liquidity model**, setup `slq frankfurt sweep asia`, `pro trend`, no `pd swept`, `no news`, 5★ review, 16 lots, $160 per pip, entry **07:17:05 UK** at 1.12016, exit **07:30:44 UK** at 1.12086 (7.0 pips), window `7 - 8am`, session `london`, commission $80, swap $0, gross $1,120, net $1,040.

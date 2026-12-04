@@ -4,7 +4,7 @@ import { settled } from "./settled";
 
 /** Phase 6: the backtest lab and the session workbench's lab twin (nothing is saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats"];
+const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats"];
 
 for (const theme of THEMES)
   for (const route of ROUTES)
@@ -46,6 +46,8 @@ test("the workbench: focus starts in the row, B/S set the side, N the next-day c
 test("the workbench: Save on a blank row names each problem and moves focus to the first", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const r = row(page);
+  // Focus lands in the row once it has hydrated; Enter before that does nothing.
+  await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(r.getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
   await expect(r.getByText("Type the entry price.")).toBeVisible();
@@ -100,14 +102,14 @@ test("6C: a session's Trades · Stats tabs, its figures in R only, and the rule 
 
   await page.goto("/lab/app-shell/backtest");
   await settled(page);
-  await expect(page.getByRole("heading", { name: /SLQ · latest rules \(graded since 23 Nov 2026\)/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /SLQ · present rules \(graded since 23 Nov 2026\)/ })).toBeVisible();
   await page.getByRole("link", { name: /View stats for SLQ · Rules as of/ }).click();
   await expect(page).toHaveURL(/cohort=/);
   const sets = page.getByRole("navigation", { name: "Rule sets" });
   await expect(sets.getByRole("link", { name: /SLQ · rules as of 10 Nov 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+9.95R");
-  await sets.getByRole("link", { name: /SLQ · latest rules ·/ }).click();
-  await expect(sets.getByRole("link", { name: /SLQ · latest rules ·/ })).toHaveAttribute("aria-current", "page");
+  await sets.getByRole("link", { name: /SLQ · present rules ·/ }).click();
+  await expect(sets.getByRole("link", { name: /SLQ · present rules ·/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section[aria-labelledby='bt-stats-net']")).toContainText("+5.13R");
 });
 
@@ -125,4 +127,54 @@ test("6C: Trades ↔ Stats keeps the header and focus on the tab; a stale rule-s
   await page.goto("/lab/app-shell/backtest/stats?model=x&cohort=bogus");
   await settled(page);
   await expect(page.getByRole("status").filter({ hasText: "That rule set isn't in your backtest" })).toBeVisible();
+});
+
+test("6C-ii (Q193): rules edited since the last grade: the hero says so, with no figures", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest?rules=edited");
+  await settled(page);
+  const hero = page.locator("section[aria-labelledby='bt-current']");
+  await expect(hero.getByRole("heading", { name: "SLQ · present rules" })).toBeVisible();
+  await expect(hero).toContainText("No trades graded on your present SLQ rules yet");
+  await expect(hero).not.toContainText("+");
+});
+
+test("6C-ii: Compare from the hero, then switch the live side and the backtest set by keyboard", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest");
+  await settled(page);
+  await page.locator("section[aria-labelledby='bt-current']").getByRole("link", { name: "Compare with live" }).click();
+  await expect(page).toHaveURL(/\/compare\?model=slq&cohort=/);
+  await expect(page.getByRole("heading", { level: 1, name: "Live vs Backtest" })).toBeVisible();
+  const live = page.getByRole("combobox", { name: "Live side" });
+  await live.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("option", { name: "All live trades on SLQ" }).click();
+  await expect(page).toHaveURL(/live=all/);
+  await page.getByRole("combobox", { name: "Backtest side" }).click();
+  await page.getByRole("option", { name: /Rules as of 10 Nov 2026/ }).click();
+  await expect(page).toHaveURL(/cohort=77be7c77f7714bd3/);
+  await expect(page.getByText("no longer in the model").first()).toBeVisible();
+  await page.goto("/lab/app-shell/backtest/compare?model=slq&cohort=bogus");
+  await settled(page);
+  await expect(page.getByRole("status").filter({ hasText: "That rule set isn't in your backtests" })).toBeVisible();
+});
+
+test("6C-ii (Q194): a session on two rule sets pools them, and each set filters", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/may/stats");
+  await settled(page);
+  const sets = page.getByRole("navigation", { name: "Rule sets" });
+  await expect(sets.getByRole("link", { name: /^All rule sets/ })).toHaveAttribute("aria-current", "page");
+  const net = page.locator("section[aria-labelledby='bt-stats-net']");
+  await expect(net).toContainText("8 trades");
+  await expect(net).toContainText("span 2 rule sets");
+  await sets.getByRole("link", { name: /rules as of/ }).click();
+  await expect(page).toHaveURL(/cohort=77be7c77f7714bd3/);
+  await expect(net).toContainText("4 trades");
+  await expect(net).not.toContainText("rule sets");
+});
+
+test("6C-ii (Q195): with no backtest account, New session says Save makes one", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/new?accounts=none");
+  await settled(page);
+  await expect(page.getByText("Backtest · 100,000 USD", { exact: true })).toBeVisible();
+  await expect(page.getByText("Made for you when you save")).toBeVisible();
 });

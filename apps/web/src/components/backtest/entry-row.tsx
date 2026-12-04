@@ -1,7 +1,7 @@
 "use client";
 
 import { deriveEntry, isOverRiskCap, parseWallTime, quickEntryForm, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { RValue } from "@/components/r-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -247,6 +247,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setStatus(null);
   };
 
+  // Focus starts in the row on arrival, but not when you came by the Trades tab: focus stays on the tab (ux-reviewer, 4 Dec).
+  useEffect(() => {
+    const at = document.activeElement;
+    if (at && at !== document.body && at.closest('nav[aria-label="Session"]')) return;
+    refs.current.open?.focus();
+  }, []);
+
   /** Save (Enter: then grade; Esc: grade later). Problems first: focus moves to the first one. */
   const submit = async (grade: boolean) => {
     setTouched(new Set(FIELD_ORDER));
@@ -418,7 +425,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             className="h-9 w-40"
           />
         </div>
-        {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM", autoFocus: true })}
+        {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM" })}
         {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}
         <button
           type="button"

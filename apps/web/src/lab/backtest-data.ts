@@ -15,26 +15,24 @@
  */
 
 import {
-  adherenceDrift,
   cohorts,
   currentCohort,
   deriveEntry,
   MODEL_TEMPLATES,
+  presentRuleHash,
   quickEntryForm,
   ruleHash,
-  sequenceCurve,
   snapshotOf,
   templateInstrument,
   TRADING_TEMPLATE_LONDON_NY,
   type Cohort,
-  type DriftRow,
   type QuickEntryRow,
   type RuleResults,
-  type SequenceCurve,
   type TradingModel,
 } from "@chartemis/core";
-import { figuresOf, sessionRowOf, type BacktestTrade, type BtCohortCard, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
-export { figuresOf, type BtCohortCard, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+import { figuresOf, sessionRowOf, type BacktestTrade, type BtCohortCard, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+export { figuresOf, type BtCohortCard, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+import { compareView as sharedCompareView, type CompareInput, type CompareParams, type CompareView } from "@/lib/backtest/compare";
 import { tagValue } from "./grading-lab";
 
 // ---------------------------------------------------------------- the model and its two rule sets
@@ -58,12 +56,17 @@ export const RULES_V1: TradingModel = SLQ;
 export const RULES_V1_REWORDED: TradingModel = withRule(SLQ, REWORDED_RULE_ID, (r) => ({ ...r, text: REWORDED_TEXT }));
 /** Version 2 (current): "Limit order." archived on 20 Nov. */
 export const RULES_V2: TradingModel = withRule(RULES_V1_REWORDED, ARCHIVED_RULE_ID, (r) => ({ ...r, archived: true }));
+/** A later sample edit (Q193 lab state only): a scored rule added after the last grade, so no trade is graded on it yet. */
+export const RULES_V3: TradingModel = {
+  ...RULES_V2,
+  groups: RULES_V2.groups.map((g, i) => (i === 0 ? { ...g, rules: [...g.rules, { ...g.rules[0]!, id: "slq.s1.sample-new", text: "Sample rule added after the last grade.", kind: "check", archived: false }] } : g)),
+};
 /** The model's rules now, for the drift's "no longer in the model" mark (Q-D). */
 export const CURRENT_RULE_IDS: ReadonlySet<string> = new Set(RULES_V2.groups.filter((g) => !g.archived).flatMap((g) => g.rules.filter((r) => !r.archived).map((r) => r.id)));
 
 // ---------------------------------------------------------------- trades
 
-export type BtSessionId = "jan" | "mar";
+export type BtSessionId = "jan" | "mar" | "may";
 
 /** A lab trade: always an R (fixtures.md "Backtest"), in one of the two sample sessions or live. */
 export interface BtTrade extends BacktestTrade {
@@ -175,6 +178,23 @@ export const SESSION_MAR: readonly BtTrade[] = build({
   gradedFrom: "2026-11-23",
 });
 
+/**
+ * Session "SLQ London · May 2026" (Q194 lab state only, kept out of BACKTEST_TRADES so the approved
+ * figures don't change): 8 trades, the first 4 graded on version 1 and the last 4 after the 20 Nov edit,
+ * so the session spans two rule sets.
+ */
+export const SESSION_MAY: readonly BtTrade[] = build({
+  prefix: "bt-c",
+  side: "backtest",
+  session: "may",
+  rs: [1.6, -1.05, 2.2, -1.05, 1.9, -1.05, 0.04, 2.4],
+  misses: { 2: [FVG], 6: [EXIT] },
+  model: RULES_V2,
+  modelOf: (n) => (n <= 4 ? RULES_V1_REWORDED : RULES_V2),
+  marketFrom: "2026-05-04",
+  gradedFrom: "2026-11-18",
+});
+
 /** Live trades on version 1 (5), then on version 2 (12). */
 export const LIVE_V1: readonly BtTrade[] = build({
   prefix: "live-a",
@@ -223,7 +243,6 @@ export const BT_SESSIONS: readonly BtSessionRow[] = [
 );
 
 const BT_COHORTS = cohorts(BACKTEST_TRADES);
-const LIVE_COHORTS = cohorts(LIVE_TRADES);
 
 const cohortLabel = (c: Cohort<BtTrade>) => `Rules as of ${dateLabel(c.firstGradedAt)} · ${c.trades.length} trades`;
 
@@ -235,7 +254,7 @@ export const BT_COHORT_CARDS: readonly BtCohortCard[] = BT_COHORTS.cohorts.map((
   current: currentCohort(BT_COHORTS, "slq")?.key === c.key,
   figures: figuresOf(c.trades),
   note: c.hash === HASH_V2 ? "After the sample edit of 20 Nov: “Limit order.” archived." : "The first rule set, including the sample rewording of 18 Nov (a rewording keeps the set).",
-  compareHref: "/lab/backtest/compare?bt=earlier",
+  compareHref: `/lab/backtest/compare?model=slq&cohort=${c.hash}`,
 }));
 
 export const BT_DISCRETIONARY = { trades: BT_COHORTS.discretionary.length, netR: BT_COHORTS.discretionary.reduce((a, t) => a + t.r, 0) };
@@ -272,81 +291,19 @@ export function workbenchPreview(row: QuickEntryRow, balance: number | null = WO
 
 // ---------------------------------------------------------------- /lab/backtest/compare
 
-export type BacktestPick = "current" | "earlier";
-export type LivePick = "same" | "all";
+export type { CompareView, ComparePoint } from "@/lib/backtest/compare";
 
-export interface ComparePoint {
-  readonly n: number;
-  readonly backtest: number | null;
-  readonly backtestRaw: number | null;
-  readonly live: number | null;
-  readonly backtestDd: number | null;
-  readonly liveDd: number | null;
-}
+/** The lab's comparison input: the sample sessions and live trades, SLQ's present rules (version 2). */
+export const LAB_COMPARE_INPUT: CompareInput = {
+  backtest: BACKTEST_TRADES,
+  live: LIVE_TRADES,
+  models: [{ id: SLQ.id, name: "SLQ" }],
+  presentHashes: new Map([[SLQ.id, presentRuleHash(RULES_V2)]]),
+  presentRuleIds: new Map([[SLQ.id, CURRENT_RULE_IDS]]),
+  timeZone: "Europe/London",
+};
 
-export interface CompareView {
-  readonly backtestLabel: string;
-  readonly liveLabel: string;
-  readonly frictionR: number;
-  /** Set when the URL asked for friction outside 0–1R, so the page says what it used instead. */
-  readonly frictionNote: string | null;
-  readonly backtest: BtFigures;
-  readonly live: BtFigures;
-  readonly points: readonly ComparePoint[];
-  readonly backtestCurve: SequenceCurve;
-  readonly liveCurve: SequenceCurve;
-  readonly drift: readonly DriftRow[];
-  readonly smallSample: boolean;
-  readonly cohortOptions: readonly { value: BacktestPick; label: string }[];
-}
-
-const seq = (ts: readonly BtTrade[]) => ts.map((t) => ({ id: t.id, openedAt: t.openedAt, closedAt: t.closedAt, r: t.r }));
-
-/** Reads the URL's choices: `bt` (current | earlier), `live` (same | all) and `friction` (R per trade, ≥ 0). */
-export function compareView(params: { bt?: string; live?: string; friction?: string }): CompareView {
-  const pick: BacktestPick = params.bt === "earlier" ? "earlier" : "current";
-  const livePick: LivePick = params.live === "all" ? "all" : "same";
-  const f = Number(params.friction ?? 0);
-  const frictionR = Number.isFinite(f) && f >= 0 && f <= 1 ? f : 0;
-
-  const current = currentCohort(BT_COHORTS, "slq")!;
-  const cohort = pick === "current" ? current : BT_COHORTS.cohorts.find((c) => c.key !== current.key)!;
-  const liveSame = LIVE_COHORTS.cohorts.find((c) => c.hash === cohort.hash)?.trades ?? [];
-  const liveAll = LIVE_COHORTS.cohorts.flatMap((c) => c.trades);
-  const live = livePick === "same" ? liveSame : liveAll;
-  const backtest = cohort.trades;
-
-  const bCurve = sequenceCurve(seq(backtest), frictionR);
-  const bRaw = sequenceCurve(seq(backtest));
-  const lCurve = sequenceCurve(seq(live));
-  const n = Math.max(bCurve.points.length, lCurve.points.length);
-  const points: ComparePoint[] = [{ n: 0, backtest: 0, backtestRaw: 0, live: 0, backtestDd: 0, liveDd: 0 }];
-  for (let i = 0; i < n; i++)
-    points.push({
-      n: i + 1,
-      backtest: bCurve.points[i]?.cumR ?? null,
-      backtestRaw: bRaw.points[i]?.cumR ?? null,
-      live: lCurve.points[i]?.cumR ?? null,
-      backtestDd: bCurve.points[i]?.drawdownR ?? null,
-      liveDd: lCurve.points[i]?.drawdownR ?? null,
-    });
-
-  return {
-    backtestLabel: `Backtest · ${cohortLabel(cohort)}`,
-    liveLabel: livePick === "same" ? `Live · same rules · ${live.length} trades` : `Live · all trades on SLQ · ${live.length} trades`,
-    frictionR,
-    frictionNote: params.friction !== undefined && frictionR !== f ? `Friction ${params.friction} is outside 0–1R per trade, so 0R is used.` : null,
-    backtest: figuresOf(backtest, frictionR),
-    live: figuresOf(live),
-    points,
-    backtestCurve: bCurve,
-    liveCurve: lCurve,
-    drift: adherenceDrift(
-      live.flatMap((t) => (t.snapshot ? [{ snapshot: t.snapshot }] : [])),
-      backtest.flatMap((t) => (t.snapshot ? [{ snapshot: t.snapshot }] : [])),
-      CURRENT_RULE_IDS,
-    ),
-    smallSample: backtest.length < 30 || live.length < 30,
-    cohortOptions: BT_COHORTS.cohorts.map((c) => ({ value: c.key === current.key ? "current" : "earlier", label: `${cohortLabel(c)}${c.key === current.key ? " · current" : ""}` })),
-  };
+/** The URL's choices (`model`, `cohort`, `live`, `friction`) through the shared builder (6C-ii). */
+export function compareView(params: CompareParams): CompareView {
+  return sharedCompareView(LAB_COMPARE_INPUT, params);
 }

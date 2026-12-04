@@ -7,7 +7,7 @@ import { LAB_BT_BASE } from "@/lab/app-shell-backtest";
 type Props = ComponentProps<typeof SessionForm>;
 
 /** The session form in the lab: it pretends to save and opens the sample session. */
-export function LabSessionForm({ initial, accounts, models, yourRiskPct, instruments }: Pick<Props, "initial" | "accounts" | "models" | "yourRiskPct" | "instruments">) {
+export function LabSessionForm({ initial, accounts, models, yourRiskPct, instruments, autoAccount }: Pick<Props, "initial" | "accounts" | "models" | "yourRiskPct" | "instruments" | "autoAccount">) {
   return (
     <SessionForm
       mode="new"
@@ -23,6 +23,7 @@ export function LabSessionForm({ initial, accounts, models, yourRiskPct, instrum
       // Nothing is saved: the lab opens its sample session.
       save={async () => ({ ok: true, id: "mar", rev: 1 })}
       doneBase={LAB_BT_BASE}
+      autoAccount={autoAccount}
     />
   );
 }

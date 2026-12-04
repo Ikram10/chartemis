@@ -1,8 +1,8 @@
-import { dateKeyIn } from "@chartemis/core";
+import { dateKeyIn, presentRuleHash } from "@chartemis/core";
 import type { BacktestData, LiveSession } from "@/lib/backtest/data";
 import { rangeLabel } from "@/lib/backtest/view";
 import type { WorkbenchData } from "@/lib/backtest/workbench";
-import { BACKTEST_TRADES, BT_ACCOUNT, WORKBENCH_BALANCE, WORKBENCH_INSTRUMENT, WORKBENCH_SESSION_SIZING, WORKBENCH_SETTINGS } from "./backtest-data";
+import { BACKTEST_TRADES, BT_ACCOUNT, CURRENT_RULE_IDS, RULES_V2, RULES_V3, SESSION_MAY, WORKBENCH_BALANCE, WORKBENCH_INSTRUMENT, WORKBENCH_SESSION_SIZING, WORKBENCH_SETTINGS } from "./backtest-data";
 
 /**
  * The live Backtesting pages on the lab's sample sessions (Phase 6B-i twins): the two 6A sessions as
@@ -30,6 +30,9 @@ const session = (s: Pick<LiveSession, "id" | "name" | "studiedOn" | "rangeFrom" 
 export const LAB_BACKTEST: BacktestData = {
   accounts: [{ id: ACCOUNT, name: BT_ACCOUNT, active: true }],
   models: [{ id: MODEL, name: "SLQ", archived: false }],
+  // The lab's trades carry the template's model id ("slq") in their snapshots.
+  presentHashes: new Map([[RULES_V2.id, presentRuleHash(RULES_V2)]]),
+  presentRuleIds: new Map([[RULES_V2.id, CURRENT_RULE_IDS]]),
   sessions: [
     session({ id: "mar", name: "SLQ London · Mar 2026", studiedOn: "2026-11-23", rangeFrom: "2026-03-02", rangeTo: "2026-03-20", targetTrades: 30 }),
     session({ id: "jan", name: "SLQ London · Jan 2026", studiedOn: "2026-11-10", rangeFrom: "2026-01-05", rangeTo: "2026-01-30", targetTrades: 20 }),
@@ -46,13 +49,26 @@ export const LAB_BACKTEST: BacktestData = {
 };
 
 /**
+ * The session pages' data (Q194): the two approved sessions plus "SLQ London · May 2026", which spans
+ * two rule sets. Only the session pages read it, so the Backtesting home keeps its approved figures.
+ */
+export const LAB_BACKTEST_SESSIONS: BacktestData = {
+  ...LAB_BACKTEST,
+  sessions: [session({ id: "may", name: "SLQ London · May 2026", studiedOn: "2026-11-18", rangeFrom: "2026-05-04", rangeTo: "2026-05-13", targetTrades: 20 }), ...LAB_BACKTEST.sessions],
+  trades: [...LAB_BACKTEST.trades, ...SESSION_MAY],
+};
+
+/** `?rules=edited` (Q193): SLQ edited after the last grade, so nothing is graded on its present rules yet. */
+export const LAB_BACKTEST_EDITED: BacktestData = { ...LAB_BACKTEST, presentHashes: new Map([[RULES_V3.id, presentRuleHash(RULES_V3)]]) };
+
+/**
  * A sample session's workbench (6B-ii twin): EUR/USD on the London/NY FX template, sized on a flat
  * $100,000 (no balance events), starting on the session's latest trade. Nothing is saved.
  */
 export function labWorkbench(id: string): WorkbenchData | null {
-  const s = LAB_BACKTEST.sessions.find((x) => x.id === id);
+  const s = LAB_BACKTEST_SESSIONS.sessions.find((x) => x.id === id);
   if (!s) return null;
-  const last = LAB_BACKTEST.trades.filter((t) => t.session === id).at(-1);
+  const last = LAB_BACKTEST_SESSIONS.trades.filter((t) => t.session === id).at(-1);
   return {
     sessionId: s.id,
     accountCurrency: "USD",

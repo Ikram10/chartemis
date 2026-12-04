@@ -180,6 +180,8 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 - **Dates:** `opened_at` / `closed_at` are the replayed market times; the study date and the tested range sit on the backtest session.
 - **`rule_hash`:** a hash of the parts of a graded trade's snapshot that can change a score or verdict (Q184): model id, pass mark, each graded section and each ungraded group holding a scored rule (id, graded flag), and each scored rule's (Check, Hard rule) id, kind and applies-to. Info rules, Mistakes tags, rule text (Q177) and order are not in it, so a rewording keeps the cohort (Q-D). Computed on read.
 - **Cohort:** graded trades on one model with one `rule_hash`.
+- **Active rule set (Q193):** the `rule_hash` of the model's present rules (core `presentRuleHash`); the `/backtest` hero and the Compare default. With nothing graded on it, the hero shows no figures and says so.
+- **Compare:** URL `?model=&cohort=&live=same|all|<hash>&friction=`; backtest side = present rules, else the newest set; live side = the same set (Q180); a set is named "Present rules" or "Rules as of <first backtest grade>"; friction 0–1R per trade.
 - **Sequence curve:** cumulative net R by trade number #1…#N, ordered `opened_at, closed_at, id`; drawdown = the fall from the curve's highest point, starting at 0. A trade with no R is left out and counted.
 - **Friction:** R per trade (Q178), subtracted from each backtest trade with R on Compare only; never stored.
 - **Adherence drift:** per rule, follow rate (met ÷ decided) live − backtest, in points, with n on each side; greyed under 10 decided trades on either side.

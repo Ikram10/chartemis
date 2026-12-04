@@ -6,7 +6,7 @@ import { loadDataset } from "@/lib/analytics/dataset";
 import { loadBacktest } from "@/lib/backtest/data";
 import { statsInputOf } from "@/lib/backtest/live-stats";
 import { backtestStats } from "@/lib/backtest/stats";
-import { pickCohort } from "@/lib/backtest/view";
+import { cohortStatsHref, pickCohort } from "@/lib/backtest/view";
 import { loadLibrary } from "@/lib/models/data";
 
 export const metadata: Metadata = { title: "Rule set stats · Backtesting" };
@@ -19,7 +19,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   const data = await loadBacktest(PATH);
-  const pick = pickCohort(data.trades, data.models, data.timeZone, { model: one(sp.model), cohort: one(sp.cohort) }, "/backtest");
+  const pick = pickCohort(data.trades, data, { model: one(sp.model), cohort: one(sp.cohort) }, (m, h) => cohortStatsHref("/backtest", m, h));
   if (!pick.cohort) return <CohortStatsBody pick={pick} view={null} />;
   // Every backtest account, every session: a rule set spans sessions; live trades never join it.
   const [dataset, library] = await Promise.all([loadDataset(PATH, { kind: "backtest" }), loadLibrary(PATH)]);
@@ -32,7 +32,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
   );
 }
 
-/** A model's rule set (cohort) Stats (Phase 6C-i): the latest set graded by default, an earlier one by its link. */
+/** A model's rule set (cohort) Stats (Phase 6C-i): the active set (present rules, Q193) by default, an earlier one by its link. */
 export default function CohortStatsRoute({ searchParams }: { searchParams: Search }) {
   return (
     <BacktestFrame title="Rule set stats" active="session">

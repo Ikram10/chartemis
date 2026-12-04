@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Live vs Backtest · Lab" };
 async function Compare({ params }: { params: Promise<Record<string, string | string[] | undefined>> }) {
   const p = await params;
   const one = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined);
-  return <BacktestCompare view={compareView({ bt: one("bt"), live: one("live"), friction: one("friction") })} />;
+  return <BacktestCompare view={compareView({ model: one("model"), cohort: one("cohort"), live: one("live"), friction: one("friction") })} />;
 }
 
 /** Live vs Backtest (Phase 6A lab): SLQ's current rule set against live trades on the same rules. */

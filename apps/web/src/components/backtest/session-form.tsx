@@ -55,9 +55,14 @@ export interface SessionFormProps {
   readonly save: (form: unknown, id: unknown, rev: unknown) => Promise<SessionResult>;
   /** Where a saved session opens: `${doneBase}/${id}`. */
   readonly doneBase: string;
+  /**
+   * You have no active backtest account (Q195): the account picker is replaced by the one Save makes
+   * ("Backtest · 100,000 USD"), and the account isn't asked for.
+   */
+  readonly autoAccount?: { readonly label: string; readonly currency: string } | null;
 }
 
-export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase }: SessionFormProps) {
+export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null }: SessionFormProps) {
   const router = useRouter();
   const uid = useId();
   const [v, setV] = useState<SessionFormValues>(initial);
@@ -70,6 +75,8 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
   for (const p of sessionProblems(sessionPayloadOf(v))) {
     const k = FIELD_OF[p];
     if (!k) continue;
+    // The account Save makes (Q195) isn't chosen here.
+    if (k === "accountId" && autoAccount) continue;
     // A bad date is named on the field that holds it.
     if (p === SESSION_PROBLEMS.date) {
       for (const d of ["rangeFrom", "rangeTo", "studiedOn"] as const) {
@@ -172,7 +179,17 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-3">What you test</legend>
         {field("modelId", "Model", select("modelId", models, "Choose a model"), lockHint)}
-        {field("accountId", "Backtest account", select("accountId", accounts, "Choose a backtest account"), lockHint)}
+        {autoAccount ? (
+          // Not a control: shown as text, with no "required" (ui-reviewer).
+          <dl className="flex flex-col gap-1.5">
+            <dt className="type-label font-medium">Backtest account</dt>
+            <dd className="type-body inline-flex h-9 items-center">{autoAccount.label}</dd>
+            <dd className="type-label text-muted-foreground">{`Made for you when you save, so backtest trades stay out of your live figures. You can rename it or change its balance later in Settings → Accounts; its currency, ${autoAccount.currency}, is set now.`}</dd>
+          </dl>
+        ) : null}
+        {autoAccount
+          ? null
+          : field("accountId", "Backtest account", select("accountId", accounts, "Choose a backtest account"), lockHint)}
         <div className="sm:col-span-2">{field("name", "Session name", text("name", { placeholder: "e.g. SLQ London · Jan 2026", autoFocus: mode === "new" && !locked }))}</div>
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-3">
@@ -185,7 +202,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         <legend className="type-card-title mb-1">Sizing and costs</legend>
         <p className="type-label text-muted-foreground sm:col-span-2">The session&apos;s risk % is checked when you grade its trades, and Add trade books its costs per lot on the exit fills when you apply them.</p>
         {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1.00 lot a trade.")}
-        {field("commissionPerLot", "Costs per lot (account currency)", text("commissionPerLot", { inputMode: "decimal", placeholder: "0", hint: true }), "Commission per lot, round turn.")}
+        {field("commissionPerLot", `Costs per lot (${autoAccount?.currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "0", hint: true }), "Commission per lot, round turn.")}
         {warning ? (
           <p className="type-label text-ochre sm:col-span-2" role="status">
             {warning}
