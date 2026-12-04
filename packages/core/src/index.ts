@@ -27,3 +27,4 @@ export * from "./models";
 export * from "./templates";
 export * from "./notebook";
 export * from "./attachments";
+export * from "./backtest";

@@ -315,6 +315,43 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The week of 9 Nov: the Insights section and the weekly edge scan (rule cost over the week's graded trades, 5E).",
   },
   {
+    path: "/lab/backtest" as Route,
+    title: "Backtesting",
+    description: "Phase 6A: sessions with their rule-following figures and sample goal, SLQ by rule set (a rewording keeps its set, an edit starts one), discretionary trades apart (Q186).",
+  },
+  {
+    path: "/lab/backtest/session" as Route,
+    title: "Backtest workbench",
+    description: "Phase 6A: the running strip, the quick-entry row with its live preview (lots from the session's risk %, R after costs, session and window), and the session's trades.",
+  },
+  {
+    path: "/lab/backtest/compare" as Route,
+    title: "Live vs Backtest",
+    description: "Phase 6A: SLQ's current rule set against live trades on the same rules: figures with the difference, curves by trade number and the rule-by-rule gaps.",
+  },
+  {
+    path: "/lab/backtest?wide=2560" as Route,
+    title: "Backtesting at 2560px",
+    description: "Phase 6A: the sessions table and the earlier rule sets side by side from 2200px.",
+    width: 2560,
+  },
+  {
+    path: "/lab/backtest/compare?wide=2560" as Route,
+    title: "Live vs Backtest at 2560px",
+    description: "Phase 6A: figures beside the two charts, the charts side by side from 2200px.",
+    width: 2560,
+  },
+  {
+    path: "/lab/backtest/compare?friction=0.1" as Route,
+    title: "Live vs Backtest, friction 0.10R",
+    description: "Phase 6A: 0.10R of friction per backtest trade, with the line before friction dashed (Q178).",
+  },
+  {
+    path: "/lab/backtest/compare?bt=earlier&live=all" as Route,
+    title: "Live vs Backtest, earlier rule set",
+    description: "Phase 6A: version 1 against all live SLQ trades; the archived rule is marked no longer in the model (Q-D).",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",

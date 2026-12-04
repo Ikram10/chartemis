@@ -43,12 +43,15 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
 | Notebook | the 0024 folders (their kind check has no `backtest` yet) and the 0025 attachments gallery |
 
 ### Core: `packages/core/src/backtest/`
-- **`ruleHash(snapshot)`** hashes the snapshot's **structure**, in order:
+- **`ruleHash(snapshot)`** hashes only what can change a score or verdict (**Q184**, Ikram, 2 Dec):
   - model id and pass mark;
-  - each group: id and graded flag;
-  - each rule: id, kind and applies-to.
+  - each graded section (id), and each other group that holds a scored rule (id, not graded: a hard rule there still makes a Rule break, and a model with no sections scores "% of rules followed");
+  - each scored rule (Check or Hard rule): id, kind and applies-to.
 
-  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag.
+  **Info rules and Mistakes tags are left out**, so adding a diagnostic prompt or tag never splits an active cohort; an ungraded group with only Info rules is left out too. Turning an Info rule into a Check or Hard rule (or back) counts as a change.
+
+  It is canonical JSON → a short hex digest in pure TypeScript (no Node crypto), so it runs in the browser and in tests. It is computed **on read** from stored snapshots, so existing grades need no backfill. **Rule text is left out (Q177):** a reworded rule keeps its history (Q-D). A scored rule added, archived, moved to another group or changed in kind or scope gives a new hash. So does a changed pass mark or graded flag. **Order is not part of the hash** (groups and rules are sorted by id: reordering changes no score or verdict). It must be computed from the full stored snapshot: one with no pass mark is refused.
+- **Discretionary trades (Q186, Ikram, 2 Dec):** left out of every model figure, `rule_hash` cohorts, the drift and `/backtest/compare`. `cohorts` lists them apart, and `/backtest` shows them in their own **"Discretionary"** bucket, so the account's trade count stays visible. Callers leave out missed and sample trades.
 - **`cohorts(trades)`** groups by model + `rule_hash`. Each cohort is labelled "Rules as of <first graded date> · N trades". Ungraded trades sit in "Not graded yet" and never join a cohort.
 - **`sequenceCurve(trades, frictionR)`** gives the cumulative net R and its drawdown in R by trade number (#1…#N).
   - **Order (guardrail 2):** `opened_at ASC, closed_at ASC, id ASC`, so equal times never reorder #1…#N.
@@ -61,13 +64,13 @@ The same pattern as Phase 5: pure core functions feed shared, presentational com
   - a rule on one side only shows "—" for the other;
   - a rule no longer in the model is marked so (Q-D);
   - rows are greyed under 10 decided trades on either side and sorted by |Δ|.
-- **`quickEntryForm(input, session)`** turns quick-entry prices into a core `EntryForm` (one entry fill, one exit fill), so `deriveEntry` and `tradePayload` work unchanged.
+- **`quickEntryForm(input, session)`** refuses a close before the open, or a time that doesn't read ("times"), and checks the stop with core `validateStop`. It turns quick-entry prices into a core `EntryForm` (one entry fill, one exit fill), so `deriveEntry` and `tradePayload` work unchanged.
   - **Lots:** the balance × the session's risk % ÷ (stop pips × pip value), rounded down to 0.01 lot, so risk never exceeds the session's risk % (the fixture month's $1,000 cap is not used).
-  - **Commission:** the session's cost per lot × lots.
+  - **Commission:** the session's cost per lot × lots, on the exit fill (as a cTrader file books it on the close).
   - So R stays after costs (non-negotiable 2), with no lots or fees to type.
-  - **Fallback (guardrail 1):** with no balance, or a risk % unset or zero, the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk %, it is **1.00 lot**. Lots are never 0, and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
+  - **Fallback (guardrail 1):** with no balance (or one at or below 0), the trade is sized on a **notional 10,000 balance** at the session's risk %. With no risk % (or 0), it is **1.00 lot**. Lots are never 0: a stop so wide that 0.01 lot is above the risk % uses **0.01 lot** and says so (so here the risk can exceed the risk %, and the trade then grades as a Rule break under Q120 when it is above the cap). **Q185 (Ikram, 2 Dec): it saves, with a warning** in the preview naming the risk % taken; the same warning shows when the 1.00-lot fallback is above your cap (`sizing.riskPct`, `aboveSessionRisk`), and the cost per lot still gives a valid net R after costs. The preview names the fallback in use.
   - **Pip value (Q115):** a trade needs a pip value in the account's currency. On a non-USD backtest account without one, the preview says so and Save is off, as Add trade does.
-- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
+- **Grading a backtest trade (Q183):** the risk-cap check (Q120, Q141) uses the same balance the trade was sized on: the account's ledger balance, else the notional 10,000. So the risk is always checked and A+ isn't withheld for an unknown balance. Built in 6B by the grading caller (`sizing.balanceUsed`, `reducedRisk: false`), with a test. The −5% drawdown cut (Q59, Q87) is not applied on backtest accounts: the cap is your Risk per trade, or the discretion cap on a discretionary trade.
 
 ### Migration 0027 (`backtest_sessions`)
 - **`backtest_sessions`:**
@@ -113,10 +116,12 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - your sessions: name, model, account, studied on, market range, trades, net R, Discipline, sample-goal progress;
   - New session;
   - headline cards per model cohort;
-  - legacy backtest trades with no session grouped under **"No session"** (Q181).
+  - legacy backtest trades with no session grouped under **"No session"** (Q181);
+  - discretionary backtest trades in their own **"Discretionary"** bucket (count, net R), never in a model's cohort or figures (Q186).
 - **`/backtest/new`:**
   - model and backtest account, with "Add a backtest account" when there is none;
   - name, market range, risk %, cost per lot, optional symbol and sample goal;
+  - a risk % above your Risk per trade is allowed, with a non-blocking warning that its trades will grade as a Rule break (**Q187**, Ikram, 2 Dec: no cap, so you can test other sizing);
   - prefilled from your last session.
 - **`/backtest/[session]`:** the workbench (below), with tabs Trades · Stats · Notes.
 - **`/backtest/compare`:** Live vs Backtest.
@@ -127,7 +132,8 @@ The two scopes never share one query result, which is how "never mixes" is held 
 - **Entry row:**
   - inputs: market date and time, direction (B / S), entry, stop, target, exit;
   - the symbol defaults from the session;
-  - each new row starts at the last trade's market date, since replay moves forward.
+  - each new row starts at the last trade's market date, since replay moves forward;
+  - as built in the 6A lab (ux-reviewer, 2 Dec): focus starts in the row (and returns there after each save); one date field, then open and close typed as HH:MM in your time zone, named on the label; B and S set the side anywhere in the row (a radio group, one Tab stop); each problem shows on its own field once it is left or Save is pressed, and Save moves focus to the first one; a target on the loss side, a price more than 5% from entry and a date outside the session's range warn but still save; a close before the open is refused (a trade held past midnight is a 6B question).
 - **Live preview:** R after costs, lots (and any fallback in use), and the derived session and execution window.
 - **The loop:**
   - **Enter** saves the trade into the session and opens the grading panel for it inline, with the 3R-iii keys: the Met → Missed → N/A cycle, tags and emotion;
@@ -171,6 +177,11 @@ The two scopes never share one query result, which is how "never mixes" is held 
   - `backtest/` core with tests;
   - lab routes `/lab/backtest`, `/lab/backtest/session` and `/lab/backtest/compare` on a fixture backtest cohort;
   - a new `docs/design/fixtures.md` "Backtest" section, hand calculated: sequence curves, friction, drift, hashes across one rule edit and one rewording.
+- **Done in 6A (2 Dec 2026, branch `phase-6a-backtest-core`):**
+  - core `backtest/` (`ruleHash`, `cohorts`, `currentCohort`, `sequenceOrder`, `sequenceCurve`, `adherenceDrift`, `quickEntryForm`), 38 tests; rules-auditor findings fixed; Q184–Q187 decided;
+  - lab data `apps/web/src/lab/backtest-data.ts` (two SLQ sessions, two rule sets, two live sets) with 12 tests against fixtures.md "Backtest";
+  - `/lab/backtest` (the current set as the hero, sessions, earlier sets, discretionary and ungraded trades apart), `/lab/backtest/session` (running strip, keyboard entry row with a live preview, the session's trades with Grade #N), `/lab/backtest/compare` (the expectancy gap as the hero, figures beside the curves from 1600px, drawdown as step areas, rules kept equally folded away, friction kept on a bad value); 2560 captures; Backtesting sits below the sidebar divider;
+  - ui-reviewer and ux-reviewer findings fixed. Left as minor: (i) definitions on the figures; the Jan session isn't a link in the lab; the header's account selector shows on Compare (the live side comes from other accounts); no Undo or Keys help on the workbench yet (6B, with grading).
 - **6B — sessions and recording live (0027):**
   - sessions and New session;
   - the workbench (quick entry and inline grading);
@@ -196,13 +207,17 @@ The two scopes never share one query result, which is how "never mixes" is held 
 
 | # | Question | Decision |
 |---|---|---|
-| 177 | Does rewording a rule's text start a new cohort? | **No.** `rule_hash` covers the model id, pass mark, group ids and graded flags, and rule ids, kinds and applies-to; not text |
+| 177 | Does rewording a rule's text start a new cohort? | **No.** `rule_hash` covers the model id, pass mark, the graded groups and groups holding scored rules (ids, graded flags), and scored rules' ids, kinds and applies-to; not text, order or Mistakes tags (Q184) |
 | 178 | Friction unit on Compare? | **R per trade** |
 | 179 | FX Replay import? | **Open.** cTrader CSV now; an FX Replay parser is added once Ikram shares its header row (no real rows in the repo). Needed by 6B |
 | 180 | Compare's default live side? | **Live trades graded on the matching `rule_hash`**, switchable to "All live trades on model" |
 | 181 | Must a new backtest trade belong to a session? | **Yes.** Enforced on every path, Add trade and plain Import included (guardrail 5). Trades saved before 0027 group under "No session" |
 | 182 | Do firm rules apply to backtest accounts? | **No.** Challenge cards and buffers are hidden on backtest accounts |
 | 183 | How is a backtest trade's risk checked when grading? | The balance it was sized on (ledger, else notional 10,000); no −5% drawdown cut on backtest accounts |
+| 184 | Do Info rules and Mistakes tags count in `rule_hash`? | **No** (Ikram, 2 Dec). Only scored rules (Check, Hard rule) and graded sections. An ungraded group holding a scored rule still counts, since a hard rule can make a Rule break |
+| 185 | Quick entry above the session's risk (0.01 lot minimum, or the 1.00-lot fallback)? | **Save with a warning** (Ikram, 2 Dec); the grade decides the verdict |
+| 186 | Discretionary backtest trades? | **Shown apart** (Ikram, 2 Dec): a "Discretionary" bucket on `/backtest`, out of model figures, cohorts and Compare |
+| 187 | Cap a session's risk % at your Risk per trade? | **No** (Ikram, 2 Dec); a non-blocking warning when above it |
 
 ## Guardrails (Ikram, 1 Dec 2026)
 1. **`quickEntryForm`:** a deterministic fallback when the balance or `risk_pct` is unset or zero: a notional 10,000 balance at the risk %, or 1.00 lot with no risk %. The cost per lot still gives a valid net R after costs, and lots never become 0.

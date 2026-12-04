@@ -1532,14 +1532,25 @@
 - master-plan §4–§5 and feature-parity "Backtest" updated.
 - **Spec approved by Ikram (2 Dec)** on PR #74, with guardrails 4–6 and Q183. He chose to merge #69–#73 and apply 0026 to prod before any Phase 6 code (the code gate).
 
+## Phase 5 live and the Phase 6 spec merged (2 Dec)
+- **PRs #69–#73 merged** into `main` in order with merge commits, on Ikram's go-ahead (#68 was already in, `d5756cd`): #69 (`261fae2`), #70 (`4b71e6c`), #71 (`3b86c2d`), #72 (`62779c5`), #73 (`b6d224a`). Each stacked PR was retargeted to `main` first, with CI green; `main`'s files matched each tested head.
+- **0026 on prod**, applied after #69 merged: only 0026 was pending; `recaps_rls.sql` and the other nine SQL checks give `ALL_CHECKS_PASSED` and roll back, all 33 allowlist checks pass, and the security advisor matches staging (41 user functions, signed-in only, plus Supabase's own `rls_auto_enable` and the leaked-password note). The CLI is linked back to staging.
+- **PR #74 (Phase 6 spec) merged** (`1c37064`), retargeted to `main` first, CI green; `main`'s files equal its head. **Phase 5 is complete; the code gate is open.**
+
+## Done on 2 Dec (6A so far, branch `phase-6a-backtest-core`; no migration)
+- **Core `backtest/`:** `ruleHash` (Q177: model, pass mark, groups and rules by id with graded, kind and applies-to; text, results and order don't count; a pure-TS SHA-256; Info rules and Mistakes tags don't count either, Q184), `cohorts` / `currentCohort`, `sequenceOrder` (guardrail 2) and `sequenceCurve` (cumulative net R and its drawdown by trade number, friction per trade, Q178; no-R trades counted apart), `adherenceDrift` (Δ = live − backtest, over graded trades with R; greyed under 10 decided; retired rules marked, Q-D), `quickEntryForm` (guardrail 1: lots from the session's risk % on the account's balance, else a notional 10,000, else 1.00 lot; rounded down; 0.01 minimum; commission on the exit fill; Q115; `balanceUsed` for Q183). Hand-calculated tests.
+- **rules-auditor:** fixed: a close before the open (or an unreadable time) is refused, not turned into a short with no R; the stop uses core `validateStop`; grade times compare as instants; retired rules are always marked. Spec wording fixed (order and Mistakes tags not in the hash; the fallbacks; callers leave out missed, sample and discretionary trades; Q183 is 6B's grading caller). **Decided (Ikram, 2 Dec):** Q185 save with a warning (`sizing.riskPct`, `aboveSessionRisk`); Q184 `rule_hash` covers only scored rules and graded sections (Info rules and Mistakes tags left out; an ungraded group with a hard rule still counts, since it can make a Rule break); Q186 discretionary trades apart (`cohorts(...).discretionary`, left out of drift); Q187 a session's risk % above your Risk per trade is allowed, with a warning (6B).
+- **Lab (for Checkpoint A):** `/lab/backtest`, `/lab/backtest/session` and `/lab/backtest/compare` on sample SLQ backtest data; figures in `fixtures.md` "Backtest", tested. Details in phase-6.md "Done in 6A".
+- **Reviews:** ui-reviewer (one hero per screen, the chart theme, a neutral side toggle, the current set shown once, ultrawide) and ux-reviewer (a keyboard-first entry row: focus in the row, HH:MM in your zone, B/S keys, one problem per field with focus moved there; Grade #N on ungraded trades; no sideways scroll at 1024–1280; friction kept on a bad value) findings fixed.
+- **Q184 as built:** an ungraded group still counts in `rule_hash` when it holds a Check or Hard rule (a hard miss there makes a Rule break, and a model with no graded sections scores "% of rules followed"); only Info rules and Mistakes tags are left out.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 5D: merge #68 then #69, and apply 0026 to prod (each on Ikram's go-ahead).
-7. 5F-ii on its PR preview; then merge #68 → #69 → #70 → #71 → #72 → 5F-ii once CI runs again, and 0026 on prod (each on Ikram's go-ahead). Then retarget the Phase 6 spec PR (`phase-6-spec`) to `main` for Ikram's approval, and start 6A.
+6. 6A Checkpoint A: the backtest lab screens on their PR preview (Backtesting, a session's workbench, Live vs Backtest).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1625,13 +1636,17 @@
 | 174 | *(closed 1 Dec: kept as built, Ikram)* Custom stats "right after a rule break": yesterday's last trade counts for today's first (applied, across days). Keep that? And should a discretionary trade that missed a hard rule count as a rule break (today it doesn't, its verdict is Discretionary)? | 5F-i Checkpoint A |
 | 175 | *(closed 1 Dec: kept as built, per account, Ikram)* "Trade N of the day" and "later the same day as a loss" are per account (applied). Or across all your accounts (your day as a trader)? | 5F-i Checkpoint A |
 | 176 | *(closed 1 Dec: kept as built, at least N, Ikram)* "After N losses" means at least N in a row (applied), so "after 1 loss" includes trades after 3 losses. Keep, or exactly N? | 5F-i Checkpoint A |
-| 177 | *(closed 1 Dec: no, Ikram)* Does rewording a rule's text start a new backtest cohort? `rule_hash` covers ids, kinds, applies-to, groups and pass mark only | — |
+| 177 | *(closed 1 Dec: no, Ikram)* Does rewording a rule's text start a new backtest cohort? `rule_hash` covers ids, kinds, applies-to, groups and pass mark only, scored rules only (Q184) | — |
 | 178 | *(closed 1 Dec: R per trade, Ikram)* Compare's friction unit: R per trade, or pips? | — |
 | 179 | FX Replay import: share its export's header row (no real rows), so its parser can be written. Until then only cTrader imports into a session | 6B |
 | 180 | *(closed 1 Dec: the matching `rule_hash`, switchable to all live trades on the model, Ikram)* Compare's default live side? | — |
 | 181 | *(closed 1 Dec: yes; older backtest trades under "No session", Ikram)* Must a new backtest trade belong to a session? Enforced on every save path (guardrail 5, approved 2 Dec) | — |
 | 182 | *(closed 1 Dec: no; challenge cards and buffers hidden, Ikram)* Do firm rules apply to backtest accounts? | — |
 | 183 | *(closed 2 Dec: yes, Ikram)* Grading a backtest trade: check the risk cap on the balance it was sized on (the ledger, else the notional 10,000), and skip the −5% drawdown cut on backtest accounts? | 6A Checkpoint A |
+| 184 | *(closed 2 Dec: no, Info rules and Mistakes tags are left out of `rule_hash`, Ikram)* An Info rule never counts toward a grade, but adding, removing or changing one starts a new cohort (the spec's earlier wording). Leave Info rules out of `rule_hash`? And should changing a rule's Mistakes tag start one (today it doesn't)? | 6A Checkpoint A |
+| 185 | *(closed 2 Dec: save with a warning, Ikram)* When even 0.01 lot is above the session's risk % (a very wide stop), or the 1.00-lot fallback (no risk %) is above your cap: block Save, or save with a warning and grade it a Rule break (built: saved, marked "minimum" / "fixed")? | 6A Checkpoint A |
+| 186 | *(closed 2 Dec: shown apart, a "Discretionary" bucket on `/backtest`; out of model stats, cohorts and Compare, Ikram)* Discretionary backtest trades are left out of cohorts, curves and drift by the caller (Q140). Leave them out, or show them apart? | 6C |
+| 187 | *(closed 2 Dec: no cap; a non-blocking warning, Ikram)* A session's risk % above your Risk per trade makes every trade in it a Rule break. Cap a session's risk % at your Risk per trade when it is saved (0027)? | 6B |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use
