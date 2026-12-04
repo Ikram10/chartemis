@@ -1608,7 +1608,11 @@
 - **Checkpoint A (6C-ii-a) approved by Ikram (4 Dec)** on the PR #79 preview.
 - **Live:** `/backtest/compare` (the live side: graded, rule-following live trades on the models you backtest, every non-backtest account); the session Stats rule-set filter (Q194); New session makes your backtest account when you have none (Q195); the `/backtest` hero links Compare. Details in phase-6.md "Done in 6C-ii-b".
 - **Reviews:** server-code and rules findings fixed. Locally: 1,626 unit tests, lint, typecheck, build and e2e (backtest and smoke) pass.
-- **Questions for Ikram:** Q196–Q198.
+- **PR #80** opened (4 Dec), stacked on #79. **6C-ii-b approved by Ikram (4 Dec).**
+- **Decided (Ikram, 4 Dec):**
+  - **Q196:** Compare's live side reads every **active** live account, whatever the header selects (so it works with a backtest account selected and across a run of prop accounts); archived accounts are left out. The page names how many live accounts it read;
+  - **Q197:** discretionary live trades are left out of Compare entirely, with no line of their own (no model rules or backtest set to compare);
+  - **Q198:** the account New session makes starts on the session's studied-on day. Nothing warns about a backtest trade opened before an account's start date (none such check exists).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
@@ -1616,8 +1620,8 @@
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6C-ii-b staging test on its preview: New session with no backtest account makes "Backtest"; a second New session reuses it; grade a trade, edit the model, check the hero; open Compare; a session graded across the edit shows the rule-set filter. Then merge #79 and the 6C-ii-b PR (no migration). **Phase 6 is then complete.**
-7. Answer Q188–Q192 and Q196–Q198. Share the FX Replay export's header row when you can (Q179).
+6. 6C-ii-b check on the PR #80 preview, once CI is green: New session with no backtest account makes "Backtest"; a second New session reuses it; grade a trade, edit the model, check the hero; open Compare; a session graded across the edit shows the rule-set filter. Then merge #79 and #80 (no migration). **Phase 6 is then complete.**
+7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1722,9 +1726,9 @@
 | 193 | *(closed 4 Dec: the active rule set, the present rules' `rule_hash`, with older sets linked, Ikram)* The `/backtest` hero is the rule set of the model's **newest grade** ("latest rules graded"). After a model edit with nothing graded on the new rules, it is still that older set. Keep it (labelled), or hash the model's present rules and say "No trades graded on your present rules yet" until one is? | 6C-i Checkpoint A |
 | 194 | *(closed 4 Dec: pooled by default, with a rule-set filter when there is more than one, Ikram)* A session graded across a model edit pools its rule sets on its Stats tab, and says "graded on N rule sets" (each set has its own Stats). Keep pooled, or split the session's Stats by rule set? | 6C-i Checkpoint A |
 | 195 | *(closed 3 Dec: New session creates the backtest account when you have none, Ikram)* Why must you add a backtest account before backtesting? | — |
-| 196 | Compare's live side reads every non-backtest account, archived ones too, and ignores the header's account selection (a finished challenge is still evidence for a model). Keep, or follow the header selection like the Dashboard and Reports? | 6C-ii-b staging test |
-| 197 | Discretionary live trades are left out of Compare and its drift (Q140, Q186). Give them their own line on Compare, as `/backtest` has? | 6C-ii-b staging test |
-| 198 | The account New session makes (Q195) starts on the session's studied-on day (no time zone needed; the ledger doesn't read a start date). Keep, or the day you save? | 6C-ii-b staging test |
+| 196 | *(closed 4 Dec: every active live account, whatever the header selects; the count named on the page, Ikram)* Compare's live side reads every non-backtest account, archived ones too, and ignores the header's account selection (a finished challenge is still evidence for a model). Keep, or follow the header selection like the Dashboard and Reports? | 6C-ii-b staging test |
+| 197 | *(closed 4 Dec: left out entirely, no own line, Ikram)* Discretionary live trades are left out of Compare and its drift (Q140, Q186). Give them their own line on Compare, as `/backtest` has? | 6C-ii-b staging test |
+| 198 | *(closed 4 Dec: the studied-on day; replayed trades before it never warn, Ikram)* The account New session makes (Q195) starts on the session's studied-on day (no time zone needed; the ledger doesn't read a start date). Keep, or the day you save? | 6C-ii-b staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

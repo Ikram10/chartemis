@@ -43,7 +43,14 @@ async function Body({ searchParams }: { searchParams: Search }) {
         </p>
       ))}
       {view.modelId ? (
-        <BacktestCompare view={view} />
+        <>
+          <p className="type-label text-muted-foreground">
+            {live.read && live.accounts === 0
+              ? "Live side: no active live accounts."
+              : `Live side: your ${live.accounts === 1 ? "active live account" : `${live.accounts} active live accounts`}, whatever the header selects. Discretionary trades are left out.`}
+          </p>
+          <BacktestCompare view={view} />
+        </>
       ) : !data.gradesRead ? null : (
         <EmptyState
           title="Grade a backtest trade first"
