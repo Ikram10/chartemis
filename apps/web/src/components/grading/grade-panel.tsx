@@ -18,7 +18,7 @@ import {
   type ModelRule,
   type RuleResult,
 } from "@chartemis/core";
-import { Check, ImageUp, Lock, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,6 +42,7 @@ import {
 } from "@/lib/grading/engine";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
+import { resultLook } from "./result-style";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ScoreRing, scoreText } from "./score-ring";
@@ -63,6 +64,7 @@ function RuleRow({
   onReason,
   reasonRef,
   onDone,
+  discretionary,
 }: {
   rule: ModelRule;
   keyNumber: number | null;
@@ -73,6 +75,8 @@ function RuleRow({
   reasonRef?: (el: HTMLInputElement | null) => void;
   /** Escape or Enter in the reason field: back to the panel. */
   onDone: () => void;
+  /** A discretionary trade: a hard miss is not a rule break (Q101), so it isn't crimson (Q19). */
+  discretionary: boolean;
 }) {
   const id = useId();
   const options: RuleResult[] = rule.kind === "check" ? ["met", "missed", "na"] : ["met", "missed"];
@@ -106,32 +110,31 @@ function RuleRow({
                 <Lock aria-hidden strokeWidth={1.5} className="size-3" />
                 {RULE_KIND_LABELS.hard}
               </span>
-              {result === "missed" ? <RuleBreakBadge /> : null}
+              {result === "missed" && !discretionary ? <RuleBreakBadge /> : null}
             </span>
           ) : null}
         </div>
-        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 rounded-md ring-1 ring-[var(--control-border)] ring-inset">
-          {options.map((o) => (
-            <button
-              key={o}
-              type="button"
-              role="radio"
-              aria-checked={result === o}
-              onClick={() => onSet(o)}
-              className={cn(
-                "type-label h-7 px-2.5 first:rounded-l-md last:rounded-r-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                "inline-flex items-center gap-1",
-                result === o
-                  ? o === "missed"
-                    ? "bg-foreground font-medium text-background"
-                    : "bg-raised font-medium text-foreground ring-1 ring-foreground ring-inset"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {result === o && o === "met" ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
-              {RESULT_LABEL[o]}
-            </button>
-          ))}
+        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5">
+          {options.map((o) => {
+            const look = resultLook(o, result === o, rule.kind === "hard" ? "hard" : "check", discretionary);
+            const Icon = look.icon === "check" ? Check : look.icon === "x" ? X : look.icon === "minus" ? Minus : null;
+            return (
+              <button
+                key={o}
+                type="button"
+                role="radio"
+                aria-checked={result === o}
+                onClick={() => onSet(o)}
+                className={cn(
+                  "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  look.className,
+                )}
+              >
+                {Icon ? <Icon aria-hidden strokeWidth={2.5} className={cn("size-3", look.icon === "check" && "text-laurel")} /> : null}
+                {RESULT_LABEL[o]}
+              </button>
+            );
+          })}
         </div>
       </div>
       {result === "missed" ? (
@@ -204,14 +207,15 @@ function ChipGroup({
               onClick={() => !by && onToggle(t.id)}
               aria-describedby={by ? `${id}-${t.id}-by` : undefined}
               className={cn(
-                "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 on
                   ? category.kind === "mistakes"
-                    ? "bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] text-ochre ring-transparent"
-                    : "bg-raised font-medium text-foreground ring-foreground"
-                  : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                    ? "bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] font-medium text-ochre"
+                    : "chip-on"
+                  : "chip-off",
               )}
             >
+              {on ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
               {t.value}
               {by ? (
                 <span id={`${id}-${t.id}-by`} className="type-micro text-muted-foreground">
@@ -721,8 +725,8 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                       backToPanel();
                     }}
                     className={cn(
-                      "type-label h-8 rounded-md px-3 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      draft.modelId === m.id ? "bg-raised font-medium text-foreground ring-foreground" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                      "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      draft.modelId === m.id ? "chip-on" : "chip-off",
                     )}
                   >
                     {m.name}
@@ -808,6 +812,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                         onSet={(res) => set(r, res)}
                         onReason={(text) => store().change(slug, (d) => ({ ...d, reasons: { ...d.reasons, [r.id]: text } }))}
                         onDone={backToPanel}
+                        discretionary={draft.discretionary}
                         reasonRef={(el) => {
                           if (el) reasonInputs.current.set(r.id, el);
                           else reasonInputs.current.delete(r.id);
@@ -885,8 +890,8 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                         backToPanel();
                       }}
                       className={cn(
-                        "type-label h-7 rounded-sm px-2 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                        draft.emotion === em ? "bg-raised font-medium text-foreground ring-foreground" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                        "type-label h-7 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        draft.emotion === em ? "chip-on" : "chip-off",
                       )}
                     >
                       {em}

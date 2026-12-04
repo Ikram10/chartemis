@@ -43,8 +43,8 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
-                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap ring-1 ring-inset tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      slug === current ? "bg-raised font-medium text-foreground ring-foreground/40" : "text-muted-foreground ring-[var(--control-border)] hover:text-foreground",
+                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      slug === current ? "chip-on" : "chip-off",
                     )}
                   >
                     {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
