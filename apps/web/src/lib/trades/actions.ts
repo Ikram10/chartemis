@@ -8,7 +8,7 @@
  */
 import { checkExcursionFills, tradePayload, tradeProblems } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
-import { deriveTradeForm, entryFormOf } from "@/components/entry/entry-context";
+import { deriveTradeForm, entryFormOf, sessionFor } from "@/components/entry/entry-context";
 import type { SaveTradeResult } from "@/components/entry/add-trade";
 import { requireUser } from "@/lib/auth/user";
 import type { Json } from "@/lib/supabase/database.types";
@@ -28,6 +28,13 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
   if (!ctx.accounts.some((a) => a.id === parsed.accountId) || !ctx.instruments.some((i) => i.id === parsed.pair) || (parsed.model !== null && !ctx.models.some((m) => m.id === parsed.model))) {
     return { ok: false, message: "That account, pair or model is no longer available. Reload the page." };
   }
+  // Q181 and guardrail 6: a backtest account's trade belongs to one of its open sessions and takes
+  // that session's model; a live account's trade never has one. 0027 checks the same.
+  const account = ctx.accounts.find((a) => a.id === parsed.accountId)!;
+  const session = account.backtest ? sessionFor(parsed, ctx) : null;
+  if (account.backtest && !session) return { ok: false, message: "Choose a backtest session for this trade." };
+  if (!account.backtest && parsed.backtestSessionId) return { ok: false, message: "Only a backtest account's trades belong to a session." };
+  if (session && parsed.model !== session.modelId) return { ok: false, message: "A session's trades use its model." };
   const derived = deriveTradeForm(parsed, ctx);
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
   const payload = tradePayload({
@@ -40,6 +47,7 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
     form: entryFormOf(parsed, ctx),
     derived,
     timeZone: ctx.settings.timeZone,
+    backtestSessionId: session?.id ?? null,
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
@@ -48,6 +56,10 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
   if (error || typeof data !== "number") return { ok: false, message: refused(error ?? {}).message };
   revalidatePath("/trades");
   revalidatePath("/");
+  if (session) {
+    revalidatePath("/backtest", "layout");
+    return { ok: true, href: `/backtest/${session.id}` };
+  }
   return { ok: true, href: "/trades" };
 }
 

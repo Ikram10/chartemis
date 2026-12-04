@@ -108,7 +108,8 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   await expect(nav.getByRole("link", { name: "Progress Tracker" })).toHaveAttribute("href", "/progress");
   await expect(nav.getByRole("link", { name: "Notebook" })).toHaveAttribute("href", "/notebook");
   await expect(nav.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports/performance");
-  await expect(nav.getByRole("link")).toHaveCount(9);
+  await expect(nav.getByRole("link", { name: "Backtesting" })).toHaveAttribute("href", "/backtest");
+  await expect(nav.getByRole("link")).toHaveCount(10);
   await expect(page.getByRole("main")).not.toContainText("Soon");
   await expect(nav).not.toContainText("Soon");
   await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);

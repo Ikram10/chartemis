@@ -11,21 +11,23 @@ import { loadEntryContext } from "@/lib/trades/data";
 /** Add trade (Phase 4B-i): the approved form on the user's own accounts, instruments, models and settings. */
 export const metadata: Metadata = { title: "Add trade" };
 
-export default function AddTradePage() {
+export default function AddTradePage({ searchParams }: PageProps<"/add-trade">) {
   return (
     <AppShell active={null} variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Add trade" soon dateRange="" account={null} viewMode={<UnitControl pathname="/add-trade" />} />
         <Suspense fallback={<div aria-hidden className="card-surface h-96" />}>
-          <Form />
+          <Form searchParams={searchParams} />
         </Suspense>
       </div>
     </AppShell>
   );
 }
 
-async function Form() {
-  const { selectedAccountId, hasSettings, ...context } = await loadEntryContext("/add-trade");
+async function Form({ searchParams }: { searchParams: PageProps<"/add-trade">["searchParams"] }) {
+  const [{ selectedAccountId, hasSettings, ...context }, query] = await Promise.all([loadEntryContext("/add-trade"), searchParams]);
+  // From a session's page (`?session=`): the form starts on its account, session and model.
+  const session = typeof query.session === "string" ? context.sessions?.find((x) => x.id === query.session) : undefined;
   // One next step when something the form needs is missing.
   const missing = !context.accounts.length
     ? { text: "Add an account first: every trade belongs to one.", href: "/settings/accounts/add", action: "Add an account" }
@@ -44,5 +46,9 @@ async function Form() {
       </div>
     );
   }
-  return <AppAddTrade context={context} accountId={selectedAccountId} />;
+  return session ? (
+    <AppAddTrade context={{ ...context, backHref: `/backtest/${session.id}` }} accountId={session.accountId} session={{ id: session.id, modelId: session.modelId }} />
+  ) : (
+    <AppAddTrade context={context} accountId={selectedAccountId} />
+  );
 }

@@ -421,6 +421,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     }
     store().commit(slug, prepared.grade, newRev);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
+    // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
+    const back = returnPath();
+    if (back) return router.push(back as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
     router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);
   };
@@ -704,7 +707,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                   buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
                 }}
               >
-                {src.models.map((m) => (
+                {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -734,7 +737,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             <p className="type-label text-muted-foreground">
               {draft.discretionary
                 ? "Graded against the model it partly follows; the verdict reads Discretionary."
-                : modelSource === "logged"
+                : t.lockedModelId
+                  ? "The session's model: a backtest session's trades are graded on it."
+                  : modelSource === "logged"
                   ? "The model you logged before entry. Changing it starts the rules again."
                   : modelSource === "suggested"
                     ? "Suggested from your last graded trade on this pair and session. Check it; changing it starts the rules again."
@@ -962,4 +967,11 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       </section>
     </div>
   );
+}
+
+/** `?return=` when it is a backtest session's page (nothing else, so the link can't send you off-site). */
+function returnPath(): string | null {
+  if (typeof window === "undefined") return null;
+  const r = new URLSearchParams(window.location.search).get("return");
+  return r && /^\/backtest\/[0-9a-f-]{36}$/i.test(r) ? r : null;
 }

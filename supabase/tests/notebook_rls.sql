@@ -117,12 +117,12 @@ begin
     if not ok then raise exception 'FAILED: a % was written directly', tc.name; end if;
   end loop;
 
-  -- The built-in folders, added once.
+  -- The built-in folders, added once (Backtesting since 0027).
   perform public.ensure_notebook();
   perform public.ensure_notebook();
-  if (select count(*) from public.note_folders) <> 4
-     or (select array_agg(name order by sort) from public.note_folders) <> array['Trade Notes', 'Daily Journal', 'Sessions Recap', 'My notes'] then
-    raise exception 'FAILED: ensure_notebook did not add the four folders exactly once';
+  if (select count(*) from public.note_folders) <> 5
+     or (select array_agg(name order by sort) from public.note_folders) <> array['Trade Notes', 'Daily Journal', 'Sessions Recap', 'My notes', 'Backtesting'] then
+    raise exception 'FAILED: ensure_notebook did not add the five folders exactly once';
   end if;
   select id into f_trade from public.note_folders where kind = 'trade';
   select id into f_day from public.note_folders where kind = 'day';

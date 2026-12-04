@@ -19,7 +19,8 @@ import { formatR } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
-import type { BtCohortCard, BtFigures, BtSessionRow, BtTrade, CompareView } from "@/lab/backtest-data";
+import type { BacktestTrade, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
+import type { BtCohortCard, CompareView } from "@/lab/backtest-data";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -37,7 +38,8 @@ export function SampleBadge() {
 }
 
 /** Sessions · Live vs Backtest, as links (each is its own page). */
-export function BacktestNav({ active }: { active: "sessions" | "session" | "compare" }) {
+/** Sessions · Live vs Backtest; `base` is "/lab/backtest" or "/backtest". Compare is hidden until it is built (6C) in the app. */
+export function BacktestNav({ active, base = "/lab/backtest", compare = true }: { active: "sessions" | "session" | "compare"; base?: string; compare?: boolean }) {
   const item = (id: "sessions" | "compare", href: string, label: string) => (
     <Link
       href={href as Route}
@@ -53,8 +55,8 @@ export function BacktestNav({ active }: { active: "sessions" | "session" | "comp
   );
   return (
     <nav aria-label="Backtesting" className="flex items-center gap-1">
-      {item("sessions", "/lab/backtest", active === "session" ? "← Sessions" : "Sessions")}
-      {item("compare", "/lab/backtest/compare", "Live vs Backtest")}
+      {item("sessions", base, active === "session" ? "← Sessions" : "Sessions")}
+      {compare ? item("compare", `${base}/compare`, "Live vs Backtest") : null}
     </nav>
   );
 }
@@ -97,42 +99,89 @@ function FigureRow({ f }: { f: BtFigures }) {
 
 // ---------------------------------------------------------------- /backtest
 
-export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { sessions: readonly BtSessionRow[]; cohorts: readonly BtCohortCard[]; discretionary: { trades: number; netR: number }; notGraded: number }) {
-  const current = cohorts.find((c) => c.current)!;
-  const earlier = cohorts.filter((c) => !c.current).reverse();
+export interface BacktestHero {
+  readonly title: string;
+  readonly figures: BtFigures;
+  readonly note: string;
+  /** "Compare with live", or null until Compare is built (6C). */
+  readonly compareHref: string | null;
+}
+
+/** Trades counted apart: their count, net R over those with an R, and how many have none (4A). */
+type Bucket = { readonly trades: number; readonly netR: number; readonly withoutR?: number };
+
+/** A bucket's net R in brackets, "—" with no R at all, and the trades left out for having none. */
+function BucketR({ bucket }: { bucket: Bucket }) {
+  const withR = bucket.trades - (bucket.withoutR ?? 0);
+  if (!bucket.trades) return null;
+  return (
+    <>
+      (
+      {withR ? <SignedRText value={bucket.netR} bySign muted={isSmallSample(bucket.trades)} /> : "—"}
+      {bucket.withoutR ? `, ${bucket.withoutR} without R` : ""})
+    </>
+  );
+}
+
+export interface BacktestHomeProps {
+  readonly sessions: readonly BtSessionRow[];
+  /** The hero: the current rule set (lab). Null in the app until the 6C cohorts, and with no graded trades. */
+  readonly hero: BacktestHero | null;
+  /** Earlier rule sets (lab; the app shows them in 6C). */
+  readonly earlier?: readonly BtCohortCard[];
+  readonly discretionary: Bucket;
+  readonly notGraded: number;
+  readonly notGradedHref: string | null;
+  /** Backtest trades from before sessions (Q181), counted apart. */
+  readonly noSession?: Bucket | null;
+  /** New session, or null (the lab's is off). */
+  readonly newSessionHref: string | null;
+}
+
+export function BacktestHome({ sessions, hero, earlier = [], discretionary, notGraded, notGradedHref, noSession, newSessionHref }: BacktestHomeProps) {
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="bt-current" className="card-surface flex flex-col gap-5 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="bt-current" className="type-label text-muted-foreground">
-              {`SLQ · current rules (since ${current.since}) · ${trades(current.figures.trades)}`}
-            </h2>
-            <SignedRText value={current.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(current.figures.trades)} />
-            <p className="type-label text-muted-foreground">Net R after costs, backtest only. Discretionary trades are counted apart.</p>
+      {hero ? (
+        <section aria-labelledby="bt-current" className="card-surface flex flex-col gap-5 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="bt-current" className="type-label text-muted-foreground">
+                {`${hero.title} · ${trades(hero.figures.trades)}`}
+              </h2>
+              <SignedRText value={hero.figures.netR} bySign className="type-kpi-hero" muted={isSmallSample(hero.figures.trades)} />
+              <p className="type-label text-muted-foreground">{hero.note}</p>
+            </div>
+            {hero.compareHref ? (
+              <Link href={hero.compareHref as Route} className={buttonVariants({ variant: "secondary" })}>
+                Compare with live
+              </Link>
+            ) : null}
           </div>
-          <Link href={"/lab/backtest/compare" as Route} className={buttonVariants({ variant: "secondary" })}>
-            Compare with live
-          </Link>
-        </div>
-        <FigureRow f={current.figures} />
-      </section>
+          <FigureRow f={hero.figures} />
+        </section>
+      ) : null}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", earlier.length > 0 && "min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
       <section aria-labelledby="bt-sessions" className="card-surface flex min-w-0 flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <h2 id="bt-sessions" className="type-card-title">
             Your sessions
           </h2>
-          <Button disabled title="Built in 6B">
-            New session
-          </Button>
+          {newSessionHref ? (
+            <Link href={newSessionHref as Route} className={buttonVariants()}>
+              New session
+            </Link>
+          ) : (
+            <Button disabled title="Built in 6B">
+              New session
+            </Button>
+          )}
         </div>
         <Table className="text-[13px]" scrollLabel="Your sessions">
           <TableHeader>
             <TableRow>
-              {["Session", "Model", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
-                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 4 && "text-right")}>
+              {["Session", "Model", "Account", "Studied on", "Market range", "Trades", "Net R", "W / BE / L", "Discipline", "Sample goal"].map((h, i) => (
+                <TableHead key={h} className={cn("type-micro text-muted-foreground", i >= 5 && "text-right", (i === 2 || i === 3) && "hidden xl:table-cell", i === 7 && "hidden lg:table-cell")}>
                   {h}
                 </TableHead>
               ))}
@@ -141,37 +190,44 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
           <TableBody>
             {sessions.map((s) => {
               const small = isSmallSample(s.figures.trades);
-              const done = Math.min(1, s.figures.trades / s.goal);
+              const done = s.goal ? Math.min(1, s.figures.trades / s.goal) : null;
               return (
                 <TableRow key={s.id} className="h-10">
                   <TableCell className="font-medium">
-                    {s.id === "mar" ? (
-                      <Link href={"/lab/backtest/session" as Route} className="rounded-sm underline decoration-muted-foreground/60 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    {s.href ? (
+                      <Link href={s.href as Route} className="rounded-sm underline decoration-muted-foreground/60 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring">
                         {s.name}
                       </Link>
                     ) : (
                       s.name
                     )}
+                    {s.archived ? <span className="type-label font-normal text-muted-foreground"> · archived</span> : null}
                   </TableCell>
                   <TableCell>{s.model}</TableCell>
-                  <TableCell className="text-muted-foreground">{s.studiedOn}</TableCell>
+                  <TableCell className="hidden text-muted-foreground xl:table-cell">{s.account}</TableCell>
+                  <TableCell className="hidden text-muted-foreground xl:table-cell">{s.studiedOn}</TableCell>
                   <TableCell className="text-muted-foreground">{s.range}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {s.trades}
                     {s.discretionary || s.toGrade ? <span className="type-label font-normal text-muted-foreground">{` (${s.trades - s.discretionary - s.toGrade} rule-following)`}</span> : null}
                   </TableCell>
                   <TableCell className="text-right">
-                    <SignedRText value={s.figures.netR} bySign muted={small} />
+                    {/* No rule-following graded trade yet: "—", never 0.00R (non-negotiable 2). */}
+                    {s.figures.trades ? <SignedRText value={s.figures.netR} bySign muted={small} /> : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{`${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}`}</TableCell>
-                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{discipline(s.figures.discipline)}</TableCell>
+                  <TableCell className={cn("hidden text-right tabular-nums lg:table-cell", small && "text-muted-foreground")}>{s.figures.trades ? `${s.figures.wins} / ${s.figures.breakevens} / ${s.figures.losses}` : "—"}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", small && "text-muted-foreground")}>{s.figures.trades ? discipline(s.figures.discipline) : "—"}</TableCell>
                   <TableCell className="text-right">
-                    <span className="flex items-center justify-end gap-2 tabular-nums">
-                      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-raised" aria-hidden>
-                        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${done * 100}%` }} />
+                    {done === null ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <span className="flex items-center justify-end gap-2 tabular-nums">
+                        <span className="h-1.5 w-16 overflow-hidden rounded-full bg-raised" aria-hidden>
+                          <span className="block h-full rounded-full bg-moonlight" style={{ width: `${done * 100}%` }} />
+                        </span>
+                        {`${s.figures.trades} of ${s.goal}`}
                       </span>
-                      {`${s.figures.trades} of ${s.goal}`}
-                    </span>
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -181,21 +237,33 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
         <p className="type-label text-muted-foreground">Figures count rule-following graded trades. The sample goal counts the same trades.</p>
         <p className="type-label border-t border-border pt-3 text-muted-foreground">
           <span className="font-medium text-foreground">
-            Apart from every rule set:
+            {hero || earlier.length ? "Apart from every rule set:" : "Counted apart:"}
           </span>{" "}
-          {trades(discretionary.trades)} discretionary (<SignedRText value={discretionary.netR} bySign muted={isSmallSample(discretionary.trades)} />) · <Link href={"/lab/backtest/session" as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {trades(notGraded)} not graded yet
-          </Link>
+          {trades(discretionary.trades)} discretionary <BucketR bucket={discretionary} /> ·{" "}
+          {notGradedHref && notGraded > 0 ? (
+            <Link href={notGradedHref as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {trades(notGraded)} not graded yet
+            </Link>
+          ) : (
+            `${trades(notGraded)} not graded yet`
+          )}
+          {noSession && noSession.trades > 0 ? (
+            <>
+              {" · "}
+              {trades(noSession.trades)} with no session, from before sessions <BucketR bucket={noSession} />
+            </>
+          ) : null}
         </p>
       </section>
 
+      {earlier.length ? (
       <section aria-labelledby="bt-cohorts" className="card-surface flex flex-col gap-3 p-5">
         <h2 id="bt-cohorts" className="type-card-title">
           Earlier SLQ rule sets
         </h2>
         <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. The current set is above.</p>
         <div className="grid gap-4 lg:grid-cols-2 min-[2200px]:grid-cols-1">
-          {earlier.map((c) => (
+          {[...earlier].reverse().map((c) => (
             <article key={c.key} className="flex flex-col gap-4 rounded-md bg-raised p-4" aria-labelledby={`cohort-${c.hash}`}>
               <h3 id={`cohort-${c.hash}`} className="type-body font-medium">
                 {c.label}
@@ -219,6 +287,7 @@ export function BacktestHome({ sessions, cohorts, discretionary, notGraded }: { 
           ))}
         </div>
       </section>
+      ) : null}
       </div>
     </div>
   );
@@ -546,18 +615,25 @@ export function EntryRow({ start, session, balance, riskCapPct, instrument, sett
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
-function gradeText(t: BtTrade): { text: string; tone?: string; toGrade?: boolean } {
+function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: boolean } {
   const s = t.snapshot;
   if (!s) return { text: "To grade", tone: "text-ochre", toGrade: true };
   if (s.discretionary) return { text: "Discretionary" };
-  const score = `${s.score.passed} of ${s.score.total} sections`;
+  const score = `${s.score.passed} of ${s.score.total} ${s.score.basis === "sections" ? "sections" : "rules"}`;
   return s.verdict === "rule-break" ? { text: `${score} · Rule break`, tone: "text-crimson" } : { text: score };
 }
 
-export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) {
+/**
+ * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
+ * graded (app); without it the lab says what "Grade #N" will do.
+ */
+export function SessionTrades({ trades: list, tradeBase }: { trades: readonly BacktestTrade[]; tradeBase?: string }) {
+  const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
+  // The grading panel, which returns to this session after Save.
+  const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/grade/${t.id}?return=${encodeURIComponent(`/backtest/${t.session}`)}` : `/grade/${t.id}`) : undefined;
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section aria-labelledby="session-trades" className="card-surface flex flex-col gap-3 p-5">
+    <section aria-labelledby="session-trades" className="card-surface flex w-full max-w-[1200px] flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
         Trades in this session
       </h2>
@@ -565,7 +641,7 @@ export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) 
         <TableHeader>
           <TableRow>
             {["#", "Market date", "Open", "Side", "Net R", "Grade"].map((h, i) => (
-              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 4 && "text-right")}>
+              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 4 && "text-right", i === 5 && "pl-6")}>
                 {h}
               </TableHead>
             ))}
@@ -576,15 +652,27 @@ export function SessionTrades({ trades: list }: { trades: readonly BtTrade[] }) 
             const g = gradeText(t);
             return (
               <TableRow key={t.id} className="h-10">
-                <TableCell className="tabular-nums text-muted-foreground">{t.n}</TableCell>
+                <TableCell className="tabular-nums text-muted-foreground">
+                  {tradeHref ? (
+                    <Link href={tradeHref(t) as Route} aria-label={`Trade #${t.n}`} className="rounded-sm underline decoration-muted-foreground/60 underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {t.n}
+                    </Link>
+                  ) : (
+                    t.n
+                  )}
+                </TableCell>
                 <TableCell>{DAY.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="tabular-nums">{TIME.format(new Date(t.openedAt))}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
                 <TableCell className="text-right">
-                  <RValue value={t.r} />
+                  {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
-                <TableCell className={g.tone}>
-                  {g.toGrade ? (
+                <TableCell className={cn("pl-6", g.tone)}>
+                  {g.toGrade && gradeHref ? (
+                    <Link href={gradeHref(t) as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      Grade #{t.n}
+                    </Link>
+                  ) : g.toGrade ? (
                     <button
                       type="button"
                       onClick={() => setNote(`Lab: in 6B, this opens the grading panel for trade #${t.n} here.`)}
@@ -625,9 +713,9 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
       <Fig label="Discipline" muted={small}>
         {discipline(f.discipline)}
       </Fig>
-      <Fig label="Sample goal">{`${f.trades} of ${session.goal}`}</Fig>
+      <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
       </div>
-      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades; ${session.discretionary} discretionary and ${session.toGrade} to grade are apart.`}</p>
+      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades${apart(session.discretionary, session.toGrade)}.`}</p>
     </section>
   );
 }
@@ -1001,4 +1089,10 @@ export function BacktestCompare({ view }: { view: CompareView }) {
       <DriftTable rows={view.drift} />
     </div>
   );
+}
+
+/** "; 2 discretionary and 1 to grade are apart", or nothing when both are 0. */
+function apart(discretionary: number, toGrade: number): string {
+  const parts = [discretionary ? `${discretionary} discretionary` : null, toGrade ? `${toGrade} to grade` : null].filter(Boolean);
+  return parts.length ? `; ${parts.join(" and ")} ${parts.length > 1 || discretionary + toGrade > 1 ? "are" : "is"} apart` : "";
 }

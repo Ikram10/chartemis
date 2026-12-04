@@ -1,0 +1,475 @@
+-- Checks for migration 0027 (backtest sessions). One DO block: it creates two throwaway users, runs
+-- every check, then ALWAYS raises an exception, so Postgres rolls everything back.
+--
+-- Run against staging:
+--   pnpm exec supabase db query --remote --yes -f supabase/tests/backtest_rls.sql
+--
+-- The command therefore always ends in an error. PASS = the message is ALL_CHECKS_PASSED.
+-- Any other message, including one starting FAILED:, is a failure.
+
+do $test$
+declare
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  ty_bt uuid := gen_random_uuid();
+  ty_live uuid := gen_random_uuid();
+  acc_bt uuid := gen_random_uuid();
+  acc_bt2 uuid := gen_random_uuid();
+  acc_live uuid := gen_random_uuid();
+  acc_b uuid := gen_random_uuid();
+  inst uuid := gen_random_uuid();
+  mdl uuid := gen_random_uuid();
+  mdl2 uuid := gen_random_uuid();
+  s1 uuid := gen_random_uuid();
+  s2 uuid := gen_random_uuid();
+  s3 uuid := gen_random_uuid();
+  t1 uuid := gen_random_uuid();
+  t_live uuid := gen_random_uuid();
+  t_old uuid := gen_random_uuid();
+  n1 uuid := gen_random_uuid();
+  imp uuid;
+  imp2 uuid;
+  ty_live2 uuid := gen_random_uuid();
+  acc_live2 uuid := gen_random_uuid();
+  sess jsonb;
+  good jsonb;
+  trade jsonb;
+  file jsonb;
+  body jsonb := '{"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Plan"}]}]}';
+  f_bt uuid;
+  f_free uuid;
+  v integer;
+  n integer;
+  ok boolean;
+  msg text;
+  tc record;
+begin
+  insert into auth.users (id, email) values
+    (a, 'rls-check-a-' || a || '@example.invalid'),
+    (b, 'rls-check-b-' || b || '@example.invalid');
+
+  -- Catalog: RLS on, select only, helpers closed, the two RPCs for signed-in users only.
+  if not (select c.relrowsecurity from pg_class c join pg_namespace ns on ns.oid = c.relnamespace where ns.nspname = 'public' and c.relname = 'backtest_sessions') then
+    raise exception 'FAILED: backtest_sessions is missing or has RLS off';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'backtest_sessions' and (cmd <> 'SELECT' or roles <> '{authenticated}')) then
+    raise exception 'FAILED: backtest_sessions has a write policy, or a policy for another role';
+  end if;
+  if has_table_privilege('authenticated', 'public.backtest_sessions', 'insert') or has_table_privilege('authenticated', 'public.backtest_sessions', 'update')
+    or has_table_privilege('authenticated', 'public.backtest_sessions', 'delete') or has_table_privilege('anon', 'public.backtest_sessions', 'select') then
+    raise exception 'FAILED: backtest_sessions can be written by users, or read by anon';
+  end if;
+  if exists (
+    select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+    where ns.nspname = 'public' and pr.proname in ('is_backtest_account', 'backtest_date_ok', 'backtest_num_ok', 'backtest_session_problem',
+                                                    'trades_backtest_session_guard', 'backtest_account_guard')
+      and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
+  ) then
+    raise exception 'FAILED: a 0027 helper can be run by users';
+  end if;
+  if has_function_privilege('authenticated', 'public.trade_write(uuid, jsonb, text, uuid, text, jsonb, text)', 'execute')
+    or has_function_privilege('authenticated', 'public.trade_owner_problem(uuid, jsonb, uuid, uuid)', 'execute') then
+    raise exception 'FAILED: a replaced trade helper can be run by users';
+  end if;
+  if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+      where ns.nspname = 'public' and pr.proname in ('save_backtest_session', 'set_backtest_session_archived')
+        and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')
+        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 2 then
+    raise exception 'FAILED: the 2 RPCs are not definer functions open to signed-in users only';
+  end if;
+  -- The replaced functions keep their grants.
+  if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+      where ns.nspname = 'public' and pr.proname in ('save_trade', 'import_trades', 'delete_model', 'ensure_notebook', 'save_note')
+        and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')) <> 5 then
+    raise exception 'FAILED: a replaced RPC lost its grants';
+  end if;
+
+  -- A's accounts (two backtest, one live), instrument and models; B's backtest account (written as postgres).
+  insert into public.account_types (id, user_id, name, is_backtest, category) values (ty_bt, a, 'Backtest', true, 'backtest'), (ty_live, a, 'Evaluation', false, 'prop_challenge'),
+    (ty_live2, a, 'Spare', false, 'custom');
+  insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date) values
+    (acc_bt, a, ty_bt, 'A backtest', 'USD', 100000, 100000, '2026-11-01'),
+    (acc_bt2, a, ty_bt, 'A backtest 2', 'USD', 100000, 100000, '2026-11-01'),
+    (acc_live, a, ty_live, 'A live', 'USD', 100000, 100000, '2026-11-01'),
+    (acc_live2, a, ty_live2, 'A spare', 'USD', 100000, 100000, '2026-11-01');
+  insert into public.account_types (id, user_id, name, is_backtest, category) select gen_random_uuid(), b, 'Backtest', true, 'backtest';
+  insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
+    select acc_b, b, id, 'B backtest', 'USD', 50000, 50000, '2026-11-01' from public.account_types where user_id = b;
+  insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
+    values (inst, a, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);
+  insert into public.models (id, user_id, name, slug) values (mdl, a, 'SLQ', 'slq'), (mdl2, a, 'SMC 2.0', 'smc-2-0');
+
+  sess := jsonb_build_object('name', '  Jan 2026 London  ', 'account_id', acc_bt, 'model_id', mdl, 'studied_on', '2026-12-02',
+    'range_from', '2026-01-05', 'range_to', '2026-01-30', 'symbol', 'EURUSD', 'risk_pct', 1, 'commission_per_lot', 5, 'target_trades', 100);
+  good := jsonb_build_object(
+    'id', t1, 'accountId', acc_bt, 'instrumentId', inst, 'modelId', mdl, 'discretionary', false, 'direction', 'short',
+    'tradeType', 'live', 'noStop', false, 'stop', 1.08525, 'target', 1.08225, 'entry', null, 'openedAt', null,
+    'gross', 2000, 'net', 1950, 'risk', 1000, 'r', 1.95, 'rStatus', 'ok', 'plannedR', 2, 'pips', 20,
+    'session', 'london', 'window', '8 - 9am',
+    'legs', jsonb_build_array(
+      jsonb_build_object('side', 'sell', 'at', '2026-01-06T08:42:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+      jsonb_build_object('side', 'buy', 'at', '2026-01-06T09:57:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0)));
+
+  -- An older backtest trade from before 0027, with no session ("No session").
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform public.trade_write(a, good || jsonb_build_object('id', t_old), 'manual', null, null, '{}', null);
+  if (select backtest_session_id from public.trades where id = t_old) is not null then
+    raise exception 'FAILED: an older trade got a session';
+  end if;
+
+  perform set_config('role', 'authenticated', true);
+
+  -- No direct writes.
+  ok := false;
+  begin
+    insert into public.backtest_sessions (id, user_id, account_id, model_id, name, studied_on, range_from, range_to)
+    values (gen_random_uuid(), a, acc_bt, mdl, 'x', '2026-12-02', '2026-01-01', '2026-01-02');
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: a session was written directly'; end if;
+
+  -- Session refusals, in core sessionProblems' words.
+  for tc in
+    select * from (values
+      ('blank name', sess || '{"name": "   "}', 'Give the session a name of up to 80 characters, on one line.'),
+      ('two-line name', sess || jsonb_build_object('name', 'a' || chr(10) || 'b'), 'Give the session a name of up to 80 characters, on one line.'),
+      ('long name', sess || jsonb_build_object('name', repeat('x', 81)), 'Give the session a name of up to 80 characters, on one line.'),
+      ('live account', sess || jsonb_build_object('account_id', acc_live), 'Choose a backtest account.'),
+      ('not a day', sess || '{"range_to": "2026-02-30"}', 'Dates must be real days between 2000 and 2100.'),
+      ('before 2000', sess || '{"studied_on": "1999-12-31"}', 'Dates must be real days between 2000 and 2100.'),
+      ('backwards', sess || '{"range_from": "2026-02-01"}', 'The market range must end on or after its start.'),
+      ('symbol space', sess || '{"symbol": "EUR USD"}', 'A symbol is up to 20 letters or digits, with no spaces.'),
+      ('zero risk', sess || '{"risk_pct": 0}', 'Risk per trade must be more than 0% and at most 100%, with at most 2 decimals.'),
+      ('3 decimals', sess || '{"risk_pct": 1.005}', 'Risk per trade must be more than 0% and at most 100%, with at most 2 decimals.'),
+      ('negative cost', sess || '{"commission_per_lot": -1}', 'Cost per lot must be from 0 to 1,000, with at most 2 decimals.'),
+      ('zero goal', sess || '{"target_trades": 0}', 'The sample goal is a whole number of trades from 1 to 10,000.'),
+      ('half goal', sess || '{"target_trades": 2.5}', 'The sample goal is a whole number of trades from 1 to 10,000.')
+    ) c(label, doc, want)
+  loop
+    msg := null;
+    begin
+      perform public.save_backtest_session(gen_random_uuid(), tc.doc, 0);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: session %: "%"', tc.label, msg; end if;
+  end loop;
+  for tc in
+    select * from (values
+      ('missing key', sess - 'symbol'),
+      ('extra key', sess || '{"notes": "x"}'),
+      ('name as number', sess || '{"name": 3}'),
+      ('risk as text', sess || '{"risk_pct": "1"}'),
+      ('B''s account', sess || jsonb_build_object('account_id', acc_b)),
+      ('unknown model', sess || jsonb_build_object('model_id', gen_random_uuid()))
+    ) c(label, doc)
+  loop
+    ok := false;
+    begin
+      perform public.save_backtest_session(gen_random_uuid(), tc.doc, 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: session bad payload (%) was accepted', tc.label; end if;
+  end loop;
+
+  -- A good session saves, trimmed; an update moves its rev; a stale rev is refused.
+  v := public.save_backtest_session(s1, sess, 0);
+  if v <> 1 or (select name || '/' || risk_pct || '/' || target_trades from public.backtest_sessions where id = s1) <> 'Jan 2026 London/1/100' then
+    raise exception 'FAILED: the session saved wrong';
+  end if;
+  v := public.save_backtest_session(s1, sess || '{"risk_pct": 2.5, "symbol": null, "target_trades": null}', 1);
+  if v <> 2 or (select risk_pct from public.backtest_sessions where id = s1) <> 2.5 then raise exception 'FAILED: the session update'; end if;
+  ok := false;
+  begin
+    perform public.save_backtest_session(s1, sess, 1);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale session rev was accepted'; end if;
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2), 0);
+
+  -- Q181, guardrail 5: a new trade on a backtest account needs a live session on that account.
+  for tc in
+    select * from (values
+      ('no session', good, 'Choose a backtest session for this trade.'),
+      ('null session', good || '{"backtestSessionId": null}', 'Choose a backtest session for this trade.'),
+      ('live with a session', good || jsonb_build_object('id', t_live, 'accountId', acc_live, 'backtestSessionId', s1), 'Only a backtest account''s trades belong to a session.'),
+      ('other account', good || jsonb_build_object('accountId', acc_bt2, 'backtestSessionId', s1), 'This session belongs to another account.'),
+      ('another model', good || jsonb_build_object('modelId', mdl2, 'backtestSessionId', s1), 'A session''s trades use its model.')
+    ) c(label, doc, want)
+  loop
+    msg := null;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: trade %: "%"', tc.label, msg; end if;
+  end loop;
+  for tc in select * from (values (good || '{"backtestSessionId": "x"}'), (good || '{"backtestSessionId": 3}'), (good || jsonb_build_object('backtestSessionId', gen_random_uuid()))) c(doc) loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: a bad session id on a trade was accepted'; end if;
+  end loop;
+  -- A live account's trade saves with no session, as before.
+  perform public.save_trade(good || jsonb_build_object('id', t_live, 'accountId', acc_live), 0);
+  if (select backtest_session_id from public.trades where id = t_live) is not null then raise exception 'FAILED: a live trade got a session'; end if;
+  -- In the session: saved with it, the session's model.
+  v := public.save_trade(good || jsonb_build_object('backtestSessionId', s1), 0);
+  if v <> 1 or (select backtest_session_id = s1 and model_id = mdl from public.trades where id = t1) is not true then
+    raise exception 'FAILED: a session trade saved wrong';
+  end if;
+  -- An update keeps its session, with or without the key; it can't move to another.
+  v := public.save_trade(good || jsonb_build_object('target', 1.08125, 'plannedR', 3), 1);
+  if v <> 2 or (select backtest_session_id from public.trades where id = t1) is distinct from s1 then
+    raise exception 'FAILED: an update lost the session';
+  end if;
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('backtestSessionId', s2, 'modelId', mdl2), 2);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A trade stays in its session.' then raise exception 'FAILED: a trade moved session (%)', msg; end if;
+  -- An older trade stays without one, and can still be saved.
+  perform set_config('role', 'postgres', true);
+  select rev into v from public.trades where id = t_old;
+  perform set_config('role', 'authenticated', true);
+  perform public.save_trade(good || jsonb_build_object('id', t_old, 'target', 1.08125, 'plannedR', 3), v);
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', t_old, 'backtestSessionId', s1), v + 1);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A trade stays in its session.' then raise exception 'FAILED: an older trade joined a session (%)', msg; end if;
+
+  -- Guardrails 3 and 4: a session with trades keeps its model and account; one without may change them.
+  for tc in select * from (values (sess || jsonb_build_object('model_id', mdl2)), (sess || jsonb_build_object('account_id', acc_bt2))) c(doc) loop
+    msg := null;
+    begin
+      perform public.save_backtest_session(s1, tc.doc, 2);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from 'A session with trades keeps its account and model.' then raise exception 'FAILED: a used session changed (%)', msg; end if;
+  end loop;
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl, 'account_id', acc_bt2), 1);
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'account_id', acc_bt), 2);
+
+  -- Archived: read only, no new trades; restored, it takes them again.
+  v := public.set_backtest_session_archived(s1, true, 2);
+  if v <> 3 or public.set_backtest_session_archived(s1, true, 3) <> 3 then raise exception 'FAILED: archiving (rev %)', v; end if;
+  msg := null;
+  begin
+    perform public.save_backtest_session(s1, sess, 3);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This session is archived. Restore it to change it.' then raise exception 'FAILED: an archived session changed (%)', msg; end if;
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This session is archived. Restore it to add trades.' then raise exception 'FAILED: a trade joined an archived session (%)', msg; end if;
+  v := public.set_backtest_session_archived(s1, false, 3);
+  ok := false;
+  begin
+    perform public.set_backtest_session_archived(s1, true, 3);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale archive was accepted'; end if;
+
+  -- Import: a backtest account imports into a session; new trades take its model; the import records it.
+  trade := good || jsonb_build_object('modelId', null, 'positionId', '8000001', 'legs', jsonb_build_array(
+    jsonb_build_object('side', 'sell', 'at', '2026-01-07T08:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+    jsonb_build_object('side', 'buy', 'at', '2026-01-07T09:00:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0, 'dedupeKey', '8000001|2026-01-07T09:00:00.000Z|10')));
+  file := jsonb_build_object('accountId', acc_bt, 'fileName', 'replay.csv', 'blocked', 0, 'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid())));
+  for tc in
+    select * from (values
+      ('no session', file, 'Choose a backtest session for this import.'),
+      ('other account', file || jsonb_build_object('accountId', acc_bt2, 'backtestSessionId', s1,
+         'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_bt2))), 'This session belongs to another account.'),
+      ('live account', file || jsonb_build_object('accountId', acc_live, 'backtestSessionId', s1,
+         'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_live))), 'Only a backtest account''s trades belong to a session.')
+    ) c(label, doc, want)
+  loop
+    msg := null;
+    begin
+      perform public.import_trades(tc.doc);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: import %: "%"', tc.label, msg; end if;
+  end loop;
+  imp := public.import_trades(file || jsonb_build_object('backtestSessionId', s1));
+  if (select backtest_session_id from public.imports where id = imp) is distinct from s1
+    or (select count(*) from public.trades where import_id = imp and backtest_session_id = s1 and model_id = mdl) <> 1 then
+    raise exception 'FAILED: the session import was recorded wrong';
+  end if;
+  -- A new close joins the position's trade in its own session; from another session it is refused.
+  file := jsonb_set(file, '{trades,0,legs}', jsonb_build_array((trade -> 'legs' -> 0) || '{"lots": 15}', trade -> 'legs' -> 1,
+    (trade -> 'legs' -> 1) || '{"lots": 5, "at": "2026-01-07T09:30:00Z", "dedupeKey": "8000001|2026-01-07T09:30:00.000Z|5"}'));
+  msg := null;
+  begin
+    perform public.import_trades(file || jsonb_build_object('backtestSessionId', s2));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 8000001: this position is in another session.' then raise exception 'FAILED: a close joined another session''s trade (%)', msg; end if;
+  -- Undo of a session import takes its trade away (the session stays).
+  imp2 := public.import_trades(jsonb_set(file, '{trades,0,positionId}', '"8000009"') || jsonb_build_object('backtestSessionId', s1,
+    'trades', jsonb_build_array((file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000009', 'legs', jsonb_build_array(
+      trade -> 'legs' -> 0, (trade -> 'legs' -> 1) || '{"dedupeKey": "8000009|x"}')))));
+  if (select count(*) from public.trades where import_id = imp2 and backtest_session_id = s1) <> 1 then raise exception 'FAILED: the second session import'; end if;
+  perform public.undo_import(imp2);
+  if exists (select 1 from public.trades where import_id = imp2) or not exists (select 1 from public.backtest_sessions where id = s1) then
+    raise exception 'FAILED: Undo of a session import';
+  end if;
+  -- A live account still imports with no session.
+  perform public.import_trades(file || jsonb_build_object('accountId', acc_live,
+    'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_live))));
+
+  -- Guardrail 6 on every path (save_review included): a session trade's model and session never change.
+  perform set_config('role', 'postgres', true);
+  msg := null;
+  begin
+    update public.trades set model_id = mdl2 where id = t1;
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A session''s trades use its model.' then raise exception 'FAILED: a session trade changed model (%)', msg; end if;
+  msg := null;
+  begin
+    update public.trades set backtest_session_id = null where id = t1;
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A trade stays in its session.' then raise exception 'FAILED: a trade left its session (%)', msg; end if;
+  msg := null;
+  begin
+    update public.trades set model_id = null, discretionary = true where id = t1;
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A session''s trades use its model.' then raise exception 'FAILED: a session trade lost its model (%)', msg; end if;
+  -- Guardrail 4, and backtest never mixes with live: through the user's own column grants (as
+  -- authenticated, so the trigger runs under RLS), by the account's type or the type's flag.
+  perform set_config('role', 'authenticated', true);
+  for tc in select * from (values
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_live, acc_bt), 'This account has trades or sessions, so it stays a backtest account.'),
+    (format('update public.accounts set account_type_id = %L where id = %L', ty_bt, acc_live), 'This account has trades or sessions, so it stays a live account.'),
+    (format('update public.account_types set is_backtest = false where id = %L', ty_bt), 'Accounts of this type have trades or sessions, so it stays a backtest type.'),
+    (format('update public.account_types set is_backtest = true where id = %L', ty_live), 'Accounts of this type have trades or sessions, so it stays a live type.')) c(q, want) loop
+    msg := null;
+    begin
+      execute tc.q;
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: "%" gave "%"', tc.q, msg; end if;
+  end loop;
+  -- With neither trades nor sessions an account, or a type, may still change side.
+  update public.accounts set account_type_id = ty_live where id = acc_bt2;
+  update public.accounts set account_type_id = ty_bt where id = acc_bt2;
+  update public.account_types set is_backtest = true where id = ty_live2;
+  update public.account_types set is_backtest = false where id = ty_live2;
+  -- A model a session uses can't be deleted.
+  perform set_config('role', 'postgres', true);
+  update public.models set archived_at = now() where id = mdl2;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.delete_model(mdl2);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Backtest sessions use this model, so it stays archived.' then raise exception 'FAILED: a session''s model was deleted (%)', msg; end if;
+  -- New trades refused while the session's model is archived.
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'modelId', mdl2, 'backtestSessionId', s2), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This model is archived. Restore it, or pick another model.' then raise exception 'FAILED: an archived model''s session took a trade (%)', msg; end if;
+  msg := null;
+  begin
+    perform public.import_trades(file || jsonb_build_object('backtestSessionId', s2, 'trades', jsonb_build_array(trade || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000002',
+      'legs', jsonb_build_array(trade -> 'legs' -> 0, (trade -> 'legs' -> 1) || '{"dedupeKey": "8000002|x"}')))));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 8000002: This session''s model is archived. Restore it to add trades.' then raise exception 'FAILED: an import into an archived model''s session (%)', msg; end if;
+  msg := null;
+  begin
+    perform public.save_backtest_session(s3, sess || jsonb_build_object('model_id', mdl2), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This model is archived. Restore it, or pick another model.' then raise exception 'FAILED: a session on an archived model (%)', msg; end if;
+
+  -- Notebook: Backtesting, one note per session; only session notes there.
+  perform public.ensure_notebook();
+  perform public.ensure_notebook();
+  if (select count(*) from public.note_folders where kind = 'backtest') <> 1 then raise exception 'FAILED: Backtesting was added twice'; end if;
+  select id into f_bt from public.note_folders where kind = 'backtest';
+  select id into f_free from public.note_folders where kind = 'free';
+  if f_bt is null or (select name from public.note_folders where id = f_bt) <> 'Backtesting' then raise exception 'FAILED: no Backtesting folder'; end if;
+  v := public.save_note(n1, jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'backtest_session_id', s1, 'title', 'Jan', 'body', body), 0);
+  if v <> 1 or (select backtest_session_id from public.notes where id = n1) is distinct from s1 then raise exception 'FAILED: the session note'; end if;
+  -- An existing note without the key is still saved (the key is optional for every other note).
+  perform public.save_note(gen_random_uuid(), jsonb_build_object('folder_id', f_free, 'trade_id', null, 'title', 'Mine', 'body', body), 0);
+  for tc in
+    select * from (values
+      ('second note', jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'backtest_session_id', s1, 'title', '', 'body', body), 'This session already has a note. Reload to open it.'),
+      ('in My notes', jsonb_build_object('folder_id', f_free, 'trade_id', null, 'backtest_session_id', s2, 'title', '', 'body', body), 'A session note lives in Backtesting, and only session notes do.'),
+      ('no session', jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'title', '', 'body', body), 'A session note lives in Backtesting, and only session notes do.')
+    ) c(label, doc, want)
+  loop
+    msg := null;
+    begin
+      perform public.save_note(gen_random_uuid(), tc.doc, 0);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: note %: "%"', tc.label, msg; end if;
+  end loop;
+  ok := false;
+  begin
+    perform public.save_note(n1, jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'backtest_session_id', s2, 'title', 'Jan', 'body', body), 1);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a session note moved session'; end if;
+  perform public.save_note(n1, jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'backtest_session_id', s1, 'title', 'January', 'body', body), 1);
+
+  -- User B sees none of A's sessions and can't touch them.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.backtest_sessions;
+  if n <> 0 then raise exception 'FAILED: user B can see % of A''s sessions', n; end if;
+  ok := false;
+  begin
+    perform public.save_backtest_session(s1, sess || jsonb_build_object('account_id', acc_b), 4);
+  exception when serialization_failure or invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B changed A''s session'; end if;
+  ok := false;
+  begin
+    perform public.save_backtest_session(s1, sess || jsonb_build_object('account_id', acc_b), 0);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B took A''s session id'; end if;
+  ok := false;
+  begin
+    perform public.set_backtest_session_archived(s1, true, 4);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B archived A''s session'; end if;
+  perform set_config('role', 'postgres', true);
+  insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
+    values (gen_random_uuid(), b, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);
+  perform set_config('role', 'authenticated', true);
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_b, 'modelId', null, 'discretionary', true,
+      'instrumentId', (select id from public.instruments where user_id = b), 'backtestSessionId', s1), 0);
+  exception when invalid_parameter_value or check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: B saved a trade into A''s session'; end if;
+  ok := false;
+  begin
+    perform public.import_trades(file || jsonb_build_object('accountId', acc_b, 'backtestSessionId', s1, 'trades', '[]'::jsonb));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B imported into A''s session'; end if;
+  perform public.ensure_notebook();
+  ok := false;
+  begin
+    perform public.save_note(gen_random_uuid(), jsonb_build_object('folder_id', (select id from public.note_folders where kind = 'backtest'), 'trade_id', null,
+      'backtest_session_id', s1, 'title', '', 'body', body), 0);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: B wrote a note on A''s session'; end if;
+
+  -- Signed out: refused.
+  perform set_config('request.jwt.claims', '', true);
+  ok := false;
+  begin
+    perform public.save_backtest_session(gen_random_uuid(), sess, 0);
+  exception when others then ok := true; end;
+  if not ok then raise exception 'FAILED: a signed-out call saved a session'; end if;
+
+  -- Anon reads nothing.
+  perform set_config('role', 'anon', true);
+  ok := false;
+  begin
+    select count(*) into n from public.backtest_sessions;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could read sessions'; end if;
+
+  -- Removing a user takes their sessions, session trades and notes with them.
+  perform set_config('role', 'postgres', true);
+  delete from auth.users where id in (a, b);
+  if exists (select 1 from public.backtest_sessions where user_id in (a, b)) or exists (select 1 from public.trades where user_id in (a, b)) then
+    raise exception 'FAILED: a session or trade survived its user';
+  end if;
+
+  raise exception 'ALL_CHECKS_PASSED';
+end;
+$test$;

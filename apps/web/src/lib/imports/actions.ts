@@ -144,11 +144,11 @@ export async function previewImportFile(text: unknown, accountId: unknown): Prom
 }
 
 /** Import the file: the new positions, and the new closes of positions already in the journal. */
-export async function importFile(text: unknown, accountId: unknown, fileName: unknown, stops: unknown): Promise<ImportResult> {
+export async function importFile(text: unknown, accountId: unknown, fileName: unknown, stops: unknown, sessionId: unknown = null): Promise<ImportResult> {
   await requireUser(PATH);
   const file = readText(text);
   const name = typeof fileName === "string" ? fileName.trim().slice(0, 200) : "";
-  if (!file || !name || LINE_BREAK.test(name) || !stops || typeof stops !== "object" || Array.isArray(stops)) return { ok: false, message: UNREADABLE };
+  if ((sessionId !== null && !isUuid(sessionId)) || !file || !name || LINE_BREAK.test(name) || !stops || typeof stops !== "object" || Array.isArray(stops)) return { ok: false, message: UNREADABLE };
   const typed = stops as Record<string, unknown>;
   if (Object.keys(typed).length > MAX_POSITIONS) return { ok: false, message: UNREADABLE };
   let ctx;
@@ -195,13 +195,15 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("import_trades", {
-    p_import: { accountId: ctx.accountId, fileName: name, blocked: p.blocked.length, trades: payloads } as unknown as Json,
+    // A backtest account's import names its session (Q181); 0027 refuses one without, and one on another account.
+    p_import: { accountId: ctx.accountId, fileName: name, blocked: p.blocked.length, trades: payloads, ...(sessionId ? { backtestSessionId: sessionId } : {}) } as unknown as Json,
   });
   if (error || typeof data !== "string") return { ok: false, message: importRefusal(error ?? {}) };
   const { data: row } = await supabase.from("imports").select("trades_added, closes_added, skipped").eq("id", data).maybeSingle();
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");
   revalidatePath("/");
+  if (sessionId) revalidatePath("/backtest", "layout");
   return { ok: true, importId: data, added: row?.trades_added ?? 0, closesAdded: row?.closes_added ?? 0, skipped: row?.skipped ?? 0 };
 }
 
@@ -215,5 +217,7 @@ export async function undoImport(importId: unknown): Promise<UndoResult> {
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");
   revalidatePath("/");
+  // An import into a backtest session: its pages read the trades too.
+  revalidatePath("/backtest", "layout");
   return { ok: true };
 }

@@ -41,6 +41,7 @@ export function parseTradeForm(input: unknown): TradeForm | null {
     fills.push({ time, side: s, price, lots, commission, fee, swap });
   }
   const accountId = uuidOrNull(f.accountId ?? null);
+  const backtestSessionId = uuidOrNull(f.backtestSessionId ?? null);
   const pair = uuidOrNull(f.pair);
   const model = uuidOrNull(f.model);
   const stop = numOrNull(f.stop);
@@ -50,7 +51,7 @@ export function parseTradeForm(input: unknown): TradeForm | null {
   const pSide = side(planned.side);
   const pEntry = numOrNull(planned.entry);
   if (
-    accountId === undefined || pair === undefined || model === undefined || stop === undefined || target === undefined || setup === undefined ||
+    accountId === undefined || backtestSessionId === undefined || pair === undefined || model === undefined || stop === undefined || target === undefined || setup === undefined ||
     typeof f.noStop !== "boolean" || typeof f.missed !== "boolean" || (f.discretionary !== undefined && typeof f.discretionary !== "boolean") ||
     pTime === undefined || !pSide || pEntry === undefined
   ) {
@@ -61,6 +62,7 @@ export function parseTradeForm(input: unknown): TradeForm | null {
     pair,
     model,
     discretionary: f.discretionary === true,
+    backtestSessionId,
     fills,
     stop,
     target,

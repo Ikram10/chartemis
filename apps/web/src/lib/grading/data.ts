@@ -1,6 +1,7 @@
 import "server-only";
-import { checkExcursionFills, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
-import { loadSelection } from "@/lib/accounts/data";
+import { checkExcursionFills, NOTIONAL_BALANCE, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
+import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { isBacktestType } from "@/lib/backtest/input";
 import { CURRENCY_SYMBOL, type AccountForm } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
@@ -74,12 +75,14 @@ const all = async <T,>(page: (from: number, to: number) => PromiseLike<{ data: T
 export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   const user = await requireUser("/grade");
   const supabase = await createClient();
-  const [{ selection, accounts }, library, saved, cap] = await Promise.all([
+  const [{ selection, accounts }, library, saved, cap, types] = await Promise.all([
     loadSelection(),
     loadLibrary("/grade"),
     loadTradingSettings("/grade"),
     supabase.from("trading_settings").select("risk_cap_mistake_tag_id").maybeSingle(),
+    loadAccountTypes(),
   ]);
+  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   if (cap.error) throw new Error("Could not read your trades to grade");
   const settings = settingsOrEmpty(saved);
   const tz = settings.timeZone;
@@ -170,6 +173,9 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     const exits = fills.filter((f) => f.side !== opening).map((f) => f.price);
     const excursion = t.mae !== null && t.mfe !== null && entries.length && exits.length ? checkExcursionFills({ direction: t.direction === "short" ? "short" : "long", entries, exits, mae: t.mae, mfe: t.mfe }) : null;
     const review = reviewOf.get(t.id);
+    // Q183: a backtest trade's risk is checked on the balance it was sized on (the ledger, else the
+    // notional 10,000 of quick entry), with no −5% drawdown cut; guardrail 6: its session's model only.
+    const backtest = backtestTypes.has(account.typeId);
     const previous: PreviousGrade | null = review
       ? {
           modelId: review.model_id,
@@ -205,13 +211,14 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       // Risk uses the pip value at the entry rate (19 Nov decision), as Add trade and Import do.
       pipValuePerLot: pipValueFor(instrument, account.currency, t.entry),
       rResult: rResultOf(t, instrument.pipSize),
-      balanceBefore: balance > 0 ? balance : null,
+      balanceBefore: balance > 0 ? balance : backtest ? NOTIONAL_BALANCE : null,
       excursionIssues: excursion && !excursion.ok ? excursion.issues : [],
       loggedModelId: t.model_id,
+      lockedModelId: t.backtest_session_id ? t.model_id : null,
       moneySymbol: CURRENCY_SYMBOL[account.currency],
       rev: t.rev,
       breakevenR: account.breakevenR,
-      reducedRisk: reducedRiskAt(account.baseBalance, events, opened.getTime(), settings.risk.drawdown),
+      reducedRisk: backtest ? false : reducedRiskAt(account.baseBalance, events, opened.getTime(), settings.risk.drawdown),
       loggedDiscretionary: t.discretionary,
       previous,
     };

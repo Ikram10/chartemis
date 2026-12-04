@@ -10,7 +10,7 @@ import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_LIST_ROWS } from "./app-shell-trades-list";
 import { FIXTURE_TRADES } from "./fixtures";
 
-export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "templates"] as const;
+export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates"] as const;
 export type LabNotebookView = (typeof LAB_NOTEBOOK_VIEWS)[number];
 
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
@@ -20,8 +20,12 @@ export const LAB_NB_FOLDERS: readonly NoteFolder[] = [
   { id: id(2), name: "Daily Journal", kind: "day", sort: 2, defaultTemplateId: id(21), rev: 1 },
   { id: id(3), name: "Sessions Recap", kind: "recap", sort: 3, defaultTemplateId: null, rev: 1 },
   { id: id(4), name: "My notes", kind: "free", sort: 4, defaultTemplateId: null, rev: 1 },
-  { id: id(5), name: "Ideas", kind: "custom", sort: 5, defaultTemplateId: null, rev: 1 },
+  { id: id(6), name: "Backtesting", kind: "backtest", sort: 5, defaultTemplateId: null, rev: 1 },
+  { id: id(5), name: "Ideas", kind: "custom", sort: 6, defaultTemplateId: null, rev: 1 },
 ];
+
+/** The sample backtest session a session note belongs to (`/lab/app-shell/backtest/mar`). */
+export const LAB_SESSION_ID = id(41);
 
 export const LAB_NB_TEMPLATES: readonly NoteTemplate[] = NOTE_TEMPLATE_LIBRARY.filter((t) => t.key !== "full-review").map((t, i) => ({
   id: id(21 + i),
@@ -48,9 +52,10 @@ const SAMPLE_TRADE_BODY: NoteDoc = {
 };
 
 export const LAB_NB_NOTES: readonly OpenNote[] = [
-  { id: id(31), folderId: id(1), tradeId: LAB_TRADE_16.id, title: "", body: SAMPLE_TRADE_BODY, favorite: true, trashedAt: null, rev: 3 },
-  { id: id(32), folderId: id(5), tradeId: null, title: "Sample: ideas to test", body: para("Lab sample text: a note of your own, in a folder you made.", "", "Notes here aren't tied to a trade or a day."), favorite: false, trashedAt: null, rev: 2 },
-  { id: id(33), folderId: id(4), tradeId: null, title: "Sample: an old draft", body: para("Lab sample text in the trash."), favorite: false, trashedAt: "2026-11-18T17:00:00Z", rev: 4 },
+  { id: id(31), folderId: id(1), tradeId: LAB_TRADE_16.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: true, trashedAt: null, rev: 3 },
+  { id: id(32), folderId: id(5), tradeId: null, sessionId: null, title: "Sample: ideas to test", body: para("Lab sample text: a note of your own, in a folder you made.", "", "Notes here aren't tied to a trade or a day."), favorite: false, trashedAt: null, rev: 2 },
+  { id: id(33), folderId: id(4), tradeId: null, sessionId: null, title: "Sample: an old draft", body: para("Lab sample text in the trash."), favorite: false, trashedAt: "2026-11-18T17:00:00Z", rev: 4 },
+  { id: id(34), folderId: id(6), tradeId: null, sessionId: LAB_SESSION_ID, sessionMeta: "SLQ · 2–20 Mar 2026", title: "SLQ London · Mar 2026", body: para("Lab sample text: what this replay is testing, and what you notice as you go.", "", "One note per session, in Backtesting."), favorite: false, trashedAt: null, rev: 2 },
 ];
 
 const plainText = (d: NoteDoc) => (d.content ?? []).map((b) => (b.content ?? []).map((c) => c.text ?? (c.content ?? []).map((x) => (x.content ?? []).map((y) => y.text ?? "").join("")).join(" ")).join("")).join("\n");
@@ -63,7 +68,7 @@ export const LAB_NOTEBOOK: NotebookData = {
   today: "2026-11-19",
   folders: LAB_NB_FOLDERS,
   templates: LAB_NB_TEMPLATES,
-  notes: LAB_NB_NOTES.map((n, i) => ({ id: n.id, folderId: n.folderId, tradeId: n.tradeId, title: n.title, text: plainText(n.body), favorite: n.favorite, trashedAt: n.trashedAt, updatedAt: `2026-11-1${8 - i}T18:00:00Z`, rev: n.rev })),
+  notes: LAB_NB_NOTES.map((n, i) => ({ id: n.id, folderId: n.folderId, tradeId: n.tradeId, sessionId: n.sessionId, title: n.title, text: plainText(n.body), favorite: n.favorite, trashedAt: n.trashedAt, updatedAt: `2026-11-1${8 - i}T18:00:00Z`, rev: n.rev })),
   notesCapped: false,
   trades: LAB_LIST_ROWS,
   tradesCapped: false,

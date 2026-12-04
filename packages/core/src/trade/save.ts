@@ -54,6 +54,8 @@ export interface TradePayload {
   readonly legs: readonly LegPayload[];
   /** cTrader's Position ID, imports only. */
   readonly positionId?: string;
+  /** The backtest session the trade belongs to (0027): required on a backtest account's new trade, never on a live one. */
+  readonly backtestSessionId?: string | null;
 }
 
 export interface TradePayloadInput {
@@ -67,6 +69,8 @@ export interface TradePayloadInput {
   readonly derived: EntryDerived;
   /** The user's time zone, which the form's times are written in. */
   readonly timeZone: string;
+  /** The backtest session (0027, Q181); left out for a live account's trade. */
+  readonly backtestSessionId?: string | null;
 }
 
 export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, missed: boolean): RStatus {
@@ -117,6 +121,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     session: derived.session,
     window: derived.window,
     legs,
+    ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId } : {}),
   };
 }
 

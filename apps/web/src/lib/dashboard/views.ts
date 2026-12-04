@@ -2,7 +2,8 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { challengeView } from "@/lib/accounts/challenge";
-import { loadSelection } from "@/lib/accounts/data";
+import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { isBacktestType } from "@/lib/backtest/input";
 import { loadForUser } from "@/lib/auth/user";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { loadAccountTrades } from "@/lib/trades/ledger";
@@ -30,13 +31,18 @@ export const accountTradesFor = cache(async (pathname: string) => {
   return { selection, saved, now, trades, failed };
 });
 
-/** Each selected account's firm limits as of now: the Today card and the challenge cards. Null when the trades couldn't be read. */
+/**
+ * Each selected account's firm limits as of now: the Today card and the challenge cards. Null when the
+ * trades couldn't be read. Backtest accounts are left out: firm rules don't apply to them (Q182).
+ */
 export const challengeViewsFor = cache(async (pathname: string) => {
-  const { selection, saved, now, trades, failed } = await accountTradesFor(pathname);
+  const [{ selection, saved, now, trades, failed }, types] = await Promise.all([accountTradesFor(pathname), loadAccountTypes()]);
   if (failed) return null;
+  const backtest = new Set(types.filter(isBacktestType).map((t) => t.id));
   // Your Risk per trade, for what can still be lost today in R (D3); null when off.
   const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
   return selection.accounts
+    .filter((account) => !backtest.has(account.typeId))
     .map((account) => {
       const ledger = trades.get(account.id)?.ledger;
       // Q94, Q96: before any trade the account is measured from its base balance. Equity is the

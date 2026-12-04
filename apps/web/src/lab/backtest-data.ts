@@ -21,7 +21,6 @@ import {
   deriveEntry,
   MODEL_TEMPLATES,
   quickEntryForm,
-  reportStats,
   ruleHash,
   sequenceCurve,
   snapshotOf,
@@ -29,14 +28,13 @@ import {
   TRADING_TEMPLATE_LONDON_NY,
   type Cohort,
   type DriftRow,
-  type GradeSnapshot,
   type QuickEntryRow,
   type RuleResults,
   type SequenceCurve,
-  type StatTrade,
   type TradingModel,
 } from "@chartemis/core";
-import { disciplineOf } from "@/lib/grading/figures";
+import { figuresOf, sessionRowOf, type BacktestTrade, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
+export { figuresOf, type BtFigures, type BtSessionRow, type BtSide } from "@/lib/backtest/figures";
 import { tagValue } from "./grading-lab";
 
 // ---------------------------------------------------------------- the model and its two rule sets
@@ -65,23 +63,12 @@ export const CURRENT_RULE_IDS: ReadonlySet<string> = new Set(RULES_V2.groups.fil
 
 // ---------------------------------------------------------------- trades
 
-export type BtSide = "backtest" | "live";
 export type BtSessionId = "jan" | "mar";
 
-export interface BtTrade {
-  readonly id: string;
-  readonly side: BtSide;
+/** A lab trade: always an R (fixtures.md "Backtest"), in one of the two sample sessions or live. */
+export interface BtTrade extends BacktestTrade {
   readonly session: BtSessionId | null;
-  /** Its number within its session (backtest) or its set (live), from 1. */
-  readonly n: number;
-  readonly symbol: string;
-  readonly direction: "long" | "short";
-  /** ISO instants: for a backtest trade, the replayed market times. */
-  readonly openedAt: string;
-  readonly closedAt: string;
-  /** Net R after costs. */
   readonly r: number;
-  readonly snapshot: GradeSnapshot | null;
 }
 
 interface Spec {
@@ -221,95 +208,19 @@ export const HASH_V2 = ruleHash(SESSION_MAR[0]!.snapshot!);
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
 export const dateLabel = (iso: string) => DATE.format(new Date(iso));
 
-/** A trade as core stats read it: R only (a backtest balance is notional), $100 risk for the shape. */
-const statOf = (t: BtTrade, frictionR = 0): StatTrade => ({
-  r: t.r - frictionR,
-  risk: 100,
-  net: (t.r - frictionR) * 100,
-  gross: (t.r - frictionR) * 100,
-  commission: 0,
-  swap: 0,
-  lots: 0.5,
-  pips: 0,
-  direction: t.direction,
-  openedAt: new Date(t.openedAt),
-  closedAt: new Date(t.closedAt),
-});
-
-export interface BtFigures {
-  readonly trades: number;
-  readonly netR: number;
-  readonly expectancyR: number | null;
-  readonly winRatePct: number | null;
-  readonly profitFactor: number | null;
-  readonly wins: number;
-  readonly breakevens: number;
-  readonly losses: number;
-  readonly avgWinR: number | null;
-  readonly avgLossR: number | null;
-  readonly maxDrawdownR: number;
-  readonly discipline: number | null;
-}
-
-/** A set's figures in R, after an optional friction per trade (Q178). */
-export function figuresOf(trades: readonly BtTrade[], frictionR = 0): BtFigures {
-  const ordered = [...trades].sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
-  const s = reportStats(ordered.map((t) => statOf(t, frictionR)));
-  const curve = sequenceCurve(ordered.map((t) => ({ id: t.id, openedAt: t.openedAt, closedAt: t.closedAt, r: t.r })), frictionR);
-  const graded = trades.flatMap((t) => (t.snapshot ? [{ snapshot: t.snapshot }] : []));
-  return {
-    trades: s.trades,
-    netR: s.net.r,
-    expectancyR: s.expectancyR,
-    winRatePct: s.winRatePct,
-    profitFactor: s.profitFactor,
-    wins: s.wins,
-    breakevens: s.breakevens,
-    losses: s.losses,
-    avgWinR: s.avgWin?.r ?? null,
-    avgLossR: s.avgLoss?.r ?? null,
-    maxDrawdownR: curve.maxDrawdownR,
-    discipline: disciplineOf(graded).score,
-  };
-}
-
-const ruleFollowing = (t: BtTrade) => t.snapshot !== null && !t.snapshot.discretionary;
-
 // ---------------------------------------------------------------- /lab/backtest
-
-export interface BtSessionRow {
-  readonly id: BtSessionId;
-  readonly name: string;
-  readonly model: string;
-  readonly account: string;
-  readonly studiedOn: string;
-  readonly range: string;
-  readonly trades: number;
-  readonly toGrade: number;
-  readonly discretionary: number;
-  readonly goal: number;
-  /** Over the session's rule-following graded trades. */
-  readonly figures: BtFigures;
-}
 
 export const BT_ACCOUNT = "Backtest · SLQ";
 
 export const BT_SESSIONS: readonly BtSessionRow[] = [
   { id: "mar", name: "SLQ London · Mar 2026", studiedOn: "23 Nov–1 Dec 2026", range: "2–20 Mar 2026", goal: 30, trades: SESSION_MAR },
   { id: "jan", name: "SLQ London · Jan 2026", studiedOn: "10–19 Nov 2026", range: "5–30 Jan 2026", goal: 20, trades: SESSION_JAN },
-].map((s) => ({
-  id: s.id as BtSessionId,
-  name: s.name,
-  model: "SLQ",
-  account: BT_ACCOUNT,
-  studiedOn: s.studiedOn,
-  range: s.range,
-  trades: s.trades.length,
-  toGrade: s.trades.filter((t) => !t.snapshot).length,
-  discretionary: s.trades.filter((t) => t.snapshot?.discretionary).length,
-  goal: s.goal,
-  figures: figuresOf(s.trades.filter(ruleFollowing)),
-}));
+].map((s) =>
+  sessionRowOf(
+    { id: s.id, name: s.name, model: "SLQ", account: BT_ACCOUNT, studiedOn: s.studiedOn, range: s.range, goal: s.goal, href: s.id === "mar" ? "/lab/backtest/session" : null, archived: false },
+    s.trades,
+  ),
+);
 
 export interface BtCohortCard {
   readonly key: string;

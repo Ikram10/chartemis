@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
-import { deriveTradeForm, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
+import { deriveTradeForm, sessionFor, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
 
 /** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
 const STOP_WORDS: Record<StopRejection, string> = {
@@ -121,6 +121,9 @@ export function AddTrade({
   const addRef = useRef<HTMLButtonElement>(null);
   const full: TradeForm = { ...form, fills: rows };
   const d = deriveTradeForm(full, context);
+  const backtest = !!context.accounts.find((a) => a.id === form.accountId)?.backtest;
+  const accountSessions = (context.sessions ?? []).filter((x) => x.accountId === form.accountId);
+  const session = sessionFor(form, context);
 
   useEffect(() => {
     if (focusKey !== null) document.getElementById(`${id}-fill-${focusKey}-time`)?.focus();
@@ -140,6 +143,15 @@ export function AddTrade({
     const key = nextKey.current++;
     setRows((rs) => [...rs, { time: "", side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0, key }]);
     setFocusKey(key);
+  };
+  /**
+   * The session's costs per lot on the exit fills (lots × cost, round turn), entry fills at 0, as
+   * quick entry books them; the fields stay editable.
+   */
+  const applySessionCosts = (cost: number) => {
+    setSaved(false);
+    setError(null);
+    setRows((rs) => rs.map((r) => ({ ...r, commission: r.side !== rs[0]?.side && r.lots !== null ? Math.round(r.lots * cost * 100) / 100 : 0 })));
   };
   const removeFill = (key: number) => {
     setRows((rs) => rs.filter((r) => r.key !== key));
@@ -180,7 +192,7 @@ export function AddTrade({
               </h2>
               <p className="type-label text-muted-foreground">{note}</p>
             </div>
-            <Link href={context.importHref as Route} className={buttonVariants({ variant: "secondary" })}>
+            <Link href={(session && context.importHref === "/import" ? `/import?session=${session.id}` : context.importHref) as Route} className={buttonVariants({ variant: "secondary" })}>
               <Upload aria-hidden strokeWidth={1.5} /> Upload CSV
             </Link>
           </div>
@@ -188,8 +200,44 @@ export function AddTrade({
           {context.accounts.length ? (
             <div className="grid gap-4 sm:grid-cols-3">
               <Field id={`${id}-account`} label="Account" required>
-                <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => set({ accountId })} placeholder="Choose account" required />
+                <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => {
+                  const toBacktest = !!context.accounts.find((a) => a.id === accountId)?.backtest;
+                  // A session set the model: it goes with the session. A backtest trade is never a missed one.
+                  set({ accountId, backtestSessionId: null, ...(session ? { model: null, setup: null } : {}), ...(toBacktest ? { missed: false } : {}) });
+                }} placeholder="Choose account" required />
               </Field>
+              {backtest ? (
+                accountSessions.length ? (
+                  <Field id={`${id}-session`} label="Session" required hint={session?.costLabel ? `Its costs: ${session.costLabel}, round turn.` : "A backtest trade belongs to a session."}>
+                    <Pick
+                      id={`${id}-session`}
+                      value={session?.id ?? null}
+                      items={ids(accountSessions)}
+                      labels={labelsOf(accountSessions)}
+                      onChange={(backtestSessionId) => {
+                        const s = accountSessions.find((x) => x.id === backtestSessionId);
+                        // The pair follows the session unless you picked another one yourself.
+                        const followPair = !form.pair || form.pair === session?.pair;
+                        set({ backtestSessionId, model: s?.modelId ?? null, setup: null, ...(s?.pair && followPair ? { pair: s.pair } : {}) });
+                      }}
+                      placeholder="Choose session"
+                      required
+                    />
+                  </Field>
+                ) : (
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <span className="type-label text-muted-foreground">Session · required</span>
+                    <p className="type-label text-muted-foreground">
+                      This is a backtest account: its trades belong to a session, and it has none open.{" "}
+                      {context.newSessionHref ? (
+                        <Link href={context.newSessionHref as Route} className="text-foreground underline underline-offset-2">
+                          Start a session
+                        </Link>
+                      ) : null}
+                    </p>
+                  </div>
+                )
+              ) : null}
             </div>
           ) : null}
 
@@ -197,8 +245,8 @@ export function AddTrade({
             <Field id={`${id}-pair`} label="Pair" required>
               <Pick id={`${id}-pair`} value={form.pair} items={ids(context.instruments)} labels={labelsOf(context.instruments)} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
-            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
-              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder="Choose model" required={!(context.allowDiscretionary && form.discretionary)} />
+            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={backtest ? "The session's model." : context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
+              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder={backtest ? "Set by the session" : "Choose model"} required={!(context.allowDiscretionary && form.discretionary)} disabled={backtest} />
             </Field>
             <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
               <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
@@ -215,6 +263,7 @@ export function AddTrade({
             </label>
           ) : null}
 
+          {backtest ? null : (
           <label className="flex items-center gap-3 self-start">
             <Switch checked={form.missed} onCheckedChange={(missed) => set({ missed })} aria-describedby={`${id}-missed`} />
             <span className="text-sm">Missed trade</span>
@@ -222,6 +271,7 @@ export function AddTrade({
               Not taken; kept out of reports by default.
             </span>
           </label>
+          )}
 
           {form.missed ? (
             <div className="grid gap-4 sm:grid-cols-3">
@@ -297,6 +347,14 @@ export function AddTrade({
               <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>
+              {session?.costPerLot ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => applySessionCosts(session.costPerLot ?? 0)} disabled={!rows.some((r) => r.lots !== null)}>
+                    Apply session costs
+                  </Button>
+                  <span className="type-label text-muted-foreground">{`${session.costLabel ?? ""}, round turn, as commission on the exit fills. Type the lots first.`}</span>
+                </div>
+              ) : null}
               <p className="type-label text-muted-foreground">Swap: a charge positive, a credit negative.</p>
             </div>
           )}

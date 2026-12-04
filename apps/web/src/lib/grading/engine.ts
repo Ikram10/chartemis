@@ -73,6 +73,8 @@ export interface GradeTrade {
   readonly excursionIssues: readonly ExcursionIssue[];
   /** The model logged on the trade (typed with it); null for an import (Q133: grading sets it). */
   readonly loggedModelId: string | null;
+  /** A backtest session's trade (guardrail 6): graded only on the session's model. */
+  readonly lockedModelId?: string | null;
   /** The account's currency symbol. */
   readonly moneySymbol: string;
   /** The trade's rev, for the save (the app); 0 in the lab. */
@@ -179,6 +181,7 @@ export const tagValueIn = (library: TagLibrary) => {
  */
 export function startingModel(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}): { readonly id: string | null; readonly source: "logged" | "suggested" | "none" } {
   const t = tradeOf(src, slug);
+  if (t.lockedModelId) return { id: t.lockedModelId, source: "logged" };
   if (t.loggedModelId && src.models.some((m) => m.id === t.loggedModelId)) return { id: t.loggedModelId, source: "logged" };
   const mine = Object.entries(saved).flatMap(([s, g]) => (src.trades[s] ? [{ pair: src.trades[s]!.pair, session: src.trades[s]!.session, modelId: g.snapshot?.model.id ?? null, gradedAt: g.gradedAt }] : []));
   const suggested = suggestModel([...src.history, ...mine], { pair: t.pair, session: t.session });
@@ -189,7 +192,7 @@ export function newDraft(src: GradingSource, slug: string, saved: Readonly<Recor
   const t = tradeOf(src, slug);
   // A re-grade starts from the grade saved (Q136); a first grade from what was logged on the trade.
   const p = t.previous;
-  if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)))
+  if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)) && (!t.lockedModelId || p.modelId === t.lockedModelId))
     return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, stopText: "" };
   return { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
 }

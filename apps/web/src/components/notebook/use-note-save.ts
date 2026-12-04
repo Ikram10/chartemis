@@ -13,7 +13,7 @@ export type SaveStatus = { readonly kind: "idle" | "pending" | "saving" | "saved
 export type SaveNoteAction = (
   id: string,
   rev: number,
-  input: { folderId: string; tradeId: string | null; title: string; body: NoteDoc; moved?: boolean },
+  input: { folderId: string; tradeId: string | null; sessionId?: string | null; title: string; body: NoteDoc; moved?: boolean },
 ) => Promise<{ ok: true; rev: number } | { ok: false; message: string; conflict?: boolean }>;
 
 export interface NoteDraft {
@@ -30,6 +30,7 @@ export function useNoteSave({
   id,
   rev,
   tradeId,
+  sessionId = null,
   save,
   onSaved,
   revRef: sharedRev,
@@ -37,6 +38,8 @@ export function useNoteSave({
   id: string | null;
   rev: number;
   tradeId: string | null;
+  /** A session note's session (0027): every save names it. */
+  sessionId?: string | null;
   save: SaveNoteAction;
   onSaved?: (rev: number) => void;
   /** The note's latest rev, shared with its favourite and trash buttons so neither goes stale. */
@@ -63,7 +66,7 @@ export function useNoteSave({
         setStatus({ kind: "saving" });
         try {
           idRef.current ??= crypto.randomUUID();
-          const res = await save(idRef.current, revRef.current, { folderId: draft.folderId, tradeId, title: draft.title, body: draft.body, ...(draft.moved ? { moved: true } : {}) });
+          const res = await save(idRef.current, revRef.current, { folderId: draft.folderId, tradeId, ...(sessionId ? { sessionId } : {}), title: draft.title, body: draft.body, ...(draft.moved ? { moved: true } : {}) });
           if (res.ok) {
             revRef.current = res.rev;
             onSaved?.(res.rev);
@@ -83,7 +86,7 @@ export function useNoteSave({
     } finally {
       inFlight.current = false;
     }
-  }, [tradeId, save, onSaved, revRef]);
+  }, [tradeId, sessionId, save, onSaved, revRef]);
 
   const schedule = useCallback(
     (draft: NoteDraft) => {

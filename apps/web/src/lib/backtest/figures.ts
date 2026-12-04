@@ -1,0 +1,130 @@
+import { reportStats, sequenceCurve, type GradeSnapshot, type StatTrade } from "@chartemis/core";
+import { disciplineOf } from "@/lib/grading/figures";
+
+/**
+ * Backtest figures (Phase 6), shared by the 6A lab and the live pages: a set of trades in R only (a
+ * backtest balance is notional), through core `reportStats` and `sequenceCurve`, and Discipline from
+ * the stored snapshots. Pure; no database.
+ */
+
+export type BtSide = "backtest" | "live";
+
+export interface BacktestTrade {
+  readonly id: string;
+  readonly side: BtSide;
+  /** The session it belongs to; null = "No session" (a backtest trade from before 0027) or live. */
+  readonly session: string | null;
+  /** Its number within its session (backtest) or its set (live), from 1, in replay order (guardrail 2). */
+  readonly n: number;
+  readonly symbol: string;
+  readonly direction: "long" | "short";
+  /** ISO instants: for a backtest trade, the replayed market times. */
+  readonly openedAt: string;
+  readonly closedAt: string;
+  /** Net R after costs; null = no R (no usable stop), counted apart, never 0R. */
+  readonly r: number | null;
+  /** The account's breakeven band, ±R (non-negotiable 2; Q70); ±0.1R when not given. */
+  readonly breakevenR?: number;
+  readonly snapshot: GradeSnapshot | null;
+}
+
+export interface BtFigures {
+  readonly trades: number;
+  readonly netR: number;
+  readonly expectancyR: number | null;
+  readonly winRatePct: number | null;
+  readonly profitFactor: number | null;
+  readonly wins: number;
+  readonly breakevens: number;
+  readonly losses: number;
+  readonly avgWinR: number | null;
+  readonly avgLossR: number | null;
+  readonly maxDrawdownR: number;
+  readonly discipline: number | null;
+}
+
+/** A trade as core stats read it: R only, $100 risk for the shape. */
+const statOf = (t: BacktestTrade, frictionR: number): StatTrade => {
+  const r = t.r === null ? null : t.r - frictionR;
+  return {
+    r,
+    risk: r === null ? null : 100,
+    net: (r ?? 0) * 100,
+    gross: (r ?? 0) * 100,
+    commission: 0,
+    swap: 0,
+    lots: 0.5,
+    pips: 0,
+    direction: t.direction,
+    ...(t.breakevenR !== undefined ? { breakevenR: t.breakevenR } : {}),
+    openedAt: new Date(t.openedAt),
+    closedAt: new Date(t.closedAt),
+  };
+};
+
+/** Replay order (guardrail 2): opened, then closed, then id. */
+export const byReplay = (a: BacktestTrade, b: BacktestTrade) => a.openedAt.localeCompare(b.openedAt) || a.closedAt.localeCompare(b.closedAt) || a.id.localeCompare(b.id);
+
+/** A set's figures in R, after an optional friction per trade (Q178). */
+export function figuresOf(trades: readonly BacktestTrade[], frictionR = 0): BtFigures {
+  const ordered = [...trades].sort(byReplay);
+  const s = reportStats(ordered.map((t) => statOf(t, frictionR)));
+  const curve = sequenceCurve(ordered.map((t) => ({ id: t.id, openedAt: t.openedAt, closedAt: t.closedAt, r: t.r })), frictionR);
+  const graded = trades.flatMap((t) => (t.snapshot ? [{ snapshot: t.snapshot }] : []));
+  return {
+    trades: s.trades,
+    netR: s.net.r ?? 0,
+    expectancyR: s.expectancyR,
+    winRatePct: s.winRatePct,
+    profitFactor: s.profitFactor,
+    wins: s.wins,
+    breakevens: s.breakevens,
+    losses: s.losses,
+    avgWinR: s.avgWin?.r ?? null,
+    avgLossR: s.avgLoss?.r ?? null,
+    maxDrawdownR: curve.maxDrawdownR,
+    discipline: disciplineOf(graded).score,
+  };
+}
+
+/** Graded on a model, not discretionary: the trades a model's figures count (Q140, Q186). */
+export const isRuleFollowing = (t: BacktestTrade) => t.snapshot !== null && !t.snapshot.discretionary;
+
+export interface BtSessionRow {
+  readonly id: string;
+  readonly name: string;
+  readonly model: string;
+  readonly account: string;
+  readonly studiedOn: string;
+  readonly range: string;
+  readonly trades: number;
+  readonly toGrade: number;
+  readonly discretionary: number;
+  /** The sample goal in trades, or null. */
+  readonly goal: number | null;
+  /** Where the session's page is; null = not a link (the lab's second session). */
+  readonly href: string | null;
+  readonly archived: boolean;
+  /** Over the session's rule-following graded trades. */
+  readonly figures: BtFigures;
+}
+
+/** A session's row from its trades. */
+export function sessionRowOf(s: Omit<BtSessionRow, "trades" | "toGrade" | "discretionary" | "figures">, trades: readonly BacktestTrade[]): BtSessionRow {
+  return {
+    ...s,
+    trades: trades.length,
+    toGrade: trades.filter((t) => !t.snapshot).length,
+    discretionary: trades.filter((t) => t.snapshot?.discretionary).length,
+    figures: figuresOf(trades.filter(isRuleFollowing)),
+  };
+}
+
+/** Trades counted apart from every model's figures: discretionary ones (Q186), and those with no session. */
+export function bucketOf(trades: readonly BacktestTrade[]): { readonly trades: number; readonly netR: number; readonly withoutR: number } {
+  return {
+    trades: trades.length,
+    netR: trades.reduce((a, t) => a + (t.r ?? 0), 0),
+    withoutR: trades.filter((t) => t.r === null).length,
+  };
+}

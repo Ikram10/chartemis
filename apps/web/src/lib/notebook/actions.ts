@@ -7,7 +7,7 @@
  */
 import { EMPTY_NOTE, folderNameProblem, noteTitleProblem, templateProblem } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth/user";
+import { assertAllowedUser, requireUser } from "@/lib/auth/user";
 import { NOTE_TEMPLATE_OFFERS } from "@/lib/models/templates";
 import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
@@ -48,7 +48,7 @@ const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "
 export async function saveNote(id: unknown, rev: unknown, input: unknown): Promise<NotebookResult> {
   await requireUser("/notebook");
   const o = obj(input);
-  if (!isUuid(id) || !isRev(rev) || !o || !isUuid(o.folderId) || !(o.tradeId === null || isUuid(o.tradeId)) || typeof o.title !== "string") return { ok: false, message: UNREADABLE };
+  if (!isUuid(id) || !isRev(rev) || !o || !isUuid(o.folderId) || !(o.tradeId === null || isUuid(o.tradeId)) || !(o.sessionId === undefined || o.sessionId === null || isUuid(o.sessionId)) || typeof o.title !== "string") return { ok: false, message: UNREADABLE };
   const titleProblem = noteTitleProblem(o.title);
   if (titleProblem) return { ok: false, message: titleProblem };
   const body = parseNoteBody(o.body);
@@ -56,7 +56,8 @@ export async function saveNote(id: unknown, rev: unknown, input: unknown): Promi
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_note", {
     p_id: id,
-    p: { folder_id: o.folderId, trade_id: o.tradeId, title: o.title, body: body.body } as unknown as Json,
+    // A session note names its session on every save (0027 refuses a change, and a session note without it).
+    p: { folder_id: o.folderId, trade_id: o.tradeId, ...(o.sessionId ? { backtest_session_id: o.sessionId } : {}), title: o.title, body: body.body } as unknown as Json,
     p_rev: rev,
   });
   if (error || typeof data !== "number") return fail(error);
@@ -212,4 +213,41 @@ export async function deleteTemplate(id: unknown, rev: unknown): Promise<Noteboo
   if (error) return fail(error);
   refresh();
   return { ok: true, rev: 0 };
+}
+
+/**
+ * A backtest session's note (0027): its id, made on first use in Backtesting with the session's name
+ * as its title. One per session; a note in the trash is opened there (Restore), never made again.
+ */
+export async function openSessionNote(sessionId: unknown): Promise<CreatedResult> {
+  await requireUser("/backtest");
+  if (!isUuid(sessionId)) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const find = () => supabase.from("notes").select("id").eq("backtest_session_id", sessionId).maybeSingle();
+  const [session, existing] = await Promise.all([supabase.from("backtest_sessions").select("name").eq("id", sessionId).maybeSingle(), find()]);
+  if (session.error || existing.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
+  if (!session.data) return { ok: false, message: "This session was removed. Reload the page." };
+  if (existing.data) return { ok: true, id: existing.data.id };
+  let folder = await supabase.from("note_folders").select("id").eq("kind", "backtest").maybeSingle();
+  if (!folder.error && !folder.data) {
+    await assertAllowedUser();
+    const seeded = await supabase.rpc("ensure_notebook");
+    if (seeded.error) return { ok: false, message: "Your Notebook couldn't be set up just now. Try again." };
+    folder = await supabase.from("note_folders").select("id").eq("kind", "backtest").maybeSingle();
+  }
+  if (folder.error || !folder.data) return { ok: false, message: "Your Notebook couldn't be read just now. Try again." };
+  const id = crypto.randomUUID();
+  const { error } = await supabase.rpc("save_note", {
+    p_id: id,
+    p: { folder_id: folder.data.id, trade_id: null, backtest_session_id: sessionId, title: session.data.name.slice(0, 200), body: EMPTY_NOTE } as unknown as Json,
+    p_rev: 0,
+  });
+  if (error) {
+    // Made in another tab meanwhile: open that one.
+    const again = await find();
+    if (again.data) return { ok: true, id: again.data.id };
+    return fail(error);
+  }
+  refresh();
+  return { ok: true, id };
 }

@@ -352,6 +352,31 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6A: version 1 against all live SLQ trades; the archived rule is marked no longer in the model (Q-D).",
   },
   {
+    path: "/lab/app-shell/backtest" as Route,
+    title: "Backtesting (live)",
+    description: "Phase 6B-i: the live Backtesting home on the two sample sessions, with discretionary and ungraded trades apart.",
+  },
+  {
+    path: "/lab/app-shell/backtest/new" as Route,
+    title: "New session (live)",
+    description: "Phase 6B-i: the session form prefilled from the last session (model, account, sizing, goal); nothing is saved.",
+  },
+  {
+    path: "/lab/app-shell/backtest/mar" as Route,
+    title: "Session (live)",
+    description: "Phase 6B-i: a session's page with Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
+  },
+  {
+    path: "/lab/app-shell/backtest/add-trade" as Route,
+    title: "Add trade on a backtest account",
+    description: "Phase 6B-i (Q181): the required Session field; the model is set by the session.",
+  },
+  {
+    path: "/lab/app-shell/notebook/session" as Route,
+    title: "Notebook, a session note",
+    description: "Phase 6B-i: the Backtesting folder and a session's note, linked to its session, with no Move.",
+  },
+  {
     path: "/lab/reports/compare",
     title: "Reports, Compare",
     description: "Two filter groups (sample: EUR/USD vs USD/CAD) and the generated comparison with both cumulative curves.",

@@ -1544,13 +1544,30 @@
 - **Reviews:** ui-reviewer (one hero per screen, the chart theme, a neutral side toggle, the current set shown once, ultrawide) and ux-reviewer (a keyboard-first entry row: focus in the row, HH:MM in your zone, B/S keys, one problem per field with focus moved there; Grade #N on ungraded trades; no sideways scroll at 1024–1280; friction kept on a bad value) findings fixed.
 - **Q184 as built:** an ungraded group still counts in `rule_hash` when it holds a Check or Hard rule (a hard miss there makes a Rule break, and a model with no graded sections scores "% of rules followed"); only Info rules and Mistakes tags are left out.
 
+## Done on 3 Dec (6B-i so far, branch `phase-6b-sessions`, stacked on #75; 0027 on staging, prod untouched)
+- **6A approved by Ikram (2 Dec)** on PR #75; the 6B plan approved: two stacked PRs, 6B-i (data and sessions) then 6B-ii (the workbench).
+- **Core:** `backtest/session.ts` (session payload, problems in 0027's words, the Q187 warning); `tradePayload` carries an optional `backtestSessionId`.
+- **Migration 0027:** backtest sessions with Q181 and guardrails 3–6 on every save path, archived sessions (no new trades, imports or edits; their trades can still be graded), the Backtesting folder and one note per session. `supabase/tests/backtest_rls.sql` passes on PGlite; db-security-auditor findings fixed (no blocker, no cross-user leak).
+- **Live:** `/backtest`, New session, a session's page and Edit; Add trade and Import ask for a session on a backtest account and take its model; the Notebook's Backtesting folder and Session note; challenge cards leave out backtest accounts (Q182). Lab twins under `/lab/app-shell/backtest` and `/lab/app-shell/notebook/session`. Details in phase-6.md "Done in 6B-i so far".
+- **Reviews:** db-security, server-code and rules findings fixed; grading a session's trade applies Q183 (sized-on balance, no −5% cut, the session's model only).
+- **Left (minor):** the session note's title doesn't follow a rename; no mocked-client action tests; no `save_review` call in `backtest_rls.sql` (guardrail 6 is checked through `review_problem`). Lab twins: `/lab/app-shell/backtest*` and `/lab/app-shell/notebook/session`.
+- **Questions for Ikram:** Q188, Q189.
+- **PR #76** opened (3 Dec), stacked on #75.
+- **0027 on staging (3 Dec, Ikram's go-ahead; prod untouched):**
+  - only 0027 was pending;
+  - `backtest_rls.sql` and the other ten SQL checks give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and typechecks;
+  - the security advisor lists 43 user functions (the 41 before, plus `save_backtest_session` and `set_backtest_session_archived`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. All 14 function bodies match the file (md5); grants, RLS, the one SELECT policy, keys, the session columns, the guard and Q188 triggers and the `backtest` folder kind are as designed. Minors, for a later migration: an index on `imports.backtest_session_id`; the session id check in `trade_owner_problem` and `import_trades` is case-sensitive (core sends lower case); the guard triggers run as invoker, safe while the tables stay select-only; the project-wide `service_role` TRUNCATE item now covers `backtest_sessions` (Q112 list).
+- **6B-i approved by Ikram (3 Dec)** after his staging test on the PR #76 preview. Q188 and Q189 stay as built until he answers. Not yet: merging #75 and #76, and 0027 on prod (each on his go-ahead).
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 5. Look at the live Dashboard and Reports with your trades.
-6. 6A Checkpoint A: the backtest lab screens on their PR preview (Backtesting, a session's workbench, Live vs Backtest).
+6. Answer Q188 and Q189. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1647,6 +1664,8 @@
 | 185 | *(closed 2 Dec: save with a warning, Ikram)* When even 0.01 lot is above the session's risk % (a very wide stop), or the 1.00-lot fallback (no risk %) is above your cap: block Save, or save with a warning and grade it a Rule break (built: saved, marked "minimum" / "fixed")? | 6A Checkpoint A |
 | 186 | *(closed 2 Dec: shown apart, a "Discretionary" bucket on `/backtest`; out of model stats, cohorts and Compare, Ikram)* Discretionary backtest trades are left out of cohorts, curves and drift by the caller (Q140). Leave them out, or show them apart? | 6C |
 | 187 | *(closed 2 Dec: no cap; a non-blocking warning, Ikram)* A session's risk % above your Risk per trade makes every trade in it a Rule break. Cap a session's risk % at your Risk per trade when it is saved (0027)? | 6B |
+| 188 | 0027 refuses changing the type of an account **with trades** between live and backtest, either way (the spec only asked for "away from backtest on an account with sessions"), so backtest trades never turn live and live trades never turn backtest. Keep it? | 6B-i staging test |
+| 189 | A cTrader position is matched by account and Position ID, so importing a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? (Check one real export; if so, match per session.) | 6B-ii |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

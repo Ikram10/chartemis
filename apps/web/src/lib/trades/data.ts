@@ -2,7 +2,9 @@ import "server-only";
 import { tagsForTrade } from "@chartemis/core";
 import { cache } from "react";
 import type { EntryContext } from "@/components/entry/entry-context";
-import { loadSelection } from "@/lib/accounts/data";
+import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
+import { isBacktestType } from "@/lib/backtest/input";
 import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
@@ -16,13 +18,39 @@ import { excursionBreaks } from "@/lib/grading/data-flag";
 export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
   // The sign-in check first, so no read (or the library's first-visit seed) can beat its redirect.
   await requireUser(pathname);
-  const [saved, library, { accounts, selection }] = await Promise.all([loadTradingSettings(pathname), loadLibrary(pathname), loadSelection()]);
+  const supabase = await createClient();
+  const [saved, library, { accounts, selection }, types, sessionRows] = await Promise.all([
+    loadTradingSettings(pathname),
+    loadLibrary(pathname),
+    loadSelection(),
+    loadAccountTypes(),
+    supabase.from("backtest_sessions").select("id, name, account_id, model_id, symbol, commission_per_lot").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
+  ]);
+  if (sessionRows.error) throw new Error("Could not read your backtest sessions");
+  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
   const active = accounts.filter((a) => a.status === "active");
   const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
+  const liveModels = new Set(models.map((m) => m.id));
   const settings = settingsOrEmpty(saved);
+  const instruments = saved.instruments.filter((i) => !i.archived);
+  const pairOf = new Map(instruments.map((i) => [i.symbol.replace(/\W/g, "").toUpperCase(), i.id]));
+  const moneyOf = new Map(accounts.map((a) => [a.id, CURRENCY_SYMBOL[a.currency]]));
   return {
-    accounts: active.map((a) => ({ id: a.id, label: a.name, currency: a.currency })),
-    instruments: saved.instruments.filter((i) => !i.archived).map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue })),
+    accounts: active.map((a) => ({ id: a.id, label: a.name, currency: a.currency, backtest: backtestTypes.has(a.typeId) })),
+    // Sessions open for new trades (Q181): not archived, and on a model that isn't archived (0027 refuses both).
+    sessions: sessionRows.data
+      .filter((r) => liveModels.has(r.model_id))
+      .map((r) => ({
+        id: r.id,
+        label: r.name,
+        accountId: r.account_id,
+        modelId: r.model_id,
+        pair: r.symbol ? (pairOf.get(r.symbol.replace(/\W/g, "").toUpperCase()) ?? null) : null,
+        costLabel: `${moneyOf.get(r.account_id) ?? ""}${r.commission_per_lot} per lot`,
+        costPerLot: Number(r.commission_per_lot),
+      })),
+    newSessionHref: "/backtest/new",
+    instruments: instruments.map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue })),
     models: models.map((m) => ({ id: m.id, label: m.name })),
     setups: Object.fromEntries(models.map((m) => [m.id, tagsForTrade(library.library, m.id).find((c) => c.kind === "setups")?.tags.map((t) => t.value) ?? []])),
     settings: { timeZone: settings.timeZone, anchorZone: settings.anchorZone, sessions: settings.sessions, executionWindows: settings.executionWindows },

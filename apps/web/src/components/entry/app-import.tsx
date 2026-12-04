@@ -11,6 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { SessionOption } from "@/components/entry/entry-context";
 import { importFile, previewImportFile, undoImport } from "@/lib/imports/actions";
 import { MAX_FILE_CHARS, type ImportPreviewView, type PreviewTrade } from "@/lib/imports/shared";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,31 @@ type Stage =
  * the initial stop where the file's was moved, then Import. The newest import can be undone. The
  * server reads the file again on Import; nothing shown here is trusted.
  */
-export function AppImport({ accounts, accountId: initialAccount, zone }: { accounts: readonly { id: string; label: string }[]; accountId: string | null; zone: string }) {
+export function AppImport({
+  accounts,
+  accountId: initialAccount,
+  zone,
+  sessions = [],
+  sessionId: initialSession = null,
+  newSessionHref,
+}: {
+  accounts: readonly { id: string; label: string; backtest?: boolean }[];
+  accountId: string | null;
+  zone: string;
+  /** Open backtest sessions (Q181): a backtest account's import goes into one. */
+  sessions?: readonly SessionOption[];
+  sessionId?: string | null;
+  newSessionHref?: string;
+}) {
   const id = useId();
   const mode = useViewMode((s) => s.mode);
   const fileRef = useRef<HTMLInputElement>(null);
   const [accountId, setAccountId] = useState<string | null>(initialAccount);
+  const [sessionId, setSessionId] = useState<string | null>(initialSession);
+  const backtest = !!accounts.find((a) => a.id === accountId)?.backtest;
+  const accountSessions = sessions.filter((x) => x.accountId === accountId);
+  const session = backtest ? (accountSessions.find((x) => x.id === sessionId) ?? null) : null;
+  const ready = !!accountId && (!backtest || !!session);
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
   const [stops, setStops] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -57,7 +78,7 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
     const file = input.files?.[0];
     // Cleared at once, so choosing the same file again (after a fix, say) still fires.
     input.value = "";
-    if (!file || !accountId) return;
+    if (!file || !accountId || !ready) return;
     if (file.size > MAX_FILE_CHARS) return setError("That file is too large for a trade history export. Export a shorter date range.");
     const result = await run(async () => {
       const text = await file.text();
@@ -74,7 +95,7 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
   const doImport = async () => {
     if (stage.kind !== "preview") return;
     const typed = Object.fromEntries(Object.entries(stops).flatMap(([k, v]) => (v.trim() === "" ? [] : [[k, Number(v)]])));
-    const result = await run(() => importFile(stage.text, stage.preview.accountId, stage.fileName, typed));
+    const result = await run(() => importFile(stage.text, stage.preview.accountId, stage.fileName, typed, session?.id ?? null));
     if (!result) return;
     if (!result.ok) return setError(result.message);
     setStage({ kind: "done", importId: result.importId, added: result.added, closesAdded: result.closesAdded, skipped: result.skipped, undone: false });
@@ -107,8 +128,8 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
             : `${stage.added} new ${stage.added === 1 ? "trade" : "trades"}, ${stage.closesAdded} ${stage.closesAdded === 1 ? "close" : "closes"} added to trades already in, ${stage.skipped} already in and skipped.`}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Link href={"/trades" as Route} className={buttonVariants()}>
-            View trades
+          <Link href={(session ? `/backtest/${session.id}` : "/trades") as Route} className={buttonVariants()}>
+            {session ? "Back to the session" : "View trades"}
           </Link>
           {stage.undone ? null : (
             <Dialog>
@@ -261,7 +282,11 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
           <label htmlFor={`${id}-account`} className="type-label text-muted-foreground">
             Account · required
           </label>
-          <Select items={accounts.map((a) => ({ value: a.id, label: a.label }))} value={accountId} onValueChange={(v) => v && setAccountId(v as string)}>
+          <Select items={accounts.map((a) => ({ value: a.id, label: a.label }))} value={accountId} onValueChange={(v) => {
+              if (!v) return;
+              setAccountId(v as string);
+              setSessionId(null);
+            }}>
             <SelectTrigger id={`${id}-account`} className="h-9 w-full">
               <SelectValue placeholder="Choose account" />
             </SelectTrigger>
@@ -274,10 +299,41 @@ export function AppImport({ accounts, accountId: initialAccount, zone }: { accou
             </SelectContent>
           </Select>
         </div>
+        {backtest ? (
+          accountSessions.length ? (
+            <div className="flex max-w-sm flex-col gap-1.5">
+              <label htmlFor={`${id}-session`} className="type-label text-muted-foreground">
+                Session · required
+              </label>
+              <Select items={accountSessions.map((x) => ({ value: x.id, label: x.label }))} value={session?.id ?? null} onValueChange={(v) => v && setSessionId(v as string)}>
+                <SelectTrigger id={`${id}-session`} className="h-9 w-full">
+                  <SelectValue placeholder="Choose session" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accountSessions.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="type-label text-muted-foreground">A backtest import goes into one session; its trades use the session&rsquo;s model.</span>
+            </div>
+          ) : (
+            <p className="type-label text-muted-foreground">
+              This is a backtest account: its trades belong to a session, and it has none open.{" "}
+              {newSessionHref ? (
+                <Link href={newSessionHref as Route} className="text-foreground underline underline-offset-2">
+                  Start a session
+                </Link>
+              ) : null}
+            </p>
+          )
+        ) : null}
         <p className="type-label text-muted-foreground">The file&rsquo;s times are cTrader server time; they&rsquo;re shown in your time zone ({zone}). Commission and swap come from the file.</p>
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="cTrader history export (CSV)" onChange={(e) => choose(e.currentTarget)} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => fileRef.current?.click()} disabled={!accountId || busy}>
+          <Button onClick={() => fileRef.current?.click()} disabled={!ready || busy}>
             <FileUp aria-hidden strokeWidth={1.5} /> {busy ? "Reading…" : "Choose file"}
           </Button>
           {errorLine}
