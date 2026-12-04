@@ -33,7 +33,7 @@ export function LogoMark({ size = 32, className, title }: { size?: number; class
         </mask>
       </defs>
       <circle cx="28" cy="36" r="22" fill="currentColor" mask={`url(#${maskId})`} />
-      <g fill="none" stroke="var(--color-primary)" strokeWidth={shaft} strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke="var(--ct-primary)" strokeWidth={shaft} strokeLinecap="round" strokeLinejoin="round">
         <path d="M10 54 L54 10" />
         <path d="M54 10 L42 11.5 M54 10 L52.5 22" />
         {/* two pairs of vanes set back along the shaft; nothing meets at the nock */}

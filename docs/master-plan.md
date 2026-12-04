@@ -42,25 +42,27 @@
 **One phase:** spec in `docs/phases/phase-N.md` (written in plan mode, approved by Ikram) → branch → build with tests → `pnpm screens` + subagent reviews → PR → CI green + Vercel preview → Ikram tests → merge.
 
 ## 3. Design system
+**Midnight Brass** (Ikram, 4 Dec 2026; `docs/research/v1-trader-review.md` §2.4): the values below replace the 13 Nov palette. Token names are kept.
 Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. Token values:
 
 | Token | Midnight (dark) | Marble (light) |
 |---|---|---|
-| background | #0B1026 | #F5F1E8 |
-| surface | #121A36 | #FFFCF5 |
-| raised | #1A2447 | #EDE6D8 |
-| border | #2A3560 | #D9CFBC |
-| foreground | #ECE6DA | #17204A |
-| muted | #9AA2C0 | #5B6383 |
-| primary (gold) | #C9A55C | #7A5B22 |
-| primary-foreground | #0B1026 | #FFFCF5 |
-| bronze | #B98B57 | #86623A |
-| laurel (win) | #6FA07A | #33694A |
-| terracotta (loss) | #D9774F | #A24A30 |
-| crimson (rule break) | #F7909A | #7E1D2E |
-| ochre (warning) | #E3923A | #8A4300 |
-| moonlight (info) | #8FA3D9 | #3E5596 |
-| phase-lit / phase-shadow | #ECE6DA / #0B1026 | #FFFCF5 / #17204A |
+| background (flat) | #0A0E19 | #F5F6F8 |
+| surface | #111726 | #FFFFFF |
+| raised | #182032 | #EEF0F3 |
+| border | #232C42 | #E1E4EA |
+| foreground | #E7E9EE | #0F1626 |
+| muted | #8D96AA | #566074 |
+| primary (brass dark, ink light) | #D8B36A | #0F1626 |
+| primary-foreground | #0A0E19 | #FFFFFF |
+| ring (focus) | #D8B36A | #2F58B8 |
+| bronze (brass accent) | #B8975A | #8A6A3A |
+| laurel (gain) | #4FB98A | #12734F |
+| terracotta (loss) | #EE6A5E | #B53A27 |
+| crimson (rule break) | #F28AB3 | #9E1F54 |
+| ochre (warning) | #E9A23B | #834B00 |
+| moonlight (info) | #86A6F0 | #2F58B8 |
+| phase-lit / phase-shadow | #E7E9EE / #0A0E19 | #FFFFFF / #0F1626 |
 
 Fonts: Cinzel (ceremonial), Inter (interface, tabular), JetBrains Mono (prices). Machine-readable: `docs/design/tokens.json`.
 

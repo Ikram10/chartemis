@@ -1,12 +1,12 @@
 /**
- * Shared chart style (design-direction §5.4): 2px lines, gold cumulative line with a fading
+ * Shared chart style (design-direction §5.4): 2px lines, primary cumulative line (brass dark, ink light) with a fading
  * area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every
  * chart. Colours are CSS variables only, so charts follow the theme without re-rendering.
  */
 export const chartTheme = {
   line: { strokeWidth: 2 },
   colors: {
-    cumulative: "var(--color-primary)",
+    cumulative: "var(--ct-primary)",
     win: "var(--color-laurel)",
     loss: "var(--color-terracotta)",
     info: "var(--color-moonlight)",
