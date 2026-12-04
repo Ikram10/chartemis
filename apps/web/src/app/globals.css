@@ -278,7 +278,8 @@
  * The selected item of a one-of-many control (segment, tab, pressed toolbar button, template picker),
  * on a filled `raised` track with no outline at rest (V1.1 P0-2). The selected item carries a 1px
  * muted ring (at least 4.5:1 on every ground), so the choice never rests on fill or text colour alone
- * (ui-reviewer, 4 Dec 2026). On Midnight the fill is lighter than the track, so it reads as lifted.
+ * (ui-reviewer, 4 Dec 2026). On Midnight the fill is 5% lighter than the track, so it reads as lifted while muted text
+ * inside it keeps 4.8:1 (8% fell to 4.4:1, axe on the template picker).
  */
 @utility segment-active {
   background-color: var(--ct-surface);
@@ -286,7 +287,7 @@
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--ct-muted);
   [data-theme="midnight"] & {
-    background-color: color-mix(in srgb, var(--ct-foreground) 8%, var(--ct-raised));
+    background-color: color-mix(in srgb, var(--ct-foreground) 5%, var(--ct-raised));
   }
 }
 
