@@ -7,12 +7,14 @@ import {
   activeGroups,
   APPLIES_TO,
   APPLIES_TO_LABELS,
+  AUTO_CHECK_LABELS,
   inScope,
   mistakesCategory,
   oneLine,
   RULE_KIND_LABELS,
   RULE_KINDS,
   type AppliesTo,
+  type AutoCheck,
   type ModelRule,
   type ModelRuleGroup,
   type RuleKind,
@@ -57,6 +59,9 @@ type SourcedRule = ModelRule & { readonly src?: string; readonly quote?: string;
 
 /** "audit_rubric.md §1 ⭐2 SLQ" → "audit_rubric.md §1 star 2 SLQ" (no decorative star glyph). */
 const plainSrc = (src: string) => src.replace(/⭐\s?(\d)/g, "star $1");
+
+/** Short names for the rule row and its menu (V1.1 P1-10). */
+const AUTO_CHECK_SHORT: Readonly<Record<AutoCheck, string>> = { stop: "stop set", "risk-cap": "risk within cap", window: "in a window" };
 
 function useEditor(modelId: string) {
   const edit = useModels((s) => s.edit);
@@ -238,6 +243,7 @@ function RuleRow({
   const edit = useEditor(model.id);
   const library = useModels((s) => s.library);
   const discardNewRule = useModels((s) => s.discardNewRule);
+  const setAutoCheck = useModels((s) => s.setAutoCheck);
   const [detailOpen, setDetailOpen] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: rule.id });
   const mistakes = mistakesCategory(library);
@@ -339,6 +345,7 @@ function RuleRow({
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-[13px] text-muted-foreground">
         {rule.appliesTo !== "always" ? <span>{APPLIES_TO_LABELS[rule.appliesTo]} only</span> : null}
+        {rule.autoCheck && rule.kind !== "info" ? <span className="text-moonlight">Checked for you: {AUTO_CHECK_SHORT[rule.autoCheck]}</span> : null}
         {tag ? (
           <span className={cn("truncate", tag.archived && "text-ochre")}>
             → {tag.value}
@@ -375,6 +382,26 @@ function RuleRow({
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {rule.kind === "info" ? null : (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Check for me · {rule.autoCheck ? AUTO_CHECK_SHORT[rule.autoCheck] : "off"}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-72">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Grading fills Met or Missed from the trade; you confirm</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={rule.autoCheck ?? "off"} onValueChange={(v) => setAutoCheck(model.id, rule.id, v === "off" ? null : (v as AutoCheck))}>
+                    <DropdownMenuRadioItem value="off" closeOnClick>
+                      Off, I check it
+                    </DropdownMenuRadioItem>
+                    {(Object.keys(AUTO_CHECK_LABELS) as AutoCheck[]).map((a) => (
+                      <DropdownMenuRadioItem key={a} value={a} closeOnClick>
+                        {AUTO_CHECK_LABELS[a]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           {rule.kind === "info" ? null : (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Mistakes tag · {tag ? tag.value : "none"}</DropdownMenuSubTrigger>

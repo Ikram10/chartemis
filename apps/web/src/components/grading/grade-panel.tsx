@@ -8,6 +8,7 @@
 import {
   activeGroups,
   RULES,
+  AUTO_CHECK_LABELS,
   RULE_KIND_LABELS,
   snapshotOf,
   tagsForTrade,
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   applyPreset,
+  autoResults,
   gradeView,
   keyedRules,
   nextInQueue,
@@ -106,6 +108,9 @@ function RuleRow({
           <p id={`${id}-text`} className="type-body">
             {rule.text}
           </p>
+          {rule.autoCheck ? (
+            <span className="type-label text-moonlight">Checked for you: {AUTO_CHECK_LABELS[rule.autoCheck].toLowerCase()}. Change it if it&apos;s wrong.</span>
+          ) : null}
           {rule.kind === "hard" ? (
             <span className="flex flex-wrap items-center gap-2">
               <span title="A miss is a rule break, whatever the score" className="type-label inline-flex items-center gap-1 text-muted-foreground">
@@ -944,7 +949,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                       onClick={() => {
                         if (draft.modelId === m.id) return backToPanel();
                         const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
-                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: {}, reasons: {}, tagIds: [] }));
+                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: autoResults(src, slug, { ...d, modelId: m.id, results: {} }), reasons: {}, tagIds: [] }));
                         say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
                         backToPanel();
                       }}

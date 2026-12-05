@@ -118,3 +118,27 @@ describe("a backtest session's trade (guardrail 6, 6B-i)", () => {
     expect(newDraft(regrade, "19-nov").modelId).toBe(other.id);
   });
 });
+
+describe("auto-checked rules (V1.1 P1-10)", () => {
+  it("pre-fill Met or Missed from the trade on a first grade, and leave other rules blank", () => {
+    const slug = "19-nov";
+    const modelId = newDraft(LAB_SOURCE, slug).modelId!;
+    const model = LAB_SOURCE.models.find((m) => m.id === modelId)!;
+    const [stopRule, windowRule, plain] = model.groups.flatMap((g) => g.rules).filter((r) => !r.archived && r.kind !== "info" && r.appliesTo === "always");
+    const src: GradingSource = {
+      ...LAB_SOURCE,
+      models: LAB_SOURCE.models.map((m) =>
+        m.id !== modelId
+          ? m
+          : { ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.id === stopRule!.id ? { ...r, autoCheck: "stop" as const } : r.id === windowRule!.id ? { ...r, autoCheck: "window" as const } : r)) })) },
+      ),
+    };
+    const d = newDraft(src, slug);
+    const t = src.trades[slug]!;
+    expect(d.results[stopRule!.id]).toBe(t.rResult.kind === "ok" ? "met" : "missed");
+    expect(d.results[windowRule!.id]).toBe(t.window !== null ? "met" : "missed");
+    expect(d.results[plain!.id]).toBeUndefined();
+    // Without auto-checks nothing is pre-filled, as before.
+    expect(newDraft(LAB_SOURCE, slug).results).toEqual({});
+  });
+});

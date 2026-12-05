@@ -17,7 +17,7 @@ async function readRows(): Promise<LibraryRows> {
   const [models, groups, rules, categories, tags, categoryScopes, tagScopes] = await Promise.all([
     supabase.from("models").select("id, name, slug, description, sort, min_r, pass_mark, template_key, archived_at, rev"),
     supabase.from("rule_groups").select("id, model_id, title, graded, sort, archived_at, rev"),
-    supabase.from("rules").select("id, model_id, group_id, text, detail, kind, applies_to, mistake_tag_id, sort, archived_at, rev"),
+    supabase.from("rules").select("id, model_id, group_id, text, detail, kind, applies_to, mistake_tag_id, sort, archived_at, rev, auto_check"),
     supabase.from("tag_categories").select("id, label, description, kind, pick_one, required, no_model, sort, archived_at, rev"),
     supabase.from("tags").select("id, category_id, value, description, aliases, no_model, sort, archived_at, rev"),
     supabase.from("tag_category_models").select("category_id, model_id"),

@@ -31,6 +31,7 @@ export const LAB_BACKEND: ModelsBackend = {
   setArchived: saved,
   reorder: async () => ({ ok: true, revs: {} }),
   remove: async () => ({ ok: true, revs: {} }),
+  setAutoCheck: async () => ({ ok: true, revs: {} }),
 };
 
 const SETUPS = SETUP_TEMPLATES.map((s) => ({ key: s.key, label: s.label, description: s.description, models: s.models }));

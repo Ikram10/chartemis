@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import type { ModelFiguresData } from "@/lib/models/figures-data";
-import { applyModelOps, applyTagOps, createModel, deleteModel, reorderModels, setModelArchived } from "@/lib/models/actions";
+import { applyModelOps, applyTagOps, createModel, deleteModel, reorderModels, setModelArchived, setRuleAutoCheck } from "@/lib/models/actions";
 import { ModelsProvider, NO_FIGURES, type ModelFigures, type ModelsBackend, type ModelsInit } from "./store";
 
 /** The signed-in backend: every change goes through a server action to migration 0015. */
@@ -16,6 +16,7 @@ const APP_BACKEND: ModelsBackend = {
   setArchived: setModelArchived,
   reorder: reorderModels,
   remove: deleteModel,
+  setAutoCheck: setRuleAutoCheck,
 };
 
 /** The server's per-model figures as the store reads them; a model with no trades has none ("—"). */
