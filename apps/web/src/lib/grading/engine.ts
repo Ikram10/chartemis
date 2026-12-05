@@ -343,7 +343,8 @@ export interface GradingState {
   open(slug: string, now: number): void;
   change(slug: string, recipe: (d: GradeDraft) => GradeDraft): void;
   cycle(slug: string, rule: ModelRule): void;
-  markAllMet(slug: string): void;
+  /** Every rule still blank marked met: the whole model (`A`), or one section (V1.1 P0-6). */
+  markAllMet(slug: string, groupId?: string): void;
   undoLast(slug: string): boolean;
   /** Works out the grade without keeping it; its problems when it can't be saved. */
   prepare(slug: string, now: number): Prepared;
@@ -394,10 +395,11 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
         return next === null ? d : { ...d, results: { ...d.results, [rule.id]: next } };
       });
     },
-    markAllMet(slug) {
+    markAllMet(slug, groupId) {
       get().change(slug, (d) => {
-        const model = src.models.find((m) => m.id === d.modelId);
-        if (!model) return d;
+        const found = src.models.find((m) => m.id === d.modelId);
+        if (!found) return d;
+        const model = groupId === undefined ? found : { ...found, groups: found.groups.filter((g) => g.id === groupId) };
         const results = allMet(model, d.results, gradeView(src, slug, d).outcome);
         return Object.keys(results).length === Object.keys(d.results).length ? d : { ...d, results };
       });

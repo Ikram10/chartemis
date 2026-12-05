@@ -14,7 +14,7 @@ export function ScoreRing({ score, verdict, className }: { score: GradeScore | n
     verdict === "rule-break" ? "var(--color-crimson)" : verdict === "ok" && score && score.passed === score.total ? "var(--color-laurel)" : "var(--color-muted-foreground)";
   return (
     <svg viewBox="0 0 56 56" className={cn("size-14 shrink-0 -rotate-90", className)} aria-hidden>
-      <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-raised)" strokeWidth={6} />
+      <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-border)" strokeWidth={6} />
       {share > 0 ? <circle cx="28" cy="28" r={r} fill="none" stroke={stroke} strokeWidth={6} strokeLinecap="round" strokeDasharray={`${share * length} ${length}`} /> : null}
     </svg>
   );
