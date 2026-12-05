@@ -1652,6 +1652,22 @@
   - code: `lib/today/today.ts` (`todayLimits`, `keyedRules`), `lib/accounts/challenge.ts` (`dayStartBalance`, `rToGoText`); unit tests for every limit and e2e on `/lab/app-shell/today`.
   - **rules-auditor fixes:** your own daily stop is read on **your** day (midnight in your zone, as Progress reads it; the ledger's new `ownDay`), not the firm's; a breach that later recovered still reads hit (the day's lowest realised balance); exactly −2.00% from summed nets is hit despite float error (Q64); accounts with no firm limit now reach Today, so your stop shows on them (the challenge cards still leave them out); "None · loss limit hit" names the accounts it covers.
   - **Left (minor, rules-auditor D5):** when one firm limit needs live equity, the account shows "needs live equity" and your own stop isn't shown for it; room under $1 reads "$0 left".
+  - **Simplified (Ikram, 5 Dec 2026):** the card keeps one hero (what you can still lose today, before the tightest limit), an **All limits** fold-out (daily loss, max loss, your daily stop), one line per other account, Risk per trade with 1R, Trades left today, News today only when there is a release, and the to-grade link and next session in the header. The profit target and trading days are back on the challenge cards ("N more to go"); your rules stay in Settings → Risk (`rulesInForce` removed); the discretionary cap and the trades-taken count moved into (i) tips.
+  - **Simplified card reviews:** ui-reviewer and ux-reviewer fixes:
+    - two columns from `lg`;
+    - whole-unit hero money;
+    - 1R beside Risk per trade only with one account, otherwise on each account's line;
+    - a hit account always leads;
+    - other-account lines name their limit;
+    - "No R: Risk per trade is off" once settings exist;
+    - new lab route `/lab/app-shell/today/states`.
+  - **Left (from the reviews):**
+    - on an FOMC day the header still says "New York opens in …" while News today blocks that session;
+    - Trades left doesn't say when the room covers fewer full-risk trades;
+    - % mode leads with money;
+    - the (i) tip's text is read twice by screen readers (shared InfoTip);
+    - All limits doesn't remember being open;
+    - the hero is `type-kpi`, not `kpi-hero`, before the first trade.
   - **Questions for Ikram:** trades per day counted per trader (built) or per account? Should your own daily stop compete for "comes first" (built: yes)?
   - **Left (minor):** no privacy or 2560 captures; the hero keeps cents; the count isn't refreshed when the tab regains focus.
 

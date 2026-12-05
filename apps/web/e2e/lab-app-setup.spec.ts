@@ -47,47 +47,64 @@ test("first account: 1 of 5, and Today shows what the account can still lose in 
   const today = page.locator("section[aria-labelledby=today]");
   await expect(today).toContainText("Today · Thu, 19 Nov");
   await expect(today).toContainText("FTMO 100k");
-  await expect(today).toContainText("$5,000.00");
+  await expect(today).toContainText("$5,000");
   await expect(today).not.toContainText("5.0R");
   // Risk per trade isn't set: Getting started has that step, so Today doesn't ask twice.
   await expect(today).not.toContainText("Risk per trade");
 });
 
-test("set up: Getting started is gone; Today has buffers in R and money, risk, the next session and your rules; privacy hides money", async ({ page }) => {
+test("set up: Getting started is gone; Today has what can be lost in R and money, risk, the next session; privacy hides money", async ({ page }) => {
   await open(page, "/lab/app-shell/today");
   await expect(page.locator("section[aria-labelledby=getting-started]")).toHaveCount(0);
   const today = page.locator("section[aria-labelledby=today]");
-  await expect(today).toContainText("5.0R");
-  await expect(today).toContainText("$2,000.00");
+  await expect(today).toContainText("2.0R");
+  await expect(today).toContainText("$2,000");
   await expect(today).toContainText("1%");
-  await expect(today).toContainText("discretionary 0.5%");
+  await expect(today).toContainText("1R $1,000");
+  await expect(today).toContainText("Discretionary trades: 0.5%.");
   await expect(today).toContainText(/opens in/);
-  await expect(today).toContainText("Limit orders only");
+  // Your rules stay in Settings (Ikram, 5 Dec 2026).
+  await expect(today).not.toContainText("Limit orders only");
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
-  await expect(today).toContainText("5.0R");
-  await expect(today).not.toContainText("5,000");
+  await expect(today).toContainText("2.0R");
+  await expect(today).not.toContainText("2,000");
 });
 
-test("every limit: the tightest first, max room, the target to go, trading days and trades left; privacy keeps R (V1.1 P0-7)", async ({ page }) => {
+test("one hero, every loss limit under All limits, trades left; the target and days stay on the challenge card; privacy keeps R (V1.1 P0-7, simplified 5 Dec)", async ({ page }) => {
   await open(page, "/lab/app-shell/today");
   const today = page.locator("section[aria-labelledby=today]");
   // The hero is the tightest limit: your own −2% daily stop beats the firm's 5% (reviewers).
   await expect(today).toContainText("Can still lose today, before your daily stop");
   await expect(today).toContainText("2.0R");
-  await expect(today.getByRole("definition").filter({ hasText: "Comes first: the figure above" })).toHaveCount(1);
-  await expect(today).toContainText("5.0R · $5,000 left");
-  await expect(today).toContainText("10.0R · $10,000 left");
-  await expect(today).toContainText("10.0R · $10,000 to go");
-  await expect(today).toContainText("0 days · minimum 4");
-  const left = page.locator("section[aria-labelledby=today-trades-left]");
-  await expect(left).toContainText("3 left");
-  await expect(left).toContainText("0 of 3 taken");
-  // Shown once: the count and the own stop replace their rule lines.
+  const all = today.getByText("All limits", { exact: true });
+  await expect(today.getByText("5.0R · $5,000 left")).toBeHidden();
+  await all.click();
+  await expect(today.getByText("5.0R · $5,000 left")).toBeVisible();
+  await expect(today.getByText("10.0R · $10,000 left")).toBeVisible();
+  await expect(today.getByText("2.0R · $2,000 left")).toBeVisible();
+  // The target and trading days moved back to the challenge card (Ikram, 5 Dec 2026).
+  await expect(today).not.toContainText("to go");
+  await expect(today).not.toContainText("minimum 4");
+  await expect(today).toContainText("3 of 3 left");
   await expect(today).not.toContainText("At most 3 trades a day");
   await expect(today).not.toContainText("Stop for the day");
-  // The challenge card below keeps the levels only, so the room isn't said twice.
+  // The challenge card below keeps its levels and days, not the room.
   await expect(page.getByText(/^Room \$/)).toHaveCount(0);
+  await expect(page.getByText("4 more to go")).toBeVisible();
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
-  await expect(today).toContainText("10.0R");
+  await expect(today.getByText("10.0R · ••• left")).toBeVisible();
   await expect(today).not.toContainText("10,000");
+});
+
+test("Today card states: a hit hero with other accounts, All limits open, trades over; every limit hit (V1.1 P0-7)", async ({ page }) => {
+  await open(page, "/lab/app-shell/today/states");
+  const several = page.locator("section[aria-labelledby=today-several]");
+  await expect(several).toContainText("Stop for today · your daily stop is hit");
+  await expect(several).toContainText("Personal 50k");
+  await expect(several).toContainText("uses live equity");
+  await expect(several.getByText("Limit hit")).toBeVisible();
+  await expect(several).toContainText("None left · 2 over");
+  // 1R differs by account, so it is shown on each account's line, not beside Risk per trade.
+  await expect(several.getByRole("definition").filter({ hasText: /^1%/ })).not.toContainText("1R");
+  await expect(page.locator("section[aria-labelledby=today-all-hit]")).toContainText("None · loss limit hit");
 });

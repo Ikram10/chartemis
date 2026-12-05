@@ -61,7 +61,8 @@ export function ChallengeCard({
   riskNotSet?: boolean;
   /**
    * On the Dashboard the Today card shows what each account can still lose today and every limit's
-   * room (3R-iv, V1.1 P0-7), so this card shows the levels only: floors, the target bar, the firm's day.
+   * room under All limits (3R-iv, V1.1 P0-7), so this card leaves out the room lines; it keeps the floors,
+   * the target bar, trading days and the firm's day.
    */
   hideToday?: boolean;
 }) {
@@ -207,7 +208,7 @@ export function ChallengeCard({
               <span className="type-body font-medium tabular-nums">
                 {tradingDays.done} {tradingDays.done === 1 ? "day" : "days"} · minimum {tradingDays.minimum}
               </span>
-              {hideToday ? null : <span className="type-label text-muted-foreground">{tradingDays.met ? "Minimum met" : `${tradingDays.minimum - tradingDays.done} more to go`}</span>}
+              <span className="type-label text-muted-foreground">{tradingDays.met ? "Minimum met" : `${tradingDays.minimum - tradingDays.done} more to go`}</span>
             </dd>
           </div>
         ) : null}
