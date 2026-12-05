@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LiveTradeTable, NoTrades } from "@/components/trades/live-trade-table";
+import { ExportCsvButton } from "@/components/trades/export-csv";
 import { loadTrades, TRADES_PAGE } from "@/lib/trades/data";
 import { CappedScope, FiltersUnavailable, narrowedFor, TradesFrame } from "./periods-page";
 import { NoMatches } from "@/components/filters/filter-scope";
@@ -22,11 +23,18 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   const { rows: trades, failed, scope } = await narrowedFor("/trades", all, timeZone, searchParams);
   if (failed) return <FiltersUnavailable />;
   if (!trades.length) return <NoMatches />;
+  const currencyOf = Object.fromEntries(accounts.map((a) => [a.id, a.currency]));
   return (
     <div className="flex flex-col gap-2">
-      {capped && !scope ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {capped && !scope ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
+        {/* V1.1 P1-12 (F13): the trades shown, with their grades, as a file. */}
+        <div className="ml-auto">
+          <ExportCsvButton rows={trades} timeZone={timeZone} currencyOf={currencyOf} />
+        </div>
+      </div>
       <CappedScope capped={capped} scope={scope} />
-      <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={Object.fromEntries(accounts.map((a) => [a.id, a.currency]))} />
+      <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={currencyOf} />
     </div>
   );
 }

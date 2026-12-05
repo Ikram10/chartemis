@@ -165,6 +165,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "4B-iii-b-2: Monday-start week cards on the fixture month; the Discipline score joins with grading (4C).",
   },
   {
+    path: "/lab/app-shell/trades/table" as Route,
+    title: "Real Trades, Table view",
+    description: "V1.1 P1-12 (F13): the live trade table on the fixture month with Export CSV (the shown trades and their stored grades).",
+  },
+  {
     path: "/lab/trades/day",
     title: "Trades, Day view",
     description: "Day cards newest first, 19 Nov opened to its trades; running result and stats per day.",
