@@ -103,7 +103,8 @@ export function OverviewTab() {
             </h2>
             <AmountText amount={total} className="type-kpi-hero" />
           </div>
-          {m ? <dl className="flex flex-wrap gap-x-10 gap-y-3 pb-1.5">
+          {/* With one month, best, lowest and average all repeat the total: shown once two months can be ranked (V1.1 P0-10). */}
+          {m && m.ranked > 1 ? <dl className="flex flex-wrap gap-x-10 gap-y-3 pb-1.5">
             <div className="flex flex-col gap-0.5">
               <dt className="type-label text-muted-foreground">Best month</dt>
               <dd className="text-sm font-semibold">
@@ -119,7 +120,7 @@ export function OverviewTab() {
             <div className="flex flex-col gap-0.5">
               <dt className="type-label text-muted-foreground">Average per month</dt>
               <dd className="text-sm font-semibold">
-                <AmountText amount={m.average} /> <span className="type-label font-normal text-muted-foreground">over {m.months} {m.months === 1 ? "month" : "months"}</span>
+                <AmountText amount={m.average} /> <span className="type-label font-normal text-muted-foreground">over {m.months} months</span>
               </dd>
             </div>
           </dl> : null}

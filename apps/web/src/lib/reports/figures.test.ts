@@ -103,6 +103,17 @@ function snapshot(r: number | null, results: Record<string, "met" | "missed" | "
   } as GradeSnapshot;
 }
 
+describe("the Overview month line (V1.1 P0-10)", () => {
+  it("ranks two months with R", () => {
+    const f = reportsFigures({ trades: [trade("2026-10-12", 1), trade("2026-11-02", -1)], openingBalance: 100_000, breakevenR: 0.1 });
+    expect([f.headline?.months, f.headline?.ranked]).toEqual([2, 2]);
+  });
+  it("ranks only months with R: one with R and one without can't be compared", () => {
+    const f = reportsFigures({ trades: [trade("2026-10-12", null), trade("2026-11-02", -1)], openingBalance: 100_000, breakevenR: 0.1 });
+    expect([f.headline?.months, f.headline?.ranked]).toEqual([2, 1]);
+  });
+});
+
 describe("modelsReport (5C)", () => {
   it("rule figures over the trades that kept it (Q56); cost against them; follow rate", () => {
     const graded = [{ snapshot: snapshot(2, { a: "met" }) }, { snapshot: snapshot(1, { a: "met" }) }, { snapshot: snapshot(-1, { a: "missed" }) }];
