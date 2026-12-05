@@ -1670,6 +1670,7 @@
     - the hero is `type-kpi`, not `kpi-hero`, before the first trade.
   - **Questions for Ikram:** trades per day counted per trader (built) or per account? Should your own daily stop compete for "comes first" (built: yes)?
   - **Left (minor):** no privacy or 2560 captures; the hero keeps cents; the count isn't refreshed when the tab regains focus.
+- **P0-9 hide "Soon"** (branch `v1-1-p0-soon`): checked, nothing to hide. The live sidebar and Settings menu already list only built pages (3R-iv), and no live page prints "Soon"; the labels left are in the lab, which shows every screen on purpose. `e2e/no-soon.spec.ts` guards it (no "Soon", no disabled item, every item a link, rail collapsed too).
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
