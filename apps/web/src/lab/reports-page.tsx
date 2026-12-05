@@ -8,7 +8,7 @@ import { PerformanceTab } from "@/components/reports/performance-tab";
 import { RecapView } from "@/components/reports/recap-view";
 import { RecapsTab } from "@/components/reports/recaps-tab";
 import { ReportsProvider } from "@/components/reports/reports-context";
-import { ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
+import { ReportsLayout, ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -48,8 +48,8 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"
-            actions={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} exportPdf />}
           />
+          <ReportsLayout nav={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} exportPdf />}>
           {tab === "performance" ? (
             <PerformanceTab />
           ) : tab === "overview" ? (
@@ -81,6 +81,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : report ? (
             <TagReport report={report} categories={TAG_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
           ) : null}
+          </ReportsLayout>
         </div>
       </ReportsProvider>
     </AppShell>

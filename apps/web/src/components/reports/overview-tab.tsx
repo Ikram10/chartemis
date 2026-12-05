@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { ChevronRight, Info } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { isSmallSample } from "@/components/sample-size";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,7 +12,7 @@ import { InfoTip } from "@/components/info-tip";
 import { formatUsd, MASK, unitFor, useLots, type ViewMode } from "@/lib/view-mode";
 import type { ReportsFigures } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
-import { AmountText, duration, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
+import { AmountText, duration, pct, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
 
 /** The running total, trade by trade, in the unit shown; a trade with no R has no point in R (never 0R). */
 function cumulativeOf(f: ReportsFigures, mode: ViewMode, base: number | null): CumulativePoint[] {
@@ -125,7 +125,18 @@ export function OverviewTab() {
           </dl> : null}
         </div>
 
-        <OverviewStatsTable gross={gross} />
+        <DecisionStrip />
+
+        {/* V1.1 P1-3: every figure stays one click away, under the decision strip. */}
+        <details open className="group flex flex-col gap-2">
+          <summary className="type-card-title flex cursor-pointer list-none items-center gap-1.5 rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 transition-transform duration-(--duration-ui) group-open:rotate-90" />
+            All statistics
+          </summary>
+          <div className="pt-2">
+            <OverviewStatsTable gross={gross} />
+          </div>
+        </details>
       </section>
 
       <div className={cn("grid gap-6 xl:grid-cols-2")}>
@@ -143,6 +154,47 @@ export function OverviewTab() {
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * The decision strip (V1.1 P1-3, v1-trader-review §4): the six figures that say whether the edge holds,
+ * ahead of the full table. Each keeps its count; under 10 trades a figure is greyed.
+ */
+function DecisionStrip() {
+  const { figures: f } = useReports();
+  const { mode } = useShownAmountMode();
+  const s = f.stats;
+  const dd = f.drawdown;
+  const small = isSmallSample(s.trades);
+  const smallR = isSmallSample(s.expectancyTrades);
+  const hidePct = mode === "privacy";
+  const cells: { label: string; value: ReactNode; sub: string; hint: string }[] = [
+    { label: "Expectancy", value: <SignedRText value={s.expectancyR} bySign muted={smallR} />, sub: `of ${s.expectancyTrades} with R`, hint: "Sum of net R ÷ closed trades with an R, costs included." },
+    { label: "Profit factor", value: <PlainText className={small ? "text-muted-foreground" : undefined}>{ratio(s.profitFactor)}</PlainText>, sub: "won R ÷ lost R", hint: "In R, breakevens left out." },
+    { label: "Win rate", value: <PlainText className={small ? "text-muted-foreground" : undefined}>{pct(s.winRatePct)}</PlainText>, sub: `${s.wins} W · ${s.breakevens} BE · ${s.losses} L`, hint: "Winning trades ÷ all trades; breakeven is ±0.1R." },
+    { label: "Avg win / avg loss", value: <PlainText className={small ? "text-muted-foreground" : undefined}>{ratio(s.avgWinLossRatio)}</PlainText>, sub: "in R", hint: "Average winning R ÷ average losing R." },
+    {
+      label: "Max drawdown",
+      value: dd ? <PlainText className={hidePct ? undefined : "text-terracotta"}>{hidePct ? MASK : signedPct(dd.maxPct)}</PlainText> : <PlainText>—</PlainText>,
+      sub: dd ? `${dd.from} → ${dd.trough}` : "needs one currency",
+      hint: "Deepest realised fall from a peak, fill by fill, ÷ the peak.",
+    },
+    { label: "Trades", value: <PlainText>{String(s.trades)}</PlainText>, sub: small ? "low sample: under 10" : "in the period", hint: "Closed trades the filters select." },
+  ];
+  return (
+    <dl aria-label="Decision figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+      {cells.map((c) => (
+        <div key={c.label} className="flex flex-col gap-0.5 rounded-md bg-raised px-3 py-2.5">
+          <dt className="type-label flex items-center gap-1 text-muted-foreground">
+            {c.label}
+            <InfoTip label={`About ${c.label}`} text={c.hint} />
+          </dt>
+          <dd className="text-xl font-semibold tabular-nums">{c.value}</dd>
+          <dd className="type-micro text-muted-foreground tabular-nums">{c.sub}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
