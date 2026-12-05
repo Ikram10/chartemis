@@ -444,13 +444,15 @@ const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
 
 function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
-  const nav = (id: string | null, label: string, Icon: typeof ChevronLeft) =>
+  const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
     id ? (
       <Tooltip>
-        <TooltipTrigger render={<Link href={links.trade(id) as Route} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={label} />}>
+        <TooltipTrigger render={<Link href={links.trade(id) as Route} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={label} />} aria-keyshortcuts={shortcut === "older" ? "J" : "K"} data-shortcut={shortcut}>
           <Icon aria-hidden strokeWidth={1.5} />
         </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        <TooltipContent>
+          {label} <kbd className="font-mono">{shortcut === "older" ? "J" : "K"}</kbd>
+        </TooltipContent>
       </Tooltip>
     ) : (
       <Button variant="secondary" size="icon-sm" aria-label={`No ${label.toLowerCase()}`} disabled>
@@ -461,8 +463,8 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Trade navigation" className="flex gap-1">
-          {nav(trade.prevId, "Older trade", ChevronLeft)}
-          {nav(trade.nextId, "Newer trade", ChevronRight)}
+          {nav(trade.prevId, "Older trade", ChevronLeft, "older")}
+          {nav(trade.nextId, "Newer trade", ChevronRight, "newer")}
         </nav>
         <h1 className="type-section-title">{trade.symbol}</h1>
         <p className="type-label text-muted-foreground">

@@ -768,7 +768,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
+    <div ref={root} tabIndex={-1} data-local-keys aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <p className="type-label text-muted-foreground">

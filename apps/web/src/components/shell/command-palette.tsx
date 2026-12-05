@@ -1,0 +1,183 @@
+"use client";
+
+import { Search } from "lucide-react";
+import type { Route } from "next";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { CHORD_KEYS, commandsFor, matchCommands, SINGLE_KEYS, shortcutAllowed, type Command, type CommandVariant } from "@/lib/shortcuts/commands";
+import { cn } from "@/lib/utils";
+
+/** Marks a page that uses plain letters itself (the grading panel), so the shell's shortcuts pause. */
+export const LOCAL_KEYS_ATTR = "data-local-keys";
+
+/** How long G waits for its second key. */
+const CHORD_MS = 1200;
+
+/**
+ * The command palette and the global shortcuts (V1.1 P1-6): Ctrl+K (⌘K) opens a search over every
+ * screen and action; N adds a trade, I imports, G then a letter goes to a screen, J / K open the
+ * older / newer trade on a trade page, and ? opens the palette with the keys listed beside each item.
+ */
+export function CommandPalette({ variant }: { variant: CommandVariant }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const list = useMemo(() => commandsFor(variant), [variant]);
+  const shown = useMemo(() => matchCommands(list, query), [list, query]);
+  const listId = useId();
+  const chord = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const go = (c: Command) => {
+    setOpen(false);
+    router.push(c.href as Route);
+  };
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((v) => !v);
+        return;
+      }
+      const ownKeys = !!document.querySelector(`[${LOCAL_KEYS_ATTR}]`);
+      if (!shortcutAllowed(e, e.target, ownKeys)) return;
+      const k = e.key.toLowerCase();
+      if (chord.current !== null) {
+        window.clearTimeout(chord.current);
+        chord.current = null;
+        const id = CHORD_KEYS[k];
+        const c = id ? list.find((x) => x.id === id) : undefined;
+        if (c) {
+          e.preventDefault();
+          go(c);
+        }
+        return;
+      }
+      if (e.shiftKey && e.key !== "?") return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setQuery("");
+        setOpen(true);
+        return;
+      }
+      if (k === "g") {
+        chord.current = window.setTimeout(() => (chord.current = null), CHORD_MS);
+        return;
+      }
+      if (k === "j" || k === "k") {
+        const link = document.querySelector<HTMLAnchorElement>(`a[data-shortcut="${k === "j" ? "older" : "newer"}"]`);
+        if (link) {
+          e.preventDefault();
+          link.click();
+        }
+        return;
+      }
+      const id = SINGLE_KEYS[k];
+      const c = id ? list.find((x) => x.id === id) : undefined;
+      if (c) {
+        e.preventDefault();
+        go(c);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (chord.current !== null) window.clearTimeout(chord.current);
+    };
+    // `go` only closes over the router and the setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, router]);
+
+  const index = Math.min(active, Math.max(shown.length - 1, 0));
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [index]);
+
+  const groups = (["Do", "Go to", "Settings"] as const).map((g) => ({ g, items: shown.map((c, i) => ({ c, i })).filter((x) => x.c.group === g) })).filter((x) => x.items.length);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (!v) {
+          setQuery("");
+          setActive(0);
+        }
+      }}
+    >
+      <DialogContent showCloseButton={false} className="top-[15vh] translate-y-0 gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}>
+        <DialogTitle className="sr-only">Go to or do</DialogTitle>
+        <div className="flex items-center gap-2 border-b border-border px-3">
+          <Search aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            autoFocus
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-activedescendant={shown.length ? `${listId}-${index}` : undefined}
+            aria-label="Search screens and actions"
+            placeholder="Search screens and actions…"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActive((index + 1) % Math.max(shown.length, 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((index - 1 + shown.length) % Math.max(shown.length, 1));
+              } else if (e.key === "Enter" && shown[index]) {
+                e.preventDefault();
+                go(shown[index]);
+              }
+            }}
+            className="type-body h-11 w-full bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        <ul ref={listRef} id={listId} role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto p-1.5">
+          {groups.map(({ g, items }) => (
+            <li key={g} role="presentation">
+              <p className="type-micro px-2 pt-2 pb-1 text-muted-foreground uppercase">{g}</p>
+              <ul role="presentation">
+                {items.map(({ c, i }) => (
+                  <li
+                    key={c.id}
+                    id={`${listId}-${i}`}
+                    data-index={i}
+                    role="option"
+                    aria-selected={i === index}
+                    onMouseMove={() => setActive(i)}
+                    onClick={() => go(c)}
+                    className={cn("type-body flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2", i === index ? "bg-raised text-foreground" : "text-muted-foreground")}
+                  >
+                    <span>{c.label}</span>
+                    {c.keys ? (
+                      <span className="flex gap-1" aria-label={`Shortcut ${c.keys}`}>
+                        {c.keys.split(" ").map((k, n) => (
+                          <kbd key={n} className="type-micro min-w-5 rounded border border-border px-1 text-center font-mono text-muted-foreground">
+                            {k}
+                          </kbd>
+                        ))}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+          {!shown.length ? <li className="type-body px-2 py-3 text-muted-foreground">Nothing matches “{query}”.</li> : null}
+        </ul>
+        <p className="type-micro hidden border-t border-border px-3 py-2 text-muted-foreground normal-case md:block">
+          ↑ ↓ to move · Enter to open · Esc to close · On a trade, J older and K newer
+        </p>
+      </DialogContent>
+    </Dialog>
+  );
+}
