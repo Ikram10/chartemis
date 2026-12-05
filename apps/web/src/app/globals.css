@@ -59,6 +59,18 @@
   --ct-veining-opacity: 0;
 }
 
+/* Colour-blind P&L (V1.1 P1-12, F12): gains blue and losses orange, off the red–green axis
+   (Okabe–Ito hues), chosen in this browser. Both pass 4.5:1 on surface and raised in each theme. */
+[data-pnl="cb"] {
+  --ct-laurel: #6CB4F5;
+  --ct-terracotta: #F59E5B;
+}
+
+[data-theme="marble"][data-pnl="cb"] {
+  --ct-laurel: #1F5FA8;
+  --ct-terracotta: #A84A0E;
+}
+
 :root {
   --ct-radius-sm: 6px;
   --ct-radius-md: 8px;
