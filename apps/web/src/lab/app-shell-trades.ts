@@ -51,6 +51,7 @@ export const LAB_TRADED_ACCOUNT: TodayAccount = {
     balance: LAB_LEDGER.balance,
     equity: LAB_LEDGER.balance,
     dayStartBalance: LAB_LEDGER.dayStartBalance,
+    ownDay: LAB_LEDGER.ownDay,
     highestBalance: LAB_LEDGER.peak,
     tradingDays: LAB_LEDGER.tradingDays,
     now: LAB_INSTANT,

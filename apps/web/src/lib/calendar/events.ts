@@ -160,6 +160,8 @@ export interface NewsLine {
   readonly name: string;
   readonly text: string;
   readonly tone: "rule" | "warning" | "info";
+  /** The session this release blocks today (your news rules), or null; the Today card skips it as the next session. */
+  readonly blocks: string | null;
 }
 
 /** What a restriction asks of you, in one line (shared by the calendar's day rows and the Today card). */
@@ -176,5 +178,5 @@ export function restrictionLine(r: NewsRestriction, sessions: readonly { readonl
 
 export function todayNewsLines(week: WeekCalendar, sessions: readonly { readonly id: string; readonly label: string }[]): NewsLine[] {
   const day = week.days.find((d) => d.today);
-  return (day?.rows ?? []).map((row) => ({ key: row.key, times: row.times.join(", "), name: row.name, ...restrictionLine(row.restriction, sessions) }));
+  return (day?.rows ?? []).map((row) => ({ key: row.key, times: row.times.join(", "), name: row.name, ...restrictionLine(row.restriction, sessions), blocks: row.restriction.kind === "session-blocked" ? row.restriction.session : null }));
 }

@@ -5,6 +5,7 @@ import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
 import { LiveToday, type TodayTab } from "@/components/today/live-today";
 import { loadWeekCalendar } from "@/lib/calendar/data";
+import { todayNewsLines } from "@/lib/calendar/events";
 import { challengeViewsFor } from "@/lib/dashboard/views";
 import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
 import { loadJournal } from "@/lib/journal/data";
@@ -48,6 +49,8 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               settings={data.settings}
               accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
               links={{ accounts: "/settings/accounts" }}
+              tradesToday={data.summary.trades}
+              blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
             />
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">

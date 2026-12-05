@@ -260,11 +260,16 @@ async function TodayStatus() {
 
 async function Today({ place }: { place: "top" | "below" }) {
   // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
-  const [saved, views, { trades }, waiting] = await Promise.all([
+  const [saved, views, { trades }, waiting, day] = await Promise.all([
     loadTradingSettings("/"),
     challengeViews(),
     accountTrades(),
     data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
+    // Today's trades for Trades per day (P0-7); optional, so a failed read shows no count.
+    loadDayStatus("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
   ]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
@@ -279,12 +284,15 @@ async function Today({ place }: { place: "top" | "below" }) {
       links={{ accounts: "/settings/accounts" }}
       toGrade={waiting ? { count: waiting, href: "/grade" } : null}
       news={news}
+      tradesToday={day?.settings ? day.summary.trades : null}
     />
   );
 }
 
 async function Cards() {
-  const [{ selection }, saved, types, cards] = await Promise.all([data(), loadTradingSettings("/"), loadForUser("/", loadAccountTypes).then((r) => r.data), challengeViews()]);
+  const [{ selection }, saved, types, views] = await Promise.all([data(), loadTradingSettings("/"), loadForUser("/", loadAccountTypes).then((r) => r.data), challengeViews()]);
+  // An account with no firm limit has no challenge card (it still shows your own stop on Today).
+  const cards = views?.filter((c) => !c.view.empty) ?? null;
   if (!cards) return <FiguresUnavailable label="Challenge" what="Your accounts' balances and limits" />;
   const typeName = (id: string) => types.find((t) => t.id === id)?.name;
   const hint = <DashboardHint cards={cards.length} accounts={selection.accounts.length > 0} />;

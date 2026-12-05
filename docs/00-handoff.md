@@ -1644,6 +1644,32 @@
   - ui-reviewer and ux-reviewer findings fixed. The ux blocker was a double-click on Mark rest met saving the trade. The buttons now stay in place with a fixed width and read "All marked", and a Save click within 400 ms of a mark is ignored.
   - **Quick picks (Ikram, 5 Dec; branch `v1-1-p0-quick-tags`):** from 1024px the left rail lists the tag categories a trade needs (pick-one rows such as Setups and SLQ trend) and Emotion as pills, so a clean trade is Mark all met, two tag picks, an optional emotion, then Save, with no scrolling. They show once: from 1024px the right column hides its copies, and S and E move to the rail's rows. With no usable stop, the stop field comes first. The verdict and A+ share a line, and the problem line keeps its height, so Save never moves under the pointer. A tag pick is announced. The left column scrolls within the window. Screen capture skips sections hidden at its width.
   - **Left:** rail pills are one tab stop each (no arrow-key group). A needed pick-one category with a single tag (SMC 2.0 Setups) is not preselected: for Ikram.
+- **P0-7 every limit on the Today card built** (branch `v1-1-p0-today-limits`, stacked on #88):
+  - under "Your limits", one row each for Daily loss, Max loss, Your daily stop (from Settings → Risk, measured from the day's start balance; exactly on it is hit, Q64), Profit target (distance to go) and Trading days, each in money and R;
+  - the tightest loss limit is the hero ("Can still lose today, before …"), and its row reads "Comes first: the figure above"; a hit limit reads "Limit hit" in crimson;
+  - **Trades left** beside Risk: "N left · X of Y taken" from your Max trades per day and the live trades opened today on all active, non-backtest accounts (Q145); the rules list drops the lines the card now shows;
+  - the challenge cards under the Today card no longer repeat the room and days lines;
+  - code: `lib/today/today.ts` (`todayLimits`, `keyedRules`), `lib/accounts/challenge.ts` (`dayStartBalance`, `rToGoText`); unit tests for every limit and e2e on `/lab/app-shell/today`.
+  - **rules-auditor fixes:** your own daily stop is read on **your** day (midnight in your zone, as Progress reads it; the ledger's new `ownDay`), not the firm's; a breach that later recovered still reads hit (the day's lowest realised balance); exactly −2.00% from summed nets is hit despite float error (Q64); accounts with no firm limit now reach Today, so your stop shows on them (the challenge cards still leave them out); "None · loss limit hit" names the accounts it covers.
+  - **Left (minor, rules-auditor D5):** when one firm limit needs live equity, the account shows "needs live equity" and your own stop isn't shown for it; room under $1 reads "$0 left".
+  - **Simplified (Ikram, 5 Dec 2026):** the card keeps one hero (what you can still lose today, before the tightest limit), an **All limits** fold-out (daily loss, max loss, your daily stop), one line per other account, Risk per trade with 1R, Trades left today, News today only when there is a release, and the to-grade link and next session in the header. The profit target and trading days are back on the challenge cards ("N more to go"); your rules stay in Settings → Risk (`rulesInForce` removed); the discretionary cap and the trades-taken count moved into (i) tips.
+  - **Simplified card reviews:** ui-reviewer and ux-reviewer fixes:
+    - two columns from `lg`;
+    - whole-unit hero money;
+    - 1R beside Risk per trade only with one account, otherwise on each account's line;
+    - a hit account always leads;
+    - other-account lines name their limit;
+    - "No R: Risk per trade is off" once settings exist;
+    - new lab route `/lab/app-shell/today/states`.
+  - **Blocked sessions (Ikram, 5 Dec 2026):** a session your news rules block today is never offered as the next open; the header names it in ochre ("New York blocked today (FOMC)"), on the Dashboard and on Today → Prepare. The top-bar moon's tooltip still names the next session without news.
+  - **Left (from the reviews):**
+    - Trades left doesn't say when the room covers fewer full-risk trades;
+    - % mode leads with money;
+    - the (i) tip's text is read twice by screen readers (shared InfoTip);
+    - All limits doesn't remember being open;
+    - the hero is `type-kpi`, not `kpi-hero`, before the first trade.
+  - **Questions for Ikram:** trades per day counted per trader (built) or per account? Should your own daily stop compete for "comes first" (built: yes)?
+  - **Left (minor):** no privacy or 2560 captures; the hero keeps cents; the count isn't refreshed when the tab regains focus.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

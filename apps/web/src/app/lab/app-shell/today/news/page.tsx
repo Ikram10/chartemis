@@ -20,7 +20,7 @@ export default function LabAppShellTodayNews() {
       now={LAB_NEWS_NOW}
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
-      today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NEWS_NOW} links={LAB_TODAY_LINKS} news={{ lines: LAB_NEWS_LINES, href: "/lab/app-shell/day" }} />}
+      today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NEWS_NOW} links={LAB_TODAY_LINKS} tradesToday={0} news={{ lines: LAB_NEWS_LINES, href: "/lab/app-shell/day" }} />}
       cards={
         <ChallengeGrid>
           {state.accounts.map((a) => (

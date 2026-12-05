@@ -48,6 +48,12 @@ export interface Ledger {
   readonly peak: number;
   /** The balance at the start of the firm's current day. */
   readonly dayStartBalance: number;
+  /**
+   * The balance at midnight today in the user's zone, and the lowest realised balance since then (your
+   * own daily stop, risk_management §3, read on your day as Progress reads it; V1.1 P0-7). A payout or
+   * reset today moves both with it, so it is never a day loss.
+   */
+  readonly ownDay: { readonly startBalance: number; readonly lowBalance: number };
   /** Distinct firm days with a closed trade since the last reset. */
   readonly tradingDays: number;
   /** When the last reset counted from (the start of its day), or null. */
@@ -133,6 +139,10 @@ export function accountLedger(input: LedgerInput): Ledger {
   const events = ledgerEvents(input);
 
   const todayStart = dayStartOf(input.now);
+  const [oy, om, od] = dateKeyIn(input.now, input.timeZone).split("-").map(Number) as [number, number, number];
+  const ownTodayStart = zonedWallTimeToUtc(oy, om, od, 0, 0, input.timeZone).getTime();
+  let ownStart: number | null = null;
+  let ownLow: number | null = null;
   let balance = input.start;
   let peak = input.start;
   let dayStart: number | null = null;
@@ -144,8 +154,11 @@ export function accountLedger(input: LedgerInput): Ledger {
     // A payout or reset today is not a day loss: it moves the day start with it (Q81, Q86).
     const today = e.at >= todayStart;
     if (dayStart === null && today) dayStart = balance;
+    const ownToday = e.at >= ownTodayStart;
+    if (ownStart === null && ownToday) ownStart = ownLow = balance;
     if (e.kind === "reset") {
       if (today) dayStart = input.start;
+      if (ownToday) ownStart = ownLow = input.start;
       balance = input.start;
       peak = input.start;
       days = new Set();
@@ -153,14 +166,24 @@ export function accountLedger(input: LedgerInput): Ledger {
       sinceReset = new Date(e.at);
     } else if (e.kind === "payout") {
       if (today && dayStart !== null) dayStart -= e.amount;
+      if (ownToday && ownStart !== null && ownLow !== null) {
+        ownStart -= e.amount;
+        ownLow -= e.amount;
+      }
       balance -= e.amount;
       peak -= e.amount;
     } else {
       balance += e.net;
       peak = Math.max(peak, balance);
+      if (ownToday && ownLow !== null) ownLow = Math.min(ownLow, balance);
       days.add(e.day);
       trades++;
     }
   }
-  return { balance, peak, dayStartBalance: dayStart ?? balance, tradingDays: days.size, sinceReset, trades };
+  return {
+    balance,
+    peak,
+    dayStartBalance: dayStart ?? balance,
+    ownDay: { startBalance: ownStart ?? balance, lowBalance: ownLow ?? balance },
+    tradingDays: days.size, sinceReset, trades };
 }

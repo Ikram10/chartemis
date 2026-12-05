@@ -669,7 +669,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/today" as Route,
     title: "Signed-in app, set up",
-    description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows buffers in money and R, risk per trade, the next session and your rules.",
+    description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows what can still be lost today in money and R, risk per trade, trades left and the next session.",
+  },
+  {
+    path: "/lab/app-shell/today/states" as Route,
+    title: "Signed-in app, Today card states",
+    description: "V1.1 P0-7: a hit hero with other accounts (one with no firm limit, one that needs live equity), All limits open, trades over the limit, and every limit hit.",
   },
   {
     path: "/lab/app-shell/with-trades" as Route,
