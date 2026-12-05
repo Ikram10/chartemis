@@ -1,0 +1,61 @@
+import "server-only";
+import { unstable_rethrow } from "next/navigation";
+import { cache } from "react";
+import type { EntrySizing, LastTrade } from "@/components/entry/entry-context";
+import { loadSelection } from "@/lib/accounts/data";
+import { requireUser } from "@/lib/auth/user";
+import { loadTradingSettings } from "@/lib/settings/data";
+import { createClient } from "@/lib/supabase/server";
+import { loadAccountTrades } from "./ledger";
+
+/**
+ * Add trade's helpers (V1.1 P1-4, P1-5): your risk % with each active account's balance now, for the
+ * position-size helper, and your last live trade, for Duplicate last trade. Reads only; the page has
+ * checked the user (loadEntryContext). A failed read leaves the helper out, never a wrong size.
+ */
+export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing: EntrySizing | null; lastTrade: LastTrade | null }> => {
+  // The sign-in check first, as loadEntryContext: no read beats its redirect.
+  await requireUser(pathname);
+  try {
+    const [saved, { accounts }] = await Promise.all([loadTradingSettings(pathname), loadSelection()]);
+    const active = accounts.filter((a) => a.status === "active");
+    const supabase = await createClient();
+    const [ledgers, last] = await Promise.all([
+      saved.settings ? loadAccountTrades(active, saved.settings.timeZone, new Date()) : Promise.resolve(new Map()),
+      supabase
+        .from("trades")
+        .select("account_id, instrument_id, symbol, model_id, discretionary, direction, lots, opened_at")
+        .in("account_id", active.map((a) => a.id))
+        .is("archived_at", null)
+        .eq("trade_type", "live")
+        .order("opened_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const risk = saved.settings?.risk;
+    const sizing: EntrySizing | null = risk
+      ? {
+          maxRiskPct: risk.maxRiskPct,
+          discretionRiskPct: risk.discretionRiskPct,
+          balances: Object.fromEntries(active.map((a) => [a.id, ledgers.get(a.id)?.ledger.balance ?? a.baseBalance])),
+        }
+      : null;
+    const row = last.error ? null : last.data;
+    const day = row ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: saved.settings?.timeZone ?? "UTC" }).format(new Date(row.opened_at)) : "";
+    const lastTrade: LastTrade | null = row
+      ? {
+          accountId: row.account_id,
+          pair: row.instrument_id,
+          model: row.model_id,
+          discretionary: row.discretionary,
+          side: row.direction === "short" ? "Sell" : "Buy",
+          lots: row.lots,
+          label: `${row.symbol}, ${row.direction === "short" ? "short" : "long"}, ${day}`,
+        }
+      : null;
+    return { sizing, lastTrade };
+  } catch (e) {
+    unstable_rethrow(e);
+    return { sizing: null, lastTrade: null };
+  }
+});

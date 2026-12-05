@@ -9,6 +9,7 @@ export * from "./trade/running";
 export * from "./trade/derive";
 export * from "./trade/entry";
 export * from "./trade/save";
+export * from "./trade/size";
 export * from "./import/ctrader";
 export * from "./import/payload";
 export * from "./stats";
