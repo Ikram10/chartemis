@@ -1682,6 +1682,33 @@
   - **ux-reviewer fixes** (no blockers; grading a clean trade by touch is 5 taps): on a phone the Today card comes straight after the KPI row on the Dashboard and before the plan on Today → Prepare (visual order only: the tab order is unchanged); the Grade bar's two lines wrap instead of cutting off; tapping a traded calendar day shows its result under the grid; "All met" names its count for screen readers and reads "Marked" when done; the M and T key hints hide below `md`; Esc folds the View controls away.
   - **Left (minor, from the reviews):** the needed tag picks sit below every rule group on a phone (Save & next jumps there); Met / Missed / N/A and tag chips are 28px tall; the heat map's weekday labels scroll away; day cards are long before their trades; the View summary doesn't name the account; the lab grading panel has no file input for a screenshot; the lab Prepare calendar says "as if today were Wed 9 Dec". Not checked on a real phone or on signed-in pages.
 
+## V1.1 P1 built (5 Dec; branches `v1-1-p1-layout` → `v1-1-p1-entry` → `v1-1-p1-keys`, stacked, not pushed)
+- **Checked first:** every P0 item (P0-1 to P0-8) is built and merged (#82–#90).
+- **Decided (Ikram, 5 Dec):**
+  - **P1-1 in full:** Cinzel only in the wordmark; sections by name, never Roman numerals (**reverses Q28**); the streak numeral and the sign-in headline in Inter (**reverses Q66**); mythos cut to the logo and the A+ marker (no bow, moon, owl, column or constellation);
+  - the colour-blind P&L setting is kept **in this browser** (no account setting, no migration);
+  - build all of P1, then review at the end.
+- **Built:**
+  - P1-2 layout: the Risk settings summary rail in money; trade screenshots in the right pane from `xl`; Progress KPI strip with today's rules beside the heat map; a compact Dashboard calendar beside the cumulative curve;
+  - P1-3: a Reports left sub-nav and an Overview decision strip;
+  - P1-4/P1-5: a position-size helper; Add trade takes the date once with `HH:MM` fills; Duplicate last trade;
+  - P1-6: a command palette (Ctrl/⌘+K, `?`) and shortcuts: N add trade, I import, G then a letter to go, J/K older and newer on a trade (paused in fields, dialogs and pages with their own keys);
+  - P1-7: Import says which trades have no stop and offers "Grade them now"; Grade lists them first, marked "Stop needed";
+  - P1-8: Today's plan is a fill-in form from your day template (Edit as text to leave it), with one stepper;
+  - P1-9: the backtest workbench: Save at the row's end, a one-line preview, the next market day, less used actions behind a menu;
+  - P1-10: **auto-checked rules (migration 0028)**: a Check or Hard rule can be set to "Check for me" (stop set, risk within your cap, opened inside an execution window), which pre-fills Met or Missed on a first grade (and on a model change); you can still change it;
+  - P1-11: **saved views (migration 0029)**: a Views menu beside Filters on the Dashboard, Trades and Reports saves the URL's filters and dates by name;
+  - P1-12: a stop-trading signal on the Today banner (your daily stop hit, under 1R left, or your trades taken: a warning, never a block); an import reminder once the last import is 2+ days old; Colour-blind gains and losses (account menu); Export CSV on the Trades table (the trades shown with their stored grades; privacy leaves money and size out); a "Rules costing you most" card on the Dashboard (this month's top three by rule cost, from the Models report's figures);
+  - P1-1: the brand clean-up above. Ikram's own star table template keeps its I–V, since it is his text.
+- **Migrations 0028 and 0029 are not applied anywhere.** `supabase/tests/polish_rls.sql` passes on PGlite with every migration. Staging needs Ikram's go-ahead.
+- **Deferred (to confirm):**
+  - F7, the weekly review page: a new screen that saves a note, so it needs its own lab round; the weekly recap covers most of it;
+  - the commission prefill from Rules & Fees on Add trade (Rules & Fees is lab only);
+  - the Settings summary rail is on Risk only;
+  - no news-based auto-check; Duplicate model doesn't copy a rule's auto-check;
+  - the old Gate D lab screen `/lab/start-my-day` keeps its five-stage layout (history).
+- **Not yet:** the end-of-P1 checks (all tests, e2e, `pnpm screens`) and the six reviewers; pushing the three branches and their PRs.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.

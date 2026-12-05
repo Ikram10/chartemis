@@ -13,6 +13,8 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
   - a **Getting started** card and a **Today** card sit on the Dashboard (§2.2);
   - parts with no data yet are hidden until real.
 - **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); the loader's slogan is Inter (page headers carry no slogan since V1.1 P0-5, 4 Dec 2026).
+- **V1.1 P1-1 (Ikram, 5 Dec 2026; `docs/research/v1-trader-review.md` §2): mythos is cut to the logo and the A+ marker.** Cinzel is the logotype's only voice; the streak numeral, milestone numbers and the sign-in headline are Inter (reverses Q66). Sections go by name, never Roman numerals, in grades, the rules editor, Models and the Discipline radar (reverses Q28; Ikram's own star table template keeps its numerals, as it is his text). The bow, the moon phases, the owl, the column and the sign-in constellation are gone: Today shows its stepper, the top bar a clock and the session's name, insights a plain lightbulb, empty states a plain message and one action, sign-in one card. §5.2, §5.6 and §6 below are rewritten to match; older lines elsewhere that name these glyphs are history.
+- **V1.1 P1-12 (Ikram, 5 Dec 2026): a "Colour-blind gains and losses" setting** in the account menu, kept in this browser: gains blue, losses orange (`laurel-cb`, `terracotta-cb` in tokens.json), 4.5:1 on every ground.
 - Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
 
 ## 0. The brief in four lines
@@ -180,7 +182,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 ### 5.2 Type
 | Voice | Font | Use |
 | --- | --- | --- |
-| Ceremonial | Cinzel 600, tracking +3% | The logo wordmark, the journaling streak numeral (Q66), milestone numbers, the sign-in headline. Never for page titles (Q-E, 25 Nov 2026), slogans, tables or P&L |
+| Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
 | Interface | Inter, tabular figures | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, pips, lots |
 
@@ -194,22 +196,22 @@ Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading a
 150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
 
 ### 5.6 Icons
-Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: crescent-and-arrow (logo), laurel, meander segment, moon phases (5 states), column, owl, bow.
+Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are in use: the crescent-and-arrow (logo) and the laurel (A+). The meander, moon phases, column, owl and bow stay in `glyphs.tsx` for `/lab/system` only (V1.1 P1-1, 5 Dec 2026).
 
-## 6. Signature mythos moments (the only places the theme gets loud)
+## 6. Signature moments (V1.1 P1-1, Ikram 5 Dec 2026: mythos is the logo and the A+ marker only)
 
 | Moment | Treatment |
 | --- | --- |
-| Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px |
-| Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
-| Today | Bow glyph; the moon fills a third per moment, Prepare → Grade → Close (new → full; 3R-iv) |
-| Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
+| Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px; Cinzel wordmark |
+| Sign-in | One card on the Midnight ground: the logo, the Inter headline "The anatomy of a perfect trade.", one plain line and a single Google button. No constellation or star field |
+| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon |
+| Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
-| Discipline score | Pentagon radar with Roman numerals I–V; review star lists use the same numerals, as the rubric does (Q28) |
-| Insights | Small owl glyph marks automatic insights |
-| Empty states | Bronze line-art column + a plain message + one action (no slogan: Ikram, 21 Nov 2026, Q20) |
-| Loading | Arrow-in-flight loader + "Patience in the hunt. Precision in the strike." |
-| Session indicator | Moon phase in the top bar (Asia new → New York full) |
+| Discipline score | Pentagon radar labelled with each section's short name ("Liquidity" for "Liquidity & DXY"), full name in the tooltip; review lists name sections, never numerals (reverses Q28) |
+| Insights | A plain lightbulb (Lucide) in moonlight marks automatic insights |
+| Empty states | A plain message + one action (no column, no slogan: Q20) |
+| Loading | Arrow-in-flight loader (the logo's arrow) + "Patience in the hunt. Precision in the strike." |
+| Session indicator | A clock and the session's name in the top bar; the next open in the tooltip |
 
 Everything else uses no ornament. Labels stay plain.
 
