@@ -298,7 +298,10 @@ export function AddTrade({
                       <TableHead className="type-micro text-muted-foreground">Lots</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Commission $</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Fee $</TableHead>
-                      <TableHead className="type-micro text-muted-foreground">Swap $</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">
+                        {/* The sign rule is a data-entry rule, so it stays visible (ux-review, V1.1 P0-5). */}
+                        Swap $ <span className="font-normal">(+ charge, − credit)</span>
+                      </TableHead>
                       <TableHead className="sr-only">Remove</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -355,7 +358,6 @@ export function AddTrade({
                   <span className="type-label text-muted-foreground">{`${session.costLabel ?? ""}, round turn, as commission on the exit fills. Type the lots first.`}</span>
                 </div>
               ) : null}
-              <p className="type-label text-muted-foreground">Swap: a charge positive, a credit negative.</p>
             </div>
           )}
 

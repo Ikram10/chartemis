@@ -45,7 +45,6 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
         <div className="flex flex-col gap-6">
           <PageHeader
             title="Reports"
-            slogan="Trust the data. Execute the edge."
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"

@@ -60,7 +60,8 @@ test("Tags (Setups): every figure shows its trade count and is marked low sample
   await open(page, "/lab/reports/tags/setups");
   const summary = page.locator("section[aria-labelledby=tag-summary]");
   await expect(summary).toContainText("slq london sweep asia");
-  await expect(summary.getByText("Low sample").first()).toBeVisible();
+  // One pill for the card (V1.1 P0-5), not one per row.
+  await expect(summary.getByText("Low sample", { exact: true })).toHaveCount(1);
 });
 
 test("Tags (Mistakes): ranked by cost against the trades with no mistake; market chased first", async ({ page }) => {
@@ -118,7 +119,9 @@ test("Mistakes: a mistake that outperformed carries the neutral note", async ({ 
   await open(page, "/lab/reports/tags/mistakes");
   const row = page.locator("section[aria-labelledby=tag-summary]").getByRole("row", { name: /entry can be refined/ });
   await expect(row).toContainText("Outperformed clean trades (n = 1)");
-  await expect(page.getByText(/Execution is graded separately from outcome/).first()).toBeVisible();
+  // The sentence lives in the "About mistake cost" tip (V1.1 P0-5).
+  await page.getByRole("button", { name: "About mistake cost" }).focus();
+  await expect(page.locator("[data-slot=tooltip-content]").filter({ hasText: /Execution is graded separately from outcome/ })).toBeVisible();
 });
 
 test("privacy masks lots in the page, not only on screen (Overview and Performance)", async ({ page }) => {

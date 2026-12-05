@@ -113,12 +113,12 @@ export function PerformanceTab() {
                 <span className="tabular-nums">{duration(s.longestHoldMin)}</span>
               </Figure>
               <Figure label="Longs win %">
-                <SampleSized trades={s.longs}>
+                <SampleSized trades={s.longs} pill>
                   <PlainText>{pct(s.longWinRatePct)}</PlainText>
                 </SampleSized>
               </Figure>
               <Figure label="Shorts win %">
-                <SampleSized trades={s.shorts}>
+                <SampleSized trades={s.shorts} pill>
                   <PlainText>{pct(s.shortWinRatePct)}</PlainText>
                 </SampleSized>
               </Figure>

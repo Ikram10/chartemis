@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { InfoTip } from "@/components/info-tip";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
 import { ColumnGlyph } from "@/components/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -81,10 +82,12 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
     <section aria-labelledby={`model-${m.id}`} className="card-surface flex min-w-0 flex-col gap-4 p-5">
       {rulesOnly ? (
         <div className="flex flex-col gap-1">
-          <h2 id={`model-${m.id}`} className="type-card-title">
-            {`${m.name} · rules`}
-          </h2>
-          <p className="type-label text-muted-foreground">Each rule&rsquo;s follow rate and cost from the trades graded on it, as graded. Under 10 trades a rule&rsquo;s figures are greyed.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id={`model-${m.id}`} className="type-card-title">
+              {`${m.name} · rules`}
+            </h2>
+            <InfoTip label={`About ${m.name} rule figures`} text="Each rule's follow rate and cost come from the trades graded on it, as graded. Under 10 trades a rule's figures are greyed." />
+          </div>
         </div>
       ) : (
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -92,7 +95,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
             <h2 id={`model-${m.id}`} className="type-card-title">
               {m.name}
             </h2>
-            <SampleSized trades={m.trades}>
+            <SampleSized trades={m.trades} pill>
               <AmountText amount={m.net} className="type-kpi" muted={small} />
             </SampleSized>
           </div>
@@ -216,7 +219,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
         <Headline label="Costliest rule" name={costly ? costly.text : null} hero>
           {costly ? (
             <>
-              <SampleSized trades={costly.applied}>
+              <SampleSized trades={costly.applied} pill>
                 <RuleCost rule={costly} className="type-kpi-hero" />
               </SampleSized>
               <span className="type-label text-muted-foreground">{costly.model}</span>
@@ -232,7 +235,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
         </Headline>
         <Headline label="Best expectancy" name={best ? best.name : null}>
           {best ? (
-            <SampleSized trades={best.withR}>
+            <SampleSized trades={best.withR} pill>
               <SignedRText value={best.expectancyR} bySign muted={isSmallSample(best.withR)} className="text-base font-semibold" />
             </SampleSized>
           ) : null}

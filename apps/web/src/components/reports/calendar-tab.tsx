@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/info-tip";
 import { unitFor } from "@/lib/view-mode";
 import type { CalendarView, RepCalendarCell } from "@/lib/reports/calendar";
 import { OverviewStatsTable } from "./overview-tab";
@@ -196,7 +197,7 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
             ))}
           </SelectContent>
         </Select>
-        {!grossAllowed ? <p className="type-label text-muted-foreground">R is always net of costs; gross is shown in $, % and pips.</p> : null}
+        {!grossAllowed ? <InfoTip label="Why only net" text="R is always net of costs; gross is shown in $, % and pips." /> : null}
       </div>
       <YearGrid view={view} gross={gross} />
       <section aria-labelledby="month-grid" className="card-surface flex flex-col gap-4 p-5">

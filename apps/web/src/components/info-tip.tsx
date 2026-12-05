@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import { useId } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
@@ -6,10 +7,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  * here, not as paragraphs on the page. Keyboard reachable; the label names what it explains.
  */
 export function InfoTip({ label, text }: { label: string; text: string }) {
+  // The tooltip renders in a portal only while open, so the text is also kept in the page for
+  // screen readers (V1.1 P0-5 ux-review): the (i) is how its explanation is heard.
+  const id = useId();
   return (
     <Tooltip>
+      <span id={id} className="sr-only">
+        {text}
+      </span>
       <TooltipTrigger
         aria-label={label}
+        aria-describedby={id}
         className="inline-flex shrink-0 rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Info aria-hidden strokeWidth={1.5} className="size-3.5" />

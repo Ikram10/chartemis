@@ -34,7 +34,7 @@ export function Headlines() {
               {name}
               {tie ? <span className="type-label font-normal text-muted-foreground">· {tie}</span> : null}
             </p>
-            <SampleSized trades={row.trades} className="flex-wrap gap-y-1">
+            <SampleSized trades={row.trades} className="flex-wrap gap-y-1" pill>
               {key === "bestWinRate" ? (
                 <PlainText className={cn("type-kpi", isSmallSample(row.trades) && "text-muted-foreground")}>{pct(row.winRatePct)}</PlainText>
               ) : key === "mostActive" ? (

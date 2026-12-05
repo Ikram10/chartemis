@@ -35,7 +35,6 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
-          slogan={tab === "empty" ? undefined : <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p>}
           dateRange=""
           soon={own}
           period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}

@@ -6,14 +6,13 @@ import { useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { ColumnGlyph } from "@/components/states";
 import { TagChip } from "@/components/tag-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { shownSign } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -40,12 +39,7 @@ function useBucketLabel(section: BucketSection) {
 }
 
 function LowSample({ trades }: { trades: number }) {
-  return (
-    <UiTooltip>
-      <TooltipTrigger className="type-micro cursor-help whitespace-nowrap rounded-sm bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">Low sample</TooltipTrigger>
-      <TooltipContent>{plural(trades)}: fewer than 10, so the figures are greyed.</TooltipContent>
-    </UiTooltip>
-  );
+  return <LowSamplePill text={`${plural(trades)}: fewer than 10, so the figures are greyed.`} />;
 }
 
 /** Horizontal bars, one per bucket; coloured by the sign shown (Q76), greyed under ~10 trades with a loss outline kept. */
@@ -117,7 +111,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   );
 }
 
-/** The bucket table: every figure greyed under ~10 trades, with a Low sample mark beside the bucket (design-direction §4). */
+/** The bucket table: every figure greyed under ~10 trades with its count; the card's one Low sample pill says why (V1.1 P0-5). */
 function BucketTable({ section, buckets, labelOf }: { section: BucketSection; buckets: readonly RepBucket[]; labelOf: (b: RepBucket, i: number) => string }) {
   const netLabel = useNetLabel();
   const lots = useLots();
@@ -145,7 +139,6 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell>
                 <span className="flex items-center gap-2">
                   <span className={cn((b.none || !b.trades) && "text-muted-foreground")}>{labelOf(b, i)}</span>
-                  {b.trades && small ? <LowSample trades={b.trades} /> : null}
                 </span>
               </TableCell>
               <TableCell className="text-right tabular-nums">
@@ -185,9 +178,16 @@ function Section({ section }: { section: BucketSection }) {
     <section aria-labelledby={`${section.id}-title`} className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id={`${section.id}-title`} className="type-card-title">
-            {section.title}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id={`${section.id}-title`} className="type-card-title">
+              {section.title}
+            </h2>
+            {traded.some((b) => isSmallSample(b.trades)) ? (
+              <LowSamplePill
+                text={`${traded.filter((b) => isSmallSample(b.trades)).length} of ${traded.length} ${traded.length === 1 ? "bucket has" : "buckets have"} fewer than 10 trades; their figures are greyed.`}
+              />
+            ) : null}
+          </div>
           {section.description ? <p className="type-label text-muted-foreground">{section.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

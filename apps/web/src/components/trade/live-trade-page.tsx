@@ -2,6 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
+import { InfoTip } from "@/components/info-tip";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
@@ -543,16 +544,22 @@ function RunningPane({ trade, mode, symbol }: { trade: LiveTrade; mode: ViewMode
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="type-card-title">
-          Running P&L <span className="type-label text-muted-foreground">({unit.netName === "gross pips" ? "gross pips" : unit.name})</span>
-        </h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="type-card-title">
+            Running P&L <span className="type-label text-muted-foreground">({unit.netName === "gross pips" ? "gross pips" : unit.name})</span>
+          </h2>
+          <InfoTip label="About this chart" text="Only the fill points are known. The minute-by-minute path needs price data; the dashed line joins the fills." />
+        </div>
         <p className="type-label text-muted-foreground">
           Entry {unit.full(points[0]!.value)} · close {unit.full(points.at(-1)!.value)}
         </p>
       </div>
       {shown !== mode ? <p className="type-label text-muted-foreground">Shown in money: {trade.rStatus === "no-pip-value" ? "no R without a pip value in the account's currency" : "no R without a usable stop"}.</p> : null}
       <RunningPnlChart points={points} unit={unit} className="h-[clamp(360px,40vh,520px)]" />
-      <p className="type-label text-muted-foreground">Only the fill points are known. The minute-by-minute path needs price data; the dashed line joins the fills.</p>
+      <p className="type-label flex items-center gap-2 text-muted-foreground">
+        <svg aria-hidden width="20" height="2" className="text-muted-foreground"><line x1="0" y1="1" x2="20" y2="1" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" /></svg>
+        Straight line between fills (not the price path)
+      </p>
     </div>
   );
 }

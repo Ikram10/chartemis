@@ -8,6 +8,7 @@ import { useId, useState, useTransition, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
+import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
 import { isSmallSample } from "@/components/sample-size";
@@ -66,10 +67,13 @@ export function BacktestNav({ active, base = "/lab/backtest", compare = true }: 
 }
 
 /** One labelled figure in R. */
-export function Fig({ label, children, muted }: { label: string; children: ReactNode; muted?: boolean }) {
+export function Fig({ label, children, muted, tip }: { label: string; children: ReactNode; muted?: boolean; tip?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <dt className="type-label text-muted-foreground">{label}</dt>
+      <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
+        {label}
+        {tip ? <InfoTip label={`About ${label}`} text={tip} /> : null}
+      </dt>
       <dd className={cn("text-base font-semibold tabular-nums", muted && "text-muted-foreground")}>{children}</dd>
     </div>
   );
@@ -433,12 +437,14 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
         <Fig label="W / BE / L" muted={small}>
           {`${f.wins} / ${f.breakevens} / ${f.losses}`}
         </Fig>
-        <Fig label="Discipline" muted={small}>
+        <Fig label="Discipline" muted={small} tip={`Figures count the ${f.trades} rule-following graded trades. Discretionary and ungraded trades are counted apart.`}>
           {discipline(f.discipline)}
         </Fig>
         <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
       </dl>
-      <p className="type-label text-muted-foreground">{`${description} Figures count the ${f.trades} rule-following graded trades${apart(session.discretionary, session.toGrade)}.`}</p>
+      {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
+      <p className="type-label text-muted-foreground">{description}</p>
+      {apartChips(session.discretionary, session.toGrade)}
     </section>
   );
 }
@@ -827,8 +833,13 @@ export function BacktestCompare({ view }: { view: CompareView }) {
   );
 }
 
-/** "; 2 discretionary and 1 to grade are apart", or nothing when both are 0. */
-function apart(discretionary: number, toGrade: number): string {
+/** "Not in these figures: 2 discretionary · 1 to grade", or nothing when both are 0. */
+function apartChips(discretionary: number, toGrade: number): ReactNode {
   const parts = [discretionary ? `${discretionary} discretionary` : null, toGrade ? `${toGrade} to grade` : null].filter(Boolean);
-  return parts.length ? `; ${parts.join(" and ")} ${parts.length > 1 || discretionary + toGrade > 1 ? "are" : "is"} apart` : "";
+  return parts.length ? (
+    <p className="type-label text-muted-foreground">
+      Not in these figures: <span className="font-medium text-foreground">{parts.join(" · ")}</span>
+    </p>
+  ) : null;
 }
+
