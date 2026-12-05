@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { BowGlyph, MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FillInPlan } from "./fill-in-plan";
 import { formatR } from "@/lib/format";
 import type { JournalResult } from "@/lib/journal/actions";
 import type { JournalDay, TodaySummary } from "@/lib/journal/data";
@@ -159,41 +160,29 @@ export function LiveToday({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="type-body text-muted-foreground">{dayLabel(day)}</p>
-        <nav aria-label="Today" className="inline-flex h-9 items-center gap-0.5 rounded-md bg-raised p-0.5">
-          {(
-            [
-              ["prepare", "Prepare", links.prepare],
-              ["close", "Close", links.close],
-            ] as const
-          ).map(([id, label, href]) => (
-            <Link
-              key={id}
-              href={href as Route}
-              aria-current={id === tab ? "page" : undefined}
-              className={cn(
-                "inline-flex h-8 items-center rounded-sm px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                id === tab ? "segment-active" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-
-      <div className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+      <nav aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
         <div className="flex items-center gap-3">
           <BowGlyph size={32} aria-hidden className="text-bronze" />
           <MoonPhaseGlyph phase={moonOf(done)} size={40} aria-hidden />
-          <p className="type-label text-muted-foreground tabular-nums">{done} of 3 done</p>
+          <div className="flex flex-col">
+            <p className="type-body">{dayLabel(day)}</p>
+            <p className="type-label text-muted-foreground tabular-nums">{done} of 3 done</p>
+          </div>
         </div>
-        <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">
+        {/* One stepper (V1.1 P1-8): each step is where you go for it; Prepare and Close are this page's two views. */}
+        <ol className="flex flex-wrap items-center gap-1" aria-label="Today's steps">
           {stages.map((s) => (
-            <li key={s.id} aria-current={s.id === current ? "step" : undefined} className="type-label flex items-center gap-1.5 text-muted-foreground">
-              {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
-              <Link href={s.href as Route} className={cn(FOCUS, "underline-offset-4 hover:text-foreground hover:underline", (s.done || s.id === current) && "text-foreground", s.id === current && "underline")}>
+            <li key={s.id} className="type-label flex items-center gap-1.5 text-muted-foreground">
+              <Link
+                href={s.href as Route}
+                aria-current={s.id === tab ? "page" : s.id === current ? "step" : undefined}
+                className={cn(
+                  FOCUS,
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-3 transition-colors hover:text-foreground",
+                  s.id === tab ? "segment-active text-foreground" : s.done || s.id === current ? "text-foreground" : "",
+                )}
+              >
+                {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
                 {s.label}
               </Link>
               {s.id === "grade" && summary.ungraded > 0 ? <span className="tabular-nums">· {summary.ungraded} to grade</span> : null}
@@ -202,7 +191,7 @@ export function LiveToday({
             </li>
           ))}
         </ol>
-      </div>
+      </nav>
 
       {tab === "prepare" ? (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px] 3xl:grid-cols-[minmax(0,960px)_420px_420px]">
@@ -229,22 +218,21 @@ export function LiveToday({
               ) : (
                 <p className="type-label text-muted-foreground">Not saved yet</p>
               )}
-              {template && !plan.trim() && !closed ? (
-                <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPlan(template.body)}>
-                  Start from the {template.name}
-                </Button>
-              ) : null}
             </div>
-            <Textarea
-              aria-label="Today's plan"
-              value={plan}
-              onChange={(e) => setPlan(e.currentTarget.value)}
-              disabled={closed}
-              aria-busy={busy}
-              maxLength={20_000}
-              className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
-              placeholder="Your bias, the levels you'll watch and the trigger you'll wait for."
-            />
+            {template ? (
+              <FillInPlan template={template} plan={plan} onChange={setPlan} disabled={closed} busy={busy} />
+            ) : (
+              <Textarea
+                aria-label="Today's plan"
+                value={plan}
+                onChange={(e) => setPlan(e.currentTarget.value)}
+                disabled={closed}
+                aria-busy={busy}
+                maxLength={20_000}
+                className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
+                placeholder="Your bias, the levels you'll watch and the trigger you'll wait for."
+              />
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Button onClick={save} disabled={closed} aria-disabled={busy || undefined}>
                 Save plan

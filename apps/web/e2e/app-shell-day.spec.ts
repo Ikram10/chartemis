@@ -34,6 +34,19 @@ test("Today: three moments, the plan's first-saved time with its late chip, one 
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 });
 
+test("Prepare: the plan's template is a fill-in form, saved as the same text (V1.1 P1-8)", async ({ page }) => {
+  await open(page, "/lab/app-shell/day");
+  const field = page.getByRole("textbox", { name: "Plan · Invalidation · what kills the bias" });
+  await field.fill("H1 close above 1.0950");
+  await expect(page.getByText(/1 of \d+ filled/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit as text" }).click();
+  await expect(page.getByRole("textbox", { name: "Today's plan" })).toHaveValue(/- Invalidation: H1 close above 1\.0950/);
+  await page.getByRole("button", { name: "Back to the form" }).click();
+  await expect(field).toHaveValue("H1 close above 1.0950");
+  // One stepper: Prepare is this view, and Grade opens the queue.
+  await expect(page.getByRole("navigation", { name: "Today" }).getByRole("link", { name: /Prepare/ })).toHaveAttribute("aria-current", "page");
+});
+
 test("Close: mood, sleep and confidence from 1 to 10; Close day closes and Reopen reopens", async ({ page }) => {
   await open(page, "/lab/app-shell/day/close");
   await expect(page.locator("section[aria-labelledby=today-result]")).toContainText("+1.95R");
