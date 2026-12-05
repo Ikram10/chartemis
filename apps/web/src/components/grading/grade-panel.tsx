@@ -165,6 +165,54 @@ function RuleRow({
   );
 }
 
+/** The rail's emotion row (optional): one pick, a second click clears it. Arrow keys move along it. */
+function EmotionPicks({ chosen, onPick, groupRef }: { chosen: Emotion | null; onPick: (em: Emotion) => void; groupRef: (el: HTMLDivElement | null) => void }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={id} className="type-label text-muted-foreground">
+        Emotion · optional
+      </p>
+      <div
+        ref={groupRef}
+        role="radiogroup"
+        aria-labelledby={id}
+        className="flex flex-col gap-1.5"
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+          const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          if (i < 0) return;
+          e.preventDefault();
+          buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+        }}
+      >
+        {(["positive", "negative"] as const).map((side) => (
+          <div key={side} className="flex flex-wrap items-center gap-1.5">
+            <span className="type-micro w-16 text-muted-foreground">{side === "positive" ? "Positive" : "Negative"}</span>
+            {RULES.emotions.value[side].map((em: Emotion) => (
+          <button
+            key={em}
+            type="button"
+            role="radio"
+            aria-checked={chosen === em}
+            onClick={() => onPick(em)}
+            className={cn(
+              "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              chosen === em ? "chip-on" : "chip-off",
+            )}
+          >
+            {chosen === em ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
+            {em}
+          </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Chips for one tag category: a radio group when it is pick-one. Arrow keys move along it. */
 function ChipGroup({
   category,
@@ -334,6 +382,12 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   const reasonInputs = useRef(new Map<string, HTMLInputElement>());
   const chipGroups = useRef(new Map<string, HTMLDivElement>());
   const emotionGroup = useRef<HTMLDivElement>(null);
+  // The rail's copies (from lg). A key or a save problem goes to the copy on screen: the rail's
+  // when it shows, else the right column's (V1.1 quick picks, ui-reviewer).
+  const quickGroups = useRef(new Map<string, HTMLDivElement>());
+  const quickEmotion = useRef<HTMLDivElement | null>(null);
+  const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null ? el : null);
+  const tagGroup = (id: string) => shown(quickGroups.current.get(id)) ?? chipGroups.current.get(id);
   const groups = v.model ? activeGroups(v.model) : [];
   // Keys move only between groups that have something to grade now.
   const navigable = groups.map((g, i) => (keyedRules(g.rules, v.outcome, draft.results).length ? i : -1)).filter((i) => i >= 0);
@@ -347,6 +401,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   const onTrade = (c: LibraryCategory) => c.tags.some((x) => v.tagIds.includes(x.id));
   const mainCategories = offered.filter((c) => c.required || onTrade(c));
   const moreCategories = offered.filter((c) => !mainCategories.includes(c));
+  // The rail's quick picks (V1.1, Ikram 5 Dec): the needed tag rows, always shown while grading so a
+  // pick never moves the next row under the pointer. The same tags stay in the Tags card.
+  const quickCategories = offered.filter((c) => c.required && c.kind !== "mistakes");
   const [moreOpen, setMoreOpen] = useState(false);
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
@@ -382,12 +439,21 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     say("Every rule left to grade marked met. Ctrl+Z to undo.");
   };
 
+  // Any other pick after a mark means the next click is a decision, not the mark's second click.
+  const acted = () => {
+    markedAt.current = Number.NEGATIVE_INFINITY;
+  };
+
   const set = (rule: ModelRule, result: RuleResult) => {
+    acted();
     store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: result } }));
     if (result === "missed" && rule.kind === "hard") requestAnimationFrame(() => reasonInputs.current.get(rule.id)?.focus());
   };
 
   const toggleTag = (category: LibraryCategory, pickedId: string) => {
+    acted();
+    const tag = category.tags.find((x) => x.id === pickedId);
+    if (tag) say(`${category.label}: ${tag.value}${draft.tagIds.includes(pickedId) && !(category.pickOne && category.required) ? " removed" : ""}.`);
     store().change(slug, (d) => {
       const has = d.tagIds.includes(pickedId);
       const others = category.pickOne ? d.tagIds.filter((x) => !category.tags.some((ct) => ct.id === x)) : d.tagIds.filter((x) => x !== pickedId);
@@ -459,7 +525,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     }
     if (p.startsWith("Set the stop")) return focus(stopInput.current);
     const needed = offered.find((c) => p.startsWith(`${c.label}:`));
-    if (needed) return focus(chipGroups.current.get(needed.id)?.querySelector<HTMLButtonElement>("button"));
+    if (needed) return focus(tagGroup(needed.id)?.querySelector<HTMLButtonElement>("button"));
     if (/still to grade/.test(p)) {
       const gi = navigable.find((i) => keyedRules(groups[i]!.rules, v.outcome, draft.results).some((r) => draft.results[r.id] === undefined));
       if (gi !== undefined) setCurrent(gi);
@@ -540,11 +606,11 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
           requestAnimationFrame(() => chipGroups.current.get(target.id)?.querySelector<HTMLButtonElement>("button")?.focus());
           return;
         }
-        const group = target ? chipGroups.current.get(target.id) : undefined;
+        const group = target ? tagGroup(target.id) : undefined;
         group?.querySelector<HTMLButtonElement>("button")?.focus();
         return;
       }
-      if (k === "e") return (e.preventDefault(), emotionGroup.current?.querySelector<HTMLButtonElement>("button")?.focus());
+      if (k === "e") return (e.preventDefault(), (shown(quickEmotion.current) ?? emotionGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
       if (k === "Enter") return (e.preventDefault(), saveAndNext());
     };
     window.addEventListener("keydown", onKey);
@@ -621,22 +687,32 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className={cn("flex flex-wrap gap-x-3 gap-y-1", rail ? "flex-col" : "items-center")}>
             <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
-            <span className={cn(rail ? "type-section-title" : "type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
-              {VERDICT_LABELS[v.verdict]}
-            </span>
-            {v.aPlus ? (
-              <span className="inline-flex items-center gap-1">
-                <APlusLaurel size={18} />
-                <span className="type-label text-muted-foreground">A+</span>
+            {/* The verdict and A+ share a line, so A+ appearing never pushes the rail down (ux-review). */}
+            <span className="inline-flex flex-wrap items-center gap-x-3">
+              <span className={cn(rail ? "type-section-title" : "type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
+                {VERDICT_LABELS[v.verdict]}
               </span>
-            ) : null}
+              {v.aPlus ? (
+                <span className="inline-flex items-center gap-1">
+                  <APlusLaurel size={18} />
+                  <span className="type-label text-muted-foreground">A+</span>
+                </span>
+              ) : null}
+            </span>
           </p>
           <p className="type-label text-muted-foreground tabular-nums">
             {scoreText(v.score)}
             {v.outcome === null && v.score?.total ? " so far" : ""}
             {v.problems.length ? "" : " · ready to save"}
           </p>
-          {v.problems.length && !(problem && v.problems.includes(problem)) ? <p className="type-label text-ochre">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p> : null}
+          {/* In the rail the line keeps its height when the last problem goes, so Save doesn't move under the pointer. */}
+          {v.problems.length && !(problem && v.problems.includes(problem)) ? (
+            <p className="type-label text-ochre">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p>
+          ) : rail ? (
+            <p aria-hidden className="type-label invisible">
+              &nbsp;
+            </p>
+          ) : null}
         </div>
         {rail ? null : actions(false)}
       </div>
@@ -651,6 +727,39 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     </>
   );
 
+  // With no usable stop, the stop field comes before the quick picks, so the one step this trade needs is in view (ux-review).
+  const needsStop = t.rResult.kind !== "ok" && !stopSet;
+  const quickPicks = v.model ? (
+            <section aria-labelledby="quick-picks" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
+              <h2 id="quick-picks" className="type-card-title">
+                Quick picks
+              </h2>
+              {quickCategories.map((c) => (
+                <ChipGroup
+                  key={c.id}
+                  category={c}
+                  chosen={v.tagIds}
+                  auto={auto}
+                  onToggle={(id) => toggleTag(c, id)}
+                  groupRef={(el) => {
+                    if (el) quickGroups.current.set(c.id, el);
+                    else quickGroups.current.delete(c.id);
+                  }}
+                />
+              ))}
+              <EmotionPicks
+                chosen={draft.emotion}
+                groupRef={(el) => {
+                  quickEmotion.current = el;
+                }}
+                onPick={(em) => {
+                  acted();
+                  store().change(slug, (d) => ({ ...d, emotion: d.emotion === em ? null : em }));
+                  backToPanel();
+                }}
+              />
+            </section>
+          ) : null;
   return (
     <div ref={root} tabIndex={-1} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -711,11 +820,13 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         }
       >
         {/* Left: the screenshot and the trade's numbers. */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+        {/* One width for every rail card; never taller than the screen, so its end is always reachable. */}
+        <div className="flex w-full flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0">
           {/* First in the rail, so Save & next stays in view however tall the screenshots get (V1.1 P0-6). */}
-          <section aria-label="Score and verdict" className="card-surface hidden w-full max-w-[28rem] flex-col gap-3 p-4 lg:flex">
+          <section aria-label="Score and verdict" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
             {scoreBlock(true)}
           </section>
+          {needsStop ? null : quickPicks}
           {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
           <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
@@ -795,6 +906,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
               </div>
             ) : null}
           </section>
+          {needsStop ? quickPicks : null}
         </div>
 
         {/* Right: model, rules, tags, emotion. */}
@@ -959,20 +1071,25 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
           })}
 
           {v.model ? (
-            <section aria-label="Tags" className="card-surface flex flex-col gap-3 p-4">
+            // From lg the needed tags are in the rail's Quick picks only; this card keeps the rest.
+            <section
+              aria-label="Tags"
+              className={cn("card-surface flex flex-col gap-3 p-4", mainCategories.every((c) => quickCategories.includes(c)) && !moreCategories.length && "lg:hidden")}
+            >
               <h2 className="type-card-title">Tags</h2>
               {mainCategories.map((c) => (
-                <ChipGroup
-                  key={c.id}
-                  category={c}
-                  chosen={v.tagIds}
-                  auto={auto}
-                  onToggle={(id) => toggleTag(c, id)}
-                  groupRef={(el) => {
-                    if (el) chipGroups.current.set(c.id, el);
-                    else chipGroups.current.delete(c.id);
-                  }}
-                />
+                <div key={c.id} className={quickCategories.includes(c) ? "lg:hidden" : undefined}>
+                  <ChipGroup
+                    category={c}
+                    chosen={v.tagIds}
+                    auto={auto}
+                    onToggle={(id) => toggleTag(c, id)}
+                    groupRef={(el) => {
+                      if (el) chipGroups.current.set(c.id, el);
+                      else chipGroups.current.delete(c.id);
+                    }}
+                  />
+                </div>
               ))}
               {moreCategories.length ? (
                 <details ref={moreRef} open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)} className="flex flex-col gap-3">
@@ -997,7 +1114,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             </section>
           ) : null}
 
-          <section aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4">
+          <section aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
             <h2 id="grade-emotion" className="type-card-title">
               Emotion <span className="type-label font-normal text-muted-foreground">· optional</span>
             </h2>
@@ -1019,6 +1136,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                       role="radio"
                       aria-checked={draft.emotion === em}
                       onClick={() => {
+                        acted();
                         store().change(slug, (d) => ({ ...d, emotion: d.emotion === em ? null : em }));
                         backToPanel();
                       }}

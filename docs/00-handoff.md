@@ -1642,7 +1642,8 @@
   - from 1024px the score, verdict and Save & next sit at the top of the sticky left rail; below 1024px the bottom bar stays;
   - the lab's empty screenshot zone is one line;
   - ui-reviewer and ux-reviewer findings fixed. The ux blocker was a double-click on Mark rest met saving the trade. The buttons now stay in place with a fixed width and read "All marked", and a Save click within 400 ms of a mark is ignored.
-  - **Open:** a clean SLQ trade still takes 4 clicks, because the two needed pick-one tag rows (Setups, SLQ trend) sit outside "all met". Defaults aren't invented; whether the rail should list the tags still needed is for Ikram.
+  - **Quick picks (Ikram, 5 Dec; branch `v1-1-p0-quick-tags`):** from 1024px the left rail lists the tag categories a trade needs (pick-one rows such as Setups and SLQ trend) and Emotion as pills, so a clean trade is Mark all met, two tag picks, an optional emotion, then Save, with no scrolling. They show once: from 1024px the right column hides its copies, and S and E move to the rail's rows. With no usable stop, the stop field comes first. The verdict and A+ share a line, and the problem line keeps its height, so Save never moves under the pointer. A tag pick is announced. The left column scrolls within the window. Screen capture skips sections hidden at its width.
+  - **Left:** rail pills are one tab stop each (no arrow-key group). A needed pick-one category with a single tag (SMC 2.0 Setups) is not preselected: for Ikram.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
