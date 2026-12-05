@@ -22,7 +22,7 @@ import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedTrades } from "@/lib/analytics/scope";
-import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
+import { MAX_TRADES } from "@/lib/analytics/dataset";
 import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
@@ -42,11 +42,6 @@ import type { Route } from "next";
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <AppDashboard
-      slogan={
-        <Suspense fallback={null}>
-          <Slogan />
-        </Suspense>
-      }
       account={<AccountControl pathname="/" />}
       viewMode={<UnitControl pathname="/" />}
       notice={
@@ -147,16 +142,6 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 
 
-/** Q92: the Dashboard's slogan shows once the Dashboard has data. */
-async function Slogan() {
-  let has = false;
-  try {
-    has = (await loadDataset("/")).trades.length > 0;
-  } catch (e) {
-    unstable_rethrow(e);
-  }
-  return has ? <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p> : null;
-}
 
 /** Rows 2–5's placeholder: shaped like the grid, so the page doesn't jump when it streams in. */
 function WidgetsSkeleton() {

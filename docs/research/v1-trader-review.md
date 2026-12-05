@@ -68,7 +68,7 @@ The maths, the separation of live and backtest, and the rule system are better t
 | **Crimson for rule break** | Keep the idea (a separate hue from loss), change the hue | A rule break must not look like a losing trade. Use a hue off the red–green axis (violet or magenta). |
 | **Mythos moments** (bow, moon phases, laurel, owl, column) | Cut to two: the logo mark and the A+ marker | The moon-phase session indicator is clever but cryptic ("London Lull" with a half moon). The bow on Today and the constellation on sign-in add nothing a trader uses. |
 | **Roman numerals I–V** | Replace with "1–5" or the section name | They make a trader translate before reading. |
-| **Slogans in page headers** ("Trust the data. Execute the edge.") | Remove from headers | They take a line under every Dashboard and Reports title and say nothing. Keep one slogan, on sign-in or marketing. |
+| **Slogans in page headers** ("Trust the data. Execute the edge.") | Remove from headers (decided by Ikram, 4 Dec 2026; P0-5) | They take a line under every Dashboard and Reports title and say nothing. Keep one slogan, on sign-in or marketing. |
 
 ### 2.2 Shared rules for every option below
 

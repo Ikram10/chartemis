@@ -59,4 +59,11 @@ describe("shared controls keep gold and crimson for their meaning", () => {
     expect(widget).not.toContain("requestAnimationFrame");
     expect(readFileSync(dir + "../../app/globals.css", "utf8")).not.toContain("--duration-count-up");
   });
+
+  it("page headers carry no slogan, and nothing shows the old header slogan (V1.1 P0-5)", () => {
+    expect(readFileSync(dir + "../shell/page-header.tsx", "utf8")).not.toContain("slogan");
+    for (const f of ["../dashboard/dashboard-page.tsx", "../dashboard/app-dashboard.tsx", "../../lab/reports-page.tsx", "../../app/(app)/page.tsx", "../../app/(app)/reports/live-reports-page.tsx"]) {
+      expect(readFileSync(dir + f, "utf8"), f).not.toContain("Trust the data");
+    }
+  });
 });

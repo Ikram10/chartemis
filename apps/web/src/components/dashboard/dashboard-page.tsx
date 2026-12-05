@@ -13,7 +13,6 @@ export function DashboardPage({ collapsed, filtersOpen, scoresTab }: { collapsed
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Dashboard"
-          slogan="Trust the data. Execute the edge."
           filterCategories={FILTER_CATEGORIES}
           filtersOpen={filtersOpen}
           dateRange="Nov 2026"

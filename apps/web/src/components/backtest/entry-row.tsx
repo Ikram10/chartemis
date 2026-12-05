@@ -515,11 +515,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             {sizing ? <span className="type-label block font-normal text-muted-foreground">of {money(sizing.balanceUsed)}</span> : null}
           </Fig>
           <Fig label="Commission">{sizing ? money(sizing.commission) : "—"}</Fig>
-          <Fig label="Session · window">{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
+          <Fig label="Session · window" tip={`Session and window come from the open time in ${zone}.`}>{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
         </dl>
-        <p className="type-label text-muted-foreground">
-          {`Session and window come from the open time in ${zone}.${row.nextDay ? ` Closes on ${dayLabel(closeDate)}.` : ""}`}
-        </p>
+        {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
       {q?.problem === "pip-value" ? <p className="type-label text-ochre">This pair has no pip value in the account&apos;s currency yet (Settings → Instruments), so it can&apos;t be sized.</p> : null}
       {clockProblem ? <p className="type-label text-ochre">{clockProblem}</p> : null}

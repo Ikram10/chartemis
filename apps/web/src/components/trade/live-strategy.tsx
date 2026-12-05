@@ -116,7 +116,6 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
           <h3 id="trade-sections" className="type-card-title">
             Rules by section
           </h3>
-          <p className="type-label text-muted-foreground">Hard rules are listed below. A section that failed is open.</p>
           {view.sections.map((s) => {
             const failed = s.rules.some((r) => r.result === "missed");
             const rules = s.rules.filter((r) => r.kind !== "hard");

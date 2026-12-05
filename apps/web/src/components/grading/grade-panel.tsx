@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
+import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -261,7 +262,6 @@ function Screenshot() {
         <>
           <ImageUp aria-hidden strokeWidth={1.5} className="size-6 text-muted-foreground" />
           <p className="type-body">Paste a screenshot (Ctrl+V) or drop it here</p>
-          <p className="type-label text-muted-foreground">Kept in this tab only in the lab; storage comes in Phase 4.</p>
         </>
       )}
     </div>
@@ -640,12 +640,14 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex flex-col">
-                  <dt className="type-label text-muted-foreground">{label}</dt>
+                  <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
+                    {label}
+                    {label === "Session" ? <InfoTip label="About session and window" text="Session and window come from the open time." /> : null}
+                  </dt>
                   <dd className="type-body">{value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="type-label text-muted-foreground">Session and window come from the open time.</p>
             <div className="flex flex-wrap gap-2">
               {t.rResult.kind !== "ok" && !stopSet ? <NoStopFlag reason={t.rResult.kind === "invalid-stop" ? t.rResult.reason : "no-stop"} /> : null}
               {stopSet ? <span className="type-label text-muted-foreground">Stop set here; R is now net of costs.</span> : null}
@@ -697,58 +699,67 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         <div className="flex flex-col gap-4">
           <section aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div
-                ref={modelGroup}
-                role="radiogroup"
-                aria-label="Model (G)"
-                className="flex flex-wrap gap-1.5"
-                onKeyDown={(e) => {
-                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-                  const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                  if (i < 0) return;
-                  e.preventDefault();
-                  buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
-                }}
-              >
-                {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={draft.modelId === m.id}
-                    onClick={() => {
-                      if (draft.modelId === m.id) return backToPanel();
-                      const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
-                      store().change(slug, (d) => ({ ...d, modelId: m.id, results: {}, reasons: {}, tagIds: [] }));
-                      say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
-                      backToPanel();
-                    }}
-                    className={cn(
-                      "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      draft.modelId === m.id ? "chip-on" : "chip-off",
-                    )}
-                  >
-                    {m.name}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                  ref={modelGroup}
+                  role="radiogroup"
+                  aria-label="Model (G)"
+                  className="flex flex-wrap gap-1.5"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
+                    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                    if (i < 0) return;
+                    e.preventDefault();
+                    buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+                  }}
+                >
+                  {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={draft.modelId === m.id}
+                      onClick={() => {
+                        if (draft.modelId === m.id) return backToPanel();
+                        const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
+                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: {}, reasons: {}, tagIds: [] }));
+                        say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
+                        backToPanel();
+                      }}
+                      className={cn(
+                        "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        draft.modelId === m.id ? "chip-on" : "chip-off",
+                      )}
+                    >
+                      {m.name}
+                    </button>
+                  ))}
+                </div>
+                {/* How the model was chosen is in the (i), beside the chips it explains (V1.1 P0-5); outside the radiogroup, so arrows and screen readers keep to the chips. */}
+                <InfoTip
+                  label="About the model"
+                  text={
+                    draft.discretionary
+                      ? "Graded against the model it partly follows; the verdict reads Discretionary."
+                      : t.lockedModelId
+                        ? "The session's model: a backtest session's trades are graded on it."
+                        : modelSource === "logged"
+                          ? "The model you logged before entry. Changing it clears this trade’s rule results and tags (Ctrl+Z undoes it)."
+                          : "Changing the model clears this trade’s rule results and tags (Ctrl+Z undoes it)."
+                  }
+                />
               </div>
               <label className="type-label flex items-center gap-2">
-                <Switch checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => ({ ...d, discretionary: on }))} />
+                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => ({ ...d, discretionary: on }))} />
                 Discretionary
               </label>
             </div>
-            <p className="type-label text-muted-foreground">
-              {draft.discretionary
-                ? "Graded against the model it partly follows; the verdict reads Discretionary."
-                : t.lockedModelId
-                  ? "The session's model: a backtest session's trades are graded on it."
-                  : modelSource === "logged"
-                  ? "The model you logged before entry. Changing it starts the rules again."
-                  : modelSource === "suggested"
-                    ? "Suggested from your last graded trade on this pair and session. Check it; changing it starts the rules again."
-                    : "Pick the model this trade followed."}
-            </p>
+            {!draft.discretionary && !t.lockedModelId && modelSource !== "logged" ? (
+              <p className="type-label text-muted-foreground">
+                {modelSource === "suggested" ? "Suggested from your last graded trade on this pair and session. Check it." : "Pick the model this trade followed."}
+              </p>
+            ) : null}
             {v.overCap ? (
               // Q120: a warning, never a block. Crimson is for rule breaks (Q19); a discretionary
               // trade keeps its own verdict (Q101), so its over-cap line stays ochre.

@@ -6,7 +6,7 @@ import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
 import { INSIGHTS } from "@chartemis/core";
 import { OwlGlyph } from "@/components/glyphs/glyphs";
-import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
@@ -114,9 +114,12 @@ function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
 function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRecapLine[]; id: string }) {
   return (
     <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
-      <h2 id={id} className="type-card-title">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={id} className="type-card-title">
+          {title}
+        </h2>
+        {lines.some((g) => isSmallSample(g.trades)) ? <LowSamplePill text="Lines with fewer than 10 trades have their rates greyed." /> : null}
+      </div>
       <Table className="text-[13px]">
         <TableHeader>
           <TableRow>
@@ -206,13 +209,20 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
             <span className="tabular-nums">{r.ruleBreaks.trades.length}</span>
           </Figure>
         </dl>
-        {small ? <p className="type-label text-muted-foreground">Fewer than 10 trades: rates and averages are greyed.</p> : null}
+        {small ? (
+          <div>
+            <LowSamplePill text="Fewer than 10 trades: rates and averages are greyed." />
+          </div>
+        ) : null}
       </section>
 
       <section aria-labelledby="fix-first" className="card-surface flex flex-col gap-2 p-5">
-        <h2 id="fix-first" className="type-card-title inline-flex items-center gap-2">
-          <Target aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Fix this first
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="fix-first" className="type-card-title inline-flex items-center gap-2">
+            <Target aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Fix this first
+          </h2>
+          {r.fixFirst.kind === "cost" && isSmallSample(r.fixFirst.trades) ? <LowSamplePill text="Fewer than 10 mistake trades, so the cost is greyed." /> : null}
+        </div>
         {r.fixFirst.kind === "cost" ? (
           <div className="flex flex-col gap-1.5">
             <p className="flex flex-wrap items-center gap-2 text-sm">

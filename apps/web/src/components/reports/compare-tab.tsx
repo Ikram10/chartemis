@@ -9,7 +9,7 @@ import { chartTheme, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
 import { FilterPanel } from "@/components/filter-panel";
 import { panelCategories, useDraft } from "@/components/filters/live-filter-bar";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -253,9 +253,9 @@ function Results({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
           </div>
         ))}
         {smallNote.length ? (
-          <p className="type-label pb-2 text-muted-foreground">
-            {smallNote.join(" and ")} {smallNote.length === 1 ? "has" : "have"} fewer than 10 trades, so {smallNote.length === 1 ? "its" : "their"} figures are greyed.
-          </p>
+          <div className="pb-2">
+            <LowSamplePill text={`${smallNote.join(" and ")} ${smallNote.length === 1 ? "has" : "have"} fewer than 10 trades, so ${smallNote.length === 1 ? "its" : "their"} figures are greyed.`} />
+          </div>
         ) : null}
       </section>
 

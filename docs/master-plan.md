@@ -66,7 +66,7 @@ Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. To
 
 Fonts: Cinzel (ceremonial), Inter (interface, tabular), JetBrains Mono (prices). Machine-readable: `docs/design/tokens.json`.
 
-Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a perfect trade." sign-in · "Patience in the hunt. Precision in the strike." loading · "Trust the data. Execute the edge." Dashboard and Reports header · "Execute with conviction. Journal with clarity." new-trade notes placeholder · "Your strategy, immortalized." export.
+Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a perfect trade." sign-in · "Patience in the hunt. Precision in the strike." loading · "Trust the data. Execute the edge." no home (removed from the Dashboard and Reports headers, V1.1 P0-5, Ikram 4 Dec 2026) · "Execute with conviction. Journal with clarity." new-trade notes placeholder · "Your strategy, immortalized." export.
 
 ## 4. Data model (every table: `user_id` + RLS)
 

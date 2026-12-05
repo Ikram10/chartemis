@@ -9,7 +9,7 @@ import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty, type LiveReportsBody 
 import { ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
-import { loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
+import { MAX_TRADES } from "@/lib/analytics/dataset";
 import { buildFilterSpec, carriedQuery, filterFromParams, type ParamsInput } from "@/lib/analytics/filter-params";
 import { loadFills } from "@/lib/analytics/fills-read";
 import { filterWithInsights, scopedTrades } from "@/lib/analytics/scope";
@@ -68,11 +68,6 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
-          slogan={
-            <Suspense fallback={null}>
-              <Slogan pathname={pathname} />
-            </Suspense>
-          }
           dateRange=""
           soon={ownSet(tab)}
           period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
@@ -94,16 +89,6 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
   );
 }
 
-/** Q92: the Reports header slogan shows once there is data (its home is the Dashboard and Reports header). */
-async function Slogan({ pathname }: { pathname: string }) {
-  let has = false;
-  try {
-    has = (await loadDataset(pathname)).trades.length > 0;
-  } catch (e) {
-    unstable_rethrow(e);
-  }
-  return has ? <p className="type-label text-muted-foreground">Trust the data. Execute the edge.</p> : null;
-}
 
 async function Nav({ tab, category, pathname, searchParams }: { tab: LiveTab; category?: string; pathname: string; searchParams: Promise<ParamsInput> }) {
   const query = carriedQuery(await searchParams);

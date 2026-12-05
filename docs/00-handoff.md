@@ -1618,6 +1618,25 @@
 - **PRs #79 and #80 merged** into `main` in order with merge commits, on Ikram's go-ahead: #79 (`429331a`), then #80 (`7b90315`), retargeted to `main` first. CI was green on both before the retarget, and `main`'s files equal the tested #80 head (`dcb1e0e`). No migration.
 - **Phase 6 (6A–6C) is complete.** Every phase of the master plan (1–6) is built and live; V2 comes next.
 
+## V1.1 polish (4 Dec; `docs/research/v1-trader-review.md`)
+- **Review written** (`docs/research/v1-trader-review.md`): a trader's audit of every screen, with a P0 / P1 / V2 plan.
+- **Decided (Ikram, 4 Dec):**
+  - palette **Midnight Brass** (option B): token values only, names kept; flat background; brass primary on Midnight, ink on Marble, moonlight focus on Marble;
+  - text inputs and selects **keep their 3:1 borders** (P0-2);
+  - with trades waiting and no plan yet, the Today banner's primary stays **Start today** (P0-3);
+  - the slogan **"Trust the data. Execute the edge." leaves the Dashboard and Reports headers** (P0-5). It has no home now; master-plan §3 updated.
+- **Merged into `main`, CI green:**
+  - #82 P0-1 Midnight Brass tokens;
+  - #83 P0-2 quieter controls (selected items carry a ≥3:1 ring; Met / Missed / N/A each with an icon; a hard miss on a discretionary trade is neutral);
+  - #84 P0-3 one primary per screen (sidebar Add trade outline; Grade the trade page's primary; the Today banner's step the Dashboard's);
+  - #85 P0-4 no count-up on KPI figures.
+- **P0-5 copy pass built** (branch `v1-1-p0-copy`, PR to follow):
+  - "how it's computed" sentences moved into (i) tips, which keep their text in the page for screen readers;
+  - one Low sample pill per card (`LowSamplePill`), with greyed figures keeping their count and a screen-reader "(low sample)";
+  - the header slogan and stale copy removed;
+  - kept visible on purpose: the swap sign on Add trade ("+ charge, − credit"), steps to take, and the backtest strip's "Not in these figures".
+  - ui-reviewer and ux-reviewer majors fixed. Left, for a later pass: some cards still explain greying in a sentence (Models report intro, model page, bucket wins vs losses, backtest stats, Tools, Progress); bucket rows have no screen-reader "(low sample)"; greyed figures stay tab stops; the Add trade executions table scrolls sideways at 1280 with the sidebar open.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.

@@ -8,6 +8,7 @@ import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumu
 import { DailyRBars, type DailyPoint } from "@/components/charts/series-charts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/info-tip";
 import { formatUsd, MASK, unitFor, useLots, type ViewMode } from "@/lib/view-mode";
 import type { ReportsFigures } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
@@ -91,7 +92,7 @@ export function OverviewTab() {
             ))}
           </SelectContent>
         </Select>
-        {!grossAllowed ? <p className="type-label text-muted-foreground">R is always net of costs; gross is shown in $, % and pips.</p> : null}
+        {!grossAllowed ? <InfoTip label="Why only net" text="R is always net of costs; gross is shown in $, % and pips." /> : null}
       </div>
 
       <section aria-labelledby="your-stats" className="card-surface flex flex-col gap-5 p-5">

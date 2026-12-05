@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { EmptyCell, HeatMap } from "@/components/heat-map";
+import { InfoTip } from "@/components/info-tip";
 import { isSmallSample } from "@/components/sample-size";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -112,11 +113,13 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
                 <dd className="type-body font-semibold text-foreground tabular-nums">{days(summary.streak.best)}</dd>
               </div>
               <div>
-                <dt>Perfect days</dt>
+                <dt className="flex items-center gap-1.5">
+                  Perfect days
+                  <InfoTip label="About perfect days" text="A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped." />
+                </dt>
                 <dd className="type-body font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${summary.scoredDays}`}</dd>
               </div>
             </dl>
-            <p className="type-label text-muted-foreground">A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped.</p>
           </Card>
           <Card id="progress-period" title={`Period score · ${view.periodLabel}`}>
             <p className="text-2xl font-semibold tabular-nums">{pct(summary.periodScore)}</p>

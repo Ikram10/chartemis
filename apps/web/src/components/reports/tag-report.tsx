@@ -6,14 +6,14 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer,
 import { chartTheme, niceAxis, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
-import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { isSmallSample, SampleSized, LowSamplePill } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
 import { ColumnGlyph } from "@/components/states";
 import { TagChip } from "@/components/tag-chip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { InfoTip } from "@/components/info-tip";
 import { cn } from "@/lib/utils";
 import { unitFor, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
@@ -59,9 +59,9 @@ function Headline({ label, row, ties, children, hero = false }: { label: string;
         {tie ? <span className="type-label ml-2 font-normal text-muted-foreground">· {tie}</span> : null}
       </p>
       {children ? (
-        <SampleSized trades={row.trades}>{children}</SampleSized>
+        <SampleSized trades={row.trades} pill>{children}</SampleSized>
       ) : (
-        <SampleSized trades={row.trades}>
+        <SampleSized trades={row.trades} pill>
           <span className="sr-only">{plural(row.trades)}</span>
         </SampleSized>
       )}
@@ -218,19 +218,11 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
   );
 }
 
-/** The tag cell of a table row: chip, then a "Low sample" mark when the row is under ~10 trades. */
+/** The tag cell of a table row. A row under ~10 trades is greyed with its count; the page's one Low sample pill says why (V1.1 P0-5). */
 function TagCell({ category, row, description }: { category: string; row: TagRowStats; description?: string }) {
   return (
     <span className="flex items-center gap-2">
       {row.none ? <span className="text-muted-foreground">{row.label}</span> : <TagChip category={category} value={row.value} label={row.label} description={description} />}
-      {isSmallSample(row.trades) ? (
-        <UiTooltip>
-          <TooltipTrigger className="type-micro cursor-help rounded-sm bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Low sample
-          </TooltipTrigger>
-          <TooltipContent>{plural(row.trades)}: fewer than 10, so the row&rsquo;s figures are greyed.</TooltipContent>
-        </UiTooltip>
-      ) : null}
     </span>
   );
 }
@@ -298,12 +290,13 @@ export function TagReport({
   return (
     <div className="flex flex-col gap-6">
       {tabs}
-      <p className="type-label text-muted-foreground">
-        {rep.rows.every((r) => isSmallSample(r.trades))
-          ? <>Every tag here has fewer than 10 trades, so all its figures are greyed and marked &ldquo;Low sample&rdquo;.</>
-          : <>Tags with fewer than 10 trades are greyed and marked &ldquo;Low sample&rdquo;.</>}
-        {mistakes ? <> Each cost is measured against your clean graded trades. Execution is graded separately from outcome.</> : null}
-      </p>
+      {/* How mistake cost is measured is in its (i); the Low sample pill sits on the Summary card (V1.1 P0-5). */}
+      {mistakes ? (
+        <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
+          Cost against your clean trades
+          <InfoTip label="About mistake cost" text="Each cost is measured against your clean graded trades. Execution is graded separately from outcome." />
+        </span>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {mistakes ? (
@@ -368,9 +361,20 @@ export function TagReport({
       </div>
 
       <section aria-labelledby="tag-summary" className="card-surface flex flex-col gap-3 p-5">
-        <h2 id="tag-summary" className="type-card-title">
-          Summary
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="tag-summary" className="type-card-title">
+            Summary
+          </h2>
+          {rep.rows.some((r) => isSmallSample(r.trades)) ? (
+            <LowSamplePill
+              text={
+                rep.rows.every((r) => isSmallSample(r.trades))
+                  ? "Every tag here has fewer than 10 trades, so all its figures are greyed."
+                  : `${rep.rows.filter((r) => isSmallSample(r.trades)).length} of ${rep.rows.length} tags have fewer than 10 trades; their figures are greyed.`
+              }
+            />
+          ) : null}
+        </div>
         <div className="overflow-x-auto">
           <Table className="text-[13px]">
             <TableHeader>

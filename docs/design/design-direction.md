@@ -12,7 +12,7 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
   - the live app shows only built screens and controls, with no "Soon" (§2.1);
   - a **Getting started** card and a **Today** card sit on the Dashboard (§2.2);
   - parts with no data yet are hidden until real.
-- **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); slogans in the page header and the loader are Inter.
+- **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); the loader's slogan is Inter (page headers carry no slogan since V1.1 P0-5, 4 Dec 2026).
 - Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
 
 ## 0. The brief in four lines
