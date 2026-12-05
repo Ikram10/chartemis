@@ -227,6 +227,24 @@ export function autoResults(src: GradingSource, slug: string, d: GradeDraft): Re
   return out;
 }
 
+/**
+ * A draft after a change to a fact the auto-checks read (the Discretionary flag, a typed stop): each
+ * auto-checked rule still showing what the checks gave before the change (or nothing) takes what they
+ * give now, so a stale Met or Missed is never saved; a result you set yourself stays.
+ */
+export function withFreshAuto(src: GradingSource, slug: string, before: GradeDraft, after: GradeDraft): GradeDraft {
+  const was = autoResults(src, slug, { ...before, results: {} });
+  const now = autoResults(src, slug, { ...after, results: {} });
+  const results: Record<string, RuleResult> = { ...after.results };
+  for (const id of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    const current = results[id];
+    if (current !== undefined && current !== was[id]) continue;
+    if (now[id] === undefined) delete results[id];
+    else results[id] = now[id]!;
+  }
+  return { ...after, results };
+}
+
 export const parsePrice = (s: string): number | null => {
   const v = Number(s.trim());
   return s.trim() && Number.isFinite(v) && v > 0 ? v : null;

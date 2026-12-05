@@ -44,7 +44,7 @@ test("Trade page: a trade with no insights says so", async ({ page }) => {
   await expect(page.getByRole("dialog").getByText("None on this trade.")).toBeVisible();
 });
 
-test("Day cards: the owl opens the day's insights; a day without any shows no owl", async ({ page }) => {
+test("Day cards: the insight mark opens the day's insights; a day without any shows none", async ({ page }) => {
   await open(page, "/lab/trades/day");
   await expect(page.getByRole("button", { name: /^Insights for Thu, 19 Nov 2026/ })).toHaveCount(0);
   await page.getByRole("button", { name: /^Insights for Tue, 17 Nov 2026: 2/ }).filter({ visible: true }).click();
@@ -71,7 +71,7 @@ test("Live twin: the trade page's Insights button lists the trade's and the day'
   await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();
 });
 
-test("Live twin: day cards carry the owl from the live path", async ({ page }) => {
+test("Live twin: day cards carry the insight mark from the live path", async ({ page }) => {
   await open(page, "/lab/app-shell/trades/day");
   await page.getByRole("button", { name: /^Insights for .*17 Nov 2026: 2/ }).filter({ visible: true }).click();
   await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();

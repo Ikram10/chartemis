@@ -65,6 +65,6 @@ test("sign-in: the headline, one Google button, and the refusal in words", async
 
 test("sign-in carries no mythos: no constellation, Inter headline (V1.1 P1-1)", async ({ page }) => {
   await open(page, "/lab/sign-in");
-  await expect(page.locator("main svg")).toHaveCount(1); // the logo mark only
+  await expect(page.locator("main .card-surface svg")).toHaveCount(1); // the logo mark only (the theme toggle keeps its icons)
   expect(await page.getByRole("heading", { name: "The anatomy of a perfect trade." }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Inter");
 });

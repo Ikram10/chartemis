@@ -2,7 +2,9 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import type { EntrySizing, LastTrade } from "@/components/entry/entry-context";
-import { loadSelection } from "@/lib/accounts/data";
+import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { isBacktestType } from "@/lib/backtest/input";
+import { equityEventsOf, reducedRiskAt } from "@/lib/grading/equity";
 import { requireUser } from "@/lib/auth/user";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +19,8 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
   // The sign-in check first, as loadEntryContext: no read beats its redirect.
   await requireUser(pathname);
   try {
-    const [saved, { accounts }] = await Promise.all([loadTradingSettings(pathname), loadSelection()]);
+    const [saved, { accounts }, types] = await Promise.all([loadTradingSettings(pathname), loadSelection(), loadAccountTypes()]);
+    const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
     const active = accounts.filter((a) => a.status === "active");
     const supabase = await createClient();
     const [ledgers, last] = await Promise.all([
@@ -33,11 +36,24 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
         .maybeSingle(),
     ]);
     const risk = saved.settings?.risk;
+    // Only accounts whose ledger was read: never a size from the base balance after losses.
+    const read = active.flatMap((a) => {
+      const l = ledgers.get(a.id);
+      return l ? [{ account: a, ledger: l }] : [];
+    });
     const sizing: EntrySizing | null = risk
       ? {
           maxRiskPct: risk.maxRiskPct,
           discretionRiskPct: risk.discretionRiskPct,
-          balances: Object.fromEntries(active.map((a) => [a.id, ledgers.get(a.id)?.ledger.balance ?? a.baseBalance])),
+          balances: Object.fromEntries(read.map(({ account, ledger }) => [account.id, ledger.ledger.balance])),
+          reducedRiskPct: risk.drawdown?.reducedRiskPct ?? null,
+          // As grading checks it: no drawdown cut on a backtest account (Q183).
+          reduced: Object.fromEntries(
+            read.map(({ account, ledger }) => [
+              account.id,
+              !backtestTypes.has(account.typeId) && reducedRiskAt(account.baseBalance, equityEventsOf(account.baseBalance, ledger.steps), Date.now() + 1, risk.drawdown),
+            ]),
+          ),
         }
       : null;
     const row = last.error ? null : last.data;

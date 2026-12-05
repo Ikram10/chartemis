@@ -34,6 +34,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   applyPreset,
   autoResults,
+  withFreshAuto,
   gradeView,
   keyedRules,
   nextInQueue,
@@ -417,7 +418,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     if (stopTyping === null) return;
     const text = stopTyping;
     setStopTyping(null);
-    if (text !== draft.stopText) store().change(slug, (d) => ({ ...d, stopText: text }));
+    if (text !== draft.stopText) store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }));
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
   const position = queue.indexOf(slug);
@@ -602,7 +603,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       if (k === "t") return stopInput.current ? (e.preventDefault(), stopInput.current.focus()) : undefined;
       if (k === "a") return markRest();
       if (k === "d") {
-        store().change(slug, (d) => ({ ...d, discretionary: !d.discretionary }));
+        store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: !d.discretionary }));
         return say(draft.discretionary ? "Discretionary off." : "Discretionary on.");
       }
       if (k === "s" || k === "m") {
@@ -977,7 +978,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                 />
               </div>
               <label className="type-label flex items-center gap-2">
-                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => ({ ...d, discretionary: on }))} />
+                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: on }))} />
                 Discretionary
               </label>
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMonth, dashboardFigures, disciplineView, healthView } from "@/lib/dashboard/figures";
+import { calendarMonth, dashboardFigures, disciplineView, healthView, sectionLabels } from "@/lib/dashboard/figures";
 import { LAB_DASHBOARD, LAB_GRADED, LAB_JOURNALED, labDashboardFor } from "./dashboard-figures";
 import { calendarDays } from "./system-data";
 import { FIXTURE_SUMMARY, STARTING_BALANCE } from "./fixtures";
@@ -134,5 +134,12 @@ describe("Dashboard figures, boundary cases", () => {
 
   it("no radar when graded sections differ", () => {
     expect(disciplineView([]).axes).toBeNull();
+  });
+});
+
+describe("sectionLabels (V1.1 P1-1: names, never numerals)", () => {
+  it("shortens to the part before ' & ', and keeps full titles where two would read the same", () => {
+    expect(sectionLabels(["Liquidity & DXY", "Context"])).toEqual(["Liquidity", "Context"]);
+    expect(sectionLabels(["Entry & Trigger", "Entry & Risk", "Exit"])).toEqual(["Entry & Trigg…", "Entry & Risk", "Exit"]);
   });
 });

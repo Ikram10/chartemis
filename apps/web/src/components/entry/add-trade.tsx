@@ -372,7 +372,7 @@ export function AddTrade({
                               variant="ghost"
                               size="sm"
                               aria-pressed={f.nextDay}
-                              aria-label={`Fill ${i + 1} on the next day`}
+                              aria-label={`+1d: fill ${i + 1} on the next day`}
                               title="On the next day (N)"
                               className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
                               onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
@@ -593,7 +593,10 @@ export function AddTrade({
 function SizeHelper({ form, context, onUse }: { form: TradeForm; context: EntryContext; onUse: (lots: number) => void }) {
   const mode = useViewMode((s) => s.mode);
   const sizing = context.sizing!;
-  const pct = form.discretionary ? sizing.discretionRiskPct : sizing.maxRiskPct;
+  // Your cap for this trade, as grading checks it: Risk per trade or the discretionary cap, and the drawdown cut while it is on (Q59).
+  const base = form.discretionary ? sizing.discretionRiskPct : sizing.maxRiskPct;
+  const cut = sizing.reduced?.[form.accountId ?? ""] ? (sizing.reducedRiskPct ?? null) : null;
+  const pct = base === null ? null : cut === null ? base : Math.min(base, cut);
   const instrument = context.instruments.find((i) => i.id === form.pair);
   const account = context.accounts.find((a) => a.id === form.accountId);
   const balance = sizing.balances[form.accountId ?? ""];

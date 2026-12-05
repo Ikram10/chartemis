@@ -79,8 +79,12 @@ export interface EntrySizing {
   /** Your Risk per trade and discretionary cap, %; null = off. */
   readonly maxRiskPct: number | null;
   readonly discretionRiskPct: number | null;
-  /** Each account's realised balance now, by account id; "" is the lab's single account. */
+  /** Each account's realised balance now, by account id; "" is the lab's single account. An account with no readable balance is left out. */
   readonly balances: Readonly<Record<string, number>>;
+  /** The cap while the drawdown rule has cut risk, %; null or absent = no drawdown rule. */
+  readonly reducedRiskPct?: number | null;
+  /** Accounts whose risk the drawdown rule has cut now (risk_management §3, Q59), by account id. */
+  readonly reduced?: Readonly<Record<string, boolean>>;
 }
 
 /** What Duplicate last trade copies: never prices, times or the stop (they are this trade's own). */

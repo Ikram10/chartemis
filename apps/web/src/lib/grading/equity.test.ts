@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equityPath, reducedRiskAt, type EquityEvent } from "./equity";
+import { equityEventsOf, equityPath, reducedRiskAt, type EquityEvent } from "./equity";
 
 const RULE = { triggerPct: -5, restoreFraction: 0.5, reducedRiskPct: 0.5 } as never;
 const t = (at: number, amount: number): EquityEvent => ({ at, kind: "trade", amount });
@@ -31,5 +31,25 @@ describe("reducedRiskAt (Q87: realised equity; risk_management §3)", () => {
 
   it("a payout never reads as a drawdown (Q86)", () => {
     expect(reducedRiskAt(100_000, [t(1, 8000), { at: 2, kind: "payout", amount: 6000 }], 10, RULE)).toBe(false);
+  });
+});
+
+describe("equityEventsOf (the size helper's drawdown cut, Q59)", () => {
+  it("turns ledger steps back into trades, payouts and resets, so the cut reads the same path", () => {
+    const steps = [
+      { at: 1, kind: "trade" as const, balance: 104_000 },
+      { at: 2, kind: "payout" as const, balance: 101_000 },
+      { at: 3, kind: "trade" as const, balance: 95_000 },
+      { at: 4, kind: "reset" as const, balance: 100_000 },
+    ];
+    expect(equityEventsOf(100_000, steps)).toEqual([
+      { at: 1, kind: "trade", amount: 4_000 },
+      { at: 2, kind: "payout", amount: 3_000 },
+      { at: 3, kind: "trade", amount: -6_000 },
+      { at: 4, kind: "reset", amount: 0 },
+    ]);
+    // Before the reset: peak 104,000 lowered to 101,000 by the payout, then 95,000 is −5.9%: cut.
+    expect(reducedRiskAt(100_000, equityEventsOf(100_000, steps.slice(0, 3)), 10, RULE)).toBe(true);
+    expect(reducedRiskAt(100_000, equityEventsOf(100_000, steps), 10, RULE)).toBe(false);
   });
 });

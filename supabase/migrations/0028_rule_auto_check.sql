@@ -50,10 +50,11 @@ begin
   if p_rule is null or (p_auto_check is not null and p_auto_check not in ('stop', 'risk-cap', 'window')) then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
-  select ru.kind, ru.archived_at as rule_archived, m.archived_at as model_archived
+  select ru.kind, ru.archived_at as rule_archived, m.archived_at as model_archived, g.archived_at as group_archived
     into r
     from public.rules ru
     join public.models m on m.id = ru.model_id and m.user_id = me
+    join public.rule_groups g on g.id = ru.group_id and g.user_id = me
    where ru.id = p_rule and ru.user_id = me
    for update of ru;
   if not found then
@@ -61,6 +62,9 @@ begin
   end if;
   if r.model_archived is not null then
     raise exception 'This model is archived. Restore it to change its rules.' using errcode = '23514';
+  end if;
+  if r.group_archived is not null then
+    raise exception 'Restore the group to change its rules.' using errcode = '23514';
   end if;
   if r.rule_archived is not null then
     raise exception 'This rule is archived.' using errcode = '23514';

@@ -4,7 +4,7 @@
 --   Reports. The filters live in the URL (5A), so a view stores that query string and nothing else;
 --   opening it is following a link. Nothing in it is trusted: the screen parses the query as it
 --   parses any URL.
--- - At most 50 views per user, names unique per screen (case ignored), 1 to 60 characters on one line,
+-- - At most 50 views per screen, names unique per screen (case ignored), 1 to 60 characters on one line,
 --   the query at most 2,000 characters with no line breaks.
 --
 -- House style: the table is select-only; the writes are definer functions that check auth.uid().
@@ -13,8 +13,8 @@ create table public.saved_views (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   screen text not null check (screen in ('dashboard', 'trades', 'reports')),
-  name text not null check (char_length(btrim(name)) between 1 and 60 and name !~ '[\r\n\v\f\u0085  ]'),
-  query text not null check (char_length(query) <= 2000 and query !~ '[\r\n\v\f\u0085  ]'),
+  name text not null check (char_length(btrim(name)) between 1 and 60 and name !~ '[\r\n\v\f\u0085\u2028\u2029]'),
+  query text not null check (char_length(query) <= 2000 and query !~ '[\r\n\v\f\u0085\u2028\u2029]'),
   created_at timestamptz not null default now()
 );
 create unique index saved_views_name_idx on public.saved_views (user_id, screen, lower(btrim(name)));
@@ -42,10 +42,10 @@ begin
   if p_screen is null or p_screen not in ('dashboard', 'trades', 'reports') or p_query is null then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
-  if char_length(v_name) not between 1 and 60 or v_name ~ '[\r\n\v\f\u0085  ]' then
+  if char_length(v_name) not between 1 and 60 or v_name ~ '[\r\n\v\f\u0085\u2028\u2029]' then
     raise exception 'Give the view a name of 1 to 60 characters.' using errcode = '23514';
   end if;
-  if char_length(p_query) > 2000 or p_query ~ '[\r\n\v\f\u0085  ]' then
+  if char_length(p_query) > 2000 or p_query ~ '[\r\n\v\f\u0085\u2028\u2029]' then
     raise exception 'These filters are too long to save.' using errcode = '23514';
   end if;
   -- One at a time per user, so the cap and the name check can't race.
@@ -55,8 +55,8 @@ begin
     update public.saved_views set query = p_query where id = v_id;
     return v_id;
   end if;
-  if (select count(*) from public.saved_views where user_id = me) >= 50 then
-    raise exception 'You have 50 saved views. Delete one to save another.' using errcode = '23514';
+  if (select count(*) from public.saved_views where user_id = me and screen = p_screen) >= 50 then
+    raise exception 'You have 50 saved views on this screen. Delete one to save another.' using errcode = '23514';
   end if;
   insert into public.saved_views (user_id, screen, name, query) values (me, p_screen, v_name, p_query) returning id into v_id;
   return v_id;
