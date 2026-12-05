@@ -149,3 +149,22 @@ export function todayView({
   const tradesLeft = max !== null && tradesToday !== null ? { left: Math.max(0, max - tradesToday), taken: tradesToday, max } : null;
   return { date, nextOpen, blocked, buffers, risk, tradesLeft, empty: !nextOpen && !buffers.length && !risk && !tradesLeft };
 }
+
+const BINDING_WORDS: Readonly<Record<TodayBinding, string>> = { daily: "the daily loss limit", max: "the max loss limit", own: "your daily stop" };
+
+/**
+ * When to stop trading today (V1.1 P1-12, v1-trader-review F8): a loss limit hit, less than 1R of room
+ * left before the tightest limit, or your trades for the day taken. A warning, never a block; each
+ * reason names its account. Empty = carry on.
+ */
+export function stopSignals(view: TodayView): string[] {
+  const out: string[] = [];
+  for (const b of view.buffers) {
+    if (b.state !== "known") continue;
+    const of = view.buffers.length > 1 ? ` on ${b.name}` : "";
+    if (b.limits[b.binding]?.hit) out.push(`${BINDING_WORDS[b.binding][0]!.toUpperCase()}${BINDING_WORDS[b.binding].slice(1)} is hit${of}.`);
+    else if (b.r !== null && b.r < 1) out.push(`Less than 1R left before ${BINDING_WORDS[b.binding]}${of}.`);
+  }
+  if (view.tradesLeft && view.tradesLeft.left === 0) out.push(`You've taken your ${view.tradesLeft.max} ${view.tradesLeft.max === 1 ? "trade" : "trades"} for today.`);
+  return out;
+}

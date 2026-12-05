@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Circle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
@@ -19,6 +19,8 @@ export function TodayBanner({
   href,
   gradeHref,
   closeHref = `${href}/close`,
+  stop = [],
+  lastImport = null,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -28,6 +30,10 @@ export function TodayBanner({
   gradeHref: string;
   /** Today's Close step. */
   closeHref?: string;
+  /** Why to stop trading today (V1.1 P1-12, F8): a warning, never a block. Empty = carry on. */
+  stop?: readonly string[];
+  /** "Last import 3 days ago" (F9), linking to Import; null when recent or never. */
+  lastImport?: { readonly text: string; readonly href: string } | null;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -68,6 +74,23 @@ export function TodayBanner({
           {!prepared ? "Start today" : ungraded > 0 ? `Grade ${ungraded === 1 ? "1 trade" : `${ungraded} trades`}` : "Close the day"}
         </Link>
       )}
+      {stop.length || lastImport ? (
+        <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2">
+          {stop.length ? (
+            <p role="status" className="type-label flex items-start gap-1.5 text-ochre">
+              <AlertTriangle aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                <span className="font-medium">Consider stopping for today.</span> {stop.join(" ")}
+              </span>
+            </p>
+          ) : null}
+          {lastImport ? (
+            <Link href={lastImport.href as Route} className="type-label ml-auto text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {lastImport.text} · Import
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

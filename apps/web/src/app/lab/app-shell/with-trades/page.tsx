@@ -1,3 +1,4 @@
+import { TodayBanner } from "@/components/today/today-banner";
 import { LAB_VIEWS } from "@/lib/views/types";
 import type { Route } from "next";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
@@ -95,6 +96,18 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
         <Suspense fallback={null}>
           <LiveFilterChips spec={SPEC} />
         </Suspense>
+      }
+      // V1.1 P1-12: the banner as the live Dashboard shows it, with a sample import reminder (F9); the stop signal is on /lab/app-shell/today/states.
+      today={
+        <TodayBanner
+          prepared
+          graded={false}
+          closed={false}
+          ungraded={LAB_LIST_ROWS.filter((t) => !t.graded).length}
+          href="/lab/app-shell/day"
+          gradeHref="/lab/grade"
+          lastImport={{ text: "Last import 3 days ago", href: "/lab/import" }}
+        />
       }
       todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={

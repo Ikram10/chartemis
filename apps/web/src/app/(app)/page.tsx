@@ -8,6 +8,9 @@ import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
 import { loadDayStatus } from "@/lib/journal/data";
+import { loadLastImport } from "@/lib/imports/last";
+import { importReminder } from "@/lib/imports/reminder";
+import { stopSignals, todayView } from "@/lib/today/today";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -246,6 +249,20 @@ async function TodayStatus() {
   }
   if (!day.settings) return null;
   const closed = day.entry.closedAt !== null;
+  // V1.1 P1-12: the stop-trading signal (F8) from the same view the Today card reads, and the import
+  // reminder (F9). Both optional: a failed read shows neither.
+  const [views, lastImport] = await Promise.all([challengeViews(), loadLastImport("/").catch(() => null)]);
+  const stop = views
+    ? stopSignals(
+        todayView({
+          now: { year: 2026, month: 1, day: 1, hour: 0, minute: 0 },
+          settings: day.settings,
+          accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
+          tradesToday: day.summary.trades,
+        }),
+      )
+    : [];
+  const reminder = importReminder(lastImport, new Date());
   return (
     <TodayBanner
       prepared={day.entry.planFirstSavedAt !== null}
@@ -254,6 +271,8 @@ async function TodayStatus() {
       ungraded={day.summary.ungraded}
       href="/today"
       gradeHref="/grade"
+      stop={closed ? [] : stop}
+      lastImport={reminder ? { text: reminder, href: "/import" } : null}
     />
   );
 }
