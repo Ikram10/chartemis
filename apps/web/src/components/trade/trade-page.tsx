@@ -29,7 +29,7 @@ export function TradePage({ trade, tab = "stats", pane = "chart", excursion, ins
     <AppShell active="trades" now={LAB_NOW} collapsed>
       <div className="flex flex-col gap-5">
         <TradeHeader trade={trade} insights={labInsightsOfTrade(trade.slug)} insightsOpen={insightsOpen} />
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)]">
           <Tabs defaultValue={tab} className="gap-4">
             <TabsList>
               <TabsTrigger value="stats">Stats</TabsTrigger>

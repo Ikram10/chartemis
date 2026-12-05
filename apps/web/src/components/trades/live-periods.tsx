@@ -197,7 +197,7 @@ export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: 
           <DayInsightsButton insights={insights} dayLabel={day.dateLabel} />
         </div>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)] lg:items-center">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)] lg:items-center">
         <figure className="flex flex-col gap-1">
           {noPct ? (
             <div className="type-label flex h-[140px] items-center text-muted-foreground">No % with accounts in different currencies</div>
@@ -278,7 +278,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
           );
         })}
       </ol>
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)]">
         <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[184px]" allTicks />
         <div className="flex flex-col gap-5">
           <PeriodStatsGrid f={week.figures} />
@@ -459,8 +459,8 @@ export function LivePeriodsView({
   return (
     <Mixed.Provider value={total.currency === null}>
       {/* The hero and calendar come first, so below the wide breakpoint they sit on top and keyboard users reach them first. */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <aside className="grid gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
           <AllTimeHero f={total} capped={capped} scope={scope} />
           <LiveMiniCalendar days={days} dayHref={dayHref} />
         </aside>

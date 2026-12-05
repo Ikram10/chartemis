@@ -79,7 +79,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
         ))}
       </ol>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
         <DailyRBars data={bars} unit={unit} className="h-[184px]" allTicks />
         <div className="flex flex-col gap-5">
           <StatsGrid stats={week.stats} />
@@ -102,6 +102,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
 
       <div id={`${id}-trades`} hidden={!open}>
         <TradeTable
+          compact
           rows={week.rows}
           columns={["date", "pair", "side", "setup", "net", "r", "stars", "reviewed"]}
           caption={`${week.label}: ${plural(week.rows.length, "trade")}`}

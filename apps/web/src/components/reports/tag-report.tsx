@@ -298,7 +298,7 @@ export function TagReport({
         </span>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {mistakes ? (
           <>
             {byCost.length ? (
@@ -355,7 +355,7 @@ export function TagReport({
         )}
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <TagMetricChart id="tag-chart-1" title="By tag" rows={rep.rows} initial={mistakes ? "cost" : "net"} mistakes={mistakes} />
         <TagMetricChart id="tag-chart-2" title="Compared with" rows={rep.rows} initial="winRate" mistakes={mistakes} />
       </div>

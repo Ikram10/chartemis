@@ -61,7 +61,7 @@ export function DayCard({ day, defaultOpen = false, insights = [] }: { day: Trad
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
         <figure className="flex flex-col gap-1">
           <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
           <figcaption className="type-micro text-muted-foreground">From the fills · minute path needs price data</figcaption>
@@ -71,6 +71,7 @@ export function DayCard({ day, defaultOpen = false, insights = [] }: { day: Trad
 
       <div id={`${id}-trades`} hidden={!open}>
         <TradeTable
+          compact
           rows={day.rows}
           columns={["time", "pair", "side", "setup", "net", "r", "stars", "reviewed"]}
           caption={`${day.dateLabel}: ${plural(day.rows.length, "trade")}`}

@@ -273,7 +273,7 @@ export function AppImport({
   }
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <section aria-labelledby={`${id}-choose`} className="card-surface flex flex-col gap-5 p-6">
         <h2 id={`${id}-choose`} className="type-card-title">
           Import from cTrader

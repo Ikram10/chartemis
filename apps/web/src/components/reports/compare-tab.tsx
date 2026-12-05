@@ -368,7 +368,7 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
 
   return (
     <div className={cn("flex flex-col gap-6 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
-      <div className="grid max-w-[2000px] gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 max-w-[2000px] gap-6 lg:grid-cols-2">
         <GroupCard title="Group #1" spec={spec} draft={drafts.a} onChange={(d) => setDrafts((x) => ({ ...x, a: d }))} />
         <GroupCard title="Group #2" spec={spec} draft={drafts.b} onChange={(d) => setDrafts((x) => ({ ...x, b: d }))} />
       </div>

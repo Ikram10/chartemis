@@ -160,10 +160,11 @@ export function AppDashboard({
         {/* Once trades exist the charts follow the KPI row (Ikram, 29 Nov 2026: row 2 above the fold);
             the Today card and the challenge cards come after them. Before any trade there are no
             charts, so the challenge cards sit under the KPI row as before. */}
-        {widgets}
-        {todayBelow}
-        {cards}
-        <section aria-label="Next step" className="card-surface empty:hidden">
+        {/* On a phone the Today card comes straight after the KPI row, before the charts (V1.1 P0-8). */}
+        <div className="flex flex-col gap-6 empty:hidden max-md:order-2">{widgets}</div>
+        <div className="flex flex-col gap-6 empty:hidden max-md:order-1">{todayBelow}</div>
+        <div className="flex flex-col gap-6 empty:hidden max-md:order-2">{cards}</div>
+        <section aria-label="Next step" className="card-surface empty:hidden max-md:order-2">
           {nextStep}
         </section>
       </div>

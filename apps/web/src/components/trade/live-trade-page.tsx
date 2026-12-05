@@ -110,7 +110,7 @@ export function LiveTradeSkeleton() {
         <div className="size-7 rounded-md bg-raised" />
         <div className="h-7 w-40 rounded-md bg-raised" />
       </div>
-      <div aria-hidden className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
+      <div aria-hidden className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <div className="h-9 w-48 rounded-md bg-raised" />
           <div className="card-surface h-24" />
@@ -192,7 +192,7 @@ export function LiveTradeBody({
   return (
     <div className="flex flex-col gap-5">
       <Header trade={trade} viewMode={viewMode} links={links} insights={insights} />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <Tabs defaultValue={defaultTab === "notes" ? "stats" : defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>

@@ -452,7 +452,7 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
   ];
   const name = items.find((i) => i.key === folder)?.label ?? "Notes";
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
       <FolderTree key={folder} items={items} value={folder} actions={actions} />
       <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} />
       <article aria-labelledby="note-title" className="card-surface flex min-w-0 flex-col gap-5 p-5">

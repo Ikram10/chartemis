@@ -209,7 +209,7 @@ function Section({ section }: { section: BucketSection }) {
         </div>
       </div>
       {traded.length ? (
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <BucketChart title={section.title} buckets={buckets} metric={metric} labelOf={labelOf} />
           <BucketTable section={section} buckets={buckets} labelOf={labelOf} />
         </div>
@@ -253,7 +253,7 @@ function Headline({ section }: { section: BucketSection }) {
   const best = byNet[0]!;
   const lowest = byNet.at(-1)!;
   return (
-    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label={`${section.title}: headline`}>
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label={`${section.title}: headline`}>
       <HeadlineCard label="Best by net R" bucket={best.b} name={best.name} hero>
         <AmountText amount={best.b.net} muted={isSmallSample(best.b.trades)} />
       </HeadlineCard>
@@ -303,7 +303,7 @@ export function RiskReport({ view }: { view: RiskView }) {
           <h2 id="risk-rules" className="type-card-title">
             Your risk rules
           </h2>
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
             <Figure label="Trades above your risk cap" definition="Graded trades whose planned risk was above the cap they were graded against. Exactly on the cap is within it. A warning, never a block.">
               <span className={cn("type-kpi-hero tabular-nums", a.above ? "text-crimson" : undefined)}>{a.above?.trades ?? 0}</span>
               <span className="type-label ml-1 font-normal text-muted-foreground">of {a.checked} checked</span>
@@ -406,7 +406,7 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
   ];
   return (
     <div className="flex max-w-[1600px] flex-col gap-6">
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <section aria-label="Average win ÷ average loss" className="card-surface flex flex-col gap-1.5 p-5">
           <p className="type-label text-muted-foreground">Average win ÷ average loss (R)</p>
           <p className={cn("type-kpi-hero tabular-nums", smallRatio && "text-muted-foreground")}>{ratioR === null ? "—" : ratio(ratioR)}</p>

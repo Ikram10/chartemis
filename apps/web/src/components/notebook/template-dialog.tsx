@@ -50,7 +50,7 @@ export function TemplateDialog({
           <DialogDescription>{replaces ? "Using a template replaces what this note says now." : "A template fills the note; you then write over it."}</DialogDescription>
         </DialogHeader>
         {selected ? (
-          <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 min-h-0 flex-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
             <ul className="flex flex-col gap-1" aria-label="Templates">
               {choices.map((t) => (
                 <li key={t.id}>

@@ -60,7 +60,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
           <h2 id="model-setups" className="type-card-title">
             Ready-made setups
           </h2>
-          <ul className="grid gap-4 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {offered.map((setup) => {
               const missing = missingFrom(setup.models);
               const names = missing.map((k) => templates.find((t) => t.key === k)?.name ?? k);
@@ -88,7 +88,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
         <h2 id="model-templates" className="type-card-title">
           Templates
         </h2>
-        <ul className="grid gap-4 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {templates.map((t, ti) => {
             const groups = activeGroups(t);
             const graded = groups.filter((g) => g.graded);
@@ -139,7 +139,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
         </ul>
       </section>
 
-      <section aria-labelledby="model-other-starts" className="grid gap-4 lg:grid-cols-2">
+      <section aria-labelledby="model-other-starts" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <h2 id="model-other-starts" className="sr-only">
           Other ways to start
         </h2>

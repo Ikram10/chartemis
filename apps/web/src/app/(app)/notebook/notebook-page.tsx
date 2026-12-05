@@ -50,7 +50,7 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
 
 function NotebookSkeleton() {
   return (
-    <div aria-hidden className="grid items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)]">
+    <div aria-hidden className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)]">
       <div className="card-surface h-80" />
       <div className="card-surface h-96" />
       <div className="card-surface h-[32rem]" />

@@ -1,12 +1,16 @@
 "use client";
 
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { chipLabel, useFilters } from "@/lib/filters";
+import { cn } from "@/lib/utils";
+import { useViewMode, type ViewMode } from "@/lib/view-mode";
+
+const MODE_LABEL: Record<ViewMode, string> = { r: "R", currency: "$", percent: "%", pips: "Pips", privacy: "Privacy" };
 
 export interface PageHeaderProps {
   /** A small line over the title. Pages no longer use one (3R-iv, ux-review U2: no "Tracking"). */
@@ -42,6 +46,10 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
+  // On a phone the controls fold behind one View button, so the page starts near the top (V1.1 P0-8).
+  const [viewOpen, setViewOpen] = useState(false);
+  const viewButton = useRef<HTMLButtonElement>(null);
+  const mode = useViewMode((s) => s.mode);
 
   return (
     <div className="flex flex-col gap-4">
@@ -52,7 +60,29 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
           {/* On a printed page the controls are hidden, so the period they set is written out (5F). */}
           {period || dateRange ? <p className="type-label hidden text-muted-foreground print:block">{period || dateRange}</p> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <Button
+          ref={viewButton}
+          variant="secondary"
+          className="sm:hidden print:hidden"
+          aria-expanded={viewOpen}
+          aria-controls="page-view-controls"
+          onClick={() => setViewOpen((o) => !o)}
+        >
+          <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+          View · {[period || dateRange, MODE_LABEL[mode]].filter(Boolean).join(" · ")}
+          {count ? ` · ${count} ${count === 1 ? "filter" : "filters"}` : ""}
+          <ChevronDown aria-hidden strokeWidth={1.5} className={cn("transition-transform", viewOpen && "rotate-180")} />
+        </Button>
+        <div
+          id="page-view-controls"
+          className={cn("flex flex-wrap items-center gap-2 print:hidden", !viewOpen && "max-sm:hidden")}
+          // Esc folds the controls away again, back on the View button (a popover inside closes first).
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || !viewOpen || e.defaultPrevented) return;
+            setViewOpen(false);
+            viewButton.current?.focus();
+          }}
+        >
           {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
           {soon && period ? (
             <span className="type-label px-1 text-muted-foreground">{period}</span>

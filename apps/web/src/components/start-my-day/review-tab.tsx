@@ -106,7 +106,7 @@ export function ReviewTab() {
   const notesId = useId();
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px_300px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px_300px]">
       <section aria-labelledby="your-trades" className="card-surface flex flex-col gap-3 p-5 xl:row-span-1">
         <div className="flex items-center gap-2">
           <h2 id="your-trades" className="type-card-title">

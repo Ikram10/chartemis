@@ -54,7 +54,7 @@ export function ImportUpload() {
           </h2>
           <p className="type-label text-muted-foreground">Export your history from cTrader as CSV. Commission and swap come from the file.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-zone`} className="type-label text-muted-foreground">
               Time zone of the file
@@ -294,7 +294,7 @@ export function ImportPreview({ first = false }: { first?: boolean }) {
       <details className="card-surface p-5">
         <summary className="type-card-title cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">Column mapping</summary>
         <p className="type-label mt-3 text-muted-foreground">Times in the file are cTrader server time and are converted to UK time. De-dupe is close by close: Position ID, close time and lots.</p>
-        <div className="mt-3 grid gap-x-8 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
           {COLUMN_MAPPING.map((m) => (
             <div key={m.column} className="flex items-baseline justify-between gap-4 border-b border-border py-1.5 text-[13px]">
               <span className="font-mono">{m.column}</span>

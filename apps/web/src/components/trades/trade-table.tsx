@@ -44,13 +44,18 @@ export interface TradeTableProps {
   readonly onToggle?: (slug: string) => void;
   readonly onToggleAll?: () => void;
   readonly className?: string;
+  /** In a day or week card: below `sm` only time, pair, net and rating show (V1.1 P0-8); the time link names the side. */
+  readonly compact?: boolean;
 }
+
+const PHONE: ReadonlySet<ColumnId> = new Set(["date", "time", "pair", "net", "stars"]);
 
 /**
  * The trade table of the Trades page (design-direction §2.3): 40px rows; the first cell links to
  * the trade page. R is net with a flag when missing; Execution Window is derived from the open time.
  */
-export function TradeTable({ rows, columns, caption, selected, onToggle, onToggleAll, className }: TradeTableProps) {
+export function TradeTable({ rows, columns, caption, selected, onToggle, onToggleAll, className, compact = false }: TradeTableProps) {
+  const ph = (id: ColumnId) => (compact && !PHONE.has(id) ? "max-sm:hidden" : undefined);
   const mode = useViewMode((s) => s.mode);
   const unit = unitFor(mode);
   // In R mode the net column already is R (with its No stop flag), so the R column is not repeated.
@@ -71,7 +76,7 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
             </TableHead>
           ) : null}
           {TRADE_COLUMNS.filter((c) => show.has(c.id)).map((c) => (
-            <TableHead key={c.id} className={cn("type-micro text-muted-foreground", right(c.id) && "text-right")}>
+            <TableHead key={c.id} className={cn("type-micro text-muted-foreground", right(c.id) && "text-right", ph(c.id))}>
               {label(c.id)}
             </TableHead>
           ))}
@@ -112,21 +117,21 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
                 </TableCell>
               ) : null}
               {show.has("pair") ? <TableCell>{t.pair}</TableCell> : null}
-              {show.has("side") ? <TableCell className="font-semibold uppercase">{t.direction}</TableCell> : null}
-              {show.has("model") ? <TableCell>{t.model}</TableCell> : null}
+              {show.has("side") ? <TableCell className={cn("font-semibold uppercase", ph("side"))}>{t.direction}</TableCell> : null}
+              {show.has("model") ? <TableCell className={ph("model")}>{t.model}</TableCell> : null}
               {show.has("setup") ? (
-                <TableCell>
+                <TableCell className={ph("setup")}>
                   <TagChip category="setups" value={t.setup} />
                 </TableCell>
               ) : null}
-              {show.has("window") ? <TableCell className="whitespace-nowrap tabular-nums">{t.window}</TableCell> : null}
+              {show.has("window") ? <TableCell className={cn("whitespace-nowrap tabular-nums", ph("window"))}>{t.window}</TableCell> : null}
               {show.has("net") ? (
                 <TableCell className={cn("text-right font-medium tabular-nums", unit.masked ? undefined : tone)}>
                   {mode === "r" ? <RValue value={page.rResult} /> : unit.full(inMode(amountOf(t), mode))}
                 </TableCell>
               ) : null}
               {show.has("r") ? (
-                <TableCell className="text-right">
+                <TableCell className={cn("text-right", ph("r"))}>
                   <RValue value={page.rResult} />
                 </TableCell>
               ) : null}
@@ -136,7 +141,7 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
                 </TableCell>
               ) : null}
               {show.has("tags") ? (
-                <TableCell>
+                <TableCell className={ph("tags")}>
                   <span className="flex items-center gap-1">
                     {tags.slice(0, 1).map((tag) => (
                       <TagChip key={`${tag.category}-${tag.value}`} category={tag.category} value={tag.value} />
@@ -157,7 +162,7 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
                 </TableCell>
               ) : null}
               {show.has("reviewed") ? (
-                <TableCell>
+                <TableCell className={ph("reviewed")}>
                   {t.reviewed ? (
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
                       <Check aria-hidden strokeWidth={1.5} className="size-4" /> Yes

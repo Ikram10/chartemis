@@ -159,7 +159,7 @@ export function TodayCard({
       }
     >
       {/* Two columns from lg: the hero on the left, the facts on the right; news below (ui-reviewer). */}
-      <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto]">
         {view.buffers.length ? (
           <section aria-label="Can still lose today" className="flex flex-col gap-2">
             {hero ? (

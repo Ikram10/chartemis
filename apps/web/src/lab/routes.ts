@@ -1,7 +1,7 @@
 import type { Route } from "next";
 
 /** Every lab screen. The index page and the screenshot script (`pnpm screens`) read this list. */
-/** `width`: a capture viewport other than 1440 (the ultrawide checks, design-direction "desktop first"). */
+/** `width`: a capture viewport other than 1440 (the ultrawide checks, and 375px for the mobile floor, V1.1 P0-8). */
 export const LAB_ROUTES: readonly { path: Route; title: string; description: string; width?: number }[] = [
   {
     path: "/lab/system",
@@ -935,5 +935,54 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/grade/done" as Route,
     title: "All graded",
     description: "The empty queue: a calm All graded state with one next step.",
+  },
+  // V1.1 P0-8, the mobile floor: the read-mostly screens at 375px (v1-trader-review §3.4).
+  {
+    path: "/lab/dashboard?w=375" as Route,
+    title: "Dashboard at 375px",
+    description: "The phone layout: the menu as a drawer, the KPI row in two columns, no sideways scroll.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/today?w=375" as Route,
+    title: "Today at 375px",
+    description: "The Today card on a phone: what you can still lose today, risk and trades left.",
+    width: 375,
+  },
+  {
+    path: "/lab/trades/day?w=375" as Route,
+    title: "Trades, Day at 375px",
+    description: "Day cards on a phone; the trade table scrolls inside its card.",
+    width: 375,
+  },
+  {
+    path: "/lab/trade/19-nov?w=375" as Route,
+    title: "Trade page at 375px",
+    description: "The trade page on a phone: Stats first, then the chart slot and notes.",
+    width: 375,
+  },
+  {
+    path: "/lab/grade?w=375" as Route,
+    title: "Grade at 375px",
+    description: "The grading panel on a phone, with the one-line score bar at the bottom.",
+    width: 375,
+  },
+  {
+    path: "/lab/progress?w=375" as Route,
+    title: "Progress Tracker at 375px",
+    description: "Progress on a phone: the streak, today's rules and the heat map.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/today/news?w=375" as Route,
+    title: "Today card with news at 375px",
+    description: "News today on a phone: the release, its rule and the blocked session.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/day?w=375" as Route,
+    title: "Today, Prepare at 375px",
+    description: "The plan, the Today card and the week's event calendar on a phone.",
+    width: 375,
   },
 ];
