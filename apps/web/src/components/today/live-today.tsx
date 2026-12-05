@@ -5,7 +5,6 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BowGlyph, MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FillInPlan } from "./fill-in-plan";
@@ -35,8 +34,6 @@ export interface TodayLinks {
 const FOCUS = "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 const SCALE: Readonly<Record<string, string>> = { Mood: "1 low · 10 high", Sleep: "1 poor · 10 rested", Confidence: "1 low · 10 high" };
 
-/** The moon fills a third per moment (design-direction §6): new, a third, two thirds, full. */
-const moonOf = (done: number): MoonPhase => (done >= 3 ? "full" : done === 2 ? "gibbous" : done === 1 ? "crescent" : "new");
 
 const clockIn = (iso: string, tz: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(new Date(iso));
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -162,8 +159,6 @@ export function LiveToday({
     <div className="flex flex-col gap-6">
       <nav aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
         <div className="flex items-center gap-3">
-          <BowGlyph size={32} aria-hidden className="text-bronze" />
-          <MoonPhaseGlyph phase={moonOf(done)} size={40} aria-hidden />
           <div className="flex flex-col">
             <p className="type-body">{dayLabel(day)}</p>
             <p className="type-label text-muted-foreground tabular-nums">{done} of 3 done</p>

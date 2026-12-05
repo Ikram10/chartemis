@@ -33,9 +33,10 @@ test("Midnight is the default theme and the toggle switches to Marble", async ({
   await expect(html).toHaveAttribute("data-theme", "marble");
 });
 
-test("the three font voices load", async ({ page }) => {
+test("the font voices load: Cinzel only in the wordmark (V1.1 P1-1)", async ({ page }) => {
   await page.goto("/sign-in");
   const family = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
-  expect(await family("h1")).toContain("Cinzel");
+  expect(await family(".type-wordmark")).toContain("Cinzel");
+  expect(await family("h1")).toContain("Inter");
   expect(await family("button")).toContain("Inter");
 });

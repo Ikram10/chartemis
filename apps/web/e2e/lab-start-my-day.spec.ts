@@ -100,7 +100,7 @@ test("Plan tab: the Import banner shows only while the last trading day is not i
   await expect(page.getByText("Trades from Wed 18 Nov are not imported yet.").filter({ visible: true })).toBeVisible();
 });
 
-test("Close: Close day is the header's primary action; the moon shows 1 of 3 done (Prepare → Grade → Close)", async ({ page }) => {
+test("Close: Close day is the header's primary action; the stepper shows 1 of 3 done (Prepare → Grade → Close)", async ({ page }) => {
   await open(page, "/lab/start-my-day/review");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close day" })).toBeVisible();

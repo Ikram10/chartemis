@@ -63,8 +63,8 @@ test("sign-in: the headline, one Google button, and the refusal in words", async
   await expect(page.getByRole("alert").filter({ hasText: "does not have access" })).toBeVisible();
 });
 
-test("the constellation does not move under reduced motion", async ({ page }) => {
+test("sign-in carries no mythos: no constellation, Inter headline (V1.1 P1-1)", async ({ page }) => {
   await open(page, "/lab/sign-in");
-  const name = await page.locator("svg.constellation-drift").evaluate((el) => getComputedStyle(el).animationName);
-  expect(name).toBe("none");
+  await expect(page.locator("main svg")).toHaveCount(1); // the logo mark only
+  expect(await page.getByRole("heading", { name: "The anatomy of a perfect trade." }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Inter");
 });

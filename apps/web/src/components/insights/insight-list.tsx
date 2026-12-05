@@ -1,7 +1,7 @@
 "use client";
 
+import { InsightMark } from "@/components/insights/insight-mark";
 import type { Insight, InsightTone } from "@chartemis/core";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { insightLabel, insightSentence } from "@/lib/insights/copy";
@@ -25,7 +25,7 @@ export function InsightList({ insights, empty = "No insights." }: { insights: re
         const tone = TONE[i.tone];
         return (
           <li key={`${i.key}-${i.tradeId ?? i.day}-${n}`} className="flex gap-2">
-            <OwlGlyph size={16} aria-hidden className={cn("mt-0.5 shrink-0", tone.className)} />
+            <InsightMark size={16} className={cn("mt-0.5 shrink-0", tone.className)} />
             <div className="flex flex-col gap-0.5">
               <p className="type-body font-medium">
                 {insightLabel(i.key)} <span className={cn("type-label", tone.className)}>· {tone.word}</span>
@@ -50,7 +50,7 @@ export function DayInsightsButton({ insights, dayLabel }: { insights: readonly I
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Insights for ${dayLabel}: ${insights.length}${watch ? `, ${watch} to watch` : ""}`} />}>
-        <OwlGlyph size={16} aria-hidden className={watch ? "text-ochre" : "text-bronze"} />
+        <InsightMark size={16} className={watch ? "text-ochre" : "text-bronze"} />
         {watch ? <span className="tabular-nums text-ochre">{watch} to watch</span> : <span className="tabular-nums text-muted-foreground">{insights.length}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-4">
@@ -74,7 +74,7 @@ export function InsightsPopover({ insights, defaultOpen = false }: { insights: r
   return (
     <Popover defaultOpen={defaultOpen}>
       <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${count}: ${own.length} on this trade, ${day.length} on the day`} />}>
-        <OwlGlyph size={18} aria-hidden className={watch ? "text-ochre" : "text-bronze"} />
+        <InsightMark size={18} className={watch ? "text-ochre" : "text-bronze"} />
         Insights <span className={cn("tabular-nums", watch ? "text-ochre" : "text-muted-foreground")}>{count}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 gap-3 p-4">

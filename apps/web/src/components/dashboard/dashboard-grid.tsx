@@ -181,7 +181,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </TabsList>
           <TabsContent value="discipline" className="flex flex-col items-center gap-4">
             {d.axes ? (
-              <ScoreRadar title="Discipline score by section" axes={d.axes} labelVoice={d.axes.length === 5 ? "display" : "interface"} size={220} />
+              <ScoreRadar title="Discipline score by section" axes={d.axes} size={220} />
             ) : (
               <p className="type-label self-start text-muted-foreground">
                 {d.graded

@@ -33,7 +33,7 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
   it("gives Discipline 91 with the five section rates", () => {
     expect(Math.round(LAB_DASHBOARD.discipline.score!)).toBe(FIXTURE_SUMMARY.disciplineScore);
     expect(LAB_DASHBOARD.discipline.graded).toBe(11);
-    expect(LAB_DASHBOARD.discipline.axes!.map((a) => a.label)).toEqual(["I", "II", "III", "IV", "V"]);
+    expect(LAB_DASHBOARD.discipline.axes!.map((a) => a.label)).toEqual(["Context", "Liquidity", "Trigger", "Execution", "Management"]);
     expect(LAB_DASHBOARD.discipline.axes!.map((a) => Math.round(a.value!))).toEqual(FIXTURE_SUMMARY.starPassRatesPct);
   });
 

@@ -97,7 +97,7 @@ test("Recap: Fix this first is greyed with its sample sizes; rule breaks give th
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
   const breaks = page.locator("section[aria-labelledby=rule-breaks]");
   await expect(breaks).toContainText("Hard rule missed: DXY swept and closed back inside on M15, before entry.");
-  await expect(breaks).toContainText("Stars II, IV failed");
+  await expect(breaks).toContainText("Liquidity & DXY, Execution & Risk failed");
 });
 
 test("Compare: no losses reads as such, not as 0.00R", async ({ page }) => {

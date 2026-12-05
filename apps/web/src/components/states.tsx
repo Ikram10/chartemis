@@ -48,7 +48,6 @@ export interface EmptyStateProps {
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center gap-4 px-6 py-10 text-center", className)}>
-      <ColumnGlyph />
       <div className="flex max-w-sm flex-col gap-1">
         <p className="type-card-title">{title}</p>
         <p className="type-body text-muted-foreground">{description}</p>

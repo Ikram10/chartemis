@@ -814,7 +814,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/sign-in" as Route,
     title: "Sign-in",
-    description: "Night sky, the bow constellation, the Cinzel headline and one Google button.",
+    description: "The wordmark, one plain line in Inter and one Google button on the Midnight ground (V1.1 P1-1: no constellation).",
   },
   {
     path: "/lab/sign-in/refused" as Route,

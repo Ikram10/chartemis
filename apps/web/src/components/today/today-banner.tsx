@@ -1,11 +1,9 @@
 import { AlertTriangle, ArrowRight, Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const moonOf = (done: number): MoonPhase => (done >= 3 ? "full" : done === 2 ? "gibbous" : done === 1 ? "crescent" : "new");
 
 /**
  * The Dashboard's Today banner (4D-i, design-direction §2.2): where you are in Prepare → Grade →
@@ -45,7 +43,6 @@ export function TodayBanner({
   return (
     <section aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
-        <MoonPhaseGlyph phase={moonOf(done)} size={28} aria-hidden />
         <p className="type-body font-medium">Today</p>
       </div>
       <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">

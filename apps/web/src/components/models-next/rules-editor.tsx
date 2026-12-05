@@ -49,7 +49,6 @@ import { cn } from "@/lib/utils";
 import { passMarkLabel } from "./shared";
 import { uid, useFigures, useModels, useModelsBackend, type ModelEntry, type RuleFigure, type SaveStatus } from "./store";
 
-const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 const ruleInputId = (id: string) => `rule-${id}`;
 /** One grid for the column headers and every rule row, so the columns line up down the page. */
 const ROW_GRID = "grid grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] items-start gap-x-3";
@@ -742,7 +741,6 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
 
   const groups = activeGroups(model);
   const graded = groups.filter((g) => g.graded);
-  const numerals = graded.length === 5;
   // A rule archived itself, or inside an archived group: either way no longer in the model (Q-D).
   const archivedRules = model.groups.flatMap((g) => g.rules.filter((r) => r.archived || g.archived).map((r) => ({ r, g })));
   const archivedGroups = model.groups.filter((g) => g.archived);
@@ -821,7 +819,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
           key={g.id}
           group={g}
           model={model}
-          numeral={numerals && g.graded ? NUMERALS[graded.indexOf(g)]! : null}
+          numeral={null}
           groupIndex={i}
           groupCount={groups.length}
           stats={stats}

@@ -191,11 +191,12 @@ describe("templates come from the rubric (audit_rubric §1–§3)", () => {
     for (const t of NOTE_TEMPLATE_LIBRARY) expect(t.body).not.toMatch(/tradezella|zella/i);
   });
   it("the star table's star names match §1 and §2", () => {
-    expect(FIXTURE_SECTIONS.map((s) => s.numeral)).toEqual(["I", "II", "III", "IV", "V"]);
+    // The star table is Ikram's own template text (audit_rubric §2), numerals and all; the app's screens name sections (V1.1 P1-1).
+    const NUMERALS = ["I", "II", "III", "IV", "V"];
     for (const s of FIXTURE_SECTIONS) {
       expect(doc).toContain(`⭐ ${s.star} — ${s.title}`);
       expect(RUBRIC_REVIEW_TEMPLATE_BODY).toContain(`⭐ ${s.star} ${s.title}:`);
-      expect(REVIEW_TEMPLATE_BODY).toContain(`${s.numeral} · ${s.title}:`);
+      expect(REVIEW_TEMPLATE_BODY).toContain(`${NUMERALS[s.star - 1]} · ${s.title}:`);
     }
   });
   it("each folder has exactly one default template", () => {

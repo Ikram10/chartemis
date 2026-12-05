@@ -5,7 +5,6 @@ import { ChevronDown, Circle, CircleCheck, CircleDashed, CircleMinus, CircleX, C
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -73,7 +72,6 @@ function EmptyDashboard() {
     <Shell active="dashboard" title="Dashboard">
       <div className="card-surface flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <p className="type-body flex items-center gap-2">
-          <BowGlyph size={20} className="text-bronze" />
           Today: not started. Your plan is due by 07:00.
         </p>
         <Link href="/lab/start-my-day/plan" className={buttonVariants({ variant: "secondary" })}>
@@ -298,8 +296,6 @@ function EmptyStartMyDay() {
         </Link>
       </div>
       <div className="card-surface flex flex-wrap items-center gap-4 px-5 py-3">
-        <BowGlyph size={28} className="text-bronze" />
-        <MoonPhaseGlyph phase="new" size={40} />
         <p className="type-label text-muted-foreground tabular-nums">0 of 3 done</p>
         {/* The same steps as a day under way; nothing to grade or close yet, so no links into sample data. */}
         <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">

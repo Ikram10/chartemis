@@ -1,11 +1,12 @@
+import { Clock } from "lucide-react";
 import { sessionAt, sessionScheduleForDate, zonedWallTimeToUtc, type ClockSettings, type SessionSetting } from "@chartemis/core";
-import { MoonPhaseGlyph, type MoonPhase } from "@/components/glyphs/glyphs";
+import { type MoonPhase } from "@/components/glyphs/glyphs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
- * Session moon phase (design-direction §6): the day's first session is a new moon, the last a full
- * one, the ones between wax in order (Ikram's five: Asia new → New York full). Outside every
- * session the moon is new again. The sessions and their clock are the user's settings.
+ * The session now, in the top bar: a clock and the session's name, the next open in the tooltip.
+ * The moon glyph went with the mythos (V1.1 P1-1, Ikram 5 Dec 2026); the phase is still worked out
+ * here for any caller that wants it. The sessions and their clock are the user's settings.
  */
 const PHASES: readonly MoonPhase[] = ["new", "crescent", "half", "gibbous", "full"];
 
@@ -48,14 +49,14 @@ export function sessionPhase(now: SessionNow, settings: IndicatorSettings, skip:
 
 /** The moon phase in the top bar, with the session name beside it and the next open in a tooltip. */
 export function SessionIndicator({ now, settings }: { now: SessionNow; settings: IndicatorSettings }) {
-  const { label, phase, next } = sessionPhase(now, settings);
+  const { label, next } = sessionPhase(now, settings);
   return (
     <Tooltip>
       <TooltipTrigger
         className="type-label inline-flex h-8 items-center gap-2 rounded-md px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Session: ${label}${next ? `. ${next}` : ""}`}
       >
-        <MoonPhaseGlyph phase={phase} size={18} aria-hidden />
+        <Clock aria-hidden strokeWidth={1.5} className="size-4" />
         <span className="hidden sm:inline">{label}</span>
       </TooltipTrigger>
       <TooltipContent>{next ?? label}</TooltipContent>

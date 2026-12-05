@@ -6,7 +6,6 @@ import { isOverRiskCap, type GradeSnapshot, type RuleKind, type RuleResult } fro
 import type { StarGrade } from "@/components/star-rating";
 import { sectionIn } from "./figures";
 
-const NUMERALS = ["I", "II", "III", "IV", "V"];
 
 export interface ViewRule {
   readonly id: string;
@@ -36,13 +35,13 @@ const ruleOf = (r: GradeSnapshot["groups"][number]["rules"][number]): ViewRule =
 
 export function gradeView(s: GradeSnapshot, saved?: { readonly verdict: "ok" | "rule-break" | "discretionary"; readonly aPlus: boolean }): GradeView {
   const graded = s.groups.filter((g) => g.graded);
-  const numerals = graded.length === 5;
+  // V1.1 P1-1 (Ikram, 5 Dec 2026; reverses Q28): sections by name, never Roman numerals.
   const grades: StarGrade[] = [];
   graded.forEach((g, i) => {
     const status = sectionIn(s, g.id);
     if (status !== "passed" && status !== "failed") return;
     const missed = g.rules.find((r) => r.result === "missed" && r.reason);
-    grades.push({ star: i + 1, title: g.title, numeral: numerals ? NUMERALS[i]! : null, passed: status === "passed", ...(missed?.reason ? { reason: missed.reason } : {}) });
+    grades.push({ star: i + 1, title: g.title, numeral: null, passed: status === "passed", ...(missed?.reason ? { reason: missed.reason } : {}) });
   });
   const hardRules = s.groups.flatMap((g) => g.rules.filter((r) => r.kind === "hard").map(ruleOf));
   return {
@@ -53,7 +52,7 @@ export function gradeView(s: GradeSnapshot, saved?: { readonly verdict: "ok" | "
     // Core's check, with its tolerance: exactly on the cap is within it (Q120).
     overRiskCap: isOverRiskCap(s.riskPct, s.riskCapPct),
     discretionary: s.discretionary,
-    sections: graded.map((g, i) => ({ id: g.id, title: g.title, numeral: numerals ? NUMERALS[i]! : null, rules: g.rules.map(ruleOf) })),
+    sections: graded.map((g) => ({ id: g.id, title: g.title, numeral: null, rules: g.rules.map(ruleOf) })),
     hardRules,
     modelName: s.model.name,
     stored: {

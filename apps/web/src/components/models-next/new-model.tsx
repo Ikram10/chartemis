@@ -6,7 +6,6 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Pick } from "@/components/settings/form-parts";
-import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { NextModelIcon, passMarkLabel, plural } from "./shared";
 import { useModels, useModelsBackend, type CreateFrom } from "./store";
@@ -44,7 +43,6 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
     <div className="flex max-w-[72rem] flex-col gap-6">
       {mode === "empty" ? (
         <section aria-labelledby="models-first-visit" className="flex flex-col items-center gap-3 py-4 text-center">
-          <ColumnGlyph size={72} />
           <h2 id="models-first-visit" className="type-section-title">
             Set up your first model
           </h2>

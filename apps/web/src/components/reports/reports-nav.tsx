@@ -1,8 +1,8 @@
 "use client";
 
+import { InsightMark } from "@/components/insights/insight-mark";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { ExportPdfButton, PrintSlogan } from "./export-pdf";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +70,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
         entry(
           "recaps",
           <>
-            <OwlGlyph size={16} aria-hidden className="text-bronze" /> Recaps &amp; Insights
+            <InsightMark size={16} className="text-moonlight" /> Recaps &amp; Insights
           </>,
         ),
         entry("compare", "Compare"),

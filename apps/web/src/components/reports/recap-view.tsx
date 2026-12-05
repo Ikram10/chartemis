@@ -1,11 +1,11 @@
 "use client";
 
+import { InsightMark } from "@/components/insights/insight-mark";
 import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
 import { INSIGHTS } from "@chartemis/core";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -23,7 +23,7 @@ function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] })
   return (
     <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 self-start p-5">
       <h2 id="recap-insights" className="type-card-title inline-flex items-center gap-2">
-        <OwlGlyph size={18} aria-hidden className="text-bronze" /> Insights
+        <InsightMark size={18} className="text-moonlight" /> Insights
       </h2>
       {insights.length ? (
         <ul className="flex flex-col gap-1.5">

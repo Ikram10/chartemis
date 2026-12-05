@@ -182,7 +182,11 @@ export const HEALTH_LABELS: Readonly<Record<HealthAxisKey, string>> = {
 /** The radar's order (as the lab placeholder had it): win %, PF, avg win/loss, recovery, drawdown, consistency. */
 const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgWinLoss", "recoveryFactor", "maxDrawdown", "consistency"];
 
-const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
+/** A section's short corner label: the part before " & " ("Liquidity & DXY" → "Liquidity"); its full name is the tooltip (V1.1 P1-1, no numerals). */
+export const sectionLabel = (title: string) => {
+  const head = title.split(" & ")[0]!.trim();
+  return head.length > 14 ? `${head.slice(0, 13)}…` : head;
+};
 
 /** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
 export function disciplineView(graded: readonly DisciplineItem[]): DisciplineView {
@@ -205,7 +209,7 @@ export function disciplineView(graded: readonly DisciplineItem[]): DisciplineVie
       if (st === "passed") passed++;
       if (st === "passed" || st === "failed") decided++;
     }
-    return { label: sections.length === NUMERALS.length ? NUMERALS[i]! : String(i + 1), name: s.title, value: decided ? (passed / decided) * 100 : null };
+    return { label: sectionLabel(s.title), name: s.title, value: decided ? (passed / decided) * 100 : null };
   });
   return { score, graded: n, discretionary, axes };
 }
