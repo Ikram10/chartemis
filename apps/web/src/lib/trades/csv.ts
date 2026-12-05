@@ -45,7 +45,7 @@ export function tradesCsv(
     return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
   };
   const money = privacy ? [] : ["Currency", "Lots", "Gross", "Commission", "Swap", "Net"];
-  const header = [`Opened (${timeZone})`, `Closed (${timeZone})`, "Pair", "Side", "Type", "Model", "Discretionary", "Window", "Entry", "Stop", ...money, "Net R", "No R because", "Pips", "Result", "Graded", "Verdict", "Score", "A+", "Trade id"];
+  const header = [`Opened (${timeZone})`, `Closed (${timeZone})`, "Pair", "Side", "Type", "Model", "Discretionary", "Window", "Entry", "Stop", ...money, "Net R", "No R because", "Gross pips", "Result", "Graded", "Verdict", "Score", "A+", "Trade id"];
   const lines = [header.map((h) => csvField(h)).join(",")];
   for (const t of rows) {
     const s = t.rating?.stored;

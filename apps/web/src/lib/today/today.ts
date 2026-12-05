@@ -165,6 +165,9 @@ export function stopSignals(view: TodayView): string[] {
     if (b.limits[b.binding]?.hit) out.push(`${BINDING_WORDS[b.binding][0]!.toUpperCase()}${BINDING_WORDS[b.binding].slice(1)} is hit${of}.`);
     else if (b.r !== null && b.r < 1) out.push(`Less than 1R left before ${BINDING_WORDS[b.binding]}${of}.`);
   }
-  if (view.tradesLeft && view.tradesLeft.left === 0) out.push(`You've taken your ${view.tradesLeft.max} ${view.tradesLeft.max === 1 ? "trade" : "trades"} for today.`);
+  if (view.tradesLeft && view.tradesLeft.left === 0) {
+    const { taken, max } = view.tradesLeft;
+    out.push(taken > max ? `You've taken ${taken} trades today; your limit is ${max}.` : `You've taken your ${max} ${max === 1 ? "trade" : "trades"} for today.`);
+  }
   return out;
 }

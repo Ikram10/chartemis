@@ -4,7 +4,7 @@ import { Check, Circle, Flag, RotateCcw } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FillInPlan } from "./fill-in-plan";
@@ -75,6 +75,27 @@ export function LiveToday({
   const router = useRouter();
   const [rev, setRev] = useState(entry.rev);
   const [plan, setPlan] = useState(entry.plan ?? "");
+  // The plan as last saved: typing that isn't saved yet is kept in this browser for the day and
+  // guarded on leave, so a refresh never loses the morning's work (ux-reviewer; as grading drafts, Q137).
+  const savedPlan = useRef(entry.plan ?? "");
+  const draftKey = `chartemis.plan-draft.${day}`;
+  useEffect(() => {
+    try {
+      const draft = window.localStorage.getItem(draftKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
+      if (draft !== null && draft !== savedPlan.current) setPlan(draft);
+    } catch {}
+  }, [draftKey]);
+  useEffect(() => {
+    try {
+      if (plan === savedPlan.current) window.localStorage.removeItem(draftKey);
+      else window.localStorage.setItem(draftKey, plan);
+    } catch {}
+    if (plan === savedPlan.current) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [plan, draftKey]);
   const [mood, setMood] = useState<number | null>(entry.mood);
   const [sleep, setSleep] = useState<number | null>(entry.sleep);
   const [confidence, setConfidence] = useState<number | null>(entry.confidence);
@@ -101,6 +122,10 @@ export function LiveToday({
     const res = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null });
     setBusy(false);
     if (res.ok) {
+      savedPlan.current = plan;
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {}
       setRev(res.rev);
       setStatus("Saved.");
       setConflict(false);

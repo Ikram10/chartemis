@@ -39,7 +39,7 @@ export function ExportCsvButton({
       size="sm"
       onClick={download}
       title={privacy ? "Privacy is on: money and size are left out of the file" : undefined}
-      aria-label={`Export ${n} ${n === 1 ? "trade" : "trades"} as CSV${privacy ? ", without money and size" : ""}`}
+      aria-label={`Export CSV: ${n} ${n === 1 ? "trade" : "trades"}${privacy ? ", without money and size" : ""}`}
     >
       <Download aria-hidden strokeWidth={1.5} /> Export CSV
     </Button>

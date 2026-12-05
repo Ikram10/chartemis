@@ -361,7 +361,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   );
 
   return (
-    <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
+    // Plain letters are this row's (B, S, N): the shell's shortcuts pause on the page, so a slipped focus never leaves a half-typed trade.
+    <section data-local-keys aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}

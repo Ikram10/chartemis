@@ -195,7 +195,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           {compact ? (
                             // One Dashboard column: a short figure that fits the cell ("0.9R", "$1k"); the full figure is read out.
                             <span className={cn("text-[11px] leading-4 font-semibold tabular-nums", TEXT[result])}>
-                              <span aria-hidden>{unit.tick(data?.value ?? r, 0.1)}</span>
+                              <span aria-hidden className="max-sm:hidden">{unit.tick(data?.value ?? r, 0.1)}</span>
                               <span className="sr-only">{unit.full(data?.value ?? r)}</span>
                             </span>
                           ) : (

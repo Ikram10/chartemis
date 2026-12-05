@@ -13,6 +13,7 @@ import { MODEL_TEMPLATES, TAG_LIBRARY_TEMPLATE, type RiskSettings, type TagLibra
 import * as engine from "@/lib/grading/engine";
 import type { GradeDraft, GradePreset, GradeTrade, GradeView, GradingSource, SavedGrade } from "@/lib/grading/engine";
 import { TEMPLATE_OF_FIXTURE } from "./next-models-data";
+import { withSampleAuto } from "./sample-auto";
 import { LAB_SETTINGS, labInstrument } from "./trading-settings";
 import { TRADE_PAGES, type TradePageData } from "./trade-page-data";
 
@@ -20,7 +21,8 @@ export type { GradeDraft, GradePreset, GradeView, SavedGrade } from "@/lib/gradi
 export { keyedRules, nextInQueue, riskPctText, RISK_CAP_TAG_SOURCE } from "@/lib/grading/engine";
 
 /** The models the lab grades against: the three templates as they stand. */
-export const GRADING_MODELS: readonly TradingModel[] = MODEL_TEMPLATES;
+/** The template models, with the lab's sample auto-checks (V1.1 P1-10), as the Models lab shows them. */
+export const GRADING_MODELS: readonly TradingModel[] = MODEL_TEMPLATES.map((t) => withSampleAuto(t, t.key));
 export const GRADING_LIBRARY: TagLibrary = TAG_LIBRARY_TEMPLATE;
 export const tagValue = engine.tagValueIn(GRADING_LIBRARY);
 

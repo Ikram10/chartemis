@@ -6,10 +6,11 @@
  * figures. One store lives for the browser session, so models added in the lab stay while you
  * move between lab pages; the first-visit page gets an empty store of its own.
  */
-import { MODEL_TEMPLATES, SETUP_TEMPLATES, TAG_LIBRARY_TEMPLATE, type ModelTemplateKey, type TradingModel } from "@chartemis/core";
+import { MODEL_TEMPLATES, SETUP_TEMPLATES, TAG_LIBRARY_TEMPLATE, type ModelTemplateKey } from "@chartemis/core";
 import type { StoreApi } from "zustand";
 import { createModelsStore, type ModelEntry, type ModelFigures, type ModelsBackend, type ModelsInit, type ModelsState } from "@/components/models-next/store";
 import { modelStats } from "./models-data";
+import { withSampleAuto } from "./sample-auto";
 import { disciplineOf, gradedTrades, isAPlusSnapshot, ruleStats, sectionRate, SLUG_OF_TEMPLATE } from "./next-models-data";
 
 export const LAB_MODELS_PATH = "/lab/models";
@@ -35,14 +36,6 @@ export const LAB_BACKEND: ModelsBackend = {
 };
 
 const SETUPS = SETUP_TEMPLATES.map((s) => ({ key: s.key, label: s.label, description: s.description, models: s.models }));
-
-/**
- * The lab's sample auto-checks (V1.1 P1-10), so the rules editor shows "Checked for you" on SLQ: the
- * window rule and the risk rule. A lab setting only; the templates themselves set none.
- */
-const SAMPLE_AUTO: Readonly<Record<string, "window" | "risk-cap">> = { "Inside an execution window.": "window", "≤ 1% risk.": "risk-cap" };
-const withSampleAuto = (m: TradingModel, key: ModelTemplateKey): TradingModel =>
-  key !== "slq" ? m : { ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (SAMPLE_AUTO[r.text] && r.kind !== "info" ? { ...r, autoCheck: SAMPLE_AUTO[r.text] } : r)) })) };
 
 function seeded(withModels: boolean): ModelsInit {
   return {

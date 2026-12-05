@@ -34,7 +34,7 @@ export function KpiRow() {
   const dayCount = days.wins + days.breakevens + days.losses;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(-n+2)]:col-span-3 min-[1440px]:grid-cols-5 min-[1440px]:[&>*]:col-span-1 min-[1440px]:[&>*:nth-child(-n+2)]:col-span-1 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2">
       <StatWidget
         label={NET_LABEL[mode]}
         value={netIn(mode)}

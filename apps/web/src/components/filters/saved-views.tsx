@@ -4,7 +4,7 @@ import { Bookmark, ChevronDown, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,6 +35,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const id = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
 
   const save = async () => {
     if (busy || !name.trim()) return;
@@ -45,6 +46,8 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
     setViews((v) => [...v.filter((x) => x.id !== res.view.id), res.view].sort((a, b) => a.name.localeCompare(b.name)));
     setName("");
     setMessage(`Saved "${res.view.name}".`);
+    // Save disables once the name clears: keep focus in the popover, on the name (ux-reviewer).
+    nameRef.current?.focus();
   };
   const remove = async (view: SavedView) => {
     setBusy(true);
@@ -111,7 +114,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
             {query ? "Save what's shown now as" : "Save this view (no filters) as"}
           </label>
           <div className="flex gap-2">
-            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={60} placeholder="London losers" className="h-8" />
+            <Input ref={nameRef} id={`${id}-name`} value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={60} placeholder="London losers" className="h-8" />
             <Button type="submit" variant="outline" disabled={busy || !name.trim()}>
               Save
             </Button>

@@ -142,8 +142,11 @@ test("discretionary reads Discretionary and flags the risk cap", async ({ page }
 test("keys typed in a field are text, not shortcuts", async ({ page }) => {
   await page.goto("/lab/grade/12-oct");
   const stop = page.getByLabel("Initial stop (needed for R)");
+  // Auto-checked rules (V1.1 P1-10) may already be Met; "a" typed in the field must not mark the rest.
+  const met = page.locator('[role=radio][aria-checked=true]', { hasText: "Met" });
+  const before = await met.count();
   await stop.fill("1.1");
   await stop.press("a");
   await expect(footer(page)).not.toContainText("ready to save");
-  await expect(page.getByRole("radio", { name: "Met" }).first()).toHaveAttribute("aria-checked", "false");
+  await expect(met).toHaveCount(before);
 });

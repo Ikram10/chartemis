@@ -91,7 +91,7 @@ const resultBySign = (v: number, digits: number): "win" | "loss" | undefined => 
 };
 
 /** Below `sm` two columns, Net across both (V1.1 P0-8). */
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2";
+const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(-n+2)]:col-span-3 min-[1440px]:grid-cols-5 min-[1440px]:[&>*]:col-span-1 min-[1440px]:[&>*:nth-child(-n+2)]:col-span-1 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2";
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {

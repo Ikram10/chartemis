@@ -139,7 +139,8 @@ describe("auto-checked rules (V1.1 P1-10)", () => {
     expect(d.results[windowRule!.id]).toBe(t.window !== null ? "met" : "missed");
     expect(d.results[plain!.id]).toBeUndefined();
     // Without auto-checks nothing is pre-filled, as before.
-    expect(newDraft(LAB_SOURCE, slug).results).toEqual({});
+    const noAuto: GradingSource = { ...LAB_SOURCE, models: LAB_SOURCE.models.map((m) => ({ ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => ({ ...r, autoCheck: null })) })) })) };
+    expect(newDraft(noAuto, slug).results).toEqual({});
   });
 
   it("follow the Discretionary flag on the risk cap, and keep a result set by hand", () => {

@@ -417,6 +417,17 @@ export function AddTrade({
                   </TableBody>
                 </Table>
               </div>
+              {(() => {
+                // A later fill timed before the first one, the same day, is almost always an overnight close
+                // without +1d: say so, rather than leave the reordered fills to read as a stop problem (ux-reviewer).
+                const first = rows[0];
+                const early = first?.time ? rows.findIndex((r, i) => i > 0 && !r.nextDay && !!r.time && r.time < first.time) : -1;
+                return early > 0 ? (
+                  <p role="status" className="type-label text-ochre">
+                    Fill {early + 1} is before fill 1. Closed the next day? Press +1d on fill {early + 1}.
+                  </p>
+                ) : null;
+              })()}
               <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>

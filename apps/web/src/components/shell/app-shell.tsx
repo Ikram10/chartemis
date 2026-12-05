@@ -151,7 +151,8 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
           {children}
         </main>
         {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}
-        {hydrated ? <CommandPalette variant={variant} /> : null}
+        {/* The lab twins draw the app's shell, but their palette and shortcuts stay in the lab (read after hydration, so prerendering never needs the path). */}
+        {hydrated ? <CommandPalette variant={window.location.pathname.startsWith("/lab") ? "lab" : variant} /> : null}
       </div>
     </div>
   );
