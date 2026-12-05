@@ -57,7 +57,8 @@ for (const route of LAB_ROUTES) {
 
       // A query-string variant is captured whole only; its sections are the same as the base route's.
       if (route.path.includes("?")) return;
-      const sections = page.locator("main section[aria-labelledby]");
+      // A section hidden at this width (a copy shown in the rail instead) has nothing to capture.
+      const sections = page.locator("main section[aria-labelledby]").filter({ visible: true });
       for (let i = 0; i < (await sections.count()); i++) {
         const section = sections.nth(i);
         const id = await section.getAttribute("aria-labelledby");

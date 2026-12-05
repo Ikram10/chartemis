@@ -65,6 +65,27 @@ test("by mouse: Mark rest met per section, then for the whole trade (V1.1 P0-6)"
   await expect(footer(page)).not.toContainText("Within the rules");
 });
 
+test("a clean trade by mouse from the left column: Mark all met, the needed tags, Save (V1.1 quick picks)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const picks = page.getByRole("region", { name: "Quick picks" });
+  await footer(page).getByRole("button", { name: /^Mark all \d+ met/ }).click();
+  for (const group of await picks.getByRole("radiogroup").all()) {
+    const label = await group.getAttribute("aria-labelledby");
+    if (label && (await page.locator(`[id="${label}"]`).textContent())?.includes("needed")) await group.getByRole("radio").first().click();
+  }
+  await expect(footer(page)).toContainText("ready to save");
+  // Nothing needed sat below the fold: the picks are in view from the top of the page.
+  expect((await picks.boundingBox())!.y).toBeLessThan(900);
+  // From lg the needed tags and Emotion show once, in the rail (ui-reviewer).
+  await expect(page.getByRole("radio", { name: "Calm" })).toHaveCount(1);
+  // An emotion picked in the rail hands the keys back to the panel: Enter saves (ui-reviewer blocker).
+  await picks.getByRole("radio", { name: "Calm" }).click();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+});
+
 test("a double-click on Mark all met never saves the trade (ux-review, V1.1 P0-6)", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
