@@ -30,6 +30,10 @@ import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { RuleCostCard } from "@/components/dashboard/rule-cost-card";
+import { costlyRules } from "@/lib/dashboard/rule-cost";
+import { liveModelsReport } from "@/lib/reports/live-figures";
+import { loadLibrary } from "@/lib/models/data";
 import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
@@ -178,7 +182,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
   const shown = monthFromParams(params, today, range.to);
   const nav = monthNav("/", params, shown);
   // The Progress card and the calendar's note icons are optional: a failed read hides only them.
-  const [journal, journaled, fills] = await Promise.all([
+  const [journal, journaled, fills, library] = await Promise.all([
     loadJournal("/").catch((e: unknown) => {
       unstable_rethrow(e);
       return null;
@@ -188,9 +192,25 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
       return new Set<string>();
     }),
     loadFills(trades),
+    // The rule cost card (V1.1 P1-12, F11) is optional too: a failed read leaves it out.
+    loadLibrary("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
   ]);
   const progress = journal && journal.settings && journal.progress ? journal.progress : null;
   // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
+  // Rules costing you most this calendar month, on the trades the filters select: the Models report's figures (V1.1 P1-12, F11).
+  const thisMonth = today.slice(0, 7);
+  const bands = [...new Set(dataset.accounts.map((a) => a.breakevenR))];
+  const ruleCost = library ? (
+    <RuleCostCard
+      rules={costlyRules(liveModelsReport(dataset, trades.filter((t) => t.day.slice(0, 7) === thisMonth), library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1))}
+      period={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`))}
+      modelHref={Object.fromEntries(library.entries.map((e) => [e.model.id, `/models/${e.slug}/rules`]))}
+      reportHref="/reports/models?range=this-month"
+    />
+  ) : null;
   const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
   const narrowed = filtered || range.preset !== "all";
   const notes = [
@@ -214,6 +234,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
         progressAside={<ProgressAside href="/progress" />}
+        ruleCost={ruleCost}
         progress={
           progress ? (
             <ProgressCardBody cells={progress.heatMap} today={progress.today.score} streak={progress.summary.streak} todayHref="/today" />

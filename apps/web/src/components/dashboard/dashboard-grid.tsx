@@ -95,6 +95,8 @@ export interface DashboardGridProps {
   /** The Progress tracker card's content (the lab and the app read different journals). */
   readonly progress: ReactNode;
   readonly progressAside?: ReactNode;
+  /** Rules costing you most this month (V1.1 P1-12, F11); omit to leave the card out. */
+  readonly ruleCost?: ReactNode;
   readonly calendar: { readonly month: CalendarMonth; readonly today?: number; readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route } };
   /** Links each recent trade to its page: this prefix plus the trade's id (a string, so a server page can pass it). */
   readonly tradeHrefBase?: string;
@@ -114,7 +116,7 @@ export interface DashboardGridProps {
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, progress, progressAside, ruleCost, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   const shown: ViewMode = (mode === "currency" || mode === "percent") && startBalance === null ? "r" : mode;
@@ -264,6 +266,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
       </DashboardCard>
 
       {/* Row 3 */}
+      {ruleCost}
       <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? "Each trading day's price move in pips, before costs." : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
