@@ -62,8 +62,8 @@ export function StatWidget({
         : "text-terracotta";
 
   return (
-    <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5", className)}>
-      <header className="col-span-2 flex items-center gap-1.5">
+    <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:p-4", !hero && "max-sm:grid-cols-1", className)}>
+      <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
         <Tooltip>
           <TooltipTrigger
@@ -75,11 +75,11 @@ export function StatWidget({
           <TooltipContent>{definition}</TooltipContent>
         </Tooltip>
       </header>
-      {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. */}
-      <div className="col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden">{visual}</div>
-      <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "col-start-1 row-start-2", tone)}>{formatValue(value)}</p>
+      {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. On a phone it sits under the figure (V1.1 P0-8). */}
+      <div className={cn("col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden", !hero && "max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-4 max-sm:h-16 max-sm:justify-start")}>{visual}</div>
+      <p className={cn(hero ? "type-kpi-hero" : "type-kpi max-sm:text-2xl", "col-start-1 row-start-2", tone)}>{formatValue(value)}</p>
       {/* One detail line is always reserved, so every card in a row is the same height. */}
-      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground">{detail}</p>
+      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground max-sm:whitespace-normal">{detail}</p>
     </section>
   );
 }

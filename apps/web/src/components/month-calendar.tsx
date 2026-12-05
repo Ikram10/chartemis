@@ -1,4 +1,7 @@
+"use client";
+
 import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
+import { useState } from "react";
 import { resultOf } from "@/components/result-badge";
 import type { Route } from "next";
 import Link from "next/link";
@@ -50,6 +53,9 @@ const TEXT = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-mut
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** On a phone a day shows its sign, not its figure (V1.1 P0-8): a cue beside the colour, never colour alone. */
+const SIGN = { win: "+", loss: "−", breakeven: "=" } as const;
+
 /**
  * Month grid with a weekly-total column and a journal mark on logged days (design-direction
  * §2.2). Month navigation is shown here; it is wired when the calendar gets real data.
@@ -65,11 +71,22 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
   while (cells.length % 7 !== 0) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   const title = first.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  // On a phone a cell shows only a sign: tapping a traded day shows its figure under the grid (V1.1 P0-8).
+  const [picked, setPicked] = useState<number | null>(null);
+  const dayName = (day: number) =>
+    new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const summary = (day: number) => {
+    const d = days[day];
+    if (!d?.trades && d?.r === undefined) return null;
+    const figure = d.r !== undefined ? unit.full(d.value ?? d.r) : d.value !== undefined ? unit.full(d.value) : "No R";
+    return `${dayName(day)}: ${figure} · ${plural(d.trades ?? 0, "trade")}`;
+  };
+  const pickedText = picked === null ? null : summary(picked);
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {nav ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={nav.prev} scroll={false} aria-label="Previous month" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
             <ChevronLeft aria-hidden strokeWidth={1.5} />
           </Link>
@@ -90,7 +107,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           )}
         </div>
       ) : (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="icon-sm" aria-label="Previous month" disabled>
             <ChevronLeft aria-hidden strokeWidth={1.5} />
           </Button>
@@ -137,8 +154,17 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     <td
                       key={day}
                       aria-current={isToday ? "date" : undefined}
-                      className={cn("h-24 rounded-md p-2 align-top", CELL[result ?? "empty"])}
+                      className={cn("relative h-24 rounded-md p-2 align-top max-sm:h-12 max-sm:p-1", CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
                     >
+                      {summary(day) ? (
+                        <button
+                          type="button"
+                          aria-label={summary(day)!}
+                          aria-pressed={picked === day}
+                          onClick={() => setPicked((p) => (p === day ? null : day))}
+                          className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+                        />
+                      ) : null}
                       <div className="flex items-start justify-between">
                         <span
                           className={cn(
@@ -150,11 +176,17 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           {isToday ? <span className="sr-only"> (today)</span> : null}
                         </span>
                         {data?.journaled ? (
-                          <NotebookPen aria-label="Journaled" strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
+                          <NotebookPen aria-label="Journaled" strokeWidth={1.5} className="size-3.5 text-muted-foreground max-sm:hidden" />
                         ) : null}
                       </div>
                       {r !== undefined && result ? (
-                        <div className="mt-2 flex flex-col">
+                        <span aria-hidden className={cn("block pl-1 text-sm leading-4 font-semibold sm:hidden", TEXT[result])}>
+                          {SIGN[result]}
+                        </span>
+                      ) : null}
+                      {/* The figures stay for screen readers on a phone; 40px cells can't show them. */}
+                      {r !== undefined && result ? (
+                        <div className="mt-2 flex flex-col max-sm:sr-only">
                           <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{unit.full(data?.value ?? r)}</span>
                           <span className="type-label text-muted-foreground tabular-nums">
                             {plural(data?.trades ?? 0, "trade")}
@@ -162,7 +194,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         </div>
                       ) : data?.trades ? (
                         // Trades with no R: no result colour; money and pips still show, R reads "No R" (never 0R).
-                        <div className="mt-2 flex flex-col">
+                        <div className="mt-2 flex flex-col max-sm:sr-only">
                           <span className="text-sm font-semibold tabular-nums text-muted-foreground">{data.value !== undefined ? unit.full(data.value) : "No R"}</span>
                           <span className="type-label text-muted-foreground tabular-nums">{plural(data.trades, "trade")}</span>
                         </div>
@@ -170,16 +202,16 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     </td>
                   );
                 })}
-                <td className="h-24 p-2 text-right align-top">
-                  <p className="type-micro text-muted-foreground">Week {index + 1}</p>
+                <td className="h-24 p-2 text-right align-top max-sm:h-12 max-sm:px-0 max-sm:py-1">
+                  <p className="type-micro text-muted-foreground max-sm:sr-only">Week {index + 1}</p>
                   {today !== undefined && week.every((d) => d === null || d > today) ? (
                     <p className="type-label mt-1 text-muted-foreground">—</p>
                   ) : count > 0 ? (
                     // A week's total is coloured by its sign as shown (Q76), never by the ±0.1R band.
-                    <p className={cn("mt-1 text-sm font-semibold tabular-nums", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
+                    <p className={cn("mt-1 text-sm font-semibold tabular-nums max-sm:text-[11px]", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
                   ) : null}
                   {today !== undefined && week.every((d) => d === null || d > today) ? null : (
-                    <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 && "mt-1")}>
+                    <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 ? "mt-1" : "max-sm:sr-only")}>
                       {count === 0 ? "—" : plural(count, "trade")}
                     </p>
                   )}
@@ -189,6 +221,9 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           })}
         </tbody>
       </table>
+      <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums sm:hidden">
+        {pickedText ?? "Tap a day to see its result."}
+      </p>
     </div>
   );
 }

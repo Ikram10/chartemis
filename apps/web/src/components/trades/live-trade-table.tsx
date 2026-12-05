@@ -38,6 +38,8 @@ export function LiveTradeTable({
   bare?: boolean;
 }) {
   const mode = useViewMode((s) => s.mode);
+  // In a day or week card on a phone: time, pair (its link names the side), rating and Net R, with no sideways scroll (V1.1 P0-8).
+  const ph = bare ? "max-sm:hidden" : undefined;
   const when = new Intl.DateTimeFormat(
     "en-GB",
     opened === "time"
@@ -54,11 +56,11 @@ export function LiveTradeTable({
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Opened</TableHead>
             <TableHead className="type-micro text-muted-foreground">Pair</TableHead>
-            <TableHead className="type-micro text-muted-foreground">Side</TableHead>
-            <TableHead className="type-micro text-muted-foreground">Model</TableHead>
-            <TableHead className="type-micro text-muted-foreground">Window</TableHead>
+            <TableHead className={cn("type-micro text-muted-foreground", ph)}>Side</TableHead>
+            <TableHead className={cn("type-micro text-muted-foreground", ph)}>Model</TableHead>
+            <TableHead className={cn("type-micro text-muted-foreground", ph)}>Window</TableHead>
             <TableHead className="type-micro text-muted-foreground">Rating</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Net</TableHead>
+            <TableHead className={cn("type-micro text-right text-muted-foreground", ph)}>Net</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
           </TableRow>
         </TableHeader>
@@ -77,17 +79,17 @@ export function LiveTradeTable({
                     {pairLabel(t.symbol)}
                   </Link>
                 </TableCell>
-                <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
-                <TableCell>
+                <TableCell className={ph}>{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                <TableCell className={ph}>
                   {t.modelName ?? <span className="text-muted-foreground">No model</span>}
                   {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
                   {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{t.window ?? "—"}</TableCell>
+                <TableCell className={cn("text-muted-foreground", ph)}>{t.window ?? "—"}</TableCell>
                 <TableCell>
                   <RatingCell t={t} />
                 </TableCell>
-                <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && (t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : ""))}>
+                <TableCell className={cn("text-right tabular-nums", ph, mode !== "privacy" && (t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : ""))}>
                   {t.net === null ? "—" : mode === "privacy" ? MASK : formatMoney(t.net, symbol)}
                 </TableCell>
                 <TableCell className="text-right">

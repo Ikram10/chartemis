@@ -185,7 +185,7 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
             <AmountText amount={r.stats.net} className="type-kpi-hero" />
           </div>
         </div>
-        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
           <Figure label="Trades">
             <span className="tabular-nums">{r.stats.trades}</span>
           </Figure>
@@ -259,12 +259,12 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
         )}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <GroupTable id="by-model" title="By model" lines={r.byModel} />
         <GroupTable id="by-setup" title="By setup" lines={r.bySetup} />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section aria-labelledby="rule-breaks" className="card-surface flex flex-col gap-3 p-5">
           <h2 id="rule-breaks" className="type-card-title">
             Rule breaks
@@ -318,7 +318,7 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
         </section>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {r.edgeScan ? <EdgeScanSection scan={r.edgeScan} /> : null}
         <InsightsSection insights={r.insights} />
       </div>

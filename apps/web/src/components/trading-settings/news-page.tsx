@@ -228,7 +228,7 @@ export function NewsSettingsPage() {
           {SAMPLES.map((sample) => {
             const when = sampleIn(settings, sample);
             return (
-              <li key={sample.key} className="grid gap-1 border-b border-border py-2 last:border-b-0 sm:grid-cols-[17rem_1fr]">
+              <li key={sample.key} className="grid grid-cols-1 gap-1 border-b border-border py-2 last:border-b-0 sm:grid-cols-[17rem_1fr]">
                 <span className="type-body">
                   <span className="tabular-nums">
                     {when.day} {when.time}

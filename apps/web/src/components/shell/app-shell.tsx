@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import type { SessionNow } from "./session-indicator";
 import { Sidebar, type NavId } from "./sidebar";
 import { TopBar } from "./top-bar";
@@ -41,6 +42,15 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Below Tailwind's `md` (768px) the sidebar is a drawer (V1.1 P0-8, the mobile floor). */
+const NARROW = "(max-width: 767.98px)";
+
+function subscribeNarrow(listener: () => void) {
+  const query = window.matchMedia(NARROW);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
 export interface AppShellProps {
   /** The current nav item; null on screens outside the nav (Start My Day). */
   readonly active: NavId | null;
@@ -64,19 +74,78 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
   const [override, setOverride] = useState(forced);
   const collapsed = override ?? remembered;
 
+  const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+  const [drawer, setDrawer] = useState(false);
+  // Widening the window closes it, so it never reopens by itself on the way back.
+  if (drawer && !narrow) setDrawer(false);
+  const open = narrow && drawer;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const button = menuButton.current;
+    drawerRef.current?.querySelector<HTMLElement>("a[href], button")?.focus();
+    // The page behind doesn't scroll while the drawer is open.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") return setDrawer(false);
+      if (event.key !== "Tab") return;
+      // Tab stays in the drawer and its menu button.
+      const stops = [button, ...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])].filter((el): el is HTMLElement => !!el);
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1;
+      event.preventDefault();
+      stops[next]?.focus();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      // However it closed (Esc, the backdrop, a link), focus goes back to the menu button.
+      if (button?.isConnected) button.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   function toggle() {
+    if (narrow) {
+      setDrawer((value) => !value);
+      return;
+    }
     writeCollapsed(!collapsed);
     setOverride(undefined);
   }
 
+  // In the drawer the menu is always full width, with its labels.
+  const shown = narrow ? false : collapsed;
   return (
     <div className="flex min-h-screen flex-col">
       <div className="contents print:hidden">
-        <TopBar now={now} variant={variant} collapsed={collapsed} onToggleSidebar={toggle} />
+        <TopBar ref={menuButton} now={now} variant={variant} collapsed={collapsed} narrow={narrow} drawerOpen={open} onToggleSidebar={toggle} />
       </div>
       <div className="flex flex-1">
-        <div className="contents print:hidden">{nav ? nav(collapsed) : <Sidebar active={active} collapsed={collapsed} variant={variant} />}</div>
-        <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
+        <div
+          ref={drawerRef}
+          id="app-menu"
+          role={open ? "dialog" : undefined}
+          aria-modal={open ? true : undefined}
+          aria-label={open ? "Menu" : undefined}
+          // A link followed in the drawer closes it (the shell reads no pathname, so pages still prerender).
+          onClick={(event) => {
+            if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
+          }}
+          className={cn(
+            "flex print:hidden max-md:fixed max-md:top-14 max-md:bottom-0 max-md:left-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
+            !open && "max-md:hidden",
+          )}
+        >
+          {nav ? nav(shown) : <Sidebar active={active} collapsed={shown} variant={variant} />}
+        </div>
+        {open ? <div aria-hidden className="fixed inset-x-0 top-14 bottom-0 z-40 bg-background/70 md:hidden print:hidden" onClick={() => setDrawer(false)} /> : null}
+        <main inert={open} className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
+          {children}
+        </main>
       </div>
     </div>
   );

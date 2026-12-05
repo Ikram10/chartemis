@@ -49,7 +49,7 @@ export function TemplatePicker({
           <DialogTitle>Choose template</DialogTitle>
           <DialogDescription>{folder === "day" ? "The default fills every new plan note." : "The default fills every new trade note."}</DialogDescription>
         </DialogHeader>
-        <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 min-h-0 flex-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
           <ul className="flex flex-col gap-1" aria-label="Templates">
             {NOTE_TEMPLATES.filter((t) => t.folder === folder).map((t) => (
               <li key={t.id}>
@@ -217,7 +217,7 @@ export function PlanTab({
   const planned = RITUAL_STAGES.find((s) => s.id === "planning");
   const memo = NOTE_TEMPLATES.find((t) => t.folder === "day" && t.isDefault)!;
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       {importPending || !LAST_TRADING_DAY.imported ? (
         <div className="xl:col-span-2">
           <ImportBanner day={LAST_TRADING_DAY.label} />

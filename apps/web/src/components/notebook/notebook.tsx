@@ -545,7 +545,7 @@ export function Notebook({ selection }: { selection: NotebookSelection }) {
   const liveCounts = { ...counts, favorites: favorites.size, trash: trashed.size };
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)]">
       <FolderTree value={folder} onChange={setFolder} counts={liveCounts} />
       <NoteList folder={folder} selectedId={selected?.id ?? null} />
       <article aria-labelledby="note-title" className="card-surface flex min-w-0 flex-col gap-5 p-5">

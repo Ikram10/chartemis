@@ -25,16 +25,17 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
         {view === "table" ? (
           <TradesTableView rows={tableRows()} columnsOpen={columnsOpen} />
         ) : (
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-            <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+            {/* The hero and calendar come first, so below the wide breakpoint they sit on top (as the live view). */}
+            <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
+              <MonthHero stats={periodStats(tableRows().map((r) => r.fixture))} />
+              <MiniCalendar days={days} />
+            </aside>
+            <div className="flex flex-col gap-4 xl:col-start-1 xl:row-start-1">
               {view === "day"
                 ? days.map((day, i) => <DayCard key={day.day} day={day} defaultOpen={i === 0} insights={labInsightsOfDay(day.dayOfMonth)} />)
                 : tradingWeeks().map((week, i) => <WeekCard key={week.monday} week={week} defaultOpen={i === 0} />)}
             </div>
-            <aside className="flex flex-col gap-4 xl:sticky xl:top-4">
-              <MonthHero stats={periodStats(tableRows().map((r) => r.fixture))} />
-              <MiniCalendar days={days} />
-            </aside>
           </div>
         )}
       </div>

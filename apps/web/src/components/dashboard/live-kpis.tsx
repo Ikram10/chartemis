@@ -63,8 +63,8 @@ const NET_LABEL: Record<ViewMode, string> = {
 /** A card with no figure yet, shaped like `StatWidget` so the row doesn't shift when figures arrive. */
 export function EmptyStat({ label, definition, why, detail }: { label: string; definition: string; why: string; detail?: string }) {
   return (
-    <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5">
-      <header className="col-span-2 flex items-center gap-1.5">
+    <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:grid-cols-1 max-sm:p-4">
+      <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
         <Tooltip>
           <TooltipTrigger
@@ -76,10 +76,10 @@ export function EmptyStat({ label, definition, why, detail }: { label: string; d
           <TooltipContent>{definition}</TooltipContent>
         </Tooltip>
       </header>
-      <p className="type-kpi col-start-1 row-start-2 tabular-nums text-muted-foreground">
+      <p className="type-kpi col-start-1 row-start-2 tabular-nums text-muted-foreground max-sm:text-2xl">
         —<span className="sr-only"> {why}</span>
       </p>
-      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground">{detail}</p>
+      <p className="type-label col-start-1 row-start-3 min-h-[18px] whitespace-nowrap text-muted-foreground max-sm:whitespace-normal">{detail}</p>
     </section>
   );
 }
@@ -90,7 +90,8 @@ const resultBySign = (v: number, digits: number): "win" | "loss" | undefined => 
   return shown > 0 ? "win" : shown < 0 ? "loss" : undefined;
 };
 
-const GRID = "grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))]";
+/** Below `sm` two columns, Net across both (V1.1 P0-8). */
+const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2";
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {

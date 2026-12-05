@@ -48,8 +48,8 @@ const journalCounts = (days: readonly ProgressDay[]) => {
 function Card({ id, title, children, className, aside }: { id: string; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
     <section aria-labelledby={id} className={cn("card-surface flex flex-col gap-3 p-5", className)}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={id} className="type-label text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id={id} className="type-label whitespace-nowrap text-muted-foreground">
           {title}
         </h2>
         {aside}
@@ -168,7 +168,13 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
         </Card>
 
         <Card id="progress-heatmap" title="Progress tracker" className="self-start" aside={<span className="type-label text-muted-foreground">Day score: rules met ÷ rules decided</span>}>
-          <div className="overflow-x-auto">
+          {/* Opens on the latest weeks when it has to scroll (a phone, V1.1 P0-8). */}
+          <div
+            className="overflow-x-auto"
+            ref={(el) => {
+              if (el) el.scrollLeft = el.scrollWidth;
+            }}
+          >
             <HeatMap cells={view.heatMap} weekdaysOnly size="lg" />
           </div>
           <p className="type-label flex items-center gap-1.5 text-muted-foreground">

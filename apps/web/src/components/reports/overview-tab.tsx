@@ -168,7 +168,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const netLabel = useNetLabel();
   const net = gross ? "(net)" : undefined;
   return (
-      <div className="grid gap-x-10 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
         <dl>
           <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
             <AmountText amount={total} />

@@ -24,7 +24,7 @@ export function PerformanceTab() {
           <AmountText amount={s.net} className="type-kpi-hero" />
         </section>
       </div>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />
         <MetricChart id="perf-chart-2" title="Second chart" initial="net" />
       </div>
@@ -39,7 +39,7 @@ export function PerformanceTab() {
             <TabsTrigger value="trades">Trades</TabsTrigger>
           </TabsList>
           <TabsContent value="summary" className="pt-4">
-            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure label="Average trade">
                 {s.avgTrade ? <AmountText amount={s.avgTrade} /> : "— no trades with R"}
               </Figure>
@@ -68,7 +68,7 @@ export function PerformanceTab() {
             </dl>
           </TabsContent>
           <TabsContent value="days" className="pt-4">
-            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure label="Trading days">
                 <span className="tabular-nums">{d.tradingDays}</span>
               </Figure>
@@ -99,7 +99,7 @@ export function PerformanceTab() {
             </dl>
           </TabsContent>
           <TabsContent value="trades" className="pt-4">
-            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure label="Trades">
                 <span className="tabular-nums">{s.trades}</span>
               </Figure>

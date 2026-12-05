@@ -93,7 +93,8 @@ function RuleRow({
   }
   return (
     <li className="flex flex-col gap-1.5 py-1.5">
-      <div className="flex items-start gap-3">
+      {/* On a phone the Met / Missed / N/A control takes its own line under the rule text (V1.1 P0-8). */}
+      <div className="flex items-start gap-3 max-sm:flex-wrap">
         {keyNumber !== null ? (
           <span aria-hidden className="type-micro mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-raised tabular-nums text-foreground">
             {keyNumber}
@@ -101,7 +102,7 @@ function RuleRow({
         ) : (
           <span aria-hidden className="size-5 shrink-0" />
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-2rem)]">
           <p id={`${id}-text`} className="type-body">
             {rule.text}
           </p>
@@ -115,7 +116,7 @@ function RuleRow({
             </span>
           ) : null}
         </div>
-        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5">
+        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5 max-sm:ml-8">
           {options.map((o) => {
             const look = resultLook(o, result === o, rule.kind === "hard" ? "hard" : "check", discretionary);
             const Icon = look.icon === "check" ? Check : look.icon === "x" ? X : look.icon === "minus" ? Minus : null;
@@ -534,8 +535,14 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
 
   // The current group stays in view, clear of the sticky footer, and is announced.
   const currentId = groups[cur]?.id;
+  // Not on load: on a phone the first group would push the trade's facts out of view (V1.1 P0-8).
+  const loaded = useRef(false);
   useEffect(() => {
     if (!currentId) return;
+    if (!loaded.current) {
+      loaded.current = true;
+      return;
+    }
     document.getElementById(`group-${currentId}`)?.closest("section")?.scrollIntoView({ block: "nearest" });
   }, [currentId]);
 
@@ -793,7 +800,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
           </Button>
-          <Button variant="outline" aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
+          <Button variant="outline" className="max-md:hidden" aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
             Keys
           </Button>
         </div>
@@ -869,7 +876,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             {t.rResult.kind !== "ok" ? (
               <div className="flex flex-col gap-1">
                 <label htmlFor="grade-stop" className="type-label text-muted-foreground">
-                  Initial stop (needed for R) · T
+                  Initial stop (needed for R)<span className="max-md:hidden"> · T</span>
                 </label>
                 <Input
                   ref={stopInput}
@@ -1011,7 +1018,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                   <h2 id={`group-${g.id}`} className="type-card-title">{g.title}</h2>
                   <span className="flex items-center gap-2">
                     {isCurrent ? (
-                      <span className="type-label rounded-sm bg-raised px-1.5 font-normal text-foreground">{keyed.length === 1 ? "Key 1" : `Keys 1–${keyed.length}`}</span>
+                      <span className="type-label rounded-sm bg-raised px-1.5 font-normal text-foreground max-md:hidden">{keyed.length === 1 ? "Key 1" : `Keys 1–${keyed.length}`}</span>
                     ) : null}
                     {/* The section's blank rules in one click (V1.1 P0-6); a rule already marked keeps its result. */}
                     {/* Stays in place once the section is done, so nothing moves under the pointer and focus stays put. */}
@@ -1093,7 +1100,9 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
               ))}
               {moreCategories.length ? (
                 <details ref={moreRef} open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)} className="flex flex-col gap-3">
-                  <summary className="type-label cursor-pointer text-muted-foreground">More tags (M)</summary>
+                  <summary className="type-label cursor-pointer text-muted-foreground">
+                    More tags<span className="max-md:hidden"> (M)</span>
+                  </summary>
                   <div className="mt-3 flex flex-col gap-3">
                     {moreCategories.map((c) => (
                       <ChipGroup
@@ -1162,8 +1171,43 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       </div>
 
       {/* Below lg the score bar stays at the bottom; from lg it sits in the left rail (V1.1 P0-6). */}
-      <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur lg:hidden">
-        {scoreBlock(false)}
+      <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-background/95 px-4 py-2 backdrop-blur sm:py-3 md:-mx-6 md:px-6 lg:hidden">
+        {/* On a phone, one bar: the ring, the score and verdict on one line, Mark all and Save & next (V1.1 P0-8). */}
+        <div className="flex items-center gap-3 sm:hidden">
+          <ScoreRing score={v.score} verdict={v.verdict} className="size-10" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="line-clamp-2 text-sm font-semibold tabular-nums">
+              {v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}{" "}
+              {/* Until every rule is marked the problem line below says what is left, so no "open" verdict here. */}
+              {v.verdict === "open" ? null : (
+                <span className={cn(v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
+                  {VERDICT_LABELS[v.verdict]}
+                  {v.aPlus ? " · A+" : ""}
+                </span>
+              )}
+            </p>
+            {serverError || (problem && v.problems.includes(problem)) || v.problems.length ? (
+              <p role={serverError ? "alert" : undefined} className="type-label line-clamp-2 text-ochre">
+                {serverError?.message ?? (problem && v.problems.includes(problem) ? problem : v.problems[0])}
+              </p>
+            ) : null}
+          </div>
+          {/* Named, never a bare tick beside Save: it marks every blank rule met. */}
+          <Button
+            variant="outline"
+            size="lg"
+            className="shrink-0 px-3 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
+            aria-label={restBlank ? `All met (${restBlank} left)` : "All marked"}
+            aria-disabled={restBlank === 0 ? true : undefined}
+            onClick={(e) => markRest(e.timeStamp)}
+          >
+            {restBlank ? "All met" : "Marked"}
+          </Button>
+          <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0" disabled={saving} aria-busy={saving || undefined}>
+            {saving ? "Saving…" : "Save & next"}
+          </Button>
+        </div>
+        <div className="hidden sm:block">{scoreBlock(false)}</div>
       </section>
       <p aria-live="polite" className="sr-only">
         {said}

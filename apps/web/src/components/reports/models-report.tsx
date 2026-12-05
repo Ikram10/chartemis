@@ -215,7 +215,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
   const best = models.filter((m) => m.expectancyR !== null).sort((a, b) => b.expectancyR! - a.expectancyR!)[0];
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Headline label="Costliest rule" name={costly ? costly.text : null} hero>
           {costly ? (
             <>

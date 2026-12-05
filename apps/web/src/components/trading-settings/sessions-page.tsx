@@ -185,7 +185,7 @@ export function SessionsSettingsPage() {
         <h2 id="clock" className="type-card-title">
           Your clock
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="time-zone" className="type-label text-muted-foreground">
               Time zone

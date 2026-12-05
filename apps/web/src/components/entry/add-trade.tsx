@@ -183,7 +183,7 @@ export function AddTrade({
         <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> Back
       </Link>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-labelledby={`${id}-details`} className="card-surface flex flex-col gap-6 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
@@ -198,7 +198,7 @@ export function AddTrade({
           </div>
 
           {context.accounts.length ? (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field id={`${id}-account`} label="Account" required>
                 <Pick id={`${id}-account`} value={form.accountId ?? null} items={ids(context.accounts)} labels={labelsOf(context.accounts)} onChange={(accountId) => {
                   const toBacktest = !!context.accounts.find((a) => a.id === accountId)?.backtest;
@@ -241,7 +241,7 @@ export function AddTrade({
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field id={`${id}-pair`} label="Pair" required>
               <Pick id={`${id}-pair`} value={form.pair} items={ids(context.instruments)} labels={labelsOf(context.instruments)} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
@@ -274,7 +274,7 @@ export function AddTrade({
           )}
 
           {form.missed ? (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field id={`${id}-ptime`} label={context.allowDiscretionary ? "Planned time" : "Planned time (UK)"} required>
                 <Input id={`${id}-ptime`} type="datetime-local" aria-required className="h-9" value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
               </Field>
@@ -361,7 +361,7 @@ export function AddTrade({
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field
               id={`${id}-stop`}
               label="Stop loss"

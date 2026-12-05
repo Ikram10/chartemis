@@ -41,7 +41,7 @@ for (const route of LAB_ROUTES) {
       });
       page.on("pageerror", (error) => errors.push(error.message));
 
-      if (route.width) await page.setViewportSize({ width: route.width, height: 1440 });
+      if (route.width) await page.setViewportSize({ width: route.width, height: route.width < 768 ? 812 : 1440 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
       await page.goto(route.path);

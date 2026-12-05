@@ -1,0 +1,144 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * V1.1 P0-8, the mobile floor: at 375px the read-mostly screens never scroll sideways, and the
+ * menu is a drawer. Editing models, settings and the Notebook stay desktop (v1-trader-review §3.4).
+ */
+const ROUTES = [
+  "/lab/dashboard",
+  "/lab/app-shell/with-trades",
+  "/lab/app-shell/today",
+  "/lab/trades/day",
+  "/lab/app-shell/trades/day",
+  "/lab/trade/19-nov",
+  "/lab/app-shell/trade/19-nov",
+  "/lab/grade",
+  "/lab/progress",
+] as const;
+
+test.use({ viewport: { width: 375, height: 812 } });
+
+for (const route of ROUTES) {
+  test(`${route} fits 375px`, async ({ page }) => {
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    const wide = await page.evaluate(() => {
+      const limit = document.documentElement.clientWidth;
+      const offenders: string[] = [];
+      for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.right <= limit + 0.5) continue;
+        // Inside a scroll region of its own (a table), sideways scroll is allowed there.
+        let parent = element.parentElement;
+        let contained = false;
+        while (parent && parent !== document.body) {
+          const style = getComputedStyle(parent);
+          if (/(auto|scroll|hidden|clip)/.test(style.overflowX) && parent.getBoundingClientRect().right <= limit + 0.5) {
+            contained = true;
+            break;
+          }
+          parent = parent.parentElement;
+        }
+        if (!contained) offenders.push(`${element.tagName.toLowerCase()}.${String(element.className).slice(0, 80)} → ${Math.round(box.right)}`);
+      }
+      return { scroll: document.documentElement.scrollWidth, limit, offenders: offenders.slice(0, 8) };
+    });
+    expect(wide.offenders, `wider than ${wide.limit}px`).toEqual([]);
+    expect(wide.scroll).toBeLessThanOrEqual(wide.limit);
+
+    // Inside the page, text must stay in its own table cell or card (a calendar figure spilling into the next day).
+    const spills = await page.evaluate(() => {
+      const scrolls = (el: Element) => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true;
+        }
+        return false;
+      };
+      const out: string[] = [];
+      for (const box of document.querySelectorAll<HTMLElement>("td, th, .card-surface")) {
+        if (scrolls(box) || box.getBoundingClientRect().width === 0) continue;
+        const edge = box.getBoundingClientRect();
+        for (const child of box.querySelectorAll<HTMLElement>("*")) {
+          const r = child.getBoundingClientRect();
+          if (r.width <= 1 || r.height <= 1 || scrolls(child) && !scrolls(box) && child.closest("[class*='overflow-x']") !== null) continue;
+          if (r.right > edge.right + 1 || r.left < edge.left - 1) {
+            out.push(`${box.tagName.toLowerCase()} > ${child.tagName.toLowerCase()} "${(child.textContent ?? "").trim().slice(0, 30)}"`);
+            break;
+          }
+        }
+      }
+      return out.slice(0, 10);
+    });
+    expect(spills, "content outside its cell or card").toEqual([]);
+  });
+}
+
+test("the menu is a drawer below md", async ({ page }) => {
+  await page.goto("/lab/dashboard");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav).toBeHidden();
+  const open = page.getByRole("button", { name: "Open the menu" });
+  await open.click();
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "Add trade" })).toBeFocused();
+  await expect(drawer.getByRole("link", { name: "Trades" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(open).toBeFocused();
+
+  // Tab stays inside the drawer and its button; the backdrop closes it and focus comes back.
+  await open.click();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Close the menu" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Backtesting" })).toBeFocused();
+  await page.mouse.click(360, 400);
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Progress Tracker" }).click();
+  await expect(page).toHaveURL(/\/lab\/progress$/);
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+});
+
+test("the page controls fold behind View on a phone", async ({ page }) => {
+  await page.goto("/lab/dashboard");
+  const view = page.getByRole("button", { name: /^View · Nov 2026 · R/ });
+  await expect(view).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: /Filters/ })).toBeHidden();
+  await view.click();
+  await expect(page.getByRole("button", { name: /Filters/ })).toBeVisible();
+  await page.getByRole("button", { name: /Filters/ }).focus();
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveAttribute("aria-expanded", "false");
+  await expect(view).toBeFocused();
+});
+
+test("a calendar day shows its result when tapped", async ({ page }) => {
+  await page.goto("/lab/dashboard");
+  await page.getByRole("button", { name: /^Thu 19 Nov: \+1\.95R · 1 trade/ }).click();
+  await expect(page.getByText("Thu 19 Nov: +1.95R · 1 trade", { exact: true })).toBeVisible();
+});
+
+test("the Today card comes first on Today on a phone", async ({ page }) => {
+  await page.goto("/lab/app-shell/day");
+  const card = await page.locator("#today").boundingBox();
+  const plan = await page.getByRole("heading", { name: "Plan" }).boundingBox();
+  expect(card!.y).toBeLessThan(plan!.y);
+});
+
+test("the desktop rail is unchanged from md", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/lab/dashboard");
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Collapse the sidebar|Expand the sidebar/ })).toBeVisible();
+});
+
+test("the Today card follows the KPI row on a phone", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-trades");
+  const card = await page.locator("#today").boundingBox();
+  const chart = await page.getByText("Cumulative", { exact: false }).first().boundingBox();
+  expect(card!.y).toBeLessThan(chart!.y);
+});

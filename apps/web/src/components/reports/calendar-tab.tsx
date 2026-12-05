@@ -81,7 +81,7 @@ function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
           <ChevronRight aria-hidden strokeWidth={1.5} />
         </NavButton>
       </div>
-      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
         {view.months.map((m) => {
           const href = view.nav?.months[m.month - 1];
           return (
@@ -217,7 +217,7 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
           isCurrentMonth={view.today !== undefined}
         />
       </section>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="cal-cum" className="card-surface flex flex-col gap-3 p-5">
           <h2 id="cal-cum" className="type-card-title">
             Daily cumulative result
