@@ -123,7 +123,7 @@ test("6C: Trades ↔ Stats keeps the header and focus on the tab; a stale rule-s
   await expect(tabs.getByRole("link", { name: "Stats" })).toHaveAttribute("aria-current", "page");
   await expect(tabs.getByRole("link", { name: "Stats" })).toBeFocused();
   // The same actions on both tabs.
-  await expect(page.getByRole("link", { name: "Add trade" }).last()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import CSV" }).last()).toBeVisible();
   await page.goto("/lab/app-shell/backtest/stats?model=x&cohort=bogus");
   await settled(page);
   await expect(page.getByRole("status").filter({ hasText: "That rule set isn't in your backtest" })).toBeVisible();
