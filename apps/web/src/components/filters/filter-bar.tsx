@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { buildFilterSpec, type RangePreset } from "@/lib/analytics/filter-params";
 import { loadDataset } from "@/lib/analytics/dataset";
 import { CalendarDays } from "lucide-react";
+import { loadSavedViews } from "@/lib/views/data";
+import { screenOf } from "@/lib/views/types";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips, NoTradesPeriod } from "./live-filter-bar";
 
 
@@ -30,7 +32,9 @@ async function Controls({ pathname, defaultRange, noRange }: { pathname: string;
     );
   // Before the first trade there is nothing to filter (3R-iv): the period as plain text.
   if (!d.trades.length) return <NoTradesPeriod />;
-  return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} noRange={noRange} />;
+  const screen = screenOf(pathname);
+  const views = screen ? { screen, initial: await loadSavedViews(screen) } : undefined;
+  return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} noRange={noRange} views={views} />;
 }
 
 async function Chips({ pathname }: { pathname: string }) {

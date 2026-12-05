@@ -1,3 +1,4 @@
+import { LAB_VIEWS } from "@/lib/views/types";
 import type { Route } from "next";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppDashboard, ChallengeGrid, DashboardNextStep } from "@/components/dashboard/app-dashboard";
@@ -87,7 +88,7 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
       period="All time"
       controls={
         <Suspense fallback={<FilterBarPlaceholder />}>
-          <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} />
+          <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} views={{ screen: "dashboard", initial: LAB_VIEWS, local: true }} />
         </Suspense>
       }
       chips={

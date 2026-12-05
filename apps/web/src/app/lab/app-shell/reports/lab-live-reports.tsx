@@ -1,3 +1,4 @@
+import { LAB_VIEWS } from "@/lib/views/types";
 import { Suspense } from "react";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
@@ -43,7 +44,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
               <NoTradesPeriod />
             ) : (
             <Suspense fallback={<FilterBarPlaceholder />}>
-              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} />
+              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} views={{ screen: "reports", initial: LAB_VIEWS, local: true }} />
             </Suspense>
             )
           }
