@@ -1696,9 +1696,9 @@
   - P1-7: Import says which trades have no stop and offers "Grade them now"; Grade lists them first, marked "Stop needed";
   - P1-8: Today's plan is a fill-in form from your day template (Edit as text to leave it), with one stepper;
   - P1-9: the backtest workbench: Save at the row's end, a one-line preview, the next market day, less used actions behind a menu;
-  - P1-10: **auto-checked rules (migration 0028)**: a Check or Hard rule can be set to "Check for me" (stop set, risk within your cap, opened inside an execution window), which pre-fills Met or Missed on a first grade (and on a model change); you can still change it;
-  - P1-11: **saved views (migration 0029)**: a Views menu beside Filters on the Dashboard, Trades and Reports saves the URL's filters and dates by name;
-  - P1-12: a stop-trading signal on the Today banner (your daily stop hit, under 1R left, or your trades taken: a warning, never a block); an import reminder once the last import is 2+ days old; Colour-blind gains and losses (account menu); Export CSV on the Trades table (the trades shown with their stored grades; privacy leaves money and size out); a "Rules costing you most" card on the Dashboard (this month's top three by rule cost, from the Models report's figures);
+  - P1-10: **auto-checked rules (migration 0028)**: a Check or Hard rule can be set to "Check for me" (stop set, risk within your cap, opened inside an execution window), which pre-fills Met or Missed on a first grade (and on a model change), and again when you toggle Discretionary or type a stop (a result you set yourself stays); 0028 refuses an Info rule and a rule of an archived model, group or rule; Duplicate model doesn't copy auto-checks (to confirm);
+  - P1-11: **saved views (migration 0029)**: a Views menu beside Filters on the Dashboard, Trades and Reports saves the URL's filters and dates by name, at most 50 per screen;
+  - P1-12: a stop-trading signal on the Today banner (your daily stop hit, under 1R left, or your trades taken: a warning, never a block); an import reminder once the last import is 2+ days old; Colour-blind gains and losses (account menu); Export CSV on the Trades table (the trades shown with their stored grades; privacy leaves money and size out); a "Rules costing you most" card on the Dashboard (this month's top three by rule cost on the header's filters with the dates set to this month, from the Models report's figures; its link opens that report with the same filters);
   - P1-1: the brand clean-up above. Ikram's own star table template keeps its I–V, since it is his text.
 - **Migrations 0028 and 0029 are not applied anywhere.** `supabase/tests/polish_rls.sql` passes on PGlite with every migration. Staging needs Ikram's go-ahead.
 - **Deferred (to confirm):**
@@ -1707,9 +1707,12 @@
   - the Settings summary rail is on Risk only;
   - no news-based auto-check; Duplicate model doesn't copy a rule's auto-check;
   - the old Gate D lab screen `/lab/start-my-day` keeps its five-stage layout (history).
-- **Not yet:** the end-of-P1 checks (all tests, e2e, `pnpm screens`) and the six reviewers; pushing the three branches and their PRs.
+- **Checks (5 Dec):** unit tests, lint (0 errors), typecheck, build, all 570 e2e and `pnpm screens` (400 captures) pass. db-security (no blocker; cap per screen, archived group, more tests), rules (auto-checks recompute on Discretionary and a typed stop; the size helper applies the drawdown cut, Q59, and never sizes from the base balance; rule cost on the header's filters; distinct radar labels) and server-code (no high; no write on the Dashboard render, optional reads rethrow Next control flow, a real clock for the stop signals) findings fixed. docs-sync fixes applied.
+- **Left (minor, from the reviews):** your own daily stop raises no stop signal on an account whose firm limit needs live equity (P0-7 D5); no action tests with a mocked client for `setRuleAutoCheck`, `saveView`, `deleteView`.
+- **Not yet:** the ui and ux reviews' fixes; pushing the three branches and their PRs; 0028 and 0029 on staging, then prod (each on Ikram's go-ahead).
 
 ## Next actions, in order
+0. **V1.1 P1:** push the three stacked branches and open their PRs; apply 0028 and 0029 to staging and run `polish_rls.sql`, then the db-security re-check; Ikram tests the previews; decide whether Duplicate model copies auto-checks.
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.

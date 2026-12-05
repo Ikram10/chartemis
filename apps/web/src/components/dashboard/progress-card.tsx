@@ -15,7 +15,7 @@ export function ProgressAside({ href }: { href: Route }) {
 /**
  * The live Progress tracker card (5B-ii): the last 13 weeks' day scores, today's score and the
  * perfect-day streak, from the same Progress view as the Progress page (so the two never disagree).
- * The journaling streak (§6, Cinzel) isn't built on real data yet, so the perfect-day streak shows,
+ * The journaling streak (§6, Inter since V1.1 P1-1) isn't built on real data yet, so the perfect-day streak shows,
  * in Inter as on the Progress page (Q66).
  */
 export function ProgressCardBody({

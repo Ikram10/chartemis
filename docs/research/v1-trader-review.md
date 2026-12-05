@@ -133,7 +133,7 @@ Keeps the navy-and-gold DNA but takes the blue cast out of the greys, makes bras
 - **CTA:** dark theme = solid brass with near-black text; light theme = **ink** (`#0F1626`) with white text, brass only on the focus ring and active underline. That removes the brown "vintage" button.
 - **Gold budget:** CTA, focus ring, active nav (a 2px brass bar, not a filled pill), the A+ marker. Nothing else. The cumulative line moves to `foreground`.
 - **Background:** flat (drop the gradient and the veins).
-- **Brand:** the crescent-and-arrow mark stays (brass on dark, ink on light); wordmark in Inter Display semibold, sentence case. Cinzel retired.
+- **Brand:** the crescent-and-arrow mark stays (brass on dark, ink on light); wordmark in Inter Display semibold, sentence case. Cinzel retired. *(Decided 5 Dec 2026, Ikram: the Cinzel wordmark stays, Cinzel nowhere else; the rest as written.)*
 - **Mapping:** `--ct-laurel` → gain, `--ct-terracotta` → loss, `--ct-crimson` → breach, `--ct-ochre` → warning, `--ct-moonlight` → info, `--ct-bronze` retired (use muted or accent). Rename the tokens in a second step, so step one is a value-only change in `globals.css` and `docs/design/tokens.json`.
 
 ### 2.5 Option C: **Paper & Ink** (light-first; Stripe docs meets a broker statement)
@@ -163,7 +163,7 @@ Warm-white paper, ink-black CTA, no brand hue at all, and a **colour-blind-safe 
 
 **Decided (Ikram, 4 Dec 2026): Option B, Midnight Brass**, for the P0-1 token change.
 
-**Option B (Midnight Brass) now**, with a **"Colour-blind P&L" setting** borrowed from C (gain `#1F5FD1`/`#6FA3FF`, loss `#B8500A`/`#F08C3C`). Value-only token change first (P0), then retire Cinzel, veins, gradient and the extra gold uses (P1). Revisit A if user research shows the brass still reads "luxury" rather than "tool".
+**Option B (Midnight Brass) now**, with a **"Colour-blind P&L" setting** borrowed from C (gain `#1F5FD1`/`#6FA3FF`, loss `#B8500A`/`#F08C3C`). Value-only token change first (P0), then retire Cinzel, veins, gradient and the extra gold uses (P1; decided 5 Dec 2026: Cinzel stays in the wordmark only). Revisit A if user research shows the brass still reads "luxury" rather than "tool".
 
 ---
 
@@ -339,7 +339,7 @@ Mobile goal for V1.1: **check buffers, today's rules and news, the day's trades 
 
 | # | Change | Affected files |
 |---|---|---|
-| P1-1 | Retire Cinzel (wordmark to Inter Display), I–V numerals to names/numbers, mythos cut to logo + A+ | `app/layout.tsx` (fonts), `globals.css` utilities, `components/glyphs/*`, `components/star-rating.tsx`, `components/a-plus-laurel.tsx`, `components/sign-in/*`, design-direction §5.2 and §6 |
+| P1-1 | Retire Cinzel (decided 5 Dec 2026: the wordmark keeps Cinzel, nothing else does), I–V numerals to names/numbers, mythos cut to logo + A+ | `app/layout.tsx` (fonts), `globals.css` utilities, `components/glyphs/*`, `components/star-rating.tsx`, `components/a-plus-laurel.tsx`, `components/sign-in/*`, design-direction §5.2 and §6 |
 | P1-2 | Layout: Settings two-column with summary rail; trade page right pane; Progress grid; Dashboard calendar compact and higher | `components/settings/settings-frame.tsx`, `components/trading-settings/parts.tsx`, `components/trade/trade-pane.tsx`, `components/progress/progress-tracker.tsx`, `components/month-calendar.tsx`, `components/dashboard/dashboard-grid.tsx` |
 | P1-3 | Reports left sub-nav and Overview decision strip | `components/reports/reports-nav.tsx`, `overview-tab.tsx` |
 | P1-4 | Position-size calculator (F1) | `components/dashboard/today-card.tsx`, `components/entry/add-trade.tsx`, a core helper in `packages/core/src/trade/` |

@@ -65,8 +65,8 @@ function Swatches() {
 
 const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[] = [
   { utility: "type-wordmark", spec: "Cinzel 600 · 22/28 · +8% · the logo wordmark", sample: "Chartemis" },
-  { utility: "type-milestone", spec: "Cinzel 600 · 28/34 · +3% · journaling streak and milestone numerals", sample: "13" },
-  { utility: "type-signin-headline", spec: "Cinzel 600 · 34/42 · +3% · sign-in headline", sample: "The anatomy of a perfect trade." },
+  { utility: "type-milestone", spec: "Inter 600 · 28/34 · −1% · journaling streak and milestone numerals (V1.1 P1-1)", sample: "13" },
+  { utility: "type-signin-headline", spec: "Inter 600 · 28/34 · −1% · sign-in headline (V1.1 P1-1)", sample: "The anatomy of a perfect trade." },
   { utility: "type-kpi-hero", spec: "Inter 600 · 40/46 · tabular · the one hero per screen", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-page-title", spec: "Inter 600 · 24/30 · −1%", sample: "Dashboard" },
@@ -249,7 +249,7 @@ export default function LabSystemPage() {
         <Swatches />
       </Section>
 
-      <Section id="type" title="Type" note="Three voices: Cinzel for ceremony, Inter for the interface, JetBrains Mono for prices.">
+      <Section id="type" title="Type" note="Three voices: Cinzel for the wordmark only, Inter for the interface, JetBrains Mono for prices.">
         <div className="card-surface flex flex-col divide-y divide-border px-5">
           {TYPE_SAMPLES.map((row) => (
             <div key={row.utility} className="grid grid-cols-[220px_1fr] items-baseline gap-6 py-4">

@@ -102,7 +102,7 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
       {/* V1.1 P1-2: one KPI strip, then today's rules beside the heat map, then the rules table. */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <Card id="progress-streak" title="Perfect-day streak">
-            {/* The page's one hero. In Inter: the Cinzel streak of design-direction §6 is the journaling streak (master-plan §1). */}
+            {/* The page's one hero. The journaling streak of design-direction §6 is a separate figure (master-plan §1). */}
             <p className="flex items-baseline gap-2">
               <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
               <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "perfect day" : "perfect days"}</span>
