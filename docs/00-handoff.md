@@ -1671,6 +1671,13 @@
   - **Questions for Ikram:** trades per day counted per trader (built) or per account? Should your own daily stop compete for "comes first" (built: yes)?
   - **Left (minor):** no privacy or 2560 captures; the hero keeps cents; the count isn't refreshed when the tab regains focus.
 
+- **P0-10 Reports built** (branch `v1-1-p0-reports`):
+  - Overview: the best / lowest / average month line shows only once two months can be ranked (with one month all three repeated the total);
+  - Live vs Backtest Compare leads with **Rule by rule** straight after the verdict, then Side by side and the charts;
+  - only a rule kept 5 points or more **less** often live is warned (ochre with an icon); one kept more often live is bold, with no warning; screen readers hear which;
+  - the drift table is capped at 1400px on ultrawide;
+  - ui-reviewer and ux-reviewer: no blocker or major. **Left (minor):** the Overview "Total result" row repeats the hero; uneven card bottoms at 2560; no 1920 Compare capture; the drift table and Side by side format points differently.
+
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.

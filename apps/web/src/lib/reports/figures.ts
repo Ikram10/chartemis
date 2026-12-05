@@ -147,7 +147,7 @@ export interface ReportsFigures {
   readonly drawdown: RepDrawdown | null;
   readonly dailyDrawdown: RepDailyDrawdown | null;
   readonly series: Readonly<Record<Grouping, readonly RepPoint[]>>;
-  readonly headline: { readonly best: RepPoint; readonly lowest: RepPoint; readonly average: RepAmount; readonly months: number } | null;
+  readonly headline: { readonly best: RepPoint; readonly lowest: RepPoint; readonly average: RepAmount; readonly months: number; /** Months best and lowest were ranked over (with R, when any has one). */ readonly ranked: number } | null;
   /** Each trade in close order, for the cumulative chart. */
   readonly trades: readonly RepTrade[];
   /** Each trading day, for the daily chart. */
@@ -263,6 +263,7 @@ export function reportsFigures(input: ReportsInput): ReportsFigures {
           pips: months.reduce((a, m) => a + m.net.pips, 0) / months.length,
         },
         months: months.length,
+        ranked: ranked.length,
       }
     : null;
 
