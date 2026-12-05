@@ -48,6 +48,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               settings={data.settings}
               accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
               links={{ accounts: "/settings/accounts" }}
+              tradesToday={data.summary.trades}
             />
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">

@@ -26,6 +26,10 @@ export interface FloorRow {
 export interface ChallengeView {
   /** The balance the floors and target are measured against. */
   readonly balance: number;
+  /** Closed balance at the start of the firm's day. */
+  readonly dayStartBalance: number;
+  /** Your own day (midnight in your zone): its start balance and lowest realised balance, for your daily stop (P0-7). */
+  readonly ownDay: { readonly startBalance: number; readonly lowBalance: number };
   readonly target: { readonly start: number; readonly balance: number; readonly progress: number; readonly reached: boolean } | null;
   readonly daily: (FloorRow & { readonly resetTime: string; readonly resetZone: string; readonly firmDay: string }) | null;
   readonly maxLoss: (FloorRow & { readonly kind: "static" | "trailing" }) | null;
@@ -48,6 +52,8 @@ export interface ChallengeInput {
   readonly equity: number;
   /** Closed balance at the start of the firm's day. */
   readonly dayStartBalance: number;
+  /** Your own day's start and lowest realised balance (the ledger's `ownDay`); omitted = the firm's day start and the balance now. */
+  readonly ownDay?: { readonly startBalance: number; readonly lowBalance: number };
   /** Highest closed balance so far, for a max loss that trails the balance. */
   readonly highestBalance: number;
   /** Trading days so far. */
@@ -66,7 +72,7 @@ function row(result: FloorResult, equity: number, left: BufferResult | null): Fl
   return { state: status === "hit" ? "hit" : "clear", floor: result.floor, room: equity - result.floor, roomR: left?.status === "ok" ? left.r : null };
 }
 
-export function challengeView({ account, balance, equity, dayStartBalance, highestBalance, tradingDays: done, now, maxRiskPct }: ChallengeInput): ChallengeView {
+export function challengeView({ account, balance, equity, dayStartBalance, ownDay, highestBalance, tradingDays: done, now, maxRiskPct }: ChallengeInput): ChallengeView {
   const r = account.rules;
   const base = account.baseBalance;
 
@@ -102,7 +108,7 @@ export function challengeView({ account, balance, equity, dayStartBalance, highe
 
   const tradingDays = r.minTradingDays !== undefined ? { done, minimum: r.minTradingDays, met: done >= r.minTradingDays } : null;
 
-  return { balance, target, daily, maxLoss, tradingDays, empty: !target && !daily && !maxLoss && !tradingDays, today: left.today, oneR: left.oneR, riskPct: maxRiskPct };
+  return { balance, dayStartBalance, ownDay: ownDay ?? { startBalance: dayStartBalance, lowBalance: Math.min(balance, dayStartBalance) }, target, daily, maxLoss, tradingDays, empty: !target && !daily && !maxLoss && !tradingDays, today: left.today, oneR: left.oneR, riskPct: maxRiskPct };
 }
 
 /**
@@ -113,3 +119,6 @@ export const rLeftText = (r: number): string => `${(Math.floor(r * 10 + 1e-9) / 
 
 /** A limit's size in money, for the card's label ("5% · $5,000"). */
 export const limitInMoney = (limit: FirmLimitForm, base: number): number => limitAmount(asLimit(limit), base);
+
+/** R still to make to a target, rounded up to one decimal so the distance is never understated (4.31 shows 4.4R). */
+export const rToGoText = (r: number): string => `${(Math.ceil(r * 10 - 1e-9) / 10).toFixed(1)}R`;

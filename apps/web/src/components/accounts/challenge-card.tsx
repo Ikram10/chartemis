@@ -59,7 +59,10 @@ export function ChallengeCard({
   riskHref?: Route;
   /** No trading settings saved yet (C3): Risk per trade was never set, not turned off. */
   riskNotSet?: boolean;
-  /** On the Dashboard the Today card shows what each account can still lose today, so it isn't repeated here (3R-iv). */
+  /**
+   * On the Dashboard the Today card shows what each account can still lose today and every limit's
+   * room (3R-iv, V1.1 P0-7), so this card shows the levels only: floors, the target bar, the firm's day.
+   */
   hideToday?: boolean;
 }) {
   const hidden = usePrivacy();
@@ -175,9 +178,9 @@ export function ChallengeCard({
                 <StateChip state={daily.state} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
-                {daily.room === null ? "" : roomText(daily.room, daily.roomR)}
+                {daily.room === null || hideToday ? "" : roomText(daily.room, daily.roomR)}
                 {/* The firm's day only means something once the account is trading. */}
-                {noTrades ? null : `${daily.room === null ? "" : " · "}Firm's trading day began ${dayLabel(daily.firmDay)}, ${daily.resetTime} ${daily.resetZone.replaceAll("_", " ")}`}
+                {noTrades ? null : `${daily.room === null || hideToday ? "" : " · "}Firm's trading day began ${dayLabel(daily.firmDay)}, ${daily.resetTime} ${daily.resetZone.replaceAll("_", " ")}`}
               </span>
             </dd>
           </div>
@@ -191,7 +194,7 @@ export function ChallengeCard({
                 <StateChip state={maxLoss.state} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
-                {maxLoss.room === null ? "" : `${roomText(maxLoss.room, maxLoss.roomR)} · `}
+                {maxLoss.room === null || hideToday ? "" : `${roomText(maxLoss.room, maxLoss.roomR)} · `}
                 {maxLoss.kind === "static" ? "Fixed floor" : "Trailing floor"}
               </span>
             </dd>
@@ -204,7 +207,7 @@ export function ChallengeCard({
               <span className="type-body font-medium tabular-nums">
                 {tradingDays.done} {tradingDays.done === 1 ? "day" : "days"} · minimum {tradingDays.minimum}
               </span>
-              <span className="type-label text-muted-foreground">{tradingDays.met ? "Minimum met" : `${tradingDays.minimum - tradingDays.done} more to go`}</span>
+              {hideToday ? null : <span className="type-label text-muted-foreground">{tradingDays.met ? "Minimum met" : `${tradingDays.minimum - tradingDays.done} more to go`}</span>}
             </dd>
           </div>
         ) : null}

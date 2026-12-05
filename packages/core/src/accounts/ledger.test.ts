@@ -7,6 +7,26 @@ const live = (closedAt: string, net: number): LedgerTrade => ({ tradeType: "live
 const base = { start: 100_000, timeZone: UK, dayReset: null, now: at("2026-11-20T12:00:00Z") };
 
 describe("accountLedger (Q81, Q86)", () => {
+  it("your own day starts at midnight in your zone, not the firm's reset, and keeps its lowest balance (V1.1 P0-7)", () => {
+    // FTMO resets at 00:00 Prague (23:00 UK in winter). A −1,500 close at 23:30 UK Monday belongs to the firm's
+    // Tuesday but to your Monday; on Tuesday 10:00 UK your day starts at 98,500.
+    const l = accountLedger({
+      ...base,
+      now: at("2026-11-24T10:00:00Z"),
+      dayReset: { time: "00:00", zone: "Europe/Prague" },
+      trades: [live("2026-11-23T23:30:00Z", -1500), live("2026-11-24T08:00:00Z", -2500), live("2026-11-24T09:00:00Z", 1500)],
+      transactions: [],
+    });
+    expect(l.dayStartBalance).toBe(100_000);
+    expect(l.ownDay).toEqual({ startBalance: 98_500, lowBalance: 96_000 });
+    expect(l.balance).toBe(97_500);
+  });
+
+  it("a payout today moves your day's start and low with it (Q86)", () => {
+    const l = accountLedger({ ...base, trades: [live("2026-11-20T09:00:00Z", -500)], transactions: [{ kind: "payout", amount: 1000, date: "2026-11-20" }] });
+    expect(l.ownDay).toEqual({ startBalance: 99_000, lowBalance: 98_500 });
+  });
+
   it("balance = start + net of closed live trades; missed, sample and future trades are left out", () => {
     const l = accountLedger({
       ...base,

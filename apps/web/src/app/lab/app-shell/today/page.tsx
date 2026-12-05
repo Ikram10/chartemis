@@ -21,7 +21,7 @@ export default function LabAppShellToday() {
       now={LAB_NOW}
       account={<AccountSelector accounts={options} value="all" />}
       viewMode={<ViewModeSwitch currency="USD" />}
-      today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} />}
+      today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={0} />}
       cards={
         <ChallengeGrid>
           {state.accounts.map((a) => (

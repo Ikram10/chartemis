@@ -34,6 +34,8 @@ export const accountTradesFor = cache(async (pathname: string) => {
 /**
  * Each selected account's firm limits as of now: the Today card and the challenge cards. Null when the
  * trades couldn't be read. Backtest accounts are left out: firm rules don't apply to them (Q182).
+ * Accounts with no firm limit stay in, so Today can show your own daily stop on them (P0-7);
+ * the challenge cards leave them out.
  */
 export const challengeViewsFor = cache(async (pathname: string) => {
   const [{ selection, saved, now, trades, failed }, types] = await Promise.all([accountTradesFor(pathname), loadAccountTypes()]);
@@ -48,9 +50,8 @@ export const challengeViewsFor = cache(async (pathname: string) => {
       // Q94, Q96: before any trade the account is measured from its base balance. Equity is the
       // realised balance until open positions are tracked (no price data in Phase 4).
       const view = ledger
-        ? challengeView({ account, balance: ledger.balance, equity: ledger.balance, dayStartBalance: ledger.dayStartBalance, highestBalance: ledger.peak, tradingDays: ledger.tradingDays, now, maxRiskPct })
+        ? challengeView({ account, balance: ledger.balance, equity: ledger.balance, dayStartBalance: ledger.dayStartBalance, ownDay: ledger.ownDay, highestBalance: ledger.peak, tradingDays: ledger.tradingDays, now, maxRiskPct })
         : challengeView({ account, balance: account.baseBalance, equity: account.baseBalance, dayStartBalance: account.baseBalance, highestBalance: account.baseBalance, tradingDays: 0, now, maxRiskPct });
       return { account, view, noTrades: !ledger || ledger.trades === 0 };
-    })
-    .filter((c) => !c.view.empty);
+    });
 });

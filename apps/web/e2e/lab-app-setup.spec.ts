@@ -58,7 +58,7 @@ test("set up: Getting started is gone; Today has buffers in R and money, risk, t
   await expect(page.locator("section[aria-labelledby=getting-started]")).toHaveCount(0);
   const today = page.locator("section[aria-labelledby=today]");
   await expect(today).toContainText("5.0R");
-  await expect(today).toContainText("$5,000.00");
+  await expect(today).toContainText("$2,000.00");
   await expect(today).toContainText("1%");
   await expect(today).toContainText("discretionary 0.5%");
   await expect(today).toContainText(/opens in/);
@@ -66,4 +66,28 @@ test("set up: Getting started is gone; Today has buffers in R and money, risk, t
   await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
   await expect(today).toContainText("5.0R");
   await expect(today).not.toContainText("5,000");
+});
+
+test("every limit: the tightest first, max room, the target to go, trading days and trades left; privacy keeps R (V1.1 P0-7)", async ({ page }) => {
+  await open(page, "/lab/app-shell/today");
+  const today = page.locator("section[aria-labelledby=today]");
+  // The hero is the tightest limit: your own −2% daily stop beats the firm's 5% (reviewers).
+  await expect(today).toContainText("Can still lose today, before your daily stop");
+  await expect(today).toContainText("2.0R");
+  await expect(today.getByRole("definition").filter({ hasText: "Comes first: the figure above" })).toHaveCount(1);
+  await expect(today).toContainText("5.0R · $5,000 left");
+  await expect(today).toContainText("10.0R · $10,000 left");
+  await expect(today).toContainText("10.0R · $10,000 to go");
+  await expect(today).toContainText("0 days · minimum 4");
+  const left = page.locator("section[aria-labelledby=today-trades-left]");
+  await expect(left).toContainText("3 left");
+  await expect(left).toContainText("0 of 3 taken");
+  // Shown once: the count and the own stop replace their rule lines.
+  await expect(today).not.toContainText("At most 3 trades a day");
+  await expect(today).not.toContainText("Stop for the day");
+  // The challenge card below keeps the levels only, so the room isn't said twice.
+  await expect(page.getByText(/^Room \$/)).toHaveCount(0);
+  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await expect(today).toContainText("10.0R");
+  await expect(today).not.toContainText("10,000");
 });

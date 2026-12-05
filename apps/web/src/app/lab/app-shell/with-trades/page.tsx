@@ -95,7 +95,7 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
           <LiveFilterChips spec={SPEC} />
         </Suspense>
       }
-      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
+      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={
         <Suspense fallback={<LiveKpis k={LAB_KPIS} />}>
           <FilteredKpis searchParams={searchParams} />
