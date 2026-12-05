@@ -1,6 +1,5 @@
 "use client";
 
-import { InsightMark } from "@/components/insights/insight-mark";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExportPdfButton, PrintSlogan } from "./export-pdf";
@@ -66,11 +65,10 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     {
       title: "Review",
       entries: [
-        // The owl marks automatic insights (design-direction §6).
         entry(
           "recaps",
           <>
-            <InsightMark size={16} className="text-moonlight" /> Recaps &amp; Insights
+            Recaps &amp; Insights
           </>,
         ),
         entry("compare", "Compare"),

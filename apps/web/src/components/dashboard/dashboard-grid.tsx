@@ -247,12 +247,11 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <CumulativeRChart data={cumulative} unit={unit} className="min-h-[300px] flex-1" />
       </DashboardCard>
 
-      {/* V1.1 P1-2: the calendar moves up, beside the cumulative curve: it is what traders look at most. Compact rows (84px). */}
+      {/* V1.1 P1-2: the calendar moves up, beside the cumulative curve: it is what traders look at most. One column, compact cells. */}
       <DashboardCard
         id="calendar"
         title="Calendar"
         definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
-        className="xl:col-span-2 xl:row-span-2"
         aside={
           <p className="type-label text-muted-foreground">
             Month{" "}
@@ -262,7 +261,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </p>
         }
       >
-        <MonthCalendar className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
+        <MonthCalendar compact className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
 
       {/* Row 3 */}
@@ -351,7 +350,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <TradeTimeScatter data={scatter} unit={unit} />
       </DashboardCard>
 
-      <DashboardCard id="trade-duration" className="xl:col-span-2 3xl:col-span-2" title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
+      <DashboardCard id="trade-duration" className={ruleCost ? undefined : "xl:col-span-2"} title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
         {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
         <TradeDurationScatter data={scatter} unit={unit} />
       </DashboardCard>

@@ -37,7 +37,7 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
 
   return (
     // V1.1 P1-2: the form at a readable width, with what it means in money beside it from `xl`.
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,40rem)_20rem] xl:gap-6">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,40rem)_20rem] xl:justify-center xl:gap-6">
       <div className="flex min-w-0 flex-col gap-4">
       <SaveBar scope="risk" templateNote="Replaces your risk rules with the template's. You can undo it." />
       {nothingOn ? (

@@ -55,7 +55,7 @@ export function RiskSummary({ balances }: { balances: readonly SummaryBalance[] 
             <div key={l.label} className="flex items-baseline justify-between gap-3 py-2">
               <dt className="flex flex-col">
                 <span className="type-body">{l.label}</span>
-                <span className="type-micro text-muted-foreground">{l.basis}</span>
+                <span className="type-label text-muted-foreground">{l.basis}</span>
               </dt>
               <dd className="type-body font-semibold tabular-nums">{money(l.money)}</dd>
             </div>

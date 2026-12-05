@@ -49,13 +49,8 @@ export function TodayBanner({
         {steps.map((s, i) => (
           <li key={s.label} aria-current={i === current ? "step" : undefined} className={cn("type-label flex items-center gap-1.5", s.done || i === current ? "text-foreground" : "text-muted-foreground")}>
             {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : i === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
-            {i === 1 && ungraded > 0 ? (
-              <Link href={gradeHref as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring">
-                {s.label}
-              </Link>
-            ) : (
-              s.label
-            )}
+            {/* Plain text: the banner's one button already opens grading (ui-reviewer: one way in). */}
+            {s.label}
             <span className="sr-only">{s.done ? ", done" : i === current ? ", now" : ", to do"}</span>
           </li>
         ))}

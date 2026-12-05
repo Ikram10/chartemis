@@ -104,6 +104,8 @@ export function OverviewTab() {
             <AmountText amount={total} className="type-kpi-hero" />
           </div>
           {m ? <dl className="flex flex-wrap gap-x-10 gap-y-3 pb-1.5">
+            {/* With one month, best and lowest would repeat the average: only the average shows (ui-reviewer). */}
+            {m.months > 1 ? <>
             <div className="flex flex-col gap-0.5">
               <dt className="type-label text-muted-foreground">Best month</dt>
               <dd className="text-sm font-semibold">
@@ -116,6 +118,7 @@ export function OverviewTab() {
                 <AmountText amount={m.lowest.net} /> <span className="type-label font-normal text-muted-foreground">{m.lowest.label}</span>
               </dd>
             </div>
+            </> : null}
             <div className="flex flex-col gap-0.5">
               <dt className="type-label text-muted-foreground">Average per month</dt>
               <dd className="text-sm font-semibold">
@@ -191,7 +194,7 @@ function DecisionStrip() {
             <InfoTip label={`About ${c.label}`} text={c.hint} />
           </dt>
           <dd className="text-xl font-semibold tabular-nums">{c.value}</dd>
-          <dd className="type-micro text-muted-foreground tabular-nums">{c.sub}</dd>
+          <dd className="type-label text-muted-foreground tabular-nums">{c.sub}</dd>
         </div>
       ))}
     </dl>

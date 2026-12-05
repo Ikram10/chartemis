@@ -174,14 +174,15 @@ export function LiveToday({
                 className={cn(
                   FOCUS,
                   "inline-flex h-8 items-center gap-1.5 rounded-md px-3 transition-colors hover:text-foreground",
-                  s.id === tab ? "segment-active text-foreground" : s.done || s.id === current ? "text-foreground" : "",
+                  // The open tab is underlined, as Tabs; only the step that is due carries the dot (ui-reviewer: never two "current" marks).
+                  s.id === tab ? "text-foreground underline decoration-2 underline-offset-8" : s.done || s.id === current ? "text-foreground" : "",
                 )}
               >
                 {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
                 {s.label}
+                {s.done && s.at ? <span className="tabular-nums text-muted-foreground">{s.at}</span> : null}
               </Link>
               {s.id === "grade" && summary.ungraded > 0 ? <span className="tabular-nums">· {summary.ungraded} to grade</span> : null}
-              {s.done && s.at ? <span className="tabular-nums">{s.at}</span> : null}
               <span className="sr-only">{s.done ? ", done" : s.id === current ? ", now" : ", to do"}</span>
             </li>
           ))}

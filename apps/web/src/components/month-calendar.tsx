@@ -36,6 +36,8 @@ export interface MonthCalendarProps {
   readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route };
   /** The month shown is the current one: "This month" is marked current, not a link. */
   readonly isCurrentMonth?: boolean;
+  /** One Dashboard column (V1.1 P1-2): short cells with the day's figure only; counts and the journal mark stay for screen readers. */
+  readonly compact?: boolean;
   readonly className?: string;
 }
 
@@ -60,7 +62,7 @@ const SIGN = { win: "+", loss: "−", breakeven: "=" } as const;
  * Month grid with a weekly-total column and a journal mark on logged days (design-direction
  * §2.2). Month navigation is shown here; it is wired when the calendar gets real data.
  */
-export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), nav, isCurrentMonth = false, className }: MonthCalendarProps) {
+export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), nav, isCurrentMonth = false, compact = false, className }: MonthCalendarProps) {
   const first = new Date(Date.UTC(year, month - 1, 1));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // Monday-first
@@ -144,7 +146,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
             // V1.1 P1-2: a week wholly after today, with nothing in it, folds to a slim row.
             const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
-            const height = future ? "h-8 py-1" : "h-21";
+            const height = future ? "h-8 py-1" : compact ? "h-12" : "h-21";
             return (
               <tr key={index}>
                 {week.map((day, column) => {
@@ -157,7 +159,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     <td
                       key={day}
                       aria-current={isToday ? "date" : undefined}
-                      className={cn("relative rounded-md p-2 align-top max-sm:h-12 max-sm:p-1", height, CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
+                      className={cn("relative rounded-md align-top max-sm:h-12 max-sm:p-1", compact ? "px-0.5 py-1" : "p-2", height, CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
                     >
                       {summary(day) ? (
                         <button
@@ -179,7 +181,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           {isToday ? <span className="sr-only"> (today)</span> : null}
                         </span>
                         {data?.journaled ? (
-                          <NotebookPen aria-label="Journaled" strokeWidth={1.5} className="size-3.5 text-muted-foreground max-sm:hidden" />
+                          <NotebookPen aria-label="Journaled" strokeWidth={1.5} className={cn("size-3.5 text-muted-foreground max-sm:hidden", compact && "hidden")} />
                         ) : null}
                       </div>
                       {r !== undefined && result ? (
@@ -189,30 +191,38 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                       ) : null}
                       {/* The figures stay for screen readers on a phone; 40px cells can't show them. */}
                       {r !== undefined && result ? (
-                        <div className="mt-2 flex flex-col max-sm:sr-only">
-                          <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{unit.full(data?.value ?? r)}</span>
-                          <span className="type-label text-muted-foreground tabular-nums">
+                        <div className={cn("flex flex-col max-sm:sr-only", compact ? "mt-0.5" : "mt-2")}>
+                          {compact ? (
+                            // One Dashboard column: a short figure that fits the cell ("0.9R", "$1k"); the full figure is read out.
+                            <span className={cn("text-[11px] leading-4 font-semibold tabular-nums", TEXT[result])}>
+                              <span aria-hidden>{unit.tick(data?.value ?? r, 0.1)}</span>
+                              <span className="sr-only">{unit.full(data?.value ?? r)}</span>
+                            </span>
+                          ) : (
+                            <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{unit.full(data?.value ?? r)}</span>
+                          )}
+                          <span className={cn("type-label text-muted-foreground tabular-nums", compact && "sr-only")}>
                             {plural(data?.trades ?? 0, "trade")}
                           </span>
                         </div>
                       ) : data?.trades ? (
                         // Trades with no R: no result colour; money and pips still show, R reads "No R" (never 0R).
-                        <div className="mt-2 flex flex-col max-sm:sr-only">
-                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">{data.value !== undefined ? unit.full(data.value) : "No R"}</span>
-                          <span className="type-label text-muted-foreground tabular-nums">{plural(data.trades, "trade")}</span>
+                        <div className={cn("flex flex-col max-sm:sr-only", compact ? "mt-0.5" : "mt-2")}>
+                          <span className={cn("font-semibold tabular-nums text-muted-foreground", compact ? "text-[11px] leading-4" : "text-sm")}>{data.value !== undefined ? (compact ? unit.tick(data.value, 0.1) : unit.full(data.value)) : "No R"}</span>
+                          <span className={cn("type-label text-muted-foreground tabular-nums", compact && "sr-only")}>{plural(data.trades, "trade")}</span>
                         </div>
                       ) : null}
                     </td>
                   );
                 })}
-                <td className={cn("p-2 text-right align-top max-sm:h-12 max-sm:px-0 max-sm:py-1", height)}>
-                  <p className="type-micro text-muted-foreground max-sm:sr-only">Week {index + 1}</p>
+                <td className={cn("text-right align-top max-sm:h-12 max-sm:px-0 max-sm:py-1", compact ? "p-1" : "p-2", height)}>
+                  <p className={cn("type-micro text-muted-foreground max-sm:sr-only", compact && "sr-only")}>Week {index + 1}</p>
                   {future ? null : count > 0 ? (
                     // A week's total is coloured by its sign as shown (Q76), never by the ±0.1R band.
-                    <p className={cn("mt-1 text-sm font-semibold tabular-nums max-sm:text-[11px]", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
+                    <p className={cn("font-semibold tabular-nums max-sm:text-[11px]", compact ? "text-xs" : "mt-1 text-sm", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
                   ) : null}
                   {today !== undefined && week.every((d) => d === null || d > today) ? null : (
-                    <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 ? "mt-1" : "max-sm:sr-only")}>
+                    <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 ? "mt-1" : "max-sm:sr-only", compact && count > 0 && "sr-only")}>
                       {count === 0 ? "—" : plural(count, "trade")}
                     </p>
                   )}
