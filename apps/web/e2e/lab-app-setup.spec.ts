@@ -108,3 +108,10 @@ test("Today card states: a hit hero with other accounts, All limits open, trades
   await expect(several.getByRole("definition").filter({ hasText: /^1%/ })).not.toContainText("1R");
   await expect(page.locator("section[aria-labelledby=today-all-hit]")).toContainText("None · loss limit hit");
 });
+
+test("on an FOMC day the header names the blocked session and never offers it as the next open", async ({ page }) => {
+  await open(page, "/lab/app-shell/today/news");
+  const today = page.locator("section[aria-labelledby=today]");
+  await expect(today).toContainText("New York blocked today (FOMC)");
+  await expect(today).not.toContainText("New York opens in");
+});

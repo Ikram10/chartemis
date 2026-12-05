@@ -63,8 +63,10 @@ export type TodayBuffer =
 export interface TodayView {
   /** "Thu, 26 Nov". */
   readonly date: string;
-  /** "London opens in 0h 42m", or null with no sessions or none left today. */
+  /** "London opens in 0h 42m", or null with no sessions or none left today; a session your news rules block today is skipped. */
   readonly nextOpen: string | null;
+  /** "New York blocked today (FOMC)": sessions your news rules block today, or null (ux-reviewer, 5 Dec 2026). */
+  readonly blocked: string | null;
   readonly buffers: readonly TodayBuffer[];
   /** Risk per trade and the discretionary cap, %; each null when off. Null when neither is set. 1R on each buffer is the per-trade figure (D3). */
   readonly risk: { readonly perTrade: number | null; readonly discretionary: number | null } | null;
@@ -104,10 +106,29 @@ export function todayLimits(view: ChallengeView, dailyStopPct: number | null = n
  * @param tradesToday your trades opened today on Today's accounts (Q145), for Trades per day; omitted
  * or null when it isn't known, so nothing is shown rather than a guess.
  */
-export function todayView({ now, settings, accounts, tradesToday = null }: { now: SessionNow; settings: TradingSettings | null; accounts: readonly TodayAccount[]; tradesToday?: number | null }): TodayView {
+export function todayView({
+  now,
+  settings,
+  accounts,
+  tradesToday = null,
+  blocks = [],
+}: {
+  now: SessionNow;
+  settings: TradingSettings | null;
+  accounts: readonly TodayAccount[];
+  tradesToday?: number | null;
+  /** Today's releases that block a session (news lines with `blocks`): the session id and the release's name. */
+  blocks?: readonly { readonly session: string; readonly name: string }[];
+}): TodayView {
   const weekday = WEEKDAY[new Date(Date.UTC(now.year, now.month - 1, now.day)).getUTCDay()]!;
   const date = `${weekday}, ${now.day} ${MONTH[now.month - 1]}`;
-  const nextOpen = settings && settings.sessions.length ? sessionPhase(now, settings).next : null;
+  const known = blocks.filter((b) => settings?.sessions.some((s) => s.id === b.session));
+  const nextOpen = settings && settings.sessions.length ? sessionPhase(now, settings, new Set(known.map((b) => b.session))).next : null;
+  const bySession = new Map<string, string[]>();
+  for (const b of known) bySession.set(b.session, [...(bySession.get(b.session) ?? []), b.name]);
+  const blocked = bySession.size
+    ? [...bySession].map(([id, names]) => `${settings!.sessions.find((s) => s.id === id)!.label} blocked today (${[...new Set(names)].join(", ")})`).join(" · ")
+    : null;
   // Active accounts whose firm limits say what can still be lost today (a hit limit shows as 0), or
   // that need live equity first; an account with no loss limit has no row.
   const buffers: TodayBuffer[] = accounts
@@ -126,5 +147,5 @@ export function todayView({ now, settings, accounts, tradesToday = null }: { now
       : null;
   const max = settings?.risk.maxTradesPerDay ?? null;
   const tradesLeft = max !== null && tradesToday !== null ? { left: Math.max(0, max - tradesToday), taken: tradesToday, max } : null;
-  return { date, nextOpen, buffers, risk, tradesLeft, empty: !nextOpen && !buffers.length && !risk && !tradesLeft };
+  return { date, nextOpen, blocked, buffers, risk, tradesLeft, empty: !nextOpen && !buffers.length && !risk && !tradesLeft };
 }

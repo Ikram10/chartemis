@@ -86,6 +86,7 @@ export function TodayCard({
   tradesToday = null,
   id = "today",
   limitsOpen = false,
+  blocks: blocksIn,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -103,6 +104,8 @@ export function TodayCard({
   id?: string;
   /** Open All limits at first (the lab's states page). */
   limitsOpen?: boolean;
+  /** Sessions your news rules block today, when the news isn't shown on the card (the Today page has its calendar). */
+  blocks?: readonly { readonly session: string; readonly name: string }[];
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -113,7 +116,8 @@ export function TodayCard({
   const probe = todayView({ now: now ?? { year: 2026, month: 1, day: 1, hour: 0, minute: 0 }, settings, accounts });
   if (probe.empty && !settings?.sessions.length) return null;
   if (!clock) return <div aria-hidden className="card-surface h-40" />;
-  const view = todayView({ now: clock, settings, accounts, tradesToday });
+  const blocks = blocksIn ?? (news?.lines ?? []).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : []));
+  const view = todayView({ now: clock, settings, accounts, tradesToday, blocks });
   if (view.empty) return null;
   // R leads in R mode and in privacy (money hidden), as on the challenge card.
   const leadR = mode === "r" || hidden;
@@ -140,13 +144,15 @@ export function TodayCard({
       definitionLabel="What is Today?"
       definition="What you can still lose today before the tightest of your loss limits (the firm's daily and max loss, and your own daily stop), with the others under All limits; your risk per trade; and the trades left today. R left is rounded down; 1R is your risk per trade on the account's balance."
       aside={
-        view.nextOpen || toGrade?.count ? (
+        view.nextOpen || view.blocked || toGrade?.count ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {toGrade?.count ? (
               <Link href={toGrade.href as Route} className="type-label rounded-sm font-medium tabular-nums underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {toGrade.count} {toGrade.count === 1 ? "trade" : "trades"} to grade
               </Link>
             ) : null}
+            {/* A session your news rules block today is named, never offered as the next open (ux-reviewer). */}
+            {view.blocked ? <p className="type-label text-ochre">{view.blocked}</p> : null}
             {view.nextOpen ? <p className="type-label tabular-nums text-muted-foreground">{view.nextOpen}</p> : null}
           </div>
         ) : null

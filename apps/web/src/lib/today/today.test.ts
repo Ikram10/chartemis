@@ -86,6 +86,18 @@ describe("the Today card (3R-iv)", () => {
     expect(v.nextOpen).toMatch(/opens in \dh \d\dm$/);
   });
 
+  it("never offers a session your news rules block today as the next open, and names the block (ux-reviewer, 5 Dec 2026)", () => {
+    // 10:48 UK: New York (12:00) would be next; FOMC blocks it today, so nothing else opens today.
+    const v = todayView({ now: NOW, settings: LAB_SETTINGS, accounts: [], blocks: [{ session: "newYork", name: "FOMC" }, { session: "newYork", name: "FOMC" }] });
+    expect(v.nextOpen).toBeNull();
+    expect(v.blocked).toBe("New York blocked today (FOMC)");
+    // Before London: London is still next; a block on a session you don't have is ignored.
+    const early = todayView({ now: { ...NOW, hour: 6, minute: 0 }, settings: LAB_SETTINGS, accounts: [], blocks: [{ session: "newYork", name: "CPI" }, { session: "gone", name: "NFP" }] });
+    expect(early.nextOpen).toBe("London opens in 1h 00m");
+    expect(early.blocked).toBe("New York blocked today (CPI)");
+    expect(todayView({ now: NOW, settings: LAB_SETTINGS, accounts: [] }).blocked).toBeNull();
+  });
+
   describe("every limit (V1.1 P0-7)", () => {
     it("shows the FTMO 100k account's daily and max room and your daily stop, in money and R", () => {
       const v = todayView({ now: NOW, settings: LAB_SETTINGS, accounts: [account()] });

@@ -1661,8 +1661,8 @@
     - other-account lines name their limit;
     - "No R: Risk per trade is off" once settings exist;
     - new lab route `/lab/app-shell/today/states`.
+  - **Blocked sessions (Ikram, 5 Dec 2026):** a session your news rules block today is never offered as the next open; the header names it in ochre ("New York blocked today (FOMC)"), on the Dashboard and on Today → Prepare. The top-bar moon's tooltip still names the next session without news.
   - **Left (from the reviews):**
-    - on an FOMC day the header still says "New York opens in …" while News today blocks that session;
     - Trades left doesn't say when the room covers fewer full-risk trades;
     - % mode leads with money;
     - the (i) tip's text is read twice by screen readers (shared InfoTip);

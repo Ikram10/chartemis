@@ -28,13 +28,14 @@ function phaseOf(session: SessionSetting, sessions: readonly SessionSetting[]): 
   return PHASES[Math.round((i * (PHASES.length - 1)) / (ordered.length - 1))]!;
 }
 
-export function sessionPhase(now: SessionNow, settings: IndicatorSettings) {
+/** @param skip sessions not to offer as the next open (blocked today by a news rule; the Today card). */
+export function sessionPhase(now: SessionNow, settings: IndicatorSettings, skip: ReadonlySet<string> = new Set()) {
   const instant = zonedWallTimeToUtc(now.year, now.month, now.day, now.hour, now.minute, settings.timeZone);
   const session = sessionAt(instant, settings);
   // The next session that allows entries, on this date's real times (so shifted weeks are right).
   const date = `${now.year}-${String(now.month).padStart(2, "0")}-${String(now.day).padStart(2, "0")}`;
   const opening = sessionScheduleForDate(date, settings)
-    .filter((b) => settings.sessions.find((s) => s.id === b.id)?.entriesAllowed && b.start.getTime() > instant.getTime())
+    .filter((b) => settings.sessions.find((s) => s.id === b.id)?.entriesAllowed && !skip.has(b.id) && b.start.getTime() > instant.getTime())
     .sort((a, b) => a.start.getTime() - b.start.getTime())[0];
   const wait = opening ? Math.round((opening.start.getTime() - instant.getTime()) / 60_000) : 0;
   const next = opening ? `${opening.label} opens in ${Math.floor(wait / 60)}h ${String(wait % 60).padStart(2, "0")}m` : null;
