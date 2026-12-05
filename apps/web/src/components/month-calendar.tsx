@@ -120,7 +120,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           </Button>
         </div>
       )}
-      <table className="w-full flex-1 table-fixed border-separate border-spacing-1">
+      <table className="w-full table-fixed border-separate border-spacing-1">
         <caption className="sr-only">
           {title}: {unit.netName} per day and per week
         </caption>
@@ -142,6 +142,9 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             const traded = week.filter((d): d is number => d !== null && (days[d]?.r !== undefined || days[d]?.value !== undefined));
             const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
             const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
+            // V1.1 P1-2: a week wholly after today, with nothing in it, folds to a slim row.
+            const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
+            const height = future ? "h-8 py-1" : "h-21";
             return (
               <tr key={index}>
                 {week.map((day, column) => {
@@ -154,7 +157,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     <td
                       key={day}
                       aria-current={isToday ? "date" : undefined}
-                      className={cn("relative h-24 rounded-md p-2 align-top max-sm:h-12 max-sm:p-1", CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
+                      className={cn("relative rounded-md p-2 align-top max-sm:h-12 max-sm:p-1", height, CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
                     >
                       {summary(day) ? (
                         <button
@@ -202,11 +205,9 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     </td>
                   );
                 })}
-                <td className="h-24 p-2 text-right align-top max-sm:h-12 max-sm:px-0 max-sm:py-1">
+                <td className={cn("p-2 text-right align-top max-sm:h-12 max-sm:px-0 max-sm:py-1", height)}>
                   <p className="type-micro text-muted-foreground max-sm:sr-only">Week {index + 1}</p>
-                  {today !== undefined && week.every((d) => d === null || d > today) ? (
-                    <p className="type-label mt-1 text-muted-foreground">—</p>
-                  ) : count > 0 ? (
+                  {future ? null : count > 0 ? (
                     // A week's total is coloured by its sign as shown (Q76), never by the ±0.1R band.
                     <p className={cn("mt-1 text-sm font-semibold tabular-nums max-sm:text-[11px]", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
                   ) : null}
