@@ -1636,6 +1636,13 @@
   - the header slogan and stale copy removed;
   - kept visible on purpose: the swap sign on Add trade ("+ charge, − credit"), steps to take, and the backtest strip's "Not in these figures".
   - ui-reviewer and ux-reviewer majors fixed. Left, for a later pass: some cards still explain greying in a sentence (Models report intro, model page, bucket wins vs losses, backtest stats, Tools, Progress); bucket rows have no screen-reader "(low sample)"; greyed figures stay tab stops; the Add trade executions table scrolls sideways at 1280 with the sidebar open.
+- **P0-6 grade speed built** (branch `v1-1-p0-grade-speed`):
+  - **Mark rest met** in each section header: one click marks that section's blank rules met;
+  - **Mark all N met · A** beside Save & next for the whole trade. Both keep a rule already marked, and Ctrl+Z undoes them;
+  - from 1024px the score, verdict and Save & next sit at the top of the sticky left rail; below 1024px the bottom bar stays;
+  - the lab's empty screenshot zone is one line;
+  - ui-reviewer and ux-reviewer findings fixed. The ux blocker was a double-click on Mark rest met saving the trade. The buttons now stay in place with a fixed width and read "All marked", and a Save click within 400 ms of a mark is ignored.
+  - **Open:** a clean SLQ trade still takes 4 clicks, because the two needed pick-one tag rows (Setups, SLQ trend) sit outside "all met". Defaults aren't invented; whether the rail should list the tags still needed is for Ikram.
 
 ## Next actions, in order
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

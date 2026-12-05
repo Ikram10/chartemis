@@ -23,6 +23,22 @@ describe("the engine's grade makes a review save_review accepts (core reviewProb
     });
   }
 
+  it("one section's rest marked met touches only that section's blank rules, and Undo takes it back (V1.1 P0-6)", () => {
+    const g = createGrading(LAB_SOURCE);
+    const s = g.getState();
+    const model = LAB_SOURCE.models.find((m) => m.id === s.draft("19-nov").modelId)!;
+    const [first, second] = model.groups.filter((gr) => !gr.archived && gr.rules.some((r) => !r.archived && r.kind !== "info"));
+    const firstRules = first!.rules.filter((r) => !r.archived && r.kind !== "info");
+    s.change("19-nov", (d) => ({ ...d, results: { [firstRules[0]!.id]: "missed" } }));
+    g.getState().markAllMet("19-nov", first!.id);
+    const results = g.getState().draft("19-nov").results;
+    expect(results[firstRules[0]!.id]).toBe("missed");
+    for (const r of firstRules.slice(1)) expect(results[r.id]).toBe("met");
+    for (const r of second!.rules) expect(results[r.id]).toBeUndefined();
+    expect(g.getState().undoLast("19-nov")).toBe(true);
+    expect(Object.keys(g.getState().draft("19-nov").results)).toEqual([firstRules[0]!.id]);
+  });
+
   it("a trade with no R can't be prepared until its stop is typed", () => {
     const g = createGrading(LAB_SOURCE);
     g.getState().markAllMet("12-oct");

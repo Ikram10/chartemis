@@ -46,6 +46,48 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await expect(page.getByText(/2 trades graded this session/)).toBeVisible();
 });
 
+test("by mouse: Mark rest met per section, then for the whole trade (V1.1 P0-6)", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const sectionButtons = page.getByRole("button", { name: /^Mark rest met: / });
+  const before = await sectionButtons.count();
+  expect(before).toBeGreaterThan(1);
+  await sectionButtons.first().click();
+  await expect(sectionButtons).toHaveCount(before - 1);
+  await expect(footer(page)).not.toContainText("Within the rules");
+  await footer(page).getByRole("button", { name: /^Mark all \d+ met/ }).click();
+  await expect(sectionButtons).toHaveCount(0);
+  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page).getByRole("button", { name: /^Mark all \d+ met/ })).toHaveCount(0);
+  // The button stays where it was, so nothing slides under the pointer (ux-review).
+  await expect(footer(page).getByRole("button", { name: /^All marked/ })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Control+z");
+  await expect(footer(page)).not.toContainText("Within the rules");
+});
+
+test("a double-click on Mark all met never saves the trade (ux-review, V1.1 P0-6)", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  // Pick the needed tags first, so the trade could be saved.
+  for (const key of ["s", "Enter", "s", "Enter", "Escape"]) await page.keyboard.press(key);
+  await footer(page).getByRole("button", { name: /^Mark all \d+ met/ }).dblclick();
+  await expect(footer(page)).toContainText("ready to save");
+  await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
+});
+
+test("the score and Save sit in the left rail from 1024px, and in the bottom bar below it (V1.1 P0-6)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade/19-nov");
+  const rules = page.getByRole("region", { name: "Model" });
+  const rail = await footer(page).boundingBox();
+  const right = await rules.boundingBox();
+  expect(rail!.x + rail!.width).toBeLessThanOrEqual(right!.x);
+  await page.setViewportSize({ width: 900, height: 900 });
+  const bar = await footer(page).boundingBox();
+  expect(bar!.y + bar!.height).toBeGreaterThan(850);
+  await expect(footer(page).getByRole("button", { name: /^Save & next/ })).toBeVisible();
+});
+
 test("a missed hard rule asks for its reason, and Undo puts it back", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();

@@ -253,15 +253,19 @@ function Screenshot() {
         e.preventDefault();
         take(e.dataTransfer.files[0]);
       }}
-      className="flex aspect-video max-h-[70vh] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border border-dashed border-input text-center"
+      // Empty, it is one line, so it doesn't push the trade's numbers down (V1.1 P0-6).
+      className={cn(
+        "flex w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-input text-center",
+        src ? "aspect-video max-h-[40vh] flex-col" : "h-12 gap-2 px-3",
+      )}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised
         <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
       ) : (
         <>
-          <ImageUp aria-hidden strokeWidth={1.5} className="size-6 text-muted-foreground" />
-          <p className="type-body">Paste a screenshot (Ctrl+V) or drop it here</p>
+          <ImageUp aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
+          <p className="type-label">Paste (Ctrl+V) or drop a screenshot</p>
         </>
       )}
     </div>
@@ -366,6 +370,17 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
+  // Rules still blank across the model: what "Mark rest met" (A) would fill (V1.1 P0-6).
+  const restBlank = groups.reduce((n, g) => n + keyedRules(g.rules, v.outcome, draft.results).filter((r) => draft.results[r.id] === undefined).length, 0);
+  // A Save click right after a mark is a double-click, not a decision to save (ux-review, V1.1 P0-6).
+  const markedAt = useRef(Number.NEGATIVE_INFINITY);
+  /** `at` is the click's event time; a key press has none (no double-click to guard). */
+  const markRest = (at?: number) => {
+    if (restBlank === 0) return;
+    markedAt.current = at ?? Number.NEGATIVE_INFINITY;
+    store().markAllMet(slug);
+    say("Every rule left to grade marked met. Ctrl+Z to undo.");
+  };
 
   const set = (rule: ModelRule, result: RuleResult) => {
     store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: result } }));
@@ -386,8 +401,8 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   const [saving, setSaving] = useState(false);
   /** A refusal from the server (or no answer): shown beside Save; on a conflict, Reload. */
   const [serverError, setServerError] = useState<{ message: string; conflict: boolean } | null>(null);
-  const saveAndNext = async () => {
-    if (saving) return;
+  const saveAndNext = async (at?: number) => {
+    if (saving || (at !== undefined && at - markedAt.current < 400)) return;
     setServerError(null);
     const prepared = store().prepare(slug, clock());
     if (prepared.problems.length || !prepared.grade) {
@@ -507,7 +522,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         return ([...(buttons ?? [])].find((b) => b.getAttribute("aria-checked") === "true") ?? buttons?.[0])?.focus();
       }
       if (k === "t") return stopInput.current ? (e.preventDefault(), stopInput.current.focus()) : undefined;
-      if (k === "a") return (store().markAllMet(slug), say("Every rule left to grade marked met."));
+      if (k === "a") return markRest();
       if (k === "d") {
         store().change(slug, (d) => ({ ...d, discretionary: !d.discretionary }));
         return say(draft.discretionary ? "Discretionary off." : "Discretionary on.");
@@ -552,6 +567,89 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
           : null;
   // Net takes the colour of the result decided on R (Q78: neutral with no R).
   const netTone = v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
+
+  const actions = (rail: boolean) => (
+    <div className="flex flex-wrap items-center gap-2">
+      {problem && v.problems.includes(problem) ? (
+        <p className="type-label text-ochre" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {serverError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p className="type-label text-ochre">{serverError.message}</p>
+          {serverError.conflict ? (
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+              Reload
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {/* Always mounted at a fixed width, so Save never slides under the pointer after a mark. */}
+      <Button
+        variant="outline"
+        size={rail ? "default" : "lg"}
+        className="w-40 shrink-0 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
+        aria-disabled={restBlank === 0 ? true : undefined}
+        aria-keyshortcuts="a"
+        onClick={(e) => markRest(e.timeStamp)}
+      >
+        <Check aria-hidden strokeWidth={1.5} className="size-4" /> {restBlank ? `Mark all ${restBlank} met` : "All marked"}{" "}
+        <span aria-hidden className="type-micro font-mono opacity-80">
+          A
+        </span>
+      </Button>
+      <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" aria-keyshortcuts="Enter" className={rail ? "flex-1" : undefined} disabled={saving} aria-busy={saving || undefined}>
+        {saving ? (
+          "Saving…"
+        ) : (
+          <>
+            Save &amp; next{" "}
+            <span aria-hidden className="type-micro font-mono opacity-80">
+              Enter
+            </span>
+          </>
+        )}
+      </Button>
+    </div>
+  );
+  // The score, verdict, problems and Save: in the left rail from lg, in the bottom bar below it.
+  const scoreBlock = (rail: boolean) => (
+    <>
+      <div className={cn("flex flex-wrap items-center", rail ? "gap-3" : "gap-4")}>
+        <ScoreRing score={v.score} verdict={v.verdict} className={rail ? "size-16" : "size-[72px]"} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className={cn("flex flex-wrap gap-x-3 gap-y-1", rail ? "flex-col" : "items-center")}>
+            <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
+            <span className={cn(rail ? "type-section-title" : "type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
+              {VERDICT_LABELS[v.verdict]}
+            </span>
+            {v.aPlus ? (
+              <span className="inline-flex items-center gap-1">
+                <APlusLaurel size={18} />
+                <span className="type-label text-muted-foreground">A+</span>
+              </span>
+            ) : null}
+          </p>
+          <p className="type-label text-muted-foreground tabular-nums">
+            {scoreText(v.score)}
+            {v.outcome === null && v.score?.total ? " so far" : ""}
+            {v.problems.length ? "" : " · ready to save"}
+          </p>
+          {v.problems.length && !(problem && v.problems.includes(problem)) ? <p className="type-label text-ochre">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p> : null}
+        </div>
+        {rail ? null : actions(false)}
+      </div>
+      {rail ? actions(true) : null}
+      {Object.keys(saved).length ? (
+        <p className={cn("type-label text-muted-foreground", !rail && "mt-1")}>
+          <Link href={`${src.basePath}/done` as Route} className="underline underline-offset-4">
+            {Object.keys(saved).length} graded this session
+          </Link>
+        </p>
+      ) : null}
+    </>
+  );
 
   return (
     <div ref={root} tabIndex={-1} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
@@ -614,6 +712,10 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       >
         {/* Left: the screenshot and the trade's numbers. */}
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+          {/* First in the rail, so Save & next stays in view however tall the screenshots get (V1.1 P0-6). */}
+          <section aria-label="Score and verdict" className="card-surface hidden w-full max-w-[28rem] flex-col gap-3 p-4 lg:flex">
+            {scoreBlock(true)}
+          </section>
           {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
           <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
@@ -785,6 +887,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
           {groups.map((g, gi) => {
             const keyed = keyedRules(g.rules, v.outcome, draft.results);
             const isCurrent = gi === cur && keyed.length > 0;
+            const blank = keyed.filter((r) => draft.results[r.id] === undefined).length;
             return (
               <section
                 key={g.id}
@@ -792,15 +895,34 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                 onFocus={() => keyed.length && setCurrent(gi)}
                 className={cn("card-surface flex scroll-mb-32 flex-col gap-1 p-4", isCurrent && "shadow-[inset_3px_0_0_var(--color-foreground)]")}
               >
-                <h2 id={`group-${g.id}`} className="type-card-title flex items-baseline justify-between gap-2">
-                  <span>{g.title}</span>
+                <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+                  <h2 id={`group-${g.id}`} className="type-card-title">{g.title}</h2>
                   <span className="flex items-center gap-2">
                     {isCurrent ? (
                       <span className="type-label rounded-sm bg-raised px-1.5 font-normal text-foreground">{keyed.length === 1 ? "Key 1" : `Keys 1–${keyed.length}`}</span>
                     ) : null}
+                    {/* The section's blank rules in one click (V1.1 P0-6); a rule already marked keeps its result. */}
+                    {/* Stays in place once the section is done, so nothing moves under the pointer and focus stays put. */}
+                    {keyed.length > 0 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-32 justify-start font-normal aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
+                        aria-label={blank ? `Mark rest met: ${g.title}` : `${g.title}: all marked`}
+                        aria-disabled={blank ? undefined : true}
+                        onClick={(e) => {
+                          if (!blank) return;
+                          markedAt.current = e.timeStamp;
+                          store().markAllMet(slug, g.id);
+                          say(`${g.title}: the rest marked met. Ctrl+Z to undo.`);
+                        }}
+                      >
+                        <Check aria-hidden strokeWidth={1.5} className="size-3.5" /> {blank ? "Mark rest met" : "All marked"}
+                      </Button>
+                    ) : null}
                     <span className="type-label font-normal text-muted-foreground">{g.graded ? "Graded section" : "Not graded"}</span>
                   </span>
-                </h2>
+                </div>
                 <ul className="flex flex-col divide-y divide-border">
                   {g.rules.map((r) => {
                     const waits = v.outcome === null && r.kind !== "info" && r.appliesTo !== "always";
@@ -921,66 +1043,13 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         </div>
       </div>
 
-      {/* The score and verdict stay in view while grading. */}
-      <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
-        <div className="flex flex-wrap items-center gap-4">
-          <ScoreRing score={v.score} verdict={v.verdict} className="size-[72px]" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
-              <span className={cn("type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
-                {VERDICT_LABELS[v.verdict]}
-              </span>
-              {v.aPlus ? (
-                <span className="inline-flex items-center gap-1">
-                  <APlusLaurel size={18} />
-                  <span className="type-label text-muted-foreground">A+</span>
-                </span>
-              ) : null}
-            </p>
-            <p className="type-label text-muted-foreground tabular-nums">
-              {scoreText(v.score)}
-              {v.outcome === null && v.score?.total ? " so far" : ""}
-              {v.problems.length ? "" : " · ready to save"}
-            </p>
-            {v.problems.length && !(problem && v.problems.includes(problem)) ? <p className="type-label text-ochre">To save: {v.problems[0]}</p> : null}
-          </div>
-          <p aria-live="polite" className="sr-only">
-            {said}
-          </p>
-          {problem && v.problems.includes(problem) ? (
-            <p className="type-label text-ochre" role="alert">
-              {problem}
-            </p>
-          ) : null}
-          {serverError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2">
-              <p className="type-label text-ochre">{serverError.message}</p>
-              {serverError.conflict ? (
-                <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                  Reload
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          <Button onClick={saveAndNext} size="lg" disabled={saving} aria-busy={saving || undefined}>
-            {saving ? (
-              "Saving…"
-            ) : (
-              <>
-                Save &amp; next <span className="type-micro font-mono opacity-80">Enter</span>
-              </>
-            )}
-          </Button>
-        </div>
-        {Object.keys(saved).length ? (
-          <p className="type-label mt-1 text-muted-foreground">
-            <Link href={`${src.basePath}/done` as Route} className="underline underline-offset-4">
-              {Object.keys(saved).length} graded this session
-            </Link>
-          </p>
-        ) : null}
+      {/* Below lg the score bar stays at the bottom; from lg it sits in the left rail (V1.1 P0-6). */}
+      <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur lg:hidden">
+        {scoreBlock(false)}
       </section>
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
     </div>
   );
 }
