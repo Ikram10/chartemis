@@ -46,10 +46,9 @@ test("Custom stats: after a loss lists the five trades, linked", async ({ page }
   await expect(list.getByRole("link")).toHaveCount(5);
 });
 
-test("Tools menu: the three tools are reachable from the Reports nav", async ({ page }) => {
+test("Tools: the three tools are reachable from the Reports sub-nav", async ({ page }) => {
   await open(page, "/lab/reports/performance");
-  await page.getByRole("button", { name: "Tools" }).filter({ visible: true }).click();
-  await page.getByRole("menuitem", { name: "Pivot grid" }).click();
+  await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Pivot grid" }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/pivot/);
 });
 

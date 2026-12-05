@@ -162,8 +162,8 @@ test("Mood & psychology sample: labelled as sample values", async ({ page }) => 
   await expect(page.locator("section[aria-labelledby=mood-title]")).toBeVisible();
 });
 
-test("the Reports menu lists the five bucket reports", async ({ page }) => {
+test("the Reports sub-nav lists the five bucket reports", async ({ page }) => {
   await open(page, "/lab/reports/performance");
-  await page.getByRole("navigation", { name: "Reports" }).getByRole("button", { name: /^Reports/ }).click();
-  for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
 });

@@ -147,7 +147,7 @@ test("Models and rules: each model's figures, each rule's follow rate and cost; 
   await open(page, "/lab/reports/models");
   await expect(page.getByRole("heading", { name: "Traditional SMC" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "SLQ" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Reports" })).toContainText("Reports: Models");
+  await expect(page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Models and rules" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(/Discretionary trades are left out/)).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Rule cost" }).first()).toBeVisible();
   const card = page.locator("section[aria-labelledby=model-smc]");
