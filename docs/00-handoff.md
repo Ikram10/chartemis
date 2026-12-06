@@ -1732,7 +1732,7 @@
 - **Applied without an answer:** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
 - **Built (PR 1):** core `trade/costs.ts` and the spec on `Instrument`; rates through `pipValueFor`, `deriveEntry`, `positionSize` and quick entry; migration 0030; Settings → Instruments "Contract and costs". Live trades are unchanged (Q115).
 - **Checks:** typecheck, lint, 1,753 unit tests, the PGlite SQL checks, build, e2e and `pnpm screens`. rules-auditor and db-security-auditor findings fixed or moved to PR 2 (listed in the spec).
-- **Not yet:** the UI review, commit, PR, and 0030 on staging (Ikram's go-ahead). PR 2: the workbench, sessions, Add trade, the trade page and the rate lock under a race.
+- **PR #97** opened (6 Dec 2026), stacked on #96; UI review fixes in. **Not yet:** 0030 on staging (Ikram's go-ahead). PR 2: the workbench, sessions, Add trade, the trade page and the rate lock under a race.
 
 ## Next actions, in order
 0. **V1.2 P0-1:** commit `v1-2-live-gate`, open its PR, and Ikram's staging test (above). V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
