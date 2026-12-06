@@ -137,7 +137,8 @@ function templateSlice(scope: SettingsScope, t: SettingsTemplate, current: Tradi
     const byTemplate = new Map(t.instruments.map((i) => [key(i.symbol), i]));
     const mine = rows.map((r) => {
       const ti = byTemplate.get(key(r.symbol));
-      return ti ? { ...ti, id: r.id, archived: false } : { ...r, archived: true };
+      // Your own spec and costs stay unless the template names them (V1.2 P0-2, P0-3).
+      return ti ? { ...r, ...ti, id: r.id, archived: false } : { ...r, archived: true };
     });
     const have = new Set(rows.map((r) => key(r.symbol)));
     // A new id for each added row: the template's ids are its symbols, and a saved row's id is a uuid.

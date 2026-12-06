@@ -1727,6 +1727,13 @@
 - **Checks:** typecheck, lint, 1,699 unit tests, build and e2e pass.
 - **Not yet:** commit, PR, and Ikram's staging test (a session with graded and ungraded trades, "All accounts" selected: no backtest account in the selector or trade in Trades, Export CSV, Trade Notes, Models, the to-grade count or `/grade`; Older / Newer stay in the session).
 
+## V1.2 P0-2 to P0-4: any market, its own costs, a session's rate (6 Dec 2026; branch `v1-2-markets-core`, stacked on #96; 0030 not applied anywhere)
+- **Decided (Ikram, 6 Dec 2026):** extend the pip model (unit, price step name, size step, smallest size; Stock and Future); per-instrument costs (commission per unit up to 4 decimals, fee per trade, % of notional), the session's cost per unit kept as an override; a fixed rate per foreign currency on a backtest session, locked once it has trades; the instrument's words on single-trade screens. Spec: `docs/phases/v1-2.md`.
+- **Applied without an answer:** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
+- **Built (PR 1):** core `trade/costs.ts` and the spec on `Instrument`; rates through `pipValueFor`, `deriveEntry`, `positionSize` and quick entry; migration 0030; Settings → Instruments "Contract and costs". Live trades are unchanged (Q115).
+- **Checks:** typecheck, lint, 1,753 unit tests, the PGlite SQL checks, build, e2e and `pnpm screens`. rules-auditor and db-security-auditor findings fixed or moved to PR 2 (listed in the spec).
+- **Not yet:** the UI review, commit, PR, and 0030 on staging (Ikram's go-ahead). PR 2: the workbench, sessions, Add trade, the trade page and the rate lock under a race.
+
 ## Next actions, in order
 0. **V1.2 P0-1:** commit `v1-2-live-gate`, open its PR, and Ikram's staging test (above). V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

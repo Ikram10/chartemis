@@ -2,8 +2,9 @@ import { LINE_BREAK } from "../models/types";
 
 /**
  * A backtest session (Phase 6B, migration 0027): one model on one backtest account, the market range
- * replayed, and the quick-entry cost model (risk % and cost per lot). `sessionProblems` gives the
- * problems in 0027 `backtest_session_problem`'s words and order (a drift test runs both).
+ * replayed, and the quick-entry cost model (risk %, an optional cost per unit, and fixed currency
+ * rates, V1.2 P0-3/P0-4, 0030). `sessionProblems` gives the problems in `backtest_session_problem`'s
+ * words and order (a drift test runs both).
  */
 
 export interface BacktestSessionInput {
@@ -19,7 +20,10 @@ export interface BacktestSessionInput {
   readonly symbol: string | null;
   /** % of the balance risked per trade; null = no risk % (quick entry uses 1.00 lot, guardrail 1). */
   readonly riskPct: number | null;
-  readonly commissionPerLot: number;
+  /** Round-turn cost per unit for every trade (an override); null = each instrument's own costs. */
+  readonly commissionPerLot: number | null;
+  /** Fixed rates from a foreign currency into the account's, e.g. { USD: 0.79 } (V1.2 P0-4). */
+  readonly fxRates: Readonly<Record<string, number>>;
   /** The sample goal in trades, or null. */
   readonly targetTrades: number | null;
 }
@@ -34,7 +38,8 @@ export interface BacktestSessionPayload {
   readonly range_to: string;
   readonly symbol: string | null;
   readonly risk_pct: number | null;
-  readonly commission_per_lot: number;
+  readonly commission_per_lot: number | null;
+  readonly fx_rates: Readonly<Record<string, number>>;
   readonly target_trades: number | null;
 }
 
@@ -50,6 +55,7 @@ export function sessionPayload(input: BacktestSessionInput): BacktestSessionPayl
     symbol: symbol === "" ? null : symbol,
     risk_pct: input.riskPct,
     commission_per_lot: input.commissionPerLot,
+    fx_rates: Object.fromEntries(Object.entries(input.fxRates).map(([k, v]) => [k.trim().toUpperCase(), v])),
     target_trades: input.targetTrades,
   };
 }
@@ -62,7 +68,8 @@ export const SESSION_PROBLEMS = {
   range: "The market range must end on or after its start.",
   symbol: "A symbol is up to 20 letters or digits, with no spaces.",
   risk: "Risk per trade must be more than 0% and at most 100%, with at most 2 decimals.",
-  cost: "Cost per lot must be from 0 to 1,000, with at most 2 decimals.",
+  cost: "Cost per unit must be from 0 to 1,000, with at most 4 decimals.",
+  rates: "Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.",
   target: "The sample goal is a whole number of trades from 1 to 10,000.",
 } as const;
 
@@ -77,8 +84,19 @@ export function isSessionDate(s: unknown): s is string {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
-/** Exactly 2 decimals or fewer, as 0027 reads the number (0.1 + 0.2 is not 0.3). */
-const decimals2 = (v: number) => Number(v.toFixed(2)) === v;
+/** Exactly `d` decimals or fewer, as SQL reads the number (0.1 + 0.2 is not 0.3). */
+const decimals = (v: number, d: number) => Number(v.toFixed(d)) === v;
+const decimals2 = (v: number) => decimals(v, 2);
+
+/** At most 10 rates, each a three-letter currency and a number in (0, 1,000,000] with 6 decimals at most. */
+export function ratesOk(r: unknown): boolean {
+  if (typeof r !== "object" || r === null || Array.isArray(r)) return false;
+  const entries = Object.entries(r as Record<string, unknown>);
+  return (
+    entries.length <= 10 &&
+    entries.every(([k, v]) => /^[A-Z]{3}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 1_000_000 && decimals(v, 6))
+  );
+}
 
 /** Every problem, in 0027's order; the database raises the first. */
 export function sessionProblems(p: BacktestSessionPayload): string[] {
@@ -92,7 +110,9 @@ export function sessionProblems(p: BacktestSessionPayload): string[] {
   else if (p.range_to < p.range_from) out.push(SESSION_PROBLEMS.range);
   if (p.symbol !== null && (typeof p.symbol !== "string" || !/^[A-Za-z0-9._-]{1,20}$/.test(p.symbol))) out.push(SESSION_PROBLEMS.symbol);
   if (p.risk_pct !== null && !(typeof p.risk_pct === "number" && Number.isFinite(p.risk_pct) && p.risk_pct > 0 && p.risk_pct <= 100 && decimals2(p.risk_pct))) out.push(SESSION_PROBLEMS.risk);
-  if (!(typeof p.commission_per_lot === "number" && Number.isFinite(p.commission_per_lot) && p.commission_per_lot >= 0 && p.commission_per_lot <= 1000 && decimals2(p.commission_per_lot))) out.push(SESSION_PROBLEMS.cost);
+  const c = p.commission_per_lot;
+  if (c !== null && !(typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 1000 && decimals(c, 4))) out.push(SESSION_PROBLEMS.cost);
+  if (!ratesOk(p.fx_rates)) out.push(SESSION_PROBLEMS.rates);
   if (p.target_trades !== null && !(typeof p.target_trades === "number" && Number.isInteger(p.target_trades) && p.target_trades >= 1 && p.target_trades <= 10000)) out.push(SESSION_PROBLEMS.target);
   return out;
 }

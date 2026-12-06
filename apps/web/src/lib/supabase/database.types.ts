@@ -362,8 +362,9 @@ export type Database = {
         Row: {
           account_id: string
           archived_at: string | null
-          commission_per_lot: number
+          commission_per_lot: number | null
           created_at: string
+          fx_rates: Json
           id: string
           model_id: string
           name: string
@@ -381,8 +382,9 @@ export type Database = {
         Insert: {
           account_id: string
           archived_at?: string | null
-          commission_per_lot?: number
+          commission_per_lot?: number | null
           created_at?: string
+          fx_rates?: Json
           id: string
           model_id: string
           name: string
@@ -399,8 +401,9 @@ export type Database = {
         Update: {
           account_id?: string
           archived_at?: string | null
-          commission_per_lot?: number
+          commission_per_lot?: number | null
           created_at?: string
+          fx_rates?: Json
           id?: string
           model_id?: string
           name?: string
@@ -585,47 +588,68 @@ export type Database = {
         Row: {
           archived_at: string | null
           asset_class: string
+          commission_per_unit: number | null
           created_at: string
+          fee_per_trade: number | null
           id: string
           label: string
+          min_size: number
+          notional_pct: number | null
           pip_size: number
           pip_value_amount: number
           pip_value_currency: string
           pip_value_kind: string
           rev: number
+          size_step: number
           sort: number
+          step_name: string
           symbol: string
+          unit: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           archived_at?: string | null
           asset_class: string
+          commission_per_unit?: number | null
           created_at?: string
+          fee_per_trade?: number | null
           id?: string
           label: string
+          min_size?: number
+          notional_pct?: number | null
           pip_size: number
           pip_value_amount: number
           pip_value_currency?: string
           pip_value_kind: string
           rev?: number
+          size_step?: number
           sort?: number
+          step_name?: string
           symbol: string
+          unit?: string
           user_id?: string
         }
         Update: {
           archived_at?: string | null
           asset_class?: string
+          commission_per_unit?: number | null
           created_at?: string
+          fee_per_trade?: number | null
           id?: string
           label?: string
+          min_size?: number
+          notional_pct?: number | null
           pip_size?: number
           pip_value_amount?: number
           pip_value_currency?: string
           pip_value_kind?: string
           rev?: number
+          size_step?: number
           sort?: number
+          step_name?: string
           symbol?: string
+          unit?: string
           user_id?: string
         }
         Relationships: []

@@ -7,7 +7,7 @@ import { isValidTimeZone } from "../accounts/limits";
 import { LINE_BREAK } from "../models/types";
 import { hasJanuarySummerTime } from "../time/sessions";
 import { newsCatalogueEntry } from "./news-catalogue";
-import type { Instrument, TradingSettings } from "./types";
+import { SIZE_UNITS, STEP_NAMES, ASSET_CLASSES, type Instrument, type TradingSettings } from "./types";
 
 export const SETTINGS_LIMITS = { label: 40, sessions: 12, windows: 24, instruments: 100, symbol: 20 } as const;
 
@@ -155,7 +155,16 @@ export function settingsIssues(s: TradingSettings): SettingsIssue[] {
 
 export const settingsProblems = (s: TradingSettings): string[] => [...new Set(settingsIssues(s).map((i) => i.message))];
 
-export function instrumentIssues(instruments: readonly Pick<Instrument, "id" | "symbol" | "label" | "pipSize" | "pipValue">[]): SettingsIssue[] {
+/** The instrument fields `instrumentIssues` checks. */
+export type InstrumentChecked = Pick<Instrument, "id" | "symbol" | "label" | "pipSize" | "pipValue"> &
+  Partial<Pick<Instrument, "assetClass" | "unit" | "stepName" | "sizeStep" | "minSize" | "costs">>;
+
+/** At most `d` decimals, as SQL reads the number (0.1 + 0.2 is not 0.3). */
+const decimals = (v: number, d: number) => Number(v.toFixed(d)) === v;
+/** A whole number of steps (1.5 contracts is not, with a step of 1). Compared in 10⁻⁸ units, as SQL compares numerics exactly. */
+const onStep = (v: number, step: number) => Math.round(v * 1e8) % Math.round(step * 1e8) === 0;
+
+export function instrumentIssues(instruments: readonly InstrumentChecked[]): SettingsIssue[] {
   const issues: SettingsIssue[] = [];
   if (instruments.length > SETTINGS_LIMITS.instruments) issues.push({ field: "instruments", message: `At most ${SETTINGS_LIMITS.instruments} instruments.` });
   const symbols = new Set<string>();
@@ -169,9 +178,26 @@ export function instrumentIssues(instruments: readonly Pick<Instrument, "id" | "
     label(add("label"), where, i.label);
     if (!(finite(i.pipSize) && i.pipSize > 0 && i.pipSize <= 1000)) add("pipSize")(`${where}: the pip size must be above 0.`);
     if (!(finite(i.pipValue.amount) && i.pipValue.amount > 0 && i.pipValue.amount <= 1_000_000)) add("pipValue")(`${where}: the pip value must be above 0.`);
+    // V1.2 P0-2 to P0-4: the contract spec, the pip value's currency and the instrument's costs.
+    if (i.assetClass !== undefined && !(ASSET_CLASSES as readonly string[]).includes(i.assetClass)) add("assetClass")(`${where}: choose an asset class.`);
+    if (i.unit !== undefined && !(SIZE_UNITS as readonly string[]).includes(i.unit)) add("unit")(`${where}: choose a unit.`);
+    if (i.stepName !== undefined && !(STEP_NAMES as readonly string[]).includes(i.stepName)) add("stepName")(`${where}: choose pip, tick or point.`);
+    const currency = i.pipValue.currency;
+    if (currency !== undefined && !/^[A-Z]{3}$/.test(currency)) add("currency")(`${where}: a currency is three capital letters, like USD.`);
+    const step = i.sizeStep;
+    if (step !== undefined && !(finite(step) && step >= 1e-8 && step <= 1_000_000 && decimals(step, 8))) {
+      add("sizeStep")(`${where}: the size step must be from 0.00000001 to 1,000,000.`);
+    } else if (i.minSize !== undefined && !(finite(i.minSize) && i.minSize >= (step ?? 0.01) && i.minSize <= 1_000_000 && decimals(i.minSize, 8) && onStep(i.minSize, step ?? 0.01))) {
+      add("minSize")(`${where}: the smallest size must be a whole number of size steps, from one step to 1,000,000.`);
+    }
+    const c = i.costs;
+    const cost = (v: number | null | undefined, max: number, d: number) => v === undefined || v === null || (finite(v) && v >= 0 && v <= max && decimals(v, d));
+    if (!cost(c?.commissionPerUnit, 10_000, 4)) add("commission")(`${where}: commission per unit must be from 0 to 10,000, with at most 4 decimals.`);
+    if (!cost(c?.feePerTrade, 10_000, 2)) add("fee")(`${where}: the fee per trade must be from 0 to 10,000, with at most 2 decimals.`);
+    if (!cost(c?.notionalPct, 10, 4)) add("notional")(`${where}: the % of notional must be from 0 to 10, with at most 4 decimals.`);
   });
   return issues;
 }
 
-export const instrumentProblems = (instruments: readonly Pick<Instrument, "id" | "symbol" | "label" | "pipSize" | "pipValue">[]): string[] =>
+export const instrumentProblems = (instruments: readonly InstrumentChecked[]): string[] =>
   instrumentIssues(instruments).map((i) => i.message);

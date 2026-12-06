@@ -61,7 +61,7 @@ begin
   end if;
   if exists (
     select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
-    where ns.nspname = 'public' and pr.proname in ('is_backtest_account', 'backtest_date_ok', 'backtest_num_ok', 'backtest_session_problem',
+    where ns.nspname = 'public' and pr.proname in ('is_backtest_account', 'backtest_date_ok', 'backtest_num_ok', 'backtest_rates_ok', 'backtest_session_problem',
                                                     'trades_backtest_session_guard', 'backtest_account_guard')
       and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
   ) then
@@ -100,7 +100,7 @@ begin
   insert into public.models (id, user_id, name, slug) values (mdl, a, 'SLQ', 'slq'), (mdl2, a, 'SMC 2.0', 'smc-2-0');
 
   sess := jsonb_build_object('name', '  Jan 2026 London  ', 'account_id', acc_bt, 'model_id', mdl, 'studied_on', '2026-12-02',
-    'range_from', '2026-01-05', 'range_to', '2026-01-30', 'symbol', 'EURUSD', 'risk_pct', 1, 'commission_per_lot', 5, 'target_trades', 100);
+    'range_from', '2026-01-05', 'range_to', '2026-01-30', 'symbol', 'EURUSD', 'risk_pct', 1, 'commission_per_lot', 5, 'fx_rates', '{}'::jsonb, 'target_trades', 100);
   good := jsonb_build_object(
     'id', t1, 'accountId', acc_bt, 'instrumentId', inst, 'modelId', mdl, 'discretionary', false, 'direction', 'short',
     'tradeType', 'live', 'noStop', false, 'stop', 1.08525, 'target', 1.08225, 'entry', null, 'openedAt', null,
@@ -140,7 +140,10 @@ begin
       ('symbol space', sess || '{"symbol": "EUR USD"}', 'A symbol is up to 20 letters or digits, with no spaces.'),
       ('zero risk', sess || '{"risk_pct": 0}', 'Risk per trade must be more than 0% and at most 100%, with at most 2 decimals.'),
       ('3 decimals', sess || '{"risk_pct": 1.005}', 'Risk per trade must be more than 0% and at most 100%, with at most 2 decimals.'),
-      ('negative cost', sess || '{"commission_per_lot": -1}', 'Cost per lot must be from 0 to 1,000, with at most 2 decimals.'),
+      ('negative cost', sess || '{"commission_per_lot": -1}', 'Cost per unit must be from 0 to 1,000, with at most 4 decimals.'),
+      ('cost 5 decimals', sess || '{"commission_per_lot": 0.00451}', 'Cost per unit must be from 0 to 1,000, with at most 4 decimals.'),
+      ('rate in lower case', sess || '{"fx_rates": {"usd": 0.79}}', 'Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.'),
+      ('rate 0', sess || '{"fx_rates": {"USD": 0}}', 'Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.'),
       ('zero goal', sess || '{"target_trades": 0}', 'The sample goal is a whole number of trades from 1 to 10,000.'),
       ('half goal', sess || '{"target_trades": 2.5}', 'The sample goal is a whole number of trades from 1 to 10,000.')
     ) c(label, doc, want)
@@ -157,6 +160,8 @@ begin
       ('extra key', sess || '{"notes": "x"}'),
       ('name as number', sess || '{"name": 3}'),
       ('risk as text', sess || '{"risk_pct": "1"}'),
+      ('rates as a list', sess || '{"fx_rates": []}'),
+      ('no rates', sess - 'fx_rates'),
       ('B''s account', sess || jsonb_build_object('account_id', acc_b)),
       ('unknown model', sess || jsonb_build_object('model_id', gen_random_uuid()))
     ) c(label, doc)
@@ -244,6 +249,19 @@ begin
   end loop;
   perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl, 'account_id', acc_bt2), 1);
   perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'account_id', acc_bt), 2);
+  -- V1.2 P0-3/P0-4 (0030): a used session keeps its rates; one with no trades may set them, and may
+  -- leave the cost to each instrument (null) or set one with 4 decimals.
+  msg := null;
+  begin
+    perform public.save_backtest_session(s1, sess || '{"fx_rates": {"USD": 0.79}}', 2);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A session with trades keeps its currency rates.' then raise exception 'FAILED: a used session changed its rates (%)', msg; end if;
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'commission_per_lot', null, 'fx_rates', '{"USD": 0.79, "EUR": 0.851234}'::jsonb), 3);
+  if (select commission_per_lot is null and fx_rates = '{"USD": 0.79, "EUR": 0.851234}'::jsonb from public.backtest_sessions where id = s2) is not true then
+    raise exception 'FAILED: a session with rates and no cost override';
+  end if;
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'commission_per_lot', 0.0045), 4);
+  if (select commission_per_lot from public.backtest_sessions where id = s2) <> 0.0045 then raise exception 'FAILED: a 4-decimal cost'; end if;
 
   -- Archived: read only, no new trades; restored, it takes them again.
   v := public.set_backtest_session_archived(s1, true, 2);

@@ -12,6 +12,7 @@ const ROUTES = [
   "/lab/settings/sessions/problem",
   "/lab/settings/news",
   "/lab/settings/instruments",
+  "/lab/settings/instruments/open",
 ] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {

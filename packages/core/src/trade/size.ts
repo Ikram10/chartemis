@@ -3,16 +3,17 @@
  * the balance, the entry, the stop and the instrument's pip value. No price feed: everything comes from
  * your settings and what you type.
  *
- * - Lots are **rounded down** to 0.01, so the trade never risks more than the % you set (the same rule
+ * - Lots are **rounded down** to the instrument's size step (0.01 lot, 1 contract…; V1.2 P0-2), so the trade never risks more than the % you set (the same rule
  *   quick entry sizes backtest trades with). Costs are not in the sizing; R stays after costs when saved.
- * - When even 0.01 lot risks more than the %, the answer is 0.01 with `aboveRisk` (a warning, never a
+ * - When even the instrument's minimum size risks more than the %, the answer is that minimum with `aboveRisk` (a warning, never a
  *   block, as Q185).
  * - A stop that isn't on the loss side, or no pip value in the account's currency (Q115), gives a problem
  *   and no lots: nothing is guessed.
  */
 
-import type { Instrument } from "../settings/types";
-import { pipValueFor } from "./pip";
+import { instrumentSpec, type Instrument } from "../settings/types";
+import { floorToStep } from "./costs";
+import { pipValueFor, type CurrencyRates } from "./pip";
 import { validateStop } from "./stop";
 
 export interface PositionSizeInput {
@@ -23,8 +24,10 @@ export interface PositionSizeInput {
   readonly riskPct: number;
   /** The balance the % is of (the account's balance now). */
   readonly balance: number;
-  readonly instrument: Pick<Instrument, "symbol" | "pipSize" | "pipValue">;
+  readonly instrument: Pick<Instrument, "symbol" | "pipSize" | "pipValue" | "sizeStep" | "minSize">;
   readonly accountCurrency: string;
+  /** A backtest session's fixed rates (V1.2 P0-4); live trades pass none. */
+  readonly rates?: CurrencyRates;
 }
 
 export type PositionSizeProblem = "entry" | "stop" | "risk" | "balance" | "pip-value";
@@ -39,7 +42,7 @@ export type PositionSize =
       readonly riskPct: number;
       /** The money the % allows. */
       readonly allowed: number;
-      /** 0.01 lot already risks more than the %: the stop is too wide for the balance. */
+      /** The instrument's minimum size already risks more than the %: the stop is too wide for the balance. */
       readonly aboveRisk: boolean;
     }
   | { readonly ok: false; readonly problem: PositionSizeProblem };
@@ -47,8 +50,6 @@ export type PositionSize =
 export const SIZE_STEP_LOTS = 0.01;
 
 const finite = (n: number) => Number.isFinite(n);
-/** Rounded down to 0.01 lot, with slack for binary fractions (0.29 × 100 = 28.999…). */
-const floorLots = (v: number): number => Math.floor(v * 100 + 1e-9) / 100;
 
 export function positionSize(input: PositionSizeInput): PositionSize {
   const { direction, entry, stop, riskPct, balance, instrument, accountCurrency } = input;
@@ -56,14 +57,15 @@ export function positionSize(input: PositionSizeInput): PositionSize {
   if (!finite(stop) || stop <= 0 || !validateStop(direction, entry, stop).ok) return { ok: false, problem: "stop" };
   if (!finite(riskPct) || riskPct <= 0) return { ok: false, problem: "risk" };
   if (!finite(balance) || balance <= 0) return { ok: false, problem: "balance" };
-  const perLot = pipValueFor(instrument, accountCurrency, entry);
+  const perLot = pipValueFor(instrument, accountCurrency, entry, input.rates);
   if (perLot === null || !(perLot > 0)) return { ok: false, problem: "pip-value" };
 
   const stopPips = Math.abs(entry - stop) / instrument.pipSize;
   const allowed = (balance * riskPct) / 100;
-  let lots = floorLots(allowed / (stopPips * perLot));
-  const aboveRisk = lots < SIZE_STEP_LOTS;
-  if (aboveRisk) lots = SIZE_STEP_LOTS;
+  const { sizeStep, minSize } = instrumentSpec(instrument);
+  let lots = floorToStep(allowed / (stopPips * perLot), sizeStep);
+  const aboveRisk = lots < minSize;
+  if (aboveRisk) lots = minSize;
   const risk = lots * stopPips * perLot;
   return { ok: true, lots, stopPips, risk, riskPct: (risk / balance) * 100, allowed, aboveRisk };
 }

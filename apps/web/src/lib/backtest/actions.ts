@@ -93,7 +93,16 @@ export async function saveSession(form: unknown, id: unknown, rev: unknown, auto
     if (!made.ok) return made;
     parsed = { ...parsed, accountId: made.id };
   }
-  const payload = sessionPayloadOf(parsed);
+  let payload = sessionPayloadOf(parsed);
+  // V1.2 P0-4: the session form names no rates yet, so an edit keeps the stored ones (0030 refuses
+  // changing them once the session has trades, and an unused session must not lose them).
+  if (rev > 0) {
+    const stored = await supabase.from("backtest_sessions").select("fx_rates").eq("id", id).maybeSingle();
+    if (stored.error) return { ok: false, message: "This session couldn't be read just now. Try again." };
+    if (stored.data && stored.data.fx_rates && typeof stored.data.fx_rates === "object" && !Array.isArray(stored.data.fx_rates)) {
+      payload = { ...payload, fx_rates: stored.data.fx_rates as Record<string, number> };
+    }
+  }
   const problem = sessionProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
   // Light checks for a plain message: the account is one of yours on a backtest type, the model is

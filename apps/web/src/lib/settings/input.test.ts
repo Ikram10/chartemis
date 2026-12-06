@@ -13,6 +13,7 @@ const row = (id = "0b6c1c7e-3f1a-4c2b-9d7e-1a2b3c4d5e6f") => ({
   assetClass: "forex",
   pipSize: 0.0001,
   pipValue: { kind: "fixed", amount: 10 },
+  costs: { commissionPerUnit: null, feePerTrade: null, notionalPct: null },
   archived: false,
 });
 
@@ -59,7 +60,15 @@ describe("parseInstrumentRows", () => {
     expect(parseInstrumentRows([row("0B6C1C7E-3F1A-4C2B-9D7E-1A2B3C4D5E6F")])).toEqual([row()]);
   });
 
+  it("reads the contract spec, the currency and the costs (V1.2 P0-2 to P0-4)", () => {
+    const es = { ...row(), assetClass: "future", unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1, pipValue: { kind: "fixed", amount: 12.5, currency: "USD" }, costs: { commissionPerUnit: 4.5, feePerTrade: null, notionalPct: null } };
+    expect(parseInstrumentRows([es])).toEqual([es]);
+  });
+
   it.each([
+    ["an unknown unit", [{ ...row(), unit: "bar" }]],
+    ["an unknown step name", [{ ...row(), stepName: "cent" }]],
+    ["a cost as text", [{ ...row(), costs: { commissionPerUnit: "5" } }]],
     ["a non-uuid id", [row("EURUSD")]],
     ["a duplicate id", [row(), row()]],
     ["an unknown asset class", [{ ...row(), assetClass: "bond" }]],

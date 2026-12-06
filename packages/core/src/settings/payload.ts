@@ -2,7 +2,7 @@
  * Settings and instruments as 0016 stores them: core's shape with no `src` (a template's sources
  * stay in the template). The settings pages save this, and the London/NY FX setup sends it.
  */
-import type { Instrument, TradingSettings } from "./types";
+import { instrumentSpec, PIP_VALUE_DEFAULT_CURRENCY, type Instrument, type TradingSettings } from "./types";
 
 /** The settings document as 0016 stores it: core's shape with no `src` (sources stay in the template). */
 export type SettingsPayload = TradingSettings;
@@ -24,11 +24,22 @@ export function settingsPayload(s: TradingSettings): SettingsPayload {
   };
 }
 
-export const instrumentPayload = ({ symbol, label, assetClass, pipSize, pipValue }: Instrument): InstrumentPayload => ({
-  symbol,
-  label,
-  assetClass,
-  pipSize,
-  pipValue: { ...pipValue },
-});
-
+/**
+ * An instrument as 0016/0030 store it, every field named (V1.2 P0-2 to P0-4): the spec's defaults are
+ * written out, so SQL never guesses one. The pip value's currency defaults to USD (Q115).
+ */
+export const instrumentPayload = (i: Instrument): InstrumentPayload => {
+  const spec = instrumentSpec(i);
+  return {
+    symbol: i.symbol,
+    label: i.label,
+    assetClass: i.assetClass,
+    pipSize: i.pipSize,
+    pipValue: { kind: i.pipValue.kind, amount: i.pipValue.amount, currency: (i.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).trim().toUpperCase() },
+    unit: spec.unit,
+    stepName: spec.stepName,
+    sizeStep: spec.sizeStep,
+    minSize: spec.minSize,
+    costs: { ...spec.costs },
+  };
+};

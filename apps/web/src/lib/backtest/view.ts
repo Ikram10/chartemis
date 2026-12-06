@@ -239,12 +239,12 @@ export function sessionView(data: BacktestData, id: string, base = "/backtest"):
   const session = data.sessions.find((s) => s.id === id);
   if (!session) return null;
   const row = sessionRow(session, data.trades, base);
-  const risk = session.riskPct === null ? "1.00 lot a trade (no risk %)" : `${session.riskPct}% risk a trade`;
+  const risk = session.riskPct === null ? "1 unit a trade (no risk %)" : `${session.riskPct}% risk a trade`;
   return {
     session,
     row,
     trades: data.trades.filter((t) => t.session === id),
-    description: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.moneySymbol}${session.commissionPerLot} per lot in costs.`,
+    description: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : `${session.moneySymbol}${session.commissionPerLot} per unit in costs`}.`,
     riskWarning: sessionRiskWarning(session.riskPct, data.yourRiskPct),
   };
 }
@@ -260,7 +260,7 @@ export function formValuesOf(s: LiveSession): SessionFormValues {
     rangeTo: s.rangeTo,
     symbol: s.symbol ?? "",
     riskPct: s.riskPct === null ? "" : String(s.riskPct),
-    commissionPerLot: String(s.commissionPerLot),
+    commissionPerLot: s.commissionPerLot === null ? "" : String(s.commissionPerLot),
     targetTrades: s.targetTrades === null ? "" : String(s.targetTrades),
   };
 }

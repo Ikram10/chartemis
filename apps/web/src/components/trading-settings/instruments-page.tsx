@@ -1,9 +1,10 @@
 "use client";
 
-import { type Instrument, type PipValueRule } from "@chartemis/core";
-import { Archive, ArrowDown, ArrowUp, Plus, RotateCcw } from "lucide-react";
+import { instrumentSpec, PIP_VALUE_DEFAULT_CURRENCY, type Instrument, type PipValueRule, type SizeUnit, type StepName } from "@chartemis/core";
+import { Archive, ArrowDown, ArrowUp, ChevronDown, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { focusSoon } from "@/components/editing/editing";
+import { InfoTip } from "@/components/info-tip";
 import { uid } from "@/components/models-next/store";
 import { Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
@@ -16,12 +17,69 @@ const CLASSES: readonly { value: Instrument["assetClass"]; label: string }[] = [
   { value: "index", label: "Index" },
   { value: "commodity", label: "Commodity" },
   { value: "crypto", label: "Crypto" },
+  { value: "stock", label: "Stock" },
+  { value: "future", label: "Future" },
   { value: "other", label: "Other" },
 ];
+const UNITS: readonly { value: SizeUnit; label: string }[] = [
+  { value: "lot", label: "Lot" },
+  { value: "share", label: "Share" },
+  { value: "contract", label: "Contract" },
+  { value: "coin", label: "Coin" },
+  { value: "unit", label: "Unit" },
+];
+const STEPS: readonly { value: StepName; label: string }[] = [
+  { value: "pip", label: "Pip" },
+  { value: "tick", label: "Tick" },
+  { value: "point", label: "Point" },
+];
 const PIP_RULES: readonly { value: PipValueRule["kind"]; label: string }[] = [
-  { value: "fixed", label: "Fixed per lot" },
+  { value: "fixed", label: "Fixed per unit" },
   { value: "quoteDivided", label: "Divided by the price" },
 ];
+
+/** The spec fields the "Contract and costs" panel holds (its problems open it). */
+const SPEC_PARTS = ["unit", "stepName", "currency", "sizeStep", "minSize", "commission", "fee", "notional"] as const;
+
+/**
+ * What an asset class usually trades in (ui-reviewer, 6 Dec 2026): choosing the class sets the unit,
+ * the price step's name and the size step while they are still the previous class's (or unset), so a
+ * future is contracts in ticks in one choice. Values you set yourself are never overwritten.
+ */
+const CLASS_SPEC: Readonly<Record<Instrument["assetClass"], { unit: SizeUnit; stepName: StepName; sizeStep: number; minSize: number }>> = {
+  forex: { unit: "lot", stepName: "pip", sizeStep: 0.01, minSize: 0.01 },
+  index: { unit: "lot", stepName: "point", sizeStep: 0.01, minSize: 0.01 },
+  commodity: { unit: "lot", stepName: "point", sizeStep: 0.01, minSize: 0.01 },
+  crypto: { unit: "coin", stepName: "point", sizeStep: 0.001, minSize: 0.001 },
+  stock: { unit: "share", stepName: "point", sizeStep: 1, minSize: 1 },
+  future: { unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 },
+  other: { unit: "unit", stepName: "point", sizeStep: 0.01, minSize: 0.01 },
+};
+
+/** The class and, when the row's spec is still the old class's (or core's defaults), the new class's spec. */
+export function classPatch(r: InstrumentRow, next: Instrument["assetClass"]): Partial<InstrumentRow> {
+  const spec = instrumentSpec(r);
+  const was = CLASS_SPEC[r.assetClass];
+  const isDefault = spec.unit === "lot" && spec.stepName === "pip" && spec.sizeStep === 0.01 && spec.minSize === 0.01;
+  const isOld = spec.unit === was.unit && spec.stepName === was.stepName && spec.sizeStep === was.sizeStep && spec.minSize === was.minSize;
+  return isDefault || isOld ? { assetClass: next, ...CLASS_SPEC[next] } : { assetClass: next };
+}
+
+
+/** "Sized in lots (0.01 steps) · priced in pips · USD · no costs": the row's spec and costs at a glance. */
+export function specSummary(r: InstrumentRow): string {
+  const spec = instrumentSpec(r);
+  const c = spec.costs;
+  const currency = (r.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
+  const costs = [
+    c.commissionPerUnit ? `${currency} ${c.commissionPerUnit} per ${spec.unit} round turn` : null,
+    c.notionalPct ? `${c.notionalPct}% of notional` : null,
+    c.feePerTrade ? `${currency} ${c.feePerTrade} a trade` : null,
+  ].filter(Boolean);
+  const sized = spec.sizeStep === 1 ? `whole ${spec.unit}s` : `${spec.unit}s (${spec.sizeStep} steps)`;
+  const least = spec.minSize !== spec.sizeStep ? `, at least ${spec.minSize}` : "";
+  return `Sized in ${sized}${least} · priced in ${spec.stepName}s · ${currency} · ${costs.length ? costs.join(", ") : "no costs"}`;
+}
 
 function TextCell({
   id,
@@ -62,15 +120,161 @@ function TextCell({
   );
 }
 
+/**
+ * The contract spec and costs (V1.2 P0-2 to P0-4): what a unit and a price step are called, the size
+ * step and the smallest size, the pip value's currency, and the instrument's own costs (in that currency).
+ */
+function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: Partial<InstrumentRow>, label: string) => void; field: (part: string) => string[] }) {
+  const spec = instrumentSpec(r);
+  const currency = (r.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
+  const costs = (patch: Partial<NonNullable<InstrumentRow["costs"]>>, label: string) => update({ costs: { ...spec.costs, ...patch } }, label);
+  const issues = `instrument-${r.id}-issues`;
+  const hintId = (key: string) => `spec-hint-${r.id}-${key}`;
+  /** A control's description: its hint and the row's problems. */
+  const described = (key: string) => `${hintId(key)} ${issues}`;
+  const cell = (key: string, label: string, control: React.ReactNode, hint: string) => (
+    <div className="flex flex-col gap-1">
+      <span aria-hidden className="type-label text-muted-foreground">
+        {label}
+      </span>
+      {control}
+      <span id={hintId(key)} className="type-label text-muted-foreground">
+        {hint}
+      </span>
+    </div>
+  );
+  return (
+    <div id={`instrument-spec-${r.id}`} role="group" aria-label={`${r.symbol} contract and costs`} className="grid grid-cols-2 gap-3 rounded-md bg-raised p-3 md:grid-cols-4">
+      {cell(
+        "unit",
+        "Unit",
+        <Pick id={`unit-${r.id}`} label={`${r.symbol}: unit`} aria-describedby={described("unit")} value={spec.unit} options={UNITS} onChange={(v) => update({ unit: v }, `${r.symbol}: sized in ${v}s.`)} />,
+        "What one of size is called",
+      )}
+      {cell(
+        "step",
+        "Price step",
+        <Pick
+          id={`step-name-${r.id}`}
+          label={`${r.symbol}: price step name`}
+          aria-describedby={described("step")}
+          value={spec.stepName}
+          options={STEPS}
+          onChange={(v) => update({ stepName: v }, `${r.symbol}: priced in ${v}s.`)}
+        />,
+        "What one price step is called",
+      )}
+      {cell(
+        "size-step",
+        "Size step",
+        <NumberInput
+          label={`${r.symbol}: size step`}
+          step="any"
+          min={0}
+          value={spec.sizeStep}
+          invalid={field("sizeStep").length > 0}
+          describedBy={described("size-step")}
+          className="w-28 font-mono"
+          onCommit={(v) => update({ sizeStep: v, ...(spec.minSize < v ? { minSize: v } : {}) }, `${r.symbol} size step ${v}.`)}
+        />,
+        "1 for whole contracts or shares",
+      )}
+      {cell(
+        "min-size",
+        "Smallest size",
+        <NumberInput
+          label={`${r.symbol}: smallest size`}
+          step="any"
+          min={0}
+          value={spec.minSize}
+          invalid={field("minSize").length > 0}
+          describedBy={described("min-size")}
+          className="w-28 font-mono"
+          onCommit={(v) => update({ minSize: v }, `${r.symbol} smallest size ${v}.`)}
+        />,
+        "A whole number of size steps",
+      )}
+      {cell(
+        "currency",
+        "Value currency",
+        <TextCell
+          value={currency}
+          label={`${r.symbol}: currency of the ${spec.stepName} value and costs`}
+          invalid={field("currency").length > 0}
+          describedBy={described("currency")}
+          className="h-8 w-24 font-mono uppercase"
+          onCommit={(v) => update({ pipValue: { ...r.pipValue, currency: v.toUpperCase() } }, `${r.symbol} valued in ${v.toUpperCase()}.`)}
+        />,
+        "The account's currency, unless a backtest session gives a rate",
+      )}
+      {cell(
+        "commission",
+        `Commission per ${spec.unit} (${currency})`,
+        <NumberInput
+          label={`${r.symbol}: commission per ${spec.unit}, round turn, ${currency}`}
+          step="any"
+          min={0}
+          value={spec.costs.commissionPerUnit}
+          invalid={field("commission").length > 0}
+          describedBy={described("commission")}
+          className="w-28 font-mono"
+          onCommit={(v) => costs({ commissionPerUnit: v }, `${r.symbol} commission ${v} per ${spec.unit}.`)}
+          onClear={() => costs({ commissionPerUnit: null }, `${r.symbol}: no commission.`)}
+        />,
+        "Round turn; blank for none",
+      )}
+      {cell(
+        "notional",
+        "% of notional",
+        <NumberInput
+          label={`${r.symbol}: percent of notional, on entry and exit`}
+          step="any"
+          min={0}
+          value={spec.costs.notionalPct}
+          invalid={field("notional").length > 0}
+          describedBy={described("notional")}
+          className="w-28 font-mono"
+          suffix="%"
+          onCommit={(v) => costs({ notionalPct: v }, `${r.symbol} ${v}% of notional.`)}
+          onClear={() => costs({ notionalPct: null }, `${r.symbol}: no % of notional.`)}
+        />,
+        "On the entry and the exit, e.g. a crypto taker fee",
+      )}
+      {cell(
+        "fee",
+        `Fee per trade (${currency})`,
+        <NumberInput
+          label={`${r.symbol}: fee per trade, ${currency}`}
+          step="any"
+          min={0}
+          value={spec.costs.feePerTrade}
+          invalid={field("fee").length > 0}
+          describedBy={described("fee")}
+          className="w-28 font-mono"
+          onCommit={(v) => costs({ feePerTrade: v }, `${r.symbol} fee ${v} a trade.`)}
+          onClear={() => costs({ feePerTrade: null }, `${r.symbol}: no fee.`)}
+        />,
+        "Once per trade",
+      )}
+    </div>
+  );
+}
+
 const GRID = "grid grid-cols-[7rem_minmax(8rem,1fr)_7rem_6.5rem_minmax(14rem,1.2fr)_6.5rem] items-center gap-2";
 
-/** Instruments (3R-ii-a): what you trade, each with its pip size and pip value, so pips and lots come from your list. */
-export function InstrumentsSettingsPage() {
+/**
+ * Instruments (3R-ii-a; V1.2 P0-2 to P0-4): what you trade, each with its step size and value, its
+ * unit, size step and own costs, so sizes and costs come from your list.
+ */
+export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean } = {}) {
   const rows = useSettings((s) => s.instruments);
   const template = useSettings((s) => s.template);
   const changeInstruments = useSettings((s) => s.changeInstruments);
   const issues = useIssues().instruments;
   const [showArchived, setShowArchived] = useState(false);
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => (openAll ? new Set(rows.map((r) => r.id)) : new Set()));
+  const show = (id: string) => setOpen((o) => new Set([...o, id]));
+  const toggle = (id: string) => setOpen((o) => (o.has(id) ? new Set([...o].filter((x) => x !== id)) : new Set([...o, id])));
   const active = rows.filter((r) => !r.archived);
   const archived = rows.filter((r) => r.archived);
   const update = (id: string, patch: Partial<InstrumentRow>, label: string) => changeInstruments((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)), label);
@@ -87,17 +291,32 @@ export function InstrumentsSettingsPage() {
       },
       `${rows.find((r) => r.id === id)?.symbol} moved ${by < 0 ? "up" : "down"}.`,
     );
-  /** A new instrument starts like your first one (or the template's), to be edited; never a built-in rule. */
+  /**
+   * A new instrument starts in your first one's class and currency (or the template's), with that
+   * class's usual spec and no costs (ui-reviewer: a future added after EUR/USD never inherits forex lots
+   * or a forex commission). Never a built-in rule.
+   */
   const add = () => {
     const taken = new Set(rows.map((r) => r.symbol.toUpperCase()));
     let symbol = "NEW";
     for (let n = 2; taken.has(symbol); n++) symbol = `NEW${n}`;
     const like = active[0] ?? template?.instruments[0];
+    const assetClass = like?.assetClass ?? "other";
     const id = uid();
     changeInstruments(
       (list) => [
         ...list,
-        { id, symbol, label: "New instrument", assetClass: like?.assetClass ?? "other", pipSize: like?.pipSize ?? 1, pipValue: like?.pipValue ?? { kind: "fixed", amount: 1 }, archived: false },
+        {
+          id,
+          symbol,
+          label: "New instrument",
+          assetClass,
+          pipSize: like?.pipSize ?? 1,
+          pipValue: { kind: like?.pipValue.kind ?? "fixed", amount: like?.pipValue.amount ?? 1, ...(like?.pipValue.currency ? { currency: like.pipValue.currency } : {}) },
+          ...CLASS_SPEC[assetClass],
+          costs: { commissionPerUnit: null, feePerTrade: null, notionalPct: null },
+          archived: false,
+        },
       ],
       "Instrument added.",
     );
@@ -122,10 +341,7 @@ export function InstrumentsSettingsPage() {
             <Plus aria-hidden strokeWidth={1.5} /> Add instrument
           </Button>
         </div>
-        <p className="type-label max-w-[72ch] text-muted-foreground">
-          The pip size is the price move of one pip (0.0001 for most currency pairs). The pip value is per standard lot, in your account&apos;s currency: a fixed amount, or an amount divided by
-          the price, for a pair whose first currency is your account&apos;s (USD/CAD on a USD account).
-        </p>
+        <p className="type-label text-muted-foreground">What you trade. Open Contract and costs for its unit, sizing and fees.</p>
         <Issues id="instruments-issues" messages={issueFor(issues, "instruments")} />
         {active.length ? (
           <div role="table" aria-label="Your instruments" className="flex flex-col">
@@ -133,17 +349,30 @@ export function InstrumentsSettingsPage() {
               <span role="columnheader">Symbol</span>
               <span role="columnheader">Name</span>
               <span role="columnheader">Asset class</span>
-              <span role="columnheader">Pip size</span>
-              <span role="columnheader">Pip value per lot</span>
+              <span role="columnheader" className="inline-flex items-center gap-1">
+                Step size
+                <InfoTip label="About step size" text="The price move of one pip, tick or point: 0.0001 for most currency pairs, 0.25 for ES, 0.01 for a stock." />
+              </span>
+              <span role="columnheader" className="inline-flex items-center gap-1">
+                Value per step, per unit
+                <InfoTip
+                  label="About value per step"
+                  text="What one step is worth for one lot, share, contract or coin: a fixed amount, or an amount divided by the price for a pair whose first currency is the value's (USD/CAD in USD)."
+                />
+              </span>
               <span role="columnheader" className="sr-only">
                 Order and archive
               </span>
             </div>
             {active.map((r, i) => {
-              const all = [...field(r.id, "symbol"), ...field(r.id, "label"), ...field(r.id, "pipSize"), ...field(r.id, "pipValue")];
+              const spec = instrumentSpec(r);
+              const currency = (r.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
+              const specInvalid = SPEC_PARTS.some((p) => field(r.id, p).length > 0);
+              const all = [...field(r.id, "symbol"), ...field(r.id, "label"), ...field(r.id, "assetClass"), ...field(r.id, "pipSize"), ...field(r.id, "pipValue"), ...SPEC_PARTS.flatMap((p) => field(r.id, p))];
+              const isOpen = open.has(r.id) || specInvalid;
               return (
-                <div role="row" key={r.id} className="flex flex-col gap-1 border-b border-border py-2 last:border-b-0">
-                  <div className={GRID}>
+                <div role="rowgroup" key={r.id} className="flex flex-col gap-1 border-b border-border py-2 last:border-b-0">
+                  <div role="row" className={GRID}>
                     <span role="cell">
                       <TextCell
                         id={`instrument-symbol-${r.id}`}
@@ -159,38 +388,50 @@ export function InstrumentsSettingsPage() {
                       <TextCell value={r.label} label={`Name: ${r.label}`} invalid={field(r.id, "label").length > 0} onCommit={(v) => update(r.id, { label: v }, `Renamed to ${v}.`)} />
                     </span>
                     <span role="cell">
-                      <Pick id={`class-${r.id}`} label={`${r.symbol}: asset class`} value={r.assetClass} options={CLASSES} onChange={(v) => update(r.id, { assetClass: v }, `${r.symbol}: ${v}.`)} />
+                      <Pick
+                        id={`class-${r.id}`}
+                        label={`${r.symbol}: asset class`}
+                        value={r.assetClass}
+                        options={CLASSES}
+                        onChange={(v) => {
+                          const patch = classPatch(r, v);
+                          const label = CLASSES.find((c) => c.value === v)!.label;
+                          update(r.id, patch, patch.unit ? `${r.symbol}: ${label}, sized in ${patch.unit}s, priced in ${patch.stepName}s.` : `${r.symbol}: ${label}.`);
+                          if (patch.unit) show(r.id);
+                        }}
+                      />
                     </span>
                     <span role="cell">
                       <NumberInput
-                        label={`${r.symbol}: pip size`}
-                        step={0.0001}
-                        min={0}
+                        label={`${r.symbol}: ${spec.stepName} size`}
+                        step="any"
+          min={0}
                         value={r.pipSize}
                         invalid={field(r.id, "pipSize").length > 0}
                         describedBy={`instrument-${r.id}-issues`}
                         className="w-24 font-mono"
-                        onCommit={(v) => update(r.id, { pipSize: v }, `${r.symbol} pip size ${v}.`)}
+                        onCommit={(v) => update(r.id, { pipSize: v }, `${r.symbol} ${spec.stepName} size ${v}.`)}
                       />
                     </span>
                     <span role="cell" className="flex items-center gap-2">
                       <span className="min-w-0 flex-1">
                         <Pick
                           id={`pip-rule-${r.id}`}
-                          label={`${r.symbol}: pip value rule`}
+                          label={`${r.symbol}: ${spec.stepName} value rule`}
                           value={r.pipValue.kind}
                           options={PIP_RULES}
-                          onChange={(kind) => update(r.id, { pipValue: { kind, amount: r.pipValue.amount } }, `${r.symbol}: ${PIP_RULES.find((p) => p.value === kind)!.label.toLowerCase()}.`)}
+                          onChange={(kind) => update(r.id, { pipValue: { ...r.pipValue, kind } }, `${r.symbol}: ${PIP_RULES.find((p) => p.value === kind)!.label.toLowerCase()}.`)}
                         />
                       </span>
                       <NumberInput
-                        label={`${r.symbol}: pip value amount, account currency`}
-                        step={0.5}
-                        min={0}
+                        label={`${r.symbol}: ${spec.stepName} value per ${spec.unit}, ${currency}`}
+                        step="any"
+          min={0}
                         value={r.pipValue.amount}
                         invalid={field(r.id, "pipValue").length > 0}
                         describedBy={`instrument-${r.id}-issues`}
-                        onCommit={(v) => update(r.id, { pipValue: { ...r.pipValue, amount: v } }, `${r.symbol} pip value ${v}.`)}
+                        className="w-24 font-mono"
+                        onCommit={(v) => update(r.id, { pipValue: { ...r.pipValue, amount: v } }, `${r.symbol} ${spec.stepName} value ${v}.`)}
                       />
                     </span>
                     <span role="cell" className="flex items-center justify-end gap-1">
@@ -205,7 +446,27 @@ export function InstrumentsSettingsPage() {
                       </Button>
                     </span>
                   </div>
-                  <Issues id={`instrument-${r.id}-issues`} messages={all} />
+                  <div role="row">
+                    <div role="cell" aria-colspan={6} className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-muted-foreground"
+                          aria-expanded={isOpen}
+                          aria-controls={`instrument-spec-${r.id}`}
+                          aria-disabled={specInvalid || undefined}
+                          title={specInvalid ? "Fix the problem below to close" : undefined}
+                          onClick={() => !specInvalid && toggle(r.id)}
+                        >
+                          <ChevronDown aria-hidden strokeWidth={1.5} className={isOpen ? "rotate-180" : undefined} /> Contract and costs
+                        </Button>
+                        {!isOpen ? <span className="type-label text-muted-foreground">{specSummary(r)}</span> : null}
+                      </div>
+                      {isOpen ? <SpecDetails r={r} update={(patch, label) => update(r.id, patch, label)} field={(part) => field(r.id, part)} /> : null}
+                      <Issues id={`instrument-${r.id}-issues`} messages={all} />
+                    </div>
+                  </div>
                 </div>
               );
             })}

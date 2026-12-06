@@ -16,7 +16,7 @@
 import type { Instrument, TradingSettings } from "../settings/types";
 import { parseWallTime } from "../time/zones";
 import { deriveSession, deriveWindow } from "./derive";
-import { pipValueCurrency, pipValueFor } from "./pip";
+import { pipValueCurrency, pipValueFor, rateInto, type CurrencyRates } from "./pip";
 import { computeR, type RResult } from "./r";
 import { validateStop, type Direction, type StopRejection } from "./stop";
 
@@ -56,6 +56,8 @@ export interface EntryContext {
   readonly settings: Pick<TradingSettings, "timeZone" | "anchorZone" | "sessions" | "executionWindows">;
   /** A trade must name a model to be saved (false for a discretionary trade, Q101). Default true. */
   readonly requireModel?: boolean;
+  /** A backtest session's fixed rates into the account's currency (V1.2 P0-4); live trades pass none. */
+  readonly rates?: CurrencyRates;
 }
 
 export interface EntryDerived {
@@ -138,10 +140,10 @@ export function deriveEntry(form: EntryForm, ctx: EntryContext): EntryDerived {
 
   const instrument = form.instrument;
   const quoteDivided = instrument?.pipValue.kind === "quoteDivided";
-  const pipValueAt = (rate: number) => (instrument ? pipValueFor(instrument, ctx.accountCurrency, quoteDivided ? rate : undefined) : null);
+  const pipValueAt = (rate: number) => (instrument ? pipValueFor(instrument, ctx.accountCurrency, quoteDivided ? rate : undefined, ctx.rates) : null);
   const pipValue = entry !== null ? pipValueAt(entry) : null;
   const pipValueNeeded =
-    instrument && pipValueCurrency(instrument) !== ctx.accountCurrency.trim().toUpperCase()
+    instrument && rateInto(pipValueCurrency(instrument), ctx.accountCurrency, ctx.rates) === null
       ? { currency: ctx.accountCurrency.trim().toUpperCase(), instrumentCurrency: pipValueCurrency(instrument) }
       : null;
   const pipSize = instrument?.pipSize ?? null;

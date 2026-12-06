@@ -30,7 +30,8 @@ export interface LiveSession {
   readonly rangeTo: string;
   readonly symbol: string | null;
   readonly riskPct: number | null;
-  readonly commissionPerLot: number;
+  /** Cost per unit for every trade (an override); null = each instrument's own costs (V1.2 P0-3). */
+  readonly commissionPerLot: number | null;
   readonly targetTrades: number | null;
   readonly archived: boolean;
   readonly rev: number;

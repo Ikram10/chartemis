@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: (...
 const { saveInstruments, saveTradingSettings } = await import("./actions");
 
 const doc = () => JSON.parse(JSON.stringify(settingsPayload(TRADING_TEMPLATE_LONDON_NY)));
-const row = { id: "0b6c1c7e-3f1a-4c2b-9d7e-1a2b3c4d5e6f", symbol: "EURUSD", label: "EUR/USD", assetClass: "forex", pipSize: 0.0001, pipValue: { kind: "fixed", amount: 10 }, archived: false };
+const row = { id: "0b6c1c7e-3f1a-4c2b-9d7e-1a2b3c4d5e6f", symbol: "EURUSD", label: "EUR/USD", assetClass: "forex", pipSize: 0.0001, pipValue: { kind: "fixed", amount: 10 }, costs: { commissionPerUnit: null, feePerTrade: null, notionalPct: null }, archived: false };
 
 beforeEach(() => {
   rpc.mockReset();

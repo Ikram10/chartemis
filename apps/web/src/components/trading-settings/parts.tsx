@@ -140,11 +140,14 @@ export function NumberInput({
   describedBy,
   disabled,
   suffix,
+  onClear,
 }: {
   value: number | null;
   onCommit: (v: number) => void;
+  /** Called when the field is emptied; without it an empty field goes back to its value. */
+  onClear?: () => void;
   label: string;
-  step?: number;
+  step?: number | "any";
   min?: number;
   max?: number;
   className?: string;
@@ -165,7 +168,9 @@ export function NumberInput({
   useEffect(() => () => setEditing(label, false), [label, setEditing]);
   const commit = () => {
     const v = Number(draft.replace(",", "."));
-    if (draft.trim() === "" || !Number.isFinite(v)) setDraft(shown);
+    if (draft.trim() === "" && onClear) {
+      if (value !== null) onClear();
+    } else if (draft.trim() === "" || !Number.isFinite(v)) setDraft(shown);
     else if (v !== value) onCommit(v);
   };
   return (

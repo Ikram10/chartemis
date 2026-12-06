@@ -107,13 +107,72 @@ export type PipValueRule =
 /** The currency a pip value is in (Q115). */
 export const PIP_VALUE_DEFAULT_CURRENCY = "USD";
 
+export const ASSET_CLASSES = ["forex", "index", "commodity", "crypto", "stock", "future", "other"] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
+
+/**
+ * The contract spec (V1.2 P0-2, Ikram 6 Dec 2026): the pip model is kept and named. A tick or a point
+ * is a pip with another name, and a share, contract or coin is a lot with its own size step. ES is a
+ * future priced in ticks of 0.25 at $12.50 per contract, traded in whole contracts.
+ */
+export const SIZE_UNITS = ["lot", "share", "contract", "coin", "unit"] as const;
+export type SizeUnit = (typeof SIZE_UNITS)[number];
+export const STEP_NAMES = ["pip", "tick", "point"] as const;
+export type StepName = (typeof STEP_NAMES)[number];
+
+/**
+ * An instrument's own costs (V1.2 P0-3), in the pip value's currency. All optional; absent or null = none.
+ * Booked by core `tradeCosts`: commission per unit is round turn, the % of notional is charged on the
+ * entry and the exit, and the fee is once per trade.
+ */
+export interface InstrumentCosts {
+  /** Round-turn commission per lot, share, contract or coin (up to 4 decimals). */
+  readonly commissionPerUnit?: number | null;
+  /** A flat fee per trade. */
+  readonly feePerTrade?: number | null;
+  /** % of the notional, charged on the entry and on the exit (up to 4 decimals). */
+  readonly notionalPct?: number | null;
+}
+
 export interface Instrument {
   readonly id: string;
   readonly symbol: string;
   readonly label: string;
-  readonly assetClass: "forex" | "index" | "commodity" | "crypto" | "other";
-  /** The price size of one pip, for example 0.0001. */
+  readonly assetClass: AssetClass;
+  /** The price size of one pip (or tick, or point), for example 0.0001. */
   readonly pipSize: number;
+  /** The value of one pip per unit (lot, share, contract, coin). */
   readonly pipValue: PipValueRule;
+  /** What one unit of size is called. Absent = "lot". */
+  readonly unit?: SizeUnit;
+  /** What one price step is called. Absent = "pip". */
+  readonly stepName?: StepName;
+  /** The size step, for example 0.01 lot or 1 contract. Absent = 0.01. */
+  readonly sizeStep?: number;
+  /** The smallest size. Absent = the size step. */
+  readonly minSize?: number;
+  readonly costs?: InstrumentCosts;
   readonly src?: string;
+}
+
+/** An instrument's spec with every default filled in. */
+export interface InstrumentSpec {
+  readonly unit: SizeUnit;
+  readonly stepName: StepName;
+  readonly sizeStep: number;
+  readonly minSize: number;
+  readonly costs: { readonly commissionPerUnit: number | null; readonly feePerTrade: number | null; readonly notionalPct: number | null };
+}
+
+export const DEFAULT_SIZE_STEP = 0.01;
+
+export function instrumentSpec(i: Pick<Instrument, "unit" | "stepName" | "sizeStep" | "minSize" | "costs">): InstrumentSpec {
+  const sizeStep = i.sizeStep ?? DEFAULT_SIZE_STEP;
+  return {
+    unit: i.unit ?? "lot",
+    stepName: i.stepName ?? "pip",
+    sizeStep,
+    minSize: i.minSize ?? sizeStep,
+    costs: { commissionPerUnit: i.costs?.commissionPerUnit ?? null, feePerTrade: i.costs?.feePerTrade ?? null, notionalPct: i.costs?.notionalPct ?? null },
+  };
 }

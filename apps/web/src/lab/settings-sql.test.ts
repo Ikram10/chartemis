@@ -185,6 +185,27 @@ const ICASES: [string, Doc[]][] = [
   ["pip size", iset((r) => (r[1].pipSize = 0))],
   ["pip size big", iset((r) => (r[1].pipSize = 1001))],
   ["pip value", iset((r) => (r[1].pipValue.amount = 0))],
+  // V1.2 P0-2 to P0-4 (0030).
+  ["a future in ticks", iset((r) => Object.assign(r[1], { assetClass: "future", unit: "contract", stepName: "tick", pipSize: 0.25, sizeStep: 1, minSize: 1, costs: { commissionPerUnit: 4.5, feePerTrade: 1, notionalPct: null } }))],
+  ["a coin with % of notional", iset((r) => Object.assign(r[1], { assetClass: "crypto", unit: "coin", sizeStep: 0.00000001, minSize: 0.001, costs: { commissionPerUnit: null, feePerTrade: null, notionalPct: 0.05 } }))],
+  ["asset class", iset((r) => (r[1].assetClass = "bond"))],
+  ["unit", iset((r) => (r[1].unit = "bar"))],
+  ["step name", iset((r) => (r[1].stepName = "cent"))],
+  ["currency lower case", iset((r) => (r[1].pipValue.currency = "usd"))],
+  ["currency GBP", iset((r) => (r[1].pipValue.currency = "GBP"))],
+  ["size step 0", iset((r) => (r[1].sizeStep = 0))],
+  ["size step 9 decimals", iset((r) => (r[1].sizeStep = 0.000000001))],
+  ["min below step", iset((r) => Object.assign(r[1], { sizeStep: 1, minSize: 0.5 }))],
+  ["min off the step", iset((r) => Object.assign(r[1], { sizeStep: 1, minSize: 1.5 }))],
+  ["min two steps", iset((r) => Object.assign(r[1], { sizeStep: 0.25, minSize: 0.5 }))],
+  ["min on a tiny step", iset((r) => Object.assign(r[1], { sizeStep: 0.00000001, minSize: 0.001 }))],
+  ["min with no step", iset((r) => { delete r[1].sizeStep; r[1].minSize = 0.005; })],
+  ["commission 5 decimals", iset((r) => (r[1].costs.commissionPerUnit = 0.00001))],
+  ["commission 4 decimals", iset((r) => (r[1].costs.commissionPerUnit = 0.0045))],
+  ["fee negative", iset((r) => (r[1].costs.feePerTrade = -1))],
+  ["fee 3 decimals", iset((r) => (r[1].costs.feePerTrade = 1.005))],
+  ["notional 11%", iset((r) => (r[1].costs.notionalPct = 11))],
+  ["bad unit and bad fee", iset((r) => Object.assign(r[1], { unit: "bar", costs: { feePerTrade: -1 } }))],
 ];
 describe("0016 instrument_problem gives core instrumentIssues' first problem", () => {
   it.each(ICASES)("%s", async (_name, rows) => {
@@ -211,12 +232,14 @@ describe("the real London/NY FX setup applies through apply_setup", () => {
     const s = await run<Record<string, unknown>>(
       "select rev, template_key, time_zone, anchor_zone, max_risk_pct::float max_risk_pct, jsonb_array_length(sessions) ns from public.trading_settings",
     );
-    const i = await run<{ symbol: string; pip_value_kind: string }>("select symbol, pip_value_kind from public.instruments order by sort");
+    const i = await run<{ symbol: string; pip_value_kind: string; unit: string; step_name: string; size_step: number; pip_value_currency: string }>(
+      "select symbol, pip_value_kind, unit, step_name, size_step::float size_step, pip_value_currency from public.instruments order by sort",
+    );
     expect(m.rows[0]!.n).toBe(3);
     expect(s.rows[0]).toMatchObject({ rev: 1, template_key: "london-ny-fx", time_zone: "Europe/London", anchor_zone: "America/New_York", max_risk_pct: 1, ns: 5 });
     expect(i.rows).toEqual([
-      { symbol: "EURUSD", pip_value_kind: "fixed" },
-      { symbol: "USDCAD", pip_value_kind: "quoteDivided" },
+      { symbol: "EURUSD", pip_value_kind: "fixed", unit: "lot", step_name: "pip", size_step: 0.01, pip_value_currency: "USD" },
+      { symbol: "USDCAD", pip_value_kind: "quoteDivided", unit: "lot", step_name: "pip", size_step: 0.01, pip_value_currency: "USD" },
     ]);
   });
 });

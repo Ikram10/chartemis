@@ -52,6 +52,12 @@ export function instrumentFromRow(row: InstrumentDbRow): InstrumentRow {
       amount: row.pip_value_amount,
       ...(row.pip_value_currency && row.pip_value_currency !== "USD" ? { currency: row.pip_value_currency } : {}),
     },
+    // V1.2 P0-2/P0-3: the spec and the costs (0030 writes the defaults, so every row has them).
+    unit: row.unit as InstrumentRow["unit"],
+    stepName: row.step_name as InstrumentRow["stepName"],
+    sizeStep: row.size_step,
+    minSize: row.min_size,
+    costs: { commissionPerUnit: row.commission_per_unit, feePerTrade: row.fee_per_trade, notionalPct: row.notional_pct },
     archived: row.archived_at !== null,
   };
 }
