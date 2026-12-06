@@ -8,7 +8,6 @@ import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
 import { isSmallSample, SampleSized, LowSamplePill } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
-import { ColumnGlyph } from "@/components/states";
 import { TagChip } from "@/components/tag-chip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -266,7 +265,6 @@ export function TagReport({
       <div className="flex flex-col gap-6">
         {tabs}
         <div className="card-surface flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <ColumnGlyph size={72} className="text-bronze" />
           <p className="type-card-title">No trades with these tags</p>
           <p className="type-label text-muted-foreground">Nothing in the date range carries a {rep.label} tag.</p>
         </div>

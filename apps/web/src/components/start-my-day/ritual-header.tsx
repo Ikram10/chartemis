@@ -3,11 +3,10 @@
 import { CalendarDays, Check, ChevronDown, Circle, Download, Flag, Square } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { Button } from "@/components/ui/button";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";
-import { LAB_NOW_UK, ritualMoonPhase, TODAY_STAGES, TODAY_UNGRADED, SESSION_START, sessionLength } from "@/lab/start-my-day-data";
+import { LAB_NOW_UK, TODAY_STAGES, TODAY_UNGRADED, SESSION_START, sessionLength } from "@/lab/start-my-day-data";
 
 export type RitualTab = "plan" | "review";
 
@@ -81,8 +80,6 @@ export function RitualHeader({ tab }: { tab: RitualTab }) {
 
       <div className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
         <div className="flex items-center gap-3">
-          <BowGlyph size={32} aria-hidden className="text-bronze" />
-          <MoonPhaseGlyph phase={ritualMoonPhase(done, total)} size={40} aria-hidden />
           <p className="type-label text-muted-foreground tabular-nums">
             {done} of {total} done
           </p>

@@ -69,6 +69,34 @@ export interface EntryContext {
   readonly importHref: string;
   /** The app lets a discretionary trade name no model (Q101); the lab keeps its approved form. */
   readonly allowDiscretionary: boolean;
+  /** The position-size helper (V1.1 P1-4): your risk % and each account's balance now; absent = no helper. */
+  readonly sizing?: EntrySizing;
+  /** Your last live trade, for Duplicate last trade (V1.1 P1-5); absent or null = none. */
+  readonly lastTrade?: LastTrade | null;
+}
+
+export interface EntrySizing {
+  /** Your Risk per trade and discretionary cap, %; null = off. */
+  readonly maxRiskPct: number | null;
+  readonly discretionRiskPct: number | null;
+  /** Each account's realised balance now, by account id; "" is the lab's single account. An account with no readable balance is left out. */
+  readonly balances: Readonly<Record<string, number>>;
+  /** The cap while the drawdown rule has cut risk, %; null or absent = no drawdown rule. */
+  readonly reducedRiskPct?: number | null;
+  /** Accounts whose risk the drawdown rule has cut now (risk_management §3, Q59), by account id. */
+  readonly reduced?: Readonly<Record<string, boolean>>;
+}
+
+/** What Duplicate last trade copies: never prices, times or the stop (they are this trade's own). */
+export interface LastTrade {
+  readonly accountId: string | null;
+  readonly pair: string;
+  readonly model: string | null;
+  readonly discretionary: boolean;
+  readonly side: "Buy" | "Sell";
+  readonly lots: number | null;
+  /** "EUR/USD, long, 19 Nov": how the button names it. */
+  readonly label: string;
 }
 
 export const EMPTY_FORM: TradeForm = {

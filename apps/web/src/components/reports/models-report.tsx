@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
 import { isSmallSample, SampleSized } from "@/components/sample-size";
-import { ColumnGlyph } from "@/components/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import type { ModelReportLine, RuleReportLine } from "@/lib/reports/models";
@@ -204,7 +203,6 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
   if (!models.length)
     return (
       <div className="card-surface flex flex-col items-center gap-3 px-6 py-16 text-center">
-        <ColumnGlyph size={72} className="text-bronze" />
         <p className="type-card-title">No model trades in this range</p>
         <p className="type-label text-muted-foreground">Trades logged against a model, and their grades, show here.</p>
       </div>

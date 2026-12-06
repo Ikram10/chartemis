@@ -10,6 +10,7 @@ import { MODEL_TEMPLATES, SETUP_TEMPLATES, TAG_LIBRARY_TEMPLATE, type ModelTempl
 import type { StoreApi } from "zustand";
 import { createModelsStore, type ModelEntry, type ModelFigures, type ModelsBackend, type ModelsInit, type ModelsState } from "@/components/models-next/store";
 import { modelStats } from "./models-data";
+import { withSampleAuto } from "./sample-auto";
 import { disciplineOf, gradedTrades, isAPlusSnapshot, ruleStats, sectionRate, SLUG_OF_TEMPLATE } from "./next-models-data";
 
 export const LAB_MODELS_PATH = "/lab/models";
@@ -31,6 +32,7 @@ export const LAB_BACKEND: ModelsBackend = {
   setArchived: saved,
   reorder: async () => ({ ok: true, revs: {} }),
   remove: async () => ({ ok: true, revs: {} }),
+  setAutoCheck: async () => ({ ok: true, revs: {} }),
 };
 
 const SETUPS = SETUP_TEMPLATES.map((s) => ({ key: s.key, label: s.label, description: s.description, models: s.models }));
@@ -39,7 +41,7 @@ function seeded(withModels: boolean): ModelsInit {
   return {
     templates: MODEL_TEMPLATES,
     setups: SETUPS,
-    entries: withModels ? MODEL_TEMPLATES.map((t) => ({ model: t, slug: SLUG_OF_TEMPLATE[t.key], templateKey: t.key })) : [],
+    entries: withModels ? MODEL_TEMPLATES.map((t) => ({ model: withSampleAuto(t, t.key), slug: SLUG_OF_TEMPLATE[t.key], templateKey: t.key })) : [],
     library: TAG_LIBRARY_TEMPLATE,
     revs: {},
   };

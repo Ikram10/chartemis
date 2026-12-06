@@ -7,6 +7,7 @@ import type { SessionPageView } from "@/lib/backtest/view";
 import type { CreatedResult } from "@/lib/notebook/actions";
 import { ArchiveSession } from "./archive-session";
 import { RunningStrip, SessionTrades } from "./backtest-lab";
+import { SessionMoreMenu } from "./session-more-menu";
 import { SessionNoteButton } from "./session-note-button";
 
 /**
@@ -33,20 +34,16 @@ export function SessionActions({
     <>
       {session.archived ? null : (
         <>
-          {/* The workbench's Save is this page's one primary action; the full form is secondary. */}
-          <Link href={links.addTrade as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            Add trade
-          </Link>
+          {/* The workbench's Save is this page's one primary action (V1.1 P1-9): Import CSV and the note
+              stay in view; the full Add trade form and Edit session sit behind ⋯. */}
           <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Import CSV
-          </Link>
-          <Link href={links.edit as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            Edit session
           </Link>
         </>
       )}
       <SessionNoteButton sessionId={session.id} open={openNote} notePath={links.notePath} />
       <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={archive} />
+      {session.archived ? null : <SessionMoreMenu addTrade={links.addTrade} edit={links.edit} />}
     </>
   );
 }

@@ -16,6 +16,7 @@ function fakeBackend() {
     setArchived: async () => ({ ok: true, revs: {} }),
     reorder: async () => ({ ok: true, revs: {} }),
     remove: async () => ({ ok: true, revs: {} }),
+    setAutoCheck: async () => ({ ok: true, revs: {} }),
   };
   return { backend, sent };
 }

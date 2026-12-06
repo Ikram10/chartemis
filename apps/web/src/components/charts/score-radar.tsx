@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export interface RadarAxis {
-  /** Label drawn at the corner, e.g. "Win %" or "II". */
+  /** Label drawn at the corner, e.g. "Win %" or "Liquidity". */
   readonly label: string;
   /** Full name for assistive technology. */
   readonly name: string;
@@ -13,8 +13,6 @@ export interface ScoreRadarProps {
   readonly axes: readonly RadarAxis[];
   /** Names the chart for assistive technology. */
   readonly title: string;
-  /** "display" draws the corner labels in Cinzel (the Discipline radar's Roman numerals). */
-  readonly labelVoice?: "interface" | "display";
   /** Print each value beside its vertex. Off for placeholder data. */
   readonly showValues?: boolean;
   readonly size?: number;
@@ -35,7 +33,6 @@ const PAD = 72;
 export function ScoreRadar({
   axes,
   title,
-  labelVoice = "interface",
   showValues = true,
   size = 280,
   className,
@@ -118,7 +115,7 @@ export function ScoreRadar({
             textAnchor={anchor}
             dominantBaseline="middle"
             fill="var(--color-muted-foreground)"
-            className={labelVoice === "display" ? "font-display text-[14px] font-semibold" : "text-[11px] font-medium"}
+            className="text-[11px] font-medium"
           >
             {axis.label}
             {showValues ? (

@@ -61,8 +61,9 @@ export function labCompare(params: ParamsInput, empty = false): { groups: Record
 /** Why a trade is a rule break: its missed hard rule (automatic fail), else its failed sections. */
 function breakReason(t: FixtureTrade): string {
   if (t.autoFail) return `${HARD_RULE_MISSED}: ${hardRuleFor(t.model, t.autoFail).text}`;
-  const stars = t.failedStars.map((n) => FIXTURE_SECTIONS.find((s) => s.star === n)?.numeral ?? String(n));
-  return stars.length ? `Star${stars.length > 1 ? "s" : ""} ${stars.join(", ")} failed` : "Rule break";
+  // Sections by name, as the live recap names them (V1.1 P1-1: no numerals).
+  const failed = t.failedStars.map((n) => FIXTURE_SECTIONS.find((s) => s.star === n)?.title ?? `Section ${n}`);
+  return failed.length ? `${failed.join(", ")} failed` : "Rule break";
 }
 
 const dayKey = (dom: number) => `2026-11-${String(dom).padStart(2, "0")}`;

@@ -1,10 +1,11 @@
+import { LAB_VIEWS } from "@/lib/views/types";
 import { Suspense } from "react";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips, NoTradesPeriod } from "@/components/filters/live-filter-bar";
 import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty } from "@/components/reports/live-reports-view";
-import { ReportsNav } from "@/components/reports/reports-nav";
+import { ReportsLayout, ReportsNav } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
@@ -43,7 +44,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
               <NoTradesPeriod />
             ) : (
             <Suspense fallback={<FilterBarPlaceholder />}>
-              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} />
+              <LiveFilterBar spec={SPEC} today={LAB_FILTER_TODAY} noRange={tab === "calendar"} views={{ screen: "reports", initial: LAB_VIEWS, local: true }} />
             </Suspense>
             )
           }
@@ -56,15 +57,16 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           }
           account={<AccountSelector accounts={options} value="all" />}
           viewMode={<ViewModeSwitch currency="USD" />}
-          actions={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} exportPdf />}
         />
-        {tab === "empty" ? (
-          <ReportsEmpty importHref="/lab/import" addAccountHref="/lab/settings/accounts/add" hasAccount />
-        ) : !live?.value || !live.body ? (
-          <NoMatches />
-        ) : (
-          <LiveReportsView value={live.value} body={live.body} scope={live.scope} />
-        )}
+        <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} exportPdf />}>
+          {tab === "empty" ? (
+            <ReportsEmpty importHref="/lab/import" addAccountHref="/lab/settings/accounts/add" hasAccount />
+          ) : !live?.value || !live.body ? (
+            <NoMatches />
+          ) : (
+            <LiveReportsView value={live.value} body={live.body} scope={live.scope} />
+          )}
+        </ReportsLayout>
       </div>
     </AppShell>
   );

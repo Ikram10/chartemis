@@ -4,7 +4,7 @@ import { challengeView } from "@/lib/accounts/challenge";
 import { LAB_INSTANT } from "@/lab/challenge-data";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
-import { todayLimits, todayView, type TodayAccount, type TodayBuffer } from "./today";
+import { stopSignals, todayLimits, todayView, type TodayAccount, type TodayBuffer, type TodayView } from "./today";
 
 const known = (b: TodayBuffer | undefined) => {
   if (!b || b.state !== "known") throw new Error("expected a known buffer");
@@ -156,5 +156,33 @@ describe("the Today card (3R-iv)", () => {
       const off = { ...LAB_SETTINGS, risk: { ...LAB_SETTINGS.risk, maxTradesPerDay: null } };
       expect(todayView({ now: NOW, settings: off, accounts: [], tradesToday: 2 }).tradesLeft).toBeNull();
     });
+  });
+});
+
+describe("stopSignals (V1.1 P1-12, F8)", () => {
+  const room = (money: number, r: number | null, hit = false) => ({ money, r, hit });
+  const buffer = (name: string, r: number | null, hit = false): TodayBuffer => ({
+    id: name,
+    name,
+    currency: "USD",
+    state: "known",
+    money: r === null ? 500 : r * 1000,
+    r,
+    binding: "own",
+    limits: { daily: room(5000, 5), max: room(10000, 10), own: room(r === null ? 500 : r * 1000, r, hit) },
+    oneR: 1000,
+  });
+  const view = (buffers: TodayBuffer[], tradesLeft: TodayView["tradesLeft"] = null): TodayView => ({ date: "Thu, 19 Nov", nextOpen: null, blocked: null, buffers, risk: null, tradesLeft, empty: false });
+
+  it("says nothing with room to spare", () => {
+    expect(stopSignals(view([buffer("FTMO", 2)], { left: 1, taken: 2, max: 3 }))).toEqual([]);
+  });
+  it("warns under 1R, on a hit limit, and when the day's trades are taken", () => {
+    expect(stopSignals(view([buffer("FTMO", 0.6)]))).toEqual(["Less than 1R left before your daily stop."]);
+    expect(stopSignals(view([buffer("FTMO", 0, true)]))).toEqual(["Your daily stop is hit."]);
+    expect(stopSignals(view([buffer("A", 3), buffer("B", 0.5)], { left: 0, taken: 3, max: 3 }))).toEqual(["Less than 1R left before your daily stop on B.", "You've taken your 3 trades for today."]);
+  });
+  it("leaves an account with no 1R (Risk per trade off) to its hit flag", () => {
+    expect(stopSignals(view([buffer("FTMO", null)]))).toEqual([]);
   });
 });

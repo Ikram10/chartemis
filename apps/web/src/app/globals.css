@@ -24,6 +24,8 @@
   --ct-bronze: #B8975A;
   --ct-laurel: #4FB98A;
   --ct-terracotta: #EE6A5E;
+  --ct-laurel-cb: #6CB4F5;
+  --ct-terracotta-cb: #F59E5B;
   --ct-crimson: #F28AB3;
   --ct-ochre: #E9A23B;
   --ct-moonlight: #86A6F0;
@@ -49,6 +51,8 @@
   --ct-bronze: #8A6A3A;
   --ct-laurel: #12734F;
   --ct-terracotta: #B53A27;
+  --ct-laurel-cb: #1F5FA8;
+  --ct-terracotta-cb: #A84A0E;
   --ct-crimson: #9E1F54;
   --ct-ochre: #834B00;
   --ct-moonlight: #2F58B8;
@@ -57,6 +61,14 @@
   --ct-shadow-card: 0 1px 2px rgba(15,22,38,0.08);
   --ct-shadow-pop: 0 12px 32px rgba(15,22,38,0.14);
   --ct-veining-opacity: 0;
+}
+
+/* Colour-blind P&L (V1.1 P1-12, F12): gains blue and losses orange, off the red–green axis
+   (Okabe–Ito hues), chosen in this browser. The values sit in each theme block (-cb); both pass
+   4.5:1 on surface, raised and background in each theme. */
+[data-pnl="cb"] {
+  --ct-laurel: var(--ct-laurel-cb);
+  --ct-terracotta: var(--ct-terracotta-cb);
 }
 
 :root {
@@ -188,9 +200,8 @@
 }
 /*
  * Page titles are Inter 600 24/30 (Q-E, Ikram 25 Nov 2026): a clear step under the 32px KPIs and
- * the 40px hero. Cinzel stays for the signature moments only: the wordmark, the journaling streak
- * numeral and milestone numbers (type-milestone, Q66) and the sign-in headline. Slogans elsewhere
- * (page header, loader) are Inter.
+ * the 40px hero. Cinzel is the logotype's only voice (type-wordmark; V1.1 P1-1, Ikram 5 Dec 2026,
+ * reversing Q66): the streak numeral, milestone numbers and the sign-in headline are Inter.
  */
 @utility type-page-title {
   font-family: var(--font-sans);
@@ -207,21 +218,22 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-/* The journaling streak numeral (Q66) and milestone numbers (design-direction §6): the Cinzel ceremonial voice. */
+/* The journaling streak numeral and milestone numbers: Inter since V1.1 P1-1 (reverses Q66). */
 @utility type-milestone {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
-/* The sign-in headline, "The anatomy of a perfect trade." (design-direction §6). */
+/* The sign-in headline, "The anatomy of a perfect trade.": Inter, sentence case (V1.1 P1-1). */
 @utility type-signin-headline {
-  font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 42px;
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 34px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: -0.01em;
 }
 @utility type-kpi {
   font-family: var(--font-sans);
@@ -330,25 +342,6 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     transform: translateX(52px);
-  }
-}
-
-/* Sign-in: the constellation drifts very slowly (design-direction §6); still under reduced motion. */
-@keyframes constellation-drift {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate(-12px, 6px) rotate(-1.5deg);
-  }
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-}
-@utility constellation-drift {
-  animation: constellation-drift 48s ease-in-out infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
   }
 }
 

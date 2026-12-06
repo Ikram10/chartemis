@@ -1,3 +1,4 @@
+import { wallTime } from "@chartemis/core";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
@@ -8,6 +9,9 @@ import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
 import { loadDayStatus } from "@/lib/journal/data";
+import { loadLastImport } from "@/lib/imports/last";
+import { importReminder } from "@/lib/imports/reminder";
+import { stopSignals, todayView } from "@/lib/today/today";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -21,12 +25,17 @@ import { loadWeekCalendar } from "@/lib/calendar/data";
 import { todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
-import { scopedTrades } from "@/lib/analytics/scope";
+import { filterWithInsights, scopedTrades } from "@/lib/analytics/scope";
+import { carriedQuery, paramsWithRange } from "@/lib/analytics/filter-params";
 import { MAX_TRADES } from "@/lib/analytics/dataset";
 import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { RuleCostCard } from "@/components/dashboard/rule-cost-card";
+import { costlyRules } from "@/lib/dashboard/rule-cost";
+import { liveModelsReport } from "@/lib/reports/live-figures";
+import { readLibrary } from "@/lib/models/data";
 import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
@@ -175,7 +184,14 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
   const shown = monthFromParams(params, today, range.to);
   const nav = monthNav("/", params, shown);
   // The Progress card and the calendar's note icons are optional: a failed read hides only them.
-  const [journal, journaled, fills] = await Promise.all([
+  // Rules costing you most this calendar month, on the header's filters with the dates set to this
+  // month (V1.1 P1-12, F11), so the card and the report it links to count the same trades.
+  const thisMonth = today.slice(0, 7);
+  const monthTrades = filterWithInsights("/", dataset, { ...scoped.filter, from: `${thisMonth}-01`, to: today }).catch((e: unknown) => {
+    unstable_rethrow(e);
+    return null;
+  });
+  const [journal, journaled, fills, library, costTrades] = await Promise.all([
     loadJournal("/").catch((e: unknown) => {
       unstable_rethrow(e);
       return null;
@@ -185,9 +201,24 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
       return new Set<string>();
     }),
     loadFills(trades),
+    // The rule cost card (V1.1 P1-12, F11) is optional too: a failed read leaves it out.
+    readLibrary("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
+    monthTrades,
   ]);
   const progress = journal && journal.settings && journal.progress ? journal.progress : null;
   // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
+  const bands = [...new Set(dataset.accounts.map((a) => a.breakevenR))];
+  const ruleCost = library && costTrades ? (
+    <RuleCostCard
+      rules={costlyRules(liveModelsReport(dataset, costTrades, library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1))}
+      period={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`))}
+      modelHref={Object.fromEntries(library.entries.map((e) => [e.model.id, `/models/${e.slug}/rules`]))}
+      reportHref={`/reports/models?${carriedQuery(paramsWithRange(params, { preset: "this-month" }))}`}
+    />
+  ) : null;
   const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
   const narrowed = filtered || range.preset !== "all";
   const notes = [
@@ -211,6 +242,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
         progressAside={<ProgressAside href="/progress" />}
+        ruleCost={ruleCost}
         progress={
           progress ? (
             <ProgressCardBody cells={progress.heatMap} today={progress.today.score} streak={progress.summary.streak} todayHref="/today" />
@@ -246,6 +278,25 @@ async function TodayStatus() {
   }
   if (!day.settings) return null;
   const closed = day.entry.closedAt !== null;
+  // V1.1 P1-12: the stop-trading signal (F8) from the same view the Today card reads, and the import
+  // reminder (F9). Both optional: a failed read shows neither.
+  const optional = <T,>(p: Promise<T>, fallback: T) =>
+    p.catch((e: unknown) => {
+      unstable_rethrow(e);
+      return fallback;
+    });
+  const [views, lastImport] = await Promise.all([optional(challengeViews(), null), optional(loadLastImport(), null)]);
+  const stop = views
+    ? stopSignals(
+        todayView({
+          now: wallTime(new Date(), day.settings.timeZone),
+          settings: day.settings,
+          accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
+          tradesToday: day.summary.trades,
+        }),
+      )
+    : [];
+  const reminder = importReminder(lastImport, new Date());
   return (
     <TodayBanner
       prepared={day.entry.planFirstSavedAt !== null}
@@ -254,6 +305,8 @@ async function TodayStatus() {
       ungraded={day.summary.ungraded}
       href="/today"
       gradeHref="/grade"
+      stop={closed ? [] : stop}
+      lastImport={reminder ? { text: reminder, href: "/import" } : null}
     />
   );
 }

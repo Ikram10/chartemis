@@ -97,7 +97,7 @@ test("Recap: Fix this first is greyed with its sample sizes; rule breaks give th
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
   const breaks = page.locator("section[aria-labelledby=rule-breaks]");
   await expect(breaks).toContainText("Hard rule missed: DXY swept and closed back inside on M15, before entry.");
-  await expect(breaks).toContainText("Stars II, IV failed");
+  await expect(breaks).toContainText("Liquidity & DXY, Execution & Risk failed");
 });
 
 test("Compare: no losses reads as such, not as 0.00R", async ({ page }) => {
@@ -162,8 +162,8 @@ test("Mood & psychology sample: labelled as sample values", async ({ page }) => 
   await expect(page.locator("section[aria-labelledby=mood-title]")).toBeVisible();
 });
 
-test("the Reports menu lists the five bucket reports", async ({ page }) => {
+test("the Reports sub-nav lists the five bucket reports", async ({ page }) => {
   await open(page, "/lab/reports/performance");
-  await page.getByRole("navigation", { name: "Reports" }).getByRole("button", { name: /^Reports/ }).click();
-  for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
 });

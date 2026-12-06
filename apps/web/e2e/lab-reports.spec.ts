@@ -80,10 +80,9 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
   await expect(cross.getByRole("row", { name: /slq london sweep asia/ })).toHaveText(/slq london sweep asia\s*2\s*1/);
 });
 
-test("the Reports menu lists the tag reports", async ({ page }) => {
+test("the Reports sub-nav lists the tag reports (V1.1 P1-3)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
-  await page.getByRole("button", { name: /^Reports/ }).click();
-  await page.getByRole("menuitem", { name: "Tags: Mistakes" }).click();
+  await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Mistakes", exact: true }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
 });
 
@@ -147,7 +146,7 @@ test("Models and rules: each model's figures, each rule's follow rate and cost; 
   await open(page, "/lab/reports/models");
   await expect(page.getByRole("heading", { name: "Traditional SMC" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "SLQ" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Reports" })).toContainText("Reports: Models");
+  await expect(page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Models and rules" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(/Discretionary trades are left out/)).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Rule cost" }).first()).toBeVisible();
   const card = page.locator("section[aria-labelledby=model-smc]");

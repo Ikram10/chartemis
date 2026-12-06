@@ -10,7 +10,6 @@ import { axisFor } from "@/components/charts/series-charts";
 import { FilterPanel } from "@/components/filter-panel";
 import { panelCategories, useDraft } from "@/components/filters/live-filter-bar";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
-import { ColumnGlyph } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -393,7 +392,6 @@ export function CompareTab({ spec, groups, sides, resetHref }: CompareTabProps) 
 
       {!sides ? (
         <div className="card-surface flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <ColumnGlyph size={48} className="text-bronze" />
           <p className="type-card-title">Pick two groups and generate the report</p>
           <p className="type-label text-muted-foreground">Each group takes any of your filters and its own date range.</p>
         </div>

@@ -7,12 +7,14 @@ import {
   activeGroups,
   APPLIES_TO,
   APPLIES_TO_LABELS,
+  AUTO_CHECK_LABELS,
   inScope,
   mistakesCategory,
   oneLine,
   RULE_KIND_LABELS,
   RULE_KINDS,
   type AppliesTo,
+  type AutoCheck,
   type ModelRule,
   type ModelRuleGroup,
   type RuleKind,
@@ -47,7 +49,6 @@ import { cn } from "@/lib/utils";
 import { passMarkLabel } from "./shared";
 import { uid, useFigures, useModels, useModelsBackend, type ModelEntry, type RuleFigure, type SaveStatus } from "./store";
 
-const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 const ruleInputId = (id: string) => `rule-${id}`;
 /** One grid for the column headers and every rule row, so the columns line up down the page. */
 const ROW_GRID = "grid grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] items-start gap-x-3";
@@ -57,6 +58,9 @@ type SourcedRule = ModelRule & { readonly src?: string; readonly quote?: string;
 
 /** "audit_rubric.md §1 ⭐2 SLQ" → "audit_rubric.md §1 star 2 SLQ" (no decorative star glyph). */
 const plainSrc = (src: string) => src.replace(/⭐\s?(\d)/g, "star $1");
+
+/** Short names for the rule row and its menu (V1.1 P1-10). */
+const AUTO_CHECK_SHORT: Readonly<Record<AutoCheck, string>> = { stop: "stop set", "risk-cap": "risk within cap", window: "in a window" };
 
 function useEditor(modelId: string) {
   const edit = useModels((s) => s.edit);
@@ -238,6 +242,7 @@ function RuleRow({
   const edit = useEditor(model.id);
   const library = useModels((s) => s.library);
   const discardNewRule = useModels((s) => s.discardNewRule);
+  const setAutoCheck = useModels((s) => s.setAutoCheck);
   const [detailOpen, setDetailOpen] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: rule.id });
   const mistakes = mistakesCategory(library);
@@ -339,6 +344,7 @@ function RuleRow({
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-[13px] text-muted-foreground">
         {rule.appliesTo !== "always" ? <span>{APPLIES_TO_LABELS[rule.appliesTo]} only</span> : null}
+        {rule.autoCheck && rule.kind !== "info" ? <span className="text-moonlight">Checked for you: {AUTO_CHECK_SHORT[rule.autoCheck]}</span> : null}
         {tag ? (
           <span className={cn("truncate", tag.archived && "text-ochre")}>
             → {tag.value}
@@ -375,6 +381,26 @@ function RuleRow({
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {rule.kind === "info" ? null : (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Check for me · {rule.autoCheck ? AUTO_CHECK_SHORT[rule.autoCheck] : "off"}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-72">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Grading fills Met or Missed from the trade; you confirm</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={rule.autoCheck ?? "off"} onValueChange={(v) => setAutoCheck(model.id, rule.id, v === "off" ? null : (v as AutoCheck))}>
+                    <DropdownMenuRadioItem value="off" closeOnClick>
+                      Off, I check it
+                    </DropdownMenuRadioItem>
+                    {(Object.keys(AUTO_CHECK_LABELS) as AutoCheck[]).map((a) => (
+                      <DropdownMenuRadioItem key={a} value={a} closeOnClick>
+                        {AUTO_CHECK_LABELS[a]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           {rule.kind === "info" ? null : (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Mistakes tag · {tag ? tag.value : "none"}</DropdownMenuSubTrigger>
@@ -715,7 +741,6 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
 
   const groups = activeGroups(model);
   const graded = groups.filter((g) => g.graded);
-  const numerals = graded.length === 5;
   // A rule archived itself, or inside an archived group: either way no longer in the model (Q-D).
   const archivedRules = model.groups.flatMap((g) => g.rules.filter((r) => r.archived || g.archived).map((r) => ({ r, g })));
   const archivedGroups = model.groups.filter((g) => g.archived);
@@ -794,7 +819,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
           key={g.id}
           group={g}
           model={model}
-          numeral={numerals && g.graded ? NUMERALS[graded.indexOf(g)]! : null}
+          numeral={null}
           groupIndex={i}
           groupCount={groups.length}
           stats={stats}

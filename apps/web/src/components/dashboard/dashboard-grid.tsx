@@ -95,6 +95,8 @@ export interface DashboardGridProps {
   /** The Progress tracker card's content (the lab and the app read different journals). */
   readonly progress: ReactNode;
   readonly progressAside?: ReactNode;
+  /** Rules costing you most this month (V1.1 P1-12, F11); omit to leave the card out. */
+  readonly ruleCost?: ReactNode;
   readonly calendar: { readonly month: CalendarMonth; readonly today?: number; readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route } };
   /** Links each recent trade to its page: this prefix plus the trade's id (a string, so a server page can pass it). */
   readonly tradeHrefBase?: string;
@@ -114,7 +116,7 @@ export interface DashboardGridProps {
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, progress, progressAside, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, progress, progressAside, ruleCost, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   const shown: ViewMode = (mode === "currency" || mode === "percent") && startBalance === null ? "r" : mode;
@@ -165,7 +167,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           {n}
         </p>
       ))}
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
+    <div className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
       {/* Row 2 */}
       <DashboardCard
         id="scores"
@@ -179,7 +181,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </TabsList>
           <TabsContent value="discipline" className="flex flex-col items-center gap-4">
             {d.axes ? (
-              <ScoreRadar title="Discipline score by section" axes={d.axes} labelVoice={d.axes.length === 5 ? "display" : "interface"} size={220} />
+              <ScoreRadar title="Discipline score by section" axes={d.axes} size={220} />
             ) : (
               <p className="type-label self-start text-muted-foreground">
                 {d.graded
@@ -245,7 +247,25 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <CumulativeRChart data={cumulative} unit={unit} className="min-h-[300px] flex-1" />
       </DashboardCard>
 
+      {/* V1.1 P1-2: the calendar moves up, beside the cumulative curve: it is what traders look at most. One column, compact cells. */}
+      <DashboardCard
+        id="calendar"
+        title="Calendar"
+        definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
+        aside={
+          <p className="type-label text-muted-foreground">
+            Month{" "}
+            <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
+            {" · "}
+            <span className="tabular-nums">{calendar.month.tradingDays} days</span>
+          </p>
+        }
+      >
+        <MonthCalendar compact className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
+      </DashboardCard>
+
       {/* Row 3 */}
+      {ruleCost}
       <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? "Each trading day's price move in pips, before costs." : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
@@ -290,7 +310,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         </Tabs>
       </DashboardCard>
 
-      <DashboardCard id="balance" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
+      <DashboardCard id="balance" className="xl:col-span-2 3xl:col-span-2" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
         {balance ? (
           <>
             <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
@@ -308,24 +328,6 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
           </p>
         )}
-      </DashboardCard>
-
-      {/* Rows 4–5: the calendar over two columns; drawdown, trade time and trade duration stacked on the right (no empty strip). */}
-      <DashboardCard
-        id="calendar"
-        title="Calendar"
-        definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
-        className="xl:col-span-2 xl:row-span-3"
-        aside={
-          <p className="type-label text-muted-foreground">
-            Month{" "}
-            <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
-            {" · "}
-            <span className="tabular-nums">{calendar.month.tradingDays} days</span>
-          </p>
-        }
-      >
-        <MonthCalendar className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
 
       <DashboardCard
@@ -348,7 +350,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <TradeTimeScatter data={scatter} unit={unit} />
       </DashboardCard>
 
-      <DashboardCard id="trade-duration" title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
+      <DashboardCard id="trade-duration" className={ruleCost ? undefined : "xl:col-span-2"} title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
         {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
         <TradeDurationScatter data={scatter} unit={unit} />
       </DashboardCard>

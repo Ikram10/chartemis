@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMonth, dashboardFigures, disciplineView, healthView } from "@/lib/dashboard/figures";
+import { calendarMonth, dashboardFigures, disciplineView, healthView, sectionLabels } from "@/lib/dashboard/figures";
 import { LAB_DASHBOARD, LAB_GRADED, LAB_JOURNALED, labDashboardFor } from "./dashboard-figures";
 import { calendarDays } from "./system-data";
 import { FIXTURE_SUMMARY, STARTING_BALANCE } from "./fixtures";
@@ -33,7 +33,7 @@ describe("Dashboard figures on the fixture month (Phase 5B, fixtures.md Derived 
   it("gives Discipline 91 with the five section rates", () => {
     expect(Math.round(LAB_DASHBOARD.discipline.score!)).toBe(FIXTURE_SUMMARY.disciplineScore);
     expect(LAB_DASHBOARD.discipline.graded).toBe(11);
-    expect(LAB_DASHBOARD.discipline.axes!.map((a) => a.label)).toEqual(["I", "II", "III", "IV", "V"]);
+    expect(LAB_DASHBOARD.discipline.axes!.map((a) => a.label)).toEqual(["Context", "Liquidity", "Trigger", "Execution", "Management"]);
     expect(LAB_DASHBOARD.discipline.axes!.map((a) => Math.round(a.value!))).toEqual(FIXTURE_SUMMARY.starPassRatesPct);
   });
 
@@ -134,5 +134,12 @@ describe("Dashboard figures, boundary cases", () => {
 
   it("no radar when graded sections differ", () => {
     expect(disciplineView([]).axes).toBeNull();
+  });
+});
+
+describe("sectionLabels (V1.1 P1-1: names, never numerals)", () => {
+  it("shortens to the part before ' & ', and keeps full titles where two would read the same", () => {
+    expect(sectionLabels(["Liquidity & DXY", "Context"])).toEqual(["Liquidity", "Context"]);
+    expect(sectionLabels(["Entry & Trigger", "Entry & Risk", "Exit"])).toEqual(["Entry & Trigg…", "Entry & Risk", "Exit"]);
   });
 });

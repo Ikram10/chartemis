@@ -1,7 +1,7 @@
 "use client";
 
+import { InsightMark } from "@/components/insights/insight-mark";
 import { DAY_INSIGHT_KEYS, INSIGHTS, TRADE_INSIGHT_KEYS, type InsightKey } from "@chartemis/core";
-import { OwlGlyph } from "@/components/glyphs/glyphs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BASELINE_NOTE, INSIGHT_RULES, insightSentence } from "@/lib/insights/copy";
 import { useViewMode } from "@/lib/view-mode";
@@ -52,7 +52,7 @@ function Section({ title, keys, props }: { title: string; keys: readonly Insight
               <TableRow key={k}>
                 <TableCell className="align-top">
                   <span className="inline-flex items-start gap-2">
-                    <OwlGlyph size={16} aria-hidden className={cn("mt-0.5 shrink-0", TONE_CLASS[m.tone])} />
+                    <InsightMark size={16} className={cn("mt-0.5 shrink-0", TONE_CLASS[m.tone])} />
                     <span className="flex flex-col">
                       <span className="whitespace-normal font-medium">{m.label}</span>
                       <span className={cn("type-label", TONE_CLASS[m.tone])}>{TONE_WORD[m.tone]}</span>

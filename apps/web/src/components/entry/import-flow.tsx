@@ -5,7 +5,6 @@ import { ArrowLeft, CircleAlert, CircleCheck, FileUp, Undo2 } from "lucide-react
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { RValue } from "@/components/r-value";
-import { ColumnGlyph } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -315,7 +314,7 @@ export function ImportDone({ first = false }: { first?: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="import-done" className="card-surface flex max-w-2xl flex-col items-center gap-4 px-6 py-12 text-center">
-        {state === "undone" ? <ColumnGlyph size={56} className="text-bronze" /> : <CircleCheck aria-hidden strokeWidth={1.5} className="size-10 text-laurel" />}
+        {state === "undone" ? <Undo2 aria-hidden strokeWidth={1.5} className="size-10 text-muted-foreground" /> : <CircleCheck aria-hidden strokeWidth={1.5} className="size-10 text-laurel" />}
         <h2 id="import-done" className="type-card-title">
           {state === "undone" ? "Import undone" : `${trades} imported`}
         </h2>

@@ -1,6 +1,7 @@
 "use client";
 
 import { deriveEntry, isOverRiskCap, parseWallTime, quickEntryForm, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { RValue } from "@/components/r-value";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,17 @@ const readTime = (s: string): string | null => {
 const nextDate = (d: string): string => {
   const [y, m, day] = d.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, day + 1)).toISOString().slice(0, 10);
+};
+
+/** The next Monday–Friday after a "YYYY-MM-DD" date (V1.1 P1-9, F14): replay goes day by day. */
+const nextMarketDay = (d: string): string => {
+  let next = nextDate(d);
+  for (let i = 0; i < 3; i++) {
+    const wd = new Date(`${next}T00:00:00Z`).getUTCDay();
+    if (wd !== 0 && wd !== 6) break;
+    next = nextDate(next);
+  }
+  return next;
 };
 
 interface RowState {
@@ -349,7 +361,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   );
 
   return (
-    <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
+    // Plain letters are this row's (B, S, N): the shell's shortcuts pause on the page, so a slipped focus never leaves a half-typed trade.
+    <section data-local-keys aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}
@@ -425,6 +438,19 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             className="h-9 w-40"
           />
         </div>
+        {/* F14: one step to the next market day, weekends skipped; the date stays as picked otherwise. */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-ml-2 self-end"
+          disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
+          onClick={() => change("date", nextMarketDay(row.date))}
+          aria-label="Next market day"
+          title="Next market day (weekends skipped)"
+        >
+          <ChevronRight aria-hidden strokeWidth={1.5} />
+        </Button>
         {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM" })}
         {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}
         <button
@@ -488,7 +514,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {text("stop", "Stop", { mono: true, width: "w-28" })}
         {text("target", "Target (optional)", { mono: true, width: "w-28" })}
         {text("exit", "Exit", { mono: true, width: "w-28" })}
-        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
+        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className="ml-auto self-end">
           {busy ? "Saving…" : "Save"} <kbd aria-hidden className="type-micro ml-1 font-mono">Enter</kbd>
         </Button>
       </form>
@@ -503,8 +529,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </ul>
       ) : null}
 
-      <div role="group" aria-label="Preview" className="flex min-h-[76px] flex-col gap-3 rounded-md bg-raised px-4 py-3">
-        <dl className="flex flex-wrap items-start gap-x-10 gap-y-3">
+      {/* V1.1 P1-9: the preview is one quiet line under the row, not a card of dashes. */}
+      <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3">
+        <dl className="flex flex-wrap items-start gap-x-8 gap-y-2">
           <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
           <Fig label="Lots">
             <span className="font-mono">{sizing ? sizing.lots.toFixed(2) : "—"}</span>

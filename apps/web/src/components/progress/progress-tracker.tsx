@@ -99,10 +99,10 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
   const counts = journalCounts(view.days);
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.6fr)]">
-        <div className="flex flex-col gap-6">
+      {/* V1.1 P1-2: one KPI strip, then today's rules beside the heat map, then the rules table. */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <Card id="progress-streak" title="Perfect-day streak">
-            {/* The page's one hero. In Inter: the Cinzel streak of design-direction §6 is the journaling streak (master-plan §1). */}
+            {/* The page's one hero. The journaling streak of design-direction §6 is a separate figure (master-plan §1). */}
             <p className="flex items-baseline gap-2">
               <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
               <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "perfect day" : "perfect days"}</span>
@@ -133,8 +133,9 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
             <ScoreBar value={t.score.score === null ? null : Math.round(t.score.score * 100)} label="Today's progress" ticks={false} />
             <p className="type-label text-muted-foreground">{todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}</p>
           </Card>
-        </div>
+      </div>
 
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card id="progress-checklist" title={`Today · ${t.label}`}>
           <div className="flex flex-col gap-4">
             {STAGES.map((stage) => {

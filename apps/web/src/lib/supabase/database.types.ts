@@ -939,6 +939,7 @@ export type Database = {
         Row: {
           applies_to: string
           archived_at: string | null
+          auto_check: string | null
           detail: string | null
           group_id: string
           id: string
@@ -954,6 +955,7 @@ export type Database = {
         Insert: {
           applies_to?: string
           archived_at?: string | null
+          auto_check?: string | null
           detail?: string | null
           group_id: string
           id?: string
@@ -968,6 +970,7 @@ export type Database = {
         Update: {
           applies_to?: string
           archived_at?: string | null
+          auto_check?: string | null
           detail?: string | null
           group_id?: string
           id?: string
@@ -995,6 +998,34 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
         ]
+      }
+      saved_views: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          query: string
+          screen: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          query: string
+          screen: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          query?: string
+          screen?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       tag_categories: {
         Row: {
@@ -1711,6 +1742,7 @@ export type Database = {
         Args: { p_id: string; p_rev: number }
         Returns: number
       }
+      delete_saved_view: { Args: { p_id: string }; Returns: undefined }
       delete_template: {
         Args: { p_id: string; p_rev: number }
         Returns: undefined
@@ -1865,6 +1897,10 @@ export type Database = {
         Returns: number
       }
       save_review: { Args: { p: Json; p_rev: number }; Returns: number }
+      save_saved_view: {
+        Args: { p_name: string; p_query: string; p_screen: string }
+        Returns: string
+      }
       save_template: {
         Args: { p: Json; p_id: string; p_rev: number }
         Returns: number
@@ -1899,6 +1935,10 @@ export type Database = {
         Returns: number
       }
       set_risk_cap_tag: { Args: { p_tag: string }; Returns: undefined }
+      set_rule_auto_check: {
+        Args: { p_auto_check: string; p_rule: string }
+        Returns: undefined
+      }
       set_trade_archived: {
         Args: { p_archived: boolean; p_id: string; p_rev: number }
         Returns: number

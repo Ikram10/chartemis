@@ -11,7 +11,6 @@ export type FixtureModelName = "SLQ" | "Traditional SMC" | "SMC 2.0";
 export const TEMPLATE_KEY_OF: Readonly<Record<FixtureModelName, ModelTemplateKey>> = { SLQ: "slq", "Traditional SMC": "smc", "SMC 2.0": "smc-2-0" };
 export const templateOf = (model: FixtureModelName) => MODEL_TEMPLATES.find((m) => m.key === TEMPLATE_KEY_OF[model])!;
 
-const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
 
 export interface Section {
   /** 1-based. */
@@ -24,7 +23,7 @@ export interface Section {
 /** A model's graded sections, in order. */
 export function gradedSections(model: Pick<TradingModel, "groups">): Section[] {
   const graded = model.groups.filter((g) => g.graded && !g.archived);
-  return graded.map((g, i) => ({ star: i + 1, numeral: graded.length === NUMERALS.length ? NUMERALS[i]! : null, title: g.title }));
+  return graded.map((g, i) => ({ star: i + 1, numeral: null, title: g.title }));
 }
 
 /** The fixture month's sections: the three templates share them (checked in fixture-review.test.ts). */

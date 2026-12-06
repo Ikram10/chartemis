@@ -1,7 +1,7 @@
 "use client";
 
-import type { StopRejection } from "@chartemis/core";
-import { ArrowLeft, CircleAlert, Plus, Trash2, Upload } from "lucide-react";
+import { positionSize, type StopRejection } from "@chartemis/core";
+import { ArrowLeft, CircleAlert, Copy, Plus, Trash2, Upload } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
 import { deriveTradeForm, sessionFor, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
+import { composeTime, splitTime } from "./fill-time";
 
 /** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
 const STOP_WORDS: Record<StopRejection, string> = {
@@ -83,7 +84,8 @@ function Pick<T extends string>({
 /** A typed number, or null when empty (half-typed values are kept out by the form model). */
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const priceInput = "h-9 font-mono tabular-nums";
-type Row = Fill & { readonly key: number };
+/** A fill row: its typed clock and "next day" beside the composed wall time (V1.1 P1-5). */
+type Row = Fill & { readonly key: number; readonly clock: string; readonly nextDay: boolean };
 
 /**
  * Add trade (design-direction §2.5, `222a3bbd`): the executions table, plus Chartemis's stop,
@@ -112,14 +114,21 @@ export function AddTrade({
   const id = useId();
   const mode = useViewMode((s) => s.mode);
   const nextKey = useRef(initial.fills.length);
-  const [rows, setRows] = useState<Row[]>(initial.fills.map((f, i) => ({ ...f, key: i })));
+  // The date is typed once (V1.1 P1-5): the first fill's, when the form starts filled.
+  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date);
+  const [rows, setRows] = useState<Row[]>(() =>
+    initial.fills.map((f, i) => {
+      const t = splitTime(f.time);
+      return { ...f, key: i, clock: t.clock, nextDay: t.date !== "" && t.date !== splitTime(initial.fills.find((x) => x.time)?.time ?? "").date };
+    }),
+  );
   const [form, setForm] = useState<Omit<TradeForm, "fills">>(initial);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<number | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const full: TradeForm = { ...form, fills: rows };
+  const full: TradeForm = { ...form, fills: rows.map(({ key: _key, clock: _clock, nextDay: _next, ...f }) => f) };
   const d = deriveTradeForm(full, context);
   const backtest = !!context.accounts.find((a) => a.id === form.accountId)?.backtest;
   const accountSessions = (context.sessions ?? []).filter((x) => x.accountId === form.accountId);
@@ -134,14 +143,34 @@ export function AddTrade({
     setError(null);
     setForm((f) => ({ ...f, ...patch }));
   };
-  const setFill = (key: number, patch: Partial<Fill>) => {
+  const setFill = (key: number, patch: Partial<Row>) => {
     setSaved(false);
     setError(null);
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows((rs) =>
+      rs.map((r) => {
+        if (r.key !== key) return r;
+        const next = { ...r, ...patch };
+        return { ...next, time: composeTime(date, next.clock, next.nextDay) };
+      }),
+    );
+  };
+  const changeDate = (value: string) => {
+    setSaved(false);
+    setError(null);
+    setDate(value);
+    setRows((rs) => rs.map((r) => ({ ...r, time: composeTime(value, r.clock, r.nextDay) })));
+  };
+  /** Duplicate last trade (V1.1 P1-5): its account, pair, model and side and lots; never prices or times. */
+  const last = context.lastTrade ?? null;
+  const duplicate = () => {
+    if (!last) return;
+    const exit = last.side === "Buy" ? "Sell" : "Buy";
+    set({ ...(last.accountId ? { accountId: last.accountId, backtestSessionId: null } : {}), pair: last.pair, model: last.model, setup: null, discretionary: last.discretionary, missed: false });
+    setRows((rs) => rs.map((r, i) => ({ ...r, side: i === 0 ? last.side : exit, lots: last.lots })));
   };
   const addFill = () => {
     const key = nextKey.current++;
-    setRows((rs) => [...rs, { time: "", side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0, key }]);
+    setRows((rs) => [...rs, { time: "", clock: "", nextDay: false, side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0, key }]);
     setFocusKey(key);
   };
   /**
@@ -192,9 +221,16 @@ export function AddTrade({
               </h2>
               <p className="type-label text-muted-foreground">{note}</p>
             </div>
-            <Link href={(session && context.importHref === "/import" ? `/import?session=${session.id}` : context.importHref) as Route} className={buttonVariants({ variant: "secondary" })}>
-              <Upload aria-hidden strokeWidth={1.5} /> Upload CSV
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {last ? (
+                <Button variant="ghost" onClick={duplicate} title={`Copies its account, pair, model, side and lots: ${last.label}`}>
+                  <Copy aria-hidden strokeWidth={1.5} /> Duplicate last trade
+                </Button>
+              ) : null}
+              <Link href={(session && context.importHref === "/import" ? `/import?session=${session.id}` : context.importHref) as Route} className={buttonVariants({ variant: "secondary" })}>
+                <Upload aria-hidden strokeWidth={1.5} /> Upload CSV
+              </Link>
+            </div>
           </div>
 
           {context.accounts.length ? (
@@ -287,12 +323,17 @@ export function AddTrade({
             </div>
           ) : (
             <div className="flex flex-col gap-2">
+              <div className="w-48">
+                <Field id={`${id}-date`} label={context.allowDiscretionary ? "Date" : "Date (UK)"} required>
+                  <Input id={`${id}-date`} type="date" aria-required className="h-9" value={date} onChange={(e) => changeDate(e.target.value)} />
+                </Field>
+              </div>
               <div className="overflow-x-auto">
                 <Table className="text-[13px]">
                   <caption className="sr-only">Executions: at least one entry and one exit fill are required</caption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="type-micro text-muted-foreground">{context.allowDiscretionary ? "Date & time" : "Date & time (UK)"}</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">Time (HH:MM)</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Side</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Price</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Lots</TableHead>
@@ -308,8 +349,37 @@ export function AddTrade({
                   <TableBody>
                     {rows.map((f, i) => (
                       <TableRow key={f.key}>
-                        <TableCell className="min-w-48">
-                          <Input id={`${id}-fill-${f.key}-time`} type="datetime-local" step={1} aria-label={`Fill ${i + 1} time`} aria-required className="h-9" value={f.time} onChange={(e) => setFill(f.key, { time: e.target.value })} />
+                        <TableCell className="min-w-36">
+                          <span className="flex items-center gap-1">
+                            <Input
+                              id={`${id}-fill-${f.key}-time`}
+                              aria-label={`Fill ${i + 1} time, HH:MM${f.nextDay ? ", next day" : ""}`}
+                              aria-required
+                              inputMode="numeric"
+                              placeholder="HH:MM"
+                              className="h-9 w-20 font-mono tabular-nums"
+                              value={f.clock}
+                              onChange={(e) => setFill(f.key, { clock: e.target.value })}
+                              onKeyDown={(e) => {
+                                // N: this fill is on the next day (as the backtest row).
+                                if (e.key === "n" || e.key === "N") {
+                                  e.preventDefault();
+                                  setFill(f.key, { nextDay: !f.nextDay });
+                                }
+                              }}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={f.nextDay}
+                              aria-label={`+1d: fill ${i + 1} on the next day`}
+                              title="On the next day (N)"
+                              className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
+                              onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
+                            >
+                              +1d
+                            </Button>
+                          </span>
                         </TableCell>
                         <TableCell className="min-w-20">
                           <Pick label={`Fill ${i + 1} side`} value={f.side} items={["Buy", "Sell"] as const} onChange={(side) => setFill(f.key, { side })} placeholder="Side" />
@@ -347,6 +417,17 @@ export function AddTrade({
                   </TableBody>
                 </Table>
               </div>
+              {(() => {
+                // A later fill timed before the first one, the same day, is almost always an overnight close
+                // without +1d: say so, rather than leave the reordered fills to read as a stop problem (ux-reviewer).
+                const first = rows[0];
+                const early = first?.time ? rows.findIndex((r, i) => i > 0 && !r.nextDay && !!r.time && r.time < first.time) : -1;
+                return early > 0 ? (
+                  <p role="status" className="type-label text-ochre">
+                    Fill {early + 1} is before fill 1. Closed the next day? Press +1d on fill {early + 1}.
+                  </p>
+                ) : null;
+              })()}
               <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>
@@ -487,6 +568,18 @@ export function AddTrade({
               </dl>
             </div>
           )}
+          {form.missed || backtest || !context.sizing ? null : (
+            <SizeHelper
+              form={full}
+              context={context}
+              onUse={(lots) => {
+                // The entry fills take the lots; a single exit closes them all.
+                const opening = rows[0]?.side;
+                const exits = rows.filter((r) => r.side !== opening);
+                setRows((rs) => rs.map((r) => (r.side === opening || exits.length === 1 ? { ...r, lots } : r)));
+              }}
+            />
+          )}
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
             <p className="type-label text-muted-foreground">{form.missed ? "From the planned time" : "From the first fill’s time"}</p>
             <div className="flex flex-wrap gap-2">
@@ -500,6 +593,60 @@ export function AddTrade({
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The position-size helper (V1.1 P1-4): lots for the entry and stop typed, from your Risk per trade
+ * (or your discretionary cap) on the account's balance now, rounded down so the risk never exceeds it.
+ */
+function SizeHelper({ form, context, onUse }: { form: TradeForm; context: EntryContext; onUse: (lots: number) => void }) {
+  const mode = useViewMode((s) => s.mode);
+  const sizing = context.sizing!;
+  // Your cap for this trade, as grading checks it: Risk per trade or the discretionary cap, and the drawdown cut while it is on (Q59).
+  const base = form.discretionary ? sizing.discretionRiskPct : sizing.maxRiskPct;
+  const cut = sizing.reduced?.[form.accountId ?? ""] ? (sizing.reducedRiskPct ?? null) : null;
+  const pct = base === null ? null : cut === null ? base : Math.min(base, cut);
+  const instrument = context.instruments.find((i) => i.id === form.pair);
+  const account = context.accounts.find((a) => a.id === form.accountId);
+  const balance = sizing.balances[form.accountId ?? ""];
+  const entryFill = form.fills[0];
+  const entry = entryFill?.price ?? null;
+  const say = (text: string) => (
+    <div className="flex flex-col gap-1 border-t border-border pt-3">
+      <p className="type-card-title">Size</p>
+      <p className="type-label text-muted-foreground">{text}</p>
+    </div>
+  );
+  if (pct === null) return say(form.discretionary ? "Set a discretionary cap in Settings → Risk to size from it." : "Set your Risk per trade in Settings → Risk to size from it.");
+  if (!instrument || entry === null || form.stop === null || form.noStop) return say(`Type the pair, the entry price and the stop to size ${pct}% of the balance.`);
+  if (balance === undefined) return say("Choose the account to size on its balance.");
+  const size = positionSize({ direction: entryFill!.side === "Buy" ? "long" : "short", entry, stop: form.stop, riskPct: pct, balance, instrument, accountCurrency: account?.currency ?? context.defaultCurrency });
+  if (!size.ok) {
+    const why = { entry: "The entry price isn't a price.", stop: "The stop must be on the loss side of the entry.", risk: "Your risk % is off.", balance: "The account's balance is at or below 0.", "pip-value": "This pair has no pip value in the account's currency." }[size.problem];
+    return say(why);
+  }
+  const hidden = mode === "privacy";
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-3" aria-live="polite">
+      <p className="type-card-title">Size</p>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="type-label text-muted-foreground">
+          {pct}% of {hidden ? MASK : formatUsd(balance, { signed: false, digits: 0 })} on {size.stopPips.toFixed(1)} pips
+        </span>
+        <span className="font-mono text-lg font-semibold tabular-nums">{hidden ? MASK : size.lots.toFixed(2)} lots</span>
+      </p>
+      <p className="type-label text-muted-foreground tabular-nums">Risks {hidden ? MASK : formatUsd(size.risk, { signed: false })} before costs (rounded down).</p>
+      {size.aboveRisk ? (
+        <p className="type-label inline-flex items-start gap-1 text-ochre">
+          <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
+          Even 0.01 lot risks more than {pct}%: the stop is wide for this balance.
+        </p>
+      ) : null}
+      <Button variant="outline" size="sm" className="self-start" onClick={() => onUse(size.lots)}>
+        Use {hidden ? "these" : size.lots.toFixed(2)} lots
+      </Button>
     </div>
   );
 }

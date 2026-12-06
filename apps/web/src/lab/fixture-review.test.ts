@@ -11,12 +11,11 @@ import { FIXTURE_TRADES } from "./fixtures";
 describe("the fixture reviews read the model templates (Phase 4A-ii)", () => {
   it("the three templates share the five graded sections the fixture screens show", () => {
     for (const m of MODEL_TEMPLATES) expect(gradedSections(m), m.name).toEqual(FIXTURE_SECTIONS);
-    expect(FIXTURE_SECTIONS.map((s) => `${s.numeral} ${s.title}`)).toEqual(["I Context & Window", "II Liquidity & DXY", "III Trigger & Location", "IV Execution & Risk", "V Management"]);
+    expect(FIXTURE_SECTIONS.map((s) => s.title)).toEqual(["Context & Window", "Liquidity & DXY", "Trigger & Location", "Execution & Risk", "Management"]);
   });
 
-  it("numerals only with exactly five graded sections", () => {
-    const four = { groups: MODEL_TEMPLATES[0]!.groups.filter((g) => g.graded).slice(0, 4) };
-    expect(gradedSections(four).map((s) => s.numeral)).toEqual([null, null, null, null]);
+  it("sections go by name, never Roman numerals (V1.1 P1-1, reverses Q28)", () => {
+    expect(FIXTURE_SECTIONS.map((s) => s.numeral)).toEqual([null, null, null, null, null]);
   });
 
   it("the pass mark is 4 of 5, so a 4/5 review is within the rules and 3/5 is a rule break", () => {

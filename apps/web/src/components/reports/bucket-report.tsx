@@ -8,7 +8,6 @@ import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { SegmentedControl } from "@/components/segmented-control";
-import { ColumnGlyph } from "@/components/states";
 import { TagChip } from "@/components/tag-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -479,7 +478,6 @@ export function PsychologyReport({ view, closeHref, sample = false }: { view: Ps
   if (!view.recorded)
     return (
       <div className="card-surface flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <ColumnGlyph size={48} className="text-bronze" />
         <p className="type-card-title">No mood recorded yet</p>
         <p className="type-label max-w-md text-muted-foreground">Record your mood, sleep and confidence when you close your day, and tag an emotion when you grade a trade. This report then shows your results by each.</p>
         <Link href={closeHref as Route} className={buttonVariants({ variant: "default" })}>

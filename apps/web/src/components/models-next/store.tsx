@@ -12,11 +12,13 @@
  */
 import {
   applyOp,
+  AUTO_CHECK_LABELS,
   applyTagOp,
   invertOp,
   invertTagOp,
   modelProblems,
   tagLibraryProblems,
+  type AutoCheck,
   type LibraryCategory,
   type LibraryTag,
   type ModelOp,
@@ -74,6 +76,8 @@ export interface ModelsBackend {
   setArchived(id: string, archived: boolean, rev: number): Promise<SaveResult>;
   reorder(ids: readonly string[]): Promise<SaveResult>;
   remove(id: string): Promise<SaveResult>;
+  /** V1.1 P1-10 (0028): one rule's auto-check; one field, outside the ops and their revs. */
+  setAutoCheck(ruleId: string, autoCheck: AutoCheck | null): Promise<SaveResult>;
 }
 
 /** Figures for the screens. The app has no trades yet, so every figure is empty ("—"). */
@@ -161,6 +165,7 @@ export interface ModelsState {
   setStatus(scope: string, status: SaveStatus): void;
   addModel(from: CreateFrom): Promise<CreateResult>;
   setArchived(modelId: string, archived: boolean): void;
+  setAutoCheck(modelId: string, ruleId: string, autoCheck: AutoCheck | null): void;
   reorder(ids: readonly string[]): void;
   removeModel(modelId: string): Promise<SaveResult>;
   /** Resolves true once every scope still saving has saved, false if one failed or `ms` passed first. */
@@ -522,6 +527,29 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
           const result = await backend.setArchived(modelId, archived, get().revs[modelId] ?? 1);
           if (result.ok) set((s) => ({ revs: { ...s.revs, ...result.revs } }));
           else undo(result.message);
+        });
+      },
+
+      setAutoCheck(modelId, ruleId, autoCheck) {
+        const entry = get().entries.find((e) => e.model.id === modelId);
+        const rule = entry?.model.groups.flatMap((g) => g.rules).find((r) => r.id === ruleId);
+        if (!entry || !rule) return;
+        const before = rule.autoCheck ?? null;
+        const put = (value: AutoCheck | null, announcement: string) =>
+          set((s) => ({
+            entries: s.entries.map((e) =>
+              e.model.id !== modelId
+                ? e
+                : { ...e, model: { ...e.model, groups: e.model.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.id === ruleId ? { ...r, autoCheck: value } : r)) })) } },
+            ),
+            announcement,
+          }));
+        put(autoCheck, autoCheck ? `Checked for you: ${AUTO_CHECK_LABELS[autoCheck].toLowerCase()}.` : "Checked by hand.");
+        // After the rule's own edits are saved, so a rule created a moment ago exists on the server.
+        void idle(modelId).then(async (saved) => {
+          if (!saved) return put(before, "The auto-check wasn't saved: the rule's last change didn't save. Reload the page.");
+          const result = await backend.setAutoCheck(ruleId, autoCheck);
+          if (!result.ok) put(before, result.message);
         });
       },
 

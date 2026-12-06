@@ -21,6 +21,9 @@ import {
   type SpecCategory,
 } from "@/lib/analytics/filter-params";
 import { cn } from "@/lib/utils";
+import { SavedViews } from "./saved-views";
+
+type SavedViewsProps = Parameters<typeof SavedViews>[0];
 
 /** The panel's categories from the spec: groups keyed by id (never by your labels), options by label. */
 export const panelCategories = (spec: readonly SpecCategory[]): FilterCategory[] =>
@@ -81,6 +84,8 @@ export interface LiveFilterBarProps {
   readonly defaultRange?: Exclude<RangePreset, "custom">;
   /** Hide the Date range (a page that picks its own period, the Calendar). */
   readonly noRange?: boolean;
+  /** Saved views for this screen (V1.1 P1-11); absent where views aren't offered. */
+  readonly views?: SavedViewsProps;
 }
 
 /**
@@ -88,7 +93,7 @@ export interface LiveFilterBarProps {
  * server works the figures out, a view can be shared and Back works. The Filters panel edits a draft
  * applied with "Apply filters"; Cancel drops it.
  */
-export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = false }: LiveFilterBarProps) {
+export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = false, views }: LiveFilterBarProps) {
   const params = useSearchParams();
   const { go, pending } = useNavigate();
   const keys = useMemo(() => keysFromParams(params, spec), [params, spec]);
@@ -179,6 +184,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
         </PopoverContent>
       </Popover>
       )}
+      {views ? <SavedViews {...views} /> : null}
     </div>
   );
 }

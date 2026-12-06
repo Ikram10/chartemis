@@ -12,8 +12,10 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
   - the live app shows only built screens and controls, with no "Soon" (§2.1);
   - a **Getting started** card and a **Today** card sit on the Dashboard (§2.2);
   - parts with no data yet are hidden until real.
-- **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark, the journaling streak numeral (Q66), milestone numbers and the sign-in headline (§5.2); the loader's slogan is Inter (page headers carry no slogan since V1.1 P0-5, 4 Dec 2026).
-- Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, numerals I–V only for five sections), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates; numerals I–V only when a model has five graded sections). Where they conflict with that update, the update wins.
+- **Q-E decided (Ikram, 25 Nov 2026): page titles are Inter 600 24/30**, after a lab trial against Cinzel 28 and Inter 28. Cinzel stays for the wordmark only (V1.1 P1-1, 5 Dec 2026; Q66 reversed, §5.2); the loader's slogan is Inter (page headers carry no slogan since V1.1 P0-5, 4 Dec 2026).
+- **V1.1 P1-1 (Ikram, 5 Dec 2026; `docs/research/v1-trader-review.md` §2): mythos is cut to the logo and the A+ marker.** Cinzel is the logotype's only voice; the streak numeral, milestone numbers and the sign-in headline are Inter (reverses Q66). Sections go by name, never Roman numerals, in grades, the rules editor, Models and the Discipline radar (reverses Q28; Ikram's own star table template keeps its numerals, as it is his text). The bow, the moon phases, the owl, the column and the sign-in constellation are gone: Today shows its stepper, the top bar a clock and the session's name, insights a plain lightbulb, empty states a plain message and one action, sign-in one card. §5.2, §5.6 and §6 below are rewritten to match; older lines elsewhere that name these glyphs are history.
+- **V1.1 P1-12 (Ikram, 5 Dec 2026): a "Colour-blind gains and losses" setting** in the account menu, kept in this browser: gains blue, losses orange (`laurel-cb`, `terracotta-cb` in tokens.json), 4.5:1 on every ground.
+- Superseded by Phase 3R: §2.2 Discipline score line (graded-section pass rates, labelled by section name), §2.9, §2.11 Tags, the §2.4 Strategy tab (five-star rubric and SLQ-only tag hiding become the model's own rule groups and tag scopes), the §4 "Strategy tab … versioned" row (now per-trade snapshots), and §6 Discipline score (graded-section pass rates, labelled by section name; never numerals since V1.1 P1-1). Where they conflict with that update, the update wins.
 
 ## 0. The brief in four lines
 
@@ -38,7 +40,7 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
 Status key: **seen** = captured and specified here; **not yet seen** = follow the fallback text and update when the screenshot arrives.
 
 ### 2.1 App shell (seen)
-- **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session moon-phase indicator, notifications, theme toggle, avatar. No AI chip in V1.
+- **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session clock and name (V1.1 P1-1), notifications, theme toggle, avatar. No AI chip in V1.
 - **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies (Chartemis: **Models**, Ikram 21 Nov 2026), Trading accounts, then a divider, then Progress Tracker, Backtesting (Phase 6; below the divider, Ikram 2 Dec 2026), and V2: Trade Replay, Agents, and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Today sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026). **The live app's sidebar shows only built screens** (as each is built), with no Add trade until adding trades works; each item appears when its screen is built (3R-iv). The lab shows every screen.
 - **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page, Today and the backtest workbench (Phase 6), expanded elsewhere.
 - **Page header:** the page title, with no breadcrumb (3R-iv, ux-review U2; TradeZella's "Tracking" line is dropped); on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
@@ -53,7 +55,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 - Row 5: Trade time performance and Trade duration performance (scatter plots).
 - Calendar and cumulative P&L default to the **current month**, with month and year jump.
 - **Fixed layout in Phase 5**; widget templates are V2.
-- Chartemis additions, styled to match: **Discipline score** (5-star radar, Roman numerals I–V) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
+- Chartemis additions, styled to match: **Discipline score** (pentagon radar labelled with each section's name, V1.1 P1-1) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
 - **Filters panel (partly seen):** category list on the left (General, Tags, Day & Time, Strategy, Insights), options on the right. General is seen: Instrument, Intraday/Multiday, Open/Closed, Reviewed/Unreviewed, Side, Symbol, Status, Trade rating, Exit price, Entry price, R-multiple, Position size, Volume. Chartemis adds Model, Rule break, Automatic fail, Mood. *Not yet seen:* the Tags, Day & Time, Strategy and Insights categories. Fallback: Tags = one multi-select per tag category; Day & Time = weekday, session, execution window, date; Strategy = strategy and version.
 
 ### 2.3 Trades (seen)
@@ -85,7 +87,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 ### 2.6 Today (was Start My Day; seen)
 **3R-iv (Ikram, 26 Nov 2026):**
 - The screen is called **Today**, and the day has three moments: **Prepare** (the plan, and the Today card's buffers and rules), **Grade** (the grading queue, 3R-iii) and **Close** (mood, sleep, confidence, the day note and Close day).
-- The moon fills a third per moment.
+- Today shows a Prepare → Grade → Close stepper ("N of 3 done"; V1.1 P1-1: no moon or bow).
 - The text below describes the Gate D build (two tabs, five stages), kept as history: Plan & Trade is now **Prepare**, Review your day is **Close**, Finish my day is **Close day**, and Grade (the queue) sits between them.
 - The real Today page is built (4D-i): Prepare (the plan beside the Today card), Grade (the queue) and Close. The Dashboard's **Today card** shows what you can still lose today in money and R (one hero, before the tightest of the firm's limits and your own daily stop, with All limits behind a fold-out), your risk per trade, the trades left today, the next session, news only when there is a release, and the grading count (simplified, Ikram 5 Dec 2026: the target and trading days stay on the challenge cards, your rules in Settings). Yesterday's discipline appears once it is built.
 - **Event calendar (4D-ii, 28 Nov 2026):** on Today → Prepare, under the Today card (its own column at 2200px and wider). It shows Mon–Fri of this week in your zone (a weekend shows the coming week), grouped by day, and lists only the releases your news rules cover, each with one plain name ("FOMC", "CPI", "BoC rate decision"), the sources' titles small beneath, and what the rule asks (no trading the session, no new entries X–Y, cancel limits and close open positions by a time, or "warning only"). Other releases are counted. ECB and StatCan times read "(usual time)". A release your rules name but no source covers (euro-area CPI and jobs) is named. The Dashboard's Today card has a **News today** row with the same names.
@@ -93,7 +95,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 Full-page screen with a slim icon rail and no sidebar. Two tabs:
 - **Plan & Trade:** date, a **Start trading** button that starts a session timer, an Import banner for the last trading day, Notes with **Choose template**, Screenshots drop zone (PNG/JPG, 10MB), and the week's **Event calendar** with impact tags.
 - **Review your day:** Your trades (count), Today's P&L, Win rate, Session length, mood picker, Session review notes, **Finish my day**.
-- **Chartemis differences:** mood, sleep and confidence as **1–10 inputs** (not five faces) plus one emotion tag per trade; no AI sentiment or auto-tagger in V1; the Plan offers your own day template (your Daily Journal default, else your first; 4E-i, 28 Nov 2026), and the pre-market memo (from `audit_rubric.md`) is a London/NY FX template you can add; Plan tab flags **news-rule windows** from an economic calendar using Ikram's rules, not the calendar's impact label (for example Retail Sales falls under the 15-minute no-entry rule). The bow glyph and moon phases appear here (section 6).
+- **Chartemis differences:** mood, sleep and confidence as **1–10 inputs** (not five faces) plus one emotion tag per trade; no AI sentiment or auto-tagger in V1; the Plan offers your own day template (your Daily Journal default, else your first; 4E-i, 28 Nov 2026), and the pre-market memo (from `audit_rubric.md`) is a London/NY FX template you can add; Plan tab flags **news-rule windows** from an economic calendar using Ikram's rules, not the calendar's impact label (for example Retail Sales falls under the 15-minute no-entry rule).
 - *Not yet seen:* the template picker. Fallback: a list of Ikram's templates with preview.
 
 ### 2.7 Notebook (seen)
@@ -166,7 +168,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Stop and target are optional free entry | Pre-filled from the cTrader file; **No stop** flag when missing | R depends on it |
 | Calendar weeks start on Sunday | Weeks start on **Monday** (UK convention); the week column counts trades | UK trading week |
 | Strategy tab = rule checklist | Model, rubric, automatic fails, rule checklist, versioned (old reviews keep their original criteria) | Reviews stay honest after rule changes |
-| Session timer and Stop trading next to the date | In the Today bar, with the bow and the moon that fills per moment (Ikram, 23 Nov 2026; Today since 26 Nov) | The session's state and controls stay together |
+| Session timer and Stop trading next to the date | In the Today bar, with the Prepare → Grade → Close stepper (Ikram, 23 Nov 2026; Today since 26 Nov; no bow or moon since V1.1 P1-1) | The session's state and controls stay together |
 
 ## 5. Visual system
 
@@ -180,7 +182,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 ### 5.2 Type
 | Voice | Font | Use |
 | --- | --- | --- |
-| Ceremonial | Cinzel 600, tracking +3% | The logo wordmark, the journaling streak numeral (Q66), milestone numbers, the sign-in headline. Never for page titles (Q-E, 25 Nov 2026), slogans, tables or P&L |
+| Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
 | Interface | Inter, tabular figures | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, pips, lots |
 
@@ -194,22 +196,22 @@ Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading a
 150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
 
 ### 5.6 Icons
-Lucide at 1.5px stroke for UI. Seven custom Chartemis glyphs on the same grid: crescent-and-arrow (logo), laurel, meander segment, moon phases (5 states), column, owl, bow.
+Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are in use: the crescent-and-arrow (logo) and the laurel (A+). The meander, moon phases, column, owl and bow stay in `glyphs.tsx` for `/lab/system` only (V1.1 P1-1, 5 Dec 2026).
 
-## 6. Signature mythos moments (the only places the theme gets loud)
+## 6. Signature moments (V1.1 P1-1, Ikram 5 Dec 2026: mythos is the logo and the A+ marker only)
 
 | Moment | Treatment |
 | --- | --- |
-| Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px |
-| Sign-in | Full-bleed night sky, a drifting constellation forming a bow, Cinzel headline "The anatomy of a perfect trade.", single Google button |
-| Today | Bow glyph; the moon fills a third per moment, Prepare → Grade → Close (new → full; 3R-iv) |
-| Streak | Cinzel numeral; milestones at 20 / 50 / 100 trading days earn bronze / silver / gold laurels with a one-time draw-on |
+| Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px; Cinzel wordmark |
+| Sign-in | One card on the Midnight ground: the logo, the Inter headline "The anatomy of a perfect trade.", one plain line and a single Google button. No constellation or star field |
+| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon |
+| Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
-| Discipline score | Pentagon radar with Roman numerals I–V; review star lists use the same numerals, as the rubric does (Q28) |
-| Insights | Small owl glyph marks automatic insights |
-| Empty states | Bronze line-art column + a plain message + one action (no slogan: Ikram, 21 Nov 2026, Q20) |
-| Loading | Arrow-in-flight loader + "Patience in the hunt. Precision in the strike." |
-| Session indicator | Moon phase in the top bar (Asia new → New York full) |
+| Discipline score | Pentagon radar labelled with each section's short name ("Liquidity" for "Liquidity & DXY"), full name in the tooltip; review lists name sections, never numerals (reverses Q28) |
+| Insights | A plain lightbulb (Lucide) in moonlight marks automatic insights |
+| Empty states | A plain message + one action (no column, no slogan: Q20) |
+| Loading | Arrow-in-flight loader (the logo's arrow) + "Patience in the hunt. Precision in the strike." |
+| Session indicator | A clock and the session's name in the top bar; the next open in the tooltip |
 
 Everything else uses no ornament. Labels stay plain.
 

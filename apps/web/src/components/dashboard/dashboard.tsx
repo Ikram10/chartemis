@@ -4,7 +4,6 @@
 import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { BowGlyph, MoonPhaseGlyph } from "@/components/glyphs/glyphs";
 import { HeatMap } from "@/components/heat-map";
 import { buttonVariants } from "@/components/ui/button";
 import { progressHeatMap } from "@/lab/dashboard-data";
@@ -12,7 +11,7 @@ import { LAB_DASHBOARD, LAB_JOURNALED } from "@/lab/dashboard-figures";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { PROGRESS_RULES, today as todayProgress } from "@/lab/progress-data";
 import { FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
-import { ritualMoonPhase, TODAY_STAGES, TODAY_UNGRADED, type TodayStage } from "@/lab/start-my-day-data";
+import { TODAY_STAGES, TODAY_UNGRADED, type TodayStage } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
 import { DashboardGrid } from "./dashboard-grid";
@@ -27,17 +26,10 @@ const CURRENT_STEP_HREF: Readonly<Record<TodayStage["id"], Route>> = {
 
 /** Today's status under the header (design-direction §2.2, §6): the bow and the moon, Prepare → Grade → Close. */
 export function RitualBanner() {
-  const done = TODAY_STAGES.filter((s) => s.state === "done");
   const current = TODAY_STAGES.find((s) => s.state === "current");
   return (
     <div className="card-surface flex flex-wrap items-center justify-between gap-4 px-5 py-3">
       <div className="flex flex-wrap items-center gap-4">
-        <BowGlyph size={22} aria-hidden className="text-bronze" />
-        <MoonPhaseGlyph
-          phase={ritualMoonPhase(done.length, TODAY_STAGES.length)}
-          size={22}
-          title={`${done.length} of ${TODAY_STAGES.length} done`}
-        />
         <p className="type-body font-medium">Today</p>
         <ol className="flex items-center gap-3" aria-label="Today's steps">
           {TODAY_STAGES.map((stage) => (

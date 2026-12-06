@@ -65,7 +65,7 @@ export function ChartsDemo() {
       </Card>
       <Card title="Discipline score" note="Pass rate of each rubric star over the 11 reviewed trades.">
         <div className="flex flex-col items-center gap-4">
-          <ScoreRadar title="Discipline score" axes={discipline} labelVoice="display" />
+          <ScoreRadar title="Discipline score" axes={discipline} />
           <div className="flex w-full items-end justify-between gap-6">
             <div className="flex flex-col gap-1">
               <p className="type-label text-muted-foreground">Discipline score</p>

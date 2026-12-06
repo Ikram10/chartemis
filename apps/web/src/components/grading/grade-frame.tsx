@@ -49,6 +49,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                   >
                     {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
                     {t.chipLabel}
+                    {!done && t.rResult.kind !== "ok" ? <span className="text-ochre"> · Stop needed</span> : null}
                     {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
                     <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
                   </Link>

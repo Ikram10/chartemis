@@ -141,6 +141,7 @@ export function TodayCard({
     <DashboardCard
       id={id}
       title={`Today · ${view.date}`}
+      className="@container"
       definitionLabel="What is Today?"
       definition="What you can still lose today before the tightest of your loss limits (the firm's daily and max loss, and your own daily stop), with the others under All limits; your risk per trade; and the trades left today. R left is rounded down; 1R is your risk per trade on the account's balance."
       aside={
@@ -158,8 +159,8 @@ export function TodayCard({
         ) : null
       }
     >
-      {/* Two columns from lg: the hero on the left, the facts on the right; news below (ui-reviewer). */}
-      <div className="grid grid-cols-1 gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+      {/* Two columns once the card itself is wide enough (a container query: it also sits in Today's narrow column): the hero on the left, the facts on the right; news below. */}
+      <div className="grid grid-cols-1 gap-x-12 gap-y-5 @xl:grid-cols-[minmax(0,1fr)_auto]">
         {view.buffers.length ? (
           <section aria-label="Can still lose today" className="flex flex-col gap-2">
             {hero ? (
@@ -264,7 +265,7 @@ export function TodayCard({
           </dl>
         ) : null}
         {newsLines ? (
-          <section aria-labelledby={`${id}-news`} className="flex flex-col gap-2 border-t border-border pt-4 lg:col-span-2">
+          <section aria-labelledby={`${id}-news`} className="flex flex-col gap-2 border-t border-border pt-4 @xl:col-span-2">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h3 id={`${id}-news`} className="type-label text-muted-foreground">
                 News today

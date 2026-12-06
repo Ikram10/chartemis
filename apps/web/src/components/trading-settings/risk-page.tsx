@@ -2,8 +2,11 @@
 
 import { type RiskSettings } from "@chartemis/core";
 import { LayoutTemplate } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import type { SummaryBalance } from "@/lib/settings/risk-summary";
 import { NumberInput, RuleRow, SaveBar } from "./parts";
+import { RiskSummary } from "./risk-summary";
 import { issueFor, useIssues, useSettings } from "./store";
 
 const NO_TEMPLATE = "Start from a template to set this rule.";
@@ -12,7 +15,7 @@ const NO_TEMPLATE = "Start from a template to set this rule.";
  * Risk (3R-ii-a): your risk rules, each a sentence you can turn off. Off means the app doesn't apply
  * it. A rule turned on starts from the template's value; nothing here holds a rule of its own.
  */
-export function RiskSettingsPage() {
+export function RiskSettingsPage({ balances = null, children }: { balances?: readonly SummaryBalance[] | null; children?: ReactNode } = {}) {
   const risk = useSettings((s) => s.settings.risk);
   const template = useSettings((s) => s.template);
   const change = useSettings((s) => s.change);
@@ -33,7 +36,9 @@ export function RiskSettingsPage() {
   const field = (f: string) => issueFor(issues, f);
 
   return (
-    <div className="flex flex-col gap-4">
+    // V1.1 P1-2: the form at a readable width, with what it means in money beside it from `xl`.
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,40rem)_20rem] xl:justify-center xl:gap-6">
+      <div className="flex min-w-0 flex-col gap-4">
       <SaveBar scope="risk" templateNote="Replaces your risk rules with the template's. You can undo it." />
       {nothingOn ? (
         <div className="card-surface flex flex-wrap items-center justify-between gap-3 p-4">
@@ -184,6 +189,9 @@ export function RiskSettingsPage() {
           </RuleRow>
         </ul>
       </section>
+      {children}
+      </div>
+      <RiskSummary balances={balances} />
     </div>
   );
 }

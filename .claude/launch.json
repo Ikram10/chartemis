@@ -4,8 +4,30 @@
     {
       "name": "web-start",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@chartemis/web", "start", "--port", "3200"],
+      "runtimeArgs": [
+        "--filter",
+        "@chartemis/web",
+        "start",
+        "--port",
+        "3200"
+      ],
       "port": 3200,
+      "env": {
+        "NEXT_PUBLIC_SUPABASE_URL": "https://placeholder.supabase.co",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "placeholder"
+      }
+    },
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@chartemis/web",
+        "dev",
+        "--port",
+        "3201"
+      ],
+      "port": 3201,
       "env": {
         "NEXT_PUBLIC_SUPABASE_URL": "https://placeholder.supabase.co",
         "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "placeholder"

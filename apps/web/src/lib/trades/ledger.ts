@@ -1,5 +1,5 @@
 import "server-only";
-import { accountLedger, balanceAtStep, ledgerSteps, type Ledger, type LedgerInput, type StatTrade } from "@chartemis/core";
+import { accountLedger, balanceAtStep, ledgerSteps, type Ledger, type LedgerInput, type LedgerStep, type StatTrade } from "@chartemis/core";
 import type { AccountForm } from "@/lib/accounts/model";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export interface AccountTrades {
   readonly ledger: Ledger;
+  /** Every event's balance in order, up to now (the realised equity path, for the drawdown rule). */
+  readonly steps: readonly LedgerStep[];
   /**
    * The realised balance just before an instant (payouts and resets dated earlier counted, Q81/Q86):
    * the opening balance of a period that starts with a trade closing then (5B-ii).
@@ -86,6 +88,7 @@ export async function loadAccountTrades(accounts: readonly AccountForm[], timeZo
     const resets = steps.filter((x) => x.kind === "reset").map((x) => x.at);
     out.set(account.id, {
       ledger,
+      steps,
       balanceBefore: (at) => balanceAtStep(steps, input.start, at.getTime() - 1),
       balanceAt: (at) => balanceAtStep(steps, input.start, at.getTime()),
       lastResetBy: (at) => {

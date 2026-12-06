@@ -1,3 +1,5 @@
+import { TodayBanner } from "@/components/today/today-banner";
+import { stopSignals, todayView } from "@/lib/today/today";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppDashboard, DashboardNextStep } from "@/components/dashboard/app-dashboard";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -56,6 +58,16 @@ export default function LabTodayStates() {
       viewMode={<ViewModeSwitch currency="USD" />}
       today={
         <div className="flex flex-col gap-6">
+          {/* V1.1 P1-12 (F8): the banner's stop signal, worked out from the same accounts as the card below. */}
+          <TodayBanner
+            prepared
+            graded={false}
+            closed={false}
+            ungraded={1}
+            href="/lab/app-shell/day"
+            gradeHref="/lab/grade"
+            stop={stopSignals(todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [FTMO_HIT, PERSONAL, EQUITY], tradesToday: 5 }))}
+          />
           <TodayCard id="today-several" settings={LAB_SETTINGS} accounts={[FTMO_HIT, PERSONAL, EQUITY]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={5} limitsOpen />
           <TodayCard id="today-all-hit" settings={LAB_SETTINGS} accounts={[FTMO_HIT]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={2} />
         </div>

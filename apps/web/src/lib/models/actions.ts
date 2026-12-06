@@ -101,3 +101,18 @@ export async function deleteModel(modelId: unknown): Promise<SaveResult> {
   const { error } = await supabase.rpc("delete_model", { p_id: id });
   return error ? refused(error) : { ok: true, revs: {} };
 }
+
+const AUTO_CHECKS = new Set(["stop", "risk-cap", "window"]);
+
+/** V1.1 P1-10 (0028): set or clear one rule's auto-check. One field, no rev, so it never conflicts. */
+export async function setRuleAutoCheck(ruleId: unknown, autoCheck: unknown): Promise<SaveResult> {
+  await requireUser("/models");
+  const id = parseId(ruleId);
+  if (!id || (autoCheck !== null && (typeof autoCheck !== "string" || !AUTO_CHECKS.has(autoCheck)))) return unreadable();
+  const supabase = await createClient();
+  // The generated type marks the argument non-null; 0028 takes null to clear.
+  const { error } = await supabase.rpc("set_rule_auto_check", { p_rule: id, p_auto_check: autoCheck as string });
+  if (error) return refused(error);
+  revalidatePath("/grade", "layout");
+  return { ok: true, revs: {} };
+}

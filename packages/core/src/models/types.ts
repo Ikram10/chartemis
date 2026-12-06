@@ -34,7 +34,21 @@ export interface ModelRule {
   readonly mistakeTagId: string | null;
   /** Archived rules stay for history (Q-D) but are no longer graded. */
   readonly archived: boolean;
+  /**
+   * A fact the grading panel checks for you (V1.1 P1-10, 0028): it pre-fills Met or Missed, and you
+   * confirm. Absent or null = checked by hand. Never kept in a grade's snapshot.
+   */
+  readonly autoCheck?: AutoCheck | null;
 }
+
+/** What an auto-checked rule reads: a usable stop, risk within your cap, opened inside an execution window. */
+export type AutoCheck = "stop" | "risk-cap" | "window";
+
+export const AUTO_CHECK_LABELS: Readonly<Record<AutoCheck, string>> = {
+  stop: "The trade has a usable stop",
+  "risk-cap": "Risk is within your cap",
+  window: "Opened inside one of your execution windows",
+};
 
 export interface ModelRuleGroup {
   readonly id: string;

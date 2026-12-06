@@ -196,7 +196,53 @@ export function newDraft(src: GradingSource, slug: string, saved: Readonly<Recor
   const p = t.previous;
   if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)) && (!t.lockedModelId || p.modelId === t.lockedModelId))
     return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, stopText: "" };
-  return { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
+  const start: GradeDraft = { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
+  return { ...start, results: autoResults(src, slug, start) };
+}
+
+/**
+ * Met or Missed for the model's auto-checked rules (V1.1 P1-10, 0028), from facts the trade already
+ * holds: a usable stop, risk within the cap, opened inside an execution window. Only rules that apply
+ * to the trade's result are filled, and a fact that isn't known (risk with no balance) is left to
+ * you. Used for a first grade and when the model changes; you can change any of them.
+ */
+export function autoResults(src: GradingSource, slug: string, d: GradeDraft): Record<string, RuleResult> {
+  const model = src.models.find((m) => m.id === d.modelId);
+  if (!model) return { ...d.results };
+  const v = gradeView(src, slug, { ...d, results: {} });
+  const out: Record<string, RuleResult> = { ...d.results };
+  for (const rule of model.groups.filter((g) => !g.archived).flatMap((g) => g.rules)) {
+    if (!rule.autoCheck || rule.archived || rule.kind === "info" || rule.id in out) continue;
+    if (rule.appliesTo !== "always" && rule.appliesTo !== v.outcome) continue;
+    const met =
+      rule.autoCheck === "stop"
+        ? v.r.kind === "ok"
+        : rule.autoCheck === "window"
+          ? v.trade.window !== null
+          : v.capPct === null || v.riskPct === null
+            ? null
+            : !v.overCap;
+    if (met !== null) out[rule.id] = met ? "met" : "missed";
+  }
+  return out;
+}
+
+/**
+ * A draft after a change to a fact the auto-checks read (the Discretionary flag, a typed stop): each
+ * auto-checked rule still showing what the checks gave before the change (or nothing) takes what they
+ * give now, so a stale Met or Missed is never saved; a result you set yourself stays.
+ */
+export function withFreshAuto(src: GradingSource, slug: string, before: GradeDraft, after: GradeDraft): GradeDraft {
+  const was = autoResults(src, slug, { ...before, results: {} });
+  const now = autoResults(src, slug, { ...after, results: {} });
+  const results: Record<string, RuleResult> = { ...after.results };
+  for (const id of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    const current = results[id];
+    if (current !== undefined && current !== was[id]) continue;
+    if (now[id] === undefined) delete results[id];
+    else results[id] = now[id]!;
+  }
+  return { ...after, results };
 }
 
 export const parsePrice = (s: string): number | null => {

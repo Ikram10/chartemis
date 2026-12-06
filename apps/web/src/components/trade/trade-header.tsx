@@ -39,7 +39,7 @@ export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: 
       <div className="flex items-center gap-2">
         <nav aria-label="Trade navigation" className="flex gap-1">
           {prev ? (
-            <Link href={href(prev.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Previous trade, ${prev.day}`}>
+            <Link href={href(prev.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Previous trade, ${prev.day}`} aria-keyshortcuts="J" data-shortcut="older">
               <ChevronLeft aria-hidden strokeWidth={1.5} />
             </Link>
           ) : (
@@ -48,7 +48,7 @@ export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: 
             </Button>
           )}
           {next ? (
-            <Link href={href(next.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Next trade, ${next.day}`}>
+            <Link href={href(next.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Next trade, ${next.day}`} aria-keyshortcuts="K" data-shortcut="newer">
               <ChevronRight aria-hidden strokeWidth={1.5} />
             </Link>
           ) : (

@@ -14,6 +14,21 @@ export interface EquityEvent {
   readonly amount: number;
 }
 
+/** A ledger's steps (core `ledgerSteps`: each event with the balance after it) as equity events. */
+export function equityEventsOf(start: number, steps: readonly { readonly at: number; readonly kind: "trade" | "payout" | "reset"; readonly balance: number }[]): EquityEvent[] {
+  let prev = start;
+  return steps.map((step) => {
+    const e: EquityEvent =
+      step.kind === "reset"
+        ? { at: step.at, kind: "reset", amount: 0 }
+        : step.kind === "payout"
+          ? { at: step.at, kind: "payout", amount: prev - step.balance }
+          : { at: step.at, kind: "trade", amount: step.balance - prev };
+    prev = step.balance;
+    return e;
+  });
+}
+
 /** The balance after each event before `before`, starting at `start`. */
 export function equityPath(start: number, events: readonly EquityEvent[], before: number): number[] {
   // On one instant a payout counts before a reset, as the ledger (Q127); trades after transactions.

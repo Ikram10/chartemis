@@ -1,7 +1,7 @@
 import { reviewPayload, reviewProblems } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUEUE, LAB_SOURCE, PRACTICE_QUEUE } from "../../lab/grading-lab";
-import { createGrading, gradeView, newDraft, type GradingSource } from "./engine";
+import { autoResults, createGrading, gradeView, newDraft, withFreshAuto, type GradingSource } from "./engine";
 
 const NOW = Date.UTC(2026, 10, 27, 12);
 
@@ -116,5 +116,57 @@ describe("a backtest session's trade (guardrail 6, 6B-i)", () => {
     const prev = { modelId: t19.loggedModelId, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, gradedOn: "1 Dec 2026", changedSince: false };
     const regrade: GradingSource = { ...src, trades: { ...src.trades, "19-nov": { ...src.trades["19-nov"]!, previous: prev } } };
     expect(newDraft(regrade, "19-nov").modelId).toBe(other.id);
+  });
+});
+
+describe("auto-checked rules (V1.1 P1-10)", () => {
+  it("pre-fill Met or Missed from the trade on a first grade, and leave other rules blank", () => {
+    const slug = "19-nov";
+    const modelId = newDraft(LAB_SOURCE, slug).modelId!;
+    const model = LAB_SOURCE.models.find((m) => m.id === modelId)!;
+    const [stopRule, windowRule, plain] = model.groups.flatMap((g) => g.rules).filter((r) => !r.archived && r.kind !== "info" && r.appliesTo === "always");
+    const src: GradingSource = {
+      ...LAB_SOURCE,
+      models: LAB_SOURCE.models.map((m) =>
+        m.id !== modelId
+          ? m
+          : { ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.id === stopRule!.id ? { ...r, autoCheck: "stop" as const } : r.id === windowRule!.id ? { ...r, autoCheck: "window" as const } : r)) })) },
+      ),
+    };
+    const d = newDraft(src, slug);
+    const t = src.trades[slug]!;
+    expect(d.results[stopRule!.id]).toBe(t.rResult.kind === "ok" ? "met" : "missed");
+    expect(d.results[windowRule!.id]).toBe(t.window !== null ? "met" : "missed");
+    expect(d.results[plain!.id]).toBeUndefined();
+    // Without auto-checks nothing is pre-filled, as before.
+    const noAuto: GradingSource = { ...LAB_SOURCE, models: LAB_SOURCE.models.map((m) => ({ ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => ({ ...r, autoCheck: null })) })) })) };
+    expect(newDraft(noAuto, slug).results).toEqual({});
+  });
+
+  it("follow the Discretionary flag on the risk cap, and keep a result set by hand", () => {
+    const slug = "19-nov";
+    const modelId = newDraft(LAB_SOURCE, slug).modelId!;
+    const model = LAB_SOURCE.models.find((m) => m.id === modelId)!;
+    const [capRule, other] = model.groups.flatMap((g) => g.rules).filter((r) => !r.archived && r.kind !== "info" && r.appliesTo === "always");
+    const src: GradingSource = {
+      ...LAB_SOURCE,
+      models: LAB_SOURCE.models.map((m) =>
+        m.id !== modelId ? m : { ...m, groups: m.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.id === capRule!.id || r.id === other!.id ? { ...r, autoCheck: "risk-cap" as const } : r)) })) },
+      ),
+    };
+    const d = { ...newDraft(src, slug), discretionary: false };
+    const v = gradeView(src, slug, d);
+    expect(v.riskPct).not.toBeNull();
+    expect(v.riskPct!).toBeGreaterThan(0.5); // about 1%: within your cap, above the 0.5% discretion cap
+    const start = { ...d, results: autoResults(src, slug, { ...d, results: {} }) };
+    expect(start.results[capRule!.id]).toBe("met");
+    // You set the second rule yourself; it stays whatever the flag does.
+    const handSet = { ...start, results: { ...start.results, [other!.id]: "na" as const } };
+    const on = withFreshAuto(src, slug, handSet, { ...handSet, discretionary: true });
+    expect(on.results[capRule!.id]).toBe("missed");
+    expect(on.results[other!.id]).toBe("na");
+    const off = withFreshAuto(src, slug, on, { ...on, discretionary: false });
+    expect(off.results[capRule!.id]).toBe("met");
+    expect(off.results[other!.id]).toBe("na");
   });
 });

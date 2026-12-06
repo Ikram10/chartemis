@@ -222,7 +222,10 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     };
   }
 
-  const ungraded = rows.filter((t) => !reviewOf.has(t.id) && trades[t.id]);
+  // V1.1 P1-7: trades imported with no usable stop come first ("Stop needed"), so an import never
+  // waits on stops typed one by one; each group stays newest first.
+  const needsStop = (t: (typeof rows)[number]) => t.r_status === "no-stop" || t.r_status === "invalid-stop";
+  const ungraded = rows.filter((t) => !reviewOf.has(t.id) && trades[t.id]).sort((a, b) => Number(needsStop(b)) - Number(needsStop(a)));
   // Your grades among the trades read, oldest first, for the model suggestion (same pair and session).
   const rowOf = new Map(rows.map((t) => [t.id, t]));
   const history = [...reviews]

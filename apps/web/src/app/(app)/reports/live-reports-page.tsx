@@ -6,7 +6,7 @@ import { FiguresUnavailable } from "@/components/dashboard/app-dashboard";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty, type LiveReportsBody } from "@/components/reports/live-reports-view";
-import { ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
+import { ReportsLayout, ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { MAX_TRADES } from "@/lib/analytics/dataset";
@@ -75,15 +75,18 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}
           viewMode={<UnitControl pathname={pathname} />}
-          actions={
+        />
+        <ReportsLayout
+          nav={
             <Suspense fallback={<ReportsNav tab={tab} category={category} basePath="/reports" categories={[]} tabs={LIVE_REPORTS_TABS} />}>
               <Nav tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
             </Suspense>
           }
-        />
-        <Suspense fallback={<BodySkeleton tab={tab} />}>
-          <Body tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
-        </Suspense>
+        >
+          <Suspense fallback={<BodySkeleton tab={tab} />}>
+            <Body tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
+          </Suspense>
+        </ReportsLayout>
       </div>
     </AppShell>
   );

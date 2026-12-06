@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { SessionNow } from "./session-indicator";
+import { CommandPalette } from "./command-palette";
 import { Sidebar, type NavId } from "./sidebar";
 import { TopBar } from "./top-bar";
 
@@ -45,6 +46,8 @@ function subscribe(listener: () => void) {
 /** Below Tailwind's `md` (768px) the sidebar is a drawer (V1.1 P0-8, the mobile floor). */
 const NARROW = "(max-width: 767.98px)";
 
+const noop = () => () => {};
+
 function subscribeNarrow(listener: () => void) {
   const query = window.matchMedia(NARROW);
   query.addEventListener("change", listener);
@@ -74,6 +77,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
   const [override, setOverride] = useState(forced);
   const collapsed = override ?? remembered;
 
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
   const [drawer, setDrawer] = useState(false);
   // Widening the window closes it, so it never reopens by itself on the way back.
@@ -146,6 +150,9 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
         <main inert={open} className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
           {children}
         </main>
+        {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}
+        {/* The lab twins draw the app's shell, but their palette and shortcuts stay in the lab (read after hydration, so prerendering never needs the path). */}
+        {hydrated ? <CommandPalette variant={window.location.pathname.startsWith("/lab") ? "lab" : variant} /> : null}
       </div>
     </div>
   );

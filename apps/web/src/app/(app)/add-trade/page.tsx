@@ -7,6 +7,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { loadEntryContext } from "@/lib/trades/data";
+import { loadEntryHelpers } from "@/lib/trades/sizing";
 
 /** Add trade (Phase 4B-i): the approved form on the user's own accounts, instruments, models and settings. */
 export const metadata: Metadata = { title: "Add trade" };
@@ -25,7 +26,8 @@ export default function AddTradePage({ searchParams }: PageProps<"/add-trade">) 
 }
 
 async function Form({ searchParams }: { searchParams: PageProps<"/add-trade">["searchParams"] }) {
-  const [{ selectedAccountId, hasSettings, ...context }, query] = await Promise.all([loadEntryContext("/add-trade"), searchParams]);
+  const [{ selectedAccountId, hasSettings, ...base }, query, helpers] = await Promise.all([loadEntryContext("/add-trade"), searchParams, loadEntryHelpers("/add-trade")]);
+  const context = { ...base, sizing: helpers.sizing ?? undefined, lastTrade: helpers.lastTrade };
   // From a session's page (`?session=`): the form starts on its account, session and model.
   const session = typeof query.session === "string" ? context.sessions?.find((x) => x.id === query.session) : undefined;
   // One next step when something the form needs is missing.

@@ -17,7 +17,7 @@ async function readRows(): Promise<LibraryRows> {
   const [models, groups, rules, categories, tags, categoryScopes, tagScopes] = await Promise.all([
     supabase.from("models").select("id, name, slug, description, sort, min_r, pass_mark, template_key, archived_at, rev"),
     supabase.from("rule_groups").select("id, model_id, title, graded, sort, archived_at, rev"),
-    supabase.from("rules").select("id, model_id, group_id, text, detail, kind, applies_to, mistake_tag_id, sort, archived_at, rev"),
+    supabase.from("rules").select("id, model_id, group_id, text, detail, kind, applies_to, mistake_tag_id, sort, archived_at, rev, auto_check"),
     supabase.from("tag_categories").select("id, label, description, kind, pick_one, required, no_model, sort, archived_at, rev"),
     supabase.from("tags").select("id, category_id, value, description, aliases, no_model, sort, archived_at, rev"),
     supabase.from("tag_category_models").select("category_id, model_id"),
@@ -47,3 +47,9 @@ export const loadLibrary = cache(async (pathname: string): Promise<SavedLibrary>
   if (ensured.error) throw new Error("Could not set up your tag library");
   return savedLibrary(await readRows());
 });
+
+/**
+ * The library as saved, with no first-use step: for screens that only show figures (the Dashboard's
+ * rule cost card), so drawing them never writes. With no models the caller shows nothing.
+ */
+export const readLibrary = cache(async (pathname: string): Promise<SavedLibrary> => savedLibrary((await loadForUser(pathname, readRows)).data));

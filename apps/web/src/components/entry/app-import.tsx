@@ -23,7 +23,7 @@ const STEPS = ["In cTrader, open History.", "Pick the date range, then Export โ
 type Stage =
   | { readonly kind: "choose" }
   | { readonly kind: "preview"; readonly text: string; readonly fileName: string; readonly preview: ImportPreviewView }
-  | { readonly kind: "done"; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number; readonly undone: boolean };
+  | { readonly kind: "done"; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number; readonly undone: boolean; readonly noStop: number };
 
 /**
  * Import (design-direction ยง2.5; Phase 4B-ii): choose the account and a cTrader history export, see
@@ -98,7 +98,9 @@ export function AppImport({
     const result = await run(() => importFile(stage.text, stage.preview.accountId, stage.fileName, typed, session?.id ?? null));
     if (!result) return;
     if (!result.ok) return setError(result.message);
-    setStage({ kind: "done", importId: result.importId, added: result.added, closesAdded: result.closesAdded, skipped: result.skipped, undone: false });
+    // V1.1 P1-7: trades left without a stop import with the No stop flag and wait first in Grade.
+    const noStop = stage.preview.fresh.filter((t) => !t.keptStop && t.stop.kind !== "given" && !(t.positionId in typed)).length;
+    setStage({ kind: "done", importId: result.importId, added: result.added, closesAdded: result.closesAdded, skipped: result.skipped, undone: false, noStop });
   };
 
   const undo = async () => {
@@ -127,8 +129,18 @@ export function AppImport({
             ? "The trades it added are gone, and trades it added closes to are back as they were."
             : `${stage.added} new ${stage.added === 1 ? "trade" : "trades"}, ${stage.closesAdded} ${stage.closesAdded === 1 ? "close" : "closes"} added to trades already in, ${stage.skipped} already in and skipped.`}
         </p>
+        {!stage.undone && stage.noStop > 0 && !session ? (
+          <p className="type-body">
+            {stage.noStop} {stage.noStop === 1 ? "trade has" : "trades have"} no stop yet. {stage.noStop === 1 ? "It waits" : "They wait"} first in Grade, where you type the stop.
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          <Link href={(session ? `/backtest/${session.id}` : "/trades") as Route} className={buttonVariants()}>
+          {!stage.undone && stage.noStop > 0 && !session ? (
+            <Link href={"/grade" as Route} className={buttonVariants()}>
+              Grade {stage.noStop === 1 ? "it" : "them"} now
+            </Link>
+          ) : null}
+          <Link href={(session ? `/backtest/${session.id}` : "/trades") as Route} className={buttonVariants({ variant: !stage.undone && stage.noStop > 0 && !session ? "secondary" : "default" })}>
             {session ? "Back to the session" : "View trades"}
           </Link>
           {stage.undone ? null : (
@@ -211,7 +223,7 @@ export function AppImport({
                           ? "On the loss side of the entry"
                           : t.currentStop != null
                             ? `Moved in the file (${t.stop.fileStops.join(", ")}). Your initial stop is kept unless you change it.`
-                            : `Moved in the file (${t.stop.fileStops.join(", ")}). Leave empty for No stop.`}
+                            : `Moved in the file (${t.stop.fileStops.join(", ")}). Or leave it empty and type it when you grade.`}
                       </span>
                     </div>
                   )}

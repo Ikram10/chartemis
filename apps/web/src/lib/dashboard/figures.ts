@@ -182,7 +182,15 @@ export const HEALTH_LABELS: Readonly<Record<HealthAxisKey, string>> = {
 /** The radar's order (as the lab placeholder had it): win %, PF, avg win/loss, recovery, drawdown, consistency. */
 const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgWinLoss", "recoveryFactor", "maxDrawdown", "consistency"];
 
-const NUMERALS = ["I", "II", "III", "IV", "V"] as const;
+/** A section's short corner label: the part before " & " ("Liquidity & DXY" → "Liquidity"); its full name is the tooltip (V1.1 P1-1, no numerals). */
+export const sectionLabel = (title: string) => cut(title.split(" & ")[0]!.trim());
+const cut = (text: string) => (text.length > 14 ? `${text.slice(0, 13)}…` : text);
+
+/** Short labels for a set of sections; two that would read the same ("Entry & Trigger", "Entry & Risk") keep their full titles, cut to fit. */
+export function sectionLabels(titles: readonly string[]): string[] {
+  const short = titles.map(sectionLabel);
+  return short.map((l, i) => (short.filter((x) => x === l).length > 1 ? cut(titles[i]!) : l));
+}
 
 /** Discipline (Q139 pooled, Q140 discretionary left out) and, when the sections line up, a radar per section. */
 export function disciplineView(graded: readonly DisciplineItem[]): DisciplineView {
@@ -197,6 +205,7 @@ export function disciplineView(graded: readonly DisciplineItem[]): DisciplineVie
   const sections = sectionsOf(kept[0]!);
   const shape = sections.map((s) => s.title).join("\u0000");
   if (!sections.length || kept.some((g) => sectionsOf(g).map((s) => s.title).join("\u0000") !== shape)) return { score, graded: n, discretionary, axes: null };
+  const labels = sectionLabels(sections.map((s) => s.title));
   const axes = sections.map((s, i) => {
     let passed = 0;
     let decided = 0;
@@ -205,7 +214,7 @@ export function disciplineView(graded: readonly DisciplineItem[]): DisciplineVie
       if (st === "passed") passed++;
       if (st === "passed" || st === "failed") decided++;
     }
-    return { label: sections.length === NUMERALS.length ? NUMERALS[i]! : String(i + 1), name: s.title, value: decided ? (passed / decided) * 100 : null };
+    return { label: labels[i]!, name: s.title, value: decided ? (passed / decided) * 100 : null };
   });
   return { score, graded: n, discretionary, axes };
 }

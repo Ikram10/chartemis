@@ -199,12 +199,11 @@ function Overview({ entry }: { entry: ModelEntry }) {
       <div className="flex flex-col gap-2">
         <h3 className="type-label font-semibold">Sections, pass rate over graded trades (each trade as it was graded)</h3>
         <ul className="flex flex-col">
-          {gradedGroups.map((g, i) => {
+          {gradedGroups.map((g) => {
             const { passed, decided } = figures.section(entry, g.id);
             return (
               <li key={g.id} className="flex items-center justify-between border-b border-border py-2 last:border-b-0">
                 <span>
-                  {gradedGroups.length === 5 ? `${["I", "II", "III", "IV", "V"][i]} · ` : ""}
                   {g.title}
                 </span>
                 <span className={cn("tabular-nums", decided < 10 && "text-muted-foreground")}>

@@ -8,6 +8,7 @@
 import {
   activeGroups,
   RULES,
+  AUTO_CHECK_LABELS,
   RULE_KIND_LABELS,
   snapshotOf,
   tagsForTrade,
@@ -32,6 +33,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   applyPreset,
+  autoResults,
+  withFreshAuto,
   gradeView,
   keyedRules,
   nextInQueue,
@@ -106,6 +109,9 @@ function RuleRow({
           <p id={`${id}-text`} className="type-body">
             {rule.text}
           </p>
+          {rule.autoCheck ? (
+            <span className="type-label text-moonlight">Checked for you: {AUTO_CHECK_LABELS[rule.autoCheck].toLowerCase()}. Change it if it&apos;s wrong.</span>
+          ) : null}
           {rule.kind === "hard" ? (
             <span className="flex flex-wrap items-center gap-2">
               <span title="A miss is a rule break, whatever the score" className="type-label inline-flex items-center gap-1 text-muted-foreground">
@@ -412,7 +418,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     if (stopTyping === null) return;
     const text = stopTyping;
     setStopTyping(null);
-    if (text !== draft.stopText) store().change(slug, (d) => ({ ...d, stopText: text }));
+    if (text !== draft.stopText) store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }));
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
   const position = queue.indexOf(slug);
@@ -597,7 +603,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       if (k === "t") return stopInput.current ? (e.preventDefault(), stopInput.current.focus()) : undefined;
       if (k === "a") return markRest();
       if (k === "d") {
-        store().change(slug, (d) => ({ ...d, discretionary: !d.discretionary }));
+        store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: !d.discretionary }));
         return say(draft.discretionary ? "Discretionary off." : "Discretionary on.");
       }
       if (k === "s" || k === "m") {
@@ -768,7 +774,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
+    <div ref={root} tabIndex={-1} data-local-keys aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <p className="type-label text-muted-foreground">
@@ -944,7 +950,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                       onClick={() => {
                         if (draft.modelId === m.id) return backToPanel();
                         const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
-                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: {}, reasons: {}, tagIds: [] }));
+                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: autoResults(src, slug, { ...d, modelId: m.id, results: {} }), reasons: {}, tagIds: [] }));
                         say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
                         backToPanel();
                       }}
@@ -972,7 +978,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
                 />
               </div>
               <label className="type-label flex items-center gap-2">
-                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => ({ ...d, discretionary: on }))} />
+                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: on }))} />
                 Discretionary
               </label>
             </div>

@@ -2,13 +2,15 @@
  * Rows of migration 0015 ⇄ core shapes (pure, no I/O). Order is `sort` then id, as in SQL; scope
  * rows become a model list (none = every model).
  */
-import type { AppliesTo, LibraryCategory, LibraryTag, ModelRule, ModelRuleGroup, RuleKind, TagCategoryKind, TagLibrary } from "@chartemis/core";
+import type { AppliesTo, AutoCheck, LibraryCategory, LibraryTag, ModelRule, ModelRuleGroup, RuleKind, TagCategoryKind, TagLibrary } from "@chartemis/core";
+
+const AUTO_CHECKS: ReadonlySet<string> = new Set(["stop", "risk-cap", "window"] satisfies AutoCheck[]);
 import type { ModelEntry } from "@/components/models-next/store";
 import type { Tables } from "@/lib/supabase/database.types";
 
 export type ModelRow = Pick<Tables<"models">, "id" | "name" | "slug" | "description" | "sort" | "min_r" | "pass_mark" | "template_key" | "archived_at" | "rev">;
 export type GroupRow = Pick<Tables<"rule_groups">, "id" | "model_id" | "title" | "graded" | "sort" | "archived_at" | "rev">;
-export type RuleRow = Pick<Tables<"rules">, "id" | "model_id" | "group_id" | "text" | "detail" | "kind" | "applies_to" | "mistake_tag_id" | "sort" | "archived_at" | "rev">;
+export type RuleRow = Pick<Tables<"rules">, "id" | "model_id" | "group_id" | "text" | "detail" | "kind" | "applies_to" | "mistake_tag_id" | "sort" | "archived_at" | "rev"> & { readonly auto_check?: string | null };
 export type CategoryRow = Pick<
   Tables<"tag_categories">,
   "id" | "label" | "description" | "kind" | "pick_one" | "required" | "no_model" | "sort" | "archived_at" | "rev"
@@ -54,6 +56,8 @@ export function savedLibrary(rows: LibraryRows): SavedLibrary {
       appliesTo: r.applies_to as AppliesTo,
       mistakeTagId: r.mistake_tag_id,
       archived: r.archived_at !== null,
+      // V1.1 P1-10 (0028): only when set, so the seeded rows still equal the templates.
+      ...(r.auto_check && AUTO_CHECKS.has(r.auto_check) ? { autoCheck: r.auto_check as AutoCheck } : {}),
     };
     rulesOf.set(r.group_id, [...(rulesOf.get(r.group_id) ?? []), rule]);
   }

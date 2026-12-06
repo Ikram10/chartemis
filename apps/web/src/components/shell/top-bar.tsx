@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth/actions";
+import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
 import type { SessionNow } from "./session-indicator";
 import { ShellSessionIndicator } from "./session-settings";
@@ -40,6 +42,7 @@ export function TopBar({
   drawerOpen?: boolean;
   onToggleSidebar: () => void;
 }) {
+  const colourBlind = useColourBlindPnl();
   return (
     <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
       <Button
@@ -72,6 +75,9 @@ export function TopBar({
             <DropdownMenuItem render={<Link href={variant === "app" ? "/settings/accounts" : "/lab/settings/accounts"} />}>
               <Settings aria-hidden strokeWidth={1.5} /> Settings
             </DropdownMenuItem>
+            <DropdownMenuCheckboxItem checked={colourBlind} onCheckedChange={(v) => setColourBlindPnl(!!v)}>
+              Colour-blind gains and losses
+            </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={variant === "app" ? () => startTransition(() => signOut()) : undefined}>
               <LogOut aria-hidden strokeWidth={1.5} /> Sign out

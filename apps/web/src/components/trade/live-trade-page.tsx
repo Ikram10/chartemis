@@ -25,6 +25,7 @@ import { ExcursionField, type Excursion } from "./excursion-field";
 import { formatPips, formatPrice } from "./price-format";
 import { Mono, Row } from "./stat-rows";
 import { StarRating } from "@/components/star-rating";
+import { useMediaQuery, XL } from "@/lib/use-media-query";
 import { gradeDataFlag, LiveStrategyTab } from "./live-strategy";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -161,6 +162,8 @@ export function LiveTradeBody({
   const money = (v: number, options?: { signed?: boolean }) => (mode === "privacy" ? MASK : formatMoney(v, symbol, options));
   const price = (p: number) => formatPrice(p, trade.priceDigits);
   const missed = trade.tradeType === "missed";
+  // From `xl` the screenshots move to the right pane (P1-2).
+  const wide = useMediaQuery(XL);
   const hasR = trade.rStatus === "ok" && trade.r !== null;
   const result = hasR ? (Math.abs(trade.r!) <= trade.breakevenR ? "breakeven" : trade.r! > 0 ? "win" : "loss") : null;
   // Win and loss are decided on R: a trade with no R keeps a neutral net in every mode (Q78).
@@ -193,7 +196,7 @@ export function LiveTradeBody({
     <div className="flex flex-col gap-5">
       <Header trade={trade} viewMode={viewMode} links={links} insights={insights} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
-        <Tabs defaultValue={defaultTab === "notes" ? "stats" : defaultTab} className="gap-4">
+        <Tabs key={wide ? "wide" : "narrow"} defaultValue={defaultTab === "notes" || (defaultTab === "attachments" && wide) ? "stats" : defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>
@@ -203,7 +206,7 @@ export function LiveTradeBody({
                 Executions
               </TabsTrigger>
             ) : null}
-            {attachments ? <TabsTrigger value="attachments">Attachments</TabsTrigger> : null}
+            {attachments && !wide ? <TabsTrigger value="attachments">Attachments</TabsTrigger> : null}
           </TabsList>
           <TabsContent value="stats">
             <div className="flex flex-col gap-5">
@@ -341,7 +344,7 @@ export function LiveTradeBody({
               <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
             </TabsContent>
           )}
-          {missed || !attachments ? null : (
+          {missed || !attachments || wide ? null : (
             <TabsContent value="attachments">
               <div className="card-surface flex flex-col gap-3 p-5">{attachments}</div>
             </TabsContent>
@@ -380,6 +383,13 @@ export function LiveTradeBody({
             <div className="hidden xl:block">
               <Executions trade={trade} money={money} price={price} />
             </div>
+            {/* V1.1 P1-2: on wide screens the screenshots sit under the fills, so the right pane is never
+                a placeholder and the left keeps Stats and Strategy. Rendered once (the uploader listens for paste). */}
+            {attachments && wide ? (
+              <section aria-label="Trade screenshots" className="card-surface flex flex-col gap-3 p-5">
+                {attachments}
+              </section>
+            ) : null}
           </div>
         )}
       </div>
@@ -434,13 +444,15 @@ const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
 
 function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
-  const nav = (id: string | null, label: string, Icon: typeof ChevronLeft) =>
+  const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
     id ? (
       <Tooltip>
-        <TooltipTrigger render={<Link href={links.trade(id) as Route} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={label} />}>
+        <TooltipTrigger render={<Link href={links.trade(id) as Route} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={label} />} aria-keyshortcuts={shortcut === "older" ? "J" : "K"} data-shortcut={shortcut}>
           <Icon aria-hidden strokeWidth={1.5} />
         </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        <TooltipContent>
+          {label} <kbd className="font-mono">{shortcut === "older" ? "J" : "K"}</kbd>
+        </TooltipContent>
       </Tooltip>
     ) : (
       <Button variant="secondary" size="icon-sm" aria-label={`No ${label.toLowerCase()}`} disabled>
@@ -451,8 +463,8 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Trade navigation" className="flex gap-1">
-          {nav(trade.prevId, "Older trade", ChevronLeft)}
-          {nav(trade.nextId, "Newer trade", ChevronRight)}
+          {nav(trade.prevId, "Older trade", ChevronLeft, "older")}
+          {nav(trade.nextId, "Newer trade", ChevronRight, "newer")}
         </nav>
         <h1 className="type-section-title">{trade.symbol}</h1>
         <p className="type-label text-muted-foreground">
