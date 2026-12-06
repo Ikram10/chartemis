@@ -11,6 +11,7 @@ import { isUuid } from "./input";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { changedSince, type StoredReview } from "@/lib/grading/stored";
 import { gradeView, type GradeView } from "@/lib/grading/view";
+import { neighbourScope } from "./neighbours";
 
 /** One fill as the Executions tab shows it, in the user's zone. */
 export interface LiveFill {
@@ -142,7 +143,8 @@ const when = (at: Date, timeZone: string) => `${new Intl.DateTimeFormat("en-GB",
 /**
  * One of the user's trades, with its fills and neighbours, or null when it isn't theirs, is archived
  * or doesn't exist. RLS keeps another user's trade out; the archived filter matches the trade list.
- * Prev / next walk the selected accounts (or the trade's own account when it isn't selected), by
+ * Prev / next walk the selected live accounts (or the trade's own account when it isn't selected), and a
+ * backtest trade its own session (`neighbourScope`), by
  * open time: previous is older, next is newer.
  */
 export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null> => {
@@ -163,19 +165,22 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
   if (!account) return null;
   const timeZone = settingsOrEmpty(saved).timeZone;
 
-  const scope = selection.accounts.some((a) => a.id === row.account_id) ? selection.accounts.map((a) => a.id) : [row.account_id];
-  const neighbour = (older: boolean) =>
-    supabase
-      .from("trades")
-      .select("id")
-      .in("account_id", scope)
-      .is("archived_at", null)
-      // Quoted, so the time's "+00:00" and dots are read as one value; ties on the second break by id.
-      .or(older ? `opened_at.lt."${row.opened_at}",and(opened_at.eq."${row.opened_at}",id.lt.${row.id})` : `opened_at.gt."${row.opened_at}",and(opened_at.eq."${row.opened_at}",id.gt.${row.id})`)
-      .order("opened_at", { ascending: !older })
-      .order("id", { ascending: !older })
-      .limit(1)
-      .maybeSingle();
+  const scope = neighbourScope(row, selection.accounts.map((a) => a.id));
+  // A session's closed trades step in replay order, as its list numbers them (guardrail 2: opened, closed,
+  // id); quick entry is HH:MM, so trades opened in the same minute are common there.
+  const replay = scope.sessionId !== null && row.closed_at !== null;
+  const neighbour = (older: boolean) => {
+    const base = supabase.from("trades").select("id").in("account_id", [...scope.accountIds]).is("archived_at", null);
+    // A session's trade stays in its session; any other never steps onto a session's trade (V1.2 P0-1).
+    const scoped = scope.sessionId ? base.eq("backtest_session_id", scope.sessionId).not("closed_at", "is", null) : base.is("backtest_session_id", null);
+    const [lt, op] = older ? ["lt", false] : ["gt", true];
+    // Quoted, so the time's "+00:00" and dots are read as one value; ties on the second break by id.
+    const keyset = replay
+      ? `opened_at.${lt}."${row.opened_at}",and(opened_at.eq."${row.opened_at}",closed_at.${lt}."${row.closed_at}"),and(opened_at.eq."${row.opened_at}",closed_at.eq."${row.closed_at}",id.${lt}.${row.id})`
+      : `opened_at.${lt}."${row.opened_at}",and(opened_at.eq."${row.opened_at}",id.${lt}.${row.id})`;
+    const ordered = scoped.or(keyset).order("opened_at", { ascending: op });
+    return (replay ? ordered.order("closed_at", { ascending: op }) : ordered).order("id", { ascending: op }).limit(1).maybeSingle();
+  };
   const [prev, next, model, newest, reviews] = await Promise.all([
     neighbour(true),
     neighbour(false),

@@ -73,7 +73,7 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
     };
   };
   const noteEntry = (n: NotebookData["notes"][number]): Entry => {
-    const trade = n.tradeId ? data.trades.find((t) => t.id === n.tradeId) : undefined;
+    const trade = n.tradeId ? (data.trades.find((t) => t.id === n.tradeId) ?? data.noteTrades.find((t) => t.id === n.tradeId)) : undefined;
     if (trade) return { ...tradeEntry(trade), preview: n.text, key: `note-${n.id}` };
     return {
       key: `note-${n.id}`,
@@ -118,7 +118,8 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
 export function folderKeyOf(view: NotebookView, data: NotebookData): string {
   const kind = (k: NoteFolder["kind"]) => data.folders.find((f) => f.kind === k)?.id ?? "all";
   if (view.kind === "folder") return view.key;
-  if (view.kind === "trade") return kind("trade");
+  // A trade not in Trade Notes (a backtest trade, V1.2 P0-1 decision 3) sits under All notes.
+  if (view.kind === "trade") return data.trades.some((t) => t.id === view.id) ? kind("trade") : "all";
   if (view.kind === "day") return kind("day");
   if (view.kind === "recap") return kind("recap");
   const n = data.notes.find((x) => x.id === view.id);

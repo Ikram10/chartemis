@@ -9,12 +9,20 @@ import { formToRules, type MyBlueprint } from "./blueprint-form";
 import { rowToForm, isUuid, rulesToFirm, type RulesColumns } from "./mapping";
 import type { AccountForm, AccountTypeOption, Currency } from "./model";
 import type { PropKind, PropTransaction } from "./prop";
-import { parseSelection, resolveSelection, SELECTION_COOKIE, type Selection, type SelectionValue } from "./selection";
+import { liveAccountsOf, parseSelection, resolveSelection, SELECTION_COOKIE, type Selection, type SelectionValue } from "./selection";
 
 type RulesRow = Database["public"]["Tables"]["account_rules"]["Row"];
 
 const asCategory = (c: string): AccountCategory => ((ACCOUNT_CATEGORIES as readonly string[]).includes(c) ? (c as AccountCategory) : "custom");
 const typeOption = (t: { id: string; name: string; is_backtest: boolean; category: string }): AccountTypeOption => ({ id: t.id, name: t.name, isBacktest: t.is_backtest, category: asCategory(t.category) });
+
+/** The user's account types as they are, never seeded (for `loadSelection`). RLS scopes the read. */
+const readAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("account_types").select("id, name, is_backtest, sort, category").order("sort").order("name");
+  if (error) throw new Error("Could not load account types");
+  return data.map(typeOption);
+});
 
 /** The user's account types, adding the five defaults the first time (Q14). RLS scopes every read. */
 export const loadAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
@@ -55,13 +63,21 @@ export const loadAccount = cache(async (id: string): Promise<AccountForm | null>
   return rowToForm(row, rulesOf(account_rules));
 });
 
-/** The user's accounts and the ones the pages show, from the selection cookie. */
-export const loadSelection = cache(async (): Promise<{ accounts: AccountForm[]; value: SelectionValue; selection: Selection }> => {
-  const [accounts, store] = await Promise.all([loadAccounts(), cookies()]);
+/**
+ * The user's accounts and the ones the pages show, from the selection cookie.
+ * - `accounts`: every account, backtest ones included (a trade's own account, grading by id, onboarding).
+ * - `liveAccounts`: the ones the header's selector lists; never a backtest account (V1.2 P0-1).
+ * - `selection`: made from `liveAccounts` only, so a page that reads it never holds a backtest trade.
+ */
+export const loadSelection = cache(async (): Promise<{ accounts: AccountForm[]; liveAccounts: AccountForm[]; value: SelectionValue; selection: Selection }> => {
+  // The types are read beside the accounts, read only: `loadAccountTypes` seeds on a first visit (a
+  // write), which never runs from here. A user with accounts always has their types.
+  const [accounts, types, store] = await Promise.all([loadAccounts(), readAccountTypes(), cookies()]);
+  const liveAccounts = liveAccountsOf(accounts, types);
   const value = parseSelection(store.get(SELECTION_COOKIE)?.value);
-  const selection = resolveSelection(accounts, value);
-  // A stale cookie (an id that no longer exists) shows as "all".
-  return { accounts, value: selection.all ? "all" : selection.accounts.map((a) => a.id), selection };
+  const selection = resolveSelection(liveAccounts, value);
+  // A stale cookie (an id that no longer exists, or a backtest account) shows as "all".
+  return { accounts, liveAccounts, value: selection.all ? "all" : selection.accounts.map((a) => a.id), selection };
 });
 
 /** Your saved blueprints (0017), newest last. Their limits map to the form as an account's do. */

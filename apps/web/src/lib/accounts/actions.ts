@@ -10,7 +10,7 @@ import { loadAccount, loadAccountTypes } from "./data";
 import { blueprintRulesColumns, isUuid, parseAccountInput, toSavePayload } from "./mapping";
 import { isCleanText, NEW_ACCOUNT_ID, validateAccount } from "./model";
 import { PROP_KINDS, validatePropTransaction, type PropKind } from "./prop";
-import { MAX_SELECTED, parseSelection, SELECTION_COOKIE, serializeSelection } from "./selection";
+import { isBacktestType, MAX_SELECTED, parseSelection, SELECTION_COOKIE, serializeSelection } from "./selection";
 
 export type ActionFailure = { readonly ok: false; readonly field?: string; readonly message: string };
 export type ActionResult = { readonly ok: true } | ActionFailure;
@@ -269,17 +269,25 @@ export async function saveBreakevens(input: unknown): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Which accounts the pages show. Only the user's own accounts can be chosen. */
+/**
+ * Which accounts the pages show. Only the user's own live accounts can be chosen: a backtest account
+ * is left out here too (V1.2 P0-1), though `loadSelection` would ignore it anyway.
+ */
 export async function selectAccounts(value: unknown): Promise<ActionResult> {
   await requireUser("/");
   let chosen: string[] | "all";
   if (value === "all") chosen = "all";
   else if (Array.isArray(value) && value.length > 0 && value.length <= MAX_SELECTED && value.every(isUuid)) {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("accounts").select("id").in("id", value as string[]);
+    const { data, error } = await supabase.from("accounts").select("id, account_types(is_backtest, category)").in("id", value as string[]);
     if (error) return { ok: false, message: GENERIC };
-    chosen = data.map((r) => r.id);
-    if (!chosen.length) return { ok: false, message: GONE };
+    // PostgREST embeds the one type as an object (older shapes as a one-row list); a missing type is never chosen.
+    const typeOf = (v: unknown) => (Array.isArray(v) ? v[0] : v) as { is_backtest?: unknown; category?: unknown } | null | undefined;
+    chosen = data.flatMap((r) => {
+      const t = typeOf(r.account_types);
+      return t && !isBacktestType({ isBacktest: t.is_backtest === true, category: typeof t.category === "string" ? t.category : null }) ? [r.id] : [];
+    });
+    if (!chosen.length) return { ok: false, message: data.length ? "Backtest accounts are shown under Backtesting, not here." : GONE };
   } else return { ok: false, message: GENERIC };
   (await cookies()).set(SELECTION_COOKIE, serializeSelection(chosen), SELECTION_COOKIE_OPTIONS);
   revalidatePath("/");

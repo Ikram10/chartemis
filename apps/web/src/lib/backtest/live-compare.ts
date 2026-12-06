@@ -4,7 +4,7 @@ import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { createClient } from "@/lib/supabase/server";
 import { byReplay, type BacktestTrade } from "./figures";
-import { isBacktestType } from "./input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 
 /**
  * Compare's live side (6C-ii-b): your closed live trades on the models you backtest, with their full
@@ -35,7 +35,7 @@ const readLive = cache(async (key: string): Promise<LiveCompareSide> => {
   if (!modelIds.length) return { trades: [], capped: false, read: true, accounts: 0 };
   const supabase = await createClient();
   const [types, accounts] = await Promise.all([loadAccountTypes(), loadAccounts()]);
-  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
+  const backtestTypes = backtestTypeIds(types);
   const live = accounts.filter((a) => a.status === "active" && !backtestTypes.has(a.typeId));
   if (!live.length) return { trades: [], capped: false, read: true, accounts: 0 };
   const breakevenOf = new Map(live.map((a) => [a.id, a.breakevenR]));

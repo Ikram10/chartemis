@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { challengeView } from "@/lib/accounts/challenge";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
-import { isBacktestType } from "@/lib/backtest/input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { loadForUser } from "@/lib/auth/user";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { loadAccountTrades } from "@/lib/trades/ledger";
@@ -40,7 +40,7 @@ export const accountTradesFor = cache(async (pathname: string) => {
 export const challengeViewsFor = cache(async (pathname: string) => {
   const [{ selection, saved, now, trades, failed }, types] = await Promise.all([accountTradesFor(pathname), loadAccountTypes()]);
   if (failed) return null;
-  const backtest = new Set(types.filter(isBacktestType).map((t) => t.id));
+  const backtest = backtestTypeIds(types);
   // Your Risk per trade, for what can still be lost today in R (D3); null when off.
   const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
   return selection.accounts

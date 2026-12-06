@@ -53,5 +53,4 @@ export function sessionPayloadOf(f: SessionFormValues): BacktestSessionPayload {
 
 export { isUuid };
 
-/** A backtest account type: the one test used everywhere (0017 keeps `is_backtest` and the category in step). */
-export const isBacktestType = (t: { readonly isBacktest: boolean; readonly category?: string | null }): boolean => t.isBacktest || t.category === "backtest";
+export { isBacktestType } from "@/lib/accounts/selection";

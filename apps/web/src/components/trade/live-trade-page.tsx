@@ -69,11 +69,13 @@ export interface LiveTradeLinks {
   readonly grade: (id: string) => string;
   /** A backtest session trade's grading page, which returns to the session (app only). */
   readonly gradeInSession?: (session: string, id: string) => string;
+  /** A backtest session's page: a session trade's way back (app only; V1.2 P0-1). */
+  readonly session?: (session: string) => string;
   /** The model's page, by slug. */
   readonly model: (slug: string) => string;
 }
 
-const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, gradeInSession: (session, id) => `/backtest/${session}/grade/${id}`, model: (slug) => `/models/${slug}` };
+const APP_LINKS: LiveTradeLinks = { trade: (id) => `/trades/${id}`, all: "/trades", grade: (id) => `/grade/${id}`, gradeInSession: (session, id) => `/backtest/${session}/grade/${id}`, session: (session) => `/backtest/${session}`, model: (slug) => `/models/${slug}` };
 
 export function LiveTradePage({
   trade,
@@ -463,8 +465,9 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Trade navigation" className="flex gap-1">
-          {nav(trade.prevId, "Older trade", ChevronLeft, "older")}
-          {nav(trade.nextId, "Newer trade", ChevronRight, "newer")}
+          {/* A session's trade steps within its session only (V1.2 P0-1), and says so. */}
+          {nav(trade.prevId, trade.backtestSessionId ? "Older in this session" : "Older trade", ChevronLeft, "older")}
+          {nav(trade.nextId, trade.backtestSessionId ? "Newer in this session" : "Newer trade", ChevronRight, "newer")}
         </nav>
         <h1 className="type-section-title">{trade.symbol}</h1>
         <p className="type-label text-muted-foreground">
@@ -473,8 +476,9 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={links.all as Route} className={buttonVariants({ variant: "ghost" })}>
-          All trades
+        {/* A backtest trade isn't in Trades (V1.2 P0-1): its way back is its session. */}
+        <Link href={(trade.backtestSessionId && links.session ? links.session(trade.backtestSessionId) : links.all) as Route} className={buttonVariants({ variant: "ghost" })}>
+          {trade.backtestSessionId && links.session ? "Back to the session" : "All trades"}
         </Link>
         {/* The page's one primary action while the trade is ungraded (V1.1 P0-3). */}
         {trade.tradeType !== "live" || trade.gradeUnread || !trade.accountActive ? null : (

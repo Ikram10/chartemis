@@ -17,9 +17,10 @@ const selection = async (pathname: string) => (await loadForUser(pathname, loadS
 export const currenciesOf = (accounts: readonly { currency: string }[]) => [...new Set(accounts.map((a) => a.currency))] as ("USD" | "GBP" | "EUR")[];
 
 async function Selector({ pathname }: { pathname: string }) {
-  const { accounts, value } = await selection(pathname);
-  if (!accounts.length) return null;
-  return <AccountSelector accounts={accounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} />;
+  // Live accounts only: backtest data lives under Backtesting (V1.2 P0-1).
+  const { liveAccounts, value } = await selection(pathname);
+  if (!liveAccounts.length) return null;
+  return <AccountSelector accounts={liveAccounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} />;
 }
 
 async function UnitSwitch({ pathname }: { pathname: string }) {

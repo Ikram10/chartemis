@@ -72,6 +72,7 @@ export const LAB_NOTEBOOK: NotebookData = {
   notesCapped: false,
   trades: LAB_LIST_ROWS,
   tradesCapped: false,
+  noteTrades: [],
   dayTrades: LAB_LIST_ROWS,
   dayBreakevenR: FTMO_ACCOUNT.breakevenR,
   currencies: { [FTMO_ACCOUNT.id]: FTMO_ACCOUNT.currency },
