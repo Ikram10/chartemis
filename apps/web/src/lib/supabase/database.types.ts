@@ -893,34 +893,6 @@ export type Database = {
         }
         Relationships: []
       }
-      saved_views: {
-        Row: {
-          created_at: string
-          id: string
-          name: string
-          query: string
-          screen: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          name: string
-          query: string
-          screen: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          name?: string
-          query?: string
-          screen?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       rule_groups: {
         Row: {
           archived_at: string | null
@@ -966,8 +938,8 @@ export type Database = {
       rules: {
         Row: {
           applies_to: string
-          auto_check: string | null
           archived_at: string | null
+          auto_check: string | null
           detail: string | null
           group_id: string
           id: string
@@ -982,8 +954,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           applies_to?: string
-          auto_check?: string | null
           archived_at?: string | null
+          auto_check?: string | null
           detail?: string | null
           group_id: string
           id?: string
@@ -997,8 +969,8 @@ export type Database = {
         }
         Update: {
           applies_to?: string
-          auto_check?: string | null
           archived_at?: string | null
+          auto_check?: string | null
           detail?: string | null
           group_id?: string
           id?: string
@@ -1026,6 +998,34 @@ export type Database = {
             referencedColumns: ["id", "user_id"]
           },
         ]
+      }
+      saved_views: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          query: string
+          screen: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          query: string
+          screen: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          query?: string
+          screen?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       tag_categories: {
         Row: {
