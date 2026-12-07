@@ -1768,9 +1768,16 @@
 - **PR B built** (branch `v1-2-p1-grade`, PR #100, stacked on #99; no migration): grading in a drawer on the session page (Enter on the row, or Grade #N), Save closes it with focus back where you were, Esc steps back then closes (the trade stays to grade); an "All N logged, graded or not" line on the running strip and the Stats tab. server-code, ui, ux and rules findings fixed. Details in `docs/phases/v1-2.md` "PR B".
 - **PR C built** (branch `v1-2-p1-stats`, PR #101, stacked on #100; no migration): a backtest Stats tab names where your edge is (best and weakest instrument, session, setup, side and exit), with new Instruments, Setups, Long vs short and Exit sections and an instrument × session grid. rules, ui and ux findings fixed. Details in `docs/phases/v1-2.md` "PR C".
 
+## V1.1 P1 and V1.2 live (7 Dec 2026)
+- **PRs #96–#101 merged** into `main` in order with merge commits, on Ikram's go-ahead: #96 (`b252797`), #97 (`6bacbf9`), #98 (`4b79522`), #99 (`f10f339`), #100 (`1fc4520`), #101 (`ac21429`). Each stacked PR was retargeted to `main` first; CI was green on each, and after every merge `main`'s files matched the tested head.
+- **0028–0032 on prod** (Ikram's go-ahead; the pre-flight found 0028 and 0029 missing though their code was live since the V1.1 P1 merges): 0028–0029 applied from `main` before any V1.2 merge, 0030–0031 right after #98, 0032 right after #99.
+  - pre-flight (read-only): 1 user, no trades, sessions, instruments or models;
+  - on prod, all 12 `supabase/tests/*_rls.sql` checks give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 trades, 0 saved views), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 46 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging. **V1.1 P1 and V1.2 (P0 and P1) are live.**
+
 ## Next actions, in order
-0. **V1.2 P1:** PR A (#99) approved by Ikram (7 Dec) after his staging test, 0032 on staging. PR B (#100, grading drawer) approved by Ikram (7 Dec). PR C (#101, Stats by instrument, side, setup and exit) waits for his look on its preview; then merging #96–#100 and PR C in order, and 0030–0032 on prod (each on his go-ahead).
-1. **V1.2 P0-1 to P0-4:** 0030 and 0031 are on staging (7 Dec); PRs #96 (live gate), #97 (markets core) and #98 (PR 2) wait for Ikram's staging test, then merging in order and 0030–0031 on prod (each on his go-ahead). Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
+1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
 4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
