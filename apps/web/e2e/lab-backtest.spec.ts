@@ -49,8 +49,11 @@ test("the workbench: Save on a blank row names each problem and moves focus to t
   // Focus lands in the row once it has hydrated; Enter before that does nothing.
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("Enter");
+  // Each field says what it needs while in focus; the others are marked, and Save counts them (Ikram, 7 Dec 2026).
   await expect(r.getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
-  await expect(r.getByText("Type the entry price.")).toBeVisible();
+  await expect(r.getByText("Type the entry price.")).toBeHidden();
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveAccessibleDescription("Type the entry price.");
+  await expect(r.getByText("5 to fix")).toBeVisible();
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   // A close before the open asks for N.
   await fill(page, { open: "10:00", close: "09:00", entry: "1.08620", stop: "1.08580", exit: "1.08700" });

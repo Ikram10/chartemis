@@ -3,7 +3,7 @@
 import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
-import { ChevronRight, ImageIcon, Plus, X } from "lucide-react";
+import { ChevronRight, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -590,13 +590,28 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const completed = (k: FieldKey) => k !== "date" && k !== "open" && k !== "close" && !!shownRow[k].trim() && row[k] !== shownRow[k];
+  // A field's problem (Ikram, 7 Dec 2026): the field turns ochre with a mark on its label, and the words
+  // float under it only while it has focus, so the row never grows. Screen readers read them as the
+  // field's description either way.
+  const mark = (k: FieldKey) => (shown(k) ? <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-ochre" /> : null);
+  const hint = (k: FieldKey) =>
+    shown(k) ? (
+      <span
+        id={`${id}-${k}-problem`}
+        className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-64 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-ochre shadow-md group-focus-within:block"
+      >
+        {shown(k)}
+      </span>
+    ) : null;
+  const toFix = FIELD_ORDER.filter((k) => shown(k)).length;
   const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, shown(k) ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
   const text = (k: Exclude<FieldKey, "date">, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
-    <div className="flex flex-col gap-1">
+    <div className="group relative flex flex-col gap-1">
       <span className="flex items-baseline gap-1">
         <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
           {label}
         </label>
+        {mark(k)}
         {/* A short price shows what it will read as, before it is saved (ux-review V1.2 P1). */}
         {completed(k) ? (
           <span id={`${id}-${k}-reads`} className="type-label font-mono text-foreground">
@@ -621,6 +636,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         data-row-open={k === "open" ? true : undefined}
         className={cn("h-9", opts.width, opts.mono && "font-mono")}
       />
+      {hint(k)}
     </div>
   );
 
@@ -740,10 +756,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             </Select>
           </div>
         )}
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
-            Market date
-          </label>
+        <div className="group relative flex flex-col gap-1">
+          <span className="flex items-baseline gap-1">
+            <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
+              Market date
+            </label>
+            {mark("date")}
+          </span>
           <Input
             id={`${id}-date`}
             ref={(el) => {
@@ -757,6 +776,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             aria-describedby={describedBy("date")}
             className="h-9 w-40"
           />
+          {hint("date")}
         </div>
         {/* F14: one step to the next market day, weekends skipped; the date stays as picked otherwise. */}
         <Button
@@ -956,21 +976,18 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         ) : (
           <p className="type-label text-muted-foreground">Paste or drop a screenshot here to save it with the trade.</p>
         )}
-        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className="ml-auto">
+        {/* How many fields still stop Save, beside it; each field says what it needs while in focus. */}
+        {toFix ? (
+          <span className="type-label ml-auto flex items-center gap-1 text-ochre">
+            <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+            {`${toFix} to fix`}
+          </span>
+        ) : null}
+        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className={toFix ? undefined : "ml-auto"}>
           {busy ? "Saving…" : "Save"} <kbd aria-hidden className="type-micro ml-1 font-mono">Enter</kbd>
         </Button>
         </div>
       </form>
-
-      {FIELD_ORDER.some((k) => shown(k)) ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
-          {FIELD_ORDER.filter((k) => shown(k)).map((k) => (
-            <li key={k} id={`${id}-${k}-problem`}>
-              {shown(k)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       {/* V1.1 P1-9: the preview is one quiet line under the row, not a card of dashes. */}
       <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3">
