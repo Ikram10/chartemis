@@ -1714,8 +1714,21 @@
 - **Question for Ikram:** the size helper sizes on your Risk per trade % only; the fixture month's sizing (17 Nov) was "the lesser of $1,000 and 1%". Should a money cap on risk be a setting?
 - **Not yet:** pushing the three branches and their PRs; 0028 and 0029 on staging, then prod (each on Ikram's go-ahead).
 
+## V1.2 P0-1: backtest trades out of live screens (6 Dec 2026; branch `v1-2-live-gate`; no migration)
+- **From the backtest audit (6 Dec):** backtest trades (`trade_type = 'live'` on a backtest account) leaked into every screen that follows the header's account selection: the Trades views and Export CSV, a model's figures, the to-grade count and `/grade`, Notebook Trade Notes, the mixed-currency notice, a trade page's Older / Newer, and Getting started.
+- **Decided (Ikram, 6 Dec 2026):**
+  1. backtest accounts leave the header's account selector; backtest data is reached only under Backtesting;
+  2. a backtest trade's Older / Newer (and J/K) stay within its session, in replay order (`opened_at, closed_at, id`), labelled "Older / Newer in this session", with "Back to the session";
+  3. Trade Notes lists live trades only; a written backtest trade note stays under All notes and on its trade page;
+  4. Getting started counts live accounts and live trades only: "Your first live account", "Your first live trade". The Dashboard's next-step card counts live accounts too.
+- **Built:** `loadSelection` resolves over `liveAccountsOf` (fails closed on an unknown account type) and returns `liveAccounts`; `selectAccounts` refuses backtest ids; one `backtestTypeIds` helper replaces eight copies; `lib/trades/neighbours.ts` (`neighbourScope`). Tests: `lib/accounts/live-selection.test.ts`, and a guard `lib/trades/live-gate.test.ts` that lists every file reading trades, grades or fills with why it keeps live and backtest apart (a new reader fails until reviewed).
+- **Docs:** design-direction §2.1 (the selector is live accounts only), phase-6.md guardrail 7 and its Context. Q125, Q145, Q152, Q171 and Q196 stand; their mentions of a backtest account "in the selection" are history.
+- **Reviews:** server-code, rules, ux and docs-sync findings fixed. Left (minor): the trade page's sidebar marks Trades on a backtest trade; the guard doesn't scan `trade_tags`, `trade_rule_results` or embeds.
+- **Checks:** typecheck, lint, 1,699 unit tests, build and e2e pass.
+- **Not yet:** commit, PR, and Ikram's staging test (a session with graded and ungraded trades, "All accounts" selected: no backtest account in the selector or trade in Trades, Export CSV, Trade Notes, Models, the to-grade count or `/grade`; Older / Newer stay in the session).
+
 ## Next actions, in order
-0. **V1.1 P1:** push the three stacked branches and open their PRs; apply 0028 and 0029 to staging and run `polish_rls.sql`, then the db-security re-check; Ikram tests the previews; decide whether Duplicate model copies auto-checks.
+0. **V1.2 P0-1:** commit `v1-2-live-gate`, open its PR, and Ikram's staging test (above). V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.

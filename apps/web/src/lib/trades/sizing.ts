@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import type { EntrySizing, LastTrade } from "@/components/entry/entry-context";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
-import { isBacktestType } from "@/lib/backtest/input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { equityEventsOf, reducedRiskAt } from "@/lib/grading/equity";
 import { requireUser } from "@/lib/auth/user";
 import { loadTradingSettings } from "@/lib/settings/data";
@@ -20,7 +20,7 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
   await requireUser(pathname);
   try {
     const [saved, { accounts }, types] = await Promise.all([loadTradingSettings(pathname), loadSelection(), loadAccountTypes()]);
-    const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
+    const backtestTypes = backtestTypeIds(types);
     const active = accounts.filter((a) => a.status === "active");
     const supabase = await createClient();
     const [ledgers, last] = await Promise.all([
@@ -28,7 +28,8 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
       supabase
         .from("trades")
         .select("account_id, instrument_id, symbol, model_id, discretionary, direction, lots, opened_at")
-        .in("account_id", active.map((a) => a.id))
+        // Duplicate last trade copies your last live trade, never a replayed one (V1.2 P0-1).
+        .in("account_id", active.filter((a) => !backtestTypes.has(a.typeId)).map((a) => a.id))
         .is("archived_at", null)
         .eq("trade_type", "live")
         .order("opened_at", { ascending: false })

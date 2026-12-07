@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { EntryContext } from "@/components/entry/entry-context";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
-import { isBacktestType } from "@/lib/backtest/input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { loadForUser, requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
@@ -27,7 +27,7 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     supabase.from("backtest_sessions").select("id, name, account_id, model_id, symbol, commission_per_lot").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
   ]);
   if (sessionRows.error) throw new Error("Could not read your backtest sessions");
-  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
+  const backtestTypes = backtestTypeIds(types);
   const active = accounts.filter((a) => a.status === "active");
   const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
   const liveModels = new Set(models.map((m) => m.id));
@@ -65,6 +65,28 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     hasSettings: saved.settings !== null,
   };
 });
+
+/**
+ * Your trades by id, whatever the header selects (RLS: yours only), for the Notebook's notes whose trade
+ * isn't in the live list: a backtest trade's note stays under All notes and opens there (V1.2 P0-1,
+ * decision 3). Rows only, no grades. At most 500 ids are read.
+ */
+export async function loadTradesByIds(ids: readonly string[]): Promise<TradeListRow[]> {
+  const wanted = [...new Set(ids)].slice(0, TRADES_PAGE);
+  if (!wanted.length) return [];
+  const supabase = await createClient();
+  const rows: TradeListRow[] = [];
+  for (let i = 0; i < wanted.length; i += 100) {
+    const trades = await supabase.from("trades").select("*").in("id", wanted.slice(i, i + 100)).is("archived_at", null);
+    if (trades.error || !trades.data) throw new Error("Could not read your trades");
+    const modelIds = [...new Set(trades.data.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
+    const models = modelIds.length ? await supabase.from("models").select("id, name").in("id", modelIds) : { data: [], error: null };
+    if (models.error || !models.data) throw new Error("Could not read your trades");
+    const names = new Map(models.data.map((m) => [m.id, m.name]));
+    rows.push(...trades.data.map((row) => tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null)));
+  }
+  return rows;
+}
 
 /** At most this many trades on one page until the table pages (4B-iii). */
 export const TRADES_PAGE = 500;

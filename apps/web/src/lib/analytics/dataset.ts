@@ -2,6 +2,7 @@ import "server-only";
 import { wallTime, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import type { AccountForm } from "@/lib/accounts/model";
 import { loadForUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
@@ -145,7 +146,7 @@ const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-C
 
 async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
   const [{ selection }, all, types, saved, library] = await Promise.all([loadSelection(), loadAccounts(), loadAccountTypes(), loadTradingSettings(pathname), loadLibrary(pathname)]);
-  const backtest = new Set(types.filter((t) => t.isBacktest || t.category === "backtest").map((t) => t.id));
+  const backtest = backtestTypeIds(types);
   const accounts = scopeAccounts(selection.accounts, all, backtest, scope);
   const timeZone = saved.settings?.timeZone ?? "UTC";
   const tagCategories = library.library

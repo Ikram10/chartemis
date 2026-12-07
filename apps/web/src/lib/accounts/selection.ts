@@ -21,6 +21,25 @@ export function parseSelection(raw: string | undefined | null): SelectionValue {
 
 export const serializeSelection = (value: SelectionValue): string => (value === "all" ? "all" : value.join(","));
 
+/** A backtest account type: the one test used everywhere (0017 keeps `is_backtest` and the category in step). */
+export const isBacktestType = (t: { readonly isBacktest: boolean; readonly category?: string | null }): boolean => t.isBacktest || t.category === "backtest";
+
+/** The ids of your backtest account types. */
+export const backtestTypeIds = (types: readonly { readonly id: string; readonly isBacktest: boolean; readonly category?: string | null }[]): ReadonlySet<string> =>
+  new Set(types.filter(isBacktestType).map((t) => t.id));
+
+/**
+ * Your live accounts: every account whose type is known and isn't backtest, archived ones included (the
+ * selector's "Show archived"). The header's selection is made from these only (V1.2 P0-1, Ikram 6 Dec
+ * 2026), so a page that reads the selection can never hold a backtest trade; backtest data lives under
+ * Backtesting. An account whose type can't be found is left out (fails closed).
+ */
+export function liveAccountsOf<A extends { readonly typeId: string }>(accounts: readonly A[], types: Parameters<typeof backtestTypeIds>[0]): A[] {
+  const known = new Set(types.map((t) => t.id));
+  const backtest = backtestTypeIds(types);
+  return accounts.filter((a) => known.has(a.typeId) && !backtest.has(a.typeId));
+}
+
 export interface Selection {
   /** The accounts the page shows. */
   readonly accounts: readonly AccountForm[];

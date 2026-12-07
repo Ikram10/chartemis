@@ -8,10 +8,15 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { GETTING_STARTED_COOKIE, setupSteps, type SetupStep } from "./steps";
 
-/** Trades not archived, counted without reading them. */
+/**
+ * Trades not archived on your live accounts, counted without reading them: a backtest trade doesn't
+ * tick "Your first live trade" while the Dashboard still has none to show (V1.2 P0-1, Ikram 6 Dec 2026).
+ */
 async function countTrades(): Promise<number> {
+  const ids = (await loadSelection()).liveAccounts.map((a) => a.id);
+  if (!ids.length) return 0;
   const supabase = await createClient();
-  const { count, error } = await supabase.from("trades").select("id", { count: "exact", head: true }).is("archived_at", null);
+  const { count, error } = await supabase.from("trades").select("id", { count: "exact", head: true }).in("account_id", ids).eq("trade_type", "live").is("archived_at", null);
   if (error || count === null) throw new Error("Could not read your trades");
   return count;
 }
@@ -38,8 +43,8 @@ export interface SetupProgress {
  */
 export const loadSetupProgress = cache(async (pathname: string): Promise<SetupProgress | null> => {
   try {
-    // `loadSelection`'s `accounts` is every account; its `selection` is the chosen set, not used here.
-    const [{ user, data: models }, { data: trades }, saved, { data: { accounts } }, store] = await Promise.all([
+    // `loadSelection`'s `liveAccounts` is every live account; its `selection` is the chosen set, not used here.
+    const [{ user, data: models }, { data: trades }, saved, { data: { liveAccounts } }, store] = await Promise.all([
       loadForUser(pathname, countModels),
       loadForUser(pathname, countTrades),
       loadTradingSettings(pathname),
@@ -50,8 +55,9 @@ export const loadSetupProgress = cache(async (pathname: string): Promise<SetupPr
     const steps = setupSteps({
       instruments: saved.instruments.filter((i) => !i.archived).length,
       sessions: settings?.sessions.length ?? 0,
-      // Every account, archived ones included: archiving doesn't undo the step (not the selected set).
-      accounts: accounts.length,
+      // Every live account, archived ones included: archiving doesn't undo the step (not the selected set).
+      // The backtest account New session makes (Q195) doesn't tick it (V1.2 P0-1).
+      accounts: liveAccounts.length,
       riskSet: settings?.risk.maxRiskPct != null,
       models,
       trades,

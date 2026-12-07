@@ -73,7 +73,7 @@ export function setupSteps(input: SetupInput, paths: SetupPaths = APP_SETUP_PATH
     },
     {
       id: "account",
-      title: "Your first account",
+      title: "Your first live account",
       detail: "Its size and your firm's loss limits, from a blueprint.",
       done: input.accounts > 0,
       href: paths.addAccount,
@@ -93,7 +93,7 @@ export function setupSteps(input: SetupInput, paths: SetupPaths = APP_SETUP_PATH
       href: paths.models,
     },
     ...(paths.trade
-      ? [{ id: "trade" as const, title: "Your first trade", detail: "Add one by hand, or import your cTrader history.", done: (input.trades ?? 0) > 0, href: paths.trade }]
+      ? [{ id: "trade" as const, title: "Your first live trade", detail: "Add one by hand, or import your cTrader history.", done: (input.trades ?? 0) > 0, href: paths.trade }]
       : []),
   ];
 }

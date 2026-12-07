@@ -3,6 +3,7 @@ import { dateKeyIn, PROGRESS_RULE_KEYS, zonedWallTimeToUtc, type ProgressRuleKey
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { requireUser } from "@/lib/auth/user";
 import type { EquityEvent } from "@/lib/grading/equity";
 import { progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
@@ -74,7 +75,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 /** Today's and Progress's accounts (Q145), also the Notebook's day summary (Q152): active, not backtest. */
 export async function journalAccounts() {
   const [accounts, types] = await Promise.all([loadAccounts(), loadAccountTypes()]);
-  const backtest = new Set(types.filter((t) => t.isBacktest || t.category === "backtest").map((t) => t.id));
+  const backtest = backtestTypeIds(types);
   return accounts.filter((a) => a.status === "active" && !backtest.has(a.typeId));
 }
 

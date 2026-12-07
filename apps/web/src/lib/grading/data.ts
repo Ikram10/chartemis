@@ -1,7 +1,7 @@
 import "server-only";
 import { checkExcursionFills, NOTIONAL_BALANCE, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
-import { isBacktestType } from "@/lib/backtest/input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { CURRENCY_SYMBOL, type AccountForm } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
 import { loadLibrary } from "@/lib/models/data";
@@ -82,7 +82,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     supabase.from("trading_settings").select("risk_cap_mistake_tag_id").maybeSingle(),
     loadAccountTypes(),
   ]);
-  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
+  const backtestTypes = backtestTypeIds(types);
   if (cap.error) throw new Error("Could not read your trades to grade");
   const settings = settingsOrEmpty(saved);
   const tz = settings.timeZone;

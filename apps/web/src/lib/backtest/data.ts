@@ -9,7 +9,7 @@ import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { byReplay, type BacktestTrade } from "./figures";
-import { isBacktestType } from "./input";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 
 /**
  * Backtesting reads (Phase 6B): your backtest accounts, your sessions (0027) and the trades on those
@@ -77,7 +77,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
     loadLibrary(pathname).catch(() => null),
   ]);
   if (models.error || sessions.error) throw new Error("Could not read your backtest sessions");
-  const backtestTypes = new Set(types.filter(isBacktestType).map((t) => t.id));
+  const backtestTypes = backtestTypeIds(types);
   const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const symbolOf = new Map(accounts.map((a) => [a.id, CURRENCY_SYMBOL[a.currency]]));

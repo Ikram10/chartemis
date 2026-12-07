@@ -373,11 +373,12 @@ async function Cards() {
 }
 
 async function NextStep() {
-  const [{ accounts }, progress, { trades }] = await Promise.all([data(), loadSetupProgress("/"), accountTrades()]);
+  // Live accounts only (V1.2 P0-1): a backtest account alone leaves the Dashboard waiting for a live one.
+  const [{ liveAccounts }, progress, { trades }] = await Promise.all([data(), loadSetupProgress("/"), accountTrades()]);
   return (
     <DashboardNextStep
-      activeAccounts={accounts.filter((a) => a.status === "active").length}
-      totalAccounts={accounts.length}
+      activeAccounts={liveAccounts.filter((a) => a.status === "active").length}
+      totalAccounts={liveAccounts.length}
       accountsPath="/settings/accounts"
       guided={progress ? showGettingStarted(progress.steps, progress.dismissed) : false}
       hasTrades={[...trades.values()].some((t) => t.trades.length > 0)}

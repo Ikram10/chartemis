@@ -7,7 +7,7 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { rangeLabel } from "@/lib/backtest/view";
 import { createClient } from "@/lib/supabase/server";
 import { journalAccounts } from "@/lib/journal/data";
-import { loadTrades } from "@/lib/trades/data";
+import { loadTrades, loadTradesByIds } from "@/lib/trades/data";
 import { readAll } from "@/lib/trades/ledger";
 import type { TradeListRow } from "@/lib/trades/mapping";
 
@@ -71,6 +71,11 @@ export interface NotebookData {
   readonly notesCapped: boolean;
   readonly trades: readonly TradeListRow[];
   readonly tradesCapped: boolean;
+  /**
+   * The trades of notes whose trade isn't in `trades`: a backtest trade's note (V1.2 P0-1, decision 3:
+   * it stays under All notes, never in Trade Notes) or one past the 500-trade cap. Not listed in Trade Notes.
+   */
+  readonly noteTrades: readonly TradeListRow[];
   /**
    * The trades behind each journal day's summary (its row figure and strip): live trades on the same
    * accounts as Today and Progress (active, not backtest; Q145, Q152), whatever the header selects,
@@ -159,7 +164,11 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
   const timeZone = saved.settings?.timeZone ?? null;
   if (templates.error || notes.error || days.error || !templates.data || !notes.data || !days.data) throw new Error("Could not read your Notebook");
   const owned = new Set(templates.data.map((t) => t.template_key).filter(Boolean));
-  const dayTrades = await readDayTrades(supabase, dayAccounts.map((a) => a.id));
+  const listed = new Set(trades.trades.map((t) => t.id));
+  const [dayTrades, noteTrades] = await Promise.all([
+    readDayTrades(supabase, dayAccounts.map((a) => a.id)),
+    loadTradesByIds(notes.data.slice(0, NOTES_READ).flatMap((n) => (n.trade_id && !listed.has(n.trade_id) ? [n.trade_id] : []))),
+  ]);
   return {
     timeZone,
     today: timeZone ? dateKeyIn(new Date(), timeZone) : null,
@@ -180,6 +189,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     notesCapped: notes.data.length > NOTES_READ,
     trades: trades.trades,
     tradesCapped: trades.capped,
+    noteTrades,
     dayTrades,
     dayBreakevenR: (() => {
       const bands = new Set(dayAccounts.map((a) => a.breakevenR));

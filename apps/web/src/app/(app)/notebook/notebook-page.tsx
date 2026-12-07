@@ -79,14 +79,15 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
     if (note.tradeId) redirect(`/notebook/trade/${note.tradeId}` as Route);
     pane = <OwnNotePane note={note} folders={data.folders} templates={data.templates} actions={NOTE_ACTIONS} />;
   } else if (view.kind === "trade") {
-    const trade = data.trades.find((t) => t.id === view.id);
+    // A backtest trade's note opens here too, from All notes (V1.2 P0-1, decision 3).
+    const trade = data.trades.find((t) => t.id === view.id) ?? data.noteTrades.find((t) => t.id === view.id);
     if (!trade) {
       pane = (
         <>
           <h2 id="note-title" className="sr-only">
             Trade note
           </h2>
-          <EmptyState title="This trade isn't listed" description="It may be in an account you haven't selected, or older than your newest 500 trades. Change the account in the header to see it." />
+          <EmptyState title="This trade isn't listed" description="It may be in an account you haven't selected, or older than your newest 500 trades. Open it from its account's trades, or from Backtesting for a backtest trade." />
         </>
       );
     } else {
@@ -102,7 +103,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
       pane = (
         <TradeNotePane
           key={trade.id}
-          grade={live && live.tradeType !== "missed" ? <LiveStrategyTab trade={live} gradeHref={`/grade/${live.id}`} modelHref={live.modelSlug ? `/models/${live.modelSlug}` : null} /> : undefined}
+          grade={live && live.tradeType !== "missed" ? <LiveStrategyTab trade={live} gradeHref={live.backtestSessionId ? `/backtest/${live.backtestSessionId}/grade/${live.id}` : `/grade/${live.id}`} modelHref={live.modelSlug ? `/models/${live.modelSlug}` : null} /> : undefined}
           trade={trade}
           currency={data.currencies[trade.accountId] ?? "USD"}
           timeZone={data.timeZone}
