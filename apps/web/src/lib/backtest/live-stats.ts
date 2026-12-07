@@ -20,5 +20,7 @@ export function statsInputOf(dataset: Dataset, library: SavedLibrary, backtestTr
       // An unreadable snapshot has no rule set; it is never counted as one.
     }
   }
-  return liveStatsInput(dataset, library.entries.map((e) => e.model), (id) => sets.get(id) ?? null, ids, wholeSession);
+  // Every active Setups-kind category: the one most used on the set's trades names the section.
+  const setups = library.library.filter((c) => c.kind === "setups" && !c.archived).map((c) => ({ id: c.id, label: c.label }));
+  return liveStatsInput(dataset, library.entries.map((e) => e.model), (id) => sets.get(id) ?? null, ids, wholeSession, setups);
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { wallTime, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
+import { EXIT_REASONS, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -31,6 +31,8 @@ const PAGE = 1000;
 
 export interface LiveTrade extends AnalyticsTrade {
   readonly accountId: string;
+  /** How the last exit happened (0032, typed trades only); null when not recorded. */
+  readonly exitReason?: ExitReason | null;
 }
 
 export interface Dataset {
@@ -173,7 +175,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     (f, t) => {
       const q = supabase
         .from("trades")
-        .select("id, account_id, backtest_session_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window")
+        .select("id, account_id, backtest_session_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason")
         .in("account_id", ids);
       return (scope.kind === "backtest" && scope.session ? q.eq("backtest_session_id", scope.session) : q)
         .is("archived_at", null)
@@ -235,6 +237,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         discretionary: t.discretionary,
         session: t.session,
         window: t.window,
+        exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
         tags: tagsOf.get(t.id) ?? [],
         // An unreadable snapshot can't show a hard miss, so it never counts as a clean graded trade (Q154).
         graded: review !== undefined && review.schema === 1 && sectionsOf(review.groups) !== null,

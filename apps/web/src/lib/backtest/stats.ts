@@ -10,9 +10,9 @@
  *   under its last text (Q-D).
  * - Under 10 trades the page greys every figure (design-direction §4).
  */
-import { bucketBy, sequenceCurve, type AnalyticsTrade, type SequencePoint } from "@chartemis/core";
+import { bucketBy, EXIT_REASONS, sequenceCurve, tagsIn, type AnalyticsTrade, type ExitReason, type SequencePoint } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
-import { dayTimeSections, repBucket, type BucketSection } from "@/lib/reports/buckets";
+import { dayTimeSections, repBucket, symbolSections, type BucketSection } from "@/lib/reports/buckets";
 import { modelsReport, type ModelReportLine } from "@/lib/reports/models";
 import { figuresOf, isRuleFollowing, type BtFigures, type FigureTrade } from "./figures";
 
@@ -38,7 +38,31 @@ export interface BtStatsInput {
   readonly windowLabels?: readonly string[];
   /** Each graded trade's rule set (`rule_hash` with its model), to say when a set pools several; absent = not known. */
   readonly ruleSetOf?: (tradeId: string) => string | null;
+  /** Your Setups category (its id and name), for the Setups section; absent = no section (V1.2 P1). */
+  readonly setups?: { readonly id: string; readonly label: string };
+  /** How each trade's last exit happened (0032); absent = no Exit section. */
+  readonly exitReasonOf?: (tradeId: string) => ExitReason | null;
 }
+
+/** One cell of the instrument × session grid: rule-following trades, net R over those with R. */
+export interface GridCell {
+  readonly trades: number;
+  readonly withR: number;
+  readonly netR: number;
+}
+
+/** Where the edge lives: each instrument against each session you trade (V1.2 P1). */
+export interface BtGrid {
+  readonly rows: readonly string[];
+  readonly columns: readonly string[];
+  /** By row, then column; a missing cell has no trades. */
+  readonly cells: Readonly<Record<string, Readonly<Record<string, GridCell>>>>;
+}
+
+/** Each exit reason's words on the Stats tab; a Record, so a new reason in core can't be left out. */
+const EXIT_LABELS: Record<ExitReason, string> = { target: "At target", stop: "At stop", entry: "At entry", manual: "Own exit price" };
+/** In the order a trade closes, every reason shown (an empty "At entry" row answers "no scratches"). */
+export const EXIT_ORDER: readonly { readonly key: ExitReason; readonly label: string; readonly always: true }[] = EXIT_REASONS.map((key) => ({ key, label: EXIT_LABELS[key], always: true }));
 
 export interface BtStatsView {
   readonly counts: {
@@ -60,8 +84,10 @@ export interface BtStatsView {
    * across a model edit pools them, and the page says so (rules-auditor, 3 Dec).
    */
   readonly ruleSets: number;
-  /** Sessions, execution windows, then Day & Time (day of the week, time of day, hold time). */
+  /** Instruments, sessions, setups, long vs short, exits, execution windows, then Day & Time (setups and exits only when the set has them). */
   readonly sections: readonly BucketSection[];
+  /** Instrument × session; null with fewer than two instruments or two sessions (it would repeat a section). */
+  readonly grid: BtGrid | null;
   /** The model's figures, Discipline and each rule's follow rate and cost. */
   readonly models: readonly ModelReportLine[];
 }
@@ -85,6 +111,25 @@ function labelSection<T extends AnalyticsTrade>(
   return { id, title, column, description, buckets: bucketBy(trades, defs, labelOf, { breakevenR, noneLabel }).map(repBucket) };
 }
 
+/** Instrument × session over the rule-following trades: rows most traded first, columns in your session order. */
+function gridOf(trades: readonly AnalyticsTrade[], order: readonly string[]): BtGrid | null {
+  const cells: Record<string, Record<string, GridCell>> = {};
+  const count = new Map<string, number>();
+  const sessions = new Set<string>();
+  for (const t of trades) {
+    const col = t.session ?? "No session";
+    sessions.add(col);
+    count.set(t.symbol, (count.get(t.symbol) ?? 0) + 1);
+    const row = (cells[t.symbol] ??= {});
+    const c = row[col] ?? { trades: 0, withR: 0, netR: 0 };
+    row[col] = { trades: c.trades + 1, withR: c.withR + (t.r === null ? 0 : 1), netR: c.netR + (t.r ?? 0) };
+  }
+  if (count.size < 2 || sessions.size < 2) return null;
+  const rows = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b));
+  const columns = [...order.filter((x) => sessions.has(x)), ...[...sessions].filter((x) => !order.includes(x)).sort((a, b) => (a === "No session" ? 1 : b === "No session" ? -1 : a.localeCompare(b)))];
+  return { rows, columns, cells };
+}
+
 export function backtestStats(input: BtStatsInput): BtStatsView {
   const { trades, grades, breakevenR } = input;
   const snapshotOf = (t: AnalyticsTrade) => grades.get(t.id)?.snapshot ?? null;
@@ -100,12 +145,36 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
   const following = trades.filter((t) => isRuleFollowing({ snapshot: snapshotOf(t) }));
   const discretionary = trades.filter((t) => snapshotOf(t)?.discretionary).length;
   const notGraded = trades.filter((t) => !grades.has(t.id)).length;
+  const setups = input.setups;
+  const exitOf = input.exitReasonOf;
+  const setupOf = (t: AnalyticsTrade) => (setups ? tagsIn(t, setups.id).sort().join(" + ") || null : null);
+  // Left out when nothing in the set carries one (an imported session never names its exits, 0032).
+  const showSetups = !!setups && following.some((t) => setupOf(t) !== null);
+  const showExit = !!exitOf && following.some((t) => exitOf(t.id) !== null);
+  // Where the edge lives first (instrument, session, then the grid between them and setup), then the slicing.
   const sections: BucketSection[] = [
+    ...symbolSections(following, breakevenR),
     labelSection(following, "session", "Sessions", "Session", "By the session each trade opened in, from your settings.", (t) => t.session, input.sessionLabels ?? [], "No session", breakevenR),
+    // A trade with several setups tags sits in one bucket named by all of them, so no trade counts twice.
+    ...(showSetups ? [labelSection(following, "setups", setups!.label, "Setup", `By the ${setups!.label} tags given at grading; a trade with several counts once, under the combination.`, setupOf, [], "No setup tag", breakevenR)] : []),
+    labelSection(following, "side", "Long vs short", "Side", "By the trade's direction.", (t) => (t.direction === "short" ? "Short" : "Long"), ["Long", "Short"], "—", breakevenR),
+    // How the trade closed (0032): "at entry" losses are scratches, apart from full stops.
+    ...(showExit
+      ? [
+          {
+            id: "exit",
+            title: "Exit",
+            column: "Exit",
+            description: "How the last exit happened: at target, at stop, at entry, or a price you typed.",
+            buckets: bucketBy(following, EXIT_ORDER, (t) => exitOf!(t.id), { breakevenR, noneLabel: "Not recorded (imported)" }).map(repBucket),
+          },
+        ]
+      : []),
     labelSection(following, "window", "Execution windows", "Window", "By the execution window each trade opened in.", (t) => t.window, input.windowLabels ?? [], "No window", breakevenR),
     // Month and Week repeat the total on a short replay; Day & Time's own hideIfSingle keeps them out then.
     ...dayTimeSections(following, breakevenR),
   ];
+  const grid = gridOf(following, input.sessionLabels ?? []);
   const modelIds = new Set(following.flatMap((t) => (t.model ? [t.model] : [])));
   return {
     counts: {
@@ -120,6 +189,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
     curve: sequenceCurve(following.map((t) => ({ id: t.id, openedAt: iso(t.openedAt), closedAt: iso(t.closedAt), r: t.r }))).points,
     ruleSets: input.ruleSetOf ? new Set(following.flatMap((t) => input.ruleSetOf!(t.id) ?? [])).size : 0,
     sections,
+    grid,
     models: modelsReport(
       input.models
         .filter((m) => modelIds.has(m.id))

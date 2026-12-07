@@ -159,7 +159,8 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
   );
 }
 
-function Section({ section }: { section: BucketSection }) {
+/** `compact`: chart beside the table from 1440px, not 1536 (the backtest Stats page, V1.2 P1). */
+function Section({ section, compact = false }: { section: BucketSection; compact?: boolean }) {
   const netLabel = useNetLabel();
   const [variant, setVariant] = useState(section.variants?.[0]?.id ?? "");
   const [metric, setMetric] = useState<Metric>("net");
@@ -208,7 +209,7 @@ function Section({ section }: { section: BucketSection }) {
         </div>
       </div>
       {traded.length ? (
-        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className={cn("grid grid-cols-1 gap-6", compact ? "min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]")}>
           <BucketChart title={section.title} buckets={buckets} metric={metric} labelOf={labelOf} />
           <BucketTable section={section} buckets={buckets} labelOf={labelOf} />
         </div>
@@ -272,14 +273,14 @@ function Headline({ section }: { section: BucketSection }) {
 }
 
 /** A report made of bucket cards (Day & Time, Symbols, Risk, Mood & psychology), headed by its first card's ranking. */
-export function BucketReport({ sections, intro, headline = sections[0]?.id }: { sections: readonly BucketSection[]; intro?: ReactNode; headline?: string | null }) {
+export function BucketReport({ sections, intro, headline = sections[0]?.id, compact = false }: { sections: readonly BucketSection[]; intro?: ReactNode; headline?: string | null; compact?: boolean }) {
   const lead = sections.find((s) => s.id === headline);
   return (
     <div className="flex flex-col gap-6">
       {lead ? <Headline section={lead} /> : null}
       {intro}
       {sections.map((s) => (
-        <Section key={s.id} section={s} />
+        <Section key={s.id} section={s} compact={compact} />
       ))}
     </div>
   );

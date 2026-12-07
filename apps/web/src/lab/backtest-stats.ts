@@ -8,16 +8,27 @@ import { cohorts, currentCohort, dateKeyIn, ruleHash, executionWindowAt, session
 import type { GradedItem } from "@/lib/grading/figures";
 import { backtestStats, type BtStatsInput, type BtStatsView } from "@/lib/backtest/stats";
 import { BACKTEST_TRADES, CURRENT_RULE_IDS, type BtTrade } from "./backtest-data";
+import { GRADING_LIBRARY } from "./grading-lab";
 
 const SETTINGS = TRADING_TEMPLATE_LONDON_NY;
 const ZONE = SETTINGS.timeZone;
 
+/** The template's Setups category, and the sample setup each graded trade was tagged with (V1.2 P1). */
+const SETUPS = GRADING_LIBRARY.find((c) => c.kind === "setups")!;
+function setupOf(t: BtTrade, session: string | null): string | null {
+  if (!t.snapshot) return null;
+  const want = session === "New York" ? "slq ny sweep london" : t.n % 3 === 0 ? "slq frankfurt sweep asia" : "slq london sweep asia";
+  return SETUPS.tags.some((x) => x.value === want) ? want : null;
+}
+
 /** A lab trade as the dataset reads a trade (AnalyticsTrade). */
-export function analyticsOf(t: BtTrade): AnalyticsTrade {
+export function analyticsOf(t: BtTrade): AnalyticsTrade & { readonly exitReason: BtTrade["exitReason"] } {
   const openedAt = new Date(t.openedAt);
   const closedAt = new Date(t.closedAt);
   const open = wallTime(openedAt, ZONE);
   const s = t.snapshot;
+  const session = sessionAt(openedAt, SETTINGS)?.label ?? null;
+  const setup = setupOf(t, session);
   return {
     id: t.id,
     r: t.r,
@@ -37,9 +48,10 @@ export function analyticsOf(t: BtTrade): AnalyticsTrade {
     opened: { day: dateKeyIn(openedAt, ZONE), weekday: (open.weekday + 6) % 7, hour: open.hour, minute: open.minute },
     model: s?.model.id ?? null,
     discretionary: s?.discretionary ?? false,
-    session: sessionAt(openedAt, SETTINGS)?.label ?? null,
+    session,
     window: executionWindowAt(openedAt, SETTINGS)?.label ?? null,
-    tags: [],
+    tags: setup ? [{ category: SETUPS.id, value: setup }] : [],
+    exitReason: t.exitReason ?? null,
     graded: s !== null,
     ruleBreak: s?.verdict === "rule-break",
     hardRuleMissed: s?.groups.some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed")) ?? false,
@@ -63,8 +75,13 @@ export function labStatsInput(trades: readonly BtTrade[]): BtStatsInput {
       const s = trades.find((t) => t.id === id)?.snapshot;
       return s ? `${s.model.id}:${ruleHash(s)}` : null;
     },
+    setups: { id: SETUPS.id, label: SETUPS.label },
+    exitReasonOf: (id) => trades.find((t) => t.id === id)?.exitReason ?? null,
   };
 }
+
+/** The lab library's Setups category, as the live page passes its own (V1.2 P1). */
+export const LAB_SETUPS = { id: SETUPS.id, label: SETUPS.label };
 
 export const labSessionStats = (session: "jan" | "mar" | "may"): BtStatsView => backtestStats(labStatsInput(BACKTEST_TRADES.filter((t) => t.session === session)));
 

@@ -44,8 +44,30 @@ describe("the Stats tab on the lab backtest", () => {
 
   it("every bucket section counts each rule-following trade once", () => {
     const v = labSessionStats("mar");
-    for (const s of v.sections.filter((x) => ["session", "window", "weekday", "hold"].includes(x.id))) expect(s.buckets.reduce((a, b) => a + b.trades, 0)).toBe(12);
-    expect(v.sections.find((s) => s.id === "session")!.buckets.filter((b) => b.trades).map((b) => b.label)).toEqual(["London"]);
+    for (const s of v.sections.filter((x) => ["symbol", "side", "setups", "session", "window", "exit", "weekday", "hold"].includes(x.id))) expect(s.buckets.reduce((a, b) => a + b.trades, 0)).toBe(12);
+    expect(v.sections.find((s) => s.id === "session")!.buckets.filter((b) => b.trades).map((b) => b.label)).toEqual(["London", "New York"]);
+  });
+
+  it("V1.2 P1: where the edge lives: instruments, long vs short, setups, exits and the instrument × session grid", () => {
+    const v = labSessionStats("mar");
+    const of = (id: string) => Object.fromEntries(v.sections.find((s) => s.id === id)!.buckets.filter((b) => b.trades).map((b) => [b.label, b.trades]));
+    // Rule-following: #1–12 (13 and 14 discretionary, 15 ungraded). USD/CAD every fourth, New York every fifth, short every third.
+    expect(of("symbol")).toEqual({ "EUR/USD": 9, "USD/CAD": 3 });
+    expect(of("side")).toEqual({ Long: 8, Short: 4 });
+    expect(of("setups")).toEqual({ "slq london sweep asia": 6, "slq frankfurt sweep asia": 4, "slq ny sweep london": 2 });
+    // Full stops at stop, the 0.08R scratch typed, the −0.6R exit typed (not at entry: it lost more than costs).
+    expect(of("exit")).toEqual({ "At target": 4, "At stop": 5, "Own exit price": 3 });
+    // Every reason has a row, an empty one too: "At entry · 0" answers "no scratches".
+    expect(v.sections.find((s) => s.id === "exit")!.buckets.map((b) => b.label)).toEqual(["At target", "At stop", "At entry", "Own exit price"]);
+    expect(v.grid!.rows).toEqual(["EUR/USD", "USD/CAD"]);
+    expect(v.grid!.columns).toEqual(["London", "New York"]);
+    const cells = Object.values(v.grid!.cells).flatMap((r) => Object.values(r));
+    expect(cells.reduce((a, c) => a + c.trades, 0)).toBe(12);
+    expect(cells.reduce((a, c) => a + c.netR, 0)).toBeCloseTo(v.figures.netR, 10);
+  });
+
+  it("a set on one instrument and one session has no grid (it would repeat a section)", () => {
+    expect(labSessionStats("jan").grid).toBeNull();
   });
 
   it("Models and rules: SLQ's Discipline and rules from the snapshots; the archived rule marked (Q-D)", () => {

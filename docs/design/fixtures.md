@@ -183,6 +183,12 @@ Sample SLQ backtest data on the London/NY FX template's SLQ rules, separate from
 - Gross 28 pips × $10 × 7.14 = $1,999.20; net $1,963.50; risk $999.60 → **+1.96R**.
 - Session London; window `9 - 10am` (8–29 Mar is a DST-mismatch week, audit_rubric §4).
 
+**Where the edge lives (V1.2 P1, 7 Dec 2026; the March session's 12 rule-following trades, checked in `apps/web/src/lab/backtest-stats.test.ts`):** the sample puts every 4th March trade on USD/CAD and every 5th in New York (13:15–15:40), so the Stats sections have more than one bucket; the session's name and default symbol ("SLQ London", EURUSD) are the row's defaults only. No figure above changes.
+- Instruments: EUR/USD 9 (+4.28R), USD/CAD 3 (+0.85R). Sessions: London 10 (+6.10R), New York 2 (−0.97R).
+- Setups: slq london sweep asia 6 (+7.40R), slq frankfurt sweep asia 4 (−1.30R), slq ny sweep london 2 (−0.97R). Long 8 (+6.43R), Short 4 (−1.30R).
+- Exit: at target 4 (+9.50R), at stop 5 (−5.25R), at entry 0, own exit price 3 (+0.88R).
+- Instrument × session: EUR/USD × London 7 (+5.25R), EUR/USD × New York 2 (−0.97R), USD/CAD × London 3 (+0.85R); total +5.13R.
+
 Lab-only session "SLQ London · May 2026" (`may`, 8 trades, 4 on each rule set) shows the Q194 rule-set picker. It is kept out of `BACKTEST_TRADES`, so every figure above is unchanged.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)
