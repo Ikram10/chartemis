@@ -78,8 +78,10 @@ export interface BucketSection {
   readonly description?: string;
   /** Hidden when it has fewer than two buckets with trades (a single month repeats the page's total). */
   readonly hideIfSingle?: boolean;
-  /** Band labels are lots ranges: formatted on the page, masked in privacy. */
+  /** Band labels are size ranges: formatted on the page, masked in privacy. */
   readonly lots?: boolean;
+  /** The size unit of a size section ("lot", "contract"): sizes in different units are never banded together (V1.2 P2-a). */
+  readonly unit?: string;
   readonly buckets: readonly RepBucket[];
   readonly variants?: readonly { readonly id: string; readonly label: string; readonly buckets: readonly RepBucket[] }[];
 }
@@ -142,6 +144,31 @@ export interface RiskInput<T extends AnalyticsTrade> {
 
 const lotsLabel = (v: number) => v.toFixed(2);
 
+const capital = (w: string) => `${w[0]!.toUpperCase()}${w.slice(1)}`;
+
+/**
+ * Position size bands, one section per size unit (V1.2 P2-a): lots, contracts and shares are never
+ * banded together. A trade with no unit known is in lots.
+ */
+export function sizeSections<T extends AnalyticsTrade & { readonly sizeUnit?: string }>(trades: readonly T[], breakevenR: number): BucketSection[] {
+  const units = [...new Set(trades.map((t) => t.sizeUnit ?? "lot"))].sort();
+  if (!units.length) units.push("lot");
+  const one = units.length === 1;
+  return units.map((unit) => {
+    const words = `${unit}s`;
+    const own = trades.filter((t) => (t.sizeUnit ?? "lot") === unit);
+    return {
+      id: one && unit === "lot" ? "lots" : `size-${unit}`,
+      title: one ? "Position size" : `Position size: ${words}`,
+      column: capital(words),
+      lots: true,
+      unit,
+      description: `Bands by ${words} from your own trades (up to four); equal sizes stay together.${one ? "" : ` Only trades sized in ${words}: sizes in other units are banded on their own.`}`,
+      buckets: reps(quartileBuckets(own, (t) => t.lots, lotsLabel, { breakevenR })),
+    };
+  });
+}
+
 export function riskView<T extends AnalyticsTrade>(trades: readonly T[], input: RiskInput<T>): RiskView {
   const { breakevenR } = input;
   const adherence = riskAdherence(trades, input.checkOf, { breakevenR });
@@ -163,14 +190,7 @@ export function riskView<T extends AnalyticsTrade>(trades: readonly T[], input: 
         description: "Each graded trade's planned risk as a share of the cap it was graded against. Exactly on the cap is within it.",
         buckets: reps(bucketBy(trades, CAP_BANDS, (t) => capBandOf(input.checkOf(t)), { breakevenR, noneLabel: "Not checked" })),
       },
-      {
-        id: "lots",
-        title: "Position size",
-        column: "Lots",
-        lots: true,
-        description: "Bands by lots from your own trades (up to four); equal sizes stay together.",
-        buckets: reps(quartileBuckets(trades, (t) => t.lots, lotsLabel, { breakevenR })),
-      },
+      ...sizeSections(trades, breakevenR),
     ],
     adherence: {
       checked: adherence.checked,
@@ -205,6 +225,8 @@ export interface WinsLossesView {
   readonly breakeven: RepResultSide;
   readonly loss: RepResultSide;
   readonly noR: number;
+  /** The one size unit the trades share; null when they mix units, so no average size is shown (V1.2 P2-a). */
+  readonly sizeUnit: string | null;
 }
 
 function side(s: ResultSide): RepResultSide {
@@ -226,9 +248,13 @@ function side(s: ResultSide): RepResultSide {
   };
 }
 
-export function winsLossesView<T extends AnalyticsTrade>(trades: readonly T[], options: { breakevenR: number; mistakesCategory?: string; modelLabelOf?: (t: T) => string; noneLabel?: string }): WinsLossesView {
+export function winsLossesView<T extends AnalyticsTrade & { readonly sizeUnit?: string }>(trades: readonly T[], options: { breakevenR: number; mistakesCategory?: string; modelLabelOf?: (t: T) => string; noneLabel?: string }): WinsLossesView {
   const w = winsVsLosses(trades, options);
-  return { win: side(w.win), breakeven: side(w.breakeven), loss: side(w.loss), noR: w.noR };
+  const units = new Set(trades.map((t) => t.sizeUnit ?? "lot"));
+  const sizeUnit = units.size <= 1 ? ([...units][0] ?? "lot") : null;
+  // Lots, contracts and shares are never averaged together.
+  const sided = (r: ResultSide) => (sizeUnit === null ? { ...side(r), avgLots: null } : side(r));
+  return { win: sided(w.win), breakeven: sided(w.breakeven), loss: sided(w.loss), noR: w.noR, sizeUnit };
 }
 
 /* --------------------------------------------------------------- Mood & psychology --------------------------------------------------------------- */

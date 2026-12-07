@@ -6,7 +6,9 @@ import type { ReactNode } from "react";
 import { resultOf } from "@/components/result-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
+import type { StepName } from "@chartemis/core";
+import { usePageSteps } from "@/components/steps-context";
+import { unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { roundTo, shownSign } from "@/lib/format";
 import { useReportsBase, useROnly } from "./reports-context";
 
@@ -36,18 +38,21 @@ export function shownValue(a: ShownAmount, mode: ViewMode, startBalance: number 
 }
 
 /** The mode amounts read in: money and % need one currency (Q93), so with no base they read in R. */
-export function useShownAmountMode(rOnly = false, startBalance?: number | null): { mode: ViewMode; base: number | null } {
-  const stored = useViewMode((s) => s.mode);
+export function useShownAmountMode(rOnly = false, startBalance?: number | null): { mode: ViewMode; base: number | null; step: StepName | null } {
+  const raw = useViewMode((s) => s.mode);
+  // Pips, ticks and points are never added together (V1.2 P2-a): with a mix the pips view reads in R.
+  const { step } = usePageSteps();
+  const stored = raw === "pips" && step === null ? "r" : raw;
   const ctx = useReportsBase();
   const onlyR = useROnly();
   const base = startBalance !== undefined ? startBalance : ctx.startBalance;
   // A backtest page (ROnly): R, or privacy (which shows R too); never money, % or pips.
-  if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null };
+  if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null, step };
   // Under a Reports provider a null base means mixed currencies: no money at all (Q93). Elsewhere
   // (the Models pages) money shows as it is, and only % needs a base.
   const noMoney = rOnly || (base === null && (startBalance !== undefined || ctx.present));
   const noPercent = noMoney || base === null;
-  return { mode: (noMoney && stored === "currency") || (noPercent && stored === "percent") ? "r" : stored, base };
+  return { mode: (noMoney && stored === "currency") || (noPercent && stored === "percent") ? "r" : stored, base, step };
 }
 const SIGN_TONES = { "1": "text-laurel", "-1": "text-terracotta", "0": "text-muted-foreground" } as const;
 
@@ -72,8 +77,8 @@ export function AmountText({
   /** The base for %; by default the Reports provider's (none = money and % read in R). */
   startBalance?: number | null;
 }) {
-  const { mode, base } = useShownAmountMode(rOnly, startBalance);
-  const unit = unitFor(mode, { signed });
+  const { mode, base, step } = useShownAmountMode(rOnly, startBalance);
+  const unit = unitIn(mode, step, { signed });
   const v = shownValue(amount, mode, base);
   // No trade in it has an R: never shown as 0R (non-negotiable 2).
   if (v === null) return <span className={cn("type-label font-normal text-muted-foreground", className)}>— no trades with R</span>;
@@ -88,10 +93,10 @@ export function SignedRText({ value, className, muted = false, bySign = false }:
   return <span className={cn("tabular-nums", muted ? "text-muted-foreground" : tone, className)}>{signedR(value)}</span>;
 }
 
-/** "Net result" in R, $ and %; "Gross pips" in pips mode, where every figure is before costs. */
+/** "Net result" in R, $ and %; "Gross pips" (or ticks, points) in pips mode, where every figure is before costs. */
 export function useNetLabel() {
-  const mode = useViewMode((s) => s.mode);
-  return (net: string, gross = "Gross pips") => (mode === "pips" ? gross : net);
+  const { mode, step } = useShownAmountMode();
+  return (net: string, gross = "Gross pips") => (mode === "pips" ? gross.replace("pips", `${step ?? "pip"}s`) : net);
 }
 
 /** A ratio, rate or R figure: the same in every mode, privacy included (it shows no money). */

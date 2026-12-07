@@ -89,6 +89,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     pipValuePerLot: t.pipValuePerLot,
     priceDigits: 5,
     sizeSpec: {},
+    instrumentKnown: true,
     noRunning: null,
     closeImports: 1,
     undoableImport: i === TRADE_PAGES.length - 1 ? "history.csv" : null,

@@ -150,3 +150,17 @@ test("5B-ii: four columns from 2200px (3xl), three at 1440; Recent trades shows 
   await expect.poll(tracks).toBe(3);
   await expect.poll(recentRows).toBe(6);
 });
+
+test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R; one step names it", async ({ page }) => {
+  await openDashboard(page, "midnight", "/lab/app-shell/with-trades?steps=mixed");
+  const group = page.getByRole("radiogroup", { name: "View mode" });
+  const pips = group.getByRole("radio", { name: /Gross pips, ticks or points \(off: your trades use pips and points/ });
+  await expect(pips).toBeDisabled();
+  await expect(page.getByRole("heading", { level: 3, name: "Net R" })).toBeVisible();
+
+  await page.goto("/lab/app-shell/with-trades?steps=tick");
+  await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
+  await group.getByRole("radio", { name: "Gross ticks" }).click();
+  await expect(page.getByRole("heading", { level: 3, name: "Gross ticks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
+});

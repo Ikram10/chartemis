@@ -1,10 +1,14 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
+import { StepsProvider } from "@/components/steps-context";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { SelectorSkeleton } from "@/components/accounts/skeletons";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { selectAccounts } from "@/lib/accounts/actions";
 import { loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
+import { loadDataset } from "@/lib/analytics/dataset";
+import { pageSteps, type PageSteps } from "@/lib/steps";
+import { unstable_rethrow } from "next/navigation";
 
 /**
  * The page header's account selector and unit switch for the signed-in pages (design-direction
@@ -23,9 +27,25 @@ async function Selector({ pathname }: { pathname: string }) {
   return <AccountSelector accounts={liveAccounts.map(({ id, name, currency, status }) => ({ id, name, currency, status }))} value={value} onApply={selectAccounts} />;
 }
 
-async function UnitSwitch({ pathname }: { pathname: string }) {
-  const { selection: selected } = await selection(pathname);
-  return <ViewModeSwitch currency={selected.currency} currencies={currenciesOf(selected.accounts)} />;
+/** The page's price steps from its trades (one dataset read per request, shared with the page); pips if it can't be read. */
+async function stepsFor(pathname: string): Promise<PageSteps | undefined> {
+  try {
+    return pageSteps((await loadDataset(pathname)).trades);
+  } catch (e) {
+    unstable_rethrow(e);
+    return undefined;
+  }
+}
+
+/** Hands the page's price steps to the figures inside (V1.2 P2-a), from the same dataset read as the switch. */
+export async function WithSteps({ pathname, children }: { pathname: string; children: ReactNode }) {
+  const steps = await stepsFor(pathname);
+  return steps ? <StepsProvider value={steps}>{children}</StepsProvider> : children;
+}
+
+async function UnitSwitch({ pathname, withSteps }: { pathname: string; withSteps: boolean }) {
+  const [{ selection: selected }, steps] = await Promise.all([selection(pathname), withSteps ? stepsFor(pathname) : undefined]);
+  return <ViewModeSwitch currency={selected.currency} currencies={currenciesOf(selected.accounts)} steps={steps} />;
 }
 
 export function AccountControl({ pathname }: { pathname: string }) {
@@ -36,10 +56,14 @@ export function AccountControl({ pathname }: { pathname: string }) {
   );
 }
 
-export function UnitControl({ pathname }: { pathname: string }) {
+/**
+ * `withSteps`: the page's figures come from the analytics dataset (Dashboard, Reports), so the pips
+ * option follows its trades' price steps (V1.2 P2-a).
+ */
+export function UnitControl({ pathname, withSteps = false }: { pathname: string; withSteps?: boolean }) {
   return (
     <Suspense fallback={<ViewModeSwitch />}>
-      <UnitSwitch pathname={pathname} />
+      <UnitSwitch pathname={pathname} withSteps={withSteps} />
     </Suspense>
   );
 }

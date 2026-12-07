@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { InfoTip } from "@/components/info-tip";
 import { cn } from "@/lib/utils";
-import { unitFor, useLots } from "@/lib/view-mode";
+import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
 import { shownSign } from "@/lib/format";
 import { AmountText, pct, PlainText, shownValue, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -104,8 +104,8 @@ type TagMetric = "net" | "cost" | "winRate" | "trades" | "avgWin" | "avgLoss";
  * names read in full. Bars of tags under ~10 trades are drawn muted and say so in the tooltip.
  */
 function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; title: string; rows: readonly TagRowStats[]; initial: TagMetric; mistakes: boolean }) {
-  const { mode, base } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, base, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
   const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<TagMetric>(initial);
@@ -251,8 +251,8 @@ export function TagReport({
   /** The URL's filters and date range, carried to the other categories. */
   query?: string;
 }) {
-  const { mode } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
   const lots = useLots();
   const [cross, setCross] = useState<CrossView>("net");
@@ -429,7 +429,7 @@ export function TagReport({
             onValueChange={setCross}
             options={[
               { value: "winRate", label: "Win rate" },
-              { value: "net", label: mode === "pips" ? "Pips" : "Net" },
+              { value: "net", label: mode === "pips" ? `${(step ?? "pip")[0]!.toUpperCase()}${(step ?? "pip").slice(1)}s` : "Net" },
               { value: "trades", label: "Trades" },
             ]}
           />

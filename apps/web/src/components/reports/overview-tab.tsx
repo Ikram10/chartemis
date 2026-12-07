@@ -9,7 +9,7 @@ import { DailyRBars, type DailyPoint } from "@/components/charts/series-charts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
-import { formatUsd, MASK, unitFor, useLots, type ViewMode } from "@/lib/view-mode";
+import { formatUsd, MASK, grossStepsLabel, unitIn, useLots, type ViewMode } from "@/lib/view-mode";
 import type { ReportsFigures } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
 import { AmountText, duration, pct, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
@@ -64,9 +64,9 @@ function Row({ label, children, note, hint }: { label: string; children: ReactNo
  * Net / Gross: gross is before costs, so it exists in $ and pips only; R is always net.
  */
 export function OverviewTab() {
-  const { mode, base } = useShownAmountMode();
+  const { mode, base, step } = useShownAmountMode();
   const { figures: f, periodLabel } = useReports();
-  const unit = unitFor(mode);
+  const unit = unitIn(mode, step);
   const [showing, setShowing] = useState<"net" | "gross">("net");
   const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
@@ -99,7 +99,7 @@ export function OverviewTab() {
         <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
           <div className="flex flex-col gap-1">
             <h2 id="your-stats" className="type-label text-muted-foreground">
-              {gross ? "Gross result" : mode === "pips" ? "Gross pips" : "Net result"} · {periodLabel}
+              {gross ? "Gross result" : mode === "pips" ? grossStepsLabel(step) : "Net result"} · {periodLabel}
             </h2>
             <AmountText amount={total} className="type-kpi-hero" />
           </div>

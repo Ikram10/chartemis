@@ -111,4 +111,13 @@ describe("a period that mixes units (V1.2 P0-2)", () => {
     expect(same.volume).toBeCloseTo((a!.lots ?? 0) + (b!.lots ?? 0), 6);
     expect([same.sizeUnit, same.stepName]).toEqual(["lot", "pip"]);
   });
+
+  it("names what it mixes, so its \"—\" says which units and steps (V1.2 P2-a)", () => {
+    const [a, b] = LAB_LIST_ROWS;
+    const mixed = periodFigures([{ ...a!, stepName: "point" }, { ...b!, sizeUnit: "contract", stepName: "tick" }], [LAB_LIST_ACCOUNT]);
+    expect(mixed.mixedUnits).toEqual(["contract", "lot"]);
+    expect(mixed.mixedSteps).toEqual(["tick", "point"]);
+    const same = periodFigures([a!, b!], [LAB_LIST_ACCOUNT]);
+    expect([same.mixedUnits, same.mixedSteps]).toEqual([[], []]);
+  });
 });

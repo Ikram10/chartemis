@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { roundTo } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { unitFor, type Unit, type ViewMode } from "@/lib/view-mode";
+import { grossStepsLabel, unitIn, type Unit, type ViewMode } from "@/lib/view-mode";
 import type { RepPoint } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
 import { shownValue, useShownAmountMode } from "./stat-parts";
@@ -37,10 +37,10 @@ const GROUPINGS: readonly { value: Grouping; label: string }[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ];
-/** In pips mode every amount is the gross price move, so "Net result" reads "Gross pips". */
-const labelIn = (label: string, pips: boolean) => (pips ? label.replace("Net result", "Gross pips") : label);
-const metricsIn = (pips: boolean) => PERFORMANCE_METRICS.map((m) => ({ ...m, label: labelIn(m.label, pips) }));
-const metricOf = (id: PerformanceMetric, pips = false) => metricsIn(pips).find((m) => m.id === id)!;
+/** In pips mode every amount is the gross price move, so "Net result" reads "Gross pips" (or ticks, points: V1.2 P2-a). */
+const labelIn = (label: string, gross: string | null) => (gross ? label.replace("Net result", gross) : label);
+const metricsIn = (gross: string | null) => PERFORMANCE_METRICS.map((m) => ({ ...m, label: labelIn(m.label, gross) }));
+const metricOf = (id: PerformanceMetric, gross: string | null = null) => metricsIn(gross).find((m) => m.id === id)!;
 
 /** The metric's value for one period, in the view mode for amounts; % , counts and R ratios otherwise. */
 function valueOf(p: RepPoint, id: PerformanceMetric, mode: ViewMode, base: number | null): number | null {
@@ -71,7 +71,7 @@ function formatterFor(id: PerformanceMetric, unit: Unit) {
   return { full: (v: number) => roundTo(v, 2).toFixed(2), tick: (v: number, step = 1) => roundTo(v, step < 1 ? 1 : 0).toFixed(step < 1 ? 1 : 0) };
 }
 
-function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetric; onChange: (v: PerformanceMetric) => void; label: string; pips: boolean }) {
+function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetric; onChange: (v: PerformanceMetric) => void; label: string; pips: string | null }) {
   const items = metricsIn(pips).map((m) => ({ value: m.id, label: m.label }));
   return (
     <Select items={items} value={value} onValueChange={(v) => v && onChange(v as PerformanceMetric)}>
@@ -95,10 +95,10 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
  * the cumulative result is the gold area of §5.4, period results are win/loss bars.
  */
 export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
-  const { mode, base } = useShownAmountMode();
+  const { mode, base, step } = useShownAmountMode();
   const { figures } = useReports();
-  const pips = mode === "pips";
-  const unit = unitFor(mode);
+  const pips = mode === "pips" ? grossStepsLabel(step) : null;
+  const unit = unitIn(mode, step);
   const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
   const [second, setSecond] = useState<PerformanceMetric | null>(null);

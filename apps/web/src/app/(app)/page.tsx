@@ -2,7 +2,7 @@ import { wallTime } from "@chartemis/core";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
-import { AccountControl, currenciesOf, UnitControl } from "@/components/accounts/header-controls";
+import { AccountControl, currenciesOf, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
 import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
@@ -52,7 +52,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <AppDashboard
       account={<AccountControl pathname="/" />}
-      viewMode={<UnitControl pathname="/" />}
+      viewMode={<UnitControl pathname="/" withSteps />}
       notice={
         <Suspense fallback={null}>
           <Notice />
@@ -83,7 +83,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       chips={<FilterChips pathname="/" />}
       kpis={
         <Suspense fallback={<EmptyKpis />}>
-          <Kpis searchParams={searchParams} />
+          <WithSteps pathname="/">
+            <Kpis searchParams={searchParams} />
+          </WithSteps>
         </Suspense>
       }
       cards={
@@ -93,7 +95,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       }
       widgets={
         <Suspense fallback={<WidgetsSkeleton />}>
-          <Widgets searchParams={searchParams} />
+          <WithSteps pathname="/">
+            <Widgets searchParams={searchParams} />
+          </WithSteps>
         </Suspense>
       }
       nextStep={

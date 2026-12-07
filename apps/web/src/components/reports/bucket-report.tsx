@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { shownSign } from "@/lib/format";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
+import { MASK, unitIn, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
 import { useROnly } from "./reports-context";
 import { AmountText, Figure, pct, PlainText, ratio, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -33,7 +33,11 @@ function useBucketLabel(section: BucketSection) {
     if (!section.lots || !b.range) return b.label;
     if (mode === "privacy") return `Size band ${index + 1}`;
     const { lo, hi } = b.range;
-    return lo === hi ? `${lo.toFixed(2)} lots` : `${lo.toFixed(2)}–${hi.toFixed(2)} lots`;
+    const unit = section.unit ?? "lot";
+    // Lots keep two decimals; whole contracts and shares read as whole numbers.
+    const d = unit === "lot" || !Number.isInteger(lo) || !Number.isInteger(hi) ? 2 : 0;
+    const units = lo === hi && hi === 1 && d === 0 ? unit : `${unit}s`;
+    return lo === hi ? `${lo.toFixed(d)} ${units}` : `${lo.toFixed(d)}–${hi.toFixed(d)} ${units}`;
   };
 }
 
@@ -43,8 +47,8 @@ function LowSample({ trades }: { trades: number }) {
 
 /** Horizontal bars, one per bucket; coloured by the sign shown (Q76), greyed under ~10 trades with a loss outline kept. */
 function BucketChart({ title, buckets, metric, labelOf }: { title: string; buckets: readonly RepBucket[]; metric: Metric; labelOf: (b: RepBucket, i: number) => string }) {
-  const { mode, base } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, base, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   const reducedMotion = useReducedMotion();
   // A bucket with no figure in the metric (no trades, or no R) has no bar, never a 0 bar that reads as a result.
   const data = buckets.map((b, i) => {
@@ -385,7 +389,11 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
     { label: "Net", cell: (s, small) => (s.net ? <AmountText amount={s.net} muted={small} /> : <span className="text-muted-foreground">—</span>) },
     { label: "Average", cell: (s, small) => (s.avg ? <AmountText amount={s.avg} muted={small} /> : <span className="text-muted-foreground">—</span>) },
     { label: "Average hold", cell: (s) => <span className="tabular-nums">{hold(s.avgHoldMin)}</span> },
-    { label: "Average size", cell: (s) => <span className="tabular-nums">{s.avgLots === null ? "—" : `${lots(s.avgLots)} lots`}</span> },
+    {
+      label: "Average size",
+      ...(view.sizeUnit === null ? { definition: "Not shown: your trades are sized in different units (lots, contracts or shares), which aren't averaged together." } : {}),
+      cell: (s) => <span className="tabular-nums">{s.avgLots === null ? "—" : `${lots(s.avgLots)} ${view.sizeUnit ?? "lot"}s`}</span>,
+    },
     {
       label: "Average planned R",
       definition: "Target ÷ stop distance, over the trades with both.",

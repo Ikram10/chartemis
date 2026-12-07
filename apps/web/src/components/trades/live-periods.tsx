@@ -13,6 +13,7 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
 import { cn } from "@/lib/utils";
+import { listWords } from "@/lib/steps";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
 import { ScoreBar } from "@/components/charts/score-radar";
@@ -43,8 +44,8 @@ const shownTone = (v: number, digits: number) => {
  * - A week or longer is coloured by sign as displayed (Q76: the band is for trades and days).
  */
 /** One wording for a period whose trades use different units or steps (V1.2 P0-2). */
-const MIXED_STEPS = "not added: its trades use different steps (pips, ticks or points)";
-const MIXED_UNITS = "not added: its trades use different units (lots, contracts or shares)";
+const MIXED_STEPS = (f: PeriodFigures) => `not added: its trades use ${listWords(f.mixedSteps.map((x) => `${x}s`)) || "different steps"}`;
+const MIXED_UNITS = (f: PeriodFigures) => `not added: its trades use ${listWords(f.mixedUnits.map((x) => `${x}s`)) || "different units"}`;
 /** A period's step word, plural ("pips", "ticks"); pips when unset. */
 const stepsOf = (f: PeriodFigures) => instrumentWords({ stepName: (f.stepName ?? undefined) as Instrument["stepName"] }).steps;
 
@@ -63,7 +64,7 @@ export function netOf(f: PeriodFigures, mode: ViewMode, byResult = false): { tex
         : { text: unitFor("percent").full(f.netPct), tone: (allR && resultTone) || shownTone(f.netPct, 2) };
     case "pips":
       return f.grossPips === null
-        ? { text: "—", tone: "text-muted-foreground", why: MIXED_STEPS }
+        ? { text: "—", tone: "text-muted-foreground", why: MIXED_STEPS(f) }
         : { text: stepsUnit(stepsOf(f)).full(f.grossPips), tone: shownTone(f.grossPips, 1) };
     default:
       return f.netR === null ? { text: "—", tone: "text-muted-foreground", why: "no trades with R" } : { text: formatR(f.netR), tone: resultTone ?? shownTone(f.netR, 2) };
@@ -110,7 +111,7 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
         {f.trades}
       </Stat>
       {mode === "pips" ? (
-        <Stat label={f.grossPips === null ? "Gross pips, ticks or points" : `Gross ${w.steps}`} note={f.grossPips === null ? MIXED_STEPS : undefined}>
+        <Stat label={f.grossPips === null ? "Gross pips, ticks or points" : `Gross ${w.steps}`} note={f.grossPips === null ? MIXED_STEPS(f) : undefined}>
           {f.grossPips === null ? (
             <span className="text-muted-foreground">—</span>
           ) : (
@@ -129,7 +130,7 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
       <Stat label="Win rate" note={f.winRatePct === null ? undefined : `of ${f.withR}${ofR}`}>
         {f.winRatePct === null ? <span className="text-muted-foreground">—</span> : `${Math.round(f.winRatePct)}%`}
       </Stat>
-      <Stat label="Volume" note={f.volume === null ? MIXED_UNITS : undefined}>
+      <Stat label="Volume" note={f.volume === null ? MIXED_UNITS(f) : undefined}>
         {f.volume === null ? (
           // V1.2 P0-2: lots, contracts and shares are never added together.
           <span className="text-muted-foreground">—</span>

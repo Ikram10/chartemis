@@ -94,6 +94,8 @@ export interface LiveTrade {
   readonly priceDigits: number;
   /** The instrument's size and step words (V1.2 P0-2: a lot in pips unless it says otherwise). */
   readonly sizeSpec: Pick<Instrument, "unit" | "stepName" | "sizeStep" | "minSize">;
+  /** False when the trade's instrument isn't in your instruments: sizes and steps read as lots and pips, and the page says so (V1.2 P2-a). */
+  readonly instrumentKnown: boolean;
   /** Null when the fills can't be valued; `noRunning` says why. */
   readonly running: readonly RunningPoint[] | null;
   readonly noRunning: NoRunning | null;
@@ -301,6 +303,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     fills,
     pipValuePerLot,
     priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
+    instrumentKnown: instrument !== null,
     sizeSpec: { unit: instrument?.unit, stepName: instrument?.stepName, sizeStep: instrument?.sizeStep, minSize: instrument?.minSize },
     running,
     noRunning,

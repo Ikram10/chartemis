@@ -7,12 +7,14 @@ import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { StepsProvider } from "@/components/steps-context";
+import { PIP_STEPS, type PageSteps } from "@/lib/steps";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
@@ -90,6 +92,25 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
  * ledger and KPI maths as the live page. The KPI row, the challenge card and the Today card show
  * real balances, buffers and trading days.
  */
+type LabParams = PageProps<"/lab/app-shell/with-trades">["searchParams"];
+
+/**
+ * `?steps=mixed` (pips and points: the pips view is off) or `?steps=tick` (every trade in ticks): the
+ * page's price steps as the live Dashboard reads them from its trades (V1.2 P2-a). Pips otherwise.
+ */
+async function labSteps(searchParams: LabParams): Promise<PageSteps> {
+  const v = (await searchParams).steps;
+  return v === "mixed" ? { step: null, mixed: ["pip", "point"] } : v === "tick" ? { step: "tick", mixed: [] } : PIP_STEPS;
+}
+
+async function LabUnitSwitch({ searchParams }: { searchParams: LabParams }) {
+  return <ViewModeSwitch currency="USD" steps={await labSteps(searchParams)} />;
+}
+
+async function LabSteps({ searchParams, children }: { searchParams: LabParams; children: ReactNode }) {
+  return <StepsProvider value={await labSteps(searchParams)}>{children}</StepsProvider>;
+}
+
 export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/app-shell/with-trades">) {
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   const state = SETUP_STATES.setUp;
@@ -98,7 +119,11 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
     <AppDashboard
       now={LAB_NOW}
       account={<AccountSelector accounts={options} value="all" />}
-      viewMode={<ViewModeSwitch currency="USD" />}
+      viewMode={
+        <Suspense fallback={<ViewModeSwitch currency="USD" />}>
+          <LabUnitSwitch searchParams={searchParams} />
+        </Suspense>
+      }
       period="All time"
       controls={
         <Suspense fallback={<FilterBarPlaceholder />}>
@@ -125,7 +150,9 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
       todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={
         <Suspense fallback={<LiveKpis k={LAB_KPIS} />}>
-          <FilteredKpis searchParams={searchParams} />
+          <LabSteps searchParams={searchParams}>
+            <FilteredKpis searchParams={searchParams} />
+          </LabSteps>
         </Suspense>
       }
       cards={
@@ -144,7 +171,9 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
       }
       widgets={
         <Suspense fallback={null}>
-          <FilteredWidgets searchParams={searchParams} />
+          <LabSteps searchParams={searchParams}>
+            <FilteredWidgets searchParams={searchParams} />
+          </LabSteps>
         </Suspense>
       }
       nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" hasTrades />}
