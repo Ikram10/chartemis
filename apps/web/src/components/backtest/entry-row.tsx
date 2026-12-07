@@ -338,7 +338,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const closed = input ? parseWallTime(input.closeTime, zone) : null;
   const clockProblem = (opened && !opened.ok) || (closed && !closed.ok) ? `${opened && !opened.ok ? "The open" : "The close"} falls in the hour skipped by a clock change in ${zone}. Pick another minute.` : null;
   const outOfRange = DATE.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
-  const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
+  const targetWarning = rowWarnings(row)[0] ?? null;
   const money = (v: number) => (privacy ? MASK : `${moneySymbol}${v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
   // Q185: above the session's risk % (even at 0.01 lot) still saves; only above your cap is it a Rule break.
@@ -506,7 +506,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     if (typos.length && askedTypo !== typoKey) {
       setAskedTypo(typoKey);
       setStatus(null);
-      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or press ${grade ? "Enter" : "Shift+Enter"} again to save it as it is.`);
+      setFailed(null);
+      // The field says which price looks off; the status line (always there) says what Save does next.
+      setStatus(`A typo? ${typos.length === 1 ? "The marked price looks off" : "The marked prices look off"}: fix it, or press ${grade ? "Enter" : "Shift+Enter"} again to save it as it is.`);
       refs.current[typos[0]!.field]?.focus();
       return;
     }
@@ -590,21 +592,36 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const completed = (k: FieldKey) => k !== "date" && k !== "open" && k !== "close" && !!shownRow[k].trim() && row[k] !== shownRow[k];
-  // A field's problem (Ikram, 7 Dec 2026): the field turns ochre with a mark on its label, and the words
-  // float under it only while it has focus, so the row never grows. Screen readers read them as the
-  // field's description either way.
-  const mark = (k: FieldKey) => (shown(k) ? <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-ochre" /> : null);
-  const hint = (k: FieldKey) =>
-    shown(k) ? (
+  // A field's problem, and any warning or likely typo on it (Ikram, 7 Dec 2026): the field gets a mark on
+  // its label (a problem also turns it ochre), and the words float under it only while it has focus, so
+  // the row never grows. Screen readers read them as the field's description either way.
+  const notes = (k: FieldKey): string[] => {
+    const out: string[] = [];
+    const p = shown(k);
+    if (p) out.push(p);
+    if (clockProblem && ((k === "open" && opened && !opened.ok) || (k === "close" && !(opened && !opened.ok) && closed && !closed.ok))) out.push(clockProblem);
+    const typo = typos.find((x) => x.field === k);
+    if (typo && !p) out.push(`${typo.text} A typo? Save asks before keeping it.`);
+    if (k === "target" && targetWarning) out.push(`${targetWarning} It still saves.`);
+    if (k === "date" && outOfRange) out.push(`Outside this session's market range (${sessionRange.label}). It still saves.`);
+    return out;
+  };
+  const mark = (k: FieldKey) => (notes(k).length ? <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-ochre" /> : null);
+  const hint = (k: FieldKey) => {
+    const n = notes(k);
+    return n.length ? (
       <span
         id={`${id}-${k}-problem`}
-        className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-64 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-ochre shadow-md group-focus-within:block"
+        className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-ochre shadow-md group-focus-within:flex"
       >
-        {shown(k)}
+        {n.map((x) => (
+          <span key={x}>{x}</span>
+        ))}
       </span>
     ) : null;
+  };
   const toFix = FIELD_ORDER.filter((k) => shown(k)).length;
-  const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, shown(k) ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
+  const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, notes(k).length ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
   const text = (k: Exclude<FieldKey, "date">, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
     <div className="group relative flex flex-col gap-1">
       <span className="flex items-baseline gap-1">
@@ -1003,8 +1020,18 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             <span className="font-mono">{sizing && words ? (privacy ? MASK : words.sizeNumber(sizing.lots)) : "—"}</span>
             {sizing && instrument ? <span className="type-label block font-normal text-muted-foreground">{privacy ? null : sizingKindText(sizing.kind, instrument, sizing.lots, moneySymbol)}</span> : null}
           </Fig>
-          <Fig label="Risk">
-            {sizing ? `${sizing.riskPct.toFixed(2)}%` : "—"}
+          <Fig label="Risk" tip={sizing && (sizing.aboveSessionRisk || overCap) ? riskNote(sizing) : undefined}>
+            {sizing && (sizing.aboveSessionRisk || overCap) ? (
+              // Above the session's risk or your cap: marked here, the words in the (i) tip (Ikram, 7 Dec 2026).
+              <span className="inline-flex items-center gap-1 text-ochre">
+                <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+                {`${sizing.riskPct.toFixed(2)}%`}
+              </span>
+            ) : sizing ? (
+              `${sizing.riskPct.toFixed(2)}%`
+            ) : (
+              "—"
+            )}
             {sizing ? <span className="type-label block font-normal text-muted-foreground">of {money(sizing.balanceUsed)}</span> : null}
           </Fig>
           <Fig label="Costs" tip="Commission and fees, in the account's currency: the session's cost per unit when it sets one, else the instrument's own costs.">
@@ -1015,26 +1042,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </dl>
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
-      {clockProblem ? <p className="type-label text-ochre">{clockProblem}</p> : null}
-      {sizing && (sizing.aboveSessionRisk || overCap) ? (
-        <p className="type-label text-ochre">
-          {riskNote(sizing)}
-        </p>
-      ) : null}
-      {typos.length ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
-          {typos.map((x) => (
-            <li key={x.text}>{`${x.text} A typo? Save asks before keeping it.`}</li>
-          ))}
-        </ul>
-      ) : null}
-      {warnings.length ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
-          {warnings.map((w) => (
-            <li key={w}>{w} It still saves.</li>
-          ))}
-        </ul>
-      ) : null}
       {failed ? (
         <p className="type-label text-ochre" role="alert">
           {failed}

@@ -211,7 +211,8 @@ test("V1.2 P1: a completed price shows what it reads as, and a likely typo makes
   await r.getByLabel("Entry", { exact: true }).fill("10848");
   await expect(r.getByText("→ 1.10848")).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(r.getByRole("alert")).toContainText("A typo?");
+  await expect(r.getByRole("status")).toContainText("A typo?");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveAccessibleDescription(/from your last entry/);
   await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
@@ -434,7 +435,9 @@ test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", 
   // The lab session's earlier EUR/USD stops have a median of 6 pips; 20 pips is 3.3×.
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08420", exit: "1.08700" });
   await page.keyboard.press("Shift+Enter");
-  await expect(r.getByRole("alert")).toContainText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/);
+  await expect(r.getByRole("status")).toContainText("A typo?");
+  // The stop is marked; its words float under it while it has focus.
+  await expect(r.getByText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/)).toBeVisible();
   await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toHaveText("Saved. It waits in the Grade column below.");
