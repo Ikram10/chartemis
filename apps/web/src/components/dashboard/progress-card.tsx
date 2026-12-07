@@ -49,7 +49,7 @@ export function ProgressCardBody({
           aria-valuetext={today.decided ? `${today.met} of ${today.decided} met, ${today.open} open` : `Nothing decided yet, ${today.open} open`}
           className="h-1.5 overflow-hidden rounded-full bg-raised"
         >
-          <span className="block h-full rounded-full bg-brass" style={{ width: `${today.decided ? (today.met / today.decided) * 100 : 0}%` }} />
+          <span className="block h-full rounded-full bg-moonlight" style={{ width: `${today.decided ? (today.met / today.decided) * 100 : 0}%` }} />
         </div>
       </div>
       <div className="flex items-end justify-between gap-4">

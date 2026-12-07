@@ -1782,7 +1782,8 @@
 
 ## Design refresh (7 Dec 2026; branch `claude/project-thread-8fv945`)
 - **Audit and plan approved by Ikram (7 Dec):** D1–D5 yes (a brass "precision instrument" direction; brass in Marble; a Midnight shell in Marble; heat map, discipline and progress in brass; an Archivo trial for numerals and titles in Phase 2). Four phases: brand, hierarchy and type, charts, moments.
-- **Phase 1 built:** the `brass` token and Marble stone ground (tokens.json, globals.css), the Midnight shell in both themes, the hunt line with its arrowhead (`components/charts/hunt-line-end.tsx`), brass for earned and selected states, sentence-case labels, the balance line in ink. ui-reviewer: no blockers; its majors fixed (balance line, a guard test that brass is never text outside the shell). Not done: today-card's news "warning" lines stay moonlight (Q33 warnings are information).
+- **Phase 1 built:** the `brass` token and Marble stone ground (tokens.json, globals.css), the Midnight shell in both themes, the hunt line with its arrowhead (`components/charts/hunt-line-end.tsx`), brass for earned and selected states, sentence-case labels, the balance line in ink. ui-reviewer: no blockers; its majors fixed (balance line, a guard test that brass is never text). Not done: today-card's news "warning" lines stay moonlight (Q33 warnings are information).
+- **Narrowed (Ikram, 7 Dec):** less brass, and no dark menu in Marble. Brass now marks only the hunt line and the active nav edge; the shell follows the theme; heat map, Discipline, score bars and selected controls are back to moonlight and ink.
 
 ## Next actions, in order
 1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).

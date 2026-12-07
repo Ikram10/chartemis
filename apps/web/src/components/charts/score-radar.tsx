@@ -86,8 +86,8 @@ export function ScoreRadar({
       })}
       <polygon
         points={polygon((i) => axes[i]!.value)}
-        fill="color-mix(in srgb, var(--color-brass) 22%, transparent)"
-        stroke="var(--color-brass)"
+        fill="color-mix(in srgb, var(--color-moonlight) 22%, transparent)"
+        stroke="var(--color-moonlight)"
         strokeWidth={2}
         strokeLinejoin="round"
       />
@@ -95,7 +95,7 @@ export function ScoreRadar({
         if (axis.value === null) return null;
         const [x, y] = point(i, axis.value);
         return (
-          <circle key={axis.name} cx={x} cy={y} r={3.5} fill="var(--color-surface)" stroke="var(--color-brass)" strokeWidth={2}>
+          <circle key={axis.name} cx={x} cy={y} r={3.5} fill="var(--color-surface)" stroke="var(--color-moonlight)" strokeWidth={2}>
             <title>{`${axis.name}: ${shown(axis.value)}`}</title>
           </circle>
         );
@@ -151,7 +151,7 @@ export function ScoreBar({ value, label, ticks = true, className }: ScoreBarProp
     >
       <div className="relative h-1.5 rounded-full bg-raised">
         {value === null ? null : (
-          <span className="absolute inset-y-0 left-0 rounded-full bg-brass" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+          <span className="absolute inset-y-0 left-0 rounded-full bg-moonlight" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
         )}
       </div>
       {ticks ? (

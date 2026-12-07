@@ -37,7 +37,7 @@ export function RitualBanner() {
               {stage.state === "done" ? (
                 <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" />
               ) : stage.state === "current" ? (
-                <span aria-hidden className="size-2 rounded-full bg-brass" />
+                <span aria-hidden className="size-2 rounded-full bg-moonlight" />
               ) : (
                 <Circle aria-hidden strokeWidth={1.5} className="size-3" />
               )}
@@ -83,7 +83,7 @@ function TodayScore() {
         aria-valuenow={met}
         className="h-1.5 overflow-hidden rounded-full bg-raised"
       >
-        <span className="block h-full rounded-full bg-brass" style={{ width: `${total ? (met / total) * 100 : 0}%` }} />
+        <span className="block h-full rounded-full bg-moonlight" style={{ width: `${total ? (met / total) * 100 : 0}%` }} />
       </div>
     </div>
   );

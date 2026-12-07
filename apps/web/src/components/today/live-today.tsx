@@ -203,7 +203,7 @@ export function LiveToday({
                   s.id === tab ? "text-foreground underline decoration-2 underline-offset-8" : s.done || s.id === current ? "text-foreground" : "",
                 )}
               >
-                {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-brass" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
+                {s.done ? <Check aria-hidden strokeWidth={2} className="size-3.5" /> : s.id === current ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
                 {s.label}
                 {s.done && s.at ? <span className="tabular-nums text-muted-foreground">{s.at}</span> : null}
               </Link>

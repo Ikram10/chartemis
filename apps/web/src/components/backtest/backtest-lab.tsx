@@ -255,7 +255,7 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
                     ) : (
                       <span className="flex items-center justify-end gap-2 tabular-nums">
                         <span className="h-1.5 w-16 overflow-hidden rounded-full bg-raised" aria-hidden>
-                          <span className="block h-full rounded-full bg-brass" style={{ width: `${done * 100}%` }} />
+                          <span className="block h-full rounded-full bg-moonlight" style={{ width: `${done * 100}%` }} />
                         </span>
                         {`${s.figures.trades} of ${s.goal}`}
                       </span>
