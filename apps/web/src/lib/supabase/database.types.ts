@@ -364,7 +364,7 @@ export type Database = {
           archived_at: string | null
           commission_per_lot: number | null
           created_at: string
-          fx_rates: Json
+          fx_rates: NonNullable<Json>
           id: string
           model_id: string
           name: string
@@ -384,7 +384,7 @@ export type Database = {
           archived_at?: string | null
           commission_per_lot?: number | null
           created_at?: string
-          fx_rates?: Json
+          fx_rates?: NonNullable<Json>
           id: string
           model_id: string
           name: string
@@ -403,7 +403,7 @@ export type Database = {
           archived_at?: string | null
           commission_per_lot?: number | null
           created_at?: string
-          fx_rates?: Json
+          fx_rates?: NonNullable<Json>
           id?: string
           model_id?: string
           name?: string
@@ -1742,6 +1742,7 @@ export type Database = {
         Args: { p: Json; p_max: number; p_min: number; p_open: boolean }
         Returns: boolean
       }
+      backtest_rates_ok: { Args: { p: Json }; Returns: boolean }
       backtest_session_problem: { Args: { p: Json }; Returns: string }
       blueprint_limit_problem: {
         Args: {
@@ -1788,10 +1789,33 @@ export type Database = {
       folder_name_problem: { Args: { p_name: string }; Returns: string }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
+      instrument_num_ok: {
+        Args: { p: Json; p_dec: number; p_max: number; p_min: number }
+        Returns: boolean
+      }
       instrument_problem: { Args: { p_rows: Json }; Returns: string }
       instrument_shape_ok: {
         Args: { p: Json; p_need_id: boolean }
         Returns: boolean
+      }
+      instrument_values: {
+        Args: { p: Json }
+        Returns: {
+          asset_class: string
+          commission_per_unit: number
+          fee_per_trade: number
+          label: string
+          min_size: number
+          notional_pct: number
+          pip_size: number
+          pip_value_amount: number
+          pip_value_currency: string
+          pip_value_kind: string
+          size_step: number
+          step_name: string
+          symbol: string
+          unit: string
+        }[]
       }
       is_backtest_account: {
         Args: { me: string; p_account: string }

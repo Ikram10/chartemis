@@ -1729,7 +1729,7 @@
 
 ## V1.2 P0-2 to P0-4: any market, its own costs, a session's rate (6 Dec 2026; branch `v1-2-markets-core`, stacked on #96; 0030 not applied anywhere)
 - **Decided (Ikram, 6 Dec 2026):** extend the pip model (unit, price step name, size step, smallest size; Stock and Future); per-instrument costs (commission per unit up to 4 decimals, fee per trade, % of notional), the session's cost per unit kept as an override; a fixed rate per foreign currency on a backtest session, locked once it has trades; the instrument's words on single-trade screens. Spec: `docs/phases/v1-2.md`.
-- **Applied without an answer:** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
+- **Confirmed (Ikram, 7 Dec 2026):** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
 - **Built (PR 1):** core `trade/costs.ts` and the spec on `Instrument`; rates through `pipValueFor`, `deriveEntry`, `positionSize` and quick entry; migration 0030; Settings → Instruments "Contract and costs". Live trades are unchanged (Q115).
 - **Checks:** typecheck, lint, 1,753 unit tests, the PGlite SQL checks, build, e2e and `pnpm screens`. rules-auditor and db-security-auditor findings fixed or moved to PR 2 (listed in the spec).
 - **PR #97** opened (6 Dec 2026), stacked on #96; UI review fixes in. **Not yet:** 0030 on staging (Ikram's go-ahead). PR 2: the workbench, sessions, Add trade, the trade page and the rate lock under a race.
@@ -1740,12 +1740,19 @@
 - **The instrument's words** on the workbench row, Add trade and the trade page (contracts, ticks, points); Add trade can apply the instrument's own costs; Day and Week never add sizes or pips across units; Export CSV names each row's unit and step.
 - **UI and UX review fixes:** money in the account's currency on Add trade; sizes and steps in the instrument's words everywhere; a rate reads a decimal comma as the decimal point and never as a thousands separator (core `readRate`); the workbench says up front when its pair has no rate, with an "Add a … rate" link to Edit session; Add trade flags costs applied for other sizes; a week mixing steps draws its bars in R. Lab: `/lab/app-shell/trade/19-nov-contracts`, `/lab/app-shell/trades/week-mixed`, `/lab/app-shell/backtest/apr`, `/lab/app-shell/backtest/new?accounts=gbp-locked`, `/lab/app-shell/backtest/add-trade/gbp`.
 - **Left:** the Dashboard, KPI row and Reports in pips mode still add pips across steps; Reports' position-size bands mix units; the Notebook trade strip says "Lots". Full list in `docs/phases/v1-2.md`.
-- **Applied, to confirm (Ikram):** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
+- **Confirmed (Ikram, 7 Dec 2026):** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
+- **PR #98** opened (6 Dec 2026), stacked on #97.
+- **0030 and 0031 on staging (7 Dec 2026, Ikram's go-ahead; prod untouched):**
+  - only 0030 and 0031 were pending;
+  - all 12 `supabase/tests/*_rls.sql` checks give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from `NonNullable` on `fx_rates` and three internal helpers (`backtest_rates_ok`, `instrument_num_ok`, `instrument_values`), which neither anon nor signed-in users can execute;
+  - the security advisor lists the same 46 user functions as before (signed-in only), Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
+  - db-security-auditor re-check on staging: no blocker or major. All 11 function bodies match the files (md5); `trade_owner_problem` is volatile and takes the session `for share`, `save_backtest_session` takes it `for update` before checking for trades; grants (tables select-only), RLS, the new columns' checks and defaults, and the rates guard trigger are as designed; no staging session or instrument breaks the new rules. Minors: the own-currency rule relies on an account's currency never changing (Q90), so any future currency edit needs a guard on `accounts`; the two-transaction race itself is untested (each outcome is); the project-wide `service_role` TRUNCATE item now covers the new columns' tables too (Q112 list).
 - **Questions for Ikram:** Q199, Q200.
 - Ikram chose not to install the third-party "taste-skill" for this project (6 Dec 2026): it is built for marketing sites and clashes with design-direction.
 
 ## Next actions, in order
-0. **V1.2 P0-1 to P0-4:** PRs #96 (live gate), #97 (markets core, 0030) and PR 2 (0031) wait for Ikram's staging test; 0030 and 0031 are applied nowhere and go to staging together only on his go-ahead. Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
+0. **V1.2 P0-1 to P0-4:** 0030 and 0031 are on staging (7 Dec); PRs #96 (live gate), #97 (markets core) and #98 (PR 2) wait for Ikram's staging test, then merging in order and 0030–0031 on prod (each on his go-ahead). Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
