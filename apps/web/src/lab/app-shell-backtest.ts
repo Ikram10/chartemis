@@ -22,13 +22,15 @@ const session = (s: Pick<LiveSession, "id" | "name" | "studiedOn" | "rangeFrom" 
   symbol: "EURUSD",
   riskPct: WORKBENCH_SESSION_SIZING.riskPct,
   commissionPerLot: WORKBENCH_SESSION_SIZING.commissionPerLot,
+  fxRates: {},
+  accountCurrency: "USD",
   archived: false,
   rev: 3,
   hasTrades: true,
 });
 
 export const LAB_BACKTEST: BacktestData = {
-  accounts: [{ id: ACCOUNT, name: BT_ACCOUNT, active: true }],
+  accounts: [{ id: ACCOUNT, name: BT_ACCOUNT, active: true, currency: "USD" }],
   models: [{ id: MODEL, name: "SLQ", archived: false }],
   // The lab's trades carry the template's model id ("slq") in their snapshots.
   presentHashes: new Map([[RULES_V2.id, presentRuleHash(RULES_V2)]]),
@@ -41,8 +43,8 @@ export const LAB_BACKTEST: BacktestData = {
   capped: false,
   gradesRead: true,
   instruments: [
-    { symbol: "EURUSD", label: "EUR/USD" },
-    { symbol: "USDCAD", label: "USD/CAD" },
+    { symbol: "EURUSD", label: "EUR/USD", valueCurrency: "USD" },
+    { symbol: "USDCAD", label: "USD/CAD", valueCurrency: "USD" },
   ],
   yourRiskPct: 1,
   timeZone: "Europe/London",
@@ -54,7 +56,12 @@ export const LAB_BACKTEST: BacktestData = {
  */
 export const LAB_BACKTEST_SESSIONS: BacktestData = {
   ...LAB_BACKTEST,
-  sessions: [session({ id: "may", name: "SLQ London · May 2026", studiedOn: "2026-11-18", rangeFrom: "2026-05-04", rangeTo: "2026-05-13", targetTrades: 20 }), ...LAB_BACKTEST.sessions],
+  sessions: [
+    // V1.2 P0-4: a session on a GBP account with no USD rate yet, so EUR/USD can't be sized or costed.
+    { ...session({ id: "apr", name: "SLQ London · Apr 2026", studiedOn: "2026-12-06", rangeFrom: "2026-04-06", rangeTo: "2026-04-24", targetTrades: 20 }), accountCurrency: "GBP", moneySymbol: "£", commissionPerLot: null, hasTrades: false, rev: 1 },
+    session({ id: "may", name: "SLQ London · May 2026", studiedOn: "2026-11-18", rangeFrom: "2026-05-04", rangeTo: "2026-05-13", targetTrades: 20 }),
+    ...LAB_BACKTEST.sessions,
+  ],
   trades: [...LAB_BACKTEST.trades, ...SESSION_MAY],
 };
 
@@ -71,15 +78,15 @@ export function labWorkbench(id: string): WorkbenchData | null {
   const last = LAB_BACKTEST_SESSIONS.trades.filter((t) => t.session === id).at(-1);
   return {
     sessionId: s.id,
-    accountCurrency: "USD",
-    moneySymbol: "$",
+    accountCurrency: s.accountCurrency ?? "USD",
+    moneySymbol: s.moneySymbol,
     baseBalance: WORKBENCH_BALANCE,
     events: [],
     instruments: [WORKBENCH_INSTRUMENT],
     defaultSymbol: WORKBENCH_INSTRUMENT.symbol,
     settings: WORKBENCH_SETTINGS,
     riskCapPct: WORKBENCH_SETTINGS.risk.maxRiskPct,
-    sizing: { riskPct: s.riskPct, commissionPerLot: s.commissionPerLot },
+    sizing: { riskPct: s.riskPct, commissionPerLot: s.commissionPerLot, rates: s.fxRates },
     range: { from: s.rangeFrom, to: s.rangeTo, label: rangeLabel(s.rangeFrom, s.rangeTo) },
     startDate: last ? dateKeyIn(new Date(last.openedAt), LAB_BACKTEST.timeZone) : s.rangeFrom,
     blocked: null,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewMode } from "@/lib/view-mode";
 import type { DriftRow } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
@@ -421,8 +422,9 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
   );
 }
 
-export function RunningStrip({ session, description }: { session: BtSessionRow; description: string }) {
+export function RunningStrip({ session, description, privateDescription }: { session: BtSessionRow; description: string; privateDescription?: string }) {
   const f = session.figures;
+  const privacy = useViewMode((m) => m.mode) === "privacy";
   const small = isSmallSample(f.trades);
   return (
     <section aria-label="This session so far" className="card-surface flex flex-col gap-3 p-5">
@@ -430,7 +432,8 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
         <div className="flex flex-col gap-1">
           <dt className="type-label text-muted-foreground">Net R after costs</dt>
           <dd>
-            <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
+            {/* Nothing graded yet: "—", never 0.00R (Gate D). */}
+            {f.trades === 0 ? <span className="type-kpi text-muted-foreground">—</span> : <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />}
           </dd>
         </div>
         <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
@@ -443,7 +446,7 @@ export function RunningStrip({ session, description }: { session: BtSessionRow; 
         <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
       </dl>
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
-      <p className="type-label text-muted-foreground">{description}</p>
+      <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
       {apartChips(session.discretionary, session.toGrade)}
     </section>
   );

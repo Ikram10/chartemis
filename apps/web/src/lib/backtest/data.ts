@@ -1,5 +1,5 @@
 import "server-only";
-import { activeGroups, presentRuleHash, type TradingModel } from "@chartemis/core";
+import { activeGroups, presentRuleHash, type CurrencyRates, type TradingModel } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -9,6 +9,7 @@ import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { byReplay, type BacktestTrade } from "./figures";
+import { ratesOf } from "./rates";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 
 /**
@@ -32,6 +33,10 @@ export interface LiveSession {
   readonly riskPct: number | null;
   /** Cost per unit for every trade (an override); null = each instrument's own costs (V1.2 P0-3). */
   readonly commissionPerLot: number | null;
+  /** Fixed rates into the account's currency, one per foreign currency (V1.2 P0-4); locked once used. */
+  readonly fxRates: CurrencyRates;
+  /** The account's currency, which the rates convert into; null when the account can't be read. */
+  readonly accountCurrency: string | null;
   readonly targetTrades: number | null;
   readonly archived: boolean;
   readonly rev: number;
@@ -40,7 +45,7 @@ export interface LiveSession {
 }
 
 export interface BacktestData {
-  readonly accounts: readonly { readonly id: string; readonly name: string; readonly active: boolean }[];
+  readonly accounts: readonly { readonly id: string; readonly name: string; readonly active: boolean; readonly currency: string }[];
   readonly models: readonly { readonly id: string; readonly name: string; readonly archived: boolean }[];
   /** Each model's present-rules hash (Q193), by model id; a model whose rules couldn't be read is absent. */
   readonly presentHashes: ReadonlyMap<string, string>;
@@ -55,8 +60,8 @@ export interface BacktestData {
   /** False when the grades couldn't be read: the trades show without them. */
   readonly gradesRead: boolean;
   readonly yourRiskPct: number | null;
-  /** Your active instruments, for a session's default symbol. */
-  readonly instruments: readonly { readonly symbol: string; readonly label: string }[];
+  /** Your active instruments, for a session's default symbol and the rates it needs (their value currency). */
+  readonly instruments: readonly { readonly symbol: string; readonly label: string; readonly valueCurrency: string }[];
   readonly timeZone: string;
 }
 
@@ -82,6 +87,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   const btAccounts = accounts.filter((a) => backtestTypes.has(a.typeId));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const symbolOf = new Map(accounts.map((a) => [a.id, CURRENCY_SYMBOL[a.currency]]));
+  const currencyOf = new Map(accounts.map((a) => [a.id, a.currency as string]));
   const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
   const modelName = new Map(models.data.map((m) => [m.id, m.name]));
 
@@ -146,7 +152,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   const saved = settingsOrEmpty(settings);
 
   return {
-    accounts: btAccounts.map((a) => ({ id: a.id, name: a.name, active: a.status === "active" })),
+    accounts: btAccounts.map((a) => ({ id: a.id, name: a.name, active: a.status === "active", currency: a.currency })),
     models: models.data.map((m) => ({ id: m.id, name: m.name, archived: m.archived_at !== null })),
     ...presentRulesOf(library?.entries.map((e) => e.model) ?? []),
     sessions: sessions.data.map((s) => ({
@@ -163,6 +169,8 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
       symbol: s.symbol,
       riskPct: s.risk_pct,
       commissionPerLot: s.commission_per_lot,
+      fxRates: ratesOf(s.fx_rates),
+      accountCurrency: currencyOf.get(s.account_id) ?? null,
       targetTrades: s.target_trades,
       archived: s.archived_at !== null,
       rev: s.rev,
@@ -172,7 +180,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
     capped,
     gradesRead: reviews !== null,
     yourRiskPct: saved.risk.maxRiskPct,
-    instruments: (settings?.instruments ?? []).filter((i) => !i.archived).map((i) => ({ symbol: i.symbol, label: i.label })),
+    instruments: (settings?.instruments ?? []).filter((i) => !i.archived).map((i) => ({ symbol: i.symbol, label: i.label, valueCurrency: i.pipValue.currency ?? "USD" })),
     timeZone: saved.timeZone,
   };
 });

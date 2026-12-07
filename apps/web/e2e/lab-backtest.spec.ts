@@ -178,3 +178,26 @@ test("6C-ii (Q195): with no backtest account, New session says Save makes one", 
   await expect(page.getByText("Backtest · 100,000 USD", { exact: true })).toBeVisible();
   await expect(page.getByText("Made for you when you save")).toBeVisible();
 });
+
+test("V1.2 P0-4: a GBP session with no USD rate says how to add one; locked rates read as text", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/apr");
+  // Said before anything is typed, with the way out as a link.
+  await expect(row(page).getByText("EUR/USD is valued in USD and this account is in GBP.")).toBeVisible();
+  const link = row(page).getByRole("link", { name: "Add a USD rate" });
+  await expect(link).toBeVisible();
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
+  await page.keyboard.press("Enter");
+  // In the lab Enter only says nothing is saved; the notice stays once, never doubled.
+  await expect(row(page).getByText("EUR/USD is valued in USD and this account is in GBP.")).toHaveCount(1);
+  await page.goto("/lab/app-shell/backtest/new?accounts=gbp-locked");
+  await settled(page);
+  await expect(page.getByText("1 USD = 0.79 GBP", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Locked: this session has trades, so its rates stay as they were.").filter({ visible: true })).toBeVisible();
+});
+
+test("V1.2 P0-3: Add trade on a GBP session reads money in £ and converts the instrument's costs", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/add-trade/gbp");
+  await expect(page.getByRole("columnheader", { name: /Commission \(£\)/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Apply the instrument.s costs$/ }).click();
+  await expect(page.getByText(/−£/).first()).toBeVisible();
+});

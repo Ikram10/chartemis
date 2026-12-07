@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
+import { SESSION_PROBLEMS, sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -126,5 +126,18 @@ describe("0027 backtest_session_problem = core sessionProblems", () => {
     const p = { ...GOOD, ...change } as BacktestSessionPayload;
     const res = await db.query<{ problem: string | null }>("select public.backtest_session_problem($1::jsonb) as problem", [JSON.stringify(p)]);
     expect(res.rows[0]!.problem).toBe(sessionProblems(p)[0] ?? null);
+  });
+});
+
+describe("0031 refusals are in core's words", () => {
+  const sql = readFileSync(path.join(MIGRATIONS, "0031_session_rates_lock.sql"), "utf8");
+  it.each([
+    ["a rate on the account's own currency", SESSION_PROBLEMS.ownCurrency],
+    ["a trade costed on stale rates", SESSION_PROBLEMS.ratesChanged],
+  ])("%s", (_label, words) => {
+    expect(sql).toContain(`'${words.replace(/'/g, "''")}'`);
+  });
+  it("0030's locked-rates refusal too", () => {
+    expect(readFileSync(path.join(MIGRATIONS, "0030_instrument_markets.sql"), "utf8")).toContain(`'${SESSION_PROBLEMS.ratesLocked.replace(/'/g, "''")}'`);
   });
 });

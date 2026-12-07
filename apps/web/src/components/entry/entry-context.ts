@@ -4,7 +4,7 @@
  * `deriveEntry`; the component only shows them. The app's server action works the same figures out
  * again from the form, never trusting the browser's.
  */
-import { deriveEntry, type EntryDerived, type EntryFill, type EntryForm, type Instrument, type TradingSettings } from "@chartemis/core";
+import { cents, deriveEntry, tradeCosts, type CurrencyRates, type EntryDerived, type EntryFill, type EntryForm, type Instrument, type TradingSettings } from "@chartemis/core";
 
 /** A fill as typed: a wall time in the user's zone, positive costs. */
 export type Fill = EntryFill;
@@ -42,10 +42,14 @@ export interface SessionOption extends Option {
   readonly modelId: string;
   /** The session's default instrument (its id here), when it is one of yours. */
   readonly pair?: string | null;
-  /** Its costs per lot, shown as a reminder ("$5 per lot"). */
+  /** Its cost per unit, shown as a reminder ("$5 per unit"); null = each instrument's own costs. */
   readonly costLabel?: string | null;
-  /** Its costs per lot, round turn, booked on the exit fills by "Apply session costs". */
-  readonly costPerLot?: number;
+  /** Its cost per unit, round turn, booked on the exit fills by "Apply costs"; absent = the instrument's own. */
+  readonly costPerLot?: number | null;
+  /** Its fixed currency rates into the account's (V1.2 P0-4): R and costs use them. */
+  readonly rates?: CurrencyRates;
+  /** Its market dates (YYYY-MM-DD): a typed date outside them is named, and still saves. */
+  readonly range?: { readonly from: string; readonly to: string };
 }
 
 export interface EntryContext {
@@ -56,7 +60,7 @@ export interface EntryContext {
   /** Where to start one when a backtest account has none. */
   readonly newSessionHref?: string;
   /** The instruments offered, with their pip size and value (id = the form's `pair`). */
-  readonly instruments: readonly (Pick<Instrument, "symbol" | "pipSize" | "pipValue"> & Option)[];
+  readonly instruments: readonly (Pick<Instrument, "symbol" | "pipSize" | "pipValue" | "unit" | "stepName" | "sizeStep" | "minSize" | "costs"> & Option)[];
   readonly models: readonly Option[];
   /** Setup tags offered per model id. */
   readonly setups: Readonly<Record<string, readonly string[]>>;
@@ -136,11 +140,12 @@ export function entryFormOf(form: TradeForm, ctx: Pick<EntryContext, "instrument
 /** The form's figures, through core. */
 export function deriveTradeForm(form: TradeForm, ctx: EntryContext): Derived {
   const currency = ctx.accounts.find((a) => a.id === form.accountId)?.currency ?? ctx.defaultCurrency;
+  const account = ctx.accounts.find((a) => a.id === form.accountId);
   const derived = deriveEntry(
     entryFormOf(form, ctx),
-    { accountCurrency: currency, settings: ctx.settings, requireModel: !(ctx.allowDiscretionary && form.discretionary) },
+    // A session's trade converts at the session's rates (V1.2 P0-4); a live trade never converts (Q115).
+    { accountCurrency: currency, settings: ctx.settings, requireModel: !(ctx.allowDiscretionary && form.discretionary), rates: ratesFor(form, ctx) },
   );
-  const account = ctx.accounts.find((a) => a.id === form.accountId);
   const needsSession = !!account?.backtest && !sessionFor(form, ctx);
   const missing = [...(ctx.accounts.length && !account ? ["Account"] : []), ...(needsSession ? ["Session"] : []), ...derived.missing];
   return { ...derived, missing, setups: form.model ? (ctx.setups[form.model] ?? []) : [] };
@@ -149,4 +154,58 @@ export function deriveTradeForm(form: TradeForm, ctx: EntryContext): Derived {
 /** The form's session, when it is one of the chosen account's open sessions. */
 export function sessionFor(form: Pick<TradeForm, "accountId" | "backtestSessionId">, ctx: Pick<EntryContext, "sessions">): SessionOption | null {
   return ctx.sessions?.find((s) => s.id === form.backtestSessionId && s.accountId === form.accountId) ?? null;
+}
+
+/** The rates a form's trade is worked out on: its session's on a backtest account, else none (Q115). */
+export function ratesFor(form: Pick<TradeForm, "accountId" | "backtestSessionId">, ctx: Pick<EntryContext, "accounts" | "sessions">): CurrencyRates | undefined {
+  const account = ctx.accounts.find((a) => a.id === form.accountId);
+  return account?.backtest ? sessionFor(form, ctx)?.rates : undefined;
+}
+
+/**
+ * The costs "Apply costs" books (V1.2 P0-3): the session's cost per unit when it sets one (per unit on
+ * each exit fill), else the instrument's own costs worked out on the average entry and exit and the
+ * entry size (commission split over the exit fills by size, the fee on the last). Entry fills carry
+ * none. Null when there is nothing to book, or the costs can't be converted into the account's currency.
+ */
+export function costsApplied(form: TradeForm, ctx: EntryContext): { readonly fills: Fill[]; readonly source: "session" | "instrument" } | null {
+  const fills = form.fills;
+  const opening = fills[0]?.side;
+  if (!opening) return null;
+  const isExit = (f: Fill) => f.side !== opening;
+  const exitFills = fills.filter(isExit);
+  const exitLots = exitFills.reduce((t, f) => t + (f.lots ?? 0), 0);
+  if (!exitFills.length || !(exitLots > 0) || exitFills.some((f) => f.lots === null)) return null;
+  // A total split over the exit fills by size, rounded cumulatively with core `cents` (as quick entry
+  // rounds): every share is at least 0 and the shares always add up to the total.
+  const split = (total: number, fee: number | null, source: "session" | "instrument") => {
+    let before = 0;
+    let done = 0;
+    const last = fills.lastIndexOf(exitFills[exitFills.length - 1]!);
+    return {
+      source,
+      fills: fills.map((f, n) => {
+        if (!isExit(f)) return { ...f, commission: 0, fee: 0 };
+        done += f.lots!;
+        const upTo = n === last ? total : cents((total * done) / exitLots);
+        const share = cents(upTo - before);
+        before = upTo;
+        return { ...f, commission: share, fee: fee === null ? f.fee : n === last ? fee : 0 };
+      }),
+    };
+  };
+  const session = sessionFor(form, ctx);
+  if (session && typeof session.costPerLot === "number") return split(cents(session.costPerLot * exitLots), null, "session");
+  const instrument = ctx.instruments.find((i) => i.id === form.pair);
+  if (!instrument?.costs || !(instrument.costs.commissionPerUnit || instrument.costs.feePerTrade || instrument.costs.notionalPct)) return null;
+  const avg = (fs: Fill[]) => {
+    const lots = fs.reduce((t, f) => t + (f.lots ?? 0), 0);
+    return lots > 0 && fs.every((f) => f.price !== null && f.lots !== null) ? { lots, price: fs.reduce((t, f) => t + f.price! * f.lots!, 0) / lots } : null;
+  };
+  const entries = avg(fills.filter((f) => !isExit(f)));
+  const exits = avg(exitFills);
+  if (!entries || !exits) return null;
+  const currency = ctx.accounts.find((a) => a.id === form.accountId)?.currency ?? ctx.defaultCurrency;
+  const costs = tradeCosts({ instrument, accountCurrency: currency, entry: entries.price, exit: exits.price, size: entries.lots, rates: ratesFor(form, ctx) });
+  return costs ? split(costs.commission, costs.fee, "instrument") : null;
 }

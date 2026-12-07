@@ -1,5 +1,5 @@
 import "server-only";
-import { dateKeyIn, zonedWallTimeToUtc, type Instrument, type TradingSettings } from "@chartemis/core";
+import { dateKeyIn, zonedWallTimeToUtc, type CurrencyRates, type Instrument, type TradingSettings } from "@chartemis/core";
 import { loadAccount } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import type { EquityEvent } from "@/lib/grading/equity";
@@ -27,7 +27,8 @@ export interface WorkbenchData {
   readonly defaultSymbol: string | null;
   readonly settings: TradingSettings;
   readonly riskCapPct: number | null;
-  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null };
+  /** The session's sizing: risk %, the cost override and its currency rates (V1.2 P0-3/P0-4). */
+  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null; readonly rates: CurrencyRates };
   readonly range: { readonly from: string; readonly to: string; readonly label: string };
   /** The market date the first row starts on: the session's latest trade, else the range's start. */
   readonly startDate: string;
@@ -78,11 +79,12 @@ export async function loadWorkbench(session: LiveSession, lastOpenedAt: string |
     moneySymbol: CURRENCY_SYMBOL[account.currency],
     baseBalance: account.baseBalance,
     events: events ?? [],
-    instruments: [...first, ...instruments.filter((i) => !first.includes(i))].map(({ id, symbol, label, assetClass, pipSize, pipValue }) => ({ id, symbol, label, assetClass, pipSize, pipValue })),
+    // Whole instruments: the row sizes on the size step and costs on the instrument's own costs (P0-2/P0-3).
+    instruments: [...first, ...instruments.filter((i) => !first.includes(i))],
     defaultSymbol: first.length ? session.symbol : null,
     settings,
     riskCapPct: settings.risk.maxRiskPct,
-    sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot },
+    sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot, rates: session.fxRates },
     range: { from: session.rangeFrom, to: session.rangeTo, label: rangeLabel(session.rangeFrom, session.rangeTo) },
     startDate,
     blocked,

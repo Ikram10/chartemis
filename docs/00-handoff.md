@@ -1734,8 +1734,18 @@
 - **Checks:** typecheck, lint, 1,753 unit tests, the PGlite SQL checks, build, e2e and `pnpm screens`. rules-auditor and db-security-auditor findings fixed or moved to PR 2 (listed in the spec).
 - **PR #97** opened (6 Dec 2026), stacked on #96; UI review fixes in. **Not yet:** 0030 on staging (Ikram's go-ahead). PR 2: the workbench, sessions, Add trade, the trade page and the rate lock under a race.
 
+## V1.2 P0-2 to P0-4, PR 2 (6 Dec 2026; branch `v1-2-markets-ui`, stacked on #97; 0031 not applied anywhere)
+- **Migration 0031:** a typed session trade carries the rates it was costed on, compared with the session's under a share lock, so a rate change and a save never cross (the 0030 review's major); a rate on the account's own currency is refused.
+- **Rates everywhere:** the session form has a rate per foreign currency ("1 USD = … GBP"), locked once the session has trades; quick entry, Add trade, grading and the trade page all use the session's rates.
+- **The instrument's words** on the workbench row, Add trade and the trade page (contracts, ticks, points); Add trade can apply the instrument's own costs; Day and Week never add sizes or pips across units; Export CSV names each row's unit and step.
+- **UI and UX review fixes:** money in the account's currency on Add trade; sizes and steps in the instrument's words everywhere; a rate reads a decimal comma as the decimal point and never as a thousands separator (core `readRate`); the workbench says up front when its pair has no rate, with an "Add a … rate" link to Edit session; Add trade flags costs applied for other sizes; a week mixing steps draws its bars in R. Lab: `/lab/app-shell/trade/19-nov-contracts`, `/lab/app-shell/trades/week-mixed`, `/lab/app-shell/backtest/apr`, `/lab/app-shell/backtest/new?accounts=gbp-locked`, `/lab/app-shell/backtest/add-trade/gbp`.
+- **Left:** the Dashboard, KPI row and Reports in pips mode still add pips across steps; Reports' position-size bands mix units; the Notebook trade strip says "Lots". Full list in `docs/phases/v1-2.md`.
+- **Applied, to confirm (Ikram):** the London/NY FX template keeps no costs; with no risk %, quick entry sizes 1 unit (or the smallest size when larger).
+- **Questions for Ikram:** Q199, Q200.
+- Ikram chose not to install the third-party "taste-skill" for this project (6 Dec 2026): it is built for marketing sites and clashes with design-direction.
+
 ## Next actions, in order
-0. **V1.2 P0-1:** commit `v1-2-live-gate`, open its PR, and Ikram's staging test (above). V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
+0. **V1.2 P0-1 to P0-4:** PRs #96 (live gate), #97 (markets core, 0030) and PR 2 (0031) wait for Ikram's staging test; 0030 and 0031 are applied nowhere and go to staging together only on his go-ahead. Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
 1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 2. Ikram's look at Today and Progress on the live app.
 3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
@@ -1849,6 +1859,8 @@
 | 196 | *(closed 4 Dec: every active live account, whatever the header selects; the count named on the page, Ikram)* Compare's live side reads every non-backtest account, archived ones too, and ignores the header's account selection (a finished challenge is still evidence for a model). Keep, or follow the header selection like the Dashboard and Reports? | 6C-ii-b staging test |
 | 197 | *(closed 4 Dec: left out entirely, no own line, Ikram)* Discretionary live trades are left out of Compare and its drift (Q140, Q186). Give them their own line on Compare, as `/backtest` has? | 6C-ii-b staging test |
 | 198 | *(closed 4 Dec: the studied-on day; replayed trades before it never warn, Ikram)* The account New session makes (Q195) starts on the session's studied-on day (no time zone needed; the ledger doesn't read a start date). Keep, or the day you save? | 6C-ii-b staging test |
+| 199 | Should a cTrader import into a session use the session's currency rates? Today an import keeps Q115: a trade on an instrument valued in another currency imports with no R, and grading then asks for a stop. Yet 0030 also locks the rates once a session has imports. | V1.2 PR 2 staging test |
+| 200 | Should a session's risk % and cost per unit lock once it has trades, as its currency rates now do? | V1.2 PR 2 staging test |
 | 112 | Going commercial (see also the "before outside users" items under 4B, 4C, 4E-i and 4E-ii): Vercel Hobby forbids commercial use and Supabase Free pauses when idle; sign-in is Google + allowlist. When to move to Vercel Pro, a paid Supabase plan and open sign-up (email too?), and when billing comes in? | Before the first outside user |
 
 ## Model use

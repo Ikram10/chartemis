@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Insight } from "@chartemis/core";
+import { instrumentWords, type Insight, type Instrument } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
@@ -13,7 +13,7 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
 import { cn } from "@/lib/utils";
-import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
+import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { disciplineOfRatings } from "@/lib/grading/view";
@@ -42,6 +42,12 @@ const shownTone = (v: number, digits: number) => {
  *   Money and % take that colour only when every trade has R; otherwise their own sign (Q78).
  * - A week or longer is coloured by sign as displayed (Q76: the band is for trades and days).
  */
+/** One wording for a period whose trades use different units or steps (V1.2 P0-2). */
+const MIXED_STEPS = "not added: its trades use different steps (pips, ticks or points)";
+const MIXED_UNITS = "not added: its trades use different units (lots, contracts or shares)";
+/** A period's step word, plural ("pips", "ticks"); pips when unset. */
+const stepsOf = (f: PeriodFigures) => instrumentWords({ stepName: (f.stepName ?? undefined) as Instrument["stepName"] }).steps;
+
 export function netOf(f: PeriodFigures, mode: ViewMode, byResult = false): { text: string; tone: string; why?: string } {
   const resultTone = byResult && f.result ? TONE[f.result] : null;
   const allR = f.withR === f.trades;
@@ -56,7 +62,9 @@ export function netOf(f: PeriodFigures, mode: ViewMode, byResult = false): { tex
         ? { text: "—", tone: "text-muted-foreground", why: "accounts in different currencies" }
         : { text: unitFor("percent").full(f.netPct), tone: (allR && resultTone) || shownTone(f.netPct, 2) };
     case "pips":
-      return { text: unitFor("pips").full(f.grossPips), tone: shownTone(f.grossPips, 1) };
+      return f.grossPips === null
+        ? { text: "—", tone: "text-muted-foreground", why: MIXED_STEPS }
+        : { text: stepsUnit(stepsOf(f)).full(f.grossPips), tone: shownTone(f.grossPips, 1) };
     default:
       return f.netR === null ? { text: "—", tone: "text-muted-foreground", why: "no trades with R" } : { text: formatR(f.netR), tone: resultTone ?? shownTone(f.netR, 2) };
   }
@@ -77,9 +85,9 @@ function Stat({ label, children, note }: { label: string; children: ReactNode; n
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="type-label text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-semibold whitespace-nowrap tabular-nums">
+      <dd className="text-sm font-semibold tabular-nums">
         {children}
-        {note ? <span className="type-label ml-1.5 font-normal text-muted-foreground">{note}</span> : null}
+        {note ? <span className="type-label block font-normal text-muted-foreground">{note}</span> : null}
       </dd>
     </div>
   );
@@ -91,18 +99,23 @@ function Stat({ label, children, note }: { label: string; children: ReactNode; n
  */
 export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
   const mode = useMode();
-  const lots = useLots();
   const symbol = f.currency ? CURRENCY_SYMBOL[f.currency] : null;
   const money = (v: number | null) => (v === null || !symbol ? "—" : mode === "privacy" ? MASK : formatMoney(v, symbol, { signed: false }));
   const ofR = f.withR < f.trades ? ` with R` : "";
+  // The period's own unit and step (V1.2 P0-2); a mix reads "—" with its reason in view.
+  const w = instrumentWords({ unit: (f.sizeUnit ?? undefined) as Instrument["unit"], stepName: (f.stepName ?? undefined) as Instrument["stepName"] });
   return (
     <dl className="grid max-w-[720px] grid-cols-2 content-start gap-x-6 gap-y-3 sm:grid-cols-4">
       <Stat label="Total trades" note={f.missed ? `+${f.missed} missed` : undefined}>
         {f.trades}
       </Stat>
       {mode === "pips" ? (
-        <Stat label="Gross pips">
-          <span className={signTone(roundTo(f.grossPips, 1))}>{unitFor("pips").full(f.grossPips)}</span>
+        <Stat label={f.grossPips === null ? "Gross pips, ticks or points" : `Gross ${w.steps}`} note={f.grossPips === null ? MIXED_STEPS : undefined}>
+          {f.grossPips === null ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <span className={signTone(roundTo(f.grossPips, 1))}>{stepsUnit(w.steps).full(f.grossPips)}</span>
+          )}
         </Stat>
       ) : (
         <Stat label="Gross P&L">
@@ -116,9 +129,16 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
       <Stat label="Win rate" note={f.winRatePct === null ? undefined : `of ${f.withR}${ofR}`}>
         {f.winRatePct === null ? <span className="text-muted-foreground">—</span> : `${Math.round(f.winRatePct)}%`}
       </Stat>
-      <Stat label="Volume">
-        <span className="font-mono text-[13px]">{mode === "privacy" ? MASK : lots(f.volume)}</span>
-        <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
+      <Stat label="Volume" note={f.volume === null ? MIXED_UNITS : undefined}>
+        {f.volume === null ? (
+          // V1.2 P0-2: lots, contracts and shares are never added together.
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <>
+            <span className="type-price">{mode === "privacy" ? MASK : w.sizeNumber(f.volume)}</span>
+            <span className="type-label ml-1 font-normal text-muted-foreground">{w.units}</span>
+          </>
+        )}
       </Stat>
       <Stat label="Profit factor" note={f.profitFactor === null ? undefined : `of ${f.wins + f.losses} W / L`}>
         {f.profitFactor === null ? (
@@ -175,7 +195,7 @@ export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: 
   const symbol = day.figures.currency ? CURRENCY_SYMBOL[day.figures.currency] : "";
   // The curve follows the mode; R needs trades with R, so without them it is shown in money.
   const inR = (mode === "r" || mode === "privacy") && day.figures.withR > 0;
-  const unit = mode === "pips" ? unitFor("pips") : inR ? unitFor("r") : mode === "privacy" ? MONEY_HIDDEN : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
+  const unit = mode === "pips" ? stepsUnit(stepsOf(day.figures)) : inR ? unitFor("r") : mode === "privacy" ? MONEY_HIDDEN : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
   const noPct = mode === "percent" && day.figures.netPct === null;
   const curve = day.curve.map((p) => ({
     time: p.time,
@@ -235,10 +255,12 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
   const symbol = week.figures.currency ? CURRENCY_SYMBOL[week.figures.currency] : "";
   const inR = mode === "r" || mode === "privacy";
   const discipline = disciplineOfRatings(week.rows.filter((t) => t.tradeType === "live").map((t) => t.rating));
-  const barUnit = mode === "pips" ? unitFor("pips") : inR ? unitFor("r") : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
+  // A week that mixes steps never draws pips and ticks on one axis: its bars read in R (V1.2 P0-2).
+  const pipsMixed = mode === "pips" && week.figures.grossPips === null;
+  const barUnit = mode === "pips" && !pipsMixed ? stepsUnit(stepsOf(week.figures)) : inR || pipsMixed ? unitFor("r") : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
   const bars = week.days.map((d) => {
     const f = d.figures;
-    const value = !f ? null : mode === "pips" ? f.grossPips : inR ? f.netR : mode === "percent" ? f.netPct : f.netMoney;
+    const value = !f ? null : mode === "pips" && !pipsMixed ? f.grossPips : inR || pipsMixed ? f.netR : mode === "percent" ? f.netPct : f.netMoney;
     return {
       day: d.short,
       r: f?.netR ?? 0,
@@ -279,6 +301,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
         })}
       </ol>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)]">
+        {pipsMixed ? <p className="type-label text-muted-foreground">Bars in R: this week&apos;s trades use different steps.</p> : null}
         <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[184px]" allTicks />
         <div className="flex flex-col gap-5">
           <PeriodStatsGrid f={week.figures} />
@@ -390,7 +413,7 @@ export function AllTimeHero({ f, capped, scope }: { f: PeriodFigures; capped: bo
   return (
     <section aria-labelledby="period-net" className="card-surface flex flex-col gap-1 p-5">
       <h2 id="period-net" className="type-label text-muted-foreground">
-        {mode === "pips" ? "Gross pips" : "Net result"} · {scope ?? (capped ? "recent trades" : "all time")}
+        {mode === "pips" ? (f.grossPips === null ? "Gross pips, ticks or points" : `Gross ${stepsOf(f)}`) : "Net result"} · {scope ?? (capped ? "recent trades" : "all time")}
       </h2>
       <p className={cn("type-kpi-hero tabular-nums", n.tone)}>{n.text}</p>
       {n.why ? <p className="type-label text-muted-foreground">No figure: {n.why}.</p> : null}

@@ -27,6 +27,7 @@ export const LAB_LIST_ROWS: readonly TradeListRow[] = FIXTURE_TRADES.map((t, i) 
   id: `00000000-0000-4000-9000-${String(i + 1).padStart(12, "0")}`,
   accountId: FTMO_ACCOUNT.id,
   symbol: t.pair.replace("/", ""),
+  instrumentId: t.pair.replace("/", ""),
   direction: t.direction === "Long" ? "long" : "short",
   tradeType: "live",
   openedAt: iso(t.openedAt.length === 16 ? `${t.openedAt}:00` : t.openedAt),

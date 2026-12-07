@@ -1,13 +1,18 @@
 "use client";
 
-import { deriveEntry, isOverRiskCap, parseWallTime, quickEntryForm, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { deriveEntry, instrumentSpec, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, type CurrencyRates, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
 import { ChevronRight } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { RValue } from "@/components/r-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { MASK, useViewMode } from "@/lib/view-mode";
+import { sizeLabels } from "@/components/trade/size-labels";
 import { Fig } from "./backtest-lab";
 
 /**
@@ -38,7 +43,7 @@ export interface EntryRowProps {
   readonly startDate: string;
   /** Prices and times to start from (the lab's sample row). */
   readonly start?: QuickEntryRow;
-  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null };
+  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null; readonly rates?: CurrencyRates };
   /** The account's balance just before a trade opening at this instant (ms), or null when unknown. */
   readonly balanceAt: (at: number) => number | null;
   readonly riskCapPct: number | null;
@@ -49,14 +54,10 @@ export interface EntryRowProps {
   readonly moneySymbol: string;
   readonly sessionRange: { readonly from: string; readonly to: string; readonly label: string };
   readonly persist?: EntryRowPersist;
+  /** Edit session, opened on its rates. */
+  readonly editHref?: string;
 }
 
-const KIND_TEXT = {
-  risk: "sized on the account's balance",
-  notional: "sized on a notional 10,000 (no balance)",
-  fixed: "1.00 lot (no risk % set)",
-  minimum: "0.01 lot, the smallest size",
-} as const;
 
 type FieldKey = "date" | "open" | "close" | "entry" | "stop" | "target" | "exit";
 const FIELD_ORDER: readonly FieldKey[] = ["date", "open", "close", "entry", "stop", "target", "exit"];
@@ -159,9 +160,16 @@ const storedDate = (key: string | undefined): string | null => {
   }
 };
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref }: EntryRowProps) {
+  // Privacy hides money and size here too, as on Add trade (Q49).
+  const privacy = useViewMode((m) => m.mode) === "privacy";
   const [symbol, setSymbol] = useState<string | null>(defaultSymbol ?? (instruments.length === 1 ? instruments[0]!.symbol : null));
   const instrument = instruments.find((i) => i.symbol === symbol) ?? null;
+  // V1.2 P0-4: an instrument valued in another currency with no session rate can't be sized or costed.
+  // Said before a row is typed, not after (ux-review V1.2 PR 2).
+  const valueCurrency = (instrument?.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
+  const needsRate = !!instrument && valueCurrency !== accountCurrency.toUpperCase() && !(session.rates && Object.hasOwn(session.rates, valueCurrency));
+  const rateLink = useRef<HTMLAnchorElement>(null);
   const decimals = decimalsOf(instrument?.pipSize ?? 0.0001);
   const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(decimals));
   const blank = (date: string, direction: "long" | "short"): RowState => ({ date, open: "", close: "", nextDay: false, direction, entry: "", stop: "", target: "", exit: "" });
@@ -214,7 +222,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const opened = input ? parseWallTime(input.openTime, zone) : null;
   const balance = opened?.ok ? balanceAt(opened.at.getTime()) : null;
   const q = input && instrument ? quickEntryForm(input, session, { instrument, accountCurrency, balance }) : null;
-  const d = q?.form ? deriveEntry(q.form, { accountCurrency, settings }) : null;
+  const d = q?.form ? deriveEntry(q.form, { accountCurrency, settings, rates: session.rates }) : null;
+  const words = instrument ? instrumentWords(instrument) : null;
   const sizing = q?.sizing ?? null;
   // As grading decides it (Q120: exactly on the cap is within it).
   const overCap = sizing ? isOverRiskCap(sizing.riskPct, riskCapPct) : false;
@@ -223,12 +232,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const clockProblem = (opened && !opened.ok) || (closed && !closed.ok) ? `${opened && !opened.ok ? "The open" : "The close"} falls in the hour skipped by a clock change in ${zone}. Pick another minute.` : null;
   const outOfRange = DATE.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
   const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
-  const money = (v: number) => `${moneySymbol}${v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const money = (v: number) => (privacy ? MASK : `${moneySymbol}${v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
   // Q185: above the session's risk % (even at 0.01 lot) still saves; only above your cap is it a Rule break.
   const riskNote = (z: NonNullable<typeof sizing>) => {
     const pct = `${z.riskPct.toFixed(2)}%`;
-    const first = z.aboveSessionRisk ? `Even 0.01 lot risks ${pct}, above the session's ${session.riskPct}%.` : `This size risks ${pct}.`;
+    const least = instrument && words ? words.size(instrumentSpec(instrument).minSize) : "the smallest size";
+    const first = z.aboveSessionRisk ? `Even ${least} risks ${pct}, above the session's ${session.riskPct}%.` : `This size risks ${pct}.`;
     return overCap ? `${first} That is above your ${riskCapPct}% cap, so it saves and its grade will read Rule break.` : `${first} It still saves.`;
   };
 
@@ -286,7 +296,11 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     }
     if (busy || !input) return;
     if (!q?.form) {
-      setFailed(q?.problem === "pip-value" ? "This pair has no pip value in the account's currency yet (Settings → Instruments), so it can't be sized." : "This row can't be sized yet. Check its prices.");
+      if (needsRate) {
+        // The notice above the row already says why; take the trader to the way out.
+        rateLink.current?.focus();
+        setFailed(null);
+      } else setFailed("This row can't be sized yet. Check its prices.");
       return;
     }
     setBusy(true);
@@ -372,6 +386,16 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           <kbd className="font-mono">Esc</kbd> saves to grade later
         </p>
       </div>
+      {needsRate && instrument ? (
+        <p className="type-label flex flex-wrap items-baseline gap-x-2 text-ochre">
+          {noRateText(instrument, accountCurrency)}
+          {editHref ? (
+            <Link ref={rateLink} href={editHref as Route} className="font-medium text-foreground underline underline-offset-2">
+              {`Add a ${valueCurrency} rate`}
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
       <form
         className="flex flex-wrap items-end gap-3"
         aria-busy={busy || undefined}
@@ -533,20 +557,22 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3">
         <dl className="flex flex-wrap items-start gap-x-8 gap-y-2">
           <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
-          <Fig label="Lots">
-            <span className="font-mono">{sizing ? sizing.lots.toFixed(2) : "—"}</span>
-            {sizing ? <span className="type-label block font-normal text-muted-foreground">{KIND_TEXT[sizing.kind]}</span> : null}
+          <Fig label={instrument ? sizeLabels(instrument).Units : "Size"}>
+            <span className="font-mono">{sizing && words ? (privacy ? MASK : words.sizeNumber(sizing.lots)) : "—"}</span>
+            {sizing && instrument ? <span className="type-label block font-normal text-muted-foreground">{privacy ? null : sizingKindText(sizing.kind, instrument, sizing.lots, moneySymbol)}</span> : null}
           </Fig>
           <Fig label="Risk">
             {sizing ? `${sizing.riskPct.toFixed(2)}%` : "—"}
             {sizing ? <span className="type-label block font-normal text-muted-foreground">of {money(sizing.balanceUsed)}</span> : null}
           </Fig>
-          <Fig label="Commission">{sizing ? money(sizing.commission) : "—"}</Fig>
+          <Fig label="Costs" tip="Commission and fees, in the account's currency: the session's cost per unit when it sets one, else the instrument's own costs.">
+            {sizing ? money(sizing.commission + sizing.fee) : "—"}
+            {sizing ? <span className="type-label block font-normal text-muted-foreground">{sizing.costSource === "session" ? "the session's cost per unit" : "the instrument's own costs"}</span> : null}
+          </Fig>
           <Fig label="Session · window" tip={`Session and window come from the open time in ${zone}.`}>{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
         </dl>
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
-      {q?.problem === "pip-value" ? <p className="type-label text-ochre">This pair has no pip value in the account&apos;s currency yet (Settings → Instruments), so it can&apos;t be sized.</p> : null}
       {clockProblem ? <p className="type-label text-ochre">{clockProblem}</p> : null}
       {sizing && (sizing.aboveSessionRisk || overCap) ? (
         <p className="type-label text-ochre">

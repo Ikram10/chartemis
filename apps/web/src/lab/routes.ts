@@ -75,6 +75,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The signed-in trade page (4B-iii-b) on 19 Nov: Stats with MAE / MFE entry, Executions, Running P&L. Grading, notes and attachments come later.",
   },
   {
+    path: "/lab/app-shell/trade/19-nov-contracts" as Route,
+    title: "Real trade page, in a future's words",
+    description: "V1.2 P0-2: the 19 Nov trade labelled as a future (sample): Contracts traded, Gross ticks, Tick value, the executions' size column.",
+  },
+  {
     path: "/lab/app-shell/trade/16-nov/strategy" as Route,
     title: "Real trade page, Strategy, 16 Nov",
     description: "The stored grade from its snapshot: 4/5, a missed hard rule (rule break), each section's rules with reasons, the hard rules and tags (4C-ii).",
@@ -163,6 +168,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/app-shell/trades/week" as Route,
     title: "Real Trades, Week view",
     description: "4B-iii-b-2: Monday-start week cards on the fixture month; the Discipline score joins with grading (4C).",
+  },
+  {
+    path: "/lab/app-shell/trades/week-mixed" as Route,
+    title: "Real Trades, Week view, mixed units",
+    description: "V1.2 P0-2: 18 Nov reads as a future, so its week's volume and gross pips read \"—\" with the reason beside them (never summed across units or steps).",
   },
   {
     path: "/lab/app-shell/trades/table" as Route,
@@ -388,6 +398,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6C-ii (Q195): Save makes \"Backtest · 100,000 USD\" in place of the account picker.",
   },
   {
+    path: "/lab/app-shell/backtest/new?accounts=gbp" as Route,
+    title: "New session (live), account in another currency",
+    description: "V1.2 P0-4: a GBP backtest account with instruments valued in USD, so the form asks for one USD rate (prefilled 0.79 from the last session).",
+  },
+  {
+    path: "/lab/app-shell/backtest/new?accounts=gbp-locked" as Route,
+    title: "Edit session (live), rates locked",
+    description: "V1.2 P0-4: a session with trades keeps its rates: 1 USD = 0.79 GBP shown as text, with why.",
+  },
+  {
+    path: "/lab/app-shell/backtest/apr" as Route,
+    title: "Session (live), GBP account with no USD rate",
+    description: "V1.2 P0-4: the workbench on a GBP account whose session has no USD rate; typing a EUR/USD row says how to add one.",
+  },
+  {
     path: "/lab/app-shell/backtest/may/stats" as Route,
     title: "Session Stats (live), two rule sets",
     description: "Phase 6C-ii (Q194): a session graded across a model edit: pooled by default, with All rule sets and each set as a filter.",
@@ -433,6 +458,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/app-shell/backtest/add-trade" as Route,
     title: "Add trade on a backtest account",
     description: "Phase 6B-i (Q181): the required Session field; the model is set by the session.",
+  },
+  {
+    path: "/lab/app-shell/backtest/add-trade/gbp" as Route,
+    title: "Add trade on a GBP backtest session",
+    description: "V1.2 P0-3, P0-4: money in £, the instrument's own costs converted at the session's 1 USD = 0.79 GBP rate.",
   },
   {
     path: "/lab/app-shell/notebook/session" as Route,

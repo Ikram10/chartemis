@@ -7,16 +7,16 @@ import { LAB_BT_BASE } from "@/lab/app-shell-backtest";
 type Props = ComponentProps<typeof SessionForm>;
 
 /** The session form in the lab: it pretends to save and opens the sample session. */
-export function LabSessionForm({ initial, accounts, models, yourRiskPct, instruments, autoAccount }: Pick<Props, "initial" | "accounts" | "models" | "yourRiskPct" | "instruments" | "autoAccount">) {
+export function LabSessionForm({ initial, accounts, models, yourRiskPct, instruments, autoAccount, locked = false }: Pick<Props, "initial" | "accounts" | "models" | "yourRiskPct" | "instruments" | "autoAccount"> & { locked?: boolean }) {
   return (
     <SessionForm
-      mode="new"
+      mode={locked ? "edit" : "new"}
       id="00000000-0000-4000-b000-000000000099"
       rev={0}
       initial={initial}
       accounts={accounts}
       models={models}
-      locked={false}
+      locked={locked}
       yourRiskPct={yourRiskPct}
       instruments={instruments}
       cancelHref={LAB_BT_BASE}

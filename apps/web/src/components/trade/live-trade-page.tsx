@@ -20,9 +20,10 @@ import type { SaveExcursionResult } from "@/lib/trades/actions";
 import { noStopReason } from "@/lib/trades/mapping";
 import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
-import { formatMoney, MASK, MONEY_HIDDEN, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
+import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { ExcursionField, type Excursion } from "./excursion-field";
 import { formatPips, formatPrice } from "./price-format";
+import { sizeLabels } from "./size-labels";
 import { Mono, Row } from "./stat-rows";
 import { StarRating } from "@/components/star-rating";
 import { useMediaQuery, XL } from "@/lib/use-media-query";
@@ -156,7 +157,7 @@ export function LiveTradeBody({
 }) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
-  const lots = useLots();
+  const lots = useLots(sizeLabels(trade.sizeSpec).sizeNumber);
   // The newest rev: a save here raises it; a reload after a change elsewhere brings a newer one.
   const [savedRev, setSavedRev] = useState(trade.rev);
   const rev = Math.max(savedRev, trade.rev);
@@ -171,11 +172,12 @@ export function LiveTradeBody({
   // Win and loss are decided on R: a trade with no R keeps a neutral net in every mode (Q78).
   const resultTone = result ? TONE[result] : "";
   const lotsText = trade.lots === null ? "—" : lots(trade.lots);
+  const words = sizeLabels(trade.sizeSpec);
 
   // The hero in the view mode: R needs a stop; % is net ÷ the account's base balance; pips are gross.
   const hero = (() => {
     if (missed || trade.net === null) return null;
-    if (mode === "pips") return trade.pips === null ? null : { text: formatPips(trade.pips), tone: signTone(roundTo(trade.pips, 1)), label: "Gross pips" };
+    if (mode === "pips") return trade.pips === null ? null : { text: formatPips(trade.pips), tone: signTone(roundTo(trade.pips, 1)), label: `Gross ${words.steps}` };
     if (mode === "currency") return { text: formatMoney(trade.net, symbol), tone: resultTone, label: "Net result" };
     if (mode === "percent") return { text: unitFor("percent").full((trade.net / trade.baseBalance) * 100), tone: resultTone, label: "Net result · % of base balance" };
     if (hasR) return { text: formatR(trade.r!), tone: TONE[result!], label: "Net result" };
@@ -280,11 +282,11 @@ export function LiveTradeBody({
                   ) : null}
                   {missed ? null : (
                     <>
-                      <Row label="Lots traded">
+                      <Row label={`${words.Units} traded`}>
                         <Mono>{lotsText}</Mono>
                       </Row>
-                      <Row label="Gross pips">{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
-                      <Row label="Pip value">{trade.pipValuePerLot === null || trade.lots === null ? <span className="text-muted-foreground">Not known</span> : money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
+                      <Row label={`Gross ${words.steps}`}>{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
+                      <Row label={`${words.Step} value`}>{trade.pipValuePerLot === null || trade.lots === null ? <span className="text-muted-foreground">Not known</span> : money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
                       <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
                       <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
                       <Row label="Gross P&L">{trade.gross === null ? "—" : <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>}</Row>
@@ -495,7 +497,7 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
 }
 
 function Executions({ trade, money, price }: { trade: LiveTrade; money: (v: number, o?: { signed?: boolean }) => string; price: (p: number) => string }) {
-  const lots = useLots();
+  const lots = useLots(sizeLabels(trade.sizeSpec).sizeNumber);
   const mode = useViewMode((s) => s.mode);
   return (
     <section aria-labelledby="trade-fills" className="card-surface flex flex-col gap-3 p-5">
@@ -510,7 +512,7 @@ function Executions({ trade, money, price }: { trade: LiveTrade; money: (v: numb
               <TableHead className="type-micro text-muted-foreground">Date and time</TableHead>
               <TableHead className="type-micro text-muted-foreground">Side</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Price</TableHead>
-              <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead>
+              <TableHead className="type-micro text-right text-muted-foreground">{sizeLabels(trade.sizeSpec).Units}</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Gross P&L</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Commission</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Swap</TableHead>
@@ -543,7 +545,8 @@ function RunningPane({ trade, mode, symbol }: { trade: LiveTrade; mode: ViewMode
   const risk = trade.rStatus === "ok" ? trade.risk : null;
   // R needs a stop (or a pip value); without one the curve is shown in money and says why.
   const shown: ViewMode = (mode === "r" || mode === "privacy") && risk === null ? "currency" : mode;
-  const unit = useMemo(() => (shown === "currency" ? (mode === "privacy" ? MONEY_HIDDEN : moneyUnit(symbol)) : unitFor(shown)), [shown, mode, symbol]);
+  const steps = sizeLabels(trade.sizeSpec).steps;
+  const unit = useMemo(() => (shown === "currency" ? (mode === "privacy" ? MONEY_HIDDEN : moneyUnit(symbol)) : shown === "pips" ? stepsUnit(steps) : unitFor(shown)), [shown, mode, symbol, steps]);
   if (!trade.running) {
     return (
       <div className="flex flex-col gap-2">
@@ -562,7 +565,7 @@ function RunningPane({ trade, mode, symbol }: { trade: LiveTrade; mode: ViewMode
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="type-card-title">
-            Running P&L <span className="type-label text-muted-foreground">({unit.netName === "gross pips" ? "gross pips" : unit.name})</span>
+            Running P&L <span className="type-label text-muted-foreground">({unit.name})</span>
           </h2>
           <InfoTip label="About this chart" text="Only the fill points are known. The minute-by-minute path needs price data; the dashed line joins the fills." />
         </div>

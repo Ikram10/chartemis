@@ -16,8 +16,10 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { formatUsd, MASK, useViewMode } from "@/lib/view-mode";
-import { deriveTradeForm, sessionFor, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
+import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
+import { sizeLabels, symbolOf } from "@/components/trade/size-labels";
+import { noCostRateText } from "@/lib/backtest/quick-words";
+import { costsApplied, deriveTradeForm, ratesFor, sessionFor, type EntryContext, type Fill, type Option, type TradeForm } from "./entry-context";
 import { composeTime, splitTime } from "./fill-time";
 
 /** Why a typed stop gives no R, in words on the page (not only in a tooltip). */
@@ -130,9 +132,18 @@ export function AddTrade({
   const addRef = useRef<HTMLButtonElement>(null);
   const full: TradeForm = { ...form, fills: rows.map(({ key: _key, clock: _clock, nextDay: _next, ...f }) => f) };
   const d = deriveTradeForm(full, context);
+  // A blank date leaves every fill without a time: say "Date", not "An entry fill" (ux-review V1.2 PR 2).
+  const missing = !form.missed && !date && rows.some((r) => r.clock) ? ["Date", ...d.missing.filter((m) => m !== "An entry fill" && m !== "An exit fill")] : d.missing;
   const backtest = !!context.accounts.find((a) => a.id === form.accountId)?.backtest;
   const accountSessions = (context.sessions ?? []).filter((x) => x.accountId === form.accountId);
   const session = sessionFor(form, context);
+  const pairSpec = context.instruments.find((i) => i.id === form.pair) ?? null;
+  const words = sizeLabels(pairSpec ?? {});
+  const { Units } = words;
+  // Money in the account's own currency (V1.2 P0-4): a GBP backtest account reads £, never $.
+  const symbol = symbolOf(context.accounts.find((a) => a.id === form.accountId)?.currency ?? context.defaultCurrency);
+  const usd = (v: number, o?: { signed?: boolean; digits?: number }) => formatMoney(v, symbol, o);
+  const instrumentHasCosts = !!(pairSpec?.costs && (pairSpec.costs.commissionPerUnit || pairSpec.costs.feePerTrade || pairSpec.costs.notionalPct));
 
   useEffect(() => {
     if (focusKey !== null) document.getElementById(`${id}-fill-${focusKey}-time`)?.focus();
@@ -177,16 +188,27 @@ export function AddTrade({
    * The session's costs per lot on the exit fills (lots × cost, round turn), entry fills at 0, as
    * quick entry books them; the fields stay editable.
    */
-  const applySessionCosts = (cost: number) => {
+  // V1.2 P0-3: the session's cost per unit, else the instrument's own costs, booked on the exit fills.
+  const costs = costsApplied(full, context);
+  // What the costs were applied for (sides, prices, sizes): a later change makes them stale, and the page says so (ux-review V1.2 PR 2).
+  const costsKey = JSON.stringify(full.fills.map((f) => [f.side, f.price, f.lots]));
+  const [appliedFor, setAppliedFor] = useState<string | null>(null);
+  const [costsNote, setCostsNote] = useState("");
+  const stale = appliedFor !== null && appliedFor !== costsKey;
+  const applyCosts = () => {
+    if (!costs) return;
     setSaved(false);
     setError(null);
-    setRows((rs) => rs.map((r) => ({ ...r, commission: r.side !== rs[0]?.side && r.lots !== null ? Math.round(r.lots * cost * 100) / 100 : 0 })));
+    setRows((rs) => rs.map((r, n) => ({ ...r, commission: costs.fills[n]?.commission ?? r.commission, fee: costs.fills[n]?.fee ?? r.fee })));
+    setAppliedFor(costsKey);
+    const total = costs.fills.reduce((t, f) => t + f.commission + f.fee, 0);
+    setCostsNote(`Applied ${usd(total, { signed: false })} on the exit fills.`);
   };
   const removeFill = (key: number) => {
     setRows((rs) => rs.filter((r) => r.key !== key));
     addRef.current?.focus();
   };
-  const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
+  const money = (v: number) => (mode === "privacy" ? MASK : usd(v, { signed: false }));
   const signed = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
   const stopInvalid = !form.noStop && d.stopCheck !== null && !d.stopCheck.ok && d.stopCheck.reason !== "no-stop";
   const hidden = mode === "privacy" ? "password" : "text";
@@ -326,6 +348,9 @@ export function AddTrade({
               <div className="w-48">
                 <Field id={`${id}-date`} label={context.allowDiscretionary ? "Date" : "Date (UK)"} required>
                   <Input id={`${id}-date`} type="date" aria-required className="h-9" value={date} onChange={(e) => changeDate(e.target.value)} />
+                  {session?.range && date && (date < session.range.from || date > session.range.to) ? (
+                    <p className="type-label text-ochre">{`Outside this session's market dates (${session.range.from} to ${session.range.to}). It still saves.`}</p>
+                  ) : null}
                 </Field>
               </div>
               <div className="overflow-x-auto">
@@ -336,12 +361,12 @@ export function AddTrade({
                       <TableHead className="type-micro text-muted-foreground">Time (HH:MM)</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Side</TableHead>
                       <TableHead className="type-micro text-muted-foreground">Price</TableHead>
-                      <TableHead className="type-micro text-muted-foreground">Lots</TableHead>
-                      <TableHead className="type-micro text-muted-foreground">Commission $</TableHead>
-                      <TableHead className="type-micro text-muted-foreground">Fee $</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">{Units}</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">{`Commission (${symbol.trim()})`}</TableHead>
+                      <TableHead className="type-micro text-muted-foreground">{`Fee (${symbol.trim()})`}</TableHead>
                       <TableHead className="type-micro text-muted-foreground">
                         {/* The sign rule is a data-entry rule, so it stays visible (ux-review, V1.1 P0-5). */}
-                        Swap $ <span className="font-normal">(+ charge, − credit)</span>
+                        {`Swap (${symbol.trim()})`} <span className="block font-normal">+ charge, − credit</span>
                       </TableHead>
                       <TableHead className="sr-only">Remove</TableHead>
                     </TableRow>
@@ -388,7 +413,7 @@ export function AddTrade({
                           <Input aria-label={`Fill ${i + 1} price`} aria-required inputMode="decimal" className={priceInput} value={f.price ?? ""} onChange={(e) => setFill(f.key, { price: num(e.target.value) })} />
                         </TableCell>
                         <TableCell className="min-w-16">
-                          <Input aria-label={`Fill ${i + 1} lots`} aria-required inputMode="decimal" type={hidden} className={priceInput} value={f.lots ?? ""} onChange={(e) => setFill(f.key, { lots: num(e.target.value) })} />
+                          <Input aria-label={`Fill ${i + 1} ${words.units}`} aria-required inputMode="decimal" type={hidden} className={priceInput} value={f.lots ?? ""} onChange={(e) => setFill(f.key, { lots: num(e.target.value) })} />
                         </TableCell>
                         <TableCell className="min-w-16">
                           <Input aria-label={`Fill ${i + 1} commission`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.commission} onChange={(e) => setFill(f.key, { commission: num(e.target.value) ?? 0 })} />
@@ -431,14 +456,29 @@ export function AddTrade({
               <Button ref={addRef} variant="ghost" size="sm" className="self-start" onClick={addFill}>
                 <Plus aria-hidden strokeWidth={1.5} /> Add execution
               </Button>
-              {session?.costPerLot ? (
+              {session && typeof session.costPerLot === "number" ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => applySessionCosts(session.costPerLot ?? 0)} disabled={!rows.some((r) => r.lots !== null)}>
-                    Apply session costs
+                  <Button variant="outline" size="sm" onClick={applyCosts} disabled={!costs}>
+                    {stale ? "Apply session costs again" : "Apply session costs"}
                   </Button>
-                  <span className="type-label text-muted-foreground">{`${session.costLabel ?? ""}, round turn, as commission on the exit fills. Type the lots first.`}</span>
+                  <span className="type-label text-muted-foreground">{`${usd(session.costPerLot, { signed: false })} per ${words.unit}, round turn, on the exit fills; it replaces the commission and fees typed.${costs ? "" : " Type the sizes first."}`}</span>
+                </div>
+              ) : instrumentHasCosts ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={applyCosts} disabled={!costs}>
+                    {stale ? "Apply the instrument’s costs again" : "Apply the instrument’s costs"}
+                  </Button>
+                  <span className="type-label text-muted-foreground">
+                    {costs
+                      ? "Commission on the exit fills, the fee on the last one; it replaces the commission and fees typed."
+                      : full.fills.every((f) => f.price !== null && f.lots !== null)
+                        ? noCostRateText(pairSpec!, context.accounts.find((a) => a.id === form.accountId)?.currency ?? context.defaultCurrency, !!session)
+                        : "Type the prices and sizes first."}
+                  </span>
                 </div>
               ) : null}
+              {stale ? <p className="type-label text-ochre">The sizes or prices changed since costs were applied: apply them again, or check them.</p> : null}
+              <p className="sr-only" aria-live="polite">{costsNote}</p>
             </div>
           )}
 
@@ -498,13 +538,13 @@ export function AddTrade({
             <Link href={context.backHref as Route} className={buttonVariants({ variant: "secondary" })}>
               Cancel
             </Link>
-            <Button disabled={d.missing.length > 0 || saving} onClick={save} aria-describedby={d.missing.length ? `${id}-missing` : undefined}>
+            <Button disabled={missing.length > 0 || saving} onClick={save} aria-describedby={missing.length ? `${id}-missing` : undefined}>
               {saving ? "Saving…" : "Save trade"}
             </Button>
           </div>
-          {d.missing.length ? (
+          {missing.length ? (
             <div id={`${id}-missing`} className="flex items-start gap-2 self-end text-right">
-              <p className="type-label text-muted-foreground">Still needed: {d.missing.join(" · ")}</p>
+              <p className="type-label text-muted-foreground">Still needed: {missing.join(" · ")}</p>
             </div>
           ) : null}
         </section>
@@ -520,11 +560,13 @@ export function AddTrade({
           ) : d.pipValueNeeded ? (
             <p className="type-label inline-flex items-start gap-1 text-ochre">
               <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
-              This pair&rsquo;s pip value is in {d.pipValueNeeded.instrumentCurrency}, and the account is in {d.pipValueNeeded.currency}. Add a pip value in {d.pipValueNeeded.currency} to work out the result.
+              {session
+                ? `This pair is valued in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. Add a ${d.pipValueNeeded.instrumentCurrency} rate to the session (Edit session) to work out the result.`
+                : `This pair's pip value is in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. Add a pip value in ${d.pipValueNeeded.currency} to work out the result.`}
             </p>
           ) : d.r === null ? (
             <p className="type-label text-muted-foreground">
-              {d.lotsMatch ? "Enter the pair and an entry and exit fill to see the result." : "Exit lots must equal entry lots to see the result."}
+              {d.lotsMatch ? "Enter the pair and an entry and exit fill to see the result." : "Exit size must equal entry size to see the result."}
             </p>
           ) : (
             <div aria-live="polite" className="flex flex-col gap-3">
@@ -533,10 +575,10 @@ export function AddTrade({
               ) : mode === "pips" && d.grossPips !== null ? (
                 <p className={cn("type-kpi font-mono tabular-nums", signed(d.grossPips))}>
                   {d.grossPips > 0 ? "+" : d.grossPips < 0 ? "−" : ""}
-                  {Math.abs(d.grossPips).toFixed(1)} <span className="type-label text-muted-foreground">gross pips</span>
+                  {Math.abs(d.grossPips).toFixed(1)} <span className="type-label text-muted-foreground">{`gross ${words.steps}`}</span>
                 </p>
               ) : d.net !== null ? (
-                <p className={cn("type-kpi tabular-nums", mode !== "privacy" && signed(d.net))}>{mode === "privacy" ? MASK : formatUsd(d.net)}</p>
+                <p className={cn("type-kpi tabular-nums", mode !== "privacy" && signed(d.net))}>{mode === "privacy" ? MASK : usd(d.net)}</p>
               ) : null}
               {d.r.kind !== "ok" ? (
                 <div className="flex flex-col items-start gap-1">
@@ -549,22 +591,22 @@ export function AddTrade({
                 <dd className="text-right tabular-nums">{d.r.kind === "ok" ? money(d.r.risk) : d.r.kind === "no-stop" ? "No stop, no risk" : "Stop unusable, no risk"}</dd>
                 <dt className="text-muted-foreground">Planned</dt>
                 <dd className="text-right tabular-nums">{d.plannedR === null ? "—" : `${formatRatio(d.plannedR)}R`}</dd>
-                <dt className="text-muted-foreground">Gross pips</dt>
+                <dt className="text-muted-foreground">{`Gross ${words.steps}`}</dt>
                 <dd className={cn("text-right font-mono tabular-nums", d.grossPips !== null && signed(d.grossPips))}>
                   {d.grossPips === null ? "—" : `${d.grossPips > 0 ? "+" : d.grossPips < 0 ? "−" : ""}${Math.abs(d.grossPips).toFixed(1)}`}
                 </dd>
                 <dt className="text-muted-foreground">Net after costs</dt>
-                <dd className={cn("text-right tabular-nums", mode !== "privacy" && d.net !== null && signed(d.net))}>{d.net === null ? "—" : mode === "privacy" ? MASK : formatUsd(d.net)}</dd>
+                <dd className={cn("text-right tabular-nums", mode !== "privacy" && d.net !== null && signed(d.net))}>{d.net === null ? "—" : mode === "privacy" ? MASK : usd(d.net)}</dd>
                 <dt className="text-muted-foreground">Commission and fees</dt>
-                <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${formatUsd(d.commission + d.fees, { signed: false })}` : formatUsd(0, { signed: false })}</dd>
+                <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.commission + d.fees > 0 ? `−${usd(d.commission + d.fees, { signed: false })}` : usd(0, { signed: false })}</dd>
                 {d.swap !== 0 ? (
                   <>
                     <dt className="text-muted-foreground">Swap</dt>
-                    <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.swap > 0 ? `−${formatUsd(d.swap, { signed: false })}` : `+${formatUsd(-d.swap, { signed: false })}`}</dd>
+                    <dd className="text-right tabular-nums text-muted-foreground">{mode === "privacy" ? MASK : d.swap > 0 ? `−${usd(d.swap, { signed: false })}` : `+${usd(-d.swap, { signed: false })}`}</dd>
                   </>
                 ) : null}
-                <dt className="text-muted-foreground">Lots</dt>
-                <dd className="text-right font-mono tabular-nums">{mode === "privacy" ? MASK : formatRatio(d.lots)}</dd>
+                <dt className="text-muted-foreground">{Units}</dt>
+                <dd className="text-right font-mono tabular-nums">{mode === "privacy" ? MASK : d.lots === null ? "—" : words.sizeNumber(d.lots)}</dd>
               </dl>
             </div>
           )}
@@ -572,6 +614,7 @@ export function AddTrade({
             <SizeHelper
               form={full}
               context={context}
+              symbol={symbol}
               onUse={(lots) => {
                 // The entry fills take the lots; a single exit closes them all.
                 const opening = rows[0]?.side;
@@ -601,7 +644,8 @@ export function AddTrade({
  * The position-size helper (V1.1 P1-4): lots for the entry and stop typed, from your Risk per trade
  * (or your discretionary cap) on the account's balance now, rounded down so the risk never exceeds it.
  */
-function SizeHelper({ form, context, onUse }: { form: TradeForm; context: EntryContext; onUse: (lots: number) => void }) {
+function SizeHelper({ form, context, symbol, onUse }: { form: TradeForm; context: EntryContext; symbol: string; onUse: (lots: number) => void }) {
+  const usd = (v: number, o?: { signed?: boolean; digits?: number }) => formatMoney(v, symbol, o);
   const mode = useViewMode((s) => s.mode);
   const sizing = context.sizing!;
   // Your cap for this trade, as grading checks it: Risk per trade or the discretionary cap, and the drawdown cut while it is on (Q59).
@@ -622,30 +666,31 @@ function SizeHelper({ form, context, onUse }: { form: TradeForm; context: EntryC
   if (pct === null) return say(form.discretionary ? "Set a discretionary cap in Settings → Risk to size from it." : "Set your Risk per trade in Settings → Risk to size from it.");
   if (!instrument || entry === null || form.stop === null || form.noStop) return say(`Type the pair, the entry price and the stop to size ${pct}% of the balance.`);
   if (balance === undefined) return say("Choose the account to size on its balance.");
-  const size = positionSize({ direction: entryFill!.side === "Buy" ? "long" : "short", entry, stop: form.stop, riskPct: pct, balance, instrument, accountCurrency: account?.currency ?? context.defaultCurrency });
+  const size = positionSize({ direction: entryFill!.side === "Buy" ? "long" : "short", entry, stop: form.stop, riskPct: pct, balance, instrument, accountCurrency: account?.currency ?? context.defaultCurrency, rates: ratesFor(form, context) });
   if (!size.ok) {
     const why = { entry: "The entry price isn't a price.", stop: "The stop must be on the loss side of the entry.", risk: "Your risk % is off.", balance: "The account's balance is at or below 0.", "pip-value": "This pair has no pip value in the account's currency." }[size.problem];
     return say(why);
   }
   const hidden = mode === "privacy";
+  const words = sizeLabels(instrument);
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-3" aria-live="polite">
       <p className="type-card-title">Size</p>
       <p className="flex items-baseline justify-between gap-3">
         <span className="type-label text-muted-foreground">
-          {pct}% of {hidden ? MASK : formatUsd(balance, { signed: false, digits: 0 })} on {size.stopPips.toFixed(1)} pips
+          {pct}% of {hidden ? MASK : usd(balance, { signed: false, digits: 0 })} on {size.stopPips.toFixed(1)} {words.steps}
         </span>
-        <span className="font-mono text-lg font-semibold tabular-nums">{hidden ? MASK : size.lots.toFixed(2)} lots</span>
+        <span className="font-mono text-lg font-semibold tabular-nums">{hidden ? MASK : words.size(size.lots)}</span>
       </p>
-      <p className="type-label text-muted-foreground tabular-nums">Risks {hidden ? MASK : formatUsd(size.risk, { signed: false })} before costs (rounded down).</p>
+      <p className="type-label text-muted-foreground tabular-nums">Risks {hidden ? MASK : usd(size.risk, { signed: false })} before costs (rounded down).</p>
       {size.aboveRisk ? (
         <p className="type-label inline-flex items-start gap-1 text-ochre">
           <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
-          Even 0.01 lot risks more than {pct}%: the stop is wide for this balance.
+          Even the smallest size risks more than {pct}%: the stop is wide for this balance.
         </p>
       ) : null}
       <Button variant="outline" size="sm" className="self-start" onClick={() => onUse(size.lots)}>
-        Use {hidden ? "these" : size.lots.toFixed(2)} lots
+        {hidden ? `Use this size` : `Use ${words.size(size.lots)}`}
       </Button>
     </div>
   );

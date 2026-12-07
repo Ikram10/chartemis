@@ -30,6 +30,13 @@ export interface TradeListRow {
   readonly swap: number;
   readonly lots: number | null;
   readonly pips: number | null;
+  readonly instrumentId: string;
+  /**
+   * The instrument's size unit and price step ("lot", "pip" unless it says otherwise, V1.2 P0-2), where
+   * read: screens that mix instruments never add sizes or steps across different ones.
+   */
+  readonly sizeUnit?: string;
+  readonly stepName?: string;
   /** The stored grade's rating (4C-ii); null when not graded; undefined where not read. A discretionary trade graded with no model has none. */
   readonly rating?: RatingView | null;
   /** Graded (a discretionary trade with no model is graded but has no rating). */
@@ -68,5 +75,6 @@ export function tradeFromRow(row: TradeDbRow, modelName: string | null): TradeLi
     swap: row.swap,
     lots: row.lots,
     pips: row.pips,
+    instrumentId: row.instrument_id,
   };
 }

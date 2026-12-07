@@ -101,3 +101,14 @@ describe("period rules", () => {
     expect(tradingWeeks([sat], A, TZ)[0]!.days.map((d) => d.short)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
   });
 });
+
+describe("a period that mixes units (V1.2 P0-2)", () => {
+  it("never adds lots to contracts, or pips to ticks", () => {
+    const [a, b] = LAB_LIST_ROWS;
+    const mixed = periodFigures([a!, { ...b!, sizeUnit: "contract", stepName: "tick" }], [LAB_LIST_ACCOUNT]);
+    expect([mixed.volume, mixed.grossPips, mixed.sizeUnit, mixed.stepName]).toEqual([null, null, null, null]);
+    const same = periodFigures([a!, b!], [LAB_LIST_ACCOUNT]);
+    expect(same.volume).toBeCloseTo((a!.lots ?? 0) + (b!.lots ?? 0), 6);
+    expect([same.sizeUnit, same.stepName]).toEqual(["lot", "pip"]);
+  });
+});

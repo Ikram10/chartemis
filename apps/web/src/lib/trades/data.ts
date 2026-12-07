@@ -13,6 +13,8 @@ import { tryLoadReviews } from "@/lib/grading/reviews";
 import { gradeView, ratingOf } from "@/lib/grading/view";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 import { excursionBreaks } from "@/lib/grading/data-flag";
+import { ratesOf } from "@/lib/backtest/rates";
+import { instrumentSpec } from "@chartemis/core";
 
 /** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
 export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
@@ -24,7 +26,7 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
     loadLibrary(pathname),
     loadSelection(),
     loadAccountTypes(),
-    supabase.from("backtest_sessions").select("id, name, account_id, model_id, symbol, commission_per_lot").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
+    supabase.from("backtest_sessions").select("id, name, account_id, model_id, symbol, commission_per_lot, fx_rates, range_from, range_to").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
   ]);
   if (sessionRows.error) throw new Error("Could not read your backtest sessions");
   const backtestTypes = backtestTypeIds(types);
@@ -46,11 +48,14 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
         accountId: r.account_id,
         modelId: r.model_id,
         pair: r.symbol ? (pairOf.get(r.symbol.replace(/\W/g, "").toUpperCase()) ?? null) : null,
-        costLabel: `${moneyOf.get(r.account_id) ?? ""}${r.commission_per_lot} per lot`,
-        costPerLot: Number(r.commission_per_lot),
+        // Null = each instrument's own costs (V1.2 P0-3): Add trade offers the instrument's instead.
+        costLabel: r.commission_per_lot === null ? null : `${moneyOf.get(r.account_id) ?? ""}${r.commission_per_lot} per unit`,
+        costPerLot: r.commission_per_lot === null ? null : Number(r.commission_per_lot),
+        rates: ratesOf(r.fx_rates),
+        range: { from: r.range_from, to: r.range_to },
       })),
     newSessionHref: "/backtest/new",
-    instruments: instruments.map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue })),
+    instruments: instruments.map((i) => ({ id: i.id, label: i.label, symbol: i.symbol, pipSize: i.pipSize, pipValue: i.pipValue, unit: i.unit, stepName: i.stepName, sizeStep: i.sizeStep, minSize: i.minSize, costs: i.costs })),
     models: models.map((m) => ({ id: m.id, label: m.name })),
     setups: Object.fromEntries(models.map((m) => [m.id, tagsForTrade(library.library, m.id).find((c) => c.kind === "setups")?.tags.map((t) => t.value) ?? []])),
     settings: { timeZone: settings.timeZone, anchorZone: settings.anchorZone, sessions: settings.sessions, executionWindows: settings.executionWindows },
@@ -122,5 +127,12 @@ export const loadTrades = cache(async (pathname: string) => {
   await requireUser(pathname);
   const { selection, accounts } = await loadSelection();
   const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
-  return { trades: data.slice(0, TRADES_PAGE), capped: data.length > TRADES_PAGE, accounts, selection, timeZone: settingsOrEmpty(await loadTradingSettings(pathname)).timeZone };
+  const saved = await loadTradingSettings(pathname);
+  // Each trade's size unit and price step (V1.2 P0-2), so a mix is never summed.
+  const specOf = new Map(saved.instruments.map((i) => [i.id, instrumentSpec(i)]));
+  const trades = data.slice(0, TRADES_PAGE).map((t) => {
+    const spec = specOf.get(t.instrumentId);
+    return spec ? { ...t, sizeUnit: spec.unit, stepName: spec.stepName } : t;
+  });
+  return { trades, capped: data.length > TRADES_PAGE, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
 });

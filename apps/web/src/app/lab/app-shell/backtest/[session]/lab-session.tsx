@@ -21,7 +21,7 @@ export function LabSession({ id }: { id: string }) {
       gradesRead
       links={LINKS}
       timeZone={LAB_BACKTEST_SESSIONS.timeZone}
-      workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" /> : null}
+      workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" /> : null}
     />
   );
 }

@@ -37,10 +37,15 @@ export interface PeriodFigures {
   readonly netMoney: number | null;
   readonly netPct: number | null;
   readonly grossMoney: number | null;
-  readonly grossPips: number;
+  /** Null when the trades are priced in different steps (pips and ticks): never added (V1.2 P0-2). */
+  readonly grossPips: number | null;
   readonly commission: number | null;
   readonly swap: number | null;
-  readonly volume: number;
+  /** Null when the trades are sized in different units (lots and contracts): never added (V1.2 P0-2). */
+  readonly volume: number | null;
+  /** The shared size unit ("lot") and price step ("pip") when there is one. */
+  readonly sizeUnit: string | null;
+  readonly stepName: string | null;
   /** Wins over trades with a result; null with none. */
   readonly winRatePct: number | null;
   /** Net R of the wins ÷ net R of the losses; null with no loss. */
@@ -104,6 +109,8 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
   const oneCurrency = currencies.size === 1 && live.length > 0;
   const netMoney = oneCurrency ? sum(live.map((t) => t.net!)) : null;
   const start = sum(accounts.map((a) => a.startBalance));
+  const units = new Set(live.map((t) => t.sizeUnit ?? "lot"));
+  const steps = new Set(live.map((t) => t.stepName ?? "pip"));
   return {
     trades: live.length,
     missed: rows.filter((t) => t.tradeType === "missed").length,
@@ -116,10 +123,12 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
     netMoney,
     netPct: netMoney !== null && start > 0 ? (netMoney / start) * 100 : null,
     grossMoney: oneCurrency ? sum(live.map((t) => t.gross ?? 0)) : null,
-    grossPips: sum(live.map((t) => t.pips ?? 0)),
+    grossPips: steps.size <= 1 ? sum(live.map((t) => t.pips ?? 0)) : null,
     commission: oneCurrency ? sum(live.map((t) => t.commission)) : null,
     swap: oneCurrency ? sum(live.map((t) => t.swap)) : null,
-    volume: sum(live.map((t) => t.lots ?? 0)),
+    volume: units.size <= 1 ? sum(live.map((t) => t.lots ?? 0)) : null,
+    sizeUnit: units.size === 1 ? [...units][0]! : units.size === 0 ? "lot" : null,
+    stepName: steps.size === 1 ? [...steps][0]! : steps.size === 0 ? "pip" : null,
     winRatePct: c.winRatePct,
     profitFactor: c.profitFactor,
     result: dayResult(live.map((t) => t.r), band),

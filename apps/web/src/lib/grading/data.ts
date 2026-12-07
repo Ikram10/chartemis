@@ -1,4 +1,5 @@
 import "server-only";
+import { ratesOf } from "@/lib/backtest/rates";
 import { checkExcursionFills, NOTIONAL_BALANCE, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -122,7 +123,9 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   // One trade: only its own account's ledger is needed (a busy backtest account stays under the read cap).
   const ledgerIds = only ? [rows[0]!.account_id] : accountIds;
 
-  const [reviews, results, tagRows, legs, closed, txs] = await Promise.all([
+  // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved.
+  const sessionIds = [...new Set(rows.flatMap((t) => (t.backtest_session_id ? [t.backtest_session_id] : [])))];
+  const [reviews, results, tagRows, legs, closed, txs, sessionRates] = await Promise.all([
     all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
       supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", ids).order("trade_id").range(f, t),
     ),
@@ -138,7 +141,11 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     all<Pick<Tables<"prop_transactions">, "account_id" | "kind" | "amount" | "occurred_on">>((f, t) =>
       supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),
     ),
+    sessionIds.length ? supabase.from("backtest_sessions").select("id, fx_rates").in("id", sessionIds) : Promise.resolve({ data: [] as { id: string; fx_rates: unknown }[], error: null }),
   ]);
+  // An unread session leaves its trades with no converted pip value (their risk shows as not known),
+  // never the page down.
+  const ratesOfSession = new Map((sessionRates.error ? [] : (sessionRates.data ?? [])).map((x) => [x.id, ratesOf(x.fx_rates)]));
 
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
   const legsOf = new Map<string, { side: string; price: number }[]>();
@@ -207,7 +214,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       lots: t.lots,
       pipSize: instrument.pipSize,
       // Risk uses the pip value at the entry rate (19 Nov decision), as Add trade and Import do.
-      pipValuePerLot: pipValueFor(instrument, account.currency, t.entry),
+      pipValuePerLot: pipValueFor(instrument, account.currency, t.entry, t.backtest_session_id ? ratesOfSession.get(t.backtest_session_id) : undefined),
       rResult: rResultOf(t, instrument.pipSize),
       balanceBefore: balance > 0 ? balance : backtest ? NOTIONAL_BALANCE : null,
       excursionIssues: excursion && !excursion.ok ? excursion.issues : [],

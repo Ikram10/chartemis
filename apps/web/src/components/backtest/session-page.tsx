@@ -60,7 +60,7 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-ochre">{view.riskWarning}</p> : null}
       {!gradesRead ? <p className="type-label text-ochre">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}
-      <RunningStrip session={view.row} description={view.description} />
+      <RunningStrip session={view.row} description={view.description} privateDescription={view.privateDescription} />
       {session.archived ? null : workbench}
       {view.trades.length ? (
         <SessionTrades trades={view.trades} tradeBase={links.tradeBase} timeZone={timeZone} />

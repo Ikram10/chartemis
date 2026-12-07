@@ -56,6 +56,11 @@ export interface TradePayload {
   readonly positionId?: string;
   /** The backtest session the trade belongs to (0027): required on a backtest account's new trade, never on a live one. */
   readonly backtestSessionId?: string | null;
+  /**
+   * The session's currency rates the trade was costed on (V1.2 P0-4, 0031): sent with every session
+   * trade, so a rate changed in between is refused under the session's lock instead of saved stale.
+   */
+  readonly fxRates?: Readonly<Record<string, number>>;
 }
 
 export interface TradePayloadInput {
@@ -71,6 +76,8 @@ export interface TradePayloadInput {
   readonly timeZone: string;
   /** The backtest session (0027, Q181); left out for a live account's trade. */
   readonly backtestSessionId?: string | null;
+  /** The session's rates the trade was costed on (0031); sent with the session, {} when it has none. */
+  readonly fxRates?: Readonly<Record<string, number>>;
 }
 
 export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, missed: boolean): RStatus {
@@ -121,7 +128,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     session: derived.session,
     window: derived.window,
     legs,
-    ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId } : {}),
+    ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId, fxRates: { ...(input.fxRates ?? {}) } } : {}),
   };
 }
 
