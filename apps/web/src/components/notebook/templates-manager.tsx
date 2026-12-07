@@ -49,7 +49,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       {error ? (
-        <p role="alert" className="type-label text-ochre">
+        <p role="alert" className="type-label text-warn">
           {error}
         </p>
       ) : null}
@@ -186,7 +186,7 @@ function NewTemplate({ onCreate }: { onCreate: TemplateActions["createTemplate"]
               </label>
               <Input id={nameId} value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${nameId}-error` : undefined} />
               {error ? (
-                <p id={`${nameId}-error`} className="type-label text-ochre">
+                <p id={`${nameId}-error`} className="type-label text-warn">
                   {error}
                 </p>
               ) : null}
@@ -259,7 +259,7 @@ function TemplateRow({ template, actions }: { template: NoteTemplate; actions: T
             <Textarea id={bodyId} value={body} rows={14} maxLength={20_000} onChange={(e) => setBody(e.target.value)} className="font-sans" />
           </div>
           {error ? (
-            <p role="alert" className="type-label text-ochre">
+            <p role="alert" className="type-label text-warn">
               {error}
             </p>
           ) : null}
@@ -308,7 +308,7 @@ function TemplateRow({ template, actions }: { template: NoteTemplate; actions: T
             <p className="type-label text-muted-foreground">No text yet.</p>
           )}
           {error ? (
-            <p role="alert" className="type-label text-ochre">
+            <p role="alert" className="type-label text-warn">
               {error}
             </p>
           ) : null}

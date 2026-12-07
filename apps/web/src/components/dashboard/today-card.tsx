@@ -153,7 +153,7 @@ export function TodayCard({
               </Link>
             ) : null}
             {/* A session your news rules block today is named, never offered as the next open (ux-reviewer). */}
-            {view.blocked ? <p className="type-label text-ochre">{view.blocked}</p> : null}
+            {view.blocked ? <p className="type-label text-warn">{view.blocked}</p> : null}
             {view.nextOpen ? <p className="type-label tabular-nums text-muted-foreground">{view.nextOpen}</p> : null}
           </div>
         ) : null
@@ -282,7 +282,7 @@ export function TodayCard({
                 <li key={l.key} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
                   <span className="text-muted-foreground">{l.times}</span>
                   <span className="font-medium">{l.name}</span>
-                  {l.text ? <span className={l.tone === "rule" ? "text-ochre" : l.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>{l.text}</span> : null}
+                  {l.text ? <span className={l.tone === "rule" ? "text-warn" : l.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>{l.text}</span> : null}
                 </li>
               ))}
             </ul>

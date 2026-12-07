@@ -28,7 +28,7 @@ export function InsightList({ insights, empty = "No insights." }: { insights: re
             <InsightMark size={16} className={cn("mt-0.5 shrink-0", tone.className)} />
             <div className="flex flex-col gap-0.5">
               <p className="type-body font-medium">
-                {insightLabel(i.key)} <span className={cn("type-label", tone.className)}>· {tone.word}</span>
+                {insightLabel(i.key)} <span className={cn("type-label", i.tone === "warning" ? "text-foreground" : tone.className)}>· {tone.word}</span>
               </p>
               <p className="type-label text-muted-foreground">{insightSentence(i, { privacy })}</p>
             </div>
@@ -51,7 +51,7 @@ export function DayInsightsButton({ insights, dayLabel }: { insights: readonly I
     <Popover>
       <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Insights for ${dayLabel}: ${insights.length}${watch ? `, ${watch} to watch` : ""}`} />}>
         <InsightMark size={16} className={watch ? "text-ochre" : "text-bronze"} />
-        {watch ? <span className="tabular-nums text-ochre">{watch} to watch</span> : <span className="tabular-nums text-muted-foreground">{insights.length}</span>}
+        {watch ? <span className="tabular-nums text-foreground">{watch} to watch</span> : <span className="tabular-nums text-muted-foreground">{insights.length}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-4">
         <p className="type-label text-muted-foreground">Insights · {dayLabel}</p>
@@ -75,7 +75,7 @@ export function InsightsPopover({ insights, defaultOpen = false }: { insights: r
     <Popover defaultOpen={defaultOpen}>
       <PopoverTrigger render={<Button variant="ghost" aria-label={`Insights ${count}: ${own.length} on this trade, ${day.length} on the day`} />}>
         <InsightMark size={18} className={watch ? "text-ochre" : "text-bronze"} />
-        Insights <span className={cn("tabular-nums", watch ? "text-ochre" : "text-muted-foreground")}>{count}</span>
+        Insights <span className={cn("tabular-nums", watch ? "text-foreground" : "text-muted-foreground")}>{count}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 gap-3 p-4">
         <p className="type-label text-muted-foreground">Insights · from your fills</p>

@@ -60,7 +60,7 @@ Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. To
 | laurel (gain) | #4FB98A | #12734F |
 | terracotta (loss) | #EE6A5E | #B53A27 |
 | crimson (rule break) | #F28AB3 | #9E1F54 |
-| ochre (warning) | #E9A23B | #834B00 |
+| ochre (warning: icons, outlines, Mistakes chips; warning text is foreground with an ochre ⚠, Ikram 7 Dec 2026) | #E9A23B | #A85200 |
 | moonlight (info) | #86A6F0 | #2F58B8 |
 | phase-lit / phase-shadow | #E7E9EE / #0A0E19 | #FFFFFF / #0F1626 |
 

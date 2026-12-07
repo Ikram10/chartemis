@@ -112,7 +112,7 @@ export function SessionGrading({ session, load, lab = false, initial, children }
       return (
         <div className="flex flex-col items-start gap-3">
           <p className="type-card-title">This trade can&apos;t be graded here</p>
-          <p className="type-label text-ochre" role="alert">
+          <p className="type-label text-warn" role="alert">
             {loaded.result.message}
           </p>
         </div>

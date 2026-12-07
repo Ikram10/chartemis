@@ -38,7 +38,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
   return (
     <>
       {notes.map((n) => (
-        <p key={n} className="type-label text-ochre" role="status">
+        <p key={n} className="type-label text-warn" role="status">
           {n}
         </p>
       ))}

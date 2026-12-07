@@ -604,7 +604,7 @@ function CompareControls({ view }: { view: CompareView }) {
           />
           <span className="type-label text-muted-foreground">R</span>
         </div>
-        <p id="bt-friction-help" className={cn("type-label max-w-64", frictionBad ? "text-ochre" : "text-muted-foreground")} role="status">
+        <p id="bt-friction-help" className={cn("type-label max-w-64", frictionBad ? "text-warn" : "text-muted-foreground")} role="status">
           {frictionBad ? "Friction is between 0 and 1R per trade." : (kept ?? "Slippage and fills a replay can't show, taken off each backtest trade here only.")}
         </p>
       </div>
@@ -774,7 +774,7 @@ function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) =>
       <TableCell className="text-right tabular-nums">
         {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
       </TableCell>
-      <TableCell className={cn("text-right tabular-nums", wide && "text-ochre")}>
+      <TableCell className={cn("text-right tabular-nums", wide && "text-warn font-semibold")}>
         {wide ? <TriangleAlert aria-hidden strokeWidth={1.5} className="mr-1 inline size-3 align-[-1px]" /> : null}
         {r.deltaPts === null ? "—" : signedPts(r.deltaPts)}
         {wide ? <span className="sr-only"> (marked: a gap of 5 points or more)</span> : null}
@@ -866,7 +866,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
   return (
     <div className="flex flex-col gap-6">
       {view.missingNote ? (
-        <p className="type-label text-ochre" role="status">
+        <p className="type-label text-warn" role="status">
           {view.missingNote}
         </p>
       ) : null}

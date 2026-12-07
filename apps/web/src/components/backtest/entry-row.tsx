@@ -602,7 +602,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </p>
       ) : null}
       {needsRate && instrument ? (
-        <p className="type-label flex flex-wrap items-baseline gap-x-2 text-ochre">
+        <p className="type-label flex flex-wrap items-baseline gap-x-2 text-warn">
           {noRateText(instrument, accountCurrency)}
           {editHref ? (
             <Link ref={rateLink} href={editHref as Route} className="font-medium text-foreground underline underline-offset-2">
@@ -833,7 +833,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   <X aria-hidden strokeWidth={1.5} />
                 </Button>
                 {bad ? (
-                  <p id={bad} className="type-label w-full text-ochre">
+                  <p id={bad} className="type-label w-full text-warn">
                     {partial.lines[n]}
                   </p>
                 ) : null}
@@ -869,7 +869,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             <Plus aria-hidden strokeWidth={1.5} /> Add instrument
           </Button>
         ) : null}
-        {partial.total ? <p className="type-label text-ochre">{partial.total}</p> : null}
+        {partial.total ? <p className="type-label text-warn">{partial.total}</p> : null}
         {shot ? (
           <p className="type-label inline-flex items-center gap-2 text-muted-foreground">
             <ImageIcon aria-hidden strokeWidth={1.5} className="size-4" />
@@ -898,7 +898,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       </form>
 
       {FIELD_ORDER.some((k) => shown(k)) ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
+        <ul className="type-label flex flex-col gap-1 *:text-warn">
           {FIELD_ORDER.filter((k) => shown(k)).map((k) => (
             <li key={k} id={`${id}-${k}-problem`}>
               {shown(k)}
@@ -933,28 +933,28 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </dl>
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
-      {clockProblem ? <p className="type-label text-ochre">{clockProblem}</p> : null}
+      {clockProblem ? <p className="type-label text-warn">{clockProblem}</p> : null}
       {sizing && (sizing.aboveSessionRisk || overCap) ? (
-        <p className="type-label text-ochre">
+        <p className="type-label text-warn">
           {riskNote(sizing)}
         </p>
       ) : null}
       {typos.length ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
+        <ul className="type-label flex flex-col gap-1 *:text-warn">
           {typos.map((x) => (
             <li key={x.text}>{`${x.text} A typo? Save asks before keeping it.`}</li>
           ))}
         </ul>
       ) : null}
       {warnings.length ? (
-        <ul className="type-label flex flex-col gap-1 text-ochre">
+        <ul className="type-label flex flex-col gap-1 *:text-warn">
           {warnings.map((w) => (
             <li key={w}>{w} It still saves.</li>
           ))}
         </ul>
       ) : null}
       {failed ? (
-        <p className="type-label text-ochre" role="alert">
+        <p className="type-label text-warn" role="alert">
           {failed}
         </p>
       ) : null}

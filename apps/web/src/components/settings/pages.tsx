@@ -79,7 +79,7 @@ function AddCommissionDialog({ defaultOpen }: { defaultOpen: boolean }) {
           }}
         >
           {checked && issues.length ? (
-            <p role="alert" className="type-label rounded-md bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-3 py-2 text-ochre">
+            <p role="alert" className="type-label rounded-md chip-warn px-3 py-2">
               {issues.length} {issues.length === 1 ? "field needs" : "fields need"} a value.
             </p>
           ) : null}

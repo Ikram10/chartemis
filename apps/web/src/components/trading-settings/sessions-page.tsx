@@ -89,7 +89,7 @@ function Timeline({ sessions, windows, flagged }: { sessions: readonly SessionSe
       </div>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 type-label text-muted-foreground">
         {sessions.map((s) => (
-          <span key={s.id} className={cn("tabular-nums", flagged.has(s.id) && "text-ochre")}>
+          <span key={s.id} className={cn("tabular-nums", flagged.has(s.id) && "text-warn")}>
             <span className="text-foreground">{s.label}</span> {clockText(s.start)}–{clockText(s.end)}
             {s.entriesAllowed ? "" : " · no entries"}
           </span>

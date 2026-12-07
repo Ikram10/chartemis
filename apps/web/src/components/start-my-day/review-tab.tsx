@@ -79,7 +79,7 @@ function Scale({ label, hint }: { label: string; hint: string }) {
         // Invalid in ochre, not crimson: crimson is kept for rule breaks (open question 27).
         className="h-9 w-24 tabular-nums"
       />
-      <p id={`${id}-hint`} className={cn("type-label", invalid ? "text-ochre" : "text-muted-foreground")}>
+      <p id={`${id}-hint`} className={cn("type-label", invalid ? "text-warn" : "text-muted-foreground")}>
         {invalid ? "Enter a whole number from 1 to 10." : hint}
       </p>
     </div>

@@ -4,7 +4,7 @@ import type { BacktestTrade } from "./figures";
 /** The stored grade in a few words (audit, Ikram 7 Dec 2026): the score and the saved verdict, never decided again. */
 export function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: boolean } {
   const s = t.snapshot;
-  if (!s) return { text: "To grade", tone: "text-ochre", toGrade: true };
+  if (!s) return { text: "To grade", tone: "text-warn", toGrade: true };
   if (s.discretionary) return { text: "Discretionary" };
   const score = `${s.score.passed} of ${s.score.total} ${s.score.basis === "sections" ? "sections" : "rules"}`;
   if (s.verdict === "rule-break") return { text: `${score} · Rule break`, tone: "text-crimson" };

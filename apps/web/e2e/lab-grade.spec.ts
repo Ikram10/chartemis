@@ -150,3 +150,19 @@ test("keys typed in a field are text, not shortcuts", async ({ page }) => {
   await expect(footer(page)).not.toContainText("ready to save");
   await expect(met).toHaveCount(before);
 });
+
+test("from 1280px the queue is a left rail beside the panel; below it, a row above", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade");
+  const nav = page.getByRole("navigation", { name: "Trades to grade" });
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toContainText("19 Nov 2026");
+  const rail = (await nav.boundingBox())!;
+  const panel = (await heading.boundingBox())!;
+  expect(rail.x + rail.width).toBeLessThanOrEqual(panel.x);
+  // A trade with no usable stop says so on its own line, with the warning mark.
+  await expect(nav.getByRole("link", { name: /12 Oct/ })).toContainText("Stop needed");
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const row = (await nav.boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual((await heading.boundingBox())!.y);
+});

@@ -64,6 +64,9 @@ Three view modes on one page: **Day**, **Week** and **Trade** (table).
 - **Day view:** day cards, newest first. Header (date, net, quick icons for mood, note, insights) over an intraday cumulative P&L sparkline and stats grid; expanded shows that day's trades and note.
 - **Trade view:** summary strip above a dense table: date/time, symbol, side, model, setup, window, net, R, stars, tags, reviewed. Column chooser, bulk actions, pagination. Row click opens the trade page.
 
+### 2.3a Grading (Grade)
+The queue of trades to grade is a **left rail** beside the grading panel from 1280px (Ikram, 7 Dec 2026): the count, one row per trade (a check once graded, "Stop needed" with ⚠ when it has no usable stop yet), then Practice. Below 1280px it is a row of chips above the panel. A backtest session's trade has no queue: its frame leads back to the session.
+
 ### 2.4 Trade page (seen — the most important screen)
 Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
 
@@ -177,6 +180,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 - Surfaces separate by elevation (`surface` + 1px top highlight in dark, soft shadow in light). Borders only for tables and inputs.
 - Primary (the one action, active nav): **brass** #D8B36A on Midnight, **ink** #0F1626 on Marble. Focus ring: brass on Midnight, **moonlight** #2F58B8 on Marble, so focus never looks like an ink selection. Brass on Marble is the bronze accent only (achievement, ornament). Never decorative fills, never for profit.
 - Data colours: laurel / terracotta for gain / loss, crimson (rose / wine, off the red–green axis) only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
+- **Warnings (Ikram, 7 Dec 2026):** warning text is ordinary foreground text with an ochre ⚠ (`text-warn`), never ochre words. Ochre stays only where the colour carries the meaning: icons, outlines, the invalid-field border and amber chips. Amber chips (Mistakes tags, warning flags) are ink text on an ochre tint with an ochre edge (`chip-warn`). Marble ochre is #A85200 (was #834B00, which read brown).
 - Check every chart palette for contrast against its surface and colour-blind separation before shipping.
 
 ### 5.2 Type

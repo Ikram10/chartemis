@@ -55,7 +55,7 @@ export function RitualHeader({ tab }: { tab: RitualTab }) {
             <>
               {/* What the user needs before closing is on the page, not in a tooltip. */}
               {TODAY_UNGRADED > 0 ? (
-                <p className="type-label text-ochre">
+                <p className="type-label text-warn">
                   {TODAY_UNGRADED === 1 ? "1 trade" : `${TODAY_UNGRADED} trades`} not graded ·{" "}
                   <Link href={GRADE_HREF} className="underline underline-offset-4">
                     Grade first

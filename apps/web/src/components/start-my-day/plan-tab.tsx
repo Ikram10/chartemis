@@ -98,7 +98,7 @@ export function TemplatePicker({
 }
 
 const OCHRE_CHIP =
-  "type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre tabular-nums";
+  "type-label inline-flex items-center gap-1.5 rounded-sm chip-warn px-2 py-1 tabular-nums";
 const sessionLabel = (id: string | null) => LAB_SETTINGS.sessions.find((x) => x.id === id)?.label ?? "blocked";
 
 /** What the news rules say about one release (risk_management §4). */

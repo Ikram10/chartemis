@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AA_TEXT, AA_UI, blend, contrastRatio, parseHex } from "./contrast";
-import { colour, grounds, TEXT_TOKENS, THEME_IDS, TINT_STRENGTH, TINTED_TOKENS, UI_TOKENS, VEINING_OPACITY } from "./tokens";
+import { colour, grounds, INK_CHIP_TOKENS, TEXT_TOKENS, THEME_IDS, TINT_STRENGTH, TINTED_TOKENS, UI_TOKENS, VEINING_OPACITY } from "./tokens";
 
 describe("contrast maths", () => {
   it("black on white is 21:1 and a colour on itself is 1:1", () => {
@@ -38,6 +38,15 @@ describe.each(THEME_IDS)("%s theme contrast", (theme) => {
     const token = colour(name, theme);
     for (const [ground, rgb] of allGrounds) {
       expect(contrastRatio(token, blend(rgb, token, TINT_STRENGTH)), `${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+
+  it.each(INK_CHIP_TOKENS)("ink text on a %s chip reaches 4.5:1, and its edge 3:1, on every ground", (name) => {
+    const token = colour(name, theme);
+    for (const [ground, rgb] of allGrounds) {
+      const fill = blend(rgb, token, TINT_STRENGTH);
+      expect(contrastRatio(colour("foreground", theme), fill), `text on ${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
+      expect(contrastRatio(token, fill), `${name} edge on ${ground}`).toBeGreaterThanOrEqual(AA_UI);
     }
   });
 

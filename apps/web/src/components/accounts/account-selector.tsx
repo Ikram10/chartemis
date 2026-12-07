@@ -102,7 +102,7 @@ export function AccountSelector({
           ) : null}
         </div>
         {message ? (
-          <p role="alert" className="type-label px-2 pt-2 text-ochre">
+          <p role="alert" className="type-label px-2 pt-2 text-warn">
             {message}
           </p>
         ) : null}

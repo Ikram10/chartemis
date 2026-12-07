@@ -1776,6 +1776,10 @@
   - the security advisor matches staging: 46 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
 - The CLI is linked back to staging. **V1.1 P1 and V1.2 (P0 and P1) are live.**
 
+## Backtest audit and warnings (7 Dec 2026; branch `claude/project-thread-x3z4qr`, PR #104; no migration)
+- **Audit fixes:** a backtest trade's grade page leads back to its session (no queue chips, Save not Save & next); the grading drawer's Save; "Stop needed" in the queue clears once a usable stop is typed; the session list shows each trade's grade and exit, with Grade again.
+- **Decided (Ikram, 7 Dec 2026):** warnings are foreground text with an ochre ⚠ (`text-warn`), never ochre words; ochre stays on icons, outlines and chips; amber chips are ink text on an ochre tint with an ochre edge (`chip-warn`); Marble ochre is #A85200. The Grade queue is a left rail beside the panel from 1280px (a chip row below). design-direction §2.3a and §5.1.
+
 ## Next actions, in order
 1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

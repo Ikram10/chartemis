@@ -98,7 +98,7 @@ export function LiveTradeTable({
                   ) : t.rStatus === "missed" ? (
                     <span className="text-muted-foreground">—</span>
                   ) : t.rStatus === "no-pip-value" ? (
-                    <span className="type-label text-ochre">Needs a pip value</span>
+                    <span className="type-label text-warn">Needs a pip value</span>
                   ) : (
                     <NoStopFlag reason={noStopReason(t.rStatus, t.stop, t.entry)} />
                   )}

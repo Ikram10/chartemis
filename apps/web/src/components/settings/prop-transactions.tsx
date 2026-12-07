@@ -95,7 +95,7 @@ function EntryDialog({
             </Field>
           </div>
           {message ? (
-            <p role="alert" className="type-label text-ochre">
+            <p role="alert" className="type-label text-warn">
               {message}
             </p>
           ) : null}
@@ -142,7 +142,7 @@ function DeleteEntry({ entry, money, onDelete }: { entry: PropTransaction; money
           </DialogDescription>
         </DialogHeader>
         {message ? (
-          <p role="alert" className="type-label text-ochre">
+          <p role="alert" className="type-label text-warn">
             {message}
           </p>
         ) : null}

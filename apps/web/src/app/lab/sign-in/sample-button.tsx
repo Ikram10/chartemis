@@ -10,7 +10,7 @@ export function SampleGoogleButton({ refused = false }: { refused?: boolean }) {
         Continue with Google
       </Button>
       {refused ? (
-        <p role="alert" className="type-body text-ochre">
+        <p role="alert" className="type-body text-warn">
           This Google account does not have access to Chartemis.
           <span className="block text-muted-foreground">Use another Google account, or ask for access.</span>
         </p>

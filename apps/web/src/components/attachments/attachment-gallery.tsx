@@ -185,7 +185,7 @@ export function AttachmentGallery({
         ) : null}
       </div>
       {loadError ? (
-        <p role="alert" className="type-label text-ochre">
+        <p role="alert" className="type-label text-warn">
           {loadError}
         </p>
       ) : null}
@@ -287,7 +287,7 @@ export function AttachmentGallery({
           e.target.value = "";
         }}
       />
-      <p role="status" aria-live="polite" className={cn("type-label", message ? "text-ochre" : uploading ? "text-muted-foreground" : "sr-only")}>
+      <p role="status" aria-live="polite" className={cn("type-label", message ? "text-warn" : uploading ? "text-muted-foreground" : "sr-only")}>
         {message ?? uploading ?? (items === null && !loadError ? "Loading screenshots" : "")}
       </p>
 

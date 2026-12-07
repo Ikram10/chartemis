@@ -25,7 +25,7 @@ const base = "type-label inline-flex h-6 items-center rounded-sm bg-raised px-2 
 export function TagChip({ category, value, label, description: saved, className }: TagChipProps) {
   const description = saved;
   const mistake = category === "mistakes";
-  const classes = cn(base, mistake && "gap-1.5 bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] text-ochre", className);
+  const classes = cn(base, mistake && "gap-1.5 chip-warn", className);
 
   const icon = mistake ? <TriangleAlert aria-hidden strokeWidth={2} className="size-3" /> : null;
 

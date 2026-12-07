@@ -8,7 +8,7 @@ type Tone = "crimson" | "ochre";
 
 const TONES: Record<Tone, string> = {
   crimson: "text-crimson bg-[color-mix(in_srgb,var(--color-crimson)_var(--tint-strength),transparent)]",
-  ochre: "text-ochre bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)]",
+  ochre: "chip-warn",
 };
 
 interface FlagProps {

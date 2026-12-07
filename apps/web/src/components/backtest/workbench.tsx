@@ -93,7 +93,7 @@ export function Workbench({
     return (
       <section className="card-surface flex flex-col items-start gap-2 p-5">
         <h2 className="type-card-title">Next trade</h2>
-        <p className="type-label text-ochre">{data.blocked}</p>
+        <p className="type-label text-warn">{data.blocked}</p>
         {data.needsInstrument && addInstrument ? (
           <Button type="button" variant="outline" size="sm" onClick={openAdd}>
             Add an instrument

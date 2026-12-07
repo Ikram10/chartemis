@@ -349,7 +349,7 @@ export function AddTrade({
                 <Field id={`${id}-date`} label={context.allowDiscretionary ? "Date" : "Date (UK)"} required>
                   <Input id={`${id}-date`} type="date" aria-required className="h-9" value={date} onChange={(e) => changeDate(e.target.value)} />
                   {session?.range && date && (date < session.range.from || date > session.range.to) ? (
-                    <p className="type-label text-ochre">{`Outside this session's market dates (${session.range.from} to ${session.range.to}). It still saves.`}</p>
+                    <p className="type-label text-warn">{`Outside this session's market dates (${session.range.from} to ${session.range.to}). It still saves.`}</p>
                   ) : null}
                 </Field>
               </div>
@@ -448,7 +448,7 @@ export function AddTrade({
                 const first = rows[0];
                 const early = first?.time ? rows.findIndex((r, i) => i > 0 && !r.nextDay && !!r.time && r.time < first.time) : -1;
                 return early > 0 ? (
-                  <p role="status" className="type-label text-ochre">
+                  <p role="status" className="type-label text-warn">
                     Fill {early + 1} is before fill 1. Closed the next day? Press +1d on fill {early + 1}.
                   </p>
                 ) : null;
@@ -477,7 +477,7 @@ export function AddTrade({
                   </span>
                 </div>
               ) : null}
-              {stale ? <p className="type-label text-ochre">The sizes or prices changed since costs were applied: apply them again, or check them.</p> : null}
+              {stale ? <p className="type-label text-warn">The sizes or prices changed since costs were applied: apply them again, or check them.</p> : null}
               <p className="sr-only" aria-live="polite">{costsNote}</p>
             </div>
           )}
@@ -489,7 +489,7 @@ export function AddTrade({
               required={!form.noStop}
               hint={
                 stopInvalid && d.stopCheck && !d.stopCheck.ok ? (
-                  <span id={`${id}-stop-error`} className="inline-flex items-center gap-1 text-ochre">
+                  <span id={`${id}-stop-error`} className="inline-flex items-center gap-1 text-warn">
                     <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {STOP_WORDS[d.stopCheck.reason]}
                   </span>
                 ) : undefined
@@ -531,7 +531,7 @@ export function AddTrade({
               </p>
             ) : null}
             {error ? (
-              <p role="alert" className="type-label inline-flex items-center gap-1 text-ochre">
+              <p role="alert" className="type-label inline-flex items-center gap-1 text-warn">
                 <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {error}
               </p>
             ) : null}
@@ -558,7 +558,7 @@ export function AddTrade({
               A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : `${formatRatio(d.plannedR)}R`}.
             </p>
           ) : d.pipValueNeeded ? (
-            <p className="type-label inline-flex items-start gap-1 text-ochre">
+            <p className="type-label inline-flex items-start gap-1 text-warn">
               <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
               {session
                 ? `This pair is valued in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. Add a ${d.pipValueNeeded.instrumentCurrency} rate to the session (Edit session) to work out the result.`
@@ -684,7 +684,7 @@ function SizeHelper({ form, context, symbol, onUse }: { form: TradeForm; context
       </p>
       <p className="type-label text-muted-foreground tabular-nums">Risks {hidden ? MASK : usd(size.risk, { signed: false })} before costs (rounded down).</p>
       {size.aboveRisk ? (
-        <p className="type-label inline-flex items-start gap-1 text-ochre">
+        <p className="type-label inline-flex items-start gap-1 text-warn">
           <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
           Even the smallest size risks more than {pct}%: the stop is wide for this balance.
         </p>

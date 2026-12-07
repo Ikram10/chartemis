@@ -50,7 +50,7 @@ function SaveBlueprintDialog({ account, taken, onSave, onClose }: { account: Acc
           </label>
           <Input id="blueprint-name" value={name} onChange={(e) => (setName(e.target.value), setProblem(""))} aria-invalid={problem ? true : undefined} aria-describedby={problem ? "blueprint-name-problem" : undefined} autoFocus />
           {problem ? (
-            <span id="blueprint-name-problem" className="type-label text-ochre">
+            <span id="blueprint-name-problem" className="type-label text-warn">
               {problem}
             </span>
           ) : null}

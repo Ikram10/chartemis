@@ -114,7 +114,7 @@ export function TradingSettingsView({ accounts, onSave }: { accounts: readonly B
             </Button>
             <hr className="border-border" />
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <span role="status" className={cn("type-label", status?.problem ? "text-ochre" : "text-muted-foreground")}>
+              <span role="status" className={cn("type-label", status?.problem ? "text-warn" : "text-muted-foreground")}>
                 {saving ? "Saving…" : (status?.text ?? (onSave ? "" : LAB_NOTE))}
               </span>
               <Button type="submit" disabled={saving}>

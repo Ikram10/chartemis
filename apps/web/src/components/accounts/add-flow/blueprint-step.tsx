@@ -106,7 +106,7 @@ function RenameDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
           </label>
           <Input id="rename-blueprint" value={name} onChange={(e) => (setName(e.target.value), setRefused(""))} aria-invalid={problem ? true : undefined} aria-describedby={problem ? "rename-blueprint-problem" : undefined} autoFocus />
           {problem ? (
-            <span id="rename-blueprint-problem" className="type-label text-ochre">
+            <span id="rename-blueprint-problem" className="type-label text-warn">
               {problem}
             </span>
           ) : null}
@@ -137,7 +137,7 @@ function DeleteDialog({ blueprint, onClose }: { blueprint: MyBlueprint; onClose:
           <DialogDescription>Only the blueprint goes. Accounts you made from it keep their rules.</DialogDescription>
         </DialogHeader>
         {refused ? (
-          <p role="alert" className="type-label text-ochre">
+          <p role="alert" className="type-label text-warn">
             {refused}
           </p>
         ) : null}

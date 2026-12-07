@@ -46,7 +46,7 @@ export function Field({ id, label, children, issue, hint, className, required }:
       </span>
       {control}
       {issue ? (
-        <span id={issueId} className="type-label inline-flex items-center gap-1 text-ochre">
+        <span id={issueId} className="type-label inline-flex items-center gap-1 text-warn">
           <TriangleAlert aria-hidden strokeWidth={2} className="size-3" />
           {issue.level === "warning" ? "Check: " : ""}
           {issue.message}

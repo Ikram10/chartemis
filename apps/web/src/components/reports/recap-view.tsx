@@ -15,7 +15,7 @@ import type { RepEdgeScan, RepRecap, RepRecapInsight, RepRecapLine } from "@/lib
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
 
 const INSIGHTS_LEVEL = Object.fromEntries(Object.values(INSIGHTS).map((m) => [m.key, m.level]));
-const TONE_CLASS = { warning: "text-ochre", positive: "text-laurel", info: "text-moonlight" } as const;
+const TONE_CLASS = { warning: "text-warn", positive: "text-laurel", info: "text-moonlight" } as const;
 const TONE_WORD = { warning: "Watch", positive: "Good", info: "Note" } as const;
 
 /** The period's insights, counted (5E). */
@@ -37,7 +37,7 @@ function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] })
                 ) : (
                   i.label
                 )}{" "}
-                <span className={cn("type-label", TONE_CLASS[i.tone])}>· {TONE_WORD[i.tone]}</span>
+                <span className="type-label">· <span className={TONE_CLASS[i.tone]}>{TONE_WORD[i.tone]}</span></span>
               </span>
               <span className="tabular-nums text-muted-foreground">{i.count} {INSIGHTS_LEVEL[i.key] === "day" ? (i.count === 1 ? "day" : "days") : i.count === 1 ? "trade" : "trades"}</span>
             </li>

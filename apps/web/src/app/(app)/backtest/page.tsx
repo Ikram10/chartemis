@@ -25,7 +25,7 @@ async function Home() {
   if (!view.sessions.length && !view.noSession?.trades) return <BacktestStart kind="session" newHref={view.newSessionHref} />;
   return (
     <>
-      {data.capped ? <p className="type-label text-ochre">Your newest 5,000 backtest trades are read; older ones aren&apos;t in these figures.</p> : null}
+      {data.capped ? <p className="type-label text-warn">Your newest 5,000 backtest trades are read; older ones aren&apos;t in these figures.</p> : null}
       <BacktestHome {...view} />
     </>
   );

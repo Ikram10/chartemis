@@ -37,7 +37,7 @@ export function GoogleSignIn() {
       </Button>
       {message ? (
         // A refusal is not a rule break, so it is ochre, not crimson (design-direction §5.1).
-        <p role="alert" className="type-body text-ochre">
+        <p role="alert" className="type-body text-warn">
           {message}
           {!failed && error === "not-allowed" ? <span className="block text-muted-foreground">Use another Google account, or ask for access.</span> : null}
         </p>

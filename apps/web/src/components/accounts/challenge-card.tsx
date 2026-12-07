@@ -17,7 +17,7 @@ function StateChip({ state }: { state: FloorState }) {
     clear: { text: "Clear", className: "bg-raised text-muted-foreground" },
     hit: { text: "Limit hit", className: "bg-crimson/15 text-crimson" },
     "needs-equity": { text: "Needs live equity", className: "bg-moonlight/15 text-moonlight" },
-    "limit-above-base": { text: "Limit above the base balance", className: "bg-ochre/15 text-ochre" },
+    "limit-above-base": { text: "Limit above the base balance", className: "chip-warn" },
   };
   const s = styles[state];
   return <span className={cn("type-label inline-flex h-6 items-center rounded-sm px-2 font-medium", s.className)}>{s.text}</span>;

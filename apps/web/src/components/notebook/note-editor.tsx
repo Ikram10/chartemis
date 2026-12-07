@@ -117,7 +117,7 @@ export function NoteEditor({
         <Button variant={empty ? "default" : "secondary"} size="sm" onClick={() => setPicking(true)}>
           <FileText aria-hidden strokeWidth={1.5} /> {empty ? "Use a template" : "Template"}
         </Button>
-        <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-ochre" : "text-muted-foreground")}>
+        <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
           {text}
           {status.kind === "error" && status.stopped ? (
             <>

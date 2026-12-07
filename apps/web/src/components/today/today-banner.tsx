@@ -69,7 +69,7 @@ export function TodayBanner({
       {stop.length || lastImport ? (
         <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2">
           {stop.length ? (
-            <p role="status" className="type-label flex items-start gap-1.5 text-ochre">
+            <p role="status" className="type-label flex items-start gap-1.5 text-warn">
               <AlertTriangle aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
               <span>
                 <span className="font-medium">Consider stopping for today.</span> {stop.join(" ")}
