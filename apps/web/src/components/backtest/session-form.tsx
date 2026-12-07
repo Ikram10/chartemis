@@ -201,8 +201,8 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-1">Sizing and costs</legend>
         <p className="type-label text-muted-foreground sm:col-span-2">The session&apos;s risk % is checked when you grade its trades, and Add trade books its costs per lot on the exit fills when you apply them.</p>
-        {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1.00 lot a trade.")}
-        {field("commissionPerLot", `Costs per lot (${autoAccount?.currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "0", hint: true }), "Commission per lot, round turn.")}
+        {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1 unit a trade (or the instrument's smallest size).")}
+        {field("commissionPerLot", `Cost per unit (${autoAccount?.currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "Instrument's own", hint: true }), "Round turn, for every trade in this session. Leave blank to use each instrument's own costs.")}
         {warning ? (
           <p className="type-label text-ochre sm:col-span-2" role="status">
             {warning}

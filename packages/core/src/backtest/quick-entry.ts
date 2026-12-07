@@ -3,27 +3,31 @@
  * exit) into a core `EntryForm` with one entry fill and one exit fill, so `deriveEntry` and
  * `tradePayload` work unchanged and R stays after costs (non-negotiable 2).
  *
- * - **Lots** = balance × the session's risk % ÷ (stop pips × pip value per lot), rounded down to
- *   0.01 lot, so the risk never exceeds the session's risk % (the fixture month's $1,000 cap is not used).
- * - **Commission** = the session's cost per lot × lots, booked on the exit fill as a cTrader file books
- *   it on the closing deal.
+ * - **Size** = balance × the session's risk % ÷ (stop pips × pip value per unit), rounded down to the
+ *   instrument's size step (0.01 lot, 1 contract…; V1.2 P0-2), so the risk never exceeds the session's
+ *   risk % (the fixture month's $1,000 cap is not used).
+ * - **Costs (V1.2 P0-3):** the session's cost per unit × size when the session sets one (an override,
+ *   so sessions saved before keep their figures), else the instrument's own costs (core `tradeCosts`).
+ *   Both are booked on the exit fill, as a cTrader file books them on the closing deal.
+ * - **Rates (V1.2 P0-4):** a pip value in another currency than the account's uses the session's fixed
+ *   rate for it; with none, the row can't be sized or saved (Q115).
  * - **Guardrail 1:** with no balance (or one at or below 0) the trade is sized on a notional 10,000;
- *   with no risk % (or 0) it is 1.00 lot. Lots are never 0: a stop so wide that the rounding gives 0
- *   uses 0.01 lot and says so.
- * - **Pip value (Q115):** a pip value in another currency than the account's gives no sizing and no
- *   form, so the row can't be saved until one exists.
+ *   with no risk % (or 0) it is 1 unit (or the instrument's minimum, when that is larger). Size is
+ *   never 0: a stop so wide that the rounding gives less than the minimum uses the minimum and says so.
  * - **Q183:** `balanceUsed` is the balance the trade was sized on (the account's, else the notional
  *   one); the grading panel checks the risk cap against it.
  */
 
-import type { Instrument } from "../settings/types";
+import { instrumentSpec, type Instrument } from "../settings/types";
+import { cents, floorToStep, tradeCosts } from "../trade/costs";
 import type { EntryForm, FillSide } from "../trade/entry";
-import { pipValueFor } from "../trade/pip";
+import { pipValueFor, type CurrencyRates } from "../trade/pip";
 import { validateStop, type Direction } from "../trade/stop";
 import { parseWallTime } from "../time/zones";
 
 export const NOTIONAL_BALANCE = 10_000;
 export const FALLBACK_LOTS = 1;
+/** The size step of an instrument that names none (0.01 lot). */
 export const MIN_LOTS = 0.01;
 
 export interface QuickEntryRow {
@@ -38,14 +42,16 @@ export interface QuickEntryRow {
 }
 
 export interface QuickEntrySession {
-  /** % of the balance risked per trade; null or 0 = sized at 1.00 lot. */
+  /** % of the balance risked per trade; null or 0 = sized at 1 unit. */
   readonly riskPct: number | null;
-  /** Round-turn cost per lot, in the account's currency, ≥ 0. */
-  readonly commissionPerLot: number;
+  /** Round-turn cost per unit, in the account's currency, ≥ 0; null = the instrument's own costs. */
+  readonly commissionPerLot: number | null;
+  /** Fixed rates from a foreign pip-value currency into the account's (V1.2 P0-4). */
+  readonly rates?: CurrencyRates;
 }
 
 export interface QuickEntryContext {
-  readonly instrument: Pick<Instrument, "symbol" | "pipSize" | "pipValue">;
+  readonly instrument: Pick<Instrument, "symbol" | "pipSize" | "pipValue" | "sizeStep" | "minSize" | "costs">;
   readonly accountCurrency: string;
   /** The account's balance before the trade, or null when unknown. */
   readonly balance: number | null;
@@ -55,11 +61,15 @@ export type SizingKind = "risk" | "notional" | "fixed" | "minimum";
 
 export interface QuickEntrySizing {
   readonly lots: number;
-  /** "risk": on the account's balance; "notional": on 10,000; "fixed": 1.00 lot; "minimum": 0.01 lot. */
+  /** "risk": on the account's balance; "notional": on 10,000; "fixed": 1 unit; "minimum": the instrument's minimum. */
   readonly kind: SizingKind;
   /** The balance the trade was sized on (Q183): the account's, else the notional 10,000. */
   readonly balanceUsed: number;
   readonly commission: number;
+  /** The fee per trade (V1.2 P0-3; 0 with a session override). */
+  readonly fee: number;
+  /** "session": the session's cost per unit; "instrument": the instrument's own costs. */
+  readonly costSource: "session" | "instrument";
   /** The risk these lots take, in % of `balanceUsed` (before costs). */
   readonly riskPct: number;
   /**
@@ -80,13 +90,11 @@ export interface QuickEntryResult {
 }
 
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
-const cents = (v: number): number => Math.round(v * 100) / 100;
-/** Rounded down to 0.01 lot, with a little slack for binary fractions (0.29 × 100 = 28.999…). */
-const floorLots = (v: number): number => Math.floor(v * 100 + 1e-9) / 100;
 
 export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, ctx: QuickEntryContext): QuickEntryResult {
   const none = (problem: QuickEntryProblem): QuickEntryResult => ({ form: null, sizing: null, problem });
-  if (!finite(session.commissionPerLot) || session.commissionPerLot < 0) return none("cost");
+  const override = session.commissionPerLot;
+  if (override !== null && (!finite(override) || override < 0)) return none("cost");
   // Wall times in one zone keep their order in UTC, so the user's zone isn't needed to order them;
   // deriveEntry still reads them in that zone (skipped and repeated hours are refused there).
   const opened = parseWallTime(row.openTime, "UTC");
@@ -97,26 +105,31 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
   // The same check deriveEntry makes, so a stop it would refuse is never sized.
   if (!validateStop(row.direction, row.entry, row.stop).ok) return none("stop");
 
-  const perLot = pipValueFor(ctx.instrument, ctx.accountCurrency, row.entry);
+  const perLot = pipValueFor(ctx.instrument, ctx.accountCurrency, row.entry, session.rates);
   if (perLot === null || !(perLot > 0)) return none("pip-value");
 
   const ownBalance = finite(ctx.balance) && ctx.balance > 0 ? ctx.balance : null;
   const balanceUsed = ownBalance ?? NOTIONAL_BALANCE;
   let lots: number;
   let kind: SizingKind;
+  const { sizeStep, minSize } = instrumentSpec(ctx.instrument);
   if (!finite(session.riskPct) || session.riskPct <= 0) {
-    lots = FALLBACK_LOTS;
+    lots = Math.max(floorToStep(FALLBACK_LOTS, sizeStep), minSize);
     kind = "fixed";
   } else {
     const pips = Math.abs(row.entry - row.stop) / ctx.instrument.pipSize;
-    lots = floorLots((balanceUsed * session.riskPct) / 100 / (pips * perLot));
+    lots = floorToStep((balanceUsed * session.riskPct) / 100 / (pips * perLot), sizeStep);
     kind = ownBalance === null ? "notional" : "risk";
-    if (lots < MIN_LOTS) {
-      lots = MIN_LOTS;
+    if (lots < minSize) {
+      lots = minSize;
       kind = "minimum";
     }
   }
-  const commission = cents(session.commissionPerLot * lots);
+  const own = override === null ? tradeCosts({ instrument: ctx.instrument, accountCurrency: ctx.accountCurrency, entry: row.entry, exit: row.exit, size: lots, rates: session.rates }) : null;
+  // The pip value converted above, so the costs convert at the same rate.
+  if (override === null && own === null) return none("pip-value");
+  const commission = override !== null ? cents(override * lots) : own!.commission;
+  const fee = override !== null ? 0 : own!.fee;
   const stopPips = Math.abs(row.entry - row.stop) / ctx.instrument.pipSize;
   const riskPct = ((lots * stopPips * perLot) / balanceUsed) * 100;
   const aboveSessionRisk = kind === "minimum" && finite(session.riskPct) && riskPct > session.riskPct;
@@ -125,7 +138,7 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     instrument: ctx.instrument,
     fills: [
       { time: row.openTime, side: open, price: row.entry, lots, commission: 0, fee: 0 },
-      { time: row.closeTime, side: close, price: row.exit, lots, commission, fee: 0 },
+      { time: row.closeTime, side: close, price: row.exit, lots, commission, fee },
     ],
     stop: row.stop,
     // A target on the loss side is left out (no planned R), so the trade still saves (the row warns).
@@ -135,5 +148,5 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     missed: false,
     planned: { time: row.openTime, side: open, entry: row.entry },
   };
-  return { form, sizing: { lots, kind, balanceUsed, commission, riskPct, aboveSessionRisk }, problem: null };
+  return { form, sizing: { lots, kind, balanceUsed, commission, fee, costSource: override !== null ? "session" : "instrument", riskPct, aboveSessionRisk }, problem: null };
 }

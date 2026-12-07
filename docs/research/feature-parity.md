@@ -185,7 +185,9 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 - **Sequence curve:** cumulative net R by trade number #1…#N, ordered `opened_at, closed_at, id`; drawdown = the fall from the curve's highest point, starting at 0. A trade with no R is left out and counted.
 - **Friction:** R per trade (Q178), subtracted from each backtest trade with R on Compare only; never stored.
 - **Adherence drift:** per rule, follow rate (met ÷ decided) live − backtest, in points, with n on each side; greyed under 10 decided trades on either side.
-- **Quick-entry sizing:** lots = balance × risk % ÷ (stop pips × pip value), rounded down to 0.01; commission = cost per lot × lots, so R stays after costs. With no balance (or a zero one) a notional 10,000; with no risk %, 1.00 lot.
+- **Quick-entry sizing:** size = balance × risk % ÷ (stop pips × pip value per unit), rounded down to the instrument's size step (0.01 lot, 1 contract…), never below its smallest size (V1.2 P0-2). With no balance (or a zero one) a notional 10,000; with no risk %, 1 unit (or the smallest size when larger).
+- **Quick-entry costs (V1.2 P0-3):** the session's cost per unit × size when the session sets one; else the instrument's own: commission per unit × size + % of notional × (entry + exit notional), notional = price × size × (pip value ÷ pip size), and a fee per trade. R stays after costs.
+- **Session rates (V1.2 P0-4):** a pip value (and the instrument's costs) in another currency than the account's uses the session's fixed rate for that currency; with none there is no size and no R (Q115). Rates lock once the session has trades or imports. Live trades never convert.
 - **Firm rules** don't apply to backtest accounts (Q182).
 - **Grading a backtest trade (Q183, Ikram 2 Dec 2026):** the risk cap is checked on the balance the trade was sized on (the ledger, else the notional 10,000); the −5% drawdown cut doesn't apply on backtest accounts.
 - **Sessions:** every new backtest trade belongs to a session (Q181), and its model is the session's.

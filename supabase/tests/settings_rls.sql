@@ -199,7 +199,13 @@ begin
     ('symbol', jsonb_set(rows, '{1,symbol}', '"US 30"'), 'US 30: a symbol is 1–20 letters, digits or . _ / -.'),
     ('pip size', jsonb_set(rows, '{1,pipSize}', '0'), 'USDCAD: the pip size must be above 0.'),
     ('pip value', jsonb_set(rows, '{1,pipValue,amount}', '-1'), 'USDCAD: the pip value must be above 0.'),
-    ('label', jsonb_set(rows, '{1,label}', '""'), 'USDCAD needs a name.')
+    ('label', jsonb_set(rows, '{1,label}', '""'), 'USDCAD needs a name.'),
+    -- V1.2 P0-2 to P0-4 (0030).
+    ('unit', jsonb_set(rows, '{1,unit}', '"bar"'), 'USDCAD: choose a unit.'),
+    ('currency', jsonb_set(rows, '{1,pipValue,currency}', '"usd"'), 'USDCAD: a currency is three capital letters, like USD.'),
+    ('min size', jsonb_set(jsonb_set(rows, '{1,sizeStep}', '1'), '{1,minSize}', '0.5'), 'USDCAD: the smallest size must be a whole number of size steps, from one step to 1,000,000.'),
+    ('commission', jsonb_set(rows, '{1,costs}', '{"commissionPerUnit": 0.00001}'), 'USDCAD: commission per unit must be from 0 to 10,000, with at most 4 decimals.'),
+    ('notional', jsonb_set(rows, '{1,costs}', '{"notionalPct": 11}'), 'USDCAD: the % of notional must be from 0 to 10, with at most 4 decimals.')
   ) v(name, doc, expected) loop
     msg := null;
     begin
@@ -228,6 +234,22 @@ begin
   n := (select rev from public.instruments where id = i1);
   v := public.save_instruments(jsonb_build_array(jsonb_set(rows -> 0, '{symbol}', '"USDCAD"'), jsonb_set(rows -> 1, '{symbol}', '"EURUSD"')), v);
   if (select rev from public.instruments where id = i1) <> n then raise exception 'FAILED: a reorder bumped a row''s rev'; end if;
+  -- V1.2 P0-2 to P0-4 (0030): the spec, the pip value's currency and the costs save, and move the row's rev.
+  v := public.save_instruments(jsonb_build_array(
+    jsonb_set(rows -> 0, '{symbol}', '"USDCAD"') || jsonb_build_object('assetClass', 'future', 'unit', 'contract', 'stepName', 'tick', 'sizeStep', 1, 'minSize', 2,
+      'pipValue', jsonb_build_object('kind', 'fixed', 'amount', 12.5, 'currency', 'EUR'),
+      'costs', jsonb_build_object('commissionPerUnit', 4.5, 'feePerTrade', 1.25, 'notionalPct', 0.0005)),
+    jsonb_set(rows -> 1, '{symbol}', '"EURUSD"')), v);
+  if (select (asset_class, unit, step_name, size_step, min_size, pip_value_currency, commission_per_unit, fee_per_trade, notional_pct, rev > n)
+             is distinct from ('future'::text, 'contract'::text, 'tick'::text, 1::numeric, 2::numeric, 'EUR'::text, 4.5::numeric, 1.25::numeric, 0.0005::numeric, true)
+      from public.instruments where id = i1) then
+    raise exception 'FAILED: the contract spec, currency and costs did not save';
+  end if;
+  -- Absent keys write the defaults (a lot in pips, 0.01 step, USD, no costs).
+  if (select (unit, step_name, size_step, min_size, pip_value_currency, commission_per_unit) is distinct from ('lot'::text, 'pip'::text, 0.01::numeric, 0.01::numeric, 'USD'::text, null::numeric)
+      from public.instruments where id = i2) then
+    raise exception 'FAILED: an instrument with no spec did not take the defaults';
+  end if;
   -- Bad instrument lists are 22023.
   for tc in select * from (values
     ('not an array', '{}'::jsonb),

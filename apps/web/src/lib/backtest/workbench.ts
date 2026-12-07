@@ -27,7 +27,7 @@ export interface WorkbenchData {
   readonly defaultSymbol: string | null;
   readonly settings: TradingSettings;
   readonly riskCapPct: number | null;
-  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number };
+  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null };
   readonly range: { readonly from: string; readonly to: string; readonly label: string };
   /** The market date the first row starts on: the session's latest trade, else the range's start. */
   readonly startDate: string;

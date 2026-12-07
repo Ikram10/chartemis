@@ -626,6 +626,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   { path: "/lab/settings/sessions/problem", title: "Settings, sessions, a problem", description: "An overlapping session: shown beside it, nothing saved." },
   { path: "/lab/settings/news", title: "Settings, news", description: "The release list, each with its rule, and what they do to sample events." },
   { path: "/lab/settings/instruments", title: "Settings, instruments", description: "Your instruments with pip size and pip value; add, move, archive." },
+  { path: "/lab/settings/instruments/open", title: "Settings, instruments, contract and costs", description: "Every instrument with its contract and costs open (V1.2 P0-2, P0-3)." },
   {
     path: "/lab/settings/rules-fees",
     title: "Settings, take profit / stop loss",

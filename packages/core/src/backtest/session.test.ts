@@ -10,6 +10,7 @@ const ok: BacktestSessionInput = {
   rangeTo: "2026-03-20",
   symbol: " eurusd ",
   riskPct: 1,
+  fxRates: {},
   commissionPerLot: 5,
   targetTrades: 30,
 };

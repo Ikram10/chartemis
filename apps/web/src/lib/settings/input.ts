@@ -4,12 +4,11 @@
  * the whole input unreadable (null), never a partial save. Whether the values make sense is core's
  * `settingsIssues` / `instrumentIssues`, run by the action after this.
  */
-import type { ExecutionWindowSetting, Instrument, NewsMode, NewsReleaseSetting, SessionSetting, TradingSettings } from "@chartemis/core";
+import { ASSET_CLASSES, SIZE_UNITS, STEP_NAMES, type ExecutionWindowSetting, type NewsMode, type NewsReleaseSetting, type SessionSetting, type TradingSettings } from "@chartemis/core";
 import type { InstrumentRow } from "@/components/trading-settings/store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODES: readonly NewsMode[] = ["session", "window", "warn"];
-const ASSET_CLASSES: readonly Instrument["assetClass"][] = ["forex", "index", "commodity", "crypto", "other"];
 
 class Unreadable extends Error {}
 const fail = (): never => {
@@ -77,18 +76,35 @@ export function parseSettings(v: unknown): TradingSettings | null {
   }
 }
 
+/** One of a fixed list, else unreadable. */
+const oneOf = <T extends string>(v: unknown, values: readonly T[]): T => (values as readonly unknown[]).includes(v) ? (v as T) : fail();
+/** An optional number: absent = the default, null kept as null. */
+const optNum = (v: unknown): number | null | undefined => (v === undefined ? undefined : numOrNull(v));
+
+/**
+ * One instrument, with its contract spec, the pip value's currency and its costs (V1.2 P0-2 to P0-4).
+ * Absent fields keep core's defaults (a lot in pips, 0.01 step, USD, no costs); whether a value makes
+ * sense is `instrumentIssues`.
+ */
 function instrument(v: unknown): InstrumentRow {
   const o = obj(v);
   const p = obj(o.pipValue);
   const kind = p.kind === "fixed" || p.kind === "quoteDivided" ? p.kind : fail();
-  const assetClass = ASSET_CLASSES.includes(o.assetClass as Instrument["assetClass"]) ? (o.assetClass as Instrument["assetClass"]) : fail();
+  const costs = o.costs === undefined ? {} : obj(o.costs);
+  const sizeStep = optNum(o.sizeStep);
+  const minSize = optNum(o.minSize);
   return {
     id: typeof o.id === "string" && UUID.test(o.id) ? o.id.toLowerCase() : fail(),
     symbol: text(o.symbol),
     label: text(o.label),
-    assetClass,
+    assetClass: oneOf(o.assetClass, ASSET_CLASSES),
     pipSize: num(o.pipSize),
-    pipValue: { kind, amount: num(p.amount) },
+    pipValue: { kind, amount: num(p.amount), ...(p.currency === undefined ? {} : { currency: text(p.currency, 10) }) },
+    ...(o.unit === undefined ? {} : { unit: oneOf(o.unit, SIZE_UNITS) }),
+    ...(o.stepName === undefined ? {} : { stepName: oneOf(o.stepName, STEP_NAMES) }),
+    ...(sizeStep === undefined || sizeStep === null ? {} : { sizeStep }),
+    ...(minSize === undefined || minSize === null ? {} : { minSize }),
+    costs: { commissionPerUnit: optNum(costs.commissionPerUnit) ?? null, feePerTrade: optNum(costs.feePerTrade) ?? null, notionalPct: optNum(costs.notionalPct) ?? null },
     archived: bool(o.archived),
   };
 }

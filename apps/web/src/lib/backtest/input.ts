@@ -35,7 +35,7 @@ export function parseSessionForm(v: unknown): SessionFormValues | null {
   return Object.fromEntries(KEYS.map((k) => [k, o[k]])) as unknown as SessionFormValues;
 }
 
-/** The payload 0027 takes, from the form. Cost per lot blank = 0. */
+/** The payload 0027/0030 take, from the form. Cost per unit blank = each instrument's own costs (V1.2 P0-3). */
 export function sessionPayloadOf(f: SessionFormValues): BacktestSessionPayload {
   return sessionPayload({
     name: f.name,
@@ -46,7 +46,9 @@ export function sessionPayloadOf(f: SessionFormValues): BacktestSessionPayload {
     rangeTo: f.rangeTo.trim(),
     symbol: f.symbol,
     riskPct: readNumber(f.riskPct),
-    commissionPerLot: readNumber(f.commissionPerLot) ?? 0,
+    commissionPerLot: readNumber(f.commissionPerLot),
+    // The session form names no rates yet (V1.2 P0-4, PR 2): an edit keeps the stored ones (`saveSession`).
+    fxRates: {},
     targetTrades: readNumber(f.targetTrades),
   });
 }

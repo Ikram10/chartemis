@@ -38,7 +38,7 @@ export interface EntryRowProps {
   readonly startDate: string;
   /** Prices and times to start from (the lab's sample row). */
   readonly start?: QuickEntryRow;
-  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number };
+  readonly sizing: { readonly riskPct: number | null; readonly commissionPerLot: number | null };
   /** The account's balance just before a trade opening at this instant (ms), or null when unknown. */
   readonly balanceAt: (at: number) => number | null;
   readonly riskCapPct: number | null;
