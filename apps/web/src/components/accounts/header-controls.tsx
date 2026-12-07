@@ -7,7 +7,7 @@ import { selectAccounts } from "@/lib/accounts/actions";
 import { loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
 import { loadDataset } from "@/lib/analytics/dataset";
-import { pageSteps, type PageSteps } from "@/lib/steps";
+import { mixedStepsReason, pageSteps, type PageSteps } from "@/lib/steps";
 import { unstable_rethrow } from "next/navigation";
 
 /**
@@ -38,9 +38,19 @@ async function stepsFor(pathname: string): Promise<PageSteps | undefined> {
 }
 
 /** Hands the page's price steps to the figures inside (V1.2 P2-a), from the same dataset read as the switch. */
-export async function WithSteps({ pathname, children }: { pathname: string; children: ReactNode }) {
+export async function WithSteps({ pathname, children, notice = false }: { pathname: string; children: ReactNode; /** Says above the figures why the pips view is off (the switch's reason is on hover only). */ notice?: boolean }) {
   const steps = await stepsFor(pathname);
-  return steps ? <StepsProvider value={steps}>{children}</StepsProvider> : children;
+  if (!steps) return children;
+  return (
+    <StepsProvider value={steps}>
+      {notice && steps.step === null ? (
+        <p className="type-label mb-2 text-muted-foreground" role="note">
+          Pips view is off: {mixedStepsReason(steps)}. Figures read in R.
+        </p>
+      ) : null}
+      {children}
+    </StepsProvider>
+  );
 }
 
 async function UnitSwitch({ pathname, withSteps }: { pathname: string; withSteps: boolean }) {

@@ -83,7 +83,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       chips={<FilterChips pathname="/" />}
       kpis={
         <Suspense fallback={<EmptyKpis />}>
-          <WithSteps pathname="/">
+          <WithSteps notice pathname="/">
             <Kpis searchParams={searchParams} />
           </WithSteps>
         </Suspense>

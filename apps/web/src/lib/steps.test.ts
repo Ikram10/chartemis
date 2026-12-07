@@ -1,19 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { listWords, mixedStepsReason, pageSteps, unitWords } from "./steps";
+import { listWords, mixedStepsReason, mixedUnitsReason, pageSteps, unitWords } from "./steps";
 import { grossStepsLabel, shownMode, unitIn } from "./view-mode";
 
 describe("a page's price steps (V1.2 P2-a)", () => {
   it("one step when every trade shares it; pips with no trades or no step known", () => {
-    expect(pageSteps([])).toEqual({ step: "pip", mixed: [] });
-    expect(pageSteps([{ stepName: "tick" }, { stepName: "tick" }])).toEqual({ step: "tick", mixed: [] });
-    expect(pageSteps([{}, { stepName: "pip" }, { stepName: null }])).toEqual({ step: "pip", mixed: [] });
+    expect(pageSteps([])).toMatchObject({ step: "pip", mixed: [], sizeUnit: "lot" });
+    expect(pageSteps([{ stepName: "tick" }, { stepName: "tick" }])).toMatchObject({ step: "tick", mixed: [] });
+    expect(pageSteps([{}, { stepName: "pip" }, { stepName: null }])).toMatchObject({ step: "pip", mixed: [] });
   });
 
   it("a mix has no step and names its steps in a fixed order", () => {
     const s = pageSteps([{ stepName: "point" }, {}, { stepName: "point" }]);
-    expect(s).toEqual({ step: null, mixed: ["pip", "point"] });
+    expect(s).toMatchObject({ step: null, mixed: ["pip", "point"] });
     expect(mixedStepsReason(s)).toBe("your trades use pips and points, which aren't added together");
     expect(pageSteps([{ stepName: "point" }, { stepName: "tick" }, { stepName: "pip" }]).mixed).toEqual(["pip", "tick", "point"]);
+  });
+
+  it("sizes: one unit, or a mix named for its reason", () => {
+    expect(pageSteps([{ sizeUnit: "contract" }, { sizeUnit: "contract" }])).toMatchObject({ sizeUnit: "contract", mixedUnits: [] });
+    const s = pageSteps([{ sizeUnit: "contract" }, {}]);
+    expect(s).toMatchObject({ sizeUnit: null, mixedUnits: ["contract", "lot"] });
+    expect(mixedUnitsReason(s)).toBe("your trades use contracts and lots, which aren't added together");
   });
 
   it("lists words in plain English", () => {

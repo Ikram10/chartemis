@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { InfoTip } from "@/components/info-tip";
 import { cn } from "@/lib/utils";
+import { usePageSize } from "@/components/steps-context";
 import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
 import { shownSign } from "@/lib/format";
@@ -254,7 +255,8 @@ export function TagReport({
   const { mode, step } = useShownAmountMode();
   const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
-  const lots = useLots();
+  const size = usePageSize();
+  const lots = useLots(size.format);
   const [cross, setCross] = useState<CrossView>("net");
   const categoryId = rep.id;
   const mistakes = rep.mistakes;
@@ -382,7 +384,7 @@ export function TagReport({
                 <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
-                <TableHead className="type-micro text-right text-muted-foreground">Avg daily lots</TableHead>
+                <TableHead className="type-micro text-right text-muted-foreground">{size.unit === null ? "Avg daily size" : `Avg daily ${size.units}`}</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Avg win</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Avg loss</TableHead>
               </TableRow>
@@ -407,7 +409,7 @@ export function TagReport({
                     <TableCell className="text-right">
                       <AmountText amount={row.net} className="font-medium" muted={small} />
                     </TableCell>
-                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{lots(row.avgDailyVolume)}</TableCell>
+                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{size.unit === null ? "—" : lots(row.avgDailyVolume)}</TableCell>
                     <TableCell className="text-right">{row.avgWin ? <AmountText amount={row.avgWin} muted={small} /> : "—"}</TableCell>
                     <TableCell className="text-right">{row.avgLoss ? <AmountText amount={row.avgLoss} muted={small} /> : "—"}</TableCell>
                   </TableRow>

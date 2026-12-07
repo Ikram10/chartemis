@@ -1,6 +1,7 @@
 "use client";
 
 import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { usePageSize } from "@/components/steps-context";
 import { useLots, useViewMode } from "@/lib/view-mode";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MetricChart } from "./metric-chart";
@@ -12,7 +13,8 @@ export function PerformanceTab() {
   const reports = useReports();
   const { stats: s, days: d, drawdown: dd } = reports.figures;
   const netLabel = useNetLabel();
-  const lots = useLots();
+  const size = usePageSize();
+  const lots = useLots(size.format);
   const mode = useViewMode((s) => s.mode);
   return (
     <div className="flex flex-col gap-6">
@@ -79,12 +81,16 @@ export function PerformanceTab() {
               </Figure>
               <Figure label="Average day">{d.avgDay ? <AmountText amount={d.avgDay} /> : "—"}</Figure>
               <Figure label="Average daily volume">
-                {d.avgDailyVolume === null ? (
+                {size.reason ? (
+                  <span className="text-muted-foreground">
+                    —<span className="type-label ml-1.5 font-normal">{size.reason}</span>
+                  </span>
+                ) : d.avgDailyVolume === null ? (
                   "—"
                 ) : (
                   <>
                     <span className="font-mono text-[15px] tabular-nums">{lots(d.avgDailyVolume)}</span>
-                    <span className="type-label ml-1 font-normal text-muted-foreground">lots</span>
+                    <span className="type-label ml-1 font-normal text-muted-foreground">{size.units}</span>
                   </>
                 )}
               </Figure>

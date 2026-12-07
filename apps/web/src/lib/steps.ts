@@ -10,18 +10,26 @@ export interface PageSteps {
   readonly step: StepName | null;
   /** The steps in use, sorted, when there is more than one: for the reason shown. */
   readonly mixed: readonly StepName[];
+  /** The one size unit every trade shares ("contract"); null when they mix, so no size is added or averaged across them. */
+  readonly sizeUnit?: SizeUnit | null;
+  readonly mixedUnits?: readonly SizeUnit[];
 }
 
-export const PIP_STEPS: PageSteps = { step: "pip", mixed: [] };
+export const PIP_STEPS: PageSteps = { step: "pip", mixed: [], sizeUnit: "lot", mixedUnits: [] };
 
 const ORDER: readonly StepName[] = ["pip", "tick", "point"];
 
 /** The page's step from its trades' own steps (a trade with none is counted in pips). */
-export function pageSteps(trades: readonly { readonly stepName?: StepName | null }[]): PageSteps {
+export function pageSteps(trades: readonly { readonly stepName?: StepName | null; readonly sizeUnit?: SizeUnit | null }[]): PageSteps {
   const seen = new Set(trades.map((t) => t.stepName ?? "pip"));
-  if (seen.size <= 1) return { step: seen.size ? [...seen][0]! : "pip", mixed: [] };
-  return { step: null, mixed: ORDER.filter((s) => seen.has(s)) };
+  const units = [...new Set(trades.map((t) => t.sizeUnit ?? "lot"))].sort();
+  const size = units.length <= 1 ? { sizeUnit: units[0] ?? "lot", mixedUnits: [] } : { sizeUnit: null, mixedUnits: units };
+  if (seen.size <= 1) return { step: seen.size ? [...seen][0]! : "pip", mixed: [], ...size };
+  return { step: null, mixed: ORDER.filter((s) => seen.has(s)), ...size };
 }
+
+/** Why sizes aren't added or averaged, in plain words. */
+export const mixedUnitsReason = (s: PageSteps) => `your trades use ${listWords((s.mixedUnits ?? []).map((u) => `${u}s`))}, which aren't added together`;
 
 /** "pips", "ticks", "points". */
 export const stepsWord = (step: StepName) => `${step}s`;

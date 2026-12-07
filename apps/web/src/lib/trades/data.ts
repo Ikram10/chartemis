@@ -71,11 +71,6 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
   };
 });
 
-/**
- * Your trades by id, whatever the header selects (RLS: yours only), for the Notebook's notes whose trade
- * isn't in the live list: a backtest trade's note stays under All notes and opens there (V1.2 P0-1,
- * decision 3). Rows only, no grades. At most 500 ids are read.
- */
 /** Each trade's size unit and price step from your instruments (V1.2 P0-2), archived ones included. */
 export function withSpecs(rows: readonly TradeListRow[], instruments: readonly (Parameters<typeof instrumentSpec>[0] & { readonly id: string })[]): TradeListRow[] {
   const specOf = new Map(instruments.map((i) => [i.id, instrumentSpec(i)]));
@@ -85,6 +80,11 @@ export function withSpecs(rows: readonly TradeListRow[], instruments: readonly (
   });
 }
 
+/**
+ * Your trades by id, whatever the header selects (RLS: yours only), for the Notebook's notes whose trade
+ * isn't in the live list: a backtest trade's note stays under All notes and opens there (V1.2 P0-1,
+ * decision 3). Rows only, no grades. At most 500 ids are read.
+ */
 export async function loadTradesByIds(ids: readonly string[]): Promise<TradeListRow[]> {
   const wanted = [...new Set(ids)].slice(0, TRADES_PAGE);
   if (!wanted.length) return [];

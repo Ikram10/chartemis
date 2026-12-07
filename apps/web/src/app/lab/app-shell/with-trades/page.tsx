@@ -8,7 +8,7 @@ import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { StepsProvider } from "@/components/steps-context";
-import { PIP_STEPS, type PageSteps } from "@/lib/steps";
+import { mixedStepsReason, PIP_STEPS, type PageSteps } from "@/lib/steps";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
@@ -107,8 +107,18 @@ async function LabUnitSwitch({ searchParams }: { searchParams: LabParams }) {
   return <ViewModeSwitch currency="USD" steps={await labSteps(searchParams)} />;
 }
 
-async function LabSteps({ searchParams, children }: { searchParams: LabParams; children: ReactNode }) {
-  return <StepsProvider value={await labSteps(searchParams)}>{children}</StepsProvider>;
+async function LabSteps({ searchParams, children, notice = false }: { searchParams: LabParams; children: ReactNode; notice?: boolean }) {
+  const steps = await labSteps(searchParams);
+  return (
+    <StepsProvider value={steps}>
+      {notice && steps.step === null ? (
+        <p className="type-label mb-2 text-muted-foreground" role="note">
+          Pips view is off: {mixedStepsReason(steps)}. Figures read in R.
+        </p>
+      ) : null}
+      {children}
+    </StepsProvider>
+  );
 }
 
 export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/app-shell/with-trades">) {
@@ -150,7 +160,7 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
       todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={
         <Suspense fallback={<LiveKpis k={LAB_KPIS} />}>
-          <LabSteps searchParams={searchParams}>
+          <LabSteps notice searchParams={searchParams}>
             <FilteredKpis searchParams={searchParams} />
           </LabSteps>
         </Suspense>

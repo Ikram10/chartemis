@@ -381,7 +381,8 @@ function ShareList({ shares, tag, muted }: { shares: RepResultSide["bySession"];
  * decided on net R with each trade's own breakeven. A trade with no R sits on no side.
  */
 export function WinsLossesReport({ view }: { view: WinsLossesView }) {
-  const lots = useLots();
+  // Lots to two decimals; whole contracts and shares as whole numbers (masked in privacy).
+  const lots = useLots((n) => (view.sizeUnit && view.sizeUnit !== "lot" && Number.isInteger(n) ? String(n) : n.toFixed(2)));
   const ratioR = view.win.avg?.r !== null && view.win.avg && view.loss.avg?.r ? view.win.avg.r! / Math.abs(view.loss.avg.r) : null;
   const smallRatio = isSmallSample(view.win.trades) || isSmallSample(view.loss.trades);
   const rows: { label: string; definition?: string; cell: (s: RepResultSide, small: boolean) => ReactNode }[] = [

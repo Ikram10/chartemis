@@ -84,7 +84,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           }
         >
           <Suspense fallback={<BodySkeleton tab={tab} />}>
-            <WithSteps pathname={pathname}>
+            <WithSteps notice pathname={pathname}>
               <Body tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
             </WithSteps>
           </Suspense>
