@@ -369,7 +369,7 @@ export function SessionRuleSets({ pick }: { pick: CohortPick }) {
   if (pick.sets < 2 && !pick.missing) return null;
   return (
     <div className="flex flex-col gap-2">
-      {pick.missing ? <p role="status" className="type-label text-ochre">{`That rule set isn't in this session; showing ${pick.title.toLowerCase() === "all rule sets" ? "all rule sets, pooled" : pick.title}.`}</p> : null}
+      {pick.missing ? <p role="status" className="type-label text-warn">{`That rule set isn't in this session; showing ${pick.title.toLowerCase() === "all rule sets" ? "all rule sets, pooled" : pick.title}.`}</p> : null}
       {pick.sets > 1 ? (
         <>
           <span className="type-label text-muted-foreground">Rule set</span>
@@ -391,7 +391,7 @@ export function CohortStatsBody({ pick, view }: { pick: CohortPick; view: BtStat
       </section>
     );
   const many = pick.options.length > 1;
-  const missing = pick.missing ? <p role="status" className="type-label text-ochre">{`That rule set isn't in your backtest; showing ${pick.title}.`}</p> : null;
+  const missing = pick.missing ? <p role="status" className="type-label text-warn">{`That rule set isn't in your backtest; showing ${pick.title}.`}</p> : null;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">

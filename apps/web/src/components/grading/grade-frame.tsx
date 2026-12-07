@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * The grading lab's frame (3R-iii): the app shell with the rail collapsed, as on the Trade page,
- * and the queue above the panel: what is left to grade, what is done this session, and Practice.
+ * The grading frame (3R-iii): the app shell with the rail collapsed, as on the Trade page, and the
+ * queue: what is left to grade, what is done this session, and Practice. From 1280px the queue is a
+ * left rail beside the panel (Ikram, 7 Dec 2026); below it, a row of chips above the panel.
  */
-import { Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,31 +13,64 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { nextInQueue } from "@/lib/grading/engine";
+import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
 import { cn } from "@/lib/utils";
 import { GradePanel } from "./grade-panel";
 import { useGradingContext } from "./grading-context";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
   const router = useRouter();
-  const { src, useGrading, shell } = useGradingContext();
+  const { src, useGrading, shell, homeLabel } = useGradingContext();
   const GRADE_PATH = src.basePath;
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
+  const drafts = useGrading((s) => s.drafts);
   const left = queue.filter((s) => !(s in saved)).length;
+  const list = useRef<HTMLOListElement>(null);
+  // The live queue scrolls (sideways as a row, down as a rail; up to 50 trades): keep the trade open in view.
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current]);
+  // One of a backtest session's trades (`returnPath`): it isn't in the /grade queue, so the frame
+  // leads back to its session instead of a queue chip that would open /grade/<id> (not gradable there).
+  if (src.returnPath) {
+    return (
+      <AppShell active="backtest" variant={shell.variant} now={shell.now} collapsed>
+        <div className="flex flex-col gap-5">
+          <nav aria-label="Back">
+            <Link href={src.returnPath as Route} className="type-label inline-flex items-center gap-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <ArrowLeft aria-hidden strokeWidth={1.5} className="size-3.5" />
+              {homeLabel}
+            </Link>
+          </nav>
+          {children}
+        </div>
+      </AppShell>
+    );
+  }
   return (
     <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
-      <div className="flex flex-col gap-5">
-        <nav aria-label="Trades to grade" className="flex flex-wrap items-center gap-2">
-          <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums">
+      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:items-start">
+        <nav
+          aria-label="Trades to grade"
+          className="flex flex-wrap items-center gap-2 xl:sticky xl:top-[calc(var(--sticky-top,0px)+1rem)] xl:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-3"
+        >
+          <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums xl:mr-0">
             {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
           </span>
-          <ol className={cn("flex gap-1.5", src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap")}>
+          <ol
+            ref={list}
+            className={cn(
+              "flex gap-1.5 xl:min-h-0 xl:flex-1 xl:flex-col xl:flex-nowrap xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0",
+              src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap",
+            )}
+          >
             {queue.map((slug) => {
               const t = src.trades[slug];
               if (!t) return null;
               const done = saved[slug];
+              const stop = !done && stopNeeded(t, drafts[slug]);
               return (
                 <li key={slug}>
                   <Link
@@ -44,12 +78,13 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
                       "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "xl:flex xl:h-auto xl:w-full xl:flex-wrap xl:gap-x-1 xl:gap-y-0.5 xl:px-2.5 xl:py-1.5 xl:whitespace-normal",
                       slug === current ? "chip-on" : "chip-off",
                     )}
                   >
                     {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
                     {t.chipLabel}
-                    {!done && t.rResult.kind !== "ok" ? <span className="text-ochre"> · Stop needed</span> : null}
+                    {stop ? <span className="text-warn xl:basis-full">Stop needed</span> : null}
                     {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
                     <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
                   </Link>
@@ -58,12 +93,12 @@ export function GradeFrame({ current, children }: { current?: string; children: 
             })}
           </ol>
           {!src.practiceQueue ? null : practice ? (
-            <span className="type-label ml-auto text-muted-foreground">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
+            <span className="type-label ml-auto text-muted-foreground xl:ml-0">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
           ) : (
             <Button
               variant="outline"
               size="sm"
-              className="ml-auto"
+              className="ml-auto xl:ml-0"
               onClick={() => {
                 if (Object.keys(saved).length && !window.confirm("Practice starts a new set and clears this session's grades. Go on?")) return;
                 useGrading.getState().startPractice();
@@ -74,7 +109,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
             </Button>
           )}
         </nav>
-        {children}
+        <div className="min-w-0">{children}</div>
       </div>
     </AppShell>
   );

@@ -172,7 +172,7 @@ export function FlowFrame({ step, children }: { step: FlowStep; children: ReactN
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {problem ? (
-            <span role="alert" className="type-label text-ochre">
+            <span role="alert" className="type-label text-warn">
               {problem}
             </span>
           ) : null}

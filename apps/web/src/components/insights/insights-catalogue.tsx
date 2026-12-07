@@ -55,7 +55,7 @@ function Section({ title, keys, props }: { title: string; keys: readonly Insight
                     <InsightMark size={16} className={cn("mt-0.5 shrink-0", TONE_CLASS[m.tone])} />
                     <span className="flex flex-col">
                       <span className="whitespace-normal font-medium">{m.label}</span>
-                      <span className={cn("type-label", TONE_CLASS[m.tone])}>{TONE_WORD[m.tone]}</span>
+                      <span className={cn("type-label", m.tone === "warning" ? "text-foreground" : TONE_CLASS[m.tone])}>{TONE_WORD[m.tone]}</span>
                     </span>
                   </span>
                 </TableCell>

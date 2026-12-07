@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  */
 
 const OCHRE_CHIP =
-  "type-label inline-flex items-center gap-1.5 rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-1 text-ochre tabular-nums";
+  "type-label inline-flex items-center gap-1.5 rounded-sm chip-warn px-2 py-1 tabular-nums";
 const NOTE = "type-label text-muted-foreground tabular-nums";
 
 function Restriction({ row, sessionLabel }: { row: CalendarRow; sessionLabel: (id: string | null) => string }) {

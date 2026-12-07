@@ -24,7 +24,7 @@ function Card({ title, note, children, className }: { title: string; note?: stri
 
 function Placeholder({ children }: { children: ReactNode }) {
   return (
-    <p className="type-micro w-fit rounded-sm bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-2 py-0.5 text-ochre">
+    <p className="type-micro w-fit rounded-sm chip-warn px-2 py-0.5">
       {children}
     </p>
   );

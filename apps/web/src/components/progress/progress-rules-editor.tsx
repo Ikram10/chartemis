@@ -60,7 +60,7 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
         <h2 id="progress-edit" className="type-card-title">
           Edit rules
         </h2>
-        <p role="status" aria-live="polite" className={refused ? "type-label text-ochre" : "type-label text-muted-foreground"}>
+        <p role="status" aria-live="polite" className={refused ? "type-label text-warn" : "type-label text-muted-foreground"}>
           {status}
         </p>
       </div>

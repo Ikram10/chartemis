@@ -113,7 +113,7 @@ export function AppImport({
 
   const money = (v: number, currency: string) => (mode === "privacy" ? MASK : formatMoney(v, SYMBOL[currency] ?? ""));
   const errorLine = error ? (
-    <p role="alert" className="type-label inline-flex items-center gap-1 text-ochre">
+    <p role="alert" className="type-label inline-flex items-center gap-1 text-warn">
       <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {error}
     </p>
   ) : null;
@@ -218,7 +218,7 @@ export function AppImport({
                         value={stops[t.positionId] ?? ""}
                         onChange={(e) => setStops((s) => ({ ...s, [t.positionId]: e.target.value }))}
                       />
-                      <span className={cn("type-label", badStop(t) ? "text-ochre" : "text-muted-foreground")}>
+                      <span className={cn("type-label", badStop(t) ? "text-warn" : "text-muted-foreground")}>
                         {badStop(t)
                           ? "On the loss side of the entry"
                           : t.currentStop != null
@@ -254,7 +254,7 @@ export function AppImport({
           </dl>
           {p.problems.length ? (
             <div className="flex flex-col gap-1">
-              <p className="type-label inline-flex items-center gap-1 text-ochre">
+              <p className="type-label inline-flex items-center gap-1 text-warn">
                 <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" />
                 {p.blocked.length} {p.blocked.length === 1 ? "position is" : "positions are"} left out until the file is fixed:
               </p>
@@ -267,7 +267,7 @@ export function AppImport({
               </ul>
             </div>
           ) : null}
-          {p.netMismatches ? <p className="type-label text-ochre">{p.netMismatches} rows&rsquo; Net profit doesn&rsquo;t equal Profit + Commission + Swap. Check the export.</p> : null}
+          {p.netMismatches ? <p className="type-label text-warn">{p.netMismatches} rows&rsquo; Net profit doesn&rsquo;t equal Profit + Commission + Swap. Check the export.</p> : null}
         </section>
         {p.fresh.length ? <section className="card-surface p-3">{table("New trades", p.fresh)}</section> : null}
         {p.additions.length ? <section className="card-surface p-3">{table("Trades already in that gain closes", p.additions)}</section> : null}

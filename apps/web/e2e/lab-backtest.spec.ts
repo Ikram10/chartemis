@@ -368,3 +368,41 @@ test("V1.2 P1: a session's Stats show where the edge lives (instruments, side, s
   await expect(grid).toContainText("New York");
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Exit", exact: true }) })).toContainText("At entry");
 });
+
+test("Audit: a session trade's grade page leads back to its session, not to the /grade queue", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest-grade/mar");
+  // No queue chip that would open /grade/<id>, where a backtest trade can't be graded.
+  await expect(page.getByRole("navigation", { name: "Trades to grade" })).toHaveCount(0);
+  const back = page.getByRole("link", { name: "Back to the session" });
+  await expect(back).toHaveAttribute("href", "/lab/app-shell/backtest/mar");
+  // One trade on its own: Save returns, so there is no "next".
+  await expect(page.getByRole("button", { name: /^Save & next/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Save\b/ }).first()).toBeVisible();
+});
+
+test("Audit: the session's grading drawer saves with Save, not Save & next", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await page.getByRole("button", { name: /Grade #15/ }).first().click();
+  const drawer = page.getByRole("dialog", { name: "Grade #15" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /^Save & next/ })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: /^Save\b/ }).first()).toBeVisible();
+});
+
+test("Audit: the session list shows each verdict, typed exits, and Grade again opens the drawer", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
+  await expect(list).toContainText("Within the rules");
+  await expect(list).toContainText("typed");
+  await list.getByRole("button", { name: "Grade again #1", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Grade #1" })).toBeVisible();
+});
+
+test("Audit: Stop needed clears in the queue once a valid stop is typed", async ({ page }) => {
+  await page.goto("/lab/grade/12-oct");
+  const chip = page.getByRole("navigation", { name: "Trades to grade" }).getByRole("link", { name: /12 Oct/ });
+  await expect(chip).toContainText("Stop needed");
+  await page.getByLabel(/^Initial stop/).fill("1.11979");
+  await page.getByLabel(/^Initial stop/).press("Tab");
+  await expect(chip).not.toContainText("Stop needed");
+});

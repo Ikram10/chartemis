@@ -346,7 +346,7 @@ function RuleRow({
         {rule.appliesTo !== "always" ? <span>{APPLIES_TO_LABELS[rule.appliesTo]} only</span> : null}
         {rule.autoCheck && rule.kind !== "info" ? <span className="text-moonlight">Checked for you: {AUTO_CHECK_SHORT[rule.autoCheck]}</span> : null}
         {tag ? (
-          <span className={cn("truncate", tag.archived && "text-ochre")}>
+          <span className={cn("truncate", tag.archived && "text-warn")}>
             → {tag.value}
             {tag.archived ? " (archived)" : ""}
           </span>
@@ -688,7 +688,7 @@ function ModelSettings({ model }: { model: TradingModel }) {
           className="h-9"
         />
         {minRProblem ? (
-          <span id="min-r-problem" className="text-ochre">
+          <span id="min-r-problem" className="text-warn">
             {minRProblem}
           </span>
         ) : null}

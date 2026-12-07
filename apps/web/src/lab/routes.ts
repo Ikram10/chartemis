@@ -449,6 +449,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 2560,
   },
   {
+    path: "/lab/app-shell/backtest-grade/mar" as Route,
+    title: "Session: a trade's grade page",
+    description: "Audit (7 Dec 2026): the twin of /backtest/<session>/grade/<id>; Backtesting active in the sidebar, Back to the session in place of the /grade queue, Save (not Save & next).",
+  },
+  {
     path: "/lab/app-shell/backtest/mar?wide=2560" as Route,
     title: "Session (live) at 2560px",
     description: "Phase 6B-ii: the session page and its workbench on an ultrawide screen.",

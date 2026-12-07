@@ -166,7 +166,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         </label>
         {input}
         {problem ? (
-          <p id={`${fid(k)}-problem`} className="type-label text-ochre">
+          <p id={`${fid(k)}-problem`} className="type-label text-warn">
             {problem}
           </p>
         ) : hint ? (
@@ -320,7 +320,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
               ))}
             </div>
             {shown("rates") ? (
-              <p id={`${fid("rates")}-problem`} className="type-label text-ochre">
+              <p id={`${fid("rates")}-problem`} className="type-label text-warn">
                 {shown("rates")}
               </p>
             ) : (
@@ -333,7 +333,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
           </fieldset>
         ) : null}
         {warning ? (
-          <p className="type-label text-ochre sm:col-span-2" role="status">
+          <p className="type-label text-warn sm:col-span-2" role="status">
             {warning}
           </p>
         ) : null}
@@ -372,7 +372,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         <Link href={cancelHref as Route} className={buttonVariants({ variant: "ghost" })}>
           Cancel
         </Link>
-        <p className={cn("type-label", message ? "text-ochre" : "sr-only")} role="status">
+        <p className={cn("type-label", message ? "text-warn" : "sr-only")} role="status">
           {message ?? ""}
         </p>
       </div>

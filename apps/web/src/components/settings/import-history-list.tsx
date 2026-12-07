@@ -84,7 +84,7 @@ function UndoButton({ row }: { row: ImportRow }) {
           </DialogDescription>
         </DialogHeader>
         {error ? (
-          <p role="alert" className="type-label inline-flex items-center gap-1 text-ochre">
+          <p role="alert" className="type-label inline-flex items-center gap-1 text-warn">
             <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {error}
           </p>
         ) : null}

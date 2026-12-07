@@ -1,7 +1,7 @@
 import { reviewPayload, reviewProblems } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUEUE, LAB_SOURCE, PRACTICE_QUEUE } from "../../lab/grading-lab";
-import { autoResults, createGrading, gradeView, newDraft, withFreshAuto, type GradingSource } from "./engine";
+import { autoResults, createGrading, gradeView, newDraft, stopNeeded, withFreshAuto, type GradingSource } from "./engine";
 
 const NOW = Date.UTC(2026, 10, 27, 12);
 
@@ -168,5 +168,21 @@ describe("auto-checked rules (V1.1 P1-10)", () => {
     const off = withFreshAuto(src, slug, on, { ...on, discretionary: false });
     expect(off.results[capRule!.id]).toBe("met");
     expect(off.results[other!.id]).toBe("na");
+  });
+});
+
+describe("the queue's Stop needed mark (audit, 7 Dec 2026)", () => {
+  const oct = LAB_SOURCE.trades["12-oct"]!;
+  const nov = LAB_SOURCE.trades["19-nov"]!;
+  it("never on a trade with R", () => expect(stopNeeded(nov, undefined)).toBe(false));
+  it("on a trade with no usable stop, until a draft gives one", () => {
+    expect(stopNeeded(oct, undefined)).toBe(true);
+    expect(stopNeeded(oct, { stopText: "" })).toBe(true);
+    // On the profit side of a long: still no R.
+    expect(stopNeeded(oct, { stopText: "1.13" })).toBe(true);
+  });
+  it("clears once a valid stop is typed, before Save", () => {
+    expect(oct.sampleStop).not.toBeNull();
+    expect(stopNeeded(oct, { stopText: String(oct.sampleStop) })).toBe(false);
   });
 });

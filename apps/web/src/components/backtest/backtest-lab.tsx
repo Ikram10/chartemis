@@ -2,7 +2,6 @@
 
 import { useViewMode } from "@/lib/view-mode";
 import type { DriftRow } from "@chartemis/core";
-import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +25,7 @@ import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
 import type { CompareView } from "@/lib/backtest/compare";
 import { useSessionGrading } from "./session-grading";
+import { exitText, gradeText } from "@/lib/backtest/grade-column";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -341,13 +341,7 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
 const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone });
 const timeIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
 
-function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: boolean } {
-  const s = t.snapshot;
-  if (!s) return { text: "To grade", tone: "text-ochre", toGrade: true };
-  if (s.discretionary) return { text: "Discretionary" };
-  const score = `${s.score.passed} of ${s.score.total} ${s.score.basis === "sections" ? "sections" : "rules"}`;
-  return s.verdict === "rule-break" ? { text: `${score} · Rule break`, tone: "text-crimson" } : { text: score };
-}
+
 
 /**
  * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
@@ -394,7 +388,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 <TableCell>{DAY.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="tabular-nums">{TIME.format(new Date(t.openedAt))}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
-                <TableCell className="text-muted-foreground">{t.exitReason && t.exitReason !== "manual" ? EXIT_REASON_WORDS[t.exitReason] : "—"}</TableCell>
+                <TableCell className="text-muted-foreground">{exitText(t)}</TableCell>
                 <TableCell className="text-right">
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
@@ -423,7 +417,24 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                       Grade #{t.n}
                     </button>
                   ) : (
-                    g.text
+                    <span className="inline-flex flex-wrap items-baseline gap-x-3">
+                      <span>{g.text}</span>
+                      {/* Q136: grading again replaces the saved grade; the drawer opens on it. */}
+                      {grading ? (
+                        <button
+                          type="button"
+                          aria-label={`Grade again #${t.n}`}
+                          onClick={(e) => grading.open(t.id, `#${t.n}`, e.currentTarget)}
+                          className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Grade again
+                        </button>
+                      ) : gradeHref ? (
+                        <Link href={gradeHref(t) as Route} aria-label={`Grade again #${t.n}`} className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                          Grade again
+                        </Link>
+                      ) : null}
+                    </span>
                   )}
                 </TableCell>
               </TableRow>
@@ -593,7 +604,7 @@ function CompareControls({ view }: { view: CompareView }) {
           />
           <span className="type-label text-muted-foreground">R</span>
         </div>
-        <p id="bt-friction-help" className={cn("type-label max-w-64", frictionBad ? "text-ochre" : "text-muted-foreground")} role="status">
+        <p id="bt-friction-help" className={cn("type-label max-w-64", frictionBad ? "text-warn" : "text-muted-foreground")} role="status">
           {frictionBad ? "Friction is between 0 and 1R per trade." : (kept ?? "Slippage and fills a replay can't show, taken off each backtest trade here only.")}
         </p>
       </div>
@@ -763,7 +774,7 @@ function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) =>
       <TableCell className="text-right tabular-nums">
         {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
       </TableCell>
-      <TableCell className={cn("text-right tabular-nums", wide && "text-ochre")}>
+      <TableCell className={cn("text-right tabular-nums", wide && "text-warn font-semibold")}>
         {wide ? <TriangleAlert aria-hidden strokeWidth={1.5} className="mr-1 inline size-3 align-[-1px]" /> : null}
         {r.deltaPts === null ? "—" : signedPts(r.deltaPts)}
         {wide ? <span className="sr-only"> (marked: a gap of 5 points or more)</span> : null}
@@ -855,7 +866,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
   return (
     <div className="flex flex-col gap-6">
       {view.missingNote ? (
-        <p className="type-label text-ochre" role="status">
+        <p className="type-label text-warn" role="status">
           {view.missingNote}
         </p>
       ) : null}

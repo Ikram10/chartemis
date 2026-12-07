@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import type { GradeSnapshot } from "@chartemis/core";
+import { exitText, gradeText } from "./grade-column";
+
+const snap = (verdict: GradeSnapshot["verdict"], discretionary = false) =>
+  ({ verdict, discretionary, score: { basis: "sections", passed: 4, total: 5 } }) as unknown as GradeSnapshot;
+
+describe("the session list's Grade column shows the saved verdict (audit, 7 Dec 2026)", () => {
+  it("ungraded", () => expect(gradeText({ snapshot: null } as never)).toMatchObject({ text: "To grade", toGrade: true }));
+  it("within the rules", () => expect(gradeText({ snapshot: snap("ok") } as never).text).toBe("4 of 5 sections · Within the rules"));
+  it("rule break", () => expect(gradeText({ snapshot: snap("rule-break") } as never)).toMatchObject({ text: "4 of 5 sections · Rule break", tone: "text-crimson" }));
+  it("not fully graded", () => expect(gradeText({ snapshot: snap("open") } as never).text).toBe("4 of 5 sections · Not fully graded"));
+  it("discretionary", () => expect(gradeText({ snapshot: snap("discretionary", true) } as never).text).toBe("Discretionary"));
+});
+
+describe("the Exit column", () => {
+  it("names a typed exit", () => expect(exitText({ exitReason: "manual" })).toBe("typed"));
+  it("names T / L / E exits", () => expect(exitText({ exitReason: "target" })).toBe("at target"));
+  it("— when not recorded (imports, older trades)", () => {
+    expect(exitText({ exitReason: null })).toBe("—");
+    expect(exitText({})).toBe("—");
+  });
+});

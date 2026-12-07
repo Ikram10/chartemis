@@ -28,7 +28,7 @@ export function SessionNoteButton({ sessionId, open, notePath = "/notebook/note"
         {pending ? "Opening…" : "Session note"}
       </Button>
       {message ? (
-        <span className="type-label text-ochre" role="status">
+        <span className="type-label text-warn" role="status">
           {message}
         </span>
       ) : null}

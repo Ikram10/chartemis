@@ -165,7 +165,7 @@ export function LiveToday({
   };
 
   const statusLine = status ? (
-    <p role="status" aria-live="polite" className={cn("type-label", conflict ? "text-ochre" : "text-muted-foreground")}>
+    <p role="status" aria-live="polite" className={cn("type-label", conflict ? "text-warn" : "text-muted-foreground")}>
       {status}
       {conflict ? (
         <>
@@ -234,7 +234,7 @@ export function LiveToday({
                 <p className="type-label text-muted-foreground">
                   First saved {clockIn(entry.planFirstSavedAt, timeZone)}
                   {journal?.late ? <span className="ml-1.5 rounded-sm bg-raised px-1.5">late</span> : null}
-                  {journal?.outcome === "missed" ? <span className="ml-1.5 text-ochre">after the first entry</span> : null}
+                  {journal?.outcome === "missed" ? <span className="ml-1.5 text-warn">after the first entry</span> : null}
                 </p>
               ) : (
                 <p className="type-label text-muted-foreground">Not saved yet</p>

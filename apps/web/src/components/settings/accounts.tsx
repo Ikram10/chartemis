@@ -516,7 +516,7 @@ export function AccountFormView({
       </Section>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <p role="status" className={cn("type-label", (checked && (errors.length || awaitingSecondSave)) || serverIssue ? "text-ochre" : "text-muted-foreground")}>
+        <p role="status" className={cn("type-label", (checked && (errors.length || awaitingSecondSave)) || serverIssue ? "text-warn" : "text-muted-foreground")}>
           {statusText()}
         </p>
         <Link href={back} className={buttonVariants({ variant: "outline" })}>

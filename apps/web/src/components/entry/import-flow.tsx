@@ -160,14 +160,14 @@ function TradeRowView({ t, stopValue, onStop, note }: { t: ImportTrade; stopValu
       <TableCell className={cn("text-right tabular-nums", mode !== "privacy" && (t.net > 0 ? "text-laurel" : t.net < 0 ? "text-terracotta" : ""))}>
         {mode === "privacy" ? MASK : formatUsd(t.net)}
       </TableCell>
-      <TableCell className="text-right">{stop === null ? <span className="type-label inline-flex items-center gap-1 text-ochre">
+      <TableCell className="text-right">{stop === null ? <span className="type-label inline-flex items-center gap-1 text-warn">
             <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> Initial stop needed
           </span> : <RValue value={rFor(t, stop)} />}</TableCell>
       <TableCell className="min-w-60">
         {t.stop.kind === "given" ? (
           <span className="font-mono tabular-nums">{t.stop.stop.toFixed(5)}</span>
         ) : t.stop.kind === "none" ? (
-          <span className="type-label text-ochre">No stop in the file</span>
+          <span className="type-label text-warn">No stop in the file</span>
         ) : (
           <span className="flex flex-col gap-1">
             <Input
@@ -182,7 +182,7 @@ function TradeRowView({ t, stopValue, onStop, note }: { t: ImportTrade; stopValu
               onChange={(e) => onStop?.(e.target.value)}
             />
             <span id={`${id}-file`} className="type-label text-muted-foreground">
-              {invalid ? <span className="text-ochre">{STOP_WORDS[invalid]}</span> : <>File shows {t.stop.fileStops.map((s) => s.toFixed(5)).join(", ")}</>}
+              {invalid ? <span className="text-warn">{STOP_WORDS[invalid]}</span> : <>File shows {t.stop.fileStops.map((s) => s.toFixed(5)).join(", ")}</>}
             </span>
           </span>
         )}
@@ -254,7 +254,7 @@ export function ImportPreview({ first = false }: { first?: boolean }) {
           </div>
           <div className="flex flex-col gap-0.5">
             <dt className="type-label text-muted-foreground">Row totals</dt>
-            <dd className={cn("text-sm font-semibold tabular-nums", preview.netMismatches.length > 0 && "inline-flex items-center gap-1 text-ochre")}>
+            <dd className={cn("text-sm font-semibold tabular-nums", preview.netMismatches.length > 0 && "inline-flex items-center gap-1 text-warn")}>
               {preview.netMismatches.length ? (
                 <>
                   <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" /> {preview.netMismatches.length} rows don&rsquo;t add up

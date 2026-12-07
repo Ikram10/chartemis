@@ -50,7 +50,7 @@ export function GettingStarted({
       aside={
         <div className="flex items-center gap-3">
           {failed ? (
-            <p role="status" className="type-label text-ochre">
+            <p role="status" className="type-label text-warn">
               That didn&apos;t save. Try again.
             </p>
           ) : null}

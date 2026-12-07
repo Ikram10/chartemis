@@ -38,8 +38,8 @@ export default async function SessionStatsRoute({ params, searchParams }: PagePr
   const ids = pick.cohort ? new Set([...pick.cohort.trades, ...view.trades.filter((t) => !t.snapshot || t.snapshot.discretionary)].map((t) => t.id)) : undefined;
   return (
     <div className="flex flex-col gap-6">
-      {dataset.capped ? <p className="type-label text-ochre">This session has more than 20,000 trades; the oldest aren&apos;t in these figures.</p> : null}
-      {data.capped ? <p className="type-label text-ochre">Only your newest 5,000 backtest trades are checked for their rule set, so older ones aren&apos;t counted in &ldquo;graded on N rule sets&rdquo;.</p> : null}
+      {dataset.capped ? <p className="type-label text-warn">This session has more than 20,000 trades; the oldest aren&apos;t in these figures.</p> : null}
+      {data.capped ? <p className="type-label text-warn">Only your newest 5,000 backtest trades are checked for their rule set, so older ones aren&apos;t counted in &ldquo;graded on N rule sets&rdquo;.</p> : null}
       <SessionRuleSets pick={pick} />
       <BacktestStats view={backtestStats(statsInputOf(dataset, library, data.trades, ids, true))} notGradedHref={firstToGrade ? `/backtest/${sid}/grade/${firstToGrade.id}` : null} />
     </div>

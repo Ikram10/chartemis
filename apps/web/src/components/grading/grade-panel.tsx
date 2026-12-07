@@ -266,7 +266,7 @@ function ChipGroup({
                 "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 on
                   ? category.kind === "mistakes"
-                    ? "bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] font-medium text-ochre"
+                    ? "chip-warn font-medium"
                     : "chip-on"
                   : "chip-off",
               )}
@@ -370,6 +370,8 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
+  // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
+  const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
   const hasDraft = useGrading((s) => slug in s.drafts);
   const store = useGrading.getState;
   const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
@@ -523,8 +525,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
     if (onSaved) return onSaved(VERDICT_LABELS[v.verdict]);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
-    const back = src.returnPath ?? returnPath();
-    if (back) return router.push(back as Route);
+    if (src.returnPath) return router.push(src.returnPath as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
     router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);
   };
@@ -659,13 +660,13 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
   const actions = (rail: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
       {problem && v.problems.includes(problem) ? (
-        <p className="type-label text-ochre" role="alert">
+        <p className="type-label text-warn" role="alert">
           {problem}
         </p>
       ) : null}
       {serverError ? (
         <div role="alert" className="flex flex-wrap items-center gap-2">
-          <p className="type-label text-ochre">{serverError.message}</p>
+          <p className="type-label text-warn">{serverError.message}</p>
           {serverError.conflict ? (
             <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
               Reload
@@ -692,7 +693,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
           "Saving…"
         ) : (
           <>
-            Save &amp; next{" "}
+            {saveLabel}{" "}
             <span aria-hidden className="type-micro font-mono opacity-80">
               Enter
             </span>
@@ -729,7 +730,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
           </p>
           {/* In the rail the line keeps its height when the last problem goes, so Save doesn't move under the pointer. */}
           {v.problems.length && !(problem && v.problems.includes(problem)) ? (
-            <p className="type-label text-ochre">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p>
+            <p className="type-label text-warn">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p>
           ) : rail ? (
             <p aria-hidden className="type-label invisible">
               &nbsp;
@@ -916,7 +917,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
                   autoComplete="off"
                 />
                 {stopReason ? (
-                  <span id="grade-stop-problem" className="type-label text-ochre">
+                  <span id="grade-stop-problem" className="type-label text-warn">
                     {stopReason}
                   </span>
                 ) : !stopSet ? (
@@ -1002,7 +1003,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             {v.overCap ? (
               // Q120: a warning, never a block. Crimson is for rule breaks (Q19); a discretionary
               // trade keeps its own verdict (Q101), so its over-cap line stays ochre.
-              <p role="status" className={cn("type-label inline-flex items-center gap-1.5", draft.discretionary ? "text-ochre" : "text-crimson")}>
+              <p role="status" className={cn("type-label inline-flex items-center gap-1.5", draft.discretionary ? "text-warn" : "text-crimson")}>
                 <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
                 {draft.discretionary
                   ? `Risk ${viewMode === "privacy" ? MASK : riskPctText(v.riskPct!, v.capPct)} is above your ${v.capPct}% discretionary cap. The risk cap never blocks saving.`
@@ -1205,7 +1206,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
               )}
             </p>
             {serverError || (problem && v.problems.includes(problem)) || v.problems.length ? (
-              <p role={serverError ? "alert" : undefined} className="type-label line-clamp-2 text-ochre">
+              <p role={serverError ? "alert" : undefined} className="type-label line-clamp-2 text-warn">
                 {serverError?.message ?? (problem && v.problems.includes(problem) ? problem : v.problems[0])}
               </p>
             ) : null}
@@ -1222,7 +1223,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             {restBlank ? "All met" : "Marked"}
           </Button>
           <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0" disabled={saving} aria-busy={saving || undefined}>
-            {saving ? "Saving…" : "Save & next"}
+            {saving ? "Saving…" : saveLabel}
           </Button>
         </div>
         <div className="hidden sm:block">{scoreBlock(false)}</div>
@@ -1232,11 +1233,4 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
       </p>
     </div>
   );
-}
-
-/** `?return=` when it is a backtest session's page (nothing else, so the link can't send you off-site). */
-function returnPath(): string | null {
-  if (typeof window === "undefined") return null;
-  const r = new URLSearchParams(window.location.search).get("return");
-  return r && /^\/backtest\/[0-9a-f-]{36}$/i.test(r) ? r : null;
 }

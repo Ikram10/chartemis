@@ -53,7 +53,7 @@ export function ArchiveSession({ id, rev, archived, act }: { id: string; rev: nu
         </Button>
       )}
       {message ? (
-        <span className={cn("type-label", message === "Archived." || message === "Restored." ? "text-muted-foreground" : "text-ochre")} role="status">
+        <span className={cn("type-label", message === "Archived." || message === "Restored." ? "text-muted-foreground" : "text-warn")} role="status">
           {message}
         </span>
       ) : null}

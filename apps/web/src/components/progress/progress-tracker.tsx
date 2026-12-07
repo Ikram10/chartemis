@@ -19,7 +19,7 @@ import { STAGES, type ProgressCheckRow, type ProgressDay, type ProgressView, typ
 /** Each outcome has an icon and a word; colour is never the only cue. A missed habit is a warning (ochre); crimson stays for rule breaks, laurel and terracotta for trade results. */
 const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
   met: { label: "Met", icon: CircleCheck, tone: "text-foreground" },
-  missed: { label: "Missed", icon: CircleX, tone: "text-ochre" },
+  missed: { label: "Missed", icon: CircleX, tone: "text-warn" },
   open: { label: "Open", icon: Clock, tone: "text-moonlight" },
   "not-applicable": { label: "No trades", icon: CircleMinus, tone: "text-muted-foreground" },
   "not-recorded": { label: "Not recorded", icon: CircleDashed, tone: "text-muted-foreground" },

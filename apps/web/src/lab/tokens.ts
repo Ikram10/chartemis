@@ -40,8 +40,14 @@ export const TEXT_TOKENS = [
   "moonlight",
 ] as const;
 
-/** Tokens shown as a tinted chip (token text on a token-tinted fill): mistake tags, flags, rule breaks. */
-export const TINTED_TOKENS = ["ochre", "crimson"] as const;
+/** Tokens shown as a tinted chip (token text on a token-tinted fill): rule breaks. */
+export const TINTED_TOKENS = ["crimson"] as const;
+
+/**
+ * Tokens shown as an ink chip (`chip-warn`: foreground text on a token tint, with a token edge): Mistakes
+ * tags, flags and warning badges (Ikram, 7 Dec 2026). The text must reach 4.5:1 and the edge 3:1.
+ */
+export const INK_CHIP_TOKENS = ["ochre"] as const;
 
 /** Chip tint, as `--tint-strength` in apps/web/src/app/globals.css. */
 export const TINT_STRENGTH = 0.14;

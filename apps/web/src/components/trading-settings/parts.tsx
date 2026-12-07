@@ -113,7 +113,7 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
 export function Issues({ id, messages }: { id: string; messages: readonly string[] }) {
   if (!messages.length) return null;
   return (
-    <span id={id} className="type-label flex flex-col gap-0.5 text-ochre">
+    <span id={id} className="type-label flex flex-col gap-0.5 text-warn">
       {[...new Set(messages)].map((m) => (
         <span key={m} className="inline-flex items-start gap-1">
           <TriangleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3 shrink-0" />

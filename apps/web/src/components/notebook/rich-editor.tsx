@@ -148,7 +148,7 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
               className="h-8"
             />
             {linkError ? (
-              <p id={`${linkId}-error`} className="type-label text-ochre">
+              <p id={`${linkId}-error`} className="type-label text-warn">
                 {linkError}
               </p>
             ) : null}

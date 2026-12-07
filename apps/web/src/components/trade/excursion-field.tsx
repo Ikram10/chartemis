@@ -291,17 +291,17 @@ export function ExcursionField({ direction, entries, exits, stop = null, digits 
       {/* Always in the layout, so the first problem is announced (a hidden live region is not). */}
       <div id={`${id}-problems`} aria-live="polite" className="type-label flex flex-col gap-0.5">
         {problems.map((p) => (
-          <p key={p} className="text-ochre">
+          <p key={p} className="text-warn">
             {p}
           </p>
         ))}
         {warnings.map((w) => (
-          <p key={w} className="text-ochre">
+          <p key={w} className="text-warn">
             {w}
           </p>
         ))}
         {hint && !problems.length ? <p className="text-muted-foreground">{hint}</p> : null}
-        {error ? <p className="text-ochre">{error.message}</p> : null}
+        {error ? <p className="text-warn">{error.message}</p> : null}
       </div>
       {statusRegion}
       {note ? <p className="type-label text-muted-foreground">{note}</p> : null}

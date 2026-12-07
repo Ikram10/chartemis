@@ -57,7 +57,7 @@ export function ArchiveControl({
           <DialogDescription>{archiving ? "It leaves your active accounts. Nothing is deleted, and you can restore it at any time." : "It returns to your active accounts."}</DialogDescription>
         </DialogHeader>
         {message ? (
-          <p role="alert" className="type-label text-ochre">
+          <p role="alert" className="type-label text-warn">
             {message}
           </p>
         ) : null}

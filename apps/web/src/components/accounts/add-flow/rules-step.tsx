@@ -76,7 +76,7 @@ function Sentence({ id, label, on, onToggle, children, issues, note }: { id: str
         <div className={cn("type-body flex flex-1 flex-col gap-2", !on && "pt-1.5 text-muted-foreground")}>{on ? children : <label htmlFor={`${id}-on`}>{label}</label>}</div>
       </div>
       {on && issues.length ? (
-        <p id={issueId} className="type-label pl-12 text-ochre">
+        <p id={issueId} className="type-label pl-12 text-warn">
           {issues.map((i) => (i.level === "warning" ? `Check: ${i.message}` : i.message)).join(" ")}
         </p>
       ) : null}
@@ -286,7 +286,7 @@ export function RulesStep() {
           <NumberInput id={fieldId("breakevenR")} label="Breakeven band, R" width="w-20" allowZero value={form.breakevenR} onChange={(breakevenR) => store.getState().update((f) => ({ ...f, breakevenR }))} invalid={shown("breakevenR").length > 0} />
           <span>R counts as breakeven. You can change it later on Trading.</span>
         </div>
-        {shown("breakevenR").length ? <p className="type-label text-ochre">{shown("breakevenR")[0]!.message}</p> : null}
+        {shown("breakevenR").length ? <p className="type-label text-warn">{shown("breakevenR")[0]!.message}</p> : null}
       </section>
 
       <section className="flex flex-col gap-3">
@@ -298,7 +298,7 @@ export function RulesStep() {
           className="type-body inline-flex items-center gap-1 self-start rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {advanced ? "Hide advanced" : "Show advanced"}
-          {!advanced && behindAdvanced ? <span className="text-ochre no-underline">· {behindAdvanced} to check</span> : null}
+          {!advanced && behindAdvanced ? <span className="text-warn no-underline">· {behindAdvanced} to check</span> : null}
           <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-4 transition-transform", advanced && "rotate-180")} />
         </button>
         {advanced ? (
@@ -317,7 +317,7 @@ export function RulesStep() {
                 aria-describedby={`${fieldId("baseBalance")}-hint`}
                 aria-invalid={errorIn("baseBalance") || undefined}
               />
-              <span id={`${fieldId("baseBalance")}-hint`} className={cn("type-label", shown("baseBalance").length ? "text-ochre" : "text-muted-foreground")}>
+              <span id={`${fieldId("baseBalance")}-hint`} className={cn("type-label", shown("baseBalance").length ? "text-warn" : "text-muted-foreground")}>
                 {shown("baseBalance")[0]?.message ?? "What every % limit is a % of. A scaling plan raises it; it starts at the size."}
               </span>
             </div>

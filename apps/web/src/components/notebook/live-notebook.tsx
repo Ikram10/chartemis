@@ -225,7 +225,7 @@ function FolderTree({ items, value, actions }: { items: readonly TreeItem[]; val
             </Button>
           </div>
           {error ? (
-            <p id={`${nameId}-error`} className="type-label text-ochre">
+            <p id={`${nameId}-error`} className="type-label text-warn">
               {error}
             </p>
           ) : null}
@@ -346,7 +346,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
         </div>
       </div>
       {error ? (
-        <p role="alert" className="type-label text-ochre">
+        <p role="alert" className="type-label text-warn">
           {error}
         </p>
       ) : null}

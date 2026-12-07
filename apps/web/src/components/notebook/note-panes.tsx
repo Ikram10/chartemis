@@ -147,7 +147,7 @@ function Trashed({ note, actions, after }: { note: OpenNote; actions: NoteAction
         </Button>
       </div>
       {error ? (
-        <p role="alert" className="type-label text-ochre">
+        <p role="alert" className="type-label text-warn">
           {error}
         </p>
       ) : null}
@@ -190,7 +190,7 @@ function NoteMenu({
   return (
     <>
       {error ? (
-        <span role="alert" className="type-label text-ochre">
+        <span role="alert" className="type-label text-warn">
           {error}
         </span>
       ) : null}
@@ -538,7 +538,7 @@ export function DayPane({
           <>
             {!isToday ? <p className="type-label text-muted-foreground">A plan written after its day is kept, but only a plan saved on the day counts for Journal by.</p> : null}
             <Textarea aria-label="Plan" value={plan} onChange={(e) => change(e.target.value)} onBlur={() => timer.current && (clearTimeout(timer.current), void save())} rows={18} maxLength={20_000} className="font-sans [field-sizing:content]" />
-            <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-ochre" : "text-muted-foreground")}>
+            <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
               {status.kind === "pending" ? "Unsaved changes" : status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved" : status.kind === "error" ? status.message : ""}
               {status.kind === "error" ? (
                 <>

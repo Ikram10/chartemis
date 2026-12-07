@@ -89,7 +89,7 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
           {action("Grade again")}
         </div>
         {grade.changedSince ? (
-          <p role="status" className="type-label flex items-center gap-2 rounded-md bg-[color-mix(in_srgb,var(--color-ochre)_var(--tint-strength),transparent)] px-3 py-2 text-foreground">
+          <p role="status" className="type-label flex items-center gap-2 rounded-md chip-warn px-3 py-2">
             <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
             New closes joined this trade after it was graded.
           </p>

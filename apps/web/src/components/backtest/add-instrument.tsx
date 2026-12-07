@@ -135,7 +135,7 @@ export function AddInstrumentDialog({
         aria-describedby={tried && byField[k] ? `${uid}-${k}-problem` : undefined}
       />
       {tried && byField[k] ? (
-        <span id={`${uid}-${k}-problem`} className="type-label text-ochre">
+        <span id={`${uid}-${k}-problem`} className="type-label text-warn">
           {byField[k]}
         </span>
       ) : opts.hint ? (
@@ -178,7 +178,7 @@ export function AddInstrumentDialog({
           </div>
           <p className="type-label -mt-2 text-muted-foreground">{`e.g. ${STEP_DEFAULT[v.assetClass].example}. Your R is worked out from these.`}</p>
           {message ? (
-            <p className="type-label text-ochre" role="alert">
+            <p className="type-label text-warn" role="alert">
               {message}
             </p>
           ) : null}

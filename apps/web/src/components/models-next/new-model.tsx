@@ -167,7 +167,7 @@ export function NewModelChooser({ mode }: { mode: "page" | "empty" }) {
         ) : null}
       </section>
       {problem ? (
-        <p role="alert" className="type-label text-ochre">
+        <p role="alert" className="type-label text-warn">
           {problem}
         </p>
       ) : null}
