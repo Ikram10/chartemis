@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { MASK, useViewMode } from "@/lib/view-mode";
 import { sizeLabels } from "@/components/trade/size-labels";
 import { Fig } from "./backtest-lab";
-import { completePrice, readPrice, typoChecks } from "./price-entry";
+import { completePrice, readPrice, typoChecks, usualStopDistance } from "./price-entry";
 
 /**
  * The quick-entry row (Phase 6A lab, live in 6B-ii): keyboard first for bar replay. Focus starts in
@@ -30,9 +30,9 @@ import { completePrice, readPrice, typoChecks } from "./price-entry";
  * B and S set them). A completed price shows beside its label, and a likely typo (`typoChecks`) makes
  * Save ask once. Esc on a partial line drops that line.
  *
- * With `persist` (the app): Enter saves the trade and opens its grading, which returns to the session;
- * Esc saves it to grade later and starts a fresh row on the same date, with Undo. Without it (the lab)
- * nothing is saved and the row says what would happen.
+ * With `persist` (the app): Enter saves the trade and opens its grading; Shift+Enter saves it to grade
+ * later and starts a fresh row on the same date, with Undo (Q191). Esc clears the row (a typed one asks
+ * first). Without `persist` (the lab) nothing is saved and the row says what would happen.
  */
 
 export type QuickSaveResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string };
@@ -44,7 +44,7 @@ export interface EntryRowPersist {
   readonly grade: (id: string) => void;
   /** Grading opens in a drawer over this page (V1.2 P1): the row starts the next trade at once. */
   readonly gradeInPlace?: boolean;
-  /** Saved with Esc, or undone: the session's list and strip read again. */
+  /** Saved for later (Shift+Enter), or undone: the session's list and strip read again. */
   readonly refresh: () => void;
   /** Where the market date is kept between rows in this tab (per session); the last entry beside it. */
   readonly dateKey: string;
@@ -66,6 +66,8 @@ export interface EntryRowProps {
   readonly accountCurrency: string;
   readonly moneySymbol: string;
   readonly sessionRange: { readonly from: string; readonly to: string; readonly label: string };
+  /** The session's earlier stop distances (entry to stop, in price) per instrument symbol (V1.2 P2). */
+  readonly stopDistances?: Readonly<Record<string, readonly number[]>>;
   readonly persist?: EntryRowPersist;
   /** Edit session, opened on its rates. */
   readonly editHref?: string;
@@ -218,7 +220,7 @@ const PRICE_TEXT = /^\d+(\.\d+)?$/;
 /** "America/New_York" → "New York", as the session form names zones. */
 const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop() ?? z).replace(/_/g, " "));
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, stopDistances, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref }: EntryRowProps) {
   // Privacy hides money and size here too, as on Add trade (Q49).
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const [picked, setSymbol] = useState<string | null>(null);
@@ -297,7 +299,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const problems = rowProblems(row);
-  const typos = typoChecks(shownRow, row, prefix);
+  const usualDistance = instrument ? usualStopDistance(stopDistances?.[instrument.symbol] ?? []) : null;
+  const typos = typoChecks(
+    shownRow,
+    row,
+    prefix,
+    instrument && usualDistance !== null ? { distance: usualDistance, stepSize: instrument.pipSize, steps: instrumentWords(instrument).steps, label: instrument.label } : null,
+  );
   const typoKey = typos.map((t) => t.text).join("|");
   const partial = partialProblems(row);
   const partialsOk = partial.lines.every((x) => x === null) && partial.total === null;
@@ -400,6 +408,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   // A field left with something typed shows its problem; a blank one waits for Save, so leaving the
   // row (to press Undo, say) never shifts it under the pointer.
   const leave = (k: FieldKey) => {
+    // Esc just cleared the row and moved focus: the field left keeps none of its old value (Q191).
+    if (clearing.current) return;
     if (shownRow[k].trim()) setTouched((t) => new Set(t).add(k));
     if (k === "entry" || k === "stop" || k === "target" || k === "exit") {
       const v = readPrice(row[k]);
@@ -426,7 +436,54 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     refs.current.open?.focus();
   }, []);
 
-  /** Save (Enter: then grade; Esc: grade later). Problems first: focus moves to the first one. */
+  /**
+   * Esc (Q191): an empty row (date and pair only) clears at once; one with typed values asks first
+   * ("Esc again discards this row…"), then clears, keeping the date, side and pair. Its screenshot goes too,
+   * and "Put it back" restores both until anything is typed.
+   */
+  // Armed for the row as it stands: typing anything after the first Esc asks again.
+  const [clearArmed, setClearArmed] = useState<string | null>(null);
+  const clearing = useRef(false);
+  // The row as it was before Esc cleared it, until anything is typed: "Put it back" restores it (ux-review V1.2 P2).
+  const [cleared, setCleared] = useState<{ row: RowState; shot: File | null } | null>(null);
+  const rowSig = `${JSON.stringify(row)}|${shot?.name ?? ""}`;
+  const hasValues = !!(row.open || row.close || row.entry || row.stop || row.target || row.exit || row.partials.length || shot);
+  const clearRow = () => {
+    if (busy) return;
+    if (hasValues && clearArmed !== rowSig) {
+      setClearArmed(rowSig);
+      setFailed(null);
+      setStatus("Esc again discards this row. Shift+Enter saves it for later.");
+      return;
+    }
+    setClearArmed(null);
+    if (hasValues) setCleared({ row: typed, shot });
+    setRow((r) => blank(r.date, r.direction));
+    setShot(null);
+    setTouched(new Set());
+    setTried(false);
+    setFailed(null);
+    setStatus(hasValues ? "Row cleared." : null);
+    if (!hasValues) setCleared(null);
+    clearing.current = true;
+    refs.current.open?.focus();
+    clearing.current = false;
+  };
+
+  const putBack = () => {
+    if (!cleared) return;
+    setRow(cleared.row);
+    setShot(cleared.shot);
+    setCleared(null);
+    setStatus("Row put back.");
+    refs.current.open?.focus();
+  };
+  // The ask is for the row as it stood: once anything changes it no longer applies, and nor does Put it back.
+  const blankSig = `${JSON.stringify({ ...row, open: "", close: "", nextDay: false, entry: "", stop: "", target: "", exit: "", exitReason: null, partials: [] })}|`;
+  const staleAsk = clearArmed !== null && clearArmed !== rowSig;
+  const canPutBack = !!cleared && rowSig === blankSig;
+
+  /** Save (Enter: then grade; Shift+Enter: grade later). Problems first: focus moves to the first one. */
   const submit = async (grade: boolean) => {
     setTouched(new Set(FIELD_ORDER));
     setTried(true);
@@ -449,7 +506,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     if (typos.length && askedTypo !== typoKey) {
       setAskedTypo(typoKey);
       setStatus(null);
-      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or press ${grade ? "Enter" : "Esc"} again to save it as it is.`);
+      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or press ${grade ? "Enter" : "Shift+Enter"} again to save it as it is.`);
       refs.current[typos[0]!.field]?.focus();
       return;
     }
@@ -457,7 +514,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       setStatus(
         (grade
           ? "Lab: nothing is saved. In the app, Enter saves the trade and opens its grading, which returns here."
-          : "Lab: nothing is saved. In the app, Esc saves the trade to grade later and starts the next row on this date.") +
+          : "Lab: nothing is saved. In the app, Shift+Enter saves the trade to grade later and starts the next row on this date.") +
           (shot ? " The screenshot would upload onto it." : ""),
       );
       return;
@@ -584,13 +641,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         if (takeShot([...e.dataTransfer.files])) e.preventDefault();
       }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      {/* The keys on their own line under the title (ui-review V1.2 P2: beside it, it ran to the edge). */}
+      <div className="flex flex-col gap-1">
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}
         </h2>
         <p className="type-label text-muted-foreground">
           <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">T</kbd> / <kbd className="font-mono">L</kbd> / <kbd className="font-mono">E</kbd> exit at target, stop or entry ·{" "}
-          <kbd className="font-mono">N</kbd> close next day · <kbd className="font-mono">D</kbd> next market day · <kbd className="font-mono">Enter</kbd> saves and grades · <kbd className="font-mono">Esc</kbd> saves to grade later
+          <kbd className="font-mono">N</kbd> close next day · <kbd className="font-mono">D</kbd> next market day · <kbd className="font-mono">Enter</kbd> saves and grades · <kbd className="font-mono">Shift+Enter</kbd> saves to grade later · <kbd className="font-mono">Esc</kbd> twice clears a typed row
         </p>
       </div>
       {zoneHref ? (
@@ -640,9 +698,16 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             e.preventDefault();
             exitAt(EXIT_KEYS[key]);
           }
-          if (e.key === "Escape" && !e.defaultPrevented) {
+          // Shift+Enter saves to grade later (Q191, Ikram 7 Dec 2026); Esc clears the row, as Esc cancels elsewhere.
+          if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             void submit(false);
+            return;
+          }
+          // An Esc from a dialog or list opened from the row (portalled, but bubbling through React) isn't the row's.
+          if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) {
+            e.preventDefault();
+            clearRow();
           }
         }}
         onSubmit={(e) => {
@@ -960,8 +1025,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       ) : null}
       <div className="flex min-h-6 flex-wrap items-center gap-3">
         <p className="type-label text-muted-foreground" role="status">
-          {status ?? ""}
+          {staleAsk && status?.startsWith("Esc again") ? "" : (status ?? "")}
         </p>
+        {canPutBack ? (
+          <Button type="button" variant="outline" size="sm" onClick={putBack} disabled={busy}>
+            Put it back
+          </Button>
+        ) : null}
         {last && persist ? (
           <Button type="button" variant="outline" size="sm" onClick={() => void undo()} disabled={busy}>
             Undo

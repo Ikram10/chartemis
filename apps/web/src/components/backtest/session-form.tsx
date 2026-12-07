@@ -5,6 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
+import { matchInstrumentSymbol } from "@/lib/backtest/symbol-match";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -87,7 +88,8 @@ export interface SessionFormProps {
 export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null, focusRates = false, focusZone = false, yourZone }: SessionFormProps) {
   const router = useRouter();
   const uid = useId();
-  const [v, setV] = useState<SessionFormValues>(initial);
+  // A stored pair typed another way ("eur/usd") opens as the instrument it names (V1.2 P2).
+  const [v, setV] = useState<SessionFormValues>(() => ({ ...initial, symbol: initial.symbol ? (matchInstrumentSymbol(initial.symbol, instruments) ?? initial.symbol) : initial.symbol }));
   const [tried, setTried] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -217,7 +219,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     </Select>
   );
   // A saved symbol that is no longer one of your instruments stays offered, so editing never drops it.
-  const symbols = v.symbol && !instruments.some((i) => i.symbol === v.symbol) ? [...instruments, { symbol: v.symbol, label: v.symbol }] : instruments;
+  const symbols = v.symbol && !instruments.some((i) => i.symbol === v.symbol) ? [...instruments, { symbol: v.symbol, label: `${v.symbol} (not in your instruments)` }] : instruments;
   const lockHint = locked ? "Locked: this session has trades." : undefined;
   // Your own zone first; a saved zone not in the list stays offered, so editing never drops it.
   const zoneItems = [
@@ -344,7 +346,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
           "symbol",
           "Default pair",
           <Select
-            items={[{ value: NONE, label: "None" }, ...symbols.map((i) => ({ value: i.symbol, label: i.label }))]}
+            items={[{ value: NONE, label: "Any instrument" }, ...symbols.map((i) => ({ value: i.symbol, label: i.label }))]}
             value={v.symbol || NONE}
             onValueChange={(x) => set("symbol")(typeof x === "string" && x !== NONE ? x : "")}
           >
@@ -352,7 +354,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>None</SelectItem>
+              <SelectItem value={NONE}>Any instrument</SelectItem>
               {symbols.map((i) => (
                 <SelectItem key={i.symbol} value={i.symbol}>
                   {i.label}

@@ -62,14 +62,14 @@ test("the workbench: Save on a blank row names each problem and moves focus to t
   await expect(r.getByLabel("Preview")).toContainText("Closes on");
 });
 
-test("the workbench: Esc saves to grade later, clears the row on the same date, and Undo archives it", async ({ page }) => {
+test("the workbench: Shift+Enter saves to grade later, clears the row on the same date, and Undo archives it", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const r = row(page);
   const date = await r.getByLabel("Market date").inputValue();
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await expect(r.getByLabel("Preview")).toContainText("R after costs");
   await expect(r.getByLabel("Preview")).not.toContainText("R after costs—");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toHaveText("Saved. It waits in the Grade column below.");
   await expect(r.getByLabel(/^Open/)).toHaveValue("");
   await expect(r.getByLabel(/^Open/)).toBeFocused();
@@ -77,6 +77,33 @@ test("the workbench: Esc saves to grade later, clears the row on the same date, 
   await r.getByRole("button", { name: "Undo" }).click();
   await expect(r.getByRole("status")).toHaveText("Undone: the trade is archived and left out of every figure.");
   await expect(r.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("Q191: Esc clears the row; a typed row asks first, keeping the date and side", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  const date = await r.getByLabel("Market date").inputValue();
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
+  await page.keyboard.press("Escape");
+  await expect(r.getByRole("status")).toHaveText("Esc again discards this row. Shift+Enter saves it for later.");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("1.08620");
+  await page.keyboard.press("Escape");
+  await expect(r.getByRole("status")).toHaveText("Row cleared.");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("");
+  await expect(r.getByLabel("Market date")).toHaveValue(date);
+  await expect(r.getByLabel(/^Open/)).toBeFocused();
+  // Put it back restores the row; clearing again needs the two presses again.
+  await r.getByRole("button", { name: "Put it back" }).click();
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("1.08620");
+  await expect(r.getByRole("button", { name: "Put it back" })).toHaveCount(0);
+  await r.getByLabel(/^Open/).focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("");
+  // An empty row clears at once, with nothing to say.
+  await page.keyboard.press("Escape");
+  await expect(r.getByText(/^Esc again discards/)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("the workbench: Enter saves and opens the trade's grading in place (V1.2 P1)", async ({ page }) => {
@@ -150,6 +177,7 @@ test("V1.2 P1: the partial-exit sample shows its line and the exit at target", a
 test("V1.2 P1: + Instrument opens Add an instrument, which checks its fields", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const r = row(page);
+  await r.getByLabel("Entry", { exact: true }).fill("1.08620");
   await r.getByRole("button", { name: "Add instrument" }).click();
   const dialog = page.getByRole("dialog", { name: "Add an instrument" });
   await expect(dialog.getByLabel("Symbol")).toBeFocused();
@@ -164,6 +192,9 @@ test("V1.2 P1: + Instrument opens Add an instrument, which checks its fields", a
   await expect(dialog.getByRole("alert")).toContainText("Lab: nothing is saved.");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  // The dialog's Esc is not the row's: nothing is armed or cleared (ux-review V1.2 P2).
+  await expect(r.getByText(/^Esc again discards/)).toHaveCount(0);
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("1.08620");
   // Focus returns to what opened it; the next opening starts blank.
   await expect(r.getByRole("button", { name: "Add instrument" })).toBeFocused();
   await r.getByRole("button", { name: "Add instrument" }).click();
@@ -367,4 +398,51 @@ test("V1.2 P1: a session's Stats show where the edge lives (instruments, side, s
   await expect(grid).toContainText("USD/CAD");
   await expect(grid).toContainText("New York");
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Exit", exact: true }) })).toContainText("At entry");
+});
+
+test("Q192: Remove asks first, renumbers the session, and Undo brings the trade back", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const list = page.getByRole("region", { name: "Trades in this session" });
+  const rows = list.getByRole("row");
+  const before = await rows.count();
+  const menus = list.getByRole("button", { name: /^Actions for trade #/ });
+  const firstName = await menus.first().getAttribute("aria-label");
+  const n = Number(firstName!.replace(/\D/g, ""));
+  // Remove an older trade, so the newer ones renumber.
+  await list.getByRole("button", { name: `Actions for trade #${n - 1}` }).click();
+  await page.getByRole("menuitem", { name: "Remove trade" }).click();
+  const dialog = page.getByRole("dialog", { name: `Remove trade #${n - 1}?` });
+  await expect(dialog).toContainText("the trades after it are renumbered");
+  await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(rows).toHaveCount(before - 1);
+  await expect(list.getByRole("button", { name: `Actions for trade #${n}` })).toHaveCount(0);
+  await expect(list.getByRole("status")).toContainText(`#${n - 1} removed.`);
+  await list.getByRole("button", { name: "Undo" }).click();
+  await expect(rows).toHaveCount(before);
+  await expect(list.getByRole("status")).toHaveText(`#${n - 1} is back.`);
+  await expect(list.getByRole("button", { name: `Actions for trade #${n}` })).toBeVisible();
+});
+
+test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  // The lab session's earlier EUR/USD stops have a median of 6 pips; 20 pips is 3.3×.
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08420", exit: "1.08700" });
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("alert")).toContainText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/);
+  await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("status")).toHaveText("Saved. It waits in the Grade column below.");
+});
+
+test("V1.2 P2: the session's default pair is picked from your instruments, or Any instrument", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/new");
+  const pair = page.getByLabel("Default pair");
+  await pair.click();
+  await expect(page.getByRole("option", { name: "Any instrument" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "EUR/USD" })).toBeVisible();
+  await page.getByRole("option", { name: "Any instrument" }).click();
+  await expect(pair).toContainText("Any instrument");
 });

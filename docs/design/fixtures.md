@@ -189,6 +189,12 @@ Sample SLQ backtest data on the London/NY FX template's SLQ rules, separate from
 - Exit: at target 4 (+9.50R), at stop 5 (−5.25R), at entry 0, own exit price 3 (+0.88R).
 - Instrument × session: EUR/USD × London 7 (+5.25R), EUR/USD × New York 2 (−0.97R), USD/CAD × London 3 (+0.85R); total +5.13R.
 
+**Streaks and likely ranges (V1.2 P2, 7 Dec 2026; the March session's 12 rule-following trades, checked in `apps/web/src/lab/backtest-stats.test.ts`):** in replay order the results run W L L W BE L W L W L W L.
+- Longest win run **1**, longest loss run **2** (the breakeven neither extends nor breaks a run).
+- Win % likely **19–68%**: Wilson at 95%, 5 wins of 12 trades with a result (z = 1.96).
+- Expectancy likely **−0.60R to +1.46R**: mean +0.4275R, sample sd 1.6213R, ± t(11) 2.201 × 1.6213 ÷ √12 (Student's t under 31 trades; with 1.96 it would read −0.49R to +1.34R).
+- The May session (8 trades with R) shows no range (under 10).
+
 Lab-only session "SLQ London · May 2026" (`may`, 8 trades, 4 on each rule set) shows the Q194 rule-set picker. It is kept out of `BACKTEST_TRADES`, so every figure above is unchanged.
 
 ## Data-integrity fixture (real trade, not part of the fixture month)

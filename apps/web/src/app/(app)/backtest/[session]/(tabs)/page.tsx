@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
-import { saveQuickTrade, undoQuickTrade } from "@/lib/backtest/actions";
+import { removeSessionTrade, restoreSessionTrade, saveQuickTrade, undoQuickTrade } from "@/lib/backtest/actions";
 import { loadBacktest } from "@/lib/backtest/data";
 import { loadSessionGrading } from "@/lib/backtest/grading-actions";
 import { isUuid } from "@/lib/backtest/input";
@@ -37,6 +37,7 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
       view={view}
       gradesRead={data.gradesRead}
       links={sessionLinks(sid)}
+      removal={{ remove: removeSessionTrade, restore: restoreSessionTrade }}
       // The list's times are as the chart shows them, like the row's (0032).
       timeZone={view.session.chartZone && isValidTimeZone(view.session.chartZone) ? view.session.chartZone : data.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} addInstrument={addInstrument} shots /> : null}

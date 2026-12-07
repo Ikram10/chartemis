@@ -6,8 +6,8 @@ import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useState, useTransition, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { Ellipsis, Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { InfoTip } from "@/components/info-tip";
@@ -15,6 +15,8 @@ import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
 import { isSmallSample } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
 import type { CompareView } from "@/lib/backtest/compare";
+import type { QuickTradeResult } from "@/lib/backtest/actions";
 import { useSessionGrading } from "./session-grading";
 
 const R = unitFor("r");
@@ -70,7 +73,7 @@ export function BacktestNav({ active, base = "/lab/backtest", compare = true }: 
 }
 
 /** One labelled figure in R. */
-export function Fig({ label, children, muted, tip }: { label: string; children: ReactNode; muted?: boolean; tip?: string }) {
+export function Fig({ label, children, muted, tip, sub }: { label: string; children: ReactNode; muted?: boolean; tip?: string; sub?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
@@ -78,24 +81,28 @@ export function Fig({ label, children, muted, tip }: { label: string; children: 
         {tip ? <InfoTip label={`About ${label}`} text={tip} /> : null}
       </dt>
       <dd className={cn("text-base font-semibold tabular-nums", muted && "text-muted-foreground")}>{children}</dd>
+      {sub ? <dd className="type-label whitespace-nowrap tabular-nums text-muted-foreground">{sub}</dd> : null}
     </div>
   );
 }
+
+const RANGE_TIP = "If you kept trading these rules, the true figure is likely in this range (95%). Shown from 10 trades with R.";
+const rangeR = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${Math.abs(x).toFixed(2)}R`;
 
 export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);
   return (
     <dl className="grid max-w-[1100px] grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
-      <Fig label={`Expectancy (of ${f.trades})`}>
+      <Fig label={`Expectancy (of ${f.trades})`} tip={f.expectancyRange ? RANGE_TIP : undefined} sub={f.expectancyRange ? `likely ${rangeR(f.expectancyRange.lo)} to ${rangeR(f.expectancyRange.hi)}` : null}>
         <SignedRText value={f.expectancyR} bySign muted={small} />
       </Fig>
-      <Fig label="Win %" muted={small}>
+      <Fig label="Win %" muted={small} tip={f.winRange ? RANGE_TIP : undefined} sub={f.winRange ? `likely ${Math.round(f.winRange.lo)}–${Math.round(f.winRange.hi)}%` : null}>
         {pct(f.winRatePct)}
       </Fig>
       <Fig label="Profit factor" muted={small}>
         {f.profitFactor === null ? "— no losses" : ratio(f.profitFactor)}
       </Fig>
-      <Fig label="W / BE / L" muted={small}>
+      <Fig label="W / BE / L" muted={small} sub={f.longestWins || f.longestLosses ? `runs up to ${f.longestWins} W · ${f.longestLosses} L` : null}>
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
       <Fig label="Deepest fall">
@@ -349,11 +356,35 @@ function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: b
   return s.verdict === "rule-break" ? { text: `${score} · Rule break`, tone: "text-crimson" } : { text: score };
 }
 
+/** Remove and its Undo (Q192). Without them (the lab) a remove happens on the page only. */
+export interface SessionTradeRemoval {
+  readonly remove: (id: string) => Promise<QuickTradeResult>;
+  readonly restore: (id: string, rev: number) => Promise<QuickTradeResult>;
+}
+
+const labRemoval: SessionTradeRemoval = {
+  remove: async (id) => ({ ok: true, id, rev: 2 }),
+  restore: async (id, rev) => ({ ok: true, id, rev: rev + 1 }),
+};
+
 /**
  * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
- * graded (app); without it the lab says what "Grade #N" will do.
+ * graded (app); without it the lab says what "Grade #N" will do. Each row's ⋯ menu removes the trade
+ * (Q192): it asks first, the trades after it renumber (numbers follow the replay order), and Undo
+ * brings it back. `removal` is absent on an archived session.
  */
-export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/London" }: { trades: readonly BacktestTrade[]; tradeBase?: string; timeZone?: string }) {
+export function SessionTrades({
+  trades: list,
+  tradeBase,
+  timeZone = "Europe/London",
+  removal = labRemoval,
+}: {
+  trades: readonly BacktestTrade[];
+  tradeBase?: string;
+  timeZone?: string;
+  removal?: SessionTradeRemoval | null;
+}) {
+  const router = useRouter();
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
   // The session's grading page (any account, not just the header's), which returns here after Save.
   const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/backtest/${t.session}/grade/${t.id}` : `/grade/${t.id}`) : undefined;
@@ -362,6 +393,70 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
   const [note, setNote] = useState<string | null>(null);
   // V1.2 P1: on a session page, "Grade #N" opens the grading drawer (the link stays for a new tab).
   const grading = useSessionGrading();
+  // Removed here, waiting for the page to read again (the app) or for good (the lab); renumbered at once.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState<{ trade: BacktestTrade; label: string } | null>(null);
+  const [undo, setUndo] = useState<{ id: string; rev: number; label: string } | null>(null);
+  const [busy, startBusy] = useTransition();
+  const [failed, setFailed] = useState<string | null>(null);
+  const menus = useRef(new Map<string, HTMLButtonElement | null>());
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const kept = list.filter((t) => !removed.has(t.id));
+  const shown = removed.size ? kept.map((t, i) => ({ ...t, n: i + 1 })) : kept;
+  const closeAsk = () => {
+    if (busy) return;
+    const id = asking?.trade.id;
+    setAsking(null);
+    setFailed(null);
+    if (id) requestAnimationFrame(() => menus.current.get(id)?.focus());
+  };
+  const describe = (t: BacktestTrade) => `#${t.n} · ${DAY.format(new Date(t.openedAt))} · ${t.symbol} ${t.direction}`;
+  const confirmRemove = () => {
+    if (!asking || !removal) return;
+    const { trade, label } = asking;
+    // Newest first on screen: the row under it (older), else the one above, else the entry row.
+    const order = [...shown].reverse();
+    const at = order.findIndex((t) => t.id === trade.id);
+    const next = order[at + 1] ?? order[at - 1];
+    startBusy(async () => {
+      const res = await removal.remove(trade.id);
+      if (!res.ok) {
+        setFailed(res.message);
+        return;
+      }
+      setAsking(null);
+      setFailed(null);
+      setRemoved((r) => new Set(r).add(trade.id));
+      setUndo({ id: trade.id, rev: res.rev, label });
+      if (tradeBase) router.refresh();
+      requestAnimationFrame(() => {
+        const target = next ? menus.current.get(next.id) : null;
+        (target ?? document.querySelector<HTMLElement>("[data-row-open]") ?? undoButton.current)?.focus();
+      });
+    });
+  };
+  const runUndo = () => {
+    if (!undo || !removal) return;
+    const u = undo;
+    startBusy(async () => {
+      const res = await removal.restore(u.id, u.rev);
+      if (!res.ok) {
+        // A retry would fail the same way: the message says what to do instead.
+        setUndo(null);
+        setNote(res.message);
+        return;
+      }
+      setUndo(null);
+      setRemoved((r) => {
+        const n = new Set(r);
+        n.delete(u.id);
+        return n;
+      });
+      setNote(`${u.label} is back.`);
+      if (tradeBase) router.refresh();
+      requestAnimationFrame(() => menus.current.get(u.id)?.focus());
+    });
+  };
   return (
     <section aria-labelledby="session-trades" className="card-surface flex w-full flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
@@ -375,10 +470,15 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 {h}
               </TableHead>
             ))}
+            {removal ? (
+              <TableHead className="w-10">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            ) : null}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {[...list].reverse().map((t) => {
+          {[...shown].reverse().map((t) => {
             const g = gradeText(t);
             return (
               <TableRow key={t.id} className="h-10">
@@ -426,14 +526,78 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                     g.text
                   )}
                 </TableCell>
+                {removal ? (
+                  <TableCell className="w-10 text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        ref={(el: HTMLButtonElement | null) => {
+                          menus.current.set(t.id, el);
+                        }}
+                        aria-label={`Actions for trade #${t.n}`}
+                        className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
+                      >
+                        <Ellipsis aria-hidden strokeWidth={1.5} />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setFailed(null);
+                            setAsking({ trade: t, label: `#${t.n}` });
+                          }}
+                        >
+                          <Trash2 aria-hidden strokeWidth={1.5} />
+                          Remove trade
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                ) : null}
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <p className="type-label text-muted-foreground" role="status">
-        {note ?? ""}
-      </p>
+      {/* The message is announced; Undo sits beside it, outside the live region (ui-review V1.2 P2). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className={cn("type-label", undo ? "text-foreground" : "text-muted-foreground")} role="status">
+          {undo ? `${undo.label} removed. Later trades are renumbered. Undo is below the list until you remove another.` : (note ?? "")}
+        </p>
+        {undo ? (
+          <Button ref={undoButton} type="button" size="sm" variant="outline" onClick={runUndo} disabled={busy}>
+            Undo
+          </Button>
+        ) : null}
+      </div>
+      <Dialog
+        open={!!asking}
+        onOpenChange={(open) => {
+          if (!open) closeAsk();
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Remove trade {asking?.label}?</DialogTitle>
+            <DialogDescription>
+              {asking ? describe(asking.trade) : ""}. It leaves every figure in this session, and the trades after it are renumbered.
+              {asking?.trade.snapshot ? " Its grade is kept with it." : ""} You can undo this straight after.
+            </DialogDescription>
+          </DialogHeader>
+          {failed ? (
+            <p className="type-label text-ochre" role="alert">
+              {failed}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" autoFocus onClick={closeAsk} disabled={busy}>
+              Keep it
+            </Button>
+            <Button type="button" variant="outline" onClick={confirmRemove} disabled={busy}>
+              <Trash2 aria-hidden strokeWidth={1.5} />
+              {busy ? "Removing…" : "Remove"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

@@ -6,7 +6,7 @@ import type { SessionResult } from "@/lib/backtest/actions";
 import type { SessionPageView } from "@/lib/backtest/view";
 import type { CreatedResult } from "@/lib/notebook/actions";
 import { ArchiveSession } from "./archive-session";
-import { RunningStrip, SessionTrades } from "./backtest-lab";
+import { RunningStrip, SessionTrades, type SessionTradeRemoval } from "./backtest-lab";
 import { SessionMoreMenu } from "./session-more-menu";
 import { SessionNoteButton } from "./session-note-button";
 
@@ -52,7 +52,8 @@ export function SessionActions({
 export const sessionTitle = (view: SessionPageView) => (view.session.archived ? `${view.session.name} · archived` : view.session.name);
 
 /** A session's page body: notes, the running strip and its trades (each opens its trade page). */
-export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode }) {
+/** `removal`: Remove and Undo on each trade (Q192); left out, the lab's pretend ones. None on an archived session. */
+export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, removal }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode; removal?: SessionTradeRemoval }) {
   const { session } = view;
   return (
     <div className="flex flex-col gap-6">
@@ -63,7 +64,7 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
       <RunningStrip session={view.row} description={view.description} privateDescription={view.privateDescription} gradesRead={gradesRead} />
       {session.archived ? null : workbench}
       {view.trades.length ? (
-        <SessionTrades trades={view.trades} tradeBase={links.tradeBase} timeZone={timeZone} />
+        <SessionTrades trades={view.trades} tradeBase={links.tradeBase} timeZone={timeZone} removal={session.archived ? null : removal} />
       ) : (
         <section className="card-surface flex flex-col items-start gap-3 p-5">
           <h2 className="type-card-title">No trades yet</h2>

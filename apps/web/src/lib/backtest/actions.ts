@@ -259,3 +259,48 @@ export async function undoQuickTrade(id: unknown, rev: unknown): Promise<QuickTr
   revalidatePath("/trades");
   return { ok: true, id, rev: res.data };
 }
+
+/** The session trade to remove or restore, refused when it isn't one or its session is archived (0027: no edits). */
+async function sessionTradeFor(supabase: Awaited<ReturnType<typeof createClient>>, id: string, archived: boolean): Promise<{ ok: true; rev: number } | { ok: false; message: string }> {
+  const t = await supabase.from("trades").select("backtest_session_id, rev, archived_at, trade_type").eq("id", id).maybeSingle();
+  if (t.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
+  const sid = t.data?.backtest_session_id;
+  if (!t.data || !sid || t.data.trade_type !== "live" || !!t.data.archived_at !== archived) return { ok: false, message: "This trade is no longer available. Reload the page." };
+  const s = await supabase.from("backtest_sessions").select("archived_at").eq("id", sid).maybeSingle();
+  if (s.error) return { ok: false, message: "The session couldn't be read just now. Try again." };
+  if (!s.data || s.data.archived_at) return { ok: false, message: "This session is archived. Restore it to change its trades." };
+  return { ok: true, rev: t.data.rev };
+}
+
+/**
+ * Remove a session's trade (Q192, Ikram 7 Dec 2026): archived through `set_trade_archived` (0018), so it
+ * leaves every figure and the session renumbers. Unlike Undo, a graded trade can be removed: its grade
+ * stays on the row and comes back with Restore. Only a backtest session's trade; the rev is read here,
+ * so the list needs none.
+ */
+export async function removeSessionTrade(id: unknown): Promise<QuickTradeResult> {
+  await requireUser("/backtest");
+  if (!isUuid(id)) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const t = await sessionTradeFor(supabase, id, false);
+  if (!t.ok) return t;
+  const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: true, p_rev: t.rev });
+  if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
+  revalidatePath("/backtest", "layout");
+  revalidatePath("/trades");
+  return { ok: true, id, rev: res.data };
+}
+
+/** Undo a Remove: the trade comes back, with its grade, at its place in the session. */
+export async function restoreSessionTrade(id: unknown, rev: unknown): Promise<QuickTradeResult> {
+  await requireUser("/backtest");
+  if (!isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const t = await sessionTradeFor(supabase, id, true);
+  if (!t.ok) return t;
+  const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: false, p_rev: rev });
+  if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
+  revalidatePath("/backtest", "layout");
+  revalidatePath("/trades");
+  return { ok: true, id, rev: res.data };
+}

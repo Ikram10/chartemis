@@ -1776,14 +1776,19 @@
   - the security advisor matches staging: 46 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
 - The CLI is linked back to staging. **V1.1 P1 and V1.2 (P0 and P1) are live.**
 
+## V1.2 P2 built (7 Dec 2026; branch `v1-2-p2-polish`, no migration)
+- **Decided (Ikram, 7 Dec 2026):** Q191 (Shift+Enter saves to grade later, Esc clears the row), Q192 (Remove a session's trade, with a confirm and Undo); streaks and likely ranges on backtest Stats; a stop-size typo check from your usual stop; the session's pair picked from your instruments. Sample-goal progress not chosen.
+- **Built:** details in `docs/phases/v1-2.md` "P2". The likely-range and longest-run definitions are in feature-parity "Backtest", **proposed for Checkpoint A**; March figures in `fixtures.md` "Backtest".
+- **Not yet:** Checkpoint A (lab: `/lab/app-shell/backtest/mar`, `/mar/stats`, `/new`), the reviewers, the PR.
+
 ## Next actions, in order
-1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
+1. **V1.2 P2 Checkpoint A** (Ikram): the lab screens above and the two proposed definitions. Still open: Q199, Q200; whether Duplicate model copies auto-checks. Then the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
 4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
 5. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 6. Look at the live Dashboard and Reports with your trades.
-7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
+7. Answer Q188–Q190. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
@@ -1883,8 +1888,8 @@
 | 188 | 0027 refuses changing the type of an account **with trades** between live and backtest, either way (the spec only asked for "away from backtest on an account with sessions"), so backtest trades never turn live and live trades never turn backtest. Keep it? | 6B-i staging test |
 | 189 | A cTrader position is matched by account and Position ID, so importing a file whose position is already in another session is refused. Do cTrader backtest exports restart Position IDs? (Check one real export; if so, match per session.) | 6B-ii |
 | 190 | A backtest trade is sized on its account's ledger in market time (every session's trades there, payouts and resets), recomputed when graded; an earlier trade added between saving and grading changes it (Q183). Size each session on its own running balance, and store the balance used on the trade (a migration)? | 6B-ii staging test |
-| 191 | Esc saves the workbench row to grade later (the spec), while Esc cancels elsewhere in the app. Keep it, or Shift+Enter to save for later and Esc to clear the row? | 6B-ii staging test |
-| 192 | A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list, now or in 6C? | 6B-ii staging test |
+| 191 | *(closed 7 Dec: Shift+Enter saves for later; Esc clears the row, a typed one asks first, Ikram)* Esc saves the workbench row to grade later (the spec), while Esc cancels elsewhere in the app. Keep it, or Shift+Enter to save for later and Esc to clear the row? | — |
+| 192 | *(closed 7 Dec: Remove in each trade's ⋯ menu, with a confirm and Undo, Ikram)* A session trade saved with Enter (or graded) can't be removed: Undo covers only the last Esc save while ungraded, and no screen archives a trade yet. Add Remove to the session's trade list, now or in 6C? | — |
 | 193 | *(closed 4 Dec: the active rule set, the present rules' `rule_hash`, with older sets linked, Ikram)* The `/backtest` hero is the rule set of the model's **newest grade** ("latest rules graded"). After a model edit with nothing graded on the new rules, it is still that older set. Keep it (labelled), or hash the model's present rules and say "No trades graded on your present rules yet" until one is? | 6C-i Checkpoint A |
 | 194 | *(closed 4 Dec: pooled by default, with a rule-set filter when there is more than one, Ikram)* A session graded across a model edit pools its rule sets on its Stats tab, and says "graded on N rule sets" (each set has its own Stats). Keep pooled, or split the session's Stats by rule set? | 6C-i Checkpoint A |
 | 195 | *(closed 3 Dec: New session creates the backtest account when you have none, Ikram)* Why must you add a backtest account before backtesting? | — |
