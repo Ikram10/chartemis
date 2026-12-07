@@ -1780,6 +1780,10 @@
 - **Audit fixes:** a backtest trade's grade page leads back to its session (no queue chips, Save not Save & next); the grading drawer's Save; "Stop needed" in the queue clears once a usable stop is typed; the session list shows each trade's grade and exit, with Grade again.
 - **Decided (Ikram, 7 Dec 2026):** warnings are foreground text with an ochre ⚠ (`text-warn`), never ochre words; ochre stays on icons, outlines and chips; amber chips are ink text on an ochre tint with an ochre edge (`chip-warn`); Marble ochre is #A85200. The Grade queue is a left rail beside the panel from 1280px (a chip row below). design-direction §2.3a and §5.1.
 
+## Design refresh (7 Dec 2026; branch `claude/project-thread-8fv945`)
+- **Audit and plan approved by Ikram (7 Dec):** D1–D5 yes (a brass "precision instrument" direction; brass in Marble; a Midnight shell in Marble; heat map, discipline and progress in brass; an Archivo trial for numerals and titles in Phase 2). Four phases: brand, hierarchy and type, charts, moments.
+- **Phase 1 built:** the `brass` token and Marble stone ground (tokens.json, globals.css), the Midnight shell in both themes, the hunt line with its arrowhead (`components/charts/hunt-line-end.tsx`), brass for earned and selected states, sentence-case labels, the balance line in ink. ui-reviewer: no blockers; its majors fixed (balance line, a guard test that brass is never text outside the shell). Not done: today-card's news "warning" lines stay moonlight (Q33 warnings are information).
+
 ## Next actions, in order
 1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.

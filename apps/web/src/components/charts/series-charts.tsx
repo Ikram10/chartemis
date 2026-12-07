@@ -287,10 +287,10 @@ export function BalanceChart({
           <Line
             type="linear"
             dataKey="balance"
-            stroke={colors.info}
+            stroke={colors.balance}
             strokeWidth={chartTheme.line.strokeWidth}
             dot={false}
-            activeDot={{ r: 4, fill: colors.info, stroke: colors.surface, strokeWidth: 2 }}
+            activeDot={{ r: 4, fill: colors.balance, stroke: colors.surface, strokeWidth: 2 }}
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}
           />

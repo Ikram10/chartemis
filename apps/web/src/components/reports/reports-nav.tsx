@@ -87,7 +87,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
             const tagsHere = shown.some((e) => e.tab === "tags");
             return (
               <div key={g.title} className="flex shrink-0 gap-1 max-lg:flex-row max-lg:items-center lg:flex-col">
-                <p className="type-micro px-2.5 text-muted-foreground uppercase max-lg:sr-only">{g.title}</p>
+                <p className="type-micro px-2.5 text-muted-foreground max-lg:sr-only">{g.title}</p>
                 <ul className="flex gap-0.5 max-lg:flex-row lg:flex-col">
                   {shown.map((e, i) => (
                     <li key={e.key}>

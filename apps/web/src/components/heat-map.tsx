@@ -13,7 +13,7 @@ export interface HeatMapCell {
   readonly label: string;
 }
 
-/** Moonlight mixed into the cell, per level. Level 0 is a quiet neutral fill with a solid control-border edge. */
+/** Brass mixed into the cell, per level (design refresh, 7 Dec 2026: a scored day is earned). Level 0 is a quiet neutral fill with a solid control-border edge. */
 const LEVELS = ["0%", "30%", "55%", "78%", "100%"] as const;
 const ALL_DAYS = ["Mon", "", "Wed", "", "Fri", "", ""] as const;
 const WEEK_DAYS = ["Mon", "", "Wed", "", "Fri"] as const;
@@ -26,7 +26,7 @@ function level(value: number): number {
 const fill = (mix: string): CSSProperties =>
   mix === "0%"
     ? { backgroundColor: "color-mix(in srgb, var(--color-foreground) 9%, var(--color-surface))", boxShadow: "inset 0 0 0 1px var(--control-border)" }
-    : { backgroundColor: `color-mix(in srgb, var(--color-moonlight) ${mix}, var(--color-surface))` };
+    : { backgroundColor: `color-mix(in srgb, var(--color-brass) ${mix}, var(--color-surface))` };
 
 const isWeekday = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -40,7 +40,7 @@ export function EmptyCell({ className }: { className?: string }) {
 
 /**
  * Day-per-cell heat map for the Progress Tracker (design-direction §2.10). Weeks run left to
- * right, Monday at the top. Intensity is moonlight (information), never win or loss colour.
+ * right, Monday at the top. Intensity is brass (earned discipline), never win or loss colour.
  * `weekdaysOnly` drops Saturday and Sunday rows; `size="lg"` uses larger cells to fill a wide card.
  * The map is one Tab stop, on the newest day: arrows move by day and week, Home and End jump to
  * the ends, and the focused day shows the same tooltip as hover.

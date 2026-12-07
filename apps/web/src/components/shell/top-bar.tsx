@@ -44,7 +44,8 @@ export function TopBar({
 }) {
   const colourBlind = useColourBlindPnl();
   return (
-    <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
+    // The shell is a Midnight frame in both themes (design refresh, Ikram 7 Dec 2026), so brass always has a home.
+    <header data-theme="midnight" className="sticky top-0 z-50 flex text-foreground h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
       <Button
         ref={ref}
         variant="ghost"

@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
+import { huntLineEnd } from "@/components/charts/hunt-line-end";
 import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
 /**
  * A Reports chart card (design-direction §2.8, `bfdcd393`): a metric picker, "+ Add metric" for a
  * second series on its own axis, and a Day / Week / Month grouping. Amounts follow the view mode;
- * the cumulative result is the gold area of §5.4, period results are win/loss bars.
+ * the cumulative result is the brass hunt line of §5.4, period results are win/loss bars.
  */
 export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
   const { mode, base } = useShownAmountMode();
@@ -219,9 +220,9 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                 type="linear"
                 dataKey="a"
                 stroke={colors.cumulative}
-                strokeWidth={chartTheme.line.strokeWidth}
+                strokeWidth={chartTheme.huntLine.strokeWidth}
                 fill={`url(#${id}-fill)`}
-                dot={false}
+                dot={huntLineEnd(colors.cumulative, colors.surface)}
                 isAnimationActive={!reducedMotion}
                 animationDuration={chartTheme.drawInMs}
               />

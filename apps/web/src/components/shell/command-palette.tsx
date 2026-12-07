@@ -144,7 +144,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
         <ul ref={listRef} id={listId} role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto p-1.5">
           {groups.map(({ g, items }) => (
             <li key={g} role="presentation">
-              <p className="type-micro px-2 pt-2 pb-1 text-muted-foreground uppercase">{g}</p>
+              <p className="type-micro px-2 pt-2 pb-1 text-muted-foreground">{g}</p>
               <ul role="presentation">
                 {items.map(({ c, i }) => (
                   <li

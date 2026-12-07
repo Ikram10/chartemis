@@ -47,7 +47,7 @@ Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. To
 
 | Token | Midnight (dark) | Marble (light) |
 |---|---|---|
-| background (flat) | #0A0E19 | #F5F6F8 |
+| background (flat) | #0A0E19 | #EDEFF3 (stone, 7 Dec 2026) |
 | surface | #111726 | #FFFFFF |
 | raised | #182032 | #EEF0F3 |
 | border | #232C42 | #E1E4EA |
@@ -57,6 +57,7 @@ Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. To
 | primary-foreground | #0A0E19 | #FFFFFF |
 | ring (focus) | #D8B36A | #2F58B8 |
 | bronze (brass accent) | #B8975A | #8A6A3A |
+| brass (the hunt line, active, earned; 7 Dec 2026) | #D8B36A | #9A7328 |
 | laurel (gain) | #4FB98A | #12734F |
 | terracotta (loss) | #EE6A5E | #B53A27 |
 | crimson (rule break) | #F28AB3 | #9E1F54 |

@@ -6,6 +6,7 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit } from "@/lib/view-mode";
 import { resultOf } from "@/components/result-badge";
 import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
+import { huntLineEnd } from "./hunt-line-end";
 
 const R_UNIT = unitFor("r");
 
@@ -40,7 +41,7 @@ function CumulativeTooltip({ active, payload, unit = R_UNIT }: TooltipProps) {
   );
 }
 
-/** Cumulative net result over time: the gold line with a fading area. */
+/** Cumulative net result over time: the brass hunt line with a fading area and the arrowhead at its end. */
 export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: readonly CumulativePoint[]; unit?: Unit; className?: string }) {
   const gradientId = useId();
   const reducedMotion = useReducedMotion();
@@ -84,9 +85,9 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
             type="linear"
             dataKey="cumulative"
             stroke={colors.cumulative}
-            strokeWidth={chartTheme.line.strokeWidth}
+            strokeWidth={chartTheme.huntLine.strokeWidth}
             fill={`url(#${gradientId})`}
-            dot={false}
+            dot={huntLineEnd(colors.cumulative, colors.surface)}
             activeDot={{ r: 4, fill: colors.cumulative, stroke: colors.surface, strokeWidth: 2 }}
             isAnimationActive={!reducedMotion}
             animationDuration={chartTheme.drawInMs}

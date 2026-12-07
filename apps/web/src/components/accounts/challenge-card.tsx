@@ -162,7 +162,7 @@ export function ChallengeCard({
             <dd className="flex flex-col gap-1.5">
               <span className="type-body font-medium tabular-nums">{money(target.balance)}</span>
               <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-raised ring-1 ring-[var(--control-border)] ring-inset">
-                {hidden ? null : <span className={cn("block h-full rounded-full", target.reached ? "bg-laurel" : "bg-moonlight")} style={{ width: `${Math.min(100, Math.max(0, target.progress * 100))}%` }} />}
+                {hidden ? null : <span className={cn("block h-full rounded-full", target.reached ? "bg-laurel" : "bg-brass")} style={{ width: `${Math.min(100, Math.max(0, target.progress * 100))}%` }} />}
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
                 {target.reached ? "Reached" : hidden ? "In progress" : `${Math.max(0, Math.round(target.progress * 100))}% of the way from ${money(target.start)}`}

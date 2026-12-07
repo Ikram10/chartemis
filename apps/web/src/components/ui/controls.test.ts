@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -43,15 +44,20 @@ describe("shared controls keep gold and crimson for their meaning", () => {
     expect(active).not.toContain("inset 0 0 0 1px var(--control-border)");
   });
 
-  it("selected segments and chips carry a ring of at least 3:1, never a solid ink fill (P0-2 review)", () => {
+  it("selected segments and chips carry a brass ring (3:1, contrast test), never a solid ink fill (P0-2; design refresh 7 Dec 2026)", () => {
     const css = readFileSync(dir + "../../app/globals.css", "utf8");
     const block = (name: string) => {
       const start = css.indexOf(`@utility ${name}`);
       return css.slice(start, css.indexOf("@utility", start + 1));
     };
-    expect(block("segment-active")).toContain("inset 0 0 0 1px var(--ct-muted)");
-    expect(block("chip-on")).toContain("inset 0 0 0 1px var(--ct-foreground)");
+    expect(block("segment-active")).toContain("inset 0 0 0 1px var(--ct-brass)");
+    expect(block("chip-on")).toContain("inset 0 0 0 1px var(--ct-brass)");
     expect(block("chip-on")).not.toMatch(/background-color: var\(--ct-foreground\)/);
+  });
+
+  it("brass is never text outside the Midnight shell: Marble brass is 3:1 for lines and edges, not 4.5:1 for text (design refresh)", () => {
+    const hits = execSync(`grep -rln --include=*.tsx "text-brass" ${dir}.. || true`, { encoding: "utf8" }).split("\n").filter(Boolean);
+    expect(hits.map((f) => f.split("/").slice(-2).join("/"))).toEqual(["shell/sidebar.tsx"]);
   });
 
   it("KPI figures show their settled value at once: no count-up (V1.1 P0-4)", () => {

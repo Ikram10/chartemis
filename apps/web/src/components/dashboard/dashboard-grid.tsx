@@ -315,7 +315,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           <>
             <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
               <li className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full bg-moonlight" /> Balance
+                <span className="h-0.5 w-4 rounded-full bg-foreground" /> Balance
               </li>
               <li className="flex items-center gap-1.5">
                 <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance

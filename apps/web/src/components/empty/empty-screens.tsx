@@ -301,7 +301,7 @@ function EmptyStartMyDay() {
         <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Today's steps">
           {(["Prepare", "Grade", "Close"] as const).map((label, i) => (
             <li key={label} aria-current={i === 0 ? "step" : undefined} className="type-label flex items-center gap-1.5 text-muted-foreground">
-              {i === 0 ? <span aria-hidden className="size-2 rounded-full bg-moonlight" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
+              {i === 0 ? <span aria-hidden className="size-2 rounded-full bg-brass" /> : <Circle aria-hidden strokeWidth={1.5} className="size-3" />}
               <span className={cn(i === 0 && "text-foreground")}>{label}</span>
               <span className="sr-only">{i === 0 ? ", now" : ", to do"}</span>
             </li>

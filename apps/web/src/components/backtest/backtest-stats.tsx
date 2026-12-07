@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
+import { huntLineEnd } from "@/components/charts/hunt-line-end";
 import { BucketReport } from "@/components/reports/bucket-report";
 import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
@@ -143,7 +144,7 @@ function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: bool
               }}
             />
             <Area type="stepAfter" dataKey="dd" baseValue={0} stroke="none" fill={colors.loss} fillOpacity={0.18} dot={false} {...anim} />
-            <Area type="linear" dataKey="cum" baseValue={0} stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-cum)`} dot={false} {...anim} />
+            <Area type="linear" dataKey="cum" baseValue={0} stroke={colors.cumulative} strokeWidth={chartTheme.huntLine.strokeWidth} fill={`url(#${gid}-cum)`} dot={huntLineEnd(colors.cumulative, colors.surface)} {...anim} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

@@ -132,6 +132,8 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
         <div
           ref={drawerRef}
           id="app-menu"
+          // The menu shares the top bar's Midnight frame in both themes (design refresh, 7 Dec 2026).
+          data-theme="midnight"
           role={open ? "dialog" : undefined}
           aria-modal={open ? true : undefined}
           aria-label={open ? "Menu" : undefined}
@@ -140,7 +142,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
             if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
           }}
           className={cn(
-            "flex print:hidden max-md:fixed max-md:top-14 max-md:bottom-0 max-md:left-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
+            "flex text-foreground print:hidden max-md:fixed max-md:top-14 max-md:bottom-0 max-md:left-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
             !open && "max-md:hidden",
           )}
         >
