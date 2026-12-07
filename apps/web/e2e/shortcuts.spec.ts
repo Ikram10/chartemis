@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 /** V1.1 P1-6: Ctrl+K opens the command palette; J / K step through trades; letters pause in fields. */
 test("Ctrl+K finds a screen and opens it", async ({ page }) => {
   await page.goto("/lab/dashboard");
+  // A streamed page briefly holds two <main>s while React swaps them in: wait for one.
+  await expect(page.locator("main")).toHaveCount(1);
   await page.locator("main").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Control+k");
   const search = page.getByRole("combobox", { name: "Search screens and actions" });
@@ -16,6 +18,8 @@ test("Ctrl+K finds a screen and opens it", async ({ page }) => {
 test("J opens the older trade", async ({ page }) => {
   await page.goto("/lab/app-shell/trade/16-nov");
   await expect(page.locator('a[data-shortcut="older"]')).toBeVisible();
+  // A streamed page briefly holds two <main>s while React swaps them in: wait for one.
+  await expect(page.locator("main")).toHaveCount(1);
   await page.locator("main").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("j");
   await expect(page).toHaveURL(/\/trade\/13-nov$/);
@@ -23,6 +27,8 @@ test("J opens the older trade", async ({ page }) => {
 
 test("? lists the shortcuts", async ({ page }) => {
   await page.goto("/lab/dashboard");
+  // A streamed page briefly holds two <main>s while React swaps them in: wait for one.
+  await expect(page.locator("main")).toHaveCount(1);
   await page.locator("main").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Shift+?");
   await expect(page.getByRole("option", { name: /Add trade/ })).toContainText("N");

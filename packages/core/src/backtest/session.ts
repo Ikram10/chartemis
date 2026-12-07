@@ -55,7 +55,8 @@ export function sessionPayload(input: BacktestSessionInput): BacktestSessionPayl
     symbol: symbol === "" ? null : symbol,
     risk_pct: input.riskPct,
     commission_per_lot: input.commissionPerLot,
-    fx_rates: Object.fromEntries(Object.entries(input.fxRates).map(([k, v]) => [k.trim().toUpperCase(), v])),
+    // Keys as given: a lower-case or doubled currency is the form's to refuse, never merged here (PR 2).
+    fx_rates: { ...input.fxRates },
     target_trades: input.targetTrades,
   };
 }
@@ -71,6 +72,12 @@ export const SESSION_PROBLEMS = {
   cost: "Cost per unit must be from 0 to 1,000, with at most 4 decimals.",
   rates: "Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.",
   target: "The sample goal is a whole number of trades from 1 to 10,000.",
+  /** 0031: a rate is from another currency into the account's, never the account's own. */
+  ownCurrency: "A rate is for another currency than the account's.",
+  /** 0030: once a session has trades or imports, its rates stay as they were. */
+  ratesLocked: "A session with trades keeps its currency rates.",
+  /** 0031: a typed trade costed on rates the session no longer has (they changed in between). */
+  ratesChanged: "This session's currency rates changed. Reload the page.",
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,8 +105,11 @@ export function ratesOk(r: unknown): boolean {
   );
 }
 
-/** Every problem, in 0027's order; the database raises the first. */
-export function sessionProblems(p: BacktestSessionPayload): string[] {
+/**
+ * Every problem, in 0027's order; the database raises the first. With the account's currency, a rate
+ * keyed on it is refused too (0031's trigger, after the shape checks).
+ */
+export function sessionProblems(p: BacktestSessionPayload, accountCurrency?: string): string[] {
   const out: string[] = [];
   const name = typeof p.name === "string" ? p.name.trim() : "";
   if (name.length < 1 || [...name].length > 80 || LINE_BREAK.test(name)) out.push(SESSION_PROBLEMS.name);
@@ -112,8 +122,47 @@ export function sessionProblems(p: BacktestSessionPayload): string[] {
   if (p.risk_pct !== null && !(typeof p.risk_pct === "number" && Number.isFinite(p.risk_pct) && p.risk_pct > 0 && p.risk_pct <= 100 && decimals2(p.risk_pct))) out.push(SESSION_PROBLEMS.risk);
   const c = p.commission_per_lot;
   if (c !== null && !(typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 1000 && decimals(c, 4))) out.push(SESSION_PROBLEMS.cost);
-  if (!ratesOk(p.fx_rates)) out.push(SESSION_PROBLEMS.rates);
+  const rates = ratesOk(p.fx_rates);
+  if (!rates) out.push(SESSION_PROBLEMS.rates);
   if (p.target_trades !== null && !(typeof p.target_trades === "number" && Number.isInteger(p.target_trades) && p.target_trades >= 1 && p.target_trades <= 10000)) out.push(SESSION_PROBLEMS.target);
+  if (rates && accountCurrency && Object.hasOwn(p.fx_rates, accountCurrency.trim().toUpperCase())) out.push(SESSION_PROBLEMS.ownCurrency);
+  return out;
+}
+
+/**
+ * The currencies a session needs a rate for: every pip value currency among the instruments that isn't
+ * the account's (V1.2 P0-4), in A–Z order. None when every instrument is valued in the account's currency.
+ */
+export function ratesNeeded(instruments: readonly { readonly pipValue: { readonly currency?: string } }[], accountCurrency: string): string[] {
+  const own = accountCurrency.trim().toUpperCase();
+  const set = new Set(instruments.map((i) => (i.pipValue.currency ?? "USD").trim().toUpperCase()).filter((c) => c !== own));
+  return [...set].sort();
+}
+
+/**
+ * The session form's rates, one typed value per currency: blank leaves the currency out; anything else
+ * must be a plain number (else NaN, which `sessionProblems` refuses). Keys upper-cased; two keys that
+ * differ only by case give null (refused), never merged.
+ */
+/**
+ * One typed rate: a dot or a single comma is the decimal point ("1,27" = 1.27, as the form reads its
+ * other numbers). Never a thousands separator: "1,270.5" or "1.270,5" is unreadable (NaN), so a
+ * decimal comma can never silently become a rate 100 times too big (ux-review V1.2 PR 2).
+ */
+export function readRate(typed: string): number {
+  const v = typed.trim();
+  return /^[0-9]*[.,]?[0-9]+$/.test(v) ? Number(v.replace(",", ".")) : Number.NaN;
+}
+
+export function readRates(typed: Readonly<Record<string, string>>): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  for (const [k, raw] of Object.entries(typed)) {
+    const key = k.trim().toUpperCase();
+    const typedValue = raw.trim();
+    if (typedValue === "") continue;
+    if (Object.hasOwn(out, key)) return null;
+    out[key] = readRate(typedValue);
+  }
   return out;
 }
 

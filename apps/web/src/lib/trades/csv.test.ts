@@ -21,11 +21,13 @@ describe("tradesCsv (V1.1 P1-12, F13)", () => {
     for (const r of ungraded) expect(r[col("Verdict")]).toBe("");
     expect(body.filter((r) => r[col("A+")] === "Yes")).toHaveLength(7);
     expect(body.every((r) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(r[0]!))).toBe(true);
+    // V1.2 P0-2: every size names its unit and every pip figure its step.
+    expect(body.every((r) => r[col("Unit")] === "lot" && r[col("Step")] === "pip")).toBe(true);
   });
 
   it("leaves money and size out in privacy mode", () => {
     const [header] = parse(tradesCsv(LAB_LIST_ROWS, { ...opts, privacy: true }));
-    for (const h of ["Currency", "Lots", "Gross", "Commission", "Swap", "Net"]) expect(header).not.toContain(h);
+    for (const h of ["Currency", "Size", "Unit", "Gross", "Commission", "Swap", "Net"]) expect(header).not.toContain(h);
     expect(header).toContain("Net R");
   });
 

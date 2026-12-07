@@ -48,6 +48,8 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
     derived,
     timeZone: ctx.settings.timeZone,
     backtestSessionId: session?.id ?? null,
+    // The rates it was worked out on (0031 refuses them if the session's changed since).
+    fxRates: session?.rates ?? {},
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };

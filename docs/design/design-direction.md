@@ -68,7 +68,7 @@ Three view modes on one page: **Day**, **Week** and **Trade** (table).
 Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
 
 **Left column, four tabs: Stats · Strategy · Executions · Attachments.**
-- **Stats:** Net P&L large, then Side, Account, Lots traded, Pips, Pip value (TradeZella: "Return per pip"; renamed by Ikram, 23 Nov 2026, Q73), Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
+- **Stats:** Net P&L large, then Side, Account, Size traded in the instrument's unit (lots, contracts, shares), Gross pips / ticks / points, Pip / tick value (V1.2, 6 Dec 2026; TradeZella: "Return per pip"; renamed by Ikram, 23 Nov 2026, Q73), Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
 - **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella). On SLQ trades, Trend, Point of Interest and Premium/Discount are hidden, and Setups also offers `pro trend` / `counter trend` (pick one) and `pd swept` (playbook §8, 18 Nov 2026).
 - **Strategy tab:** a library picker to attach or detach a strategy; a progress ring ("N of M rules followed"); rule groups (Bias, Area of Interest, Entry Criteria, Management, News) with checkboxes and "Check all". Chartemis replaces this with the model's five-star rubric and automatic-fail flags, plus the rule checklist.
 - **Executions:** Date/Time, Price, Quantity, Gross P&L, with a locate-on-chart button.
@@ -80,7 +80,7 @@ Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, R
 - **Running P&L:** area chart, red below zero and green above, minute-by-minute, with entry and exit markers. Computed from fills (see section 3).
 
 ### 2.5 Add trade and Import (seen)
-- **Add trade:** asset-type tabs (Chartemis V1: forex only, so no tabs), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds a signed **Swap** column (a charge positive, a credit negative; Q122, 27 Nov 2026), stop, target, model, setup and an optional "missed trade" toggle.
+- **Add trade:** asset-type tabs (Chartemis: no tabs; any market since V1.2, with sizes and steps in the instrument's words), symbol, an **executions table** (Date/Time, Side, Price, Lots, Commission, Fee) and a "Upload CSV" button. Chartemis adds a signed **Swap** column (a charge positive, a credit negative; Q122, 27 Nov 2026), stop, target, model, setup and an optional "missed trade" toggle.
 - **Import:** timezone (Europe/London) and file currency selectors (Chartemis default: the account's currency, USD for the FTMO account), then a drop zone for CSV (XLSX later). Preview, de-dupe and undo as in the master plan.
 - Commission and swap come **from the file**, which is also how it works in Ikram's TradeZella (he has no fee rule set and the $80 comes from the import).
 
@@ -184,7 +184,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | --- | --- | --- |
 | Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
 | Interface | Inter, tabular figures | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
-| Instrument | JetBrains Mono | Prices, pips, lots |
+| Instrument | JetBrains Mono | Prices, steps (pips, ticks, points), sizes |
 
 ### 5.3 Shape, spacing, density
 Radius 12 cards / 8 inputs / 6 chips. 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.

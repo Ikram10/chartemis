@@ -1,5 +1,6 @@
 import "server-only";
-import { pipValueFor, runningPoints, type RunningPoint } from "@chartemis/core";
+import { pipValueFor, runningPoints, type Instrument, type RunningPoint } from "@chartemis/core";
+import { ratesOf } from "@/lib/backtest/rates";
 import { cache } from "react";
 import { loadSelection } from "@/lib/accounts/data";
 import type { Currency } from "@/lib/accounts/model";
@@ -89,6 +90,8 @@ export interface LiveTrade {
   readonly pipValuePerLot: number | null;
   /** Decimals the instrument's prices are quoted to. */
   readonly priceDigits: number;
+  /** The instrument's size and step words (V1.2 P0-2: a lot in pips unless it says otherwise). */
+  readonly sizeSpec: Pick<Instrument, "unit" | "stepName" | "sizeStep" | "minSize">;
   /** Null when the fills can't be valued; `noRunning` says why. */
   readonly running: readonly RunningPoint[] | null;
   readonly noRunning: NoRunning | null;
@@ -181,13 +184,15 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     const ordered = scoped.or(keyset).order("opened_at", { ascending: op });
     return (replay ? ordered.order("closed_at", { ascending: op }) : ordered).order("id", { ascending: op }).limit(1).maybeSingle();
   };
-  const [prev, next, model, newest, reviews] = await Promise.all([
+  const [prev, next, model, newest, reviews, sessionRow] = await Promise.all([
     neighbour(true),
     neighbour(false),
     row.model_id ? supabase.from("models").select("name, slug").eq("id", row.model_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // Only the newest import that isn't undone can be undone (0018).
     supabase.from("imports").select("id, file_name").is("undone_at", null).order("seq", { ascending: false }).limit(1).maybeSingle(),
     tryLoadReviews([row.id]),
+    // A session trade's rates (V1.2 P0-4), for its pip value when the stored gross can't imply one.
+    row.backtest_session_id ? supabase.from("backtest_sessions").select("fx_rates").eq("id", row.backtest_session_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (prev.error || next.error || model.error || newest.error) throw new Error("Could not read this trade");
 
@@ -196,7 +201,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
   const instrument = saved.instruments.find((i) => i.id === row.instrument_id) ?? null;
   // The pip value the stored gross implies, when there are pips; else the instrument's at entry.
   const implied = row.gross !== null && row.pips && row.lots ? row.gross / (row.pips * row.lots) : null;
-  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry) : null);
+  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry, !sessionRow.error && sessionRow.data ? ratesOf(sessionRow.data.fx_rates) : undefined) : null);
   const sign = direction === "long" ? 1 : -1;
   const fills: LiveFill[] = (legs.data ?? []).map((l) => {
     const at = new Date(l.at);
@@ -293,6 +298,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     fills,
     pipValuePerLot,
     priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
+    sizeSpec: { unit: instrument?.unit, stepName: instrument?.stepName, sizeStep: instrument?.sizeStep, minSize: instrument?.minSize },
     running,
     noRunning,
     closeImports: legImports.size,

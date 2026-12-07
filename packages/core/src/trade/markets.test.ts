@@ -9,6 +9,7 @@ import { decimalsOf, floorToStep, notional, tradeCosts } from "./costs";
 import { deriveEntry } from "./entry";
 import { pipValueFor, rateInto } from "./pip";
 import { positionSize } from "./size";
+import { instrumentWords, mixedWords } from "./words";
 
 /** V1.2 P0-2 to P0-4 (Ikram, 6 Dec 2026): any market, its own costs, a session's fixed rate. Hand-calculated. */
 
@@ -182,7 +183,7 @@ describe("a session's fixed rate (P0-4)", () => {
       symbol: null,
       riskPct: 1,
       commissionPerLot: 0.0045,
-      fxRates: { usd: 0.79 },
+      fxRates: { USD: 0.79 },
       targetTrades: null,
     });
     expect(p.fx_rates).toEqual({ USD: 0.79 });
@@ -213,5 +214,20 @@ describe("instrument checks", () => {
       minSize: 0.01,
       costs: { commissionPerUnit: null, feePerTrade: null, notionalPct: null },
     });
+  });
+});
+
+describe("an instrument's words (single and mixed screens)", () => {
+  it("names a size in its unit, to its step", () => {
+    const w = instrumentWords({});
+    expect([w.unit, w.steps, w.size(0.25), w.size(1)]).toEqual(["lot", "pips", "0.25 lots", "1.00 lot"]);
+    const es = instrumentWords({ unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 });
+    expect([es.size(1), es.size(2), es.steps]).toEqual(["1 contract", "2 contracts", "ticks"]);
+    expect(instrumentWords({ unit: "coin", stepName: "point", sizeStep: 0.001 }).size(0.2)).toBe("0.200 coins");
+  });
+
+  it("keeps a mixed screen's words plain", () => {
+    expect(mixedWords([{}, {}])).toMatchObject({ size: "Lots", steps: "Pips", sameUnit: true });
+    expect(mixedWords([{}, { unit: "contract", stepName: "tick" }])).toMatchObject({ size: "Size", steps: "Pips / points", sameUnit: false, sameStep: false });
   });
 });

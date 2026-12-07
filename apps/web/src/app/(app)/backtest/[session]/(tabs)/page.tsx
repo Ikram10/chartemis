@@ -32,7 +32,7 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
       gradesRead={data.gradesRead}
       links={sessionLinks(sid)}
       timeZone={data.timeZone}
-      workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} /> : null}
+      workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} /> : null}
     />
   );
 }

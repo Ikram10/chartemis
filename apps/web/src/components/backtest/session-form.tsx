@@ -1,6 +1,6 @@
 "use client";
 
-import { sessionProblems, sessionRiskWarning, SESSION_PROBLEMS } from "@chartemis/core";
+import { ratesNeeded, readRate, sessionProblems, sessionRiskWarning, SESSION_PROBLEMS } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * New session, and Edit (Phase 6B): model, backtest account, name, the market range replayed, the day
- * you studied, risk %, cost per lot, a default symbol and a sample goal. Each problem shows on its
+ * you studied, risk %, cost per unit, a default symbol and a sample goal. Each problem shows on its
  * field (core `sessionProblems`, 0027's words) once Save is pressed, and Save moves focus to the
  * first. A risk % above your Risk per trade warns and still saves (Q187). Once a session has trades
  * its model and account are locked (guardrails 3, 4).
@@ -31,25 +31,27 @@ const FIELD_OF: Record<string, Key> = {
   [SESSION_PROBLEMS.risk]: "riskPct",
   [SESSION_PROBLEMS.cost]: "commissionPerLot",
   [SESSION_PROBLEMS.target]: "targetTrades",
+  [SESSION_PROBLEMS.rates]: "rates",
+  [SESSION_PROBLEMS.ownCurrency]: "rates",
 };
 const NONE = "__none";
 const REQUIRED = new Set<Key>(["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn"]);
 /** A blank date says what is missing; the range message is for a real bad date. */
 const BLANK_DATE = { rangeFrom: "Enter the first market day.", rangeTo: "Enter the last market day.", studiedOn: "Enter the day you replay it." } as const;
-const ORDER: readonly Key[] = ["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn", "riskPct", "commissionPerLot", "symbol", "targetTrades"];
+const ORDER: readonly Key[] = ["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn", "riskPct", "commissionPerLot", "rates", "symbol", "targetTrades"];
 
 export interface SessionFormProps {
   readonly mode: "new" | "edit";
   readonly id: string;
   readonly rev: number;
   readonly initial: SessionFormValues;
-  readonly accounts: readonly { readonly id: string; readonly name: string }[];
+  readonly accounts: readonly { readonly id: string; readonly name: string; readonly currency: string }[];
   readonly models: readonly { readonly id: string; readonly name: string }[];
   /** Model and account can't change: the session has trades. */
   readonly locked: boolean;
   readonly yourRiskPct: number | null;
-  /** Your instruments, offered as the default symbol (stored by symbol). */
-  readonly instruments: readonly { readonly symbol: string; readonly label: string }[];
+  /** Your instruments, offered as the default symbol (stored by symbol); their value currencies ask for rates. */
+  readonly instruments: readonly { readonly symbol: string; readonly label: string; readonly valueCurrency: string }[];
   readonly cancelHref: string;
   /** Saves (the app's server action; the lab's pretends). */
   readonly save: (form: unknown, id: unknown, rev: unknown, auto?: unknown) => Promise<SessionResult>;
@@ -60,9 +62,11 @@ export interface SessionFormProps {
    * ("Backtest · 100,000 USD"), and the account isn't asked for.
    */
   readonly autoAccount?: { readonly label: string; readonly currency: string } | null;
+  /** Opened from the workbench's "Add a … rate" (V1.2 P0-4): focus starts on the first rate. */
+  readonly focusRates?: boolean;
 }
 
-export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null }: SessionFormProps) {
+export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null, focusRates = false }: SessionFormProps) {
   const router = useRouter();
   const uid = useId();
   const [v, setV] = useState<SessionFormValues>(initial);
@@ -71,8 +75,10 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
   const [pending, start] = useTransition();
   const refs = useRef<Partial<Record<Key, HTMLElement | null>>>({});
 
+  // The account's currency, which every rate converts into (V1.2 P0-4).
+  const currency = autoAccount?.currency ?? accounts.find((a) => a.id === v.accountId)?.currency ?? null;
   const problems = new Map<Key, string>();
-  for (const p of sessionProblems(sessionPayloadOf(v))) {
+  for (const p of sessionProblems(sessionPayloadOf(v), currency ?? undefined)) {
     const k = FIELD_OF[p];
     if (!k) continue;
     // The account Save makes (Q195) isn't chosen here.
@@ -84,15 +90,33 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         else if (!/^\d{4}-\d{2}-\d{2}$/.test(v[d].trim()) || Number.isNaN(Date.parse(v[d].trim()))) problems.set(d, p);
       }
       if (![...problems.keys()].some((x) => x === "rangeFrom" || x === "rangeTo" || x === "studiedOn")) problems.set("rangeFrom", p);
+    } else if (p === SESSION_PROBLEMS.rates) {
+      // Named on the currency that is wrong, in plain words (ux-review V1.2 PR 2).
+      const bad = Object.entries(v.rates).find(([, x]) => {
+        const n = readRate(x);
+        return x.trim() !== "" && !(n > 0 && n <= 1_000_000 && /^\d*([.,]\d{0,6})?$/.test(x.trim()));
+      });
+      problems.set("rates", bad ? `Enter the ${bad[0]} rate as a number above 0, e.g. 0.79.` : p);
     } else problems.set(k, p);
   }
   const risk = readNumber(v.riskPct);
   const warning = risk !== null && Number.isFinite(risk) ? sessionRiskWarning(risk, yourRiskPct) : null;
   const set = (k: Key) => (value: string) => {
-    setV((x) => ({ ...x, [k]: value }));
+    // Choosing an account drops a rate keyed on its own currency (one carried over from the last session).
+    const own = k === "accountId" ? accounts.find((a) => a.id === value)?.currency : undefined;
+    setV((x) => ({ ...x, [k]: value, ...(own ? { rates: Object.fromEntries(Object.entries(x.rates).filter(([c]) => c !== own)) } : {}) }));
     setMessage(null);
   };
   const shown = (k: Key) => (tried ? problems.get(k) : undefined);
+  const setRate = (c: string, value: string) => {
+    setV((x) => ({ ...x, rates: { ...x.rates, [c]: value } }));
+    setMessage(null);
+  };
+  // The currencies your instruments need a rate for, plus any the session already holds (so an edit
+  // never drops one silently). None until the account is chosen.
+  const rateCurrencies = currency
+    ? [...new Set([...ratesNeeded(instruments.map((i) => ({ pipValue: { currency: i.valueCurrency } })), currency), ...Object.keys(v.rates).filter((k) => (v.rates[k] ?? "").trim() !== "")])].sort()
+    : [];
   const fid = (k: Key) => `${uid}-${k}`;
 
   const submit = (e: React.FormEvent) => {
@@ -106,7 +130,11 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     start(async () => {
       const res = autoAccount ? await save(v, id, rev, true) : await save(v, id, rev);
       if (res.ok) router.push(`${doneBase}/${res.id}` as Route);
-      else setMessage(res.message);
+      else if (res.message === SESSION_PROBLEMS.ratesLocked || res.message === SESSION_PROBLEMS.ownCurrency) {
+        // Named on the rates, as a check here would be.
+        setMessage(res.message);
+        refs.current.rates?.focus();
+      } else setMessage(res.message);
     });
   };
 
@@ -132,7 +160,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     );
   };
   const describedBy = (k: Key, hint?: boolean) => (shown(k) ? `${fid(k)}-problem` : hint ? `${fid(k)}-hint` : undefined);
-  const text = (k: Key, opts: { type?: string; placeholder?: string; inputMode?: "decimal" | "numeric"; hint?: boolean; autoFocus?: boolean } = {}) => (
+  const text = (k: Exclude<Key, "rates">, opts: { type?: string; placeholder?: string; inputMode?: "decimal" | "numeric"; hint?: boolean; autoFocus?: boolean } = {}) => (
     <Input
       id={fid(k)}
       ref={(el) => {
@@ -148,8 +176,8 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       autoFocus={opts.autoFocus}
     />
   );
-  const select = (k: "modelId" | "accountId", items: readonly { id: string; name: string }[], placeholder: string) => (
-    <Select items={items.map((i) => ({ value: i.id, label: i.name }))} value={v[k] || undefined} onValueChange={(x) => set(k)(typeof x === "string" ? x : "")} disabled={locked}>
+  const select = (k: "modelId" | "accountId", items: readonly { id: string; name: string; currency?: string }[], placeholder: string) => (
+    <Select items={items.map((i) => ({ value: i.id, label: "currency" in i && i.currency ? `${i.name} · ${i.currency}` : i.name }))} value={v[k] || undefined} onValueChange={(x) => set(k)(typeof x === "string" ? x : "")} disabled={locked}>
       <SelectTrigger
         id={fid(k)}
         ref={(el) => {
@@ -200,9 +228,55 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       </fieldset>
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-1">Sizing and costs</legend>
-        <p className="type-label text-muted-foreground sm:col-span-2">The session&apos;s risk % is checked when you grade its trades, and Add trade books its costs per lot on the exit fills when you apply them.</p>
+        <p className="type-label text-muted-foreground sm:col-span-2">The session&apos;s risk % is checked when you grade its trades, and Add trade books its cost per unit on the exit fills when you apply them.</p>
         {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1 unit a trade (or the instrument's smallest size).")}
-        {field("commissionPerLot", `Cost per unit (${autoAccount?.currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "Instrument's own", hint: true }), "Round turn, for every trade in this session. Leave blank to use each instrument's own costs.")}
+        {field("commissionPerLot", `Cost per unit (${currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "Instrument's own", hint: true }), "Round turn, for every trade in this session. Leave blank to use each instrument's own costs.")}
+        {rateCurrencies.length ? (
+          <fieldset className="flex flex-col gap-2 sm:col-span-2" aria-describedby={`${fid("rates")}-${shown("rates") ? "problem" : "hint"}`}>
+            <legend className="type-label font-medium">{`Currency rates into ${currency}`}</legend>
+            <div className="flex flex-wrap gap-4">
+              {rateCurrencies.map((c, n) => (
+                locked ? (
+                  // Locked rates read as text, not a disabled input (contrast, ui-review V1.2 PR 2).
+                  <p key={c} className="type-price">{`1 ${c} = ${v.rates[c] || "—"} ${currency}`}</p>
+                ) : (
+                <label key={c} className="flex items-center gap-2">
+                  <span className="type-body whitespace-nowrap">{`1 ${c} =`}</span>
+                  <Input
+                    ref={
+                      n === 0
+                        ? (el) => {
+                            // Opened from the workbench's "Add a … rate": focus lands here, once.
+                            if (el && focusRates && refs.current.rates === undefined) el.focus();
+                            refs.current.rates = el;
+                          }
+                        : undefined
+                    }
+                    className="w-28 font-mono"
+                    inputMode="decimal"
+                    value={v.rates[c] ?? ""}
+                    onChange={(e) => setRate(c, e.target.value)}
+                    aria-invalid={shown("rates") ? true : undefined}
+                    aria-label={`Rate from ${c} into ${currency}`}
+                  />
+                  <span className="type-body">{currency}</span>
+                </label>
+                )
+              ))}
+            </div>
+            {shown("rates") ? (
+              <p id={`${fid("rates")}-problem`} className="type-label text-ochre">
+                {shown("rates")}
+              </p>
+            ) : (
+              <p id={`${fid("rates")}-hint`} className="type-label text-muted-foreground">
+                {locked
+                  ? "Locked: this session has trades, so its rates stay as they were."
+                  : `For instruments valued in another currency than ${currency}: one fixed rate for the whole session. Blank: the workbench can't size or cost their trades, so it won't add them.`}
+              </p>
+            )}
+          </fieldset>
+        ) : null}
         {warning ? (
           <p className="type-label text-ochre sm:col-span-2" role="status">
             {warning}

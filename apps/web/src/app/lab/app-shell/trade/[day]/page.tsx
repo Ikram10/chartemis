@@ -3,7 +3,7 @@ import { LabLiveTrade } from "./lab-live-trade";
 import { labLiveTrade } from "@/lab/app-shell-trade";
 
 export function generateStaticParams() {
-  return [{ day: "19-nov" }, { day: "12-oct" }];
+  return [{ day: "19-nov" }, { day: "12-oct" }, { day: "19-nov-contracts" }];
 }
 
 /**

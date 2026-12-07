@@ -12,7 +12,7 @@ const CONTEXT = {
     { id: "bt", label: "Backtest · SLQ", currency: "USD", backtest: true },
   ],
   sessions: [
-    { id: "mar", label: "SLQ London · Mar 2026", accountId: "bt", modelId: "SLQ", pair: "EUR/USD", costLabel: "$5 per lot", costPerLot: 5 },
+    { id: "mar", label: "SLQ London · Mar 2026", accountId: "bt", modelId: "SLQ", pair: "EUR/USD", costLabel: "$5 per unit", costPerLot: 5 },
     { id: "jan", label: "SLQ London · Jan 2026", accountId: "bt", modelId: "SLQ" },
   ],
   allowDiscretionary: true,
@@ -25,7 +25,7 @@ export default function LabBacktestAddTrade() {
     <AppShell active={null} now={LAB_NOW}>
       <div className="flex flex-col gap-6">
         <h1 className="type-page-title">Add trade</h1>
-        <AddTrade initial={{ ...EMPTY_FORM, accountId: "bt", backtestSessionId: "mar", model: "SLQ", pair: "EUR/USD" }} context={CONTEXT} note="Times in UK time (Europe/London). Forex only." />
+        <AddTrade initial={{ ...EMPTY_FORM, accountId: "bt", backtestSessionId: "mar", model: "SLQ", pair: "EUR/USD" }} context={CONTEXT} note="Times in UK time (Europe/London)." />
       </div>
     </AppShell>
   );

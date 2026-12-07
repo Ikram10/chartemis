@@ -44,8 +44,9 @@ export function tradesCsv(
     const p = Object.fromEntries(at.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
     return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
   };
-  const money = privacy ? [] : ["Currency", "Lots", "Gross", "Commission", "Swap", "Net"];
-  const header = [`Opened (${timeZone})`, `Closed (${timeZone})`, "Pair", "Side", "Type", "Model", "Discretionary", "Window", "Entry", "Stop", ...money, "Net R", "No R because", "Gross pips", "Result", "Graded", "Verdict", "Score", "A+", "Trade id"];
+  // V1.2 P0-2: each row names its unit and step, since a mix of lots and contracts is never one column of the same thing.
+  const money = privacy ? [] : ["Currency", "Size", "Unit", "Gross", "Commission", "Swap", "Net"];
+  const header = [`Opened (${timeZone})`, `Closed (${timeZone})`, "Pair", "Side", "Type", "Model", "Discretionary", "Window", "Entry", "Stop", ...money, "Net R", "No R because", "Gross pips / points", "Step", "Result", "Graded", "Verdict", "Score", "A+", "Trade id"];
   const lines = [header.map((h) => csvField(h)).join(",")];
   for (const t of rows) {
     const s = t.rating?.stored;
@@ -62,10 +63,11 @@ export function tradesCsv(
       csvField(t.stop),
       ...(privacy
         ? []
-        : [csvField(currencyOf[t.accountId] ?? ""), csvField(t.lots), csvField(round(t.gross, 2)), csvField(round(t.commission, 2)), csvField(round(t.swap, 2)), csvField(round(t.net, 2))]),
+        : [csvField(currencyOf[t.accountId] ?? ""), csvField(t.lots), csvField(t.sizeUnit ?? "lot"), csvField(round(t.gross, 2)), csvField(round(t.commission, 2)), csvField(round(t.swap, 2)), csvField(round(t.net, 2))]),
       csvField(round(t.r, 4)),
       csvField(t.r === null ? R_STATUS[t.rStatus] : ""),
       csvField(round(t.pips, 1)),
+      csvField(t.stepName ?? "pip"),
       csvField(t.result ? RESULT[t.result] : null),
       csvField(t.graded ? "Yes" : "No"),
       csvField(s ? VERDICT_LABELS[s.verdict] : null),

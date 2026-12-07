@@ -104,6 +104,12 @@ const compactUsd = (value: number) => {
   return abs >= 1000 ? `${sign}$${roundTo(abs / 1000, 1)}k` : `${sign}$${roundTo(abs, 0)}`;
 };
 
+/** The pips mode's formatters in an instrument's own step words ("gross ticks", "+20.0 ticks"; V1.2 P0-2). */
+export function stepsUnit(steps: string): Unit {
+  const pips = unitFor("pips");
+  return { ...pips, name: `gross ${steps}`, netName: `gross ${steps}`, full: (v) => plain(v, 1, ` ${steps}`, true) };
+}
+
 /** The formatter set for a view mode. `signed` is off for levels such as an account balance. */
 export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } = {}): Unit {
   switch (mode) {
@@ -159,9 +165,10 @@ export function sumAmounts(amounts: readonly Amount[]): Amount {
  * reaches the page; pips and R stay visible. Commission, swap and balance are masked the same
  * way through their money formatters.
  */
-export function useLots() {
+export function useLots(format?: (lots: number) => string) {
   const mode = useViewMode((s) => s.mode);
-  return (lots: number) => (mode === "privacy" ? MASK : roundTo(lots, 2).toFixed(2));
+  // `format`: the instrument's own size format (V1.2 P0-2), e.g. whole contracts; else two decimals.
+  return (lots: number) => (mode === "privacy" ? MASK : format ? format(lots) : roundTo(lots, 2).toFixed(2));
 }
 
 /** The mode figures follow: with accounts in different currencies the money view shows R, as the switch does (Q93). */

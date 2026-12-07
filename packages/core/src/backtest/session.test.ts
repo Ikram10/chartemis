@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSessionDate, SESSION_PROBLEMS, sessionPayload, sessionProblems, sessionRiskWarning, type BacktestSessionInput } from "./session";
+import { isSessionDate, ratesNeeded, readRate, readRates, SESSION_PROBLEMS, sessionPayload, sessionProblems, sessionRiskWarning, type BacktestSessionInput } from "./session";
 
 const ok: BacktestSessionInput = {
   name: " SLQ London · Mar 2026 ",
@@ -66,5 +66,38 @@ describe("sessionRiskWarning (Q187)", () => {
     expect(sessionRiskWarning(null, 1)).toBeNull();
     expect(sessionRiskWarning(2, null)).toBeNull();
     expect(sessionRiskWarning(2, 1)).toMatch(/^2% is above your Risk per trade \(1%\)\. It saves/);
+  });
+});
+
+describe("a session's rates (V1.2 P0-4, PR 2)", () => {
+  it("names the foreign currencies its instruments are valued in, A–Z, never the account's", () => {
+    const i = (currency?: string) => ({ pipValue: { currency } });
+    expect(ratesNeeded([i("USD"), i(), i("EUR"), i("GBP")], "gbp")).toEqual(["EUR", "USD"]);
+    expect(ratesNeeded([i("USD")], "USD")).toEqual([]);
+  });
+
+  it("reads typed rates: blank left out, a decimal comma, junk refused later, a doubled key refused now", () => {
+    expect(readRates({ USD: "0.79", EUR: "", CAD: "1,27" })).toEqual({ USD: 0.79, CAD: 1.27 });
+    // A comma is never a thousands separator: "1,25" can't become 125, and "1,234.5" is unreadable.
+    expect(readRate("1,25")).toBe(1.25);
+    expect(Number.isNaN(readRate("1,234.5"))).toBe(true);
+    expect(Number.isNaN(readRate("1.234,5"))).toBe(true);
+    expect(Number.isNaN(readRate("1,2,3"))).toBe(true);
+    const junk = readRates({ USD: "0.7x" })!;
+    expect(Number.isNaN(junk.USD)).toBe(true);
+    expect(sessionProblems(sessionPayload({ ...ok, fxRates: junk }))).toContain(SESSION_PROBLEMS.rates);
+    expect(readRates({ usd: "1", USD: "2" })).toBeNull();
+  });
+
+  it("keeps keys as typed, so a lower-case one is refused, never merged", () => {
+    expect(sessionPayload({ ...ok, fxRates: { usd: 0.79 } }).fx_rates).toEqual({ usd: 0.79 });
+    expect(sessionProblems(sessionPayload({ ...ok, fxRates: { usd: 0.79 } }))).toContain(SESSION_PROBLEMS.rates);
+  });
+
+  it("refuses a rate on the account's own currency, after the shape checks", () => {
+    const p = sessionPayload({ ...ok, fxRates: { USD: 1, EUR: 0.85 } });
+    expect(sessionProblems(p)).toEqual([]);
+    expect(sessionProblems(p, "usd")).toEqual([SESSION_PROBLEMS.ownCurrency]);
+    expect(sessionProblems(sessionPayload({ ...ok, fxRates: { EUR: 0.85 } }), "USD")).toEqual([]);
   });
 });

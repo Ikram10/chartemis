@@ -19,6 +19,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isUuid, parseSessionForm, sessionPayloadOf } from "./input";
 import { parseQuickRow } from "./quick-input";
 import { AUTO_ACCOUNT_BALANCE, autoAccountFor } from "./auto-account";
+import { noRateText } from "./quick-words";
+import { ratesOf } from "./rates";
 import { accountEvents } from "./workbench";
 
 /** The embedded `account_types` row (one, or a one-row list) is a backtest type. */
@@ -45,7 +47,7 @@ async function activeBacktestAccount(supabase: Client): Promise<{ id: string } |
  * as Add account. It reads again first, so a retry, or a second tab, reuses the account already made;
  * a name taken in between is read again too, never a second account.
  */
-async function ensureBacktestAccount(supabase: Client, userId: string, startDate: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+async function ensureBacktestAccount(supabase: Client, userId: string, startDate: string, check: (currency: string) => string | null): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const found = await activeBacktestAccount(supabase);
   if (found && "error" in found) return { ok: false, message: NO_ACCOUNT };
   if (found) return { ok: true, id: found.id };
@@ -53,6 +55,9 @@ async function ensureBacktestAccount(supabase: Client, userId: string, startDate
   const backtestType = types.find((t) => t.isBacktest && t.category === "backtest") ?? types.find((t) => t.isBacktest);
   if (!backtestType) return { ok: false, message: "You have no backtest account type. Add one in Settings → Accounts." };
   const auto = autoAccountFor(accounts, types);
+  // The form's checks that need the account's currency (a rate on it), before anything is made.
+  const bad = check(auto.currency);
+  if (bad) return { ok: false, message: bad };
   const form = { ...emptyAccount(userId, backtestType.id), name: auto.name, currency: auto.currency, initialBalance: AUTO_ACCOUNT_BALANCE, baseBalance: AUTO_ACCOUNT_BALANCE, startDate };
   if (validateAccount(form).some((i) => i.level === "error")) return { ok: false, message: NO_ACCOUNT };
   const { account, rules } = toSavePayload(form);
@@ -89,31 +94,27 @@ export async function saveSession(form: unknown, id: unknown, rev: unknown, auto
     const model = await supabase.from("models").select("id").eq("id", parsed.modelId).is("archived_at", null).maybeSingle();
     if (model.error) return { ok: false, message: "Your models couldn't be read just now. Try again." };
     if (!model.data) return { ok: false, message: "That model is no longer available. Reload the page." };
-    const made = await ensureBacktestAccount(supabase, user.id, parsed.studiedOn);
+    const form = parsed;
+    const made = await ensureBacktestAccount(supabase, user.id, parsed.studiedOn, (currency) => sessionProblems(sessionPayloadOf({ ...form, accountId: "00000000-0000-4000-8000-000000000000" }), currency)[0] ?? null);
     if (!made.ok) return made;
     parsed = { ...parsed, accountId: made.id };
   }
-  let payload = sessionPayloadOf(parsed);
-  // V1.2 P0-4: the session form names no rates yet, so an edit keeps the stored ones (0030 refuses
-  // changing them once the session has trades, and an unused session must not lose them).
-  if (rev > 0) {
-    const stored = await supabase.from("backtest_sessions").select("fx_rates").eq("id", id).maybeSingle();
-    if (stored.error) return { ok: false, message: "This session couldn't be read just now. Try again." };
-    if (stored.data && stored.data.fx_rates && typeof stored.data.fx_rates === "object" && !Array.isArray(stored.data.fx_rates)) {
-      payload = { ...payload, fx_rates: stored.data.fx_rates as Record<string, number> };
-    }
-  }
+  // V1.2 P0-4, PR 2: the form names its rates (0030 refuses a change once the session has trades).
+  const payload = sessionPayloadOf(parsed);
   const problem = sessionProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
   // Light checks for a plain message: the account is one of yours on a backtest type, the model is
   // yours (RLS). 0027 checks both again.
   const [account, model] = await Promise.all([
-    supabase.from("accounts").select("id, account_types(is_backtest)").eq("id", payload.account_id).maybeSingle(),
+    supabase.from("accounts").select("id, currency, account_types(is_backtest)").eq("id", payload.account_id).maybeSingle(),
     supabase.from("models").select("id").eq("id", payload.model_id).maybeSingle(),
   ]);
   if (account.error || model.error) return { ok: false, message: "Your accounts couldn't be read just now. Try again." };
   if (!account.data || !isBacktestRow(account.data.account_types)) return { ok: false, message: "Choose a backtest account." };
   if (!model.data) return { ok: false, message: "That model is no longer available. Reload the page." };
+  // A rate keyed on the account's own currency (0031 refuses it too), in core's words.
+  const own = sessionProblems(payload, account.data.currency)[0];
+  if (own) return { ok: false, message: own };
   const res = await supabase.rpc("save_backtest_session", { p_id: id, p: payload as unknown as Json, p_rev: rev });
   if (res.error || typeof res.data !== "number") {
     const r = refused(res.error ?? {});
@@ -151,8 +152,8 @@ const QUICK_PROBLEM: Record<QuickEntryProblem, string> = {
   times: "The close is before the open.",
   prices: "Type the entry and exit prices.",
   stop: "The stop must sit on the loss side of entry.",
-  "pip-value": "This pair has no pip value in the account's currency yet (Settings → Instruments).",
-  cost: "This session's cost per lot can't be read. Edit the session.",
+  "pip-value": "This pair's value currency has no rate into the account's. Add one to the session (Edit).",
+  cost: "This session's cost per unit can't be read. Edit the session.",
 };
 
 /**
@@ -174,7 +175,7 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   if (prior.data) {
     return prior.data.backtest_session_id === sessionId ? { ok: true, id, rev: prior.data.rev } : { ok: false, message: "This row was already saved elsewhere. Reload the page." };
   }
-  const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, archived_at").eq("id", sessionId).maybeSingle();
+  const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, fx_rates, archived_at").eq("id", sessionId).maybeSingle();
   if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
   if (s.data.archived_at) return { ok: false, message: "This session is archived. Restore it to add trades." };
@@ -188,13 +189,15 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   if (!opened.ok) return { ok: false, message: "The open time doesn't exist in your time zone (a clock change). Pick another minute." };
   const events = await accountEvents(supabase, account.id, settings.timeZone);
   if (!events) return { ok: false, message: "The account's balance couldn't be read just now. Try again." };
+  // One rates object for sizing, costs and R (V1.2 P0-4); 0031 checks it is still the session's.
+  const rates = ratesOf(s.data.fx_rates);
   const q = quickEntryForm(
     input.row,
-    { riskPct: s.data.risk_pct, commissionPerLot: s.data.commission_per_lot },
+    { riskPct: s.data.risk_pct, commissionPerLot: s.data.commission_per_lot, rates },
     { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
   );
-  if (!q.form) return { ok: false, message: QUICK_PROBLEM[q.problem ?? "prices"] };
-  const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings });
+  if (!q.form) return { ok: false, message: q.problem === "pip-value" ? noRateText(instrument, account.currency) : QUICK_PROBLEM[q.problem ?? "prices"] };
+  const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings, rates });
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
   const payload = tradePayload({
     id,
@@ -207,6 +210,7 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     derived,
     timeZone: settings.timeZone,
     backtestSessionId: s.data.id,
+    fxRates: rates,
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };

@@ -16,7 +16,9 @@ import { periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 const HREFS = { day: "/lab/app-shell/trades/day", week: "/lab/app-shell/trades/week", table: "/lab/app-shell/trades/table" } as const;
 const TZ = "Europe/London";
 
-export function LabLiveTrades({ view }: { view: "day" | "week" | "table" }) {
+export function LabLiveTrades({ view, mixed = false }: { view: "day" | "week" | "table"; mixed?: boolean }) {
+  // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week mixes units and steps.
+  const rows = mixed ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r)) : LAB_LIST_ROWS;
   const accounts = [LAB_LIST_ACCOUNT];
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   return (
@@ -33,9 +35,9 @@ export function LabLiveTrades({ view }: { view: "day" | "week" | "table" }) {
         ) : (
         <LivePeriodsView
           view={view}
-          days={tradingDays(LAB_LIST_ROWS, accounts, TZ)}
-          weeks={view === "week" ? tradingWeeks(LAB_LIST_ROWS, accounts, TZ) : []}
-          total={periodFigures(LAB_LIST_ROWS, accounts)}
+          days={tradingDays(rows, accounts, TZ)}
+          weeks={view === "week" ? tradingWeeks(rows, accounts, TZ) : []}
+          total={periodFigures(rows, accounts)}
           capped={false}
           today="2026-11-19"
           table={{ timeZone: TZ, currencyOf: { [FTMO_ACCOUNT.id]: "USD" } }}

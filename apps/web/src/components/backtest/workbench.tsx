@@ -19,12 +19,15 @@ export function Workbench({
   save,
   undo,
   gradeBase,
+  editHref,
 }: {
   data: WorkbenchData;
   save: (sessionId: unknown, row: unknown, id: unknown) => Promise<QuickTradeResult>;
   undo: (id: unknown, rev: unknown) => Promise<QuickTradeResult>;
   /** "/backtest/<session>/grade" (the app) or the lab's grading page. */
   gradeBase: string;
+  /** Edit session, opened on its rates: the way out when an instrument has no rate (V1.2 P0-4). */
+  editHref?: string;
 }) {
   const router = useRouter();
   const persist = useMemo<EntryRowPersist>(
@@ -61,6 +64,7 @@ export function Workbench({
       moneySymbol={data.moneySymbol}
       sessionRange={data.range}
       persist={persist}
+      editHref={editHref}
     />
   );
 }

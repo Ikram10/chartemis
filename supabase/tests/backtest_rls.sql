@@ -105,7 +105,7 @@ begin
     'id', t1, 'accountId', acc_bt, 'instrumentId', inst, 'modelId', mdl, 'discretionary', false, 'direction', 'short',
     'tradeType', 'live', 'noStop', false, 'stop', 1.08525, 'target', 1.08225, 'entry', null, 'openedAt', null,
     'gross', 2000, 'net', 1950, 'risk', 1000, 'r', 1.95, 'rStatus', 'ok', 'plannedR', 2, 'pips', 20,
-    'session', 'london', 'window', '8 - 9am',
+    'session', 'london', 'window', '8 - 9am', 'fxRates', '{}'::jsonb,
     'legs', jsonb_build_array(
       jsonb_build_object('side', 'sell', 'at', '2026-01-06T08:42:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
       jsonb_build_object('side', 'buy', 'at', '2026-01-06T09:57:00Z', 'price', 1.08225, 'lots', 10, 'commission', 25, 'swap', 0)));
@@ -211,7 +211,8 @@ begin
     if not ok then raise exception 'FAILED: a bad session id on a trade was accepted'; end if;
   end loop;
   -- A live account's trade saves with no session, as before.
-  perform public.save_trade(good || jsonb_build_object('id', t_live, 'accountId', acc_live), 0);
+  -- (A live account's trade needs no rates key, 0031.)
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live), 0);
   if (select backtest_session_id from public.trades where id = t_live) is not null then raise exception 'FAILED: a live trade got a session'; end if;
   -- In the session: saved with it, the session's model.
   v := public.save_trade(good || jsonb_build_object('backtestSessionId', s1), 0);
@@ -256,12 +257,54 @@ begin
     perform public.save_backtest_session(s1, sess || '{"fx_rates": {"USD": 0.79}}', 2);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'A session with trades keeps its currency rates.' then raise exception 'FAILED: a used session changed its rates (%)', msg; end if;
-  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'commission_per_lot', null, 'fx_rates', '{"USD": 0.79, "EUR": 0.851234}'::jsonb), 3);
-  if (select commission_per_lot is null and fx_rates = '{"USD": 0.79, "EUR": 0.851234}'::jsonb from public.backtest_sessions where id = s2) is not true then
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'commission_per_lot', null, 'fx_rates', '{"GBP": 0.79, "EUR": 0.851234}'::jsonb), 3);
+  if (select commission_per_lot is null and fx_rates = '{"GBP": 0.79, "EUR": 0.851234}'::jsonb from public.backtest_sessions where id = s2) is not true then
     raise exception 'FAILED: a session with rates and no cost override';
   end if;
   perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'commission_per_lot', 0.0045), 4);
   if (select commission_per_lot from public.backtest_sessions where id = s2) <> 0.0045 then raise exception 'FAILED: a 4-decimal cost'; end if;
+  -- 0031: a rate keyed on the account's own currency is refused (s2 is on a USD account).
+  msg := null;
+  begin
+    perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'fx_rates', '{"USD": 1, "EUR": 0.85}'::jsonb), 5);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A rate is for another currency than the account''s.' then raise exception 'FAILED: a rate on the account''s own currency (%)', msg; end if;
+  -- 0031: a new typed session trade names the rates it was costed on; stale ones are refused, and a
+  -- missing or malformed key is a bad payload. (s2 has no trades; it now holds a GBP rate.)
+  perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2, 'fx_rates', '{"GBP": 0.79}'::jsonb), 5);
+  msg := null;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'modelId', mdl2, 'backtestSessionId', s2), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This session''s currency rates changed. Reload the page.' then raise exception 'FAILED: a trade costed on stale rates (%)', msg; end if;
+  -- Matching rates save (undone again here, so s2 stays unused for the checks below).
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'modelId', mdl2, 'backtestSessionId', s2, 'fxRates', '{"GBP": 0.79}'::jsonb), 0);
+    raise exception 'UNDO_MATCHING_RATES';
+  exception when others then
+    if sqlerrm <> 'UNDO_MATCHING_RATES' then raise exception 'FAILED: a trade with the session''s rates was refused (%)', sqlerrm; end if;
+  end;
+  -- The guard on a new session too, and the function is volatile (it takes a row lock).
+  msg := null;
+  begin
+    perform public.save_backtest_session(gen_random_uuid(), sess || jsonb_build_object('name', 'Own currency', 'fx_rates', '{"USD": 1}'::jsonb), 0);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'A rate is for another currency than the account''s.' then raise exception 'FAILED: a new session with an own-currency rate (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  if (select provolatile from pg_proc where proname = 'trade_owner_problem' and pronamespace = 'public'::regnamespace) <> 'v' then
+    raise exception 'FAILED: trade_owner_problem is not volatile';
+  end if;
+  if has_function_privilege('authenticated', 'public.backtest_session_rates_guard()', 'execute') or has_function_privilege('anon', 'public.backtest_session_rates_guard()', 'execute') then
+    raise exception 'FAILED: the rates guard can be run by signed-in or anon users';
+  end if;
+  perform set_config('role', 'authenticated', true);
+  for tc in select * from (values (good - 'fxRates'), (good || '{"fxRates": {"gbp": 0.79}}'), (good || '{"fxRates": []}')) c(doc) loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc || jsonb_build_object('id', gen_random_uuid(), 'modelId', mdl2, 'backtestSessionId', s2), 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: a session trade with no or bad rates was accepted'; end if;
+  end loop;
 
   -- Archived: read only, no new trades; restored, it takes them again.
   v := public.set_backtest_session_archived(s1, true, 2);

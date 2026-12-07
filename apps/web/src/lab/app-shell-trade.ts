@@ -87,6 +87,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     })),
     pipValuePerLot: t.pipValuePerLot,
     priceDigits: 5,
+    sizeSpec: {},
     noRunning: null,
     closeImports: 1,
     undoableImport: i === TRADE_PAGES.length - 1 ? "history.csv" : null,
@@ -116,6 +117,10 @@ export const LAB_TRADE_LINKS = {
 
 /** The lab's real-page trades by fixture slug ("19-nov", "12-oct"). */
 export function labLiveTrade(slug: string): LiveTrade | null {
-  const i = TRADE_PAGES.findIndex((t) => t.slug === slug);
-  return i < 0 ? null : liveOf(TRADE_PAGES[i]!, i);
+  // "19-nov-contracts" (V1.2 P0-2): the same trade in a future's words (contracts, ticks), to show the labels.
+  const contracts = slug.endsWith("-contracts");
+  const i = TRADE_PAGES.findIndex((t) => t.slug === (contracts ? slug.replace(/-contracts$/, "") : slug));
+  if (i < 0) return null;
+  const trade = liveOf(TRADE_PAGES[i]!, i);
+  return contracts ? { ...trade, symbol: "6E", sizeSpec: { unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 } } : trade;
 }

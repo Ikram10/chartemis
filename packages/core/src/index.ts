@@ -11,6 +11,7 @@ export * from "./trade/entry";
 export * from "./trade/save";
 export * from "./trade/size";
 export * from "./trade/costs";
+export * from "./trade/words";
 export * from "./import/ctrader";
 export * from "./import/payload";
 export * from "./stats";

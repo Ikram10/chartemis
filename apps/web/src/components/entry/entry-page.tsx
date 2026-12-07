@@ -28,7 +28,7 @@ export function EntryPage({ view, form }: { view: "add" | "upload" | "preview" |
           </div>
         </div>
         {view === "add" ? (
-          <AddTrade initial={form!} context={LAB_ENTRY_CONTEXT} note="Times in UK time (Europe/London). Forex only." />
+          <AddTrade initial={form!} context={LAB_ENTRY_CONTEXT} note="Times in UK time (Europe/London)." />
         ) : view === "upload" ? (
           <ImportUpload />
         ) : view === "done" || view === "first-done" ? (

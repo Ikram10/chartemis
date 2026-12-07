@@ -230,8 +230,10 @@ export interface SessionPageView {
   readonly session: LiveSession;
   readonly row: BtSessionRow;
   readonly trades: readonly BacktestTrade[];
-  /** "SLQ on Backtest · 5–30 Jan 2026 · 1% risk, $5 per lot." */
+  /** "SLQ on Backtest · 5–30 Jan 2026 · 1% risk, $5 per unit." */
   readonly description: string;
+  /** The same with the cost per unit left out, for privacy (Q49). */
+  readonly privateDescription: string;
   readonly riskWarning: string | null;
 }
 
@@ -245,6 +247,7 @@ export function sessionView(data: BacktestData, id: string, base = "/backtest"):
     row,
     trades: data.trades.filter((t) => t.session === id),
     description: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : `${session.moneySymbol}${session.commissionPerLot} per unit in costs`}.`,
+    privateDescription: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : "the session's cost per unit"}.`,
     riskWarning: sessionRiskWarning(session.riskPct, data.yourRiskPct),
   };
 }
@@ -262,6 +265,7 @@ export function formValuesOf(s: LiveSession): SessionFormValues {
     riskPct: s.riskPct === null ? "" : String(s.riskPct),
     commissionPerLot: s.commissionPerLot === null ? "" : String(s.commissionPerLot),
     targetTrades: s.targetTrades === null ? "" : String(s.targetTrades),
+    rates: Object.fromEntries(Object.entries(s.fxRates).map(([k, x]) => [k, String(x)])),
   };
 }
 
@@ -274,6 +278,7 @@ export function newFormValues(data: BacktestData, today: string): SessionFormVal
   const active = data.accounts.filter((a) => a.active);
   const liveModels = data.models.filter((m) => !m.archived);
   const last = data.sessions.find((s) => active.some((a) => a.id === s.accountId) && liveModels.some((m) => m.id === s.modelId));
+  // The last session's rates carry over too (the same currencies, usually the same study).
   if (last) return { ...formValuesOf(last), name: "", studiedOn: today, rangeFrom: "", rangeTo: "" };
   return {
     name: "",
@@ -286,6 +291,7 @@ export function newFormValues(data: BacktestData, today: string): SessionFormVal
     riskPct: data.yourRiskPct === null ? "" : String(data.yourRiskPct),
     commissionPerLot: "",
     targetTrades: "",
+    rates: {},
   };
 }
 
