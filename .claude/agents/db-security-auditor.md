@@ -23,3 +23,5 @@ Do:
 8. You may run the select-only checks and the rolled-back tests only on the linked staging project, and only the files named in `CLAUDE.md`. Pass only on `ALL_CHECKS_PASSED` or `passed: true` on every row. Never touch prod.
 
 Output: findings table (Severity · Table or function · File:line · Problem · Fix), worst first, then the single most important fix. Say what you could not check. No praise.
+
+Budget (usage is limited): review only what the caller names or what `git diff main...HEAD --stat` shows changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 25 tool calls: audit only the new or changed migration and its tests; run no database writes. Keep the report under 500 words.

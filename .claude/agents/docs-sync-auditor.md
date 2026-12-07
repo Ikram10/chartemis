@@ -18,3 +18,5 @@ Check:
 6. Never read or quote anything from outside the repo.
 
 Output: findings table (Severity · Where · Conflicts with · What is stale · Fix), then a short list of open mirror and confirm items for Ikram, then the single most important fix. State what you could not check. No praise.
+
+Budget (usage is limited): review only what the caller names or what `git diff main...HEAD --stat` shows changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 15 tool calls: check only the docs changed in the diff against the files they cite (use grep, not full reads). Keep the report under 300 words.
