@@ -10,15 +10,16 @@ import { BucketReport } from "@/components/reports/bucket-report";
 import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
 import { SignedRText } from "@/components/reports/stat-parts";
-import { isSmallSample } from "@/components/sample-size";
-import type { BtStatsView } from "@/lib/backtest/stats";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
+import type { BtGrid, BtStatsView } from "@/lib/backtest/stats";
 import { formatR } from "@/lib/format";
-import type { BucketSection } from "@/lib/reports/buckets";
+import type { BucketSection, RepBucket } from "@/lib/reports/buckets";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor } from "@/lib/view-mode";
 import type { CohortPick } from "@/lib/backtest/view";
 import { cn } from "@/lib/utils";
 import { AllLoggedLine, FigureRow } from "./backtest-lab";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -150,13 +151,142 @@ function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: bool
   );
 }
 
+/**
+ * Where the edge lives (V1.2 P1): each instrument against each session, net R after costs with the trade
+ * count under it. A cell under 10 trades is greyed (§4); a cell with no trades reads "—", never 0R.
+ */
+function InstrumentSessionGrid({ grid }: { grid: BtGrid }) {
+  const cells = Object.values(grid.cells).flatMap((r) => Object.values(r));
+  const greyed = cells.some((c) => c.trades > 0 && isSmallSample(c.trades));
+  return (
+    <section aria-labelledby="bt-grid" className="card-surface flex flex-col gap-3 p-5">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="bt-grid" className="type-card-title">
+            Instruments by session
+          </h2>
+          {greyed ? <LowSamplePill text="Cells with fewer than 10 trades are greyed." /> : null}
+        </div>
+        <p className="type-label text-muted-foreground">Net R after costs, and the trades it counts.</p>
+      </div>
+      <Table scrollLabel="Instruments by session, table" className="w-auto text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="type-micro min-w-36 text-muted-foreground">Instrument</TableHead>
+              {grid.columns.map((c) => (
+                <TableHead key={c} className="type-micro w-40 pr-3 text-right text-muted-foreground">
+                  {c}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {grid.rows.map((row) => (
+              <TableRow key={row} className="h-12">
+                <TableHead scope="row" className="font-normal text-foreground">
+                  {row}
+                </TableHead>
+                {grid.columns.map((col) => {
+                  const cell = grid.cells[row]?.[col];
+                  const small = !!cell && isSmallSample(cell.trades);
+                  return (
+                    <TableCell key={col} className="pr-3 text-right tabular-nums">
+                      {!cell ? (
+                        <span className="text-muted-foreground">
+                          —<span className="sr-only">no trades</span>
+                        </span>
+                      ) : (
+                        <span className="flex flex-col items-end">
+                          {cell.withR ? <SignedRText value={cell.netR} bySign muted={small} /> : <span className="text-muted-foreground">no R</span>}
+                          <span className="type-label tabular-nums text-muted-foreground">
+                            {cell.withR < cell.trades ? `${cell.withR} of ${cell.trades} with R` : `${cell.trades} ${cell.trades === 1 ? "trade" : "trades"}`}
+                            {small ? <span className="sr-only"> (low sample)</span> : null}
+                          </span>
+                        </span>
+                      )}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+/** The dimensions the edge summary names, in the page's order. */
+const EDGE_IDS = ["symbol", "session", "setups", "side", "exit"] as const;
+
+/**
+ * "Where your edge is" (V1.2 P1, ux-review): per dimension, the best and the weakest bucket by net R
+ * after costs with its trade count, each linking to its card. Only buckets with R, never a "none"
+ * bucket, and only where there are two to compare; greyed under 10 trades (§4).
+ */
+function EdgeSummary({ sections }: { sections: readonly BucketSection[] }) {
+  const rows = EDGE_IDS.flatMap((id) => {
+    const s = sections.find((x) => x.id === id);
+    const known = (s?.buckets ?? []).filter((b) => b.trades > 0 && !b.none && b.net.r !== null);
+    if (!s || known.length < 2) return [];
+    const sorted = [...known].sort((a, b) => b.net.r! - a.net.r!);
+    return [{ s, best: sorted[0]!, worst: sorted[sorted.length - 1]! }];
+  });
+  if (!rows.length) return null;
+  const cell = (b: RepBucket) => (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <span className="text-foreground">{b.label}</span>
+      <SignedRText value={b.net.r!} bySign muted={isSmallSample(b.trades)} />
+      <span className="type-label tabular-nums text-muted-foreground">
+        {b.trades} {b.trades === 1 ? "trade" : "trades"}
+        {isSmallSample(b.trades) ? <span className="sr-only"> (low sample)</span> : null}
+      </span>
+    </span>
+  );
+  return (
+    <section aria-labelledby="bt-edge" className="card-surface flex flex-col gap-3 p-5">
+      <h2 id="bt-edge" className="type-card-title">
+        Where your edge is
+      </h2>
+      <Table className="text-[13px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="type-micro text-muted-foreground">By</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Best</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Weakest</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(({ s, best, worst }) => (
+            <TableRow key={s.id} className="h-10">
+              <TableHead scope="row" className="font-normal">
+                <a href={`#${s.id}-title`} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {s.title}
+                </a>
+              </TableHead>
+              <TableCell>{cell(best)}</TableCell>
+              <TableCell>{cell(worst)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+/** The index after which the grid sits: the Sessions section, else Instruments, else the start. */
+const gridAfter = (shown: readonly BucketSection[]) => {
+  const session = shown.findIndex((s) => s.id === "session");
+  return session >= 0 ? session : Math.max(0, shown.findIndex((s) => s.id === "symbol"));
+};
+
 /** A section whose trades all fall in one bucket (its first grain, for Time of day) says no more than the hero: it joins one "All trades" line. */
 const single = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).filter((b) => b.trades > 0).length === 1;
 const onlyBucket = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets).find((b) => b.trades > 0)!;
 
 /**
  * A backtest Stats tab (6C): the set's figures in R (the page's one hero is its net R) beside its curve,
- * the model's rules with their follow rate and cost, then Sessions, Execution windows and Day & Time,
+ * where your edge is, the model's rules with their follow rate and cost, then Instruments, Sessions, the instrument ×
+ * session grid, Setups, Long vs short, Exit, Execution windows and Day & Time (V1.2 P1),
  * through the Reports parts in R only (a backtest balance is notional), two up from 2200px (each card needs its table's width).
  */
 export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notGradedHref?: string | null }) {
@@ -165,7 +295,8 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
   const hasR = figures.withR > 0;
   const singles = view.sections.filter(single);
   const shown = view.sections.filter((s) => !single(s));
-  const allLine = singles.map((s) => `${s.column}: ${onlyBucket(s).label}`).join(" · ");
+  // A lone "No session" or "Not recorded" bucket says nothing: it stays out of the line.
+  const allLine = singles.filter((s) => !onlyBucket(s).none).map((s) => `${s.column}: ${onlyBucket(s).label}`).join(" · ");
   const greyed = small || shown.some((s) => s.buckets.some((b) => b.trades > 0 && isSmallSample(b.trades)));
   return (
     <ROnly>
@@ -188,6 +319,8 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
           </div>
           <StatsCurve curve={view.curve} small={small} />
         </section>
+
+        {figures.trades ? <EdgeSummary sections={view.sections} /> : null}
 
         {figures.trades === 0 && counts.ruleFollowing === 0 ? (
           <section className="card-surface flex flex-col items-start gap-3 p-5">
@@ -213,9 +346,13 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
               </p>
             ) : null}
             <div className="grid items-start gap-6 min-[2200px]:grid-cols-2 [&>*]:min-w-0">
-              {shown.map((s) => (
-                <BucketReport key={s.id} sections={[s]} headline={null} />
-              ))}
+              {shown.flatMap((s, i) => {
+                const card = <BucketReport key={s.id} sections={[s]} headline={null} compact />;
+                // The grid follows the two sections it crosses (or the first shown after them).
+                const gridHere = view.grid && i === Math.min(gridAfter(shown), shown.length - 1);
+                return gridHere ? [card, <InstrumentSessionGrid key="grid" grid={view.grid!} />] : [card];
+              })}
+              {view.grid && !shown.length ? <InstrumentSessionGrid grid={view.grid} /> : null}
             </div>
           </>
         )}

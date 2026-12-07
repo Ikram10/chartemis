@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Dataset } from "@/lib/analytics/dataset";
 import { BACKTEST_TRADES, CURRENT_RULE_IDS, SESSION_MAR } from "@/lab/backtest-data";
-import { LAB_SLQ_ID, labSessionStats, labStatsInput } from "@/lab/backtest-stats";
+import { LAB_SETUPS, LAB_SLQ_ID, labSessionStats, labStatsInput } from "@/lab/backtest-stats";
 import { liveStatsInput, sharedBreakeven } from "./live-stats-input";
 import { backtestStats } from "./stats";
 
@@ -18,7 +18,17 @@ const SLQ = { id: LAB_SLQ_ID, name: "SLQ", groups: [{ archived: false, rules: [.
 describe("the live Stats input (6C-i)", () => {
   it("a session reads exactly as the lab twin", () => {
     const { dataset, ruleSetOf } = datasetOf(SESSION_MAR);
-    expect(backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf))).toEqual(labSessionStats("mar"));
+    // Setups from your library's Setups categories, exit reasons from the dataset's own read.
+    expect(backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf, undefined, false, [LAB_SETUPS]))).toEqual(labSessionStats("mar"));
+  });
+
+  it("V1.2 P1: Setups is the Setups category most used on the set; exit reasons come from the same read", () => {
+    const { dataset, ruleSetOf } = datasetOf(SESSION_MAR);
+    const spare = { id: "spare-setups", label: "Setups (2)" };
+    const input = liveStatsInput(dataset, [SLQ], ruleSetOf, undefined, false, [spare, LAB_SETUPS]);
+    expect(input.setups).toEqual(LAB_SETUPS);
+    expect(input.exitReasonOf!(SESSION_MAR[0]!.id)).toBe(SESSION_MAR[0]!.exitReason);
+    expect(liveStatsInput(dataset, [SLQ], ruleSetOf).setups).toBeUndefined();
   });
 
   it("a rule set keeps only its own trades", () => {

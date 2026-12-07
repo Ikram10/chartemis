@@ -90,6 +90,8 @@ interface Spec {
   readonly marketFrom: string;
   readonly gradedFrom: string;
   readonly symbolOf?: (n: number) => string;
+  /** Trade numbers replayed in the New York session (13:15 to 15:40 market time) rather than London. */
+  readonly newYork?: (n: number) => boolean;
 }
 
 const DAY = 86_400_000;
@@ -109,9 +111,10 @@ function build(spec: Spec): BtTrade[] {
   return spec.rs.map((r, i) => {
     const n = i + 1;
     const day = weekday(spec.marketFrom, n);
-    // London open: 08:15 to 10:40 market time (UTC in Jan–Mar and Nov).
-    const openedAt = new Date(day.getTime() + (8 * 60 + 15) * 60_000).toISOString();
-    const closedAt = new Date(day.getTime() + (10 * 60 + 40) * 60_000).toISOString();
+    // London open: 08:15 to 10:40 market time (UTC in Jan–Mar and Nov); New York 13:15 to 15:40.
+    const ny = spec.newYork?.(n) ?? false;
+    const openedAt = new Date(day.getTime() + ((ny ? 13 : 8) * 60 + 15) * 60_000).toISOString();
+    const closedAt = new Date(day.getTime() + ((ny ? 15 : 10) * 60 + 40) * 60_000).toISOString();
     const model = spec.modelOf?.(n) ?? spec.model;
     const missed = new Set(spec.misses?.[n] ?? []);
     const results: RuleResults = Object.fromEntries(model.groups.flatMap((g) => g.rules.filter((x) => x.kind !== "info").map((x) => [x.id, missed.has(x.id) ? "missed" : "met"])));
@@ -177,6 +180,9 @@ export const SESSION_MAR: readonly BtTrade[] = build({
   model: RULES_V2,
   discretionary: [13, 14],
   ungraded: [15],
+  // V1.2 P1 (Stats by instrument and session): every fourth trade on USD/CAD, every fifth in New York.
+  symbolOf: (n) => (n % 4 === 0 ? "USD/CAD" : "EUR/USD"),
+  newYork: (n) => n % 5 === 0,
   marketFrom: "2026-03-02",
   gradedFrom: "2026-11-23",
 });

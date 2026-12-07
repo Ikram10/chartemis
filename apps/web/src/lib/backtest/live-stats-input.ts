@@ -20,9 +20,18 @@ export function liveStatsInput(
   ids?: ReadonlySet<string>,
   /** A session's Stats with one rule set picked: "All N logged" still counts the whole session. */
   wholeSession = false,
+  /** Your Setups-kind categories (V1.2 P1); the one most used on these trades is the Setups section. */
+  setupsCategories: readonly { readonly id: string; readonly label: string }[] = [],
 ): BtStatsInput {
+  const trades = ids ? dataset.trades.filter((t) => ids.has(t.id)) : dataset.trades;
+  const used = (id: string) => trades.filter((t) => t.tags.some((x) => x.category === id)).length;
+  const setups = setupsCategories.map((c) => ({ c, n: used(c.id) })).sort((a, b) => b.n - a.n)[0]?.c;
+  // Exit reasons from the same read as the trades they label (0032), so none is lost to a smaller read.
+  const exits = new Map(dataset.trades.map((t) => [t.id, t.exitReason ?? null]));
   return {
-    trades: ids ? dataset.trades.filter((t) => ids.has(t.id)) : dataset.trades,
+    trades,
+    ...(setups ? { setups: { id: setups.id, label: setups.label } } : {}),
+    exitReasonOf: (id) => exits.get(id) ?? null,
     ...(ids && wholeSession ? { allTrades: dataset.trades } : {}),
     grades: dataset.grades,
     models: models.map((m) => ({

@@ -54,10 +54,12 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 ## Working style
 - Plan mode first for anything bigger than one file; show the plan before editing.
 - One phase per branch (`phase-1-foundation` …); small commits; open a PR with the phase checklist.
-- After UI work: run `pnpm screens`, then the `ui-reviewer` subagent, and fix what it finds before asking Ikram to look.
-- After any screen or flow change, and before each phase PR: run the `ux-reviewer` subagent after `ui-reviewer`, and fix what it finds.
-- After rule or stats work: run tests, then the `rules-auditor` subagent.
-- After a migration or RLS change: run the `supabase/tests` checks on staging, then the `db-security-auditor` subagent, before asking Ikram to apply anything to prod.
-- After server actions, auth, cookies or data fetching: run the `server-code-reviewer` subagent.
-- After docs changes, and at the end of each phase: run the `docs-sync-auditor` subagent.
+- **Reviewers run at checkpoints, not after every edit:** the lab Checkpoint A, and the live PR (when a batch is ready for Ikram). Run only the ones that match the touched files (usage is limited):
+  - UI, layout or CSS: `pnpm screens`, then `ui-reviewer`. Add `ux-reviewer` (after it) only when a flow, form, state or keyboard behaviour changed, not for CSS-only tweaks.
+  - `packages/core/**`, templates, stats or grading builders in `apps/web/src/lib/**`, or a migration that mirrors core logic: full `pnpm test`, then `rules-auditor`.
+  - Migrations, RLS or grants: the `supabase/tests` checks, then `db-security-auditor`. **Before every apply to staging or prod**, whatever the PR cadence; once per migration, not once per edit.
+  - Server actions, auth, cookies or data fetching: `server-code-reviewer`. Add `db-security-auditor` only if a migration or grant also changed.
+  - `docs-sync-auditor`: once at the end of a phase or milestone (schema plus UI complete), and after a docs-only change.
+- **Every reviewer prompt names its scope:** the exact `git diff --name-only main...HEAD` list (grouped by area if long), the lab and live route URLs to open, and "decisions already recorded: see `docs/00-handoff.md`". Run `pnpm screens` first so captures exist. Each agent has its own tool-call budget; do not ask it to sweep the repo.
+- Fix what a reviewer finds before asking Ikram to look.
 - Ikram prefers direct, structured answers: headings, tables, short lines; say what's wrong first.

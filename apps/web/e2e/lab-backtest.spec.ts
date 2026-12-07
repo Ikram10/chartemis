@@ -358,3 +358,13 @@ test("V1.2 P1: the running strip shows every logged trade on a quieter line", as
   await page.goto("/lab/app-shell/backtest/mar");
   await expect(page.getByRole("region", { name: "This session so far" })).toContainText("All 15 logged, graded or not:");
 });
+
+test("V1.2 P1: a session's Stats show where the edge lives (instruments, side, setups, exits, instrument by session)", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/stats");
+  await settled(page);
+  for (const name of ["Instruments", "Long vs short", "Setups", "Sessions", "Exit"]) await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  const grid = page.getByRole("region", { name: "Instruments by session", exact: true });
+  await expect(grid).toContainText("USD/CAD");
+  await expect(grid).toContainText("New York");
+  await expect(page.locator("section", { has: page.getByRole("heading", { name: "Exit", exact: true }) })).toContainText("At entry");
+});
