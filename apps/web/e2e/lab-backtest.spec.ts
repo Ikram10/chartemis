@@ -388,3 +388,21 @@ test("Audit: the session's grading drawer saves with Save, not Save & next", asy
   await expect(drawer.getByRole("button", { name: /^Save & next/ })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: /^Save\b/ }).first()).toBeVisible();
 });
+
+test("Audit: the session list shows each verdict, typed exits, and Grade again opens the drawer", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
+  await expect(list).toContainText("Within the rules");
+  await expect(list).toContainText("typed");
+  await list.getByRole("button", { name: "Grade again #1", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Grade #1" })).toBeVisible();
+});
+
+test("Audit: Stop needed clears in the queue once a valid stop is typed", async ({ page }) => {
+  await page.goto("/lab/grade/12-oct");
+  const chip = page.getByRole("navigation", { name: "Trades to grade" }).getByRole("link", { name: /12 Oct/ });
+  await expect(chip).toContainText("Stop needed");
+  await page.getByLabel(/^Initial stop/).fill("1.11979");
+  await page.getByLabel(/^Initial stop/).press("Tab");
+  await expect(chip).not.toContainText("Stop needed");
+});

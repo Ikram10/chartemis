@@ -525,8 +525,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
     if (onSaved) return onSaved(VERDICT_LABELS[v.verdict]);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
-    const back = src.returnPath ?? returnPath();
-    if (back) return router.push(back as Route);
+    if (src.returnPath) return router.push(src.returnPath as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
     router.push((next ? `${src.basePath}/${next}` : `${src.basePath}/done`) as Route);
   };
@@ -1234,11 +1233,4 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
       </p>
     </div>
   );
-}
-
-/** `?return=` when it is a backtest session's page (nothing else, so the link can't send you off-site). */
-function returnPath(): string | null {
-  if (typeof window === "undefined") return null;
-  const r = new URLSearchParams(window.location.search).get("return");
-  return r && /^\/backtest\/[0-9a-f-]{36}$/i.test(r) ? r : null;
 }

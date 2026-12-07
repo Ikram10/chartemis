@@ -250,6 +250,15 @@ export const parsePrice = (s: string): number | null => {
   return s.trim() && Number.isFinite(v) && v > 0 ? v : null;
 };
 
+/**
+ * The queue's "Stop needed" mark: the trade has no usable stop and its draft gives none yet. A valid
+ * stop typed in the panel clears it before Save (audit, Ikram 7 Dec 2026).
+ */
+export function stopNeeded(t: GradeTrade, draft: Pick<GradeDraft, "stopText"> | undefined): boolean {
+  if (t.rResult.kind === "ok") return false;
+  return !draft || rNow(t, draft.stopText).kind !== "ok";
+}
+
 /** R from the trade, or from the stop typed in the panel when it has none. */
 export function rNow(t: GradeTrade, stopText: string): RResult {
   if (t.rResult.kind === "ok") return t.rResult;

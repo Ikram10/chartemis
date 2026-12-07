@@ -12,7 +12,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { nextInQueue } from "@/lib/grading/engine";
+import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
 import { cn } from "@/lib/utils";
 import { GradePanel } from "./grade-panel";
 import { useGradingContext } from "./grading-context";
@@ -24,6 +24,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
+  const drafts = useGrading((s) => s.drafts);
   const left = queue.filter((s) => !(s in saved)).length;
   const list = useRef<HTMLOListElement>(null);
   // The live queue scrolls sideways (up to 50 trades): keep the trade open in view.
@@ -71,7 +72,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                   >
                     {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
                     {t.chipLabel}
-                    {!done && t.rResult.kind !== "ok" ? <span className="text-ochre"> · Stop needed</span> : null}
+                    {!done && stopNeeded(t, drafts[slug]) ? <span className="text-ochre"> · Stop needed</span> : null}
                     {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
                     <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
                   </Link>
