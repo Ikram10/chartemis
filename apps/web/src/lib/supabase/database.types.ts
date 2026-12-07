@@ -362,6 +362,7 @@ export type Database = {
         Row: {
           account_id: string
           archived_at: string | null
+          chart_zone: string | null
           commission_per_lot: number | null
           created_at: string
           fx_rates: NonNullable<Json>
@@ -382,6 +383,7 @@ export type Database = {
         Insert: {
           account_id: string
           archived_at?: string | null
+          chart_zone?: string | null
           commission_per_lot?: number | null
           created_at?: string
           fx_rates?: NonNullable<Json>
@@ -401,6 +403,7 @@ export type Database = {
         Update: {
           account_id?: string
           archived_at?: string | null
+          chart_zone?: string | null
           commission_per_lot?: number | null
           created_at?: string
           fx_rates?: NonNullable<Json>
@@ -1486,6 +1489,7 @@ export type Database = {
           discretionary: boolean
           entry: number
           exit: number | null
+          exit_reason: string | null
           gross: number | null
           hand_edited: boolean
           id: string
@@ -1530,6 +1534,7 @@ export type Database = {
           discretionary?: boolean
           entry: number
           exit?: number | null
+          exit_reason?: string | null
           gross?: number | null
           hand_edited?: boolean
           id?: string
@@ -1573,6 +1578,7 @@ export type Database = {
           discretionary?: boolean
           entry?: number
           exit?: number | null
+          exit_reason?: string | null
           gross?: number | null
           hand_edited?: boolean
           id?: string

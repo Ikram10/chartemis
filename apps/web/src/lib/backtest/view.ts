@@ -265,6 +265,7 @@ export function formValuesOf(s: LiveSession): SessionFormValues {
     riskPct: s.riskPct === null ? "" : String(s.riskPct),
     commissionPerLot: s.commissionPerLot === null ? "" : String(s.commissionPerLot),
     targetTrades: s.targetTrades === null ? "" : String(s.targetTrades),
+    chartZone: s.chartZone ?? "",
     rates: Object.fromEntries(Object.entries(s.fxRates).map(([k, x]) => [k, String(x)])),
   };
 }
@@ -291,6 +292,7 @@ export function newFormValues(data: BacktestData, today: string): SessionFormVal
     riskPct: data.yourRiskPct === null ? "" : String(data.yourRiskPct),
     commissionPerLot: "",
     targetTrades: "",
+    chartZone: "",
     rates: {},
   };
 }

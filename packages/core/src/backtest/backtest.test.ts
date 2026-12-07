@@ -332,6 +332,45 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     expect(d.session).toBe("london");
   });
 
+  it("splits partial exits by size and the costs cumulatively to the cent (V1.2 P1, hand calculated)", () => {
+    // 5.00 lots: 50% at 1.102 (2.50 lots), the rest 2.50 at 1.104. $25 commission → 12.50 + 12.50.
+    // Gross 20 pips × $10 × 2.5 + 40 × $10 × 2.5 = $500 + $1,000 = $1,500; net $1,475 → +1.475R.
+    const q = quickEntryForm({ ...row, partials: [{ pct: 50, price: 1.102, time: "2026-03-03T09:30" }] }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });
+    expect(q.problem).toBeNull();
+    const exits = q.form!.fills.slice(1);
+    expect(exits.map((f) => [f.price, f.lots, f.commission])).toEqual([
+      [1.102, 2.5, 12.5],
+      [1.104, 2.5, 12.5],
+    ]);
+    const d = deriveEntry(q.form!, ctx);
+    expect(d.net).toBeCloseTo(1475, 6);
+    expect(d.r).toMatchObject({ kind: "ok", r: expect.closeTo(1.475, 9) });
+  });
+
+  it("rounds a partial down to the size step; the last exit takes the rest, and the cents add up", () => {
+    // 5.00 lots: 33% = 1.65 lots, 33% = 1.65, rest 1.70. $25 split 8.25 / 8.25 / 8.50.
+    const q = quickEntryForm(
+      { ...row, partials: [{ pct: 33, price: 1.101, time: "2026-03-03T09:00" }, { pct: 33, price: 1.102, time: "2026-03-03T09:30" }] },
+      session,
+      { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 },
+    );
+    const exits = q.form!.fills.slice(1);
+    expect(exits.map((f) => f.lots)).toEqual([1.65, 1.65, 1.7]);
+    expect(exits.map((f) => f.commission)).toEqual([8.25, 8.25, 8.5]);
+    expect(exits.reduce((t, f) => t + f.commission, 0)).toBeCloseTo(25, 9);
+    expect(exits.reduce((t, f) => t + f.lots!, 0)).toBeCloseTo(5, 9);
+  });
+
+  it("refuses partials it can't place: no price, 100% or more, outside open–close, or too small to split", () => {
+    const go = (partials: QuickEntryRow["partials"], balance = 100_000) => quickEntryForm({ ...row, partials }, session, { instrument: EURUSD, accountCurrency: "USD", balance }).problem;
+    expect(go([{ pct: 50, price: null, time: "2026-03-03T09:30" }])).toBe("partials");
+    expect(go([{ pct: 60, price: 1.102, time: "2026-03-03T09:00" }, { pct: 40, price: 1.103, time: "2026-03-03T09:30" }])).toBe("partials");
+    expect(go([{ pct: 50, price: 1.102, time: "2026-03-03T11:00" }])).toBe("partials");
+    expect(go([{ pct: 50, price: 1.102, time: "2026-03-03T08:00" }])).toBe("partials");
+    // 1% of 1,000 on a 20-pip stop is 0.05 lot; 10% of it rounds down to 0.00.
+    expect(go([{ pct: 10, price: 1.102, time: "2026-03-03T09:30" }], 1_000)).toBe("partials");
+  });
+
   it("leaves out a target on the loss side, so the trade still saves (no planned R)", () => {
     for (const target of [1.0985, 1.1]) {
       const q = quickEntryForm({ ...row, target }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });

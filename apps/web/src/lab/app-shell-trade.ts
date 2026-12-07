@@ -57,6 +57,7 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     held: null,
     entry: t.entry,
     exit: t.avgExit,
+    exitReason: null,
     lots: t.lots,
     stop: t.stopField,
     target: t.targetField,

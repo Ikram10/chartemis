@@ -1,5 +1,5 @@
 import "server-only";
-import { activeGroups, presentRuleHash, type CurrencyRates, type TradingModel } from "@chartemis/core";
+import { activeGroups, EXIT_REASONS, presentRuleHash, type CurrencyRates, type ExitReason, type TradingModel } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -38,6 +38,8 @@ export interface LiveSession {
   /** The account's currency, which the rates convert into; null when the account can't be read. */
   readonly accountCurrency: string | null;
   readonly targetTrades: number | null;
+  /** The zone the chart shows (0032); null = yours. */
+  readonly chartZone: string | null;
   readonly archived: boolean;
   readonly rev: number;
   /** Trades in the session (any, archived ones apart): its model and account are then locked (guardrails 3, 4). */
@@ -68,7 +70,7 @@ export interface BacktestData {
 /** The most backtest trades one page reads. */
 export const BACKTEST_TRADES_CAP = 5000;
 const PAGE = 1000;
-type TradeRow = { id: string; account_id: string; backtest_session_id: string | null; symbol: string; direction: string; opened_at: string; closed_at: string | null; r: number | null };
+type TradeRow = { id: string; account_id: string; backtest_session_id: string | null; symbol: string; direction: string; opened_at: string; closed_at: string | null; r: number | null; exit_reason: string | null };
 
 export const loadBacktest = cache(async (pathname: string): Promise<BacktestData> => {
   await requireUser(pathname);
@@ -99,7 +101,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
   for (let from = 0; ids.length && from <= BACKTEST_TRADES_CAP; from += PAGE) {
     const { data, error } = await supabase
       .from("trades")
-      .select("id, account_id, backtest_session_id, symbol, direction, opened_at, closed_at, r")
+      .select("id, account_id, backtest_session_id, symbol, direction, opened_at, closed_at, r, exit_reason")
       .in("account_id", ids)
       .eq("trade_type", "live")
       .is("archived_at", null)
@@ -130,6 +132,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
         openedAt: t.opened_at,
         closedAt: t.closed_at!,
         r: t.r,
+        exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
         breakevenR: breakevenOf.get(t.account_id),
         snapshot: reviews?.get(t.id)?.snapshot ?? null,
       }),
@@ -172,6 +175,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
       fxRates: ratesOf(s.fx_rates),
       accountCurrency: currencyOf.get(s.account_id) ?? null,
       targetTrades: s.target_trades,
+      chartZone: s.chart_zone,
       archived: s.archived_at !== null,
       rev: s.rev,
       hasTrades: used.has(s.id),

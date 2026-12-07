@@ -59,6 +59,7 @@ async function Form() {
       locked={false}
       yourRiskPct={data.yourRiskPct}
       instruments={data.instruments}
+      yourZone={data.timeZone}
       cancelHref="/backtest"
       save={saveSession}
       doneBase="/backtest"

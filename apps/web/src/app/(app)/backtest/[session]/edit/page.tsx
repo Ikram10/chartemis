@@ -23,7 +23,9 @@ export default function EditSessionRoute({ params, searchParams }: PageProps<"/b
 
 async function Form({ params, searchParams }: Pick<PageProps<"/backtest/[session]/edit">, "params" | "searchParams">) {
   const { session: id } = await params;
-  const focusRates = (await searchParams).focus === "rates";
+  const focus = (await searchParams).focus;
+  const focusRates = focus === "rates";
+  const focusZone = focus === "zone";
   if (!isUuid(id)) notFound();
   const data = await loadBacktest(`/backtest/${id}/edit`);
   const s = data.sessions.find((x) => x.id === id);
@@ -42,10 +44,12 @@ async function Form({ params, searchParams }: Pick<PageProps<"/backtest/[session
       locked={s.hasTrades}
       yourRiskPct={data.yourRiskPct}
       instruments={data.instruments}
+      yourZone={data.timeZone}
       cancelHref={`/backtest/${s.id}`}
       save={saveSession}
       doneBase="/backtest"
       focusRates={focusRates}
+      focusZone={focusZone}
     />
   );
 }

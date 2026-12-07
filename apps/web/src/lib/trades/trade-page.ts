@@ -1,5 +1,5 @@
 import "server-only";
-import { pipValueFor, runningPoints, type Instrument, type RunningPoint } from "@chartemis/core";
+import { EXIT_REASONS, pipValueFor, runningPoints, type ExitReason, type Instrument, type RunningPoint } from "@chartemis/core";
 import { ratesOf } from "@/lib/backtest/rates";
 import { cache } from "react";
 import { loadSelection } from "@/lib/accounts/data";
@@ -67,6 +67,8 @@ export interface LiveTrade {
   readonly held: string | null;
   readonly entry: number;
   readonly exit: number | null;
+  /** How the last exit happened, named on a typed backtest trade (0032); null when not named. */
+  readonly exitReason: ExitReason | null;
   readonly lots: number | null;
   readonly stop: number | null;
   readonly target: number | null;
@@ -278,6 +280,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     held: closed ? heldFor(closed.getTime() - opened.getTime()) : null,
     entry: row.entry,
     exit: row.exit,
+    exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(row.exit_reason) ? (row.exit_reason as ExitReason) : null,
     lots: row.lots,
     stop: row.stop,
     target: row.target,

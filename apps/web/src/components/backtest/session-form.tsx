@@ -12,6 +12,19 @@ import type { SessionResult } from "@/lib/backtest/actions";
 import { readNumber, sessionPayloadOf, type SessionFormValues } from "@/lib/backtest/input";
 import { cn } from "@/lib/utils";
 
+/** Zones charts commonly show (V1.2 P1). TradingView's default is UTC. */
+const CHART_ZONES: readonly { readonly zone: string; readonly label: string }[] = [
+  { zone: "UTC", label: "UTC" },
+  { zone: "Europe/London", label: "London" },
+  { zone: "Europe/Berlin", label: "Frankfurt, Paris, Berlin" },
+  { zone: "America/New_York", label: "New York" },
+  { zone: "America/Chicago", label: "Chicago" },
+  { zone: "Asia/Tokyo", label: "Tokyo" },
+  { zone: "Asia/Hong_Kong", label: "Hong Kong" },
+  { zone: "Asia/Singapore", label: "Singapore" },
+  { zone: "Australia/Sydney", label: "Sydney" },
+];
+
 /**
  * New session, and Edit (Phase 6B): model, backtest account, name, the market range replayed, the day
  * you studied, risk %, cost per unit, a default symbol and a sample goal. Each problem shows on its
@@ -33,12 +46,13 @@ const FIELD_OF: Record<string, Key> = {
   [SESSION_PROBLEMS.target]: "targetTrades",
   [SESSION_PROBLEMS.rates]: "rates",
   [SESSION_PROBLEMS.ownCurrency]: "rates",
+  [SESSION_PROBLEMS.chartZone]: "chartZone",
 };
 const NONE = "__none";
 const REQUIRED = new Set<Key>(["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn"]);
 /** A blank date says what is missing; the range message is for a real bad date. */
 const BLANK_DATE = { rangeFrom: "Enter the first market day.", rangeTo: "Enter the last market day.", studiedOn: "Enter the day you replay it." } as const;
-const ORDER: readonly Key[] = ["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn", "riskPct", "commissionPerLot", "rates", "symbol", "targetTrades"];
+const ORDER: readonly Key[] = ["modelId", "accountId", "name", "rangeFrom", "rangeTo", "studiedOn", "riskPct", "commissionPerLot", "rates", "symbol", "targetTrades", "chartZone"];
 
 export interface SessionFormProps {
   readonly mode: "new" | "edit";
@@ -64,9 +78,13 @@ export interface SessionFormProps {
   readonly autoAccount?: { readonly label: string; readonly currency: string } | null;
   /** Opened from the workbench's "Add a … rate" (V1.2 P0-4): focus starts on the first rate. */
   readonly focusRates?: boolean;
+  /** Opened from the workbench's chart-zone link: focus starts on the chart time zone. */
+  readonly focusZone?: boolean;
+  /** Your time zone (Settings → Sessions & windows): the chart zone's default. */
+  readonly yourZone: string;
 }
 
-export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null, focusRates = false }: SessionFormProps) {
+export function SessionForm({ mode, id, rev, initial, accounts, models, locked, yourRiskPct, instruments, cancelHref, save, doneBase, autoAccount = null, focusRates = false, focusZone = false, yourZone }: SessionFormProps) {
   const router = useRouter();
   const uid = useId();
   const [v, setV] = useState<SessionFormValues>(initial);
@@ -201,6 +219,12 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
   // A saved symbol that is no longer one of your instruments stays offered, so editing never drops it.
   const symbols = v.symbol && !instruments.some((i) => i.symbol === v.symbol) ? [...instruments, { symbol: v.symbol, label: v.symbol }] : instruments;
   const lockHint = locked ? "Locked: this session has trades." : undefined;
+  // Your own zone first; a saved zone not in the list stays offered, so editing never drops it.
+  const zoneItems = [
+    { value: NONE, label: `Your own (${yourZone})` },
+    ...CHART_ZONES.filter((z) => z.zone !== yourZone).map((z) => ({ value: z.zone, label: z.label })),
+    ...(v.chartZone && v.chartZone !== yourZone && !CHART_ZONES.some((z) => z.zone === v.chartZone) ? [{ value: v.chartZone, label: v.chartZone }] : []),
+  ];
 
   return (
     <form onSubmit={submit} noValidate className="card-surface flex w-full max-w-[720px] flex-col gap-6 p-6" aria-busy={pending || undefined}>
@@ -225,6 +249,37 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
         {field("rangeFrom", "Market from", text("rangeFrom", { type: "date" }))}
         {field("rangeTo", "Market to", text("rangeTo", { type: "date" }))}
         {field("studiedOn", "Studied on", text("studiedOn", { type: "date", hint: true }), "The day you replay it.")}
+        {field(
+          "chartZone",
+          "Chart time zone",
+          <Select
+            items={zoneItems}
+            value={v.chartZone || NONE}
+            onValueChange={(x) => set("chartZone")(typeof x === "string" && x !== NONE ? x : "")}
+          >
+            <SelectTrigger
+              id={fid("chartZone")}
+              ref={(el) => {
+                // Opened from the workbench's "Change the chart's time zone": focus lands here, once.
+                if (el && focusZone && refs.current.chartZone === undefined) el.focus();
+                refs.current.chartZone = el;
+              }}
+              aria-invalid={shown("chartZone") ? true : undefined}
+              aria-describedby={describedBy("chartZone", true)}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {zoneItems.map((i) => (
+                <SelectItem key={i.value} value={i.value}>
+                  {i.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>,
+          "The zone your replay chart shows; the workbench reads its times in it. TradingView shows UTC unless you changed it. Sessions and windows still use your own zone.",
+        )}
       </fieldset>
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-1">Sizing and costs</legend>
@@ -308,6 +363,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
           "Add trade starts on it.",
         )}
         {field("targetTrades", "Sample goal (trades)", text("targetTrades", { inputMode: "numeric", placeholder: "e.g. 100", hint: true }), "Rule-following graded trades.")}
+
       </fieldset>
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <Button type="submit" disabled={pending}>

@@ -1,8 +1,9 @@
 "use client";
 
-import { deriveEntry, instrumentSpec, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, type CurrencyRates, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ImageIcon, Plus, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -17,9 +18,16 @@ import { Fig } from "./backtest-lab";
 
 /**
  * The quick-entry row (Phase 6A lab, live in 6B-ii): keyboard first for bar replay. Focus starts in
- * the row; the market date carries on from the last trade; open and close are HH:MM in your zone, and N
- * puts the close on the next day; B and S set the side. Each problem shows on its own field once a typed
- * value is left or Save is pressed, and Save moves focus there.
+ * the row; the market date carries on from the last trade; open and close are HH:MM in the session's
+ * chart zone (else yours, 0032), and N puts the close on the next day; B and S set the side. Each problem
+ * shows on its own field once a typed value is left or Save is pressed, and Save moves focus there.
+ *
+ * V1.2 P1: T, L and E exit at the target, the stop or entry, and the reason is stored (0032); a price
+ * typed with fewer digits than the last entry is completed from it ("620" → "1.08620"); "+ Partial"
+ * adds an exit before the last (a % of the size, a price, a time); a screenshot pasted or dropped on the
+ * row is held and uploaded once the trade is saved. Tab skips Next market day, Next day and Side (D, N,
+ * B and S set them). A completed price shows beside its label, and a likely typo (`typoChecks`) makes
+ * Save ask once. Esc on a partial line drops that line.
  *
  * With `persist` (the app): Enter saves the trade and opens its grading, which returns to the session;
  * Esc saves it to grade later and starts a fresh row on the same date, with Undo. Without it (the lab)
@@ -35,8 +43,10 @@ export interface EntryRowPersist {
   readonly grade: (id: string) => void;
   /** Saved with Esc, or undone: the session's list and strip read again. */
   readonly refresh: () => void;
-  /** Where the market date is kept between rows in this tab (per session). */
+  /** Where the market date is kept between rows in this tab (per session); the last entry beside it. */
   readonly dateKey: string;
+  /** Uploads the row's screenshot onto the saved trade (V1.2 P1). */
+  readonly attach?: (tradeId: string, file: File) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
 
 export interface EntryRowProps {
@@ -56,6 +66,14 @@ export interface EntryRowProps {
   readonly persist?: EntryRowPersist;
   /** Edit session, opened on its rates. */
   readonly editHref?: string;
+  /** The zone the chart shows (0032): the row's times are read in it. Null = yours. */
+  readonly chartZone?: string | null;
+  /** Opens Add an instrument (V1.2 P1); absent in the lab. */
+  readonly onAddInstrument?: () => void;
+  /** An instrument just added: the row switches to it (the row's typed values stay). */
+  readonly preferSymbol?: string | null;
+  /** Edit session, opened on its chart time zone. */
+  readonly zoneHref?: string;
 }
 
 
@@ -95,6 +113,12 @@ const nextMarketDay = (d: string): string => {
   return next;
 };
 
+interface PartialRow {
+  pct: string;
+  price: string;
+  time: string;
+}
+
 interface RowState {
   date: string;
   open: string;
@@ -105,6 +129,30 @@ interface RowState {
   stop: string;
   target: string;
   exit: string;
+  /** How the last exit happened: T, L, E or typed (0032); null until an exit is set. */
+  exitReason: ExitReason | null;
+  partials: readonly PartialRow[];
+}
+
+/** The field an exit key copies, and the reason it stores. */
+const EXIT_KEYS = { t: "target", l: "stop", e: "entry" } as const;
+const SOURCE_REASON = { target: "target", stop: "stop", entry: "entry" } as const;
+const REASON_LABEL = EXIT_REASON_WORDS;
+
+/**
+ * A price typed as digits only, no more of them than `prefix` has decimals, is completed from it,
+ * keeping its point: "620" after 1.08425 → "1.08620". Anything longer reads as a whole price and is
+ * kept as typed (39100 after 39012.0 stays 39100; rules-auditor, V1.2 P1).
+ */
+export function completePrice(typed: string, prefix: string | null): string {
+  const t = typed.trim();
+  if (!prefix || !/^\d+$/.test(t)) return typed;
+  const digits = prefix.replace(".", "");
+  const decimals = prefix.includes(".") ? prefix.length - prefix.indexOf(".") - 1 : 0;
+  if (!/^\d+$/.test(digits) || t.length > decimals) return typed;
+  const full = digits.slice(0, digits.length - t.length) + t;
+  const dot = prefix.indexOf(".");
+  return dot < 0 ? full : `${full.slice(0, dot)}.${full.slice(dot)}`;
 }
 
 /** One problem per field, in the row's words; the first one in the row is the one Save moves to. */
@@ -127,43 +175,102 @@ function rowProblems(row: RowState): Partial<Record<FieldKey, string>> {
   else if (stop === "bad") p.stop = bad;
   else if (typeof entry === "number" && (row.direction === "long" ? stop >= entry : stop <= entry)) p.stop = "The stop must sit on the loss side of entry.";
   if (target === "bad") p.target = bad;
-  if (exit === null) p.exit = "Type the exit price.";
+  if (exit === null) p.exit = "Type the exit price, or press T, L or E.";
   else if (exit === "bad") p.exit = bad;
   return p;
 }
 
-/** Warnings that never block Save: a target on the loss side, a price far from entry (a likely typo). */
+/** Warnings that never block Save: a target on the loss side. */
 function rowWarnings(row: RowState): string[] {
   const entry = readPrice(row.entry);
   if (typeof entry !== "number") return [];
-  const w: string[] = [];
   const target = readPrice(row.target);
-  if (typeof target === "number" && (row.direction === "long" ? target <= entry : target >= entry)) w.push("The target sits on the loss side of entry, so planned R is left out.");
-  const far = (["stop", "target", "exit"] as const).filter((k) => {
+  return typeof target === "number" && (row.direction === "long" ? target <= entry : target >= entry) ? ["The target sits on the loss side of entry, so planned R is left out."] : [];
+}
+
+const PRICE_FIELDS = ["entry", "stop", "target", "exit"] as const;
+const FIELD_NAME: Record<(typeof PRICE_FIELDS)[number], string> = { entry: "Entry", stop: "Stop", target: "Target", exit: "Exit" };
+
+/**
+ * Prices that look like a typo (ux-review V1.2 P1, the blocker): a short price completed to more than
+ * 1% from the last entry, an entry more than 3% from the last entry, or a stop, target or exit more than
+ * 5% from entry. Save asks once before keeping them; pressing it again saves.
+ */
+export function typoChecks(shown: Pick<RowState, (typeof PRICE_FIELDS)[number]>, row: Pick<RowState, (typeof PRICE_FIELDS)[number]>, prefix: string | null): { readonly field: (typeof PRICE_FIELDS)[number]; readonly text: string }[] {
+  const out: { field: (typeof PRICE_FIELDS)[number]; text: string }[] = [];
+  const last = prefix ? Number(prefix) : Number.NaN;
+  const off = (a: number, b: number) => Math.abs(a - b) / b;
+  const pct = (a: number, b: number) => `${(off(a, b) * 100).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%`;
+  for (const k of PRICE_FIELDS) {
     const v = readPrice(row[k]);
-    return typeof v === "number" && Math.abs(v - entry) / entry > 0.05;
+    if (typeof v !== "number" || !Number.isFinite(last) || last <= 0) continue;
+    if (shown[k].trim() !== row[k].trim() && off(v, last) > 0.01) out.push({ field: k, text: `${FIELD_NAME[k]} reads as ${row[k]}, completed from your last entry ${prefix}: ${pct(v, last)} away.` });
+    else if (k === "entry" && off(v, last) > 0.03) out.push({ field: k, text: `Entry ${row[k]} is ${pct(v, last)} from your last entry ${prefix}.` });
+  }
+  const entry = readPrice(row.entry);
+  if (typeof entry === "number") {
+    for (const k of ["stop", "target", "exit"] as const) {
+      const v = readPrice(row[k]);
+      if (typeof v === "number" && off(v, entry) > 0.05 && !out.some((x) => x.field === k)) out.push({ field: k, text: `${FIELD_NAME[k]} is ${pct(v, entry)} from entry.` });
+    }
+  }
+  return out;
+}
+
+/** One problem per partial line (null when it reads), then one for all of them together. */
+type PartialField = "pct" | "price" | "time";
+function partialProblems(row: RowState): { readonly lines: readonly (string | null)[]; readonly fields: readonly (PartialField | null)[]; readonly total: string | null } {
+  const open = readTime(row.open);
+  const close = readTime(row.close);
+  const checked = row.partials.map((x): [string, PartialField] | null => {
+    const pct = Number(x.pct.trim().replace(",", "."));
+    if (!x.pct.trim() || !Number.isFinite(pct) || pct <= 0 || pct >= 100) return ["Type the % of the position closed here, above 0 and below 100.", "pct"];
+    const price = readPrice(x.price);
+    if (typeof price !== "number") return ["Type the partial exit's price.", "price"];
+    const t = readTime(x.time);
+    if (!t) return ["Type the partial exit's time as HH:MM.", "time"];
+    if (open && close) {
+      // Held a day or more: a time from the open's to the close's clock fits either day, so it can't be told apart.
+      if (row.nextDay && close >= open && t >= open && t <= close) return [`Held over a day: ${t} could be either day. Log this trade's partial exits in Add trade.`, "time"];
+      const at = partialAt(row, t);
+      const from = `${row.date}T${open}`;
+      const to = `${row.nextDay ? nextDate(row.date) : row.date}T${close}`;
+      if (at < from || at > to) return ["A partial exit falls between the open and the close.", "time"];
+    }
+    return null;
   });
-  if (far.length) w.push(`${far.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(" and ")} ${far.length === 1 ? "is" : "are"} more than 5% from entry. A typo?`);
-  return w;
+  const sum = row.partials.reduce((a, x) => a + (Number(x.pct.trim().replace(",", ".")) || 0), 0);
+  return { lines: checked.map((c) => c?.[0] ?? null), fields: checked.map((c) => c?.[1] ?? null), total: row.partials.length && sum >= 100 - 1e-9 ? "Partials together must close less than 100%: the rest closes at the exit." : null };
+}
+
+/** A partial's wall time: on the open's day, or the close's when the trade is held overnight and it is earlier. */
+function partialAt(row: RowState, hhmm: string): string {
+  const open = readTime(row.open);
+  return `${row.nextDay && open && hhmm < open ? nextDate(row.date) : row.date}T${hhmm}`;
 }
 
 /** "2026-03-25" → "Wed 25 Mar", as the session's trade list writes dates. */
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const noSubscribe = () => () => {};
-const storedDate = (key: string | undefined): string | null => {
+const stored = (key: string | undefined, ok: RegExp): string | null => {
   if (!key || typeof window === "undefined") return null;
   try {
     const v = window.sessionStorage.getItem(key);
-    return v && DATE.test(v) ? v : null;
+    return v && ok.test(v) ? v : null;
   } catch {
     return null;
   }
 };
+const PRICE_TEXT = /^\d+(\.\d+)?$/;
+/** "America/New_York" → "New York", as the session form names zones. */
+const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop() ?? z).replace(/_/g, " "));
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref }: EntryRowProps) {
   // Privacy hides money and size here too, as on Add trade (Q49).
   const privacy = useViewMode((m) => m.mode) === "privacy";
-  const [symbol, setSymbol] = useState<string | null>(defaultSymbol ?? (instruments.length === 1 ? instruments[0]!.symbol : null));
+  const [picked, setSymbol] = useState<string | null>(null);
+  const preferred = preferSymbol && instruments.some((i) => i.symbol === preferSymbol) ? preferSymbol : null;
+  const symbol = picked ?? preferred ?? defaultSymbol ?? (instruments.length === 1 ? instruments[0]!.symbol : null);
   const instrument = instruments.find((i) => i.symbol === symbol) ?? null;
   // V1.2 P0-4: an instrument valued in another currency with no session rate can't be sized or costed.
   // Said before a row is typed, not after (ux-review V1.2 PR 2).
@@ -172,7 +279,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const rateLink = useRef<HTMLAnchorElement>(null);
   const decimals = decimalsOf(instrument?.pipSize ?? 0.0001);
   const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(decimals));
-  const blank = (date: string, direction: "long" | "short"): RowState => ({ date, open: "", close: "", nextDay: false, direction, entry: "", stop: "", target: "", exit: "" });
+  const blank = (date: string, direction: "long" | "short"): RowState => ({ date, open: "", close: "", nextDay: false, direction, entry: "", stop: "", target: "", exit: "", exitReason: null, partials: [] });
   const [typed, setRow] = useState<RowState>(() =>
     start
       ? {
@@ -185,10 +292,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           stop: fmt(start.stop),
           target: fmt(start.target),
           exit: fmt(start.exit),
+          exitReason: start.exitReason ?? (start.exit !== null ? "manual" : null),
+          partials: (start.partials ?? []).map((x) => ({ pct: String(x.pct), price: fmt(x.price), time: x.time.slice(11, 16) })),
         }
       : blank("", "long"),
   );
   const [touched, setTouched] = useState<ReadonlySet<FieldKey>>(new Set());
+  // Save pressed once: partial lines show their problems from then on.
+  const [tried, setTried] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [last, setLast] = useState<{ id: string; rev: number } | null>(null);
@@ -197,16 +308,49 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const rowId = useRef<string | null>(null);
   const id = useId();
   const refs = useRef<Partial<Record<FieldKey | "symbol", HTMLElement | null>>>({});
-  const zone = settings.timeZone;
+  // The row's times are as the chart shows them (0032); session and window still follow your zone.
+  const zone = chartZone ?? settings.timeZone;
+  const [shot, setShot] = useState<File | null>(null);
+  // The typo check asked about these prices once; Save again keeps them.
+  const [askedTypo, setAskedTypo] = useState<string | null>(null);
+  // Partial lines left once: their problems show from then on, as the row's fields do.
+  const [leftLines, setLeftLines] = useState<ReadonlySet<number>>(new Set());
+  const section = useRef<HTMLElement>(null);
+  // Focus to move after the next render (a line added or removed, a screenshot removed).
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    const sel = focusNext.current;
+    if (!sel) return;
+    focusNext.current = null;
+    (section.current?.querySelector(sel) as HTMLElement | null)?.focus();
+  });
 
   // The market date carries on from the last row saved in this tab (none on the server, so no
-  // hydration mismatch); a date picked in the row wins.
-  const stored = useSyncExternalStore(noSubscribe, () => storedDate(persist?.dateKey), () => null);
-  const row: RowState = { ...typed, date: typed.date || stored || startDate };
+  // hydration mismatch); a date picked in the row wins. The last entry, for completing prices, too.
+  const storedDate = useSyncExternalStore(noSubscribe, () => stored(persist?.dateKey, DATE), () => null);
+  // Per instrument: a EUR/USD entry never completes a USD/JPY price (rules-auditor).
+  const storedPrice = useSyncExternalStore(noSubscribe, () => stored(persist && symbol ? `${persist.dateKey}:entry:${symbol}` : undefined, PRICE_TEXT), () => null);
+  const [savedPrices, setSavedPrices] = useState<Readonly<Record<string, string>>>({});
+  const prefix = (symbol ? savedPrices[symbol] : undefined) ?? storedPrice ?? (start?.entry && symbol === (defaultSymbol ?? symbol) ? fmt(start.entry) : null);
+  const shownRow: RowState = { ...typed, date: typed.date || storedDate || startDate };
+  // Prices as they will be read: a short one completed from the last entry.
+  const row: RowState = {
+    ...shownRow,
+    entry: completePrice(shownRow.entry, prefix),
+    stop: completePrice(shownRow.stop, prefix),
+    target: completePrice(shownRow.target, prefix),
+    exit: completePrice(shownRow.exit, prefix),
+    partials: shownRow.partials.map((x) => ({ ...x, price: completePrice(x.price, prefix) })),
+  };
 
   const problems = rowProblems(row);
+  const typos = typoChecks(shownRow, row, prefix);
+  const typoKey = typos.map((t) => t.text).join("|");
+  const partial = partialProblems(row);
+  const partialsOk = partial.lines.every((x) => x === null) && partial.total === null;
+  const restPct = 100 - shownRow.partials.reduce((t, x) => t + (Number(x.pct.trim().replace(",", ".")) || 0), 0);
   const shown = (k: FieldKey) => (touched.has(k) ? problems[k] : undefined);
-  const ok = Object.keys(problems).length === 0 && instrument !== null;
+  const ok = Object.keys(problems).length === 0 && partialsOk && instrument !== null;
   const closeDate = row.nextDay ? nextDate(row.date) : row.date;
   const input: QuickEntryRow | null = ok
     ? {
@@ -217,12 +361,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         stop: readPrice(row.stop) as number,
         target: (readPrice(row.target) as number | null) ?? null,
         exit: readPrice(row.exit) as number,
+        partials: row.partials.map((x) => ({ pct: Number(x.pct.trim().replace(",", ".")), price: readPrice(x.price) as number, time: partialAt(row, readTime(x.time)!) })),
+        exitReason: row.exitReason,
       }
     : null;
   const opened = input ? parseWallTime(input.openTime, zone) : null;
   const balance = opened?.ok ? balanceAt(opened.at.getTime()) : null;
   const q = input && instrument ? quickEntryForm(input, session, { instrument, accountCurrency, balance }) : null;
-  const d = q?.form ? deriveEntry(q.form, { accountCurrency, settings, rates: session.rates }) : null;
+  const d = q?.form ? deriveEntry(q.form, { accountCurrency, settings, rates: session.rates, readZone: zone }) : null;
   const words = instrument ? instrumentWords(instrument) : null;
   const sizing = q?.sizing ?? null;
   // As grading decides it (Q120: exactly on the cap is within it).
@@ -242,18 +388,69 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     return overCap ? `${first} That is above your ${riskCapPct}% cap, so it saves and its grade will read Rule break.` : `${first} It still saves.`;
   };
 
-  const change = (k: keyof RowState, v: string) => {
-    setRow((r) => ({ ...r, [k]: v }));
+  const change = (k: Exclude<keyof RowState, "nextDay" | "direction" | "exitReason" | "partials">, v: string) => {
+    setRow((r) => {
+      // An exit set by T, L or E follows its price; typing the exit makes it your own.
+      if (k === "exit") return { ...r, exit: v, exitReason: v.trim() ? "manual" : null };
+      if ((k === "entry" || k === "stop" || k === "target") && r.exitReason === SOURCE_REASON[k]) return { ...r, [k]: v, exit: v };
+      return { ...r, [k]: v };
+    });
     setStatus(null);
     setFailed(null);
+  };
+  /** T, L or E: the exit at the target, the stop or entry. */
+  const exitAt = (source: "target" | "stop" | "entry") => {
+    const v = shownRow[source].trim();
+    if (!v) {
+      setFailed(`Type the ${source} first, then ${source === "target" ? "T" : source === "stop" ? "L" : "E"}.`);
+      return;
+    }
+    const n = readPrice(completePrice(v, prefix));
+    setRow((r) => ({ ...r, [source]: typeof n === "number" ? fmt(n) : r[source], exit: typeof n === "number" ? fmt(n) : v, exitReason: SOURCE_REASON[source] }));
+    setStatus(`Exit ${REASON_LABEL[SOURCE_REASON[source]]}.`);
+    setFailed(null);
+  };
+  const setPartial = (n: number, k: keyof PartialRow, v: string) => {
+    setRow((r) => ({ ...r, partials: r.partials.map((x, i) => (i === n ? { ...x, [k]: v } : x)) }));
+    setStatus(null);
+    setFailed(null);
+  };
+  const addPartial = () => {
+    if (shownRow.partials.length >= MAX_PARTIALS) return;
+    const n = shownRow.partials.length;
+    setRow((r) => ({ ...r, partials: [...r.partials, { pct: "50", price: "", time: "" }] }));
+    setStatus(null);
+    // Focus follows the new line (ux-review V1.2 P1).
+    focusNext.current = `[data-partial-field="${n}-time"]`;
+  };
+  const removePartial = (n: number) => {
+    setRow((r) => ({ ...r, partials: r.partials.filter((_, i) => i !== n) }));
+    setLeftLines((l) => new Set([...l].filter((i) => i < n).concat([...l].filter((i) => i > n).map((i) => i - 1))));
+    setStatus(`Partial exit ${n + 1} removed.`);
+    focusNext.current = n > 0 ? `[data-partial-remove="${n - 1}"]` : "[data-add-partial]";
+  };
+  /** A pasted or dropped picture is held until the trade is saved (a screenshot needs its trade). */
+  const takeShot = (files: readonly File[]) => {
+    const file = files.find((f) => f.type.startsWith("image/"));
+    if (!file) return false;
+    const problem = attachmentFileProblem(file);
+    if (problem) {
+      setFailed(problem);
+      setStatus(shot ? "The screenshot held before is kept." : null);
+      return true;
+    }
+    setShot(file);
+    setFailed(null);
+    setStatus("Screenshot held: it is saved with the trade.");
+    return true;
   };
   // A field left with something typed shows its problem; a blank one waits for Save, so leaving the
   // row (to press Undo, say) never shifts it under the pointer.
   const leave = (k: FieldKey) => {
-    if (row[k].trim()) setTouched((t) => new Set(t).add(k));
+    if (shownRow[k].trim()) setTouched((t) => new Set(t).add(k));
     if (k === "entry" || k === "stop" || k === "target" || k === "exit") {
       const v = readPrice(row[k]);
-      if (typeof v === "number") setRow((r) => ({ ...r, [k]: fmt(v) }));
+      if (typeof v === "number") setRow((r) => ({ ...r, [k]: fmt(v), ...(r.exitReason && r.exitReason !== "manual" && SOURCE_REASON[k as "entry"] === r.exitReason ? { exit: fmt(v) } : {}) }));
     }
     if (k === "open" || k === "close") {
       const t = readTime(row[k]);
@@ -279,6 +476,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   /** Save (Enter: then grade; Esc: grade later). Problems first: focus moves to the first one. */
   const submit = async (grade: boolean) => {
     setTouched(new Set(FIELD_ORDER));
+    setTried(true);
     const first = FIELD_ORDER.find((k) => problems[k]);
     if (first || !instrument) {
       setStatus(null);
@@ -286,11 +484,28 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       if (!instrument) setFailed("Choose the pair.");
       return;
     }
+    if (!partialsOk) {
+      setStatus(null);
+      const bad = partial.lines.findIndex((x) => x !== null);
+      setFailed(partial.lines[bad] ?? partial.total);
+      // Focus moves to the problem, as for the row's own fields.
+      (section.current?.querySelector(bad >= 0 ? `[data-partial-field="${bad}-${partial.fields[bad]}"]` : `[data-partial-field="0-pct"]`) as HTMLElement | null)?.focus();
+      return;
+    }
+    // A likely typo asks once: the same prices again save as they are (ux-review V1.2 P1).
+    if (typos.length && askedTypo !== typoKey) {
+      setAskedTypo(typoKey);
+      setStatus(null);
+      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or press ${grade ? "Enter" : "Esc"} again to save it as it is.`);
+      refs.current[typos[0]!.field]?.focus();
+      return;
+    }
     if (!persist) {
       setStatus(
-        grade
+        (grade
           ? "Lab: nothing is saved. In the app, Enter saves the trade and opens its grading, which returns here."
-          : "Lab: nothing is saved. In the app, Esc saves the trade to grade later and starts the next row on this date.",
+          : "Lab: nothing is saved. In the app, Esc saves the trade to grade later and starts the next row on this date.") +
+          (shot ? " The screenshot would upload onto it." : ""),
       );
       return;
     }
@@ -300,7 +515,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         // The notice above the row already says why; take the trader to the way out.
         rateLink.current?.focus();
         setFailed(null);
-      } else setFailed("This row can't be sized yet. Check its prices.");
+      } else if (q?.problem === "partials") setFailed(`Too small to split: each partial exit and the rest need at least ${instrument && words ? words.size(instrumentSpec(instrument).sizeStep) : "one size step"}.`);
+      else setFailed("This row can't be sized yet. Check its prices.");
       return;
     }
     setBusy(true);
@@ -312,15 +528,25 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       setFailed(res.message);
       return;
     }
+    const entryText = fmt(readPrice(row.entry) as number);
+    setSavedPrices((m) => ({ ...m, [instrument.symbol]: entryText }));
     try {
       window.sessionStorage.setItem(persist.dateKey, row.date);
+      window.sessionStorage.setItem(`${persist.dateKey}:entry:${instrument.symbol}`, entryText);
     } catch {
       // A tab that can't store the date starts the next row on the session's latest trade.
+    }
+    // The screenshot goes on the trade now it exists; a failed upload never undoes the save.
+    let shotNote = "";
+    if (shot && persist.attach) {
+      const up = await persist.attach(res.id, shot);
+      shotNote = up.ok ? " Screenshot saved." : ` The screenshot didn't upload: ${up.message} Add it on the trade page.`;
+      setShot(null);
     }
     if (grade) {
       // The row stays busy, with its id, until grading opens: a second Enter or Esc meanwhile can't
       // save a second copy.
-      setStatus("Saved. Opening its grading…");
+      setStatus(`Saved.${shotNote} Opening its grading…`);
       persist.grade(res.id);
       return;
     }
@@ -329,7 +555,10 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setLast({ id: res.id, rev: res.rev });
     setRow(blank(row.date, row.direction));
     setTouched(new Set());
-    setStatus("Saved. It waits in the Grade column below.");
+    setTried(false);
+    setLeftLines(new Set());
+    setAskedTypo(null);
+    setStatus(`Saved.${shotNote} It waits in the Grade column below.`);
     persist.refresh();
     refs.current.open?.focus();
   };
@@ -349,12 +578,21 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     refs.current.open?.focus();
   };
 
-  const describedBy = (k: FieldKey) => (shown(k) ? `${id}-${k}-problem` : undefined);
+  const completed = (k: FieldKey) => k !== "date" && k !== "open" && k !== "close" && !!shownRow[k].trim() && row[k] !== shownRow[k];
+  const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, shown(k) ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
   const text = (k: Exclude<FieldKey, "date">, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
     <div className="flex flex-col gap-1">
-      <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
-        {label}
-      </label>
+      <span className="flex items-baseline gap-1">
+        <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
+          {label}
+        </label>
+        {/* A short price shows what it will read as, before it is saved (ux-review V1.2 P1). */}
+        {completed(k) ? (
+          <span id={`${id}-${k}-reads`} className="type-label font-mono text-foreground">
+            {`→ ${row[k]}`}
+          </span>
+        ) : null}
+      </span>
       <Input
         id={`${id}-${k}`}
         ref={(el) => {
@@ -364,7 +602,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         autoComplete="off"
         autoFocus={opts.autoFocus}
         placeholder={opts.placeholder}
-        value={row[k]}
+        value={shownRow[k]}
         onChange={(e) => change(k, e.target.value)}
         onBlur={() => leave(k)}
         aria-invalid={shown(k) ? true : undefined}
@@ -376,16 +614,38 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
 
   return (
     // Plain letters are this row's (B, S, N): the shell's shortcuts pause on the page, so a slipped focus never leaves a half-typed trade.
-    <section data-local-keys aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-4 p-5">
+    <section
+      ref={section}
+      data-local-keys
+      aria-labelledby={`${id}-title`}
+      className="card-surface flex flex-col gap-4 p-5"
+      onPaste={(e) => {
+        if (takeShot([...e.clipboardData.files])) e.preventDefault();
+      }}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.items].some((x) => x.kind === "file")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (takeShot([...e.dataTransfer.files])) e.preventDefault();
+      }}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}
         </h2>
         <p className="type-label text-muted-foreground">
-          <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">N</kbd> close next day · <kbd className="font-mono">Enter</kbd> saves and grades ·{" "}
-          <kbd className="font-mono">Esc</kbd> saves to grade later
+          <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">T</kbd> / <kbd className="font-mono">L</kbd> / <kbd className="font-mono">E</kbd> exit at target, stop or entry ·{" "}
+          <kbd className="font-mono">N</kbd> close next day · <kbd className="font-mono">D</kbd> next market day · <kbd className="font-mono">Enter</kbd> saves and grades · <kbd className="font-mono">Esc</kbd> saves to grade later
         </p>
       </div>
+      {zoneHref ? (
+        <p className="type-label -mt-2 text-muted-foreground">
+          {`Times as your chart shows them, in ${zoneName(zone)}${chartZone ? "" : " (your own zone)"}. `}
+          <Link href={zoneHref as Route} className="font-medium text-foreground underline underline-offset-2">
+            Change the chart&apos;s time zone
+          </Link>
+        </p>
+      ) : null}
       {needsRate && instrument ? (
         <p className="type-label flex flex-wrap items-baseline gap-x-2 text-ochre">
           {noRateText(instrument, accountCurrency)}
@@ -404,10 +664,26 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           const t = e.target as HTMLElement;
           if (t.closest('[role="listbox"],[role="combobox"]') || refs.current.symbol?.getAttribute("aria-expanded") === "true") return;
           const key = e.key.toLowerCase();
-          if ((key === "b" || key === "s" || key === "n") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if ((key === "b" || key === "s" || key === "n" || key === "d") && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             if (key === "n") toggleNextDay();
-            else setSide(key === "b" ? "long" : "short");
+            else if (key === "d") {
+              if (DATE.test(row.date)) change("date", nextMarketDay(row.date));
+            } else setSide(key === "b" ? "long" : "short");
+          }
+          // Other letters never land in a partial line's numbers ("t1.08750").
+          if (t.closest("[data-partial]") && /^[a-z]$/.test(key) && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+          // Esc on a partial line drops that line; it never saves the trade (ux-review V1.2 P1).
+          const line = t.closest<HTMLElement>("[data-partial]");
+          if (e.key === "Escape" && line) {
+            e.preventDefault();
+            removePartial(Number(line.dataset.partial));
+            return;
+          }
+          // A partial line's keys are its own fields (no exit keys there).
+          if ((key === "t" || key === "l" || key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey && !t.closest("[data-partial]")) {
+            e.preventDefault();
+            exitAt(EXIT_KEYS[key]);
           }
           if (e.key === "Escape" && !e.defaultPrevented) {
             e.preventDefault();
@@ -419,7 +695,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           void submit(true);
         }}
       >
-        {defaultSymbol ? null : (
+        {defaultSymbol && symbol === defaultSymbol && !preferred ? null : (
           <div className="flex flex-col gap-1">
             <label htmlFor={`${id}-symbol`} className="type-label text-muted-foreground">
               Pair
@@ -470,17 +746,21 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           className="-ml-2 self-end"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
+          tabIndex={-1}
           aria-label="Next market day"
-          title="Next market day (weekends skipped)"
+          aria-keyshortcuts="D"
+          title="Next market day (D; weekends skipped)"
         >
           <ChevronRight aria-hidden strokeWidth={1.5} />
         </Button>
-        {text("open", `Open (${zone})`, { width: "w-36", placeholder: "HH:MM" })}
+        {text("open", `Open (${zoneName(zone)}${chartZone ? ", chart" : ""})`, { width: "w-36", placeholder: "HH:MM" })}
         {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}
         <button
           type="button"
           aria-pressed={row.nextDay}
+          aria-keyshortcuts="N"
           onClick={toggleNextDay}
+          tabIndex={-1}
           onKeyDown={(e) => {
             // Enter saves, as everywhere in the row; Space toggles.
             if (e.key === "Enter") {
@@ -508,7 +788,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  tabIndex={on ? 0 : -1}
+                  aria-keyshortcuts={dir === "long" ? "B" : "S"}
+                  // B and S set the side, so Tab goes from Close straight to Entry (V1.2 P1).
+                  tabIndex={-1}
                   onClick={() => setSide(dir)}
                   onKeyDown={(e) => {
                     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -534,13 +816,130 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             })}
           </div>
         </div>
-        {text("entry", "Entry", { mono: true, width: "w-28" })}
+        {text("entry", "Entry", { mono: true, width: "w-28", placeholder: prefix ?? undefined })}
         {text("stop", "Stop", { mono: true, width: "w-28" })}
         {text("target", "Target (optional)", { mono: true, width: "w-28" })}
-        {text("exit", "Exit", { mono: true, width: "w-28" })}
-        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className="ml-auto self-end">
+        {text("exit", `${shownRow.partials.length ? "Last exit" : "Exit"}${row.exitReason && row.exitReason !== "manual" ? ` · ${REASON_LABEL[row.exitReason]}` : " (T · L · E)"}`, { mono: true, width: "w-28" })}
+        {shownRow.partials.length ? (
+          <ul aria-label="Partial exits" className="flex w-full flex-col gap-2">
+            {shownRow.partials.map((x, n) => {
+              const bad = (tried || leftLines.has(n)) && partial.lines[n] ? `${id}-partial-${n}` : undefined;
+              return (
+              <li
+                key={n}
+                data-partial={n}
+                className="flex flex-wrap items-end gap-3 border-l-2 border-border pl-3"
+                onBlur={(e) => {
+                  // A line is checked once focus leaves it, as each field of the row is.
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLeftLines((l) => new Set(l).add(n));
+                }}
+              >
+                <span className="type-label pb-2 text-muted-foreground">{`Partial exit ${n + 1}`}</span>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-muted-foreground">Time</span>
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="HH:MM"
+                    data-partial-field={`${n}-time`}
+                    value={x.time}
+                    onChange={(e) => setPartial(n, "time", e.target.value)}
+                    onBlur={() => {
+                      const t = readTime(x.time);
+                      if (t) setPartial(n, "time", t);
+                    }}
+                    className="h-9 w-24"
+                    aria-invalid={bad ? true : undefined}
+                    aria-describedby={bad}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-muted-foreground">% of size</span>
+                  <Input inputMode="decimal" autoComplete="off" data-partial-field={`${n}-pct`} value={x.pct} onChange={(e) => setPartial(n, "pct", e.target.value)} className="h-9 w-20" aria-invalid={bad ? true : undefined} aria-describedby={bad} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="type-label text-muted-foreground">Price</span>
+                  <Input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    data-partial-field={`${n}-price`}
+                    value={x.price}
+                    onChange={(e) => setPartial(n, "price", e.target.value)}
+                    onBlur={() => {
+                      const v = readPrice(completePrice(x.price, prefix));
+                      if (typeof v === "number") setPartial(n, "price", fmt(v));
+                    }}
+                    className="h-9 w-28 font-mono"
+                    aria-invalid={bad ? true : undefined}
+                    aria-describedby={bad}
+                  />
+                </label>
+                <Button type="button" variant="ghost" size="icon" data-partial-remove={n} onClick={() => removePartial(n)} aria-label={`Remove partial exit ${n + 1}`}>
+                  <X aria-hidden strokeWidth={1.5} />
+                </Button>
+                {bad ? (
+                  <p id={bad} className="type-label w-full text-ochre">
+                    {partial.lines[n]}
+                  </p>
+                ) : null}
+              </li>
+              );
+            })}
+            {restPct > 0 && restPct < 100 ? (
+              <li className="type-label border-l-2 border-border pl-3 text-muted-foreground">{`The rest (${restPct.toLocaleString("en-GB", { maximumFractionDigits: 2 })}%) closes at the exit.`}</li>
+            ) : null}
+          </ul>
+        ) : null}
+        {/* The trade's actions, Save last: after its partial exits, not before them (ui-review V1.2 P1). */}
+        <div className="flex w-full flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-add-partial
+          onClick={addPartial}
+          onKeyDown={(e) => {
+            // Enter saves, as everywhere in the row; Space adds a line.
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          disabled={shownRow.partials.length >= MAX_PARTIALS}
+        >
+          <Plus aria-hidden strokeWidth={1.5} /> Partial exit
+        </Button>
+        {onAddInstrument ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onAddInstrument}>
+            <Plus aria-hidden strokeWidth={1.5} /> Add instrument
+          </Button>
+        ) : null}
+        {partial.total ? <p className="type-label text-ochre">{partial.total}</p> : null}
+        {shot ? (
+          <p className="type-label inline-flex items-center gap-2 text-muted-foreground">
+            <ImageIcon aria-hidden strokeWidth={1.5} className="size-4" />
+            1 screenshot, saved with the trade
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShot(null);
+                setFailed(null);
+                setStatus("Screenshot removed.");
+                focusNext.current = 'button[type="submit"]';
+              }}
+            >
+              Remove
+            </Button>
+          </p>
+        ) : (
+          <p className="type-label text-muted-foreground">Paste or drop a screenshot here to save it with the trade.</p>
+        )}
+        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className="ml-auto">
           {busy ? "Saving…" : "Save"} <kbd aria-hidden className="type-micro ml-1 font-mono">Enter</kbd>
         </Button>
+        </div>
       </form>
 
       {FIELD_ORDER.some((k) => shown(k)) ? (
@@ -557,6 +956,12 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3">
         <dl className="flex flex-wrap items-start gap-x-8 gap-y-2">
           <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
+          {shownRow.partials.length ? (
+            <Fig label="Average exit">
+              <span className="font-mono">{d?.exit != null ? d.exit.toFixed(decimals) : "—"}</span>
+              <span className="type-label block font-normal text-muted-foreground">{`${shownRow.partials.length + 1} exits`}</span>
+            </Fig>
+          ) : null}
           <Fig label={instrument ? sizeLabels(instrument).Units : "Size"}>
             <span className="font-mono">{sizing && words ? (privacy ? MASK : words.sizeNumber(sizing.lots)) : "—"}</span>
             {sizing && instrument ? <span className="type-label block font-normal text-muted-foreground">{privacy ? null : sizingKindText(sizing.kind, instrument, sizing.lots, moneySymbol)}</span> : null}
@@ -569,7 +974,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             {sizing ? money(sizing.commission + sizing.fee) : "—"}
             {sizing ? <span className="type-label block font-normal text-muted-foreground">{sizing.costSource === "session" ? "the session's cost per unit" : "the instrument's own costs"}</span> : null}
           </Fig>
-          <Fig label="Session · window" tip={`Session and window come from the open time in ${zone}.`}>{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
+          <Fig label="Session · window" tip={`Session and window come from the open time, in your own zone (${zoneName(settings.timeZone)}).`}>{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
         </dl>
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
@@ -578,6 +983,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <p className="type-label text-ochre">
           {riskNote(sizing)}
         </p>
+      ) : null}
+      {typos.length ? (
+        <ul className="type-label flex flex-col gap-1 text-ochre">
+          {typos.map((x) => (
+            <li key={x.text}>{`${x.text} A typo? Save asks before keeping it.`}</li>
+          ))}
+        </ul>
       ) : null}
       {warnings.length ? (
         <ul className="type-label flex flex-col gap-1 text-ochre">

@@ -16,11 +16,16 @@
  *   never 0: a stop so wide that the rounding gives less than the minimum uses the minimum and says so.
  * - **Q183:** `balanceUsed` is the balance the trade was sized on (the account's, else the notional
  *   one); the grading panel checks the risk cap against it.
+ * - **Partial exits (V1.2 P1):** each partial closes a % of the size at its own price and time, rounded
+ *   down to the size step; the row's exit closes the rest. The costs are split over the exit fills by
+ *   size, rounded cumulatively to the cent (the shares always add up to the total); the fee goes on the
+ *   last exit.
  */
 
 import { instrumentSpec, type Instrument } from "../settings/types";
 import { cents, floorToStep, tradeCosts } from "../trade/costs";
-import type { EntryForm, FillSide } from "../trade/entry";
+import type { EntryFill, EntryForm, FillSide } from "../trade/entry";
+import type { ExitReason } from "../trade/save";
 import { pipValueFor, type CurrencyRates } from "../trade/pip";
 import { validateStop, type Direction } from "../trade/stop";
 import { parseWallTime } from "../time/zones";
@@ -31,7 +36,7 @@ export const FALLBACK_LOTS = 1;
 export const MIN_LOTS = 0.01;
 
 export interface QuickEntryRow {
-  /** Wall times in the user's zone, "YYYY-MM-DDTHH:MM" (or with seconds): the replayed market times. */
+  /** Wall times in the session's chart zone, else yours, "YYYY-MM-DDTHH:MM" (or with seconds): the replayed market times. */
   readonly openTime: string;
   readonly closeTime: string;
   readonly direction: Direction;
@@ -39,7 +44,22 @@ export interface QuickEntryRow {
   readonly stop: number | null;
   readonly target: number | null;
   readonly exit: number | null;
+  /** Partial exits before the last one (V1.2 P1): a % of the size, a price and a wall time. */
+  readonly partials?: readonly QuickPartial[];
+  /** Why the last exit happened (T, L, E or typed); stored on the trade (0032). */
+  readonly exitReason?: ExitReason | null;
 }
+
+export interface QuickPartial {
+  /** % of the position closed here, above 0; all partials together below 100. */
+  readonly pct: number;
+  readonly price: number | null;
+  /** A wall time like the row's, between the open and the close. */
+  readonly time: string;
+}
+
+/** At most this many partial exits on one row (the trade keeps at most 50 legs). */
+export const MAX_PARTIALS = 5;
 
 export interface QuickEntrySession {
   /** % of the balance risked per trade; null or 0 = sized at 1 unit. */
@@ -80,8 +100,12 @@ export interface QuickEntrySizing {
   readonly aboveSessionRisk: boolean;
 }
 
-/** "times": a time that doesn't read as a wall time, or a close before the open. */
-export type QuickEntryProblem = "times" | "prices" | "stop" | "pip-value" | "cost";
+/**
+ * "times": a time that doesn't read as a wall time, or a close before the open. "partials": a partial
+ * with no price, a % outside (0, 100) or adding up to 100 or more, a time outside open–close, or a
+ * size too small to split at the instrument's size step.
+ */
+export type QuickEntryProblem = "times" | "prices" | "stop" | "pip-value" | "cost" | "partials";
 
 export interface QuickEntryResult {
   readonly form: EntryForm | null;
@@ -104,6 +128,14 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
   if (!finite(row.stop) || row.stop <= 0) return none("stop");
   // The same check deriveEntry makes, so a stop it would refuse is never sized.
   if (!validateStop(row.direction, row.entry, row.stop).ok) return none("stop");
+  const partials = row.partials ?? [];
+  if (partials.length > MAX_PARTIALS) return none("partials");
+  for (const x of partials) {
+    const at = parseWallTime(x.time, "UTC");
+    if (!finite(x.price) || x.price <= 0 || !finite(x.pct) || x.pct <= 0 || x.pct >= 100) return none("partials");
+    if (!at.ok || at.at.getTime() < opened.at.getTime() || at.at.getTime() > closed.at.getTime()) return none("partials");
+  }
+  if (partials.reduce((t, x) => t + x.pct, 0) >= 100) return none("partials");
 
   const perLot = pipValueFor(ctx.instrument, ctx.accountCurrency, row.entry, session.rates);
   if (perLot === null || !(perLot > 0)) return none("pip-value");
@@ -125,7 +157,19 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
       kind = "minimum";
     }
   }
-  const own = override === null ? tradeCosts({ instrument: ctx.instrument, accountCurrency: ctx.accountCurrency, entry: row.entry, exit: row.exit, size: lots, rates: session.rates }) : null;
+  // Each partial's size, rounded down to the step; the last exit takes the rest, which must be a size too.
+  const partLots = partials.map((x) => floorToStep((lots * x.pct) / 100, sizeStep));
+  const restLots = Math.round((lots - partLots.reduce((t, l) => t + l, 0)) * 1e8) / 1e8;
+  if (partLots.some((l) => !(l > 0)) || !(restLots > 0)) return none("partials");
+  // In time order (all validated above); a partial at the close time stays before the last exit.
+  const ms = (t: string) => {
+    const w = parseWallTime(t, "UTC");
+    return w.ok ? w.at.getTime() : 0;
+  };
+  const exits = [...partials.map((x, i) => ({ time: x.time, price: x.price!, lots: partLots[i]! })), { time: row.closeTime, price: row.exit, lots: restLots }].sort((a, b) => ms(a.time) - ms(b.time));
+  // The average exit, for the instrument's own costs (a % of notional is on the exit's notional).
+  const avgExit = exits.reduce((t, e) => t + e.price * e.lots, 0) / lots;
+  const own = override === null ? tradeCosts({ instrument: ctx.instrument, accountCurrency: ctx.accountCurrency, entry: row.entry, exit: avgExit, size: lots, rates: session.rates }) : null;
   // The pip value converted above, so the costs convert at the same rate.
   if (override === null && own === null) return none("pip-value");
   const commission = override !== null ? cents(override * lots) : own!.commission;
@@ -134,12 +178,19 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
   const riskPct = ((lots * stopPips * perLot) / balanceUsed) * 100;
   const aboveSessionRisk = kind === "minimum" && finite(session.riskPct) && riskPct > session.riskPct;
   const [open, close]: [FillSide, FillSide] = row.direction === "long" ? ["Buy", "Sell"] : ["Sell", "Buy"];
+  // The commission split over the exits by size, cumulatively to the cent; the fee on the last exit.
+  let before = 0;
+  let done = 0;
+  const exitFills: EntryFill[] = exits.map((e, i) => {
+    done += e.lots;
+    const upTo = i === exits.length - 1 ? commission : cents((commission * done) / lots);
+    const share = cents(upTo - before);
+    before = upTo;
+    return { time: e.time, side: close, price: e.price, lots: e.lots, commission: share, fee: i === exits.length - 1 ? fee : 0 };
+  });
   const form: EntryForm = {
     instrument: ctx.instrument,
-    fills: [
-      { time: row.openTime, side: open, price: row.entry, lots, commission: 0, fee: 0 },
-      { time: row.closeTime, side: close, price: row.exit, lots, commission, fee },
-    ],
+    fills: [{ time: row.openTime, side: open, price: row.entry, lots, commission: 0, fee: 0 }, ...exitFills],
     stop: row.stop,
     // A target on the loss side is left out (no planned R), so the trade still saves (the row warns).
     target: finite(row.target) && row.target > 0 && (row.direction === "long" ? row.target > row.entry : row.target < row.entry) ? row.target : null,

@@ -5,7 +5,7 @@
  * field, checks it with core `sessionProblems` on the user's own backtest accounts and models, and
  * calls one 0027 function. A refusal comes back in plain words.
  */
-import { deriveEntry, parseWallTime, quickEntryForm, sessionProblems, tradePayload, tradeProblems, type QuickEntryProblem } from "@chartemis/core";
+import { deriveEntry, isValidTimeZone, parseWallTime, quickEntryForm, sessionProblems, tradePayload, tradeProblems, type ExitReason, type QuickEntryProblem, type QuickEntryRow } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { loadAccount, loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { toSavePayload } from "@/lib/accounts/mapping";
@@ -154,6 +154,7 @@ const QUICK_PROBLEM: Record<QuickEntryProblem, string> = {
   stop: "The stop must sit on the loss side of entry.",
   "pip-value": "This pair's value currency has no rate into the account's. Add one to the session (Edit).",
   cost: "This session's cost per unit can't be read. Edit the session.",
+  partials: "Each partial exit needs a % above 0, a price and a time between the open and the close, together under 100%, and each part at least one size step.",
 };
 
 /**
@@ -175,7 +176,7 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   if (prior.data) {
     return prior.data.backtest_session_id === sessionId ? { ok: true, id, rev: prior.data.rev } : { ok: false, message: "This row was already saved elsewhere. Reload the page." };
   }
-  const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, fx_rates, archived_at").eq("id", sessionId).maybeSingle();
+  const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, fx_rates, chart_zone, archived_at").eq("id", sessionId).maybeSingle();
   if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
   if (s.data.archived_at) return { ok: false, message: "This session is archived. Restore it to add trades." };
@@ -185,8 +186,13 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   const settings = saved.settings;
   const instrument = saved.instruments.find((i) => i.symbol === input.symbol && !i.archived);
   if (!instrument) return { ok: false, message: "That pair is no longer one of your instruments. Reload the page." };
-  const opened = parseWallTime(input.row.openTime, settings.timeZone);
-  if (!opened.ok) return { ok: false, message: "The open time doesn't exist in your time zone (a clock change). Pick another minute." };
+  // The row's times are as the chart shows them (0032): the session's chart zone, else yours.
+  const sessionZone = s.data.chart_zone && isValidTimeZone(s.data.chart_zone) ? s.data.chart_zone : null;
+  // The times were typed against the zone this tab loaded; if the session's changed since, they'd be read wrong.
+  if ((input.chartZone ?? null) !== sessionZone) return { ok: false, message: "The chart's time zone changed for this session. Reload the page." };
+  const readZone = sessionZone ?? settings.timeZone;
+  const opened = parseWallTime(input.row.openTime, readZone);
+  if (!opened.ok) return { ok: false, message: "The open time doesn't exist in the chart's time zone (a clock change). Pick another minute." };
   const events = await accountEvents(supabase, account.id, settings.timeZone);
   if (!events) return { ok: false, message: "The account's balance couldn't be read just now. Try again." };
   // One rates object for sizing, costs and R (V1.2 P0-4); 0031 checks it is still the session's.
@@ -197,7 +203,7 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
   );
   if (!q.form) return { ok: false, message: q.problem === "pip-value" ? noRateText(instrument, account.currency) : QUICK_PROBLEM[q.problem ?? "prices"] };
-  const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings, rates });
+  const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings, rates, readZone });
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
   const payload = tradePayload({
     id,
@@ -208,9 +214,10 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     tradeType: "live",
     form: q.form,
     derived,
-    timeZone: settings.timeZone,
+    timeZone: readZone,
     backtestSessionId: s.data.id,
     fxRates: rates,
+    exitReason: honestReason(input.row, instrument.pipSize),
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
@@ -219,6 +226,16 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   revalidatePath("/backtest", "layout");
   revalidatePath("/trades");
   return { ok: true, id, rev: res.data };
+}
+
+/** T, L or E names a price: kept only when the exit is that price (half a step), else the exit is "typed". */
+function honestReason(row: QuickEntryRow, step: number): ExitReason | null {
+  const r = row.exitReason ?? null;
+  if (r === null || r === "manual") return r;
+  const at = r === "target" ? row.target : r === "stop" ? row.stop : row.entry;
+  // A target on the loss side is left out of the trade, so an exit "at target" can't be one.
+  const lossSideTarget = r === "target" && at !== null && row.entry !== null && (row.direction === "long" ? at <= row.entry : at >= row.entry);
+  return at !== null && row.exit !== null && !lossSideTarget && Math.abs(at - row.exit) <= step / 2 ? r : "manual";
 }
 
 /**

@@ -340,6 +340,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6A: the running strip, the quick-entry row with its live preview (lots from the session's risk %, R after costs, session and window), and the session's trades.",
   },
   {
+    path: "/lab/backtest/session/partials" as Route,
+    title: "Backtest row: partial exit",
+    description: "V1.2 P1: the quick-entry row with half closed early and the rest at the target (T), the exit's reason beside it, and Partial exit, screenshot paste and the T / L / E keys.",
+  },
+  {
     path: "/lab/backtest/compare" as Route,
     title: "Live vs Backtest",
     description: "Phase 6A: SLQ's current rule set against live trades on the same rules: figures with the difference, curves by trade number and the rule-by-rule gaps.",

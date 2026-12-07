@@ -11,6 +11,7 @@ const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", 
 // Pretend saves: nothing is stored; Enter opens the grading lab on its sample trade (19 Nov).
 const labSave = async () => ({ ok: true as const, id: "19-nov", rev: 1 });
 const labUndo = async (id: unknown) => ({ ok: true as const, id: String(id), rev: 2 });
+const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothing is saved. In the app, the instrument joins your list and the row switches to it." });
 
 /** The shared session body with its workbench (nothing is saved). */
 export function LabSession({ id }: { id: string }) {
@@ -21,7 +22,7 @@ export function LabSession({ id }: { id: string }) {
       gradesRead
       links={LINKS}
       timeZone={LAB_BACKTEST_SESSIONS.timeZone}
-      workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" /> : null}
+      workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" addInstrument={labAddInstrument} /> : null}
     />
   );
 }

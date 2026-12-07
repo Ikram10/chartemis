@@ -4,7 +4,7 @@ import { settled } from "./settled";
 
 /** Phase 6: the backtest lab and the session workbench's lab twin (nothing is saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats"];
+const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/session/partials", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats"];
 
 for (const theme of THEMES)
   for (const route of ROUTES)
@@ -26,7 +26,7 @@ async function fill(page: Page, values: { open: string; close: string; entry: st
   await r.getByLabel("Close", { exact: true }).fill(values.close);
   await r.getByLabel("Entry", { exact: true }).fill(values.entry);
   await r.getByLabel("Stop", { exact: true }).fill(values.stop);
-  await r.getByLabel("Exit", { exact: true }).fill(values.exit);
+  await r.getByLabel("Exit (T · L · E)").fill(values.exit);
 }
 
 test("the workbench: focus starts in the row, B/S set the side, N the next-day close", async ({ page }) => {
@@ -84,6 +84,115 @@ test("the workbench: Enter saves and opens the trade's grading", async ({ page }
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
+});
+
+test("V1.2 P1: T, L and E set the exit and its reason; typing the exit makes it yours", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  await expect(r.getByLabel(/^Open/)).toBeFocused();
+  await r.getByLabel("Entry", { exact: true }).fill("1.08620");
+  await r.getByLabel("Stop", { exact: true }).fill("1.08580");
+  await r.getByLabel("Target (optional)").fill("1.08700");
+  await page.keyboard.press("t");
+  await expect(r.getByLabel("Exit · at target")).toHaveValue("1.08700");
+  await page.keyboard.press("l");
+  await expect(r.getByLabel("Exit · at stop")).toHaveValue("1.08580");
+  // An exit at the stop follows the stop.
+  await r.getByLabel("Stop", { exact: true }).fill("1.08570");
+  await expect(r.getByLabel("Exit · at stop")).toHaveValue("1.08570");
+  await page.keyboard.press("e");
+  await expect(r.getByLabel("Exit · at entry")).toHaveValue("1.08620");
+  await r.getByLabel("Exit · at entry").fill("1.08650");
+  await expect(r.getByLabel("Exit (T · L · E)")).toHaveValue("1.08650");
+});
+
+test("V1.2 P1: Tab goes from Close straight to Entry (Next day and Side are keys)", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  await expect(r.getByLabel(/^Open/)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(r.getByLabel("Close", { exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
+});
+
+test("V1.2 P1: a short price completes from the last entry; a partial exit line checks its share", async ({ page }) => {
+  await page.goto("/lab/backtest/session");
+  const r = row(page);
+  // The sample row's entry is 1.08620, so "480" is 1.08480.
+  await r.getByLabel("Stop", { exact: true }).fill("480");
+  await r.getByLabel("Stop", { exact: true }).blur();
+  await expect(r.getByLabel("Stop", { exact: true })).toHaveValue("1.08480");
+  await r.getByRole("button", { name: "Partial exit" }).click();
+  const line = r.getByRole("list", { name: "Partial exits" }).getByRole("listitem").first();
+  await line.getByLabel("% of size").fill("100");
+  await line.getByLabel("Price").fill("760");
+  await line.getByLabel("Time").fill("09:10");
+  await page.keyboard.press("Enter");
+  await expect(r.getByText("Type the % of the position closed here, above 0 and below 100.").first()).toBeVisible();
+  await line.getByLabel("% of size").fill("50");
+  await page.keyboard.press("Enter");
+  await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
+  await line.getByRole("button", { name: "Remove partial exit 1" }).click();
+  await expect(r.getByRole("list", { name: "Partial exits" })).toHaveCount(0);
+});
+
+test("V1.2 P1: the partial-exit sample shows its line and the exit at target", async ({ page }) => {
+  await page.goto("/lab/backtest/session/partials");
+  const r = row(page);
+  await expect(r.getByLabel("Exit · at target")).toHaveValue("1.08900");
+  await expect(r.getByRole("list", { name: "Partial exits" }).getByLabel("% of size")).toHaveValue("50");
+  await expect(r.getByLabel("Preview")).not.toContainText("R after costs—");
+});
+
+test("V1.2 P1: + Instrument opens Add an instrument, which checks its fields", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  await r.getByRole("button", { name: "Add instrument" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add an instrument" });
+  await expect(dialog.getByLabel("Symbol")).toBeFocused();
+  await dialog.getByRole("button", { name: "Add instrument" }).click();
+  await expect(dialog.getByText(/^A symbol is 1–20 letters/)).toBeVisible();
+  await expect(dialog.getByLabel("Symbol")).toBeFocused();
+  await dialog.getByLabel("Symbol").fill("EURUSD");
+  await dialog.getByRole("button", { name: "Add instrument" }).click();
+  await expect(dialog.getByText("EURUSD is already one of your instruments.")).toBeVisible();
+  await dialog.getByLabel("Symbol").fill("GBPUSD");
+  await dialog.getByRole("button", { name: "Add instrument" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Lab: nothing is saved.");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // Focus returns to what opened it; the next opening starts blank.
+  await expect(r.getByRole("button", { name: "Add instrument" })).toBeFocused();
+  await r.getByRole("button", { name: "Add instrument" }).click();
+  await expect(dialog.getByLabel("Symbol")).toHaveValue("");
+});
+
+test("V1.2 P1: a completed price shows what it reads as, and a likely typo makes Save ask once", async ({ page }) => {
+  await page.goto("/lab/backtest/session");
+  const r = row(page);
+  // The sample row's last entry is 1.08620: "10848" reads as 1.10848, 2% away.
+  await r.getByLabel("Entry", { exact: true }).fill("10848");
+  await expect(r.getByText("→ 1.10848")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(r.getByRole("alert")).toContainText("A typo?");
+  await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
+});
+
+test("V1.2 P1: a new partial line takes focus; Esc on it drops the line, never saves", async ({ page }) => {
+  await page.goto("/lab/backtest/session");
+  const r = row(page);
+  await r.getByRole("button", { name: "Partial exit" }).click();
+  const line = r.getByRole("list", { name: "Partial exits" }).getByRole("listitem").first();
+  await expect(line.getByLabel("Time")).toBeFocused();
+  await page.keyboard.press("t");
+  await expect(line.getByLabel("Time")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(r.getByRole("list", { name: "Partial exits" })).toHaveCount(0);
+  await expect(r.getByRole("button", { name: "Partial exit" })).toBeFocused();
+  await expect(r.getByRole("status")).toContainText("Partial exit 1 removed.");
 });
 
 test("6C: a session's Trades · Stats tabs, its figures in R only, and the rule sets from /backtest", async ({ page }) => {

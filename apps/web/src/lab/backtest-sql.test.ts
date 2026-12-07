@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { SESSION_PROBLEMS, sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
+import { EXIT_REASONS, SESSION_PROBLEMS, sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -63,6 +63,7 @@ const GOOD: BacktestSessionPayload = {
   commission_per_lot: 5,
   fx_rates: {},
   target_trades: 100,
+  chart_zone: null,
 };
 
 const CASES: [string, Partial<Record<keyof BacktestSessionPayload, unknown>>][] = [
@@ -118,6 +119,16 @@ const CASES: [string, Partial<Record<keyof BacktestSessionPayload, unknown>>][] 
   ["goal 10000", { target_trades: 10000 }],
   ["goal 10001", { target_trades: 10001 }],
   ["goal 2.5", { target_trades: 2.5 }],
+  ["chart zone (0032)", { chart_zone: "America/New_York" }],
+  ["chart zone three parts", { chart_zone: "America/Argentina/Buenos_Aires" }],
+  ["chart zone UTC", { chart_zone: "UTC" }],
+  ["chart zone unknown city", { chart_zone: "Europe/Nowhere" }],
+  ["chart zone unknown area", { chart_zone: "Mars/Base" }],
+  ["chart zone alias US/Eastern", { chart_zone: "US/Eastern" }],
+  ["chart zone abbreviation", { chart_zone: "EST" }],
+  ["chart zone blank", { chart_zone: "" }],
+  ["chart zone 65 characters", { chart_zone: `America/${"A".repeat(57)}` }],
+  ["chart zone as a number", { chart_zone: 3 }],
   ["every problem", { name: "", account_id: "x", model_id: "y", studied_on: "x", symbol: "a b", risk_pct: 0, commission_per_lot: -1, target_trades: 0 }],
 ];
 
@@ -139,5 +150,17 @@ describe("0031 refusals are in core's words", () => {
   });
   it("0030's locked-rates refusal too", () => {
     expect(readFileSync(path.join(MIGRATIONS, "0030_instrument_markets.sql"), "utf8")).toContain(`'${SESSION_PROBLEMS.ratesLocked.replace(/'/g, "''")}'`);
+  });
+});
+
+describe("0032 exit reasons = core EXIT_REASONS", () => {
+  const sql = readFileSync(path.join(MIGRATIONS, "0032_exit_reason_chart_zone.sql"), "utf8");
+  const list = EXIT_REASONS.map((r) => `'${r}'`).join(", ");
+  it("the column check and the shape check name the same four", () => {
+    expect(sql).toContain(`check (exit_reason in (${list}))`);
+    expect(sql).toContain(`in (${list}))`);
+  });
+  it("the chart zone refusal is in core's words", () => {
+    expect(sql).toContain(`'${SESSION_PROBLEMS.chartZone.replace(/'/g, "''")}'`);
   });
 });

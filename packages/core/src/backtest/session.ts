@@ -1,3 +1,4 @@
+import { isValidTimeZone } from "../accounts/limits";
 import { LINE_BREAK } from "../models/types";
 
 /**
@@ -26,6 +27,11 @@ export interface BacktestSessionInput {
   readonly fxRates: Readonly<Record<string, number>>;
   /** The sample goal in trades, or null. */
   readonly targetTrades: number | null;
+  /**
+   * The time zone the chart shows (V1.2 P1, 0032): the workbench reads the row's times in it. Null =
+   * your own time zone. Absent is read as null.
+   */
+  readonly chartZone?: string | null;
 }
 
 /** The row 0027 `save_backtest_session` takes (snake case, trimmed). */
@@ -41,6 +47,7 @@ export interface BacktestSessionPayload {
   readonly commission_per_lot: number | null;
   readonly fx_rates: Readonly<Record<string, number>>;
   readonly target_trades: number | null;
+  readonly chart_zone: string | null;
 }
 
 export function sessionPayload(input: BacktestSessionInput): BacktestSessionPayload {
@@ -58,6 +65,7 @@ export function sessionPayload(input: BacktestSessionInput): BacktestSessionPayl
     // Keys as given: a lower-case or doubled currency is the form's to refuse, never merged here (PR 2).
     fx_rates: { ...input.fxRates },
     target_trades: input.targetTrades,
+    chart_zone: input.chartZone?.trim() ? input.chartZone.trim() : null,
   };
 }
 
@@ -72,6 +80,8 @@ export const SESSION_PROBLEMS = {
   cost: "Cost per unit must be from 0 to 1,000, with at most 4 decimals.",
   rates: "Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.",
   target: "The sample goal is a whole number of trades from 1 to 10,000.",
+  /** 0032: the chart's time zone is a named zone ("America/New_York"), or blank for your own. */
+  chartZone: "Pick the chart's time zone from the list, or leave it blank for your own.",
   /** 0031: a rate is from another currency into the account's, never the account's own. */
   ownCurrency: "A rate is for another currency than the account's.",
   /** 0030: once a session has trades or imports, its rates stay as they were. */
@@ -94,6 +104,11 @@ export function isSessionDate(s: unknown): s is string {
 /** Exactly `d` decimals or fewer, as SQL reads the number (0.1 + 0.2 is not 0.3). */
 const decimals = (v: number, d: number) => Number(v.toFixed(d)) === v;
 const decimals2 = (v: number) => decimals(v, 2);
+
+/** A named time zone as 0032 checks it (0006's pattern, up to 64 characters), one the runtime knows. */
+export function chartZoneOk(z: unknown): boolean {
+  return typeof z === "string" && z.length <= 64 && isValidTimeZone(z);
+}
 
 /** At most 10 rates, each a three-letter currency and a number in (0, 1,000,000] with 6 decimals at most. */
 export function ratesOk(r: unknown): boolean {
@@ -125,6 +140,7 @@ export function sessionProblems(p: BacktestSessionPayload, accountCurrency?: str
   const rates = ratesOk(p.fx_rates);
   if (!rates) out.push(SESSION_PROBLEMS.rates);
   if (p.target_trades !== null && !(typeof p.target_trades === "number" && Number.isInteger(p.target_trades) && p.target_trades >= 1 && p.target_trades <= 10000)) out.push(SESSION_PROBLEMS.target);
+  if (p.chart_zone !== null && !chartZoneOk(p.chart_zone)) out.push(SESSION_PROBLEMS.chartZone);
   if (rates && accountCurrency && Object.hasOwn(p.fx_rates, accountCurrency.trim().toUpperCase())) out.push(SESSION_PROBLEMS.ownCurrency);
   return out;
 }

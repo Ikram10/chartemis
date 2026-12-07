@@ -2,6 +2,7 @@
 
 import { useViewMode } from "@/lib/view-mode";
 import type { DriftRow } from "@chartemis/core";
+import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -366,8 +367,8 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
       <Table className="text-[13px]">
         <TableHeader>
           <TableRow>
-            {["#", "Market date", "Open", "Side", "Net R", "Grade"].map((h, i) => (
-              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 4 && "text-right", i === 5 && "pl-6")}>
+            {["#", "Market date", "Open", "Side", "Exit", "Net R", "Grade"].map((h, i) => (
+              <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 5 && "text-right", i === 6 && "pl-6")}>
                 {h}
               </TableHead>
             ))}
@@ -390,6 +391,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 <TableCell>{DAY.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="tabular-nums">{TIME.format(new Date(t.openedAt))}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                <TableCell className="text-muted-foreground">{t.exitReason && t.exitReason !== "manual" ? EXIT_REASON_WORDS[t.exitReason] : "—"}</TableCell>
                 <TableCell className="text-right">
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>

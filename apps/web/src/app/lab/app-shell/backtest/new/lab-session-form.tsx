@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { SessionForm } from "@/components/backtest/session-form";
-import { LAB_BT_BASE } from "@/lab/app-shell-backtest";
+import { LAB_BACKTEST, LAB_BT_BASE } from "@/lab/app-shell-backtest";
 
 type Props = ComponentProps<typeof SessionForm>;
 
@@ -19,6 +19,7 @@ export function LabSessionForm({ initial, accounts, models, yourRiskPct, instrum
       locked={locked}
       yourRiskPct={yourRiskPct}
       instruments={instruments}
+      yourZone={LAB_BACKTEST.timeZone}
       cancelHref={LAB_BT_BASE}
       // Nothing is saved: the lab opens its sample session.
       save={async () => ({ ok: true, id: "mar", rev: 1 })}

@@ -1,4 +1,4 @@
-import { reportStats, sequenceCurve, type GradeSnapshot, type StatTrade } from "@chartemis/core";
+import { reportStats, sequenceCurve, type ExitReason, type GradeSnapshot, type StatTrade } from "@chartemis/core";
 import { disciplineOf } from "@/lib/grading/figures";
 
 /**
@@ -26,6 +26,8 @@ export interface BacktestTrade {
   /** The account's breakeven band, ±R (non-negotiable 2; Q70); ±0.1R when not given. */
   readonly breakevenR?: number;
   readonly snapshot: GradeSnapshot | null;
+  /** How its last exit happened (0032); absent or null when not named (imports, older trades). */
+  readonly exitReason?: ExitReason | null;
 }
 
 export interface BtFigures {
