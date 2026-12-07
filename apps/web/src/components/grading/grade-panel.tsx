@@ -370,6 +370,8 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
+  // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
+  const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
   const hasDraft = useGrading((s) => slug in s.drafts);
   const store = useGrading.getState;
   const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
@@ -692,7 +694,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
           "Saving…"
         ) : (
           <>
-            Save &amp; next{" "}
+            {saveLabel}{" "}
             <span aria-hidden className="type-micro font-mono opacity-80">
               Enter
             </span>
@@ -1222,7 +1224,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             {restBlank ? "All met" : "Marked"}
           </Button>
           <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0" disabled={saving} aria-busy={saving || undefined}>
-            {saving ? "Saving…" : "Save & next"}
+            {saving ? "Saving…" : saveLabel}
           </Button>
         </div>
         <div className="hidden sm:block">{scoreBlock(false)}</div>

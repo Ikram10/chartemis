@@ -4,7 +4,7 @@
  * The grading lab's frame (3R-iii): the app shell with the rail collapsed, as on the Trade page,
  * and the queue above the panel: what is left to grade, what is done this session, and Practice.
  */
-import { Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,12 +19,34 @@ import { useGradingContext } from "./grading-context";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
   const router = useRouter();
-  const { src, useGrading, shell } = useGradingContext();
+  const { src, useGrading, shell, homeLabel } = useGradingContext();
   const GRADE_PATH = src.basePath;
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
   const left = queue.filter((s) => !(s in saved)).length;
+  const list = useRef<HTMLOListElement>(null);
+  // The live queue scrolls sideways (up to 50 trades): keep the trade open in view.
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current]);
+  // One of a backtest session's trades (`returnPath`): it isn't in the /grade queue, so the frame
+  // leads back to its session instead of a queue chip that would open /grade/<id> (not gradable there).
+  if (src.returnPath) {
+    return (
+      <AppShell active="backtest" variant={shell.variant} now={shell.now} collapsed>
+        <div className="flex flex-col gap-5">
+          <nav aria-label="Back">
+            <Link href={src.returnPath as Route} className="type-label inline-flex items-center gap-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <ArrowLeft aria-hidden strokeWidth={1.5} className="size-3.5" />
+              {homeLabel}
+            </Link>
+          </nav>
+          {children}
+        </div>
+      </AppShell>
+    );
+  }
   return (
     <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
       <div className="flex flex-col gap-5">
@@ -32,7 +54,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
           <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums">
             {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
           </span>
-          <ol className={cn("flex gap-1.5", src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap")}>
+          <ol ref={list} className={cn("flex gap-1.5", src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap")}>
             {queue.map((slug) => {
               const t = src.trades[slug];
               if (!t) return null;
