@@ -285,8 +285,8 @@ const onlyBucket = (s: BucketSection) => (s.variants?.[0]?.buckets ?? s.buckets)
 
 /**
  * A backtest Stats tab (6C): the set's figures in R (the page's one hero is its net R) beside its curve,
- * the model's rules with their follow rate and cost, the instrument × session grid, then Instruments, Long vs short,
- * Setups, Sessions, Execution windows, Exit and Day & Time (V1.2 P1),
+ * where your edge is, the model's rules with their follow rate and cost, then Instruments, Sessions, the instrument ×
+ * session grid, Setups, Long vs short, Exit, Execution windows and Day & Time (V1.2 P1),
  * through the Reports parts in R only (a backtest balance is notional), two up from 2200px (each card needs its table's width).
  */
 export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notGradedHref?: string | null }) {

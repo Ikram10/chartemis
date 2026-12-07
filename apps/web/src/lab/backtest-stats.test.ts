@@ -59,6 +59,17 @@ describe("the Stats tab on the lab backtest", () => {
     expect(of("exit")).toEqual({ "At target": 4, "At stop": 5, "Own exit price": 3 });
     // Every reason has a row, an empty one too: "At entry · 0" answers "no scratches".
     expect(v.sections.find((s) => s.id === "exit")!.buckets.map((b) => b.label)).toEqual(["At target", "At stop", "At entry", "Own exit price"]);
+    // Net R after costs per bucket (fixtures.md "Where the edge lives").
+    const r2 = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
+    const net = (id: string) => Object.fromEntries(v.sections.find((s) => s.id === id)!.buckets.filter((b) => b.trades).map((b) => [b.label, r2(b.net.r)]));
+    expect(net("symbol")).toEqual({ "EUR/USD": 4.28, "USD/CAD": 0.85 });
+    expect(net("session")).toEqual({ London: 6.1, "New York": -0.97 });
+    expect(net("setups")).toEqual({ "slq london sweep asia": 7.4, "slq frankfurt sweep asia": -1.3, "slq ny sweep london": -0.97 });
+    expect(net("side")).toEqual({ Long: 6.43, Short: -1.3 });
+    expect(net("exit")).toEqual({ "At target": 9.5, "At stop": -5.25, "Own exit price": 0.88 });
+    expect(r2(v.grid!.cells["EUR/USD"]!.London!.netR)).toBe(5.25);
+    expect(r2(v.grid!.cells["EUR/USD"]!["New York"]!.netR)).toBe(-0.97);
+    expect(r2(v.grid!.cells["USD/CAD"]!.London!.netR)).toBe(0.85);
     expect(v.grid!.rows).toEqual(["EUR/USD", "USD/CAD"]);
     expect(v.grid!.columns).toEqual(["London", "New York"]);
     const cells = Object.values(v.grid!.cells).flatMap((r) => Object.values(r));
