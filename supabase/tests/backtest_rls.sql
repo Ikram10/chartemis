@@ -268,6 +268,12 @@ begin
   -- A live account's typed trade may name one too; a missed trade never keeps one.
   perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'exitReason', 'stop'), (select rev from public.trades where id = t_live));
   if (select exit_reason from public.trades where id = t_live) is distinct from 'stop' then raise exception 'FAILED: a live typed trade lost its exit reason'; end if;
+  -- Turned into a missed trade, it drops its exit reason (0032), even one sent with it.
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'tradeType', 'missed', 'exitReason', 'stop',
+    'entry', (good -> 'legs' -> 0 ->> 'price')::numeric, 'openedAt', good -> 'legs' -> 0 ->> 'at',
+    'gross', null, 'net', null, 'risk', null, 'r', null, 'rStatus', 'missed', 'pips', null, 'legs', '[]'::jsonb), (select rev from public.trades where id = t_live));
+  if (select exit_reason from public.trades where id = t_live) is not null then raise exception 'FAILED: a missed trade kept an exit reason'; end if;
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'exitReason', 'stop'), (select rev from public.trades where id = t_live));
   perform set_config('role', 'postgres', true);
   ok := false;
   begin
@@ -392,7 +398,9 @@ begin
     exception when check_violation then msg := sqlerrm; end;
     if msg is distinct from tc.want then raise exception 'FAILED: import %: "%"', tc.label, msg; end if;
   end loop;
-  imp := public.import_trades(file || jsonb_build_object('backtestSessionId', s1));
+  -- An import never stores an exit reason, even one in the payload (0032).
+  imp := public.import_trades(jsonb_set(file, '{trades,0,exitReason}', '"stop"') || jsonb_build_object('backtestSessionId', s1));
+  if exists (select 1 from public.trades where import_id = imp and exit_reason is not null) then raise exception 'FAILED: an import stored an exit reason'; end if;
   if (select backtest_session_id from public.imports where id = imp) is distinct from s1
     or (select count(*) from public.trades where import_id = imp and backtest_session_id = s1 and model_id = mdl) <> 1 then
     raise exception 'FAILED: the session import was recorded wrong';
