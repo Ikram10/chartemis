@@ -24,6 +24,7 @@ declare
   s2 uuid := gen_random_uuid();
   s3 uuid := gen_random_uuid();
   t1 uuid := gen_random_uuid();
+  s_zone uuid := gen_random_uuid();
   t_live uuid := gen_random_uuid();
   t_old uuid := gen_random_uuid();
   n1 uuid := gen_random_uuid();
@@ -100,7 +101,7 @@ begin
   insert into public.models (id, user_id, name, slug) values (mdl, a, 'SLQ', 'slq'), (mdl2, a, 'SMC 2.0', 'smc-2-0');
 
   sess := jsonb_build_object('name', '  Jan 2026 London  ', 'account_id', acc_bt, 'model_id', mdl, 'studied_on', '2026-12-02',
-    'range_from', '2026-01-05', 'range_to', '2026-01-30', 'symbol', 'EURUSD', 'risk_pct', 1, 'commission_per_lot', 5, 'fx_rates', '{}'::jsonb, 'target_trades', 100);
+    'range_from', '2026-01-05', 'range_to', '2026-01-30', 'symbol', 'EURUSD', 'risk_pct', 1, 'commission_per_lot', 5, 'fx_rates', '{}'::jsonb, 'target_trades', 100, 'chart_zone', null);
   good := jsonb_build_object(
     'id', t1, 'accountId', acc_bt, 'instrumentId', inst, 'modelId', mdl, 'discretionary', false, 'direction', 'short',
     'tradeType', 'live', 'noStop', false, 'stop', 1.08525, 'target', 1.08225, 'entry', null, 'openedAt', null,
@@ -145,7 +146,11 @@ begin
       ('rate in lower case', sess || '{"fx_rates": {"usd": 0.79}}', 'Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.'),
       ('rate 0', sess || '{"fx_rates": {"USD": 0}}', 'Each rate is a currency like USD and a number above 0, at most 1,000,000 with at most 6 decimals; at most 10 rates.'),
       ('zero goal', sess || '{"target_trades": 0}', 'The sample goal is a whole number of trades from 1 to 10,000.'),
-      ('half goal', sess || '{"target_trades": 2.5}', 'The sample goal is a whole number of trades from 1 to 10,000.')
+      ('half goal', sess || '{"target_trades": 2.5}', 'The sample goal is a whole number of trades from 1 to 10,000.'),
+      ('zone unknown area', sess || '{"chart_zone": "Mars/Base"}', 'Pick the chart''s time zone from the list, or leave it blank for your own.'),
+      ('zone unknown city', sess || '{"chart_zone": "Europe/Nowhere"}', 'Pick the chart''s time zone from the list, or leave it blank for your own.'),
+      ('zone blank', sess || '{"chart_zone": ""}', 'Pick the chart''s time zone from the list, or leave it blank for your own.'),
+      ('zone abbreviation', sess || '{"chart_zone": "EST"}', 'Pick the chart''s time zone from the list, or leave it blank for your own.')
     ) c(label, doc, want)
   loop
     msg := null;
@@ -162,6 +167,8 @@ begin
       ('risk as text', sess || '{"risk_pct": "1"}'),
       ('rates as a list', sess || '{"fx_rates": []}'),
       ('no rates', sess - 'fx_rates'),
+      ('no chart zone', sess - 'chart_zone'),
+      ('zone as number', sess || '{"chart_zone": 3}'),
       ('B''s account', sess || jsonb_build_object('account_id', acc_b)),
       ('unknown model', sess || jsonb_build_object('model_id', gen_random_uuid()))
     ) c(label, doc)
@@ -186,6 +193,16 @@ begin
   exception when serialization_failure then ok := true; end;
   if not ok then raise exception 'FAILED: a stale session rev was accepted'; end if;
   perform public.save_backtest_session(s2, sess || jsonb_build_object('name', 'Spare', 'model_id', mdl2), 0);
+  -- 0032: the chart's time zone is stored, and cleared again (null = your own). Its own session, removed after.
+  v := public.save_backtest_session(s_zone, sess || '{"name": "Zone", "chart_zone": "America/New_York"}', 0);
+  if v <> 1 or (select chart_zone from public.backtest_sessions where id = s_zone) is distinct from 'America/New_York' then
+    raise exception 'FAILED: the chart zone was not stored';
+  end if;
+  v := public.save_backtest_session(s_zone, sess || '{"name": "Zone"}', 1);
+  if v <> 2 or (select chart_zone from public.backtest_sessions where id = s_zone) is not null then raise exception 'FAILED: the chart zone was not cleared'; end if;
+  perform set_config('role', 'postgres', true);
+  delete from public.backtest_sessions where id = s_zone;
+  perform set_config('role', 'authenticated', true);
 
   -- Q181, guardrail 5: a new trade on a backtest account needs a live session on that account.
   for tc in
@@ -229,6 +246,41 @@ begin
     perform public.save_trade(good || jsonb_build_object('backtestSessionId', s2, 'modelId', mdl2), 2);
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'A trade stays in its session.' then raise exception 'FAILED: a trade moved session (%)', msg; end if;
+  -- 0032: a typed trade names how it closed; a save without the key keeps it; anything else is refused.
+  v := public.save_trade(good || jsonb_build_object('target', 1.08125, 'plannedR', 3, 'exitReason', 'entry'), 2);
+  if v <> 3 or (select exit_reason from public.trades where id = t1) is distinct from 'entry' then
+    raise exception 'FAILED: the exit reason was not stored';
+  end if;
+  v := public.save_trade(good || jsonb_build_object('target', 1.08125, 'plannedR', 3), 3);
+  if v <> 4 or (select exit_reason from public.trades where id = t1) is distinct from 'entry' then
+    raise exception 'FAILED: a save without the exit reason lost it';
+  end if;
+  for tc in select * from (values (good || '{"exitReason": "tp"}'), (good || '{"exitReason": 3}'), (good || '{"exitReason": ""}')) c(doc) loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 4);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: a bad exit reason was accepted (%)', tc.doc -> 'exitReason'; end if;
+  end loop;
+  -- null clears it; then set again for the next check.
+  v := public.save_trade(good || jsonb_build_object('target', 1.08125, 'plannedR', 3, 'exitReason', null), 4);
+  if v <> 5 or (select exit_reason from public.trades where id = t1) is not null then raise exception 'FAILED: a null exit reason did not clear it'; end if;
+  -- A live account's typed trade may name one too; a missed trade never keeps one.
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'exitReason', 'stop'), (select rev from public.trades where id = t_live));
+  if (select exit_reason from public.trades where id = t_live) is distinct from 'stop' then raise exception 'FAILED: a live typed trade lost its exit reason'; end if;
+  -- Turned into a missed trade, it drops its exit reason (0032), even one sent with it.
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'tradeType', 'missed', 'exitReason', 'stop',
+    'entry', (good -> 'legs' -> 0 ->> 'price')::numeric, 'openedAt', good -> 'legs' -> 0 ->> 'at',
+    'gross', null, 'net', null, 'risk', null, 'r', null, 'rStatus', 'missed', 'pips', null, 'legs', '[]'::jsonb), (select rev from public.trades where id = t_live));
+  if (select exit_reason from public.trades where id = t_live) is not null then raise exception 'FAILED: a missed trade kept an exit reason'; end if;
+  perform public.save_trade((good - 'fxRates') || jsonb_build_object('id', t_live, 'accountId', acc_live, 'exitReason', 'stop'), (select rev from public.trades where id = t_live));
+  perform set_config('role', 'postgres', true);
+  ok := false;
+  begin
+    update public.trades set exit_reason = 'target', source = 'ctrader' where id = t_live;
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: an imported trade took an exit reason'; end if;
+  perform set_config('role', 'authenticated', true);
   -- An older trade stays without one, and can still be saved.
   perform set_config('role', 'postgres', true);
   select rev into v from public.trades where id = t_old;
@@ -346,7 +398,9 @@ begin
     exception when check_violation then msg := sqlerrm; end;
     if msg is distinct from tc.want then raise exception 'FAILED: import %: "%"', tc.label, msg; end if;
   end loop;
-  imp := public.import_trades(file || jsonb_build_object('backtestSessionId', s1));
+  -- An import never stores an exit reason, even one in the payload (0032).
+  imp := public.import_trades(jsonb_set(file, '{trades,0,exitReason}', '"stop"') || jsonb_build_object('backtestSessionId', s1));
+  if exists (select 1 from public.trades where import_id = imp and exit_reason is not null) then raise exception 'FAILED: an import stored an exit reason'; end if;
   if (select backtest_session_id from public.imports where id = imp) is distinct from s1
     or (select count(*) from public.trades where import_id = imp and backtest_session_id = s1 and model_id = mdl) <> 1 then
     raise exception 'FAILED: the session import was recorded wrong';

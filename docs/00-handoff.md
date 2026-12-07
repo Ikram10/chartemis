@@ -1751,14 +1751,29 @@
 - **Questions for Ikram:** Q199, Q200.
 - Ikram chose not to install the third-party "taste-skill" for this project (6 Dec 2026): it is built for marketing sites and clashes with design-direction.
 
+## V1.2 P1 started (7 Dec 2026)
+- **Ikram chose P1 over merging P0** ("Start V1.2 P1 instead"): #96–#98 stay open, prod untouched. **Decided (Ikram, 7 Dec 2026):** grading in a drawer on the session page (reverses 6B-ii); the exit reason stored (0032); partial exits by % and price; the TradingView import its own plan later. Three stacked PRs on #98 (spec: `docs/phases/v1-2.md` "P1").
+- **PR A built** (branch `v1-2-p1-row`; migration 0032 not applied anywhere): T / L / E exit keys and the stored exit reason; Tab skips Next market day, Next day and Side; a short price completed from the last entry on that pair (only as many digits as its decimals); up to 5 partial exits; a screenshot pasted on the row, uploaded once the trade saves; Add instrument from the workbench; a chart time zone per session. Lab: `/lab/backtest/session/partials`.
+- **0032:** `trades.exit_reason` (typed, taken trades only, a table check; an import never; null clears it; a trade turned missed drops it) and `backtest_sessions.chart_zone`. `chart_zone` is a required key of `save_backtest_session`, so **0032 and this code must go out together** (staging, then prod). 0032 builds on 0030 and 0031 (it calls their helpers and replaces their session functions), so it reaches prod only after #96–#98 merge and 0030–0031 are applied there.
+- **Reviews:** db-security (no blocker or major; its main minor fixed), server-code (the chart zone a row was typed in is checked on save; exit reasons checked against the price), rules (fixed: completion only within the decimals and per pair, a partial on a hold over a day refused when its day is unclear, a too-small split named, a loss-side target never "at target") and ui (Save after the partials, the partial line tied to the exit, "—" for typed exits, Add instrument labels and steps per class).
+- **ux-reviewer (blocker fixed):** a short price was completed silently, so a dropped point saved a trade hundreds of pips off. Now the completed price shows beside its label, and a likely typo (completed more than 1% from the last entry, an entry more than 3% from it, a stop, target or exit more than 5% from entry) makes Save ask once. Majors fixed: focus follows a new partial line, a removed one and a removed screenshot; Enter on "+ Partial exit" saves; partial problems show when a line is left and Save focuses them; Esc on a partial line drops the line instead of saving; Add instrument returns focus, shows each problem on its field (no "Instrument 1:") and opens blank; the chart zone sits under Dates with "TradingView shows UTC unless you changed it", and the row links to it. Also: D for next market day, T / L / E in the key hint, "Last exit" with partials, the placeholder on Entry only.
+- **0032 on staging (7 Dec 2026, Ikram's go-ahead; prod untouched):**
+  - only 0032 was pending; Ikram's preview test showed "Backtesting didn't load" until it was applied (the code reads its columns);
+  - all 12 `supabase/tests/*_rls.sql` checks give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` regenerated with no diff from the hand-written version (line endings only);
+  - the security advisor lists the same 46 user functions (signed-in only), Supabase's own `rls_auto_enable` and the leaked-password note;
+  - db-security-auditor re-check on staging: no blocker or major. The four function bodies match the file (md5), modes, `search_path` and grants unchanged; the three new checks validated; no staging row breaks them; tables select-only. Its minor test gaps are fixed (`backtest_rls.sql` now checks that a trade turned missed drops its exit reason and an import never stores one; passes on PGlite and staging). Accepted: SQL checks the exit reason's value, not that it fits the prices (a direct call only misstates your own trade, as gross does; Q112 list); a chart zone later dropped from tzdata stays stored (the workbench falls back to your zone).
+- **Left (minor):** partials don't check the instrument's minimum size above its size step; no mocked-client tests for `addInstrument`; grading and the trade page show times in your zone, the session list in the chart zone; an exit reason isn't re-checked if a future edit path changes the exit; the chart zone stays editable once a session has trades; typed and unrecorded exits both read "—" in the session list; Esc still saves the row elsewhere (Q191).
+
 ## Next actions, in order
-0. **V1.2 P0-1 to P0-4:** 0030 and 0031 are on staging (7 Dec); PRs #96 (live gate), #97 (markets core) and #98 (PR 2) wait for Ikram's staging test, then merging in order and 0030–0031 on prod (each on his go-ahead). Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
-1. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
-2. Ikram's look at Today and Progress on the live app.
-3. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
-4. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
-5. Look at the live Dashboard and Reports with your trades.
-6. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
+0. **V1.2 P1 PR A (#99):** 0032 is on staging (7 Dec); Checkpoint A on the PR #99 preview. Then PR B (grading drawer) and PR C (Stats by instrument, side, setup and exit).
+1. **V1.2 P0-1 to P0-4:** 0030 and 0031 are on staging (7 Dec); PRs #96 (live gate), #97 (markets core) and #98 (PR 2) wait for Ikram's staging test, then merging in order and 0030–0031 on prod (each on his go-ahead). Answer Q199 and Q200. V1.1 P1 (#93–#95) is merged; check 0028 and 0029 are on prod; still to decide: whether Duplicate model copies auto-checks.
+2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
+3. Ikram's look at Today and Progress on the live app.
+4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
+5. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
+6. Look at the live Dashboard and Reports with your trades.
+7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 

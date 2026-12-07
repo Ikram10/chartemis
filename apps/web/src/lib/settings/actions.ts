@@ -15,6 +15,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE, type Refusal } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { parseInstrumentRows, parseRev, parseSettings } from "./input";
+import { instrumentFromRow } from "./mapping";
 
 const unreadable = (): Refusal => ({ ok: false, conflict: true, message: UNREADABLE });
 /** The page saves only while core's checks pass, so a problem here means the page is out of date: stop and reload, as a database refusal does. */
@@ -47,4 +48,39 @@ export async function saveInstruments(rows: unknown, rev: unknown): Promise<Save
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_instruments", { p_rows: parsed as unknown as Json, p_rev: r });
   return error || typeof data !== "number" ? refused(error ?? {}) : { ok: true, rev: data };
+}
+
+export type AddInstrumentResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+/**
+ * One new instrument, added to your saved list from the backtest workbench (V1.2 P1). The list is
+ * read again here, so archived instruments and the list's rev are always the saved ones; the new row
+ * is checked with the whole list (core `instrumentIssues`), as Settings → Instruments checks it.
+ */
+export async function addInstrument(row: unknown): Promise<AddInstrumentResult> {
+  await requireUser("/backtest");
+  const parsed = parseInstrumentRows([row]);
+  const added = parsed?.[0];
+  if (!added || added.archived) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const [list, settings] = await Promise.all([
+    supabase.from("instruments").select("*").order("sort").order("id").limit(MAX_INSTRUMENT_ROWS + 1),
+    supabase.from("trading_settings").select("instruments_rev").maybeSingle(),
+  ]);
+  if (list.error || !list.data || settings.error) return { ok: false, message: "Your instruments couldn't be read just now. Try again." };
+  const saved = list.data.map(instrumentFromRow);
+  if (saved.length >= MAX_INSTRUMENT_ROWS) return { ok: false, message: `At most ${MAX_INSTRUMENT_ROWS} instruments, archived ones included.` };
+  // A retry of an add that went through is fine; any other clash of ids is not an add.
+  const same = saved.find((i) => i.id === added.id);
+  if (same) return same.symbol === added.symbol ? { ok: true } : { ok: false, message: UNREADABLE };
+  const rows = [...saved, added];
+  const issue = instrumentIssues(rows.filter((i) => !i.archived))[0];
+  if (issue) return { ok: false, message: issue.message };
+  const { data, error } = await supabase.rpc("save_instruments", { p_rows: rows as unknown as Json, p_rev: settings.data?.instruments_rev ?? 0 });
+  if (error || typeof data !== "number") {
+    const r = refused(error ?? {});
+    return { ok: false, message: r.conflict ? "Your instrument list changed just now. Press Add again." : r.message };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

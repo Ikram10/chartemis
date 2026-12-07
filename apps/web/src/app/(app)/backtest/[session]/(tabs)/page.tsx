@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isValidTimeZone } from "@chartemis/core";
 import { notFound } from "next/navigation";
 import { SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
@@ -7,6 +8,7 @@ import { loadBacktest } from "@/lib/backtest/data";
 import { isUuid } from "@/lib/backtest/input";
 import { sessionLinks, sessionView } from "@/lib/backtest/view";
 import { loadWorkbench } from "@/lib/backtest/workbench";
+import { addInstrument } from "@/lib/settings/actions";
 
 export async function generateMetadata({ params }: PageProps<"/backtest/[session]">): Promise<Metadata> {
   const { session: id } = await params;
@@ -31,8 +33,9 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
       view={view}
       gradesRead={data.gradesRead}
       links={sessionLinks(sid)}
-      timeZone={data.timeZone}
-      workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} /> : null}
+      // The list's times are as the chart shows them, like the row's (0032).
+      timeZone={view.session.chartZone && isValidTimeZone(view.session.chartZone) ? view.session.chartZone : data.timeZone}
+      workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} addInstrument={addInstrument} shots /> : null}
     />
   );
 }

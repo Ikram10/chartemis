@@ -58,6 +58,11 @@ export interface EntryContext {
   readonly requireModel?: boolean;
   /** A backtest session's fixed rates into the account's currency (V1.2 P0-4); live trades pass none. */
   readonly rates?: CurrencyRates;
+  /**
+   * The zone the form's times are written in, when it isn't yours: a backtest session's chart zone
+   * (V1.2 P1, 0032). Session and window still come from the instant, on your settings. Default: yours.
+   */
+  readonly readZone?: string;
 }
 
 export interface EntryDerived {
@@ -108,7 +113,7 @@ const weighted = (fills: readonly Timed[]) => {
 };
 
 export function deriveEntry(form: EntryForm, ctx: EntryContext): EntryDerived {
-  const zone = ctx.settings.timeZone;
+  const zone = ctx.readZone ?? ctx.settings.timeZone;
   const skippedTimes: number[] = [];
   const malformedTimes: number[] = [];
   const timed: Timed[] = [];

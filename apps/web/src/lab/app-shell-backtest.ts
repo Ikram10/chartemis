@@ -24,6 +24,7 @@ const session = (s: Pick<LiveSession, "id" | "name" | "studiedOn" | "rangeFrom" 
   commissionPerLot: WORKBENCH_SESSION_SIZING.commissionPerLot,
   fxRates: {},
   accountCurrency: "USD",
+  chartZone: null,
   archived: false,
   rev: 3,
   hasTrades: true,
@@ -88,7 +89,9 @@ export function labWorkbench(id: string): WorkbenchData | null {
     riskCapPct: WORKBENCH_SETTINGS.risk.maxRiskPct,
     sizing: { riskPct: s.riskPct, commissionPerLot: s.commissionPerLot, rates: s.fxRates },
     range: { from: s.rangeFrom, to: s.rangeTo, label: rangeLabel(s.rangeFrom, s.rangeTo) },
-    startDate: last ? dateKeyIn(new Date(last.openedAt), LAB_BACKTEST.timeZone) : s.rangeFrom,
+    startDate: last ? dateKeyIn(new Date(last.openedAt), s.chartZone ?? LAB_BACKTEST.timeZone) : s.rangeFrom,
+    chartZone: s.chartZone,
+    needsInstrument: false,
     blocked: null,
   };
 }

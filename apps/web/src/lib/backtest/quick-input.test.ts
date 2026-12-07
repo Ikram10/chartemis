@@ -5,7 +5,19 @@ const ok = { symbol: "EURUSD", openTime: "2026-03-23T08:20", closeTime: "2026-03
 
 describe("parseQuickRow", () => {
   it("rebuilds a good row", () => {
-    expect(parseQuickRow(ok)).toEqual({ symbol: "EURUSD", row: { openTime: "2026-03-23T08:20", closeTime: "2026-03-23T10:05", direction: "long", entry: 1.0862, stop: 1.0848, target: 1.089, exit: 1.089 } });
+    expect(parseQuickRow(ok)).toEqual({ symbol: "EURUSD", row: { openTime: "2026-03-23T08:20", closeTime: "2026-03-23T10:05", direction: "long", entry: 1.0862, stop: 1.0848, target: 1.089, exit: 1.089, partials: [], exitReason: null } });
+  });
+  it("takes partial exits and the exit reason (V1.2 P1)", () => {
+    const r = parseQuickRow({ ...ok, partials: [{ pct: 50, price: 1.0876, time: "2026-03-23T09:10" }], exitReason: "target" })?.row;
+    expect(r?.partials).toEqual([{ pct: 50, price: 1.0876, time: "2026-03-23T09:10" }]);
+    expect(r?.exitReason).toBe("target");
+    expect(parseQuickRow({ ...ok, exitReason: null })?.row.exitReason).toBeNull();
+  });
+  it("takes the chart zone the row was typed in; absent stays unknown", () => {
+    expect(parseQuickRow({ ...ok, chartZone: "America/New_York" })?.chartZone).toBe("America/New_York");
+    expect(parseQuickRow({ ...ok, chartZone: null })?.chartZone).toBeNull();
+    expect(parseQuickRow(ok)).not.toHaveProperty("chartZone");
+    expect(parseQuickRow({ ...ok, chartZone: 3 })).toBeNull();
   });
   it("takes no target as null", () => {
     expect(parseQuickRow({ ...ok, target: null })?.row.target).toBeNull();
@@ -25,6 +37,13 @@ describe("parseQuickRow", () => {
     ["a missing exit", { ...ok, exit: null }],
     ["an infinite target", { ...ok, target: Infinity }],
     ["a negative target", { ...ok, target: -1 }],
+    ["an unknown exit reason", { ...ok, exitReason: "tp" }],
+    ["partials as an object", { ...ok, partials: {} }],
+    ["a partial of 100%", { ...ok, partials: [{ pct: 100, price: 1.0876, time: "2026-03-23T09:10" }] }],
+    ["a partial of 0%", { ...ok, partials: [{ pct: 0, price: 1.0876, time: "2026-03-23T09:10" }] }],
+    ["a partial with no price", { ...ok, partials: [{ pct: 50, price: null, time: "2026-03-23T09:10" }] }],
+    ["a partial with a bad time", { ...ok, partials: [{ pct: 50, price: 1.0876, time: "09:10" }] }],
+    ["six partials", { ...ok, partials: Array.from({ length: 6 }, () => ({ pct: 10, price: 1.0876, time: "2026-03-23T09:10" })) }],
   ])("refuses %s", (_, v) => {
     expect(parseQuickRow(v)).toBeNull();
   });

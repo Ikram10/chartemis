@@ -28,6 +28,13 @@ export interface LegPayload {
   readonly dedupeKey?: string;
 }
 
+/**
+ * Why the trade's (last) exit happened, as the backtest row records it (V1.2 P1, 0032): the T, L and E
+ * keys exit at the target, the stop or the entry; a price typed by hand is "manual". Imports send none.
+ */
+export const EXIT_REASONS = ["target", "stop", "entry", "manual"] as const;
+export type ExitReason = (typeof EXIT_REASONS)[number];
+
 export interface TradePayload {
   readonly id: string;
   readonly accountId: string;
@@ -61,6 +68,8 @@ export interface TradePayload {
    * trade, so a rate changed in between is refused under the session's lock instead of saved stale.
    */
   readonly fxRates?: Readonly<Record<string, number>>;
+  /** Why the last exit happened (0032); left out when unknown (imports, Add trade). */
+  readonly exitReason?: ExitReason;
 }
 
 export interface TradePayloadInput {
@@ -72,12 +81,14 @@ export interface TradePayloadInput {
   readonly tradeType: TradeType;
   readonly form: EntryForm;
   readonly derived: EntryDerived;
-  /** The user's time zone, which the form's times are written in. */
+  /** The zone the form's times are written in: yours, or a backtest session's chart zone (0032). */
   readonly timeZone: string;
   /** The backtest session (0027, Q181); left out for a live account's trade. */
   readonly backtestSessionId?: string | null;
   /** The session's rates the trade was costed on (0031); sent with the session, {} when it has none. */
   readonly fxRates?: Readonly<Record<string, number>>;
+  /** Why the last exit happened (0032); a missed trade has none. */
+  readonly exitReason?: ExitReason | null;
 }
 
 export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, missed: boolean): RStatus {
@@ -129,6 +140,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     window: derived.window,
     legs,
     ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId, fxRates: { ...(input.fxRates ?? {}) } } : {}),
+    ...(input.exitReason && !missed ? { exitReason: input.exitReason } : {}),
   };
 }
 

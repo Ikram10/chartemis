@@ -36,6 +36,15 @@ describe("deriveEntry (Phase 4A, from the lab's Add trade)", () => {
     expect(d.missing).toEqual([]);
   });
 
+  it("reads the times in another zone when told (a backtest chart zone, V1.2 P1): same instant, same window", () => {
+    const ny: EntryForm = { ...NOV_19, fills: NOV_19.fills.map((f) => ({ ...f, time: f.time.replace("T08:42", "T03:42").replace("T09:57", "T04:57") })) };
+    const d = deriveEntry(ny, { ...ctx, readZone: "America/New_York" });
+    const london = deriveEntry(NOV_19, ctx);
+    expect(d.openedAt?.toISOString()).toBe(london.openedAt?.toISOString());
+    expect(d.window).toBe("8 - 9am");
+    expect(d.session).toBe("london");
+    expect(d.r).toMatchObject({ kind: "ok", r: expect.closeTo(1.95, 9) });
+  });
   it("orders fills by time, whatever order they were typed in", () => {
     const d = deriveEntry({ ...NOV_19, fills: [...NOV_19.fills].reverse() }, ctx);
     expect(d.direction).toBe("short");

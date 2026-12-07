@@ -1,5 +1,6 @@
 "use client";
 
+import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
 import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
@@ -333,6 +334,7 @@ export function LiveTradeBody({
                   {trade.exit !== null ? (
                     <Row label="Average exit">
                       <Mono>{price(trade.exit)}</Mono>
+                      {trade.exitReason && trade.exitReason !== "manual" ? <span className="text-muted-foreground">{` · last exit ${EXIT_REASON_WORDS[trade.exitReason]}`}</span> : null}
                     </Row>
                   ) : null}
                   <Row label={missed ? "Planned time" : "Entry time"}>{trade.openTime}</Row>

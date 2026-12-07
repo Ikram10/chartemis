@@ -1,5 +1,5 @@
 import "server-only";
-import { dateKeyIn, zonedWallTimeToUtc, type CurrencyRates, type Instrument, type TradingSettings } from "@chartemis/core";
+import { dateKeyIn, isValidTimeZone, zonedWallTimeToUtc, type CurrencyRates, type Instrument, type TradingSettings } from "@chartemis/core";
 import { loadAccount } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import type { EquityEvent } from "@/lib/grading/equity";
@@ -32,6 +32,10 @@ export interface WorkbenchData {
   readonly range: { readonly from: string; readonly to: string; readonly label: string };
   /** The market date the first row starts on: the session's latest trade, else the range's start. */
   readonly startDate: string;
+  /** The zone the chart shows (0032), when it is one this runtime reads; null = yours. */
+  readonly chartZone: string | null;
+  /** Blocked only for want of an instrument: the workbench offers Add an instrument. */
+  readonly needsInstrument: boolean;
   /** Why the row can't save here, or null. */
   readonly blocked: string | null;
 }
@@ -68,11 +72,13 @@ export async function loadWorkbench(session: LiveSession, lastOpenedAt: string |
     : account.status !== "active"
       ? "This account is archived. Restore it to add trades."
       : !instruments.length
-        ? "Add an instrument first (Settings → Instruments)."
+        ? "Add an instrument first: the pair you replay."
         : events === null
           ? "The account's balance couldn't be read just now. Reload to try again."
           : null;
-  const startDate = lastOpenedAt ? dateKeyIn(new Date(lastOpenedAt), settings.timeZone) : session.rangeFrom;
+  // The row's times are as the chart shows them (0032); a zone this runtime can't read falls back to yours.
+  const chartZone = session.chartZone && isValidTimeZone(session.chartZone) ? session.chartZone : null;
+  const startDate = lastOpenedAt ? dateKeyIn(new Date(lastOpenedAt), chartZone ?? settings.timeZone) : session.rangeFrom;
   return {
     sessionId: session.id,
     accountCurrency: account.currency,
@@ -87,6 +93,8 @@ export async function loadWorkbench(session: LiveSession, lastOpenedAt: string |
     sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot, rates: session.fxRates },
     range: { from: session.rangeFrom, to: session.rangeTo, label: rangeLabel(session.rangeFrom, session.rangeTo) },
     startDate,
+    chartZone,
     blocked,
+    needsInstrument: !!saved.settings && account.status === "active" && !instruments.length,
   };
 }

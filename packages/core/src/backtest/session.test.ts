@@ -20,6 +20,10 @@ describe("sessionPayload", () => {
   it("trims the name, upper-cases the symbol, blank symbol is null", () => {
     expect(sessionPayload(ok)).toMatchObject({ name: "SLQ London · Mar 2026", symbol: "EURUSD", risk_pct: 1, commission_per_lot: 5, target_trades: 30 });
     expect(sessionPayload({ ...ok, symbol: "  " }).symbol).toBeNull();
+    // V1.2 P1 (0032): the chart zone, trimmed; blank or absent = yours (null).
+    expect(sessionPayload({ ...ok, chartZone: " America/New_York " }).chart_zone).toBe("America/New_York");
+    expect(sessionPayload({ ...ok, chartZone: "  " }).chart_zone).toBeNull();
+    expect(sessionPayload(ok).chart_zone).toBeNull();
   });
 });
 
@@ -57,6 +61,18 @@ describe("sessionProblems", () => {
   });
   it("lists every problem in order", () => {
     expect(with_({ name: "", rangeTo: "2026-01-01", commissionPerLot: -1 })).toEqual([SESSION_PROBLEMS.name, SESSION_PROBLEMS.range, SESSION_PROBLEMS.cost]);
+  });
+});
+
+describe("a session's chart zone (V1.2 P1)", () => {
+  it.each([
+    ["America/New_York", true],
+    ["UTC", true],
+    ["Europe/Nowhere", false],
+    ["US/Eastern", false],
+    ["EST", false],
+  ])("%s → %s", (zone, good) => {
+    expect(with_({ chartZone: zone }).includes(SESSION_PROBLEMS.chartZone)).toBe(!good);
   });
 });
 

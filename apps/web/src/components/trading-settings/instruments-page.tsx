@@ -46,7 +46,7 @@ const SPEC_PARTS = ["unit", "stepName", "currency", "sizeStep", "minSize", "comm
  * the price step's name and the size step while they are still the previous class's (or unset), so a
  * future is contracts in ticks in one choice. Values you set yourself are never overwritten.
  */
-const CLASS_SPEC: Readonly<Record<Instrument["assetClass"], { unit: SizeUnit; stepName: StepName; sizeStep: number; minSize: number }>> = {
+export const CLASS_SPEC: Readonly<Record<Instrument["assetClass"], { unit: SizeUnit; stepName: StepName; sizeStep: number; minSize: number }>> = {
   forex: { unit: "lot", stepName: "pip", sizeStep: 0.01, minSize: 0.01 },
   index: { unit: "lot", stepName: "point", sizeStep: 0.01, minSize: 0.01 },
   commodity: { unit: "lot", stepName: "point", sizeStep: 0.01, minSize: 0.01 },

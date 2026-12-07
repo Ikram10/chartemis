@@ -3,10 +3,14 @@
 import type { QuickEntryRow } from "@chartemis/core";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { QuickTradeResult } from "@/lib/backtest/actions";
 import type { WorkbenchData } from "@/lib/backtest/workbench";
 import { balanceBefore } from "@/lib/grading/equity";
+import { APP_ATTACHMENTS } from "@/components/attachments/app-backend";
+import type { AddInstrumentResult } from "@/lib/settings/actions";
+import { AddInstrumentDialog } from "./add-instrument";
+import { Button } from "@/components/ui/button";
 import { EntryRow, type EntryRowPersist } from "./entry-row";
 
 /**
@@ -20,6 +24,8 @@ export function Workbench({
   undo,
   gradeBase,
   editHref,
+  addInstrument,
+  shots = false,
 }: {
   data: WorkbenchData;
   save: (sessionId: unknown, row: unknown, id: unknown) => Promise<QuickTradeResult>;
@@ -28,27 +34,74 @@ export function Workbench({
   gradeBase: string;
   /** Edit session, opened on its rates: the way out when an instrument has no rate (V1.2 P0-4). */
   editHref?: string;
+  /** Adds an instrument to your saved list (V1.2 P1). */
+  addInstrument?: (row: unknown) => Promise<AddInstrumentResult>;
+  /** A pasted screenshot uploads onto the saved trade (the app; the lab uploads nothing). */
+  shots?: boolean;
 }) {
   const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  // Each opening starts a fresh form; closing returns focus to what opened it (ux-review V1.2 P1).
+  const [addKey, setAddKey] = useState(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const openAdd = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setAddKey((k) => k + 1);
+    setAdding(true);
+  };
+  const dialog = addInstrument ? (
+    <AddInstrumentDialog
+      key={addKey}
+      open={adding}
+      returnFocus={opener}
+      accountCurrency={data.accountCurrency}
+      taken={data.instruments.map((i) => i.symbol)}
+      add={addInstrument}
+      onClose={(symbol) => {
+        setAdding(false);
+        if (symbol) {
+          setAdded(symbol);
+          router.refresh();
+        }
+      }}
+    />
+  ) : null;
   const persist = useMemo<EntryRowPersist>(
     () => ({
-      save: (symbol: string, row: QuickEntryRow, id: string) => save(data.sessionId, { symbol, ...row }, id),
+      save: (symbol: string, row: QuickEntryRow, id: string) => save(data.sessionId, { symbol, ...row, chartZone: data.chartZone }, id),
       undo: (id: string, rev: number) => undo(id, rev),
       grade: (id: string) => router.push(`${gradeBase}/${id}` as Route),
       refresh: () => router.refresh(),
       dateKey: `chartemis-backtest-date:${data.sessionId}`,
+      ...(shots
+        ? {
+            attach: async (tradeId: string, file: File) => {
+              const res = await APP_ATTACHMENTS.upload({ kind: "trade", id: tradeId }, file);
+              return res.ok ? ({ ok: true } as const) : ({ ok: false, message: res.message } as const);
+            },
+          }
+        : {}),
     }),
-    [data.sessionId, save, undo, gradeBase, router],
+    [data.sessionId, data.chartZone, save, undo, gradeBase, router, shots],
   );
   if (data.blocked) {
     return (
-      <section className="card-surface flex flex-col gap-2 p-5">
+      <section className="card-surface flex flex-col items-start gap-2 p-5">
         <h2 className="type-card-title">Next trade</h2>
         <p className="type-label text-ochre">{data.blocked}</p>
+        {data.needsInstrument && addInstrument ? (
+          <Button type="button" variant="outline" size="sm" onClick={openAdd}>
+            Add an instrument
+          </Button>
+        ) : null}
+        {dialog}
       </section>
     );
   }
   return (
+    <>
+    {dialog}
     <EntryRow
       startDate={data.startDate}
       sizing={data.sizing}
@@ -65,6 +118,11 @@ export function Workbench({
       sessionRange={data.range}
       persist={persist}
       editHref={editHref}
+      chartZone={data.chartZone}
+      onAddInstrument={addInstrument ? openAdd : undefined}
+      zoneHref={editHref ? editHref.replace("focus=rates", "focus=zone") : undefined}
+      preferSymbol={added}
     />
+    </>
   );
 }

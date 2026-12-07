@@ -42,6 +42,15 @@ describe("tradePayload (Add trade → save_trade)", () => {
     expect(tradeProblems(p)).toEqual([]);
   });
 
+  it("V1.2 P1: the exit reason rides on the payload only when given, never on a missed trade", () => {
+    const base = { id: ID, accountId: ID, instrumentId: ID, modelId: ID, discretionary: false, tradeType: "live" as const, form: FORM, derived: deriveEntry(FORM, ctx), timeZone: TRADING_TEMPLATE_LONDON_NY.timeZone };
+    expect(tradePayload({ ...base, exitReason: "target" }).exitReason).toBe("target");
+    expect("exitReason" in tradePayload(base)).toBe(false);
+    expect("exitReason" in tradePayload({ ...base, exitReason: null })).toBe(false);
+    const missed: EntryForm = { ...FORM, fills: [], missed: true, planned: { time: "2026-11-19T08:20", side: "Sell", entry: 1.08425 } };
+    expect("exitReason" in tradePayload({ ...base, form: missed, derived: deriveEntry(missed, ctx), exitReason: "stop" })).toBe(false);
+  });
+
   it("Q122: a typed swap rides on its fill, signed, and the save still adds up", () => {
     const p = payloadOf({ ...FORM, fills: [FORM.fills[0]!, { ...FORM.fills[1]!, swap: -6 }] });
     expect(p.legs[1]!.swap).toBe(-6);

@@ -17,11 +17,13 @@ export interface SessionFormValues {
   readonly riskPct: string;
   readonly commissionPerLot: string;
   readonly targetTrades: string;
+  /** The zone the chart shows (V1.2 P1, 0032), the workbench's times read in it; blank = yours. */
+  readonly chartZone: string;
   /** A rate into the account's currency per foreign currency, as typed (V1.2 P0-4); blank = none. */
   readonly rates: Readonly<Record<string, string>>;
 }
 
-const KEYS: readonly (keyof SessionFormValues)[] = ["name", "accountId", "modelId", "studiedOn", "rangeFrom", "rangeTo", "symbol", "riskPct", "commissionPerLot", "targetTrades"];
+const KEYS: readonly (keyof SessionFormValues)[] = ["name", "accountId", "modelId", "studiedOn", "rangeFrom", "rangeTo", "symbol", "riskPct", "commissionPerLot", "targetTrades", "chartZone"];
 
 /** A number as typed: blank = null; a comma reads as a decimal point; anything else NaN. */
 export const readNumber = (s: string): number | null => {
@@ -33,6 +35,8 @@ export const readNumber = (s: string): number | null => {
 export function parseSessionForm(v: unknown): SessionFormValues | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
+  // A tab loaded before the chart zone existed sends none: read as blank (yours), the zone it showed.
+  if (o.chartZone === undefined) o.chartZone = "";
   if (!KEYS.every((k) => typeof o[k] === "string" && (o[k] as string).length <= 200)) return null;
   const rates = parseRates(o.rates);
   if (!rates) return null;
@@ -63,6 +67,7 @@ export function sessionPayloadOf(f: SessionFormValues): BacktestSessionPayload {
     // Two keys that differ only by case can't be told apart: refused as a bad rate, never merged.
     fxRates: readRates(f.rates) ?? { "?": Number.NaN },
     targetTrades: readNumber(f.targetTrades),
+    chartZone: f.chartZone.trim() || null,
   });
 }
 

@@ -129,6 +129,9 @@ function build(spec: Spec): BtTrade[] {
       openedAt,
       closedAt,
       r,
+      // V1.2 P1 (0032): how each sample trade closed: a full win at target, a full loss at stop, a small
+      // loss (costs only) at entry; a scratch with a profit was closed by hand.
+      exitReason: r >= 1.5 ? "target" : r <= -0.9 ? "stop" : r < 0 && r >= -0.1 ? "entry" : "manual",
       snapshot: graded
         ? snapshotOf({
             model,
