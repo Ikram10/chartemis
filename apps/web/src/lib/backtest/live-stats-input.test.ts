@@ -29,6 +29,17 @@ describe("the live Stats input (6C-i)", () => {
     expect(backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf)).ruleSets).toBe(2);
   });
 
+  it("with one rule set picked on a session's Stats, All N logged still counts the whole session (Q194)", () => {
+    const { dataset, ruleSetOf } = datasetOf(BACKTEST_TRADES);
+    const ids = new Set(SESSION_MAR.map((t) => t.id));
+    const whole = backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf));
+    const picked = backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf, ids, true));
+    expect(picked.counts.trades).toBe(15);
+    expect(picked.all).toEqual(whole.all);
+    // Across sessions, a rule set's page counts only its own trades.
+    expect(backtestStats(liveStatsInput(dataset, [SLQ], ruleSetOf, ids)).all.trades).toBe(15);
+  });
+
   it("an archived rule isn't current, so it reads as no longer in the model (Q-D)", () => {
     const { dataset, ruleSetOf } = datasetOf(SESSION_MAR);
     const [first, ...rest] = [...CURRENT_RULE_IDS];

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { isValidTimeZone } from "@chartemis/core";
 import { notFound } from "next/navigation";
+import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import { saveQuickTrade, undoQuickTrade } from "@/lib/backtest/actions";
 import { loadBacktest } from "@/lib/backtest/data";
+import { loadSessionGrading } from "@/lib/backtest/grading-actions";
 import { isUuid } from "@/lib/backtest/input";
 import { sessionLinks, sessionView } from "@/lib/backtest/view";
 import { loadWorkbench } from "@/lib/backtest/workbench";
@@ -29,6 +31,8 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
   const sid = view.session.id;
   const workbench = view.session.archived ? null : await loadWorkbench(view.session, view.trades.at(-1)?.openedAt ?? null);
   return (
+    // V1.2 P1: Enter on the row, and "Grade #N", grade in a drawer over this page.
+    <SessionGrading session={sid} load={loadSessionGrading}>
     <SessionPage
       view={view}
       gradesRead={data.gradesRead}
@@ -37,5 +41,6 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
       timeZone={view.session.chartZone && isValidTimeZone(view.session.chartZone) ? view.session.chartZone : data.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} addInstrument={addInstrument} shots /> : null}
     />
+    </SessionGrading>
   );
 }

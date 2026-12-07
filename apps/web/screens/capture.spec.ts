@@ -53,15 +53,21 @@ for (const route of LAB_ROUTES) {
         .toBe(0);
 
       const name = `${slug(route.path)}__${theme}`;
-      await save(`${name}.png`, await page.screenshot({ fullPage: true }));
+      // With a drawer open, the window is what shows (the page below it isn't covered in a full-page shot).
+      const drawer = (await page.locator('[role="dialog"]').count()) > 0;
+      await save(`${name}.png`, await page.screenshot({ fullPage: !drawer }));
 
       // A query-string variant is captured whole only; its sections are the same as the base route's.
       if (route.path.includes("?")) return;
+      // With a drawer open, the page's sections sit under it: the whole capture is what shows.
+      if (drawer) return;
       // A section hidden at this width (a copy shown in the rail instead) has nothing to capture.
       const sections = page.locator("main section[aria-labelledby]").filter({ visible: true });
       for (let i = 0; i < (await sections.count()); i++) {
         const section = sections.nth(i);
         const id = await section.getAttribute("aria-labelledby");
+        // An id from React's useId changes with every build, so it can't name a file.
+        if (!id || /^_r_/i.test(id)) continue;
         await save(`${name}__${id}.png`, await section.screenshot());
       }
 

@@ -10,7 +10,7 @@ import { liveStatsInput } from "./live-stats-input";
  * with a backtest scope), your models' present rules (Q-D), and each graded trade's rule set from its
  * full stored snapshot (`loadBacktest`), so a session graded across a model edit says so (Q194).
  */
-export function statsInputOf(dataset: Dataset, library: SavedLibrary, backtestTrades: readonly BacktestTrade[], ids?: ReadonlySet<string>) {
+export function statsInputOf(dataset: Dataset, library: SavedLibrary, backtestTrades: readonly BacktestTrade[], ids?: ReadonlySet<string>, wholeSession = false) {
   const sets = new Map<string, string>();
   for (const t of backtestTrades) {
     if (!t.snapshot) continue;
@@ -20,5 +20,5 @@ export function statsInputOf(dataset: Dataset, library: SavedLibrary, backtestTr
       // An unreadable snapshot has no rule set; it is never counted as one.
     }
   }
-  return liveStatsInput(dataset, library.entries.map((e) => e.model), (id) => sets.get(id) ?? null, ids);
+  return liveStatsInput(dataset, library.entries.map((e) => e.model), (id) => sets.get(id) ?? null, ids, wholeSession);
 }

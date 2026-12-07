@@ -360,7 +360,8 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
   );
 }
 
-export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; preset?: GradePreset; keysOpen?: boolean }) {
+/** `onSaved`: the session's grading drawer (V1.2 P1) closes after Save, instead of going on through the queue. */
+export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: string; preset?: GradePreset; keysOpen?: boolean; onSaved?: (verdict: string) => void }) {
   const router = useRouter();
   const { src, useGrading } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
@@ -474,8 +475,15 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
   const [saving, setSaving] = useState(false);
   /** A refusal from the server (or no answer): shown beside Save; on a conflict, Reload. */
   const [serverError, setServerError] = useState<{ message: string; conflict: boolean } | null>(null);
+  // In the drawer, an Enter that saved the row can arrive here too: no Save in the panel's first moment.
+  const ready = useRef(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => (ready.current = true), 400);
+    return () => window.clearTimeout(t);
+  }, []);
   const saveAndNext = async (at?: number) => {
     if (saving || (at !== undefined && at - markedAt.current < 400)) return;
+    if (onSaved && !ready.current) return;
     setServerError(null);
     const prepared = store().prepare(slug, clock());
     if (prepared.problems.length || !prepared.grade) {
@@ -513,6 +521,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
     }
     store().commit(slug, prepared.grade, newRev);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
+    if (onSaved) return onSaved(VERDICT_LABELS[v.verdict]);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
     const back = src.returnPath ?? returnPath();
     if (back) return router.push(back as Route);
@@ -730,7 +739,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
         {rail ? null : actions(false)}
       </div>
       {rail ? actions(true) : null}
-      {Object.keys(saved).length ? (
+      {Object.keys(saved).length && !onSaved ? (
         <p className={cn("type-label text-muted-foreground", !rail && "mt-1")}>
           <Link href={`${src.basePath}/done` as Route} className="underline underline-offset-4">
             {Object.keys(saved).length} graded this session
@@ -774,12 +783,15 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} data-local-keys aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
+    <div ref={root} tabIndex={-1} data-local-keys data-keys-open={showKeys ? "" : undefined} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">
-            Grade trades{position >= 0 ? ` · ${position + 1} of ${src.queueTotal ?? queue.length}` : ""}
-          </p>
+          {/* In the session's drawer there is no queue: its title row names the trade. */}
+          {onSaved ? null : (
+            <p className="type-label text-muted-foreground">
+              Grade trades{position >= 0 ? ` · ${position + 1} of ${src.queueTotal ?? queue.length}` : ""}
+            </p>
+          )}
           <h1 id="grade-title" className="type-page-title">
             {t.dateLabel} · {t.pair} {t.direction.toLowerCase()}
           </h1>
@@ -806,7 +818,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
           </Button>
-          <Button variant="outline" className="max-md:hidden" aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
+          <Button variant="outline" className="max-md:hidden" data-keys-toggle aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
             Keys
           </Button>
         </div>
@@ -834,7 +846,7 @@ export function GradePanel({ slug, preset, keysOpen = false }: { slug: string; p
       >
         {/* Left: the screenshot and the trade's numbers. */}
         {/* One width for every rail card; never taller than the screen, so its end is always reachable. */}
-        <div className="flex w-full flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0">
+        <div className="flex w-full flex-col gap-4 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0">
           {/* First in the rail, so Save & next stays in view however tall the screenshots get (V1.1 P0-6). */}
           <section aria-label="Score and verdict" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
             {scoreBlock(true)}

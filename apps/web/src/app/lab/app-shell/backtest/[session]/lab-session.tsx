@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import { sessionView } from "@/lib/backtest/view";
@@ -8,15 +9,18 @@ import { LAB_BACKTEST_SESSIONS, LAB_BT_BASE, labWorkbench } from "@/lab/app-shel
 // Lab trades have no trade pages: the rows are not links.
 const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", edit: `${LAB_BT_BASE}/new`, notePath: "/lab/app-shell/notebook" };
 
-// Pretend saves: nothing is stored; Enter opens the grading lab on its sample trade (19 Nov).
+// Pretend saves: nothing is stored; Enter opens the grading drawer on the lab's sample trade (19 Nov).
 const labSave = async () => ({ ok: true as const, id: "19-nov", rev: 1 });
 const labUndo = async (id: unknown) => ({ ok: true as const, id: String(id), rev: 2 });
 const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothing is saved. In the app, the instrument joins your list and the row switches to it." });
 
 /** The shared session body with its workbench (nothing is saved). */
-export function LabSession({ id }: { id: string }) {
+/** `gradingOpen`: the drawer starts open on trade #15 (the lab route `/grading`, for its capture). */
+export function LabSession({ id, gradingOpen = false }: { id: string; gradingOpen?: boolean }) {
   const workbench = labWorkbench(id);
   return (
+    // Enter on the row and "Grade #N" open the grading drawer on the lab's sample trade (V1.2 P1).
+    <SessionGrading session={id} lab initial={gradingOpen ? { id: "lab", label: "the sample trade" } : undefined}>
     <SessionPage
       view={sessionView(LAB_BACKTEST_SESSIONS, id, LAB_BT_BASE)!}
       gradesRead
@@ -24,6 +28,7 @@ export function LabSession({ id }: { id: string }) {
       timeZone={LAB_BACKTEST_SESSIONS.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" addInstrument={labAddInstrument} /> : null}
     />
+    </SessionGrading>
   );
 }
 
