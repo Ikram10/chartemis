@@ -126,16 +126,19 @@ export interface BtSessionRow {
   readonly archived: boolean;
   /** Over the session's rule-following graded trades. */
   readonly figures: BtFigures;
+  /** Over every trade logged in the session, graded or not (V1.2 P1): a quieter line beside the rule-following hero. */
+  readonly allFigures: BtFigures;
 }
 
 /** A session's row from its trades. */
-export function sessionRowOf(s: Omit<BtSessionRow, "trades" | "toGrade" | "discretionary" | "figures">, trades: readonly BacktestTrade[]): BtSessionRow {
+export function sessionRowOf(s: Omit<BtSessionRow, "trades" | "toGrade" | "discretionary" | "figures" | "allFigures">, trades: readonly BacktestTrade[]): BtSessionRow {
   return {
     ...s,
     trades: trades.length,
     toGrade: trades.filter((t) => !t.snapshot).length,
     discretionary: trades.filter((t) => t.snapshot?.discretionary).length,
     figures: figuresOf(trades.filter(isRuleFollowing)),
+    allFigures: figuresOf(trades),
   };
 }
 

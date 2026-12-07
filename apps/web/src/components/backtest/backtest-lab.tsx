@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
 import type { CompareView } from "@/lib/backtest/compare";
+import { useSessionGrading } from "./session-grading";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -359,6 +360,8 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
   const DAY = dayIn(timeZone);
   const TIME = timeIn(timeZone);
   const [note, setNote] = useState<string | null>(null);
+  // V1.2 P1: on a session page, "Grade #N" opens the grading drawer (the link stays for a new tab).
+  const grading = useSessionGrading();
   return (
     <section aria-labelledby="session-trades" className="card-surface flex w-full flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
@@ -396,8 +399,19 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
                 <TableCell className={cn("pl-6", g.tone)}>
-                  {g.toGrade && gradeHref ? (
-                    <Link href={gradeHref(t) as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {g.toGrade && grading && !gradeHref ? (
+                    <button type="button" onClick={(e) => grading.open(t.id, `#${t.n}`, e.currentTarget)} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      Grade #{t.n}
+                    </button>
+                  ) : g.toGrade && gradeHref ? (
+                    <Link
+                      href={gradeHref(t) as Route}
+                      onClick={(e) => {
+                        if (!grading || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        grading.open(t.id, `#${t.n}`, e.currentTarget);
+                      }}
+                      className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Grade #{t.n}
                     </Link>
                   ) : g.toGrade ? (
@@ -424,7 +438,26 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
   );
 }
 
-export function RunningStrip({ session, description, privateDescription }: { session: BtSessionRow; description: string; privateDescription?: string }) {
+/**
+ * "All 34 logged, graded or not: +3.20R · W / BE / L 14 / 6 / 14" (V1.2 P1): every trade logged, discretionary
+ * and ungraded too, so the result shows while grading catches up. Quieter than the rule-following figures,
+ * which stay the hero; shown only when something is counted apart, greyed under 10 trades.
+ */
+export function AllLoggedLine({ all, counted }: { all: BtFigures; counted: number }) {
+  if (all.trades === 0 || all.trades === counted) return null;
+  const small = isSmallSample(all.trades);
+  return (
+    <p className="type-label text-muted-foreground">
+      {`All ${all.trades} logged, graded or not: `}
+      {all.withR ? <SignedRText value={all.netR} bySign muted={small} className="font-medium" /> : "— no trades with R"}
+      {` · W / BE / L ${all.wins} / ${all.breakevens} / ${all.losses}`}
+      {all.withR < all.trades ? ` · ${all.trades - all.withR} without R` : ""}
+      {small ? <span className="sr-only"> (low sample)</span> : null}
+    </p>
+  );
+}
+
+export function RunningStrip({ session, description, privateDescription, gradesRead = true }: { session: BtSessionRow; description: string; privateDescription?: string; gradesRead?: boolean }) {
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const small = isSmallSample(f.trades);
@@ -450,6 +483,8 @@ export function RunningStrip({ session, description, privateDescription }: { ses
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
       <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
       {apartChips(session.discretionary, session.toGrade)}
+      {/* After the line that says what is apart; with grades unread every trade would look ungraded. */}
+      {gradesRead ? <AllLoggedLine all={session.allFigures} counted={f.trades} /> : null}
     </section>
   );
 }

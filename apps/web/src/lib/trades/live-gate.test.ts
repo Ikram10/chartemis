@@ -21,6 +21,7 @@ const REVIEWED: Record<string, string> = {
   "lib/analytics/fills-read.ts": "ids from the dataset",
   "lib/backtest/actions.ts": "backtest by design",
   "lib/backtest/data.ts": "backtest by design",
+  "lib/backtest/grading-actions.ts": "one trade by id, checked to be the session's own",
   "lib/backtest/live-compare.ts": "live side drops backtest account types",
   "lib/backtest/workbench.ts": "one account (the session's)",
   "lib/grading/count.ts": "ids from the caller (the live selection)",

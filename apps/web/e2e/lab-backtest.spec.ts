@@ -79,11 +79,12 @@ test("the workbench: Esc saves to grade later, clears the row on the same date, 
   await expect(r.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });
 
-test("the workbench: Enter saves and opens the trade's grading", async ({ page }) => {
+test("the workbench: Enter saves and opens the trade's grading in place (V1.2 P1)", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
+  await expect(page.getByRole("dialog", { name: "Grade the trade just saved" })).toBeVisible();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/backtest\/mar$/);
 });
 
 test("V1.2 P1: T, L and E set the exit and its reason; typing the exit makes it yours", async ({ page }) => {
@@ -131,6 +132,7 @@ test("V1.2 P1: a short price completes from the last entry; a partial exit line 
   await page.keyboard.press("Enter");
   await expect(r.getByText("Type the % of the position closed here, above 0 and below 100.").first()).toBeVisible();
   await line.getByLabel("% of size").fill("50");
+  await expect(r.getByText("Type the % of the position closed here, above 0 and below 100.")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
   await line.getByRole("button", { name: "Remove partial exit 1" }).click();
@@ -309,4 +311,50 @@ test("V1.2 P0-3: Add trade on a GBP session reads money in £ and converts the i
   await expect(page.getByRole("columnheader", { name: /Commission \(£\)/ })).toBeVisible();
   await page.getByRole("button", { name: /^Apply the instrument.s costs$/ }).click();
   await expect(page.getByText(/−£/).first()).toBeVisible();
+});
+
+test("V1.2 P1: Grade #N opens the grading drawer; Esc steps back, then closes it, and focus returns to Grade #N", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await settled(page);
+  const grade = page.getByRole("button", { name: "Grade #15" });
+  await grade.click();
+  const drawer = page.getByRole("dialog", { name: "Grade #15" });
+  await expect(drawer).toBeVisible();
+  const panel = drawer.locator('[aria-labelledby="grade-title"]');
+  await expect(panel).toBeFocused();
+  // Keys help open: the first Esc closes only the help.
+  await page.keyboard.press("?");
+  await expect(panel).toHaveAttribute("data-keys-open", "");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeVisible();
+  await expect(panel).not.toHaveAttribute("data-keys-open", "");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(grade).toBeFocused();
+  await expect(page.getByText("#15 left to grade.")).toBeAttached();
+});
+
+test("V1.2 P1: Enter on the row saves and grades in the drawer; Save there closes it", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await fill(page, { open: "08:20", close: "09:10", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
+  await page.keyboard.press("Enter");
+  const drawer = page.getByRole("dialog", { name: "Grade the trade just saved" });
+  await expect(drawer).toBeVisible();
+  // Save is ignored in the panel's first moment (a second Enter from the row), so wait as a person would.
+  await page.waitForTimeout(450);
+  await page.keyboard.press("a");
+  await page.keyboard.press("Enter");
+  // A needed tag first: pick it, then save.
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByText(/^The trade just saved graded: /)).toBeAttached();
+  await expect(row(page).getByLabel(/^Open/)).toBeFocused();
+});
+
+test("V1.2 P1: the running strip shows every logged trade on a quieter line", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await expect(page.getByRole("region", { name: "This session so far" })).toContainText("All 15 logged, graded or not:");
 });

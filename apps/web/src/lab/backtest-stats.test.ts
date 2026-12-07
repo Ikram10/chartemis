@@ -20,6 +20,13 @@ describe("the Stats tab on the lab backtest", () => {
     expect(Math.round(f.discipline!)).toBe(95);
   });
 
+  it("V1.2 P1: the All logged line counts every trade, graded or not, and adds up from them", () => {
+    const v = labSessionStats("mar");
+    expect(v.all.trades).toBe(SESSION_MAR.length);
+    expect(v.all.netR).toBeCloseTo(SESSION_MAR.reduce((a, t) => a + (t.r ?? 0), 0), 9);
+    expect(v.all.wins + v.all.breakevens + v.all.losses).toBe(SESSION_MAR.filter((t) => t.r !== null).length);
+  });
+
   it("the January session: version 1's figures", () => {
     const f = labSessionStats("jan").figures;
     expect([f.trades, r2(f.netR), f.wins, f.breakevens, f.losses]).toEqual([20, 9.95, 9, 2, 9]);

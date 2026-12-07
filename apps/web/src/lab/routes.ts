@@ -438,6 +438,17 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Phase 6B-ii: a session's page with the workbench (quick entry, Enter to grade, Esc to grade later, Undo), Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
   },
   {
+    path: "/lab/app-shell/backtest/mar/grading" as Route,
+    title: "Session: grading in place",
+    description: "V1.2 P1: the grading panel in a drawer over the session page, as Enter on the row or Grade #N opens it; Save closes it and returns to the row, Esc leaves the trade to grade.",
+  },
+  {
+    path: "/lab/app-shell/backtest/mar/grading?wide=2560" as Route,
+    title: "Session: grading in place at 2560px",
+    description: "V1.2 P1: the grading drawer on an ultrawide screen, the session readable beside it.",
+    width: 2560,
+  },
+  {
     path: "/lab/app-shell/backtest/mar?wide=2560" as Route,
     title: "Session (live) at 2560px",
     description: "Phase 6B-ii: the session page and its workbench on an ultrawide screen.",

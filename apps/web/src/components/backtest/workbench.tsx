@@ -10,6 +10,7 @@ import { balanceBefore } from "@/lib/grading/equity";
 import { APP_ATTACHMENTS } from "@/components/attachments/app-backend";
 import type { AddInstrumentResult } from "@/lib/settings/actions";
 import { AddInstrumentDialog } from "./add-instrument";
+import { useSessionGrading } from "./session-grading";
 import { Button } from "@/components/ui/button";
 import { EntryRow, type EntryRowPersist } from "./entry-row";
 
@@ -40,6 +41,8 @@ export function Workbench({
   shots?: boolean;
 }) {
   const router = useRouter();
+  // V1.2 P1: on a session page with the grading drawer, Enter grades in place.
+  const grading = useSessionGrading();
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   // Each opening starts a fresh form; closing returns focus to what opened it (ux-review V1.2 P1).
@@ -71,7 +74,8 @@ export function Workbench({
     () => ({
       save: (symbol: string, row: QuickEntryRow, id: string) => save(data.sessionId, { symbol, ...row, chartZone: data.chartZone }, id),
       undo: (id: string, rev: number) => undo(id, rev),
-      grade: (id: string) => router.push(`${gradeBase}/${id}` as Route),
+      grade: (id: string) => (grading ? grading.open(id, "the trade just saved") : router.push(`${gradeBase}/${id}` as Route)),
+      gradeInPlace: !!grading,
       refresh: () => router.refresh(),
       dateKey: `chartemis-backtest-date:${data.sessionId}`,
       ...(shots
@@ -83,7 +87,7 @@ export function Workbench({
           }
         : {}),
     }),
-    [data.sessionId, data.chartZone, save, undo, gradeBase, router, shots],
+    [data.sessionId, data.chartZone, save, undo, gradeBase, router, shots, grading],
   );
   if (data.blocked) {
     return (

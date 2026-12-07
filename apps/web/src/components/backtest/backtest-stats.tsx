@@ -18,7 +18,7 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor } from "@/lib/view-mode";
 import type { CohortPick } from "@/lib/backtest/view";
 import { cn } from "@/lib/utils";
-import { FigureRow } from "./backtest-lab";
+import { AllLoggedLine, FigureRow } from "./backtest-lab";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -183,6 +183,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
               )}
             </div>
             {figures.trades ? <FigureRow f={figures} /> : null}
+            <AllLoggedLine all={view.all} counted={figures.trades} />
             <CountsNote c={counts} ruleSets={view.ruleSets} greyed={greyed} notGradedHref={notGradedHref} />
           </div>
           <StatsCurve curve={view.curve} small={small} />

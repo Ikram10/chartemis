@@ -26,6 +26,8 @@ export interface StatsModel {
 export interface BtStatsInput {
   /** Every trade in the set (session or cohort), graded or not. */
   readonly trades: readonly AnalyticsTrade[];
+  /** Every trade logged in the session when `trades` is one rule set of it (Q194), for "All N logged"; absent = `trades`. */
+  readonly allTrades?: readonly AnalyticsTrade[];
   /** Each graded trade's stored grade, by trade id. */
   readonly grades: ReadonlyMap<string, GradedItem>;
   readonly models: readonly StatsModel[];
@@ -49,6 +51,8 @@ export interface BtStatsView {
     readonly withoutR: number;
   };
   readonly figures: BtFigures;
+  /** Every trade in the set, graded or not (V1.2 P1): shown as a quieter line above the sections. */
+  readonly all: BtFigures;
   /** Cumulative net R and its drawdown by trade number (#1…#N, replay order), rule-following trades with R. */
   readonly curve: readonly SequencePoint[];
   /**
@@ -112,6 +116,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
       withoutR: following.filter((t) => t.r === null).length,
     },
     figures: figuresOf(following.map(figureTrade)),
+    all: figuresOf((input.allTrades ?? trades).map(figureTrade)),
     curve: sequenceCurve(following.map((t) => ({ id: t.id, openedAt: iso(t.openedAt), closedAt: iso(t.closedAt), r: t.r }))).points,
     ruleSets: input.ruleSetOf ? new Set(following.flatMap((t) => input.ruleSetOf!(t.id) ?? [])).size : 0,
     sections,

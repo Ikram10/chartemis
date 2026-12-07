@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completePrice, typoChecks } from "./entry-row";
+import { completePrice, typoChecks } from "./price-entry";
 
 describe("completePrice (V1.2 P1: a short price completed from the last entry)", () => {
   it.each([

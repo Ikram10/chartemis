@@ -18,9 +18,12 @@ export function liveStatsInput(
   models: readonly Pick<TradingModel, "id" | "name" | "groups">[],
   ruleSetOf: (tradeId: string) => string | null,
   ids?: ReadonlySet<string>,
+  /** A session's Stats with one rule set picked: "All N logged" still counts the whole session. */
+  wholeSession = false,
 ): BtStatsInput {
   return {
     trades: ids ? dataset.trades.filter((t) => ids.has(t.id)) : dataset.trades,
+    ...(ids && wholeSession ? { allTrades: dataset.trades } : {}),
     grades: dataset.grades,
     models: models.map((m) => ({
       id: m.id,
