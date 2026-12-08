@@ -43,19 +43,19 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 - **Top bar:** hamburger (collapses the sidebar), logo, then on the right an AI chip, notifications bell with count, avatar. Chartemis: hamburger, logo, session clock and name (V1.1 P1-1), notifications, theme toggle, avatar. No AI chip in V1.
 - **Sidebar:** a primary **Add trade** button at the top, then Dashboard, Trades, Notebook, Reports, Strategies (Chartemis: **Models**, Ikram 21 Nov 2026), Trading accounts, then a divider, then Progress Tracker, Backtesting (Phase 6; below the divider, Ikram 2 Dec 2026), and V2: Trade Replay, Agents, and Resources. Chartemis drops PropFirm Sync and Agents from V1, and Resources too; Today sits under the page header and Settings in the avatar menu (Ikram, 18 Nov 2026). **The live app's sidebar shows only built screens** (as each is built), with no Add trade until adding trades works; each item appears when its screen is built (3R-iv). The lab shows every screen.
 - **Collapsed state (seen):** a slim icon rail. Add trade becomes a "+" button, every item is an icon with a tooltip, help and learn icons sit at the bottom. State persists per user. Default is collapsed on the Trade page, Today and the backtest workbench (Phase 6), expanded elsewhere.
-- **Page header:** the page title, with no breadcrumb (3R-iv, ux-review U2; TradeZella's "Tracking" line is dropped); on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all; **live accounts only**: backtest accounts are never listed or counted in "All", since backtest data lives under Backtesting, V1.2 P0-1, Ikram 6 Dec 2026). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**).
+- **Page header:** the page title, with no breadcrumb (3R-iv, ux-review U2; TradeZella's "Tracking" line is dropped); on the right three controls: **Filters** (chip shows "N filters" with a clear ✕), **Date range**, **Account selector** (single, multiple, all; **live accounts only**: backtest accounts are never listed or counted in "All", since backtest data lives under Backtesting, V1.2 P0-1, Ikram 6 Dec 2026). Chartemis adds the view-mode switch next to these ($ · % · R · pips · privacy, default **R**). *Toolbar (Ikram, 8 Dec 2026):* the controls sit in one surface pill, in groups split by hairline dividers: what you're looking at (Account, Date range) · how it's narrowed (Filters, Views) · how it's shown ($ · % · R · pips) · a Privacy eye toggle (privacy isn't a unit; choosing a unit turns it off). Buttons inside are flat until hovered or open. Their labels are 13px muted with 14px icons, so the title leads; a control turns full ink once it narrows the page (another account, a date range, a filter) or is open. From `md` the header sticks to the top of the page; once scrolled it gains a hairline and a smaller title, never a different height.
 - Filters apply to every page and show as removable chips.
 
 ### 2.2 Dashboard (seen)
 - Widget set and order are confirmed; the exact row grouping below is approximate, so check it against `01-dashboard` when building.
-- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (semicircle gauge W/BE/L), Profit factor (ring), Day win % (gauge), Avg win / avg loss (two-bar). Each has an (i) definition tooltip.
+- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (a W/BE/L split bar with counts), Profit factor (a balance beam: won R and lost R as weights, tipped by the lean), Day win % (split bar), Avg win / avg loss (two-bar). Each has an (i) definition tooltip. *(Design refresh Phase 3, Ikram 8 Dec 2026: the split bar and beam replace TradeZella's gauge and ring.)* *Layout (Ikram, 8 Dec 2026):* from 1024px to 1439px Net is a tall card on the left with the other four in a 2×2 grid beside it; from 1440px the five share one row; below 1024px Net spans the row above the 2×2.
 - Row 2: Health score radar · Progress tracker heat map · Cumulative P&L (area).
 - Row 3: Net daily P&L (bars) · Recent trades / Open positions (tabbed table) · Account balance.
 - Row 4: Month calendar (weekly totals column, journal icon on logged days) · Drawdown.
 - Row 5: Trade time performance and Trade duration performance (scatter plots).
 - Calendar and cumulative P&L default to the **current month**, with month and year jump.
 - **Fixed layout in Phase 5**; widget templates are V2.
-- Chartemis additions, styled to match: **Discipline score** (pentagon radar labelled with each section's name, V1.1 P1-1) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
+- Chartemis additions, styled to match: **Discipline score** (one bar per section with its full name and pass rate, design refresh Phase 3, 8 Dec 2026; the Health score keeps its radar) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
 - **Filters panel (partly seen):** category list on the left (General, Tags, Day & Time, Strategy, Insights), options on the right. General is seen: Instrument, Intraday/Multiday, Open/Closed, Reviewed/Unreviewed, Side, Symbol, Status, Trade rating, Exit price, Entry price, R-multiple, Position size, Volume. Chartemis adds Model, Rule break, Automatic fail, Mood. *Not yet seen:* the Tags, Day & Time, Strategy and Insights categories. Fallback: Tags = one multi-select per tag category; Day & Time = weekday, session, execution window, date; Strategy = strategy and version.
 
 ### 2.3 Trades (seen)
@@ -176,7 +176,8 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 ## 5. Visual system
 
 ### 5.1 Colour (Midnight Brass, Ikram 4 Dec 2026; values in `docs/master-plan.md` §3 and `tokens.json`)
-- Background: **flat**, near-neutral (Midnight #0A0E19; Marble #F5F6F8, a cool white). No gradient, no veining (`docs/research/v1-trader-review.md` §2.4).
+- Background: **flat**, near-neutral (Midnight #0A0E19; Marble #EDEFF3, stone, since 7 Dec 2026). No gradient, no veining (`docs/research/v1-trader-review.md` §2.4).
+- **Design refresh Phase 1 (Ikram, 7 Dec 2026; audit "Chartemis design audit and plan", D1–D5; narrowed the same day):** a **brass** token (Midnight #D8B36A, Marble #9A7328, 3:1 on every ground, never text) marks only the **hunt line** (the cumulative R curve, 2.5px, with the logo's arrowhead at its end) and the active nav item's edge. The shell follows the theme (light in Marble). Heat map, Discipline, score bars and selected controls stay as before (moonlight, ink). The account balance line is ink. Labels are sentence case (no all-caps micro labels).
 - Surfaces separate by elevation (`surface` + 1px top highlight in dark, soft shadow in light). Borders only for tables and inputs.
 - Primary (the one action, active nav): **brass** #D8B36A on Midnight, **ink** #0F1626 on Marble. Focus ring: brass on Midnight, **moonlight** #2F58B8 on Marble, so focus never looks like an ink selection. Brass on Marble is the bronze accent only (achievement, ornament). Never decorative fills, never for profit.
 - Data colours: laurel / terracotta for gain / loss, crimson (rose / wine, off the red–green axis) only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
@@ -187,17 +188,24 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Voice | Font | Use |
 | --- | --- | --- |
 | Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
-| Interface | Inter, tabular figures | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`); labels 12 medium muted; tables 13 |
+| Interface | Inter, tabular figures, for titles and figures alike (Ikram, 8 Dec 2026, after an Archivo trial) | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`; a 48 trial was rejected, Ikram 8 Dec 2026); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, steps (pips, ticks, points), sizes |
 
 ### 5.3 Shape, spacing, density
-Radius 12 cards / 8 inputs / 6 chips. 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.
+Radius by role (design refresh Phase 2, 7 Dec 2026): **16 panels** (cards, dialogs; `radius-panel`) / 12 menus and popovers / 8 controls / 6 chips, so size signals hierarchy. Every figure keeps its own card, the hero included; the hero leads by size (40px), not by losing its card (Ikram, 8 Dec 2026: a three-tier trial with the hero on the ground and the other KPIs in one hairline strip was rejected). 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.
 
 ### 5.4 Charts
 Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.
 
+**Design refresh Phase 3 (Ikram, 8 Dec 2026):** daily bars have 3px ends, a firmer zero line, and only the best and worst days carry their figure (one more grid step below when the worst day reaches the floor). Calendar days are tinted by size: laurel or terracotta at 16–40% (the month's biggest |R|, never under a 2R scale, sets the top), ink text with a sign, no outline; breakeven keeps its dotted outline; the week column keeps its sign colour.
+
 ### 5.5 Motion
-150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+
+**One motion moment per screen (design refresh Phase 4, Ikram 8 Dec 2026).** Charts are still; only these move, once each, and all are off under reduced motion:
+- **The hunt line draws in:** the cumulative R curve (Dashboard, Reports, a backtest session's Stats) is revealed left to right in 600 ms on a steady pen curve (`--ease-draw`), and the arrowhead settles at its end. No other chart animates.
+- **Grade:** Save stamps the verdict (scale 1.04 → 1, 150 ms; the panel waits 160 ms before moving on), the next trade slides in (fades on a phone), and the saved trade's queue row fills with its tick. Only after a save, never on a first visit or a reload; not in a session's grading drawer, which has its own motion.
+- **Earned moments:** emptying the grading queue, and closing a day with all three steps done, pass one brass sweep across the card (1 s); it leaves no brass behind. The A+ laurel keeps its shimmer.
 
 ### 5.6 Icons
 Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are in use: the crescent-and-arrow (logo) and the laurel (A+). The meander, moon phases, column, owl and bow stay in `glyphs.tsx` for `/lab/system` only (V1.1 P1-1, 5 Dec 2026).
@@ -208,10 +216,10 @@ Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are 
 | --- | --- |
 | Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px; Cinzel wordmark |
 | Sign-in | One card on the Midnight ground: the logo, the Inter headline "The anatomy of a perfect trade.", one plain line and a single Google button. No constellation or star field |
-| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon |
+| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon. Closing a day with all three done passes one brass sweep across it (§5.5) |
 | Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
-| Discipline score | Pentagon radar labelled with each section's short name ("Liquidity" for "Liquidity & DXY"), full name in the tooltip; review lists name sections, never numerals (reverses Q28) |
+| Discipline score | One bar per section with its full name and pass rate (design refresh Phase 3, 8 Dec 2026; was a pentagon radar); review lists name sections, never numerals (reverses Q28) |
 | Insights | A plain lightbulb (Lucide) in moonlight marks automatic insights |
 | Empty states | A plain message + one action (no column, no slogan: Q20) |
 | Loading | Arrow-in-flight loader (the logo's arrow) + "Patience in the hunt. Precision in the strike." |

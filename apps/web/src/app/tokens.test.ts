@@ -30,7 +30,7 @@ describe.each(["midnight", "marble"] as const)("%s theme", (theme) => {
 
   it("has every colour token with the tokens.json value", () => {
     const themed = tokens.color.tokens.filter((t) => typeof t.value === "object");
-    expect(themed.length).toBe(20);
+    expect(themed.length).toBe(21);
     for (const token of themed) {
       const expected = (token.value as Record<string, string>)[theme]!;
       expect(vars[`--ct-${token.name}`], token.name).toBeDefined();

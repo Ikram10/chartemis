@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -50,13 +50,28 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
   const [viewOpen, setViewOpen] = useState(false);
   const viewButton = useRef<HTMLButtonElement>(null);
   const mode = useViewMode((s) => s.mode);
+  // From `md` the header sticks to the top and compacts once the page scrolls under it (Ikram, 8 Dec 2026).
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setStuck(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div
+      data-stuck={stuck || undefined}
+      className={cn(
+        "flex flex-col gap-4 md:sticky md:top-0 md:z-30 md:-mx-6 md:-mt-6 md:bg-background md:px-6 md:pt-6 md:pb-3 print:static",
+        // Only the look changes when stuck, never the height, so the page under it never jumps.
+        "transition-shadow duration-(--duration-ui) md:data-stuck:shadow-[0_1px_0_0_var(--ct-border)]",
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
-          <h1 className="type-page-title">{title}</h1>
+          <h1 className={cn("type-page-title transition-[font-size] duration-(--duration-ui)", stuck && "md:text-lg")}>{title}</h1>
           {/* On a printed page the controls are hidden, so the period they set is written out (5F). */}
           {period || dateRange ? <p className="type-label hidden text-muted-foreground print:block">{period || dateRange}</p> : null}
         </div>
@@ -75,7 +90,9 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
         </Button>
         <div
           id="page-view-controls"
-          className={cn("flex flex-wrap items-center gap-2 print:hidden", !viewOpen && "max-sm:hidden")}
+          role="group"
+          aria-label="Page controls"
+          className={cn("header-toolbar max-w-full print:hidden max-sm:w-full", !viewOpen && "max-sm:hidden")}
           // Esc folds the controls away again, back on the View button (a popover inside closes first).
           onKeyDown={(e) => {
             if (e.key !== "Escape" || !viewOpen || e.defaultPrevented) return;
@@ -83,41 +100,56 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
             viewButton.current?.focus();
           }}
         >
-          {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
-          {soon && period ? (
-            <span className="type-label px-1 text-muted-foreground">{period}</span>
-          ) : null}
-          {controls ?? null}
-          {soon || controls ? null : (
-            <>
-          <span className="inline-flex h-8 items-center rounded-md bg-secondary">
-            <Popover open={open} onOpenChange={setOpen}>
-              <PopoverTrigger render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
-                <SlidersHorizontal aria-hidden strokeWidth={1.5} />
-                {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
-                <ChevronDown aria-hidden strokeWidth={1.5} />
-              </PopoverTrigger>
-              <PopoverContent align="start" collisionPadding={{ left: 264, right: 16 }} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
-                <FilterPanel categories={filterCategories} selection={filters} onClose={() => setOpen(false)} />
-              </PopoverContent>
-            </Popover>
-            {count ? (
-              <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={filters.clear}>
-                <X aria-hidden strokeWidth={1.5} />
-              </Button>
-            ) : null}
-          </span>
-          <Button variant="secondary">
-            <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange} <ChevronDown aria-hidden strokeWidth={1.5} />
-          </Button>
-            </>
-          )}
+          {/*
+           * One toolbar in groups (Ikram, 8 Dec 2026): what you're looking at (accounts, dates), how it is
+           * narrowed (filters, views), how it is shown (units, privacy).
+           */}
           {typeof account === "string" ? (
             <Button variant="secondary">
               {account} <ChevronDown aria-hidden strokeWidth={1.5} />
             </Button>
           ) : (
             account
+          )}
+          {account ? <span aria-hidden className="toolbar-divider" /> : null}
+          {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
+          {soon && period ? (
+            <>
+              <span className="type-label inline-flex h-8 items-center px-2 text-muted-foreground">{period}</span>
+              <span aria-hidden className="toolbar-divider" />
+            </>
+          ) : null}
+          {controls ? (
+            <>
+              {controls}
+              <span aria-hidden className="toolbar-divider" />
+            </>
+          ) : null}
+          {soon || controls ? null : (
+            <>
+              <Button variant="secondary">
+                <CalendarDays aria-hidden strokeWidth={1.5} /> {dateRange} <ChevronDown aria-hidden strokeWidth={1.5} />
+              </Button>
+              <span aria-hidden className="toolbar-divider" />
+              <span className="inline-flex h-8 items-center rounded-md">
+                <Popover open={open} onOpenChange={setOpen}>
+                  <PopoverTrigger render={<Button variant="secondary" data-changed={count ? "" : undefined} className={count ? "rounded-r-none" : undefined} />}>
+                    <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+                    {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
+                    <ChevronDown aria-hidden strokeWidth={1.5} />
+                  </PopoverTrigger>
+                  <PopoverContent align="start" collisionPadding={{ left: 264, right: 16 }} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
+                    <FilterPanel categories={filterCategories} selection={filters} onClose={() => setOpen(false)} />
+                  </PopoverContent>
+                </Popover>
+                {count ? (
+                  <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={filters.clear}>
+                    <X aria-hidden strokeWidth={1.5} />
+                  </Button>
+                ) : null}
+              </span>
+              <span aria-hidden className="toolbar-divider" />
+            </>
           )}
           {viewMode === undefined ? <ViewModeSwitch /> : viewMode}
         </div>

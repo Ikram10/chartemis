@@ -13,7 +13,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { MASK, unitIn, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
@@ -49,7 +48,6 @@ function LowSample({ trades }: { trades: number }) {
 function BucketChart({ title, buckets, metric, labelOf }: { title: string; buckets: readonly RepBucket[]; metric: Metric; labelOf: (b: RepBucket, i: number) => string }) {
   const { mode, base, step } = useShownAmountMode();
   const unit = unitIn(mode, step);
-  const reducedMotion = useReducedMotion();
   // A bucket with no figure in the metric (no trades, or no R) has no bar, never a 0 bar that reads as a result.
   const data = buckets.map((b, i) => {
     const raw = metric === "net" ? (b.trades ? shownValue(b.net, mode, base) : null) : metric === "winRate" ? b.winRatePct : metric === "avgR" ? b.avgR : b.trades;
@@ -103,7 +101,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
               );
             }}
           />
-          <Bar dataKey="v" radius={[0, chartTheme.bar.radius, chartTheme.bar.radius, 0]} maxBarSize={20} isAnimationActive={!reducedMotion}>
+          <Bar dataKey="v" radius={[0, chartTheme.bar.radius, chartTheme.bar.radius, 0]} maxBarSize={20} isAnimationActive={false}>
             {data.map((d) => (
               <Cell key={d.label} fill={fill(d)} fillOpacity={fillOpacity(d)} stroke={stroke(d)} strokeWidth={stroke(d) ? 2 : 0} />
             ))}

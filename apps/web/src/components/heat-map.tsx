@@ -13,7 +13,7 @@ export interface HeatMapCell {
   readonly label: string;
 }
 
-/** Moonlight mixed into the cell, per level. Level 0 is a quiet neutral fill with a solid control-border edge. */
+/** Brass mixed into the cell, per level (design refresh, 7 Dec 2026: a scored day is earned). Level 0 is a quiet neutral fill with a solid control-border edge. */
 const LEVELS = ["0%", "30%", "55%", "78%", "100%"] as const;
 const ALL_DAYS = ["Mon", "", "Wed", "", "Fri", "", ""] as const;
 const WEEK_DAYS = ["Mon", "", "Wed", "", "Fri"] as const;

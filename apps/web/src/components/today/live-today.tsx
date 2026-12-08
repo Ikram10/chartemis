@@ -103,6 +103,8 @@ export function LiveToday({
   const [status, setStatus] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Closing a day with all three steps done: one brass sweep across the stepper (design refresh Phase 4).
+  const [swept, setSwept] = useState(0);
   const closed = entry.closedAt !== null;
 
   const prepared = entry.planFirstSavedAt !== null;
@@ -157,6 +159,7 @@ export function LiveToday({
     if (res.ok) {
       setRev(res.rev);
       setStatus(to ? "Day closed." : "Day reopened.");
+      if (to && prepared && summary.ungraded === 0) setSwept((n) => n + 1);
       router.refresh();
     } else {
       setStatus(res.message);
@@ -182,7 +185,7 @@ export function LiveToday({
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+      <nav key={swept} aria-label="Today" className={cn("card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3", swept > 0 && "moment-sweep relative overflow-hidden")}>
         <div className="flex items-center gap-3">
           <div className="flex flex-col">
             <p className="type-body">{dayLabel(day)}</p>

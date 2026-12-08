@@ -8,6 +8,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Line,
   LineChart,
   ReferenceLine,
@@ -20,7 +21,6 @@ import {
   ZAxis,
 } from "recharts";
 import { resultOf } from "@/components/result-badge";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit } from "@/lib/view-mode";
 import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
@@ -90,7 +90,11 @@ function DailyTip({ active, payload, unit = R_UNIT }: TipProps<DailyPoint>) {
   );
 }
 
-/** Net result per day: laurel above zero, terracotta below, muted inside the breakeven band. */
+/**
+ * Net result per day: laurel above zero, terracotta below, muted inside the breakeven band.
+ * Losses hang from a firmer zero line, and the best and worst days carry their figure
+ * (design refresh Phase 3, Ikram 8 Dec 2026).
+ */
 export function DailyRBars({
   data,
   unit = R_UNIT,
@@ -103,10 +107,13 @@ export function DailyRBars({
   /** Label every day (a week's five days) instead of thinning the labels to fit. */
   allTicks?: boolean;
 }) {
-  const reducedMotion = useReducedMotion();
   // A day without trades keeps its slot on the axis but draws no bar.
   const points = data.map((p) => ({ ...p, plotted: p.trades === 0 || p.missing ? null : (p.value ?? p.r) }));
-  const yAxis = axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted])));
+  const { best, worst } = extremes(points);
+  const yAxis = roomBelow(
+    axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted]))),
+    worst === null ? null : points[worst]!.plotted,
+  );
   return (
     <div
       className={className ?? "h-[220px]"}
@@ -114,7 +121,7 @@ export function DailyRBars({
       aria-label={`Daily ${unit.netName} for ${data.filter((p) => p.trades > 0).length} trading days`}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={points} margin={chartTheme.margin} barCategoryGap="12%">
+        <BarChart data={points} margin={{ ...chartTheme.margin, top: 18 }} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis
             dataKey="day"
@@ -136,24 +143,90 @@ export function DailyRBars({
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
-          <ReferenceLine y={0} stroke={colors.cursor} />
           <Tooltip content={<DailyTip unit={unit} />} cursor={{ fill: colors.grid }} />
           <Bar
             dataKey="plotted"
             // rounded at the free end only; Recharts mirrors this for bars below zero
-            radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]}
+            radius={[chartTheme.bar.dailyRadius, chartTheme.bar.dailyRadius, 0, 0]}
             minPointSize={3}
             maxBarSize={40}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
+            isAnimationActive={false}
           >
             {points.map((p) => (
               <Cell key={p.day} fill={TONE[p.result ?? resultOf(p.r)]} />
             ))}
+            <LabelList
+              dataKey="plotted"
+              content={(props) => <ExtremeLabel {...(props as ExtremeLabelProps)} best={best} worst={worst} unit={unit} />}
+            />
           </Bar>
+          {/* Drawn after the bars, so the zero line sits on top of their roots. */}
+          <ReferenceLine y={0} stroke={colors.axis} strokeWidth={1.5} />
         </BarChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** Index of the best and worst plotted day; the worst only when it is below zero, the best only above. */
+export function extremes(points: readonly { readonly plotted: number | null }[]): { best: number | null; worst: number | null } {
+  let best: number | null = null;
+  let worst: number | null = null;
+  points.forEach((p, i) => {
+    if (p.plotted === null) return;
+    if (p.plotted > 0 && (best === null || p.plotted > points[best]!.plotted!)) best = i;
+    if (p.plotted < 0 && (worst === null || p.plotted < points[worst]!.plotted!)) worst = i;
+  });
+  return { best, worst };
+}
+
+/**
+ * One more grid step below when the worst day ends on (or within 8% of) the axis floor, so its
+ * figure has room under the bar instead of landing in the day labels.
+ */
+export function roomBelow(
+  axis: { domain: [number, number]; ticks: number[] },
+  worst: number | null,
+): { domain: [number, number]; ticks: number[] } {
+  const [min, max] = axis.domain;
+  if (worst === null || worst >= 0 || max <= min || (worst - min) / (max - min) >= 0.08) return axis;
+  const step = stepOf(axis.ticks);
+  const next = Number((min - step).toPrecision(12));
+  return { domain: [next, max], ticks: [next, ...axis.ticks] };
+}
+
+interface ExtremeLabelProps {
+  readonly x?: number | string;
+  readonly y?: number | string;
+  readonly width?: number | string;
+  readonly height?: number | string;
+  readonly index?: number;
+  readonly value?: number | string | null;
+  readonly best: number | null;
+  readonly worst: number | null;
+  readonly unit: Unit;
+}
+
+/** The best day's figure above its bar and the worst day's below it; every other bar is unlabelled. */
+function ExtremeLabel({ x, y, width, height, index, value, best, worst, unit }: ExtremeLabelProps) {
+  if (index === undefined || (index !== best && index !== worst) || typeof value !== "number") return null;
+  const left = Number(x);
+  const top = Number(y);
+  const h = Number(height);
+  const w = Number(width);
+  const upper = Math.min(top, top + h);
+  const lower = Math.max(top, top + h);
+  const isBest = index === best;
+  return (
+    <text
+      x={left + w / 2}
+      y={isBest ? upper - 5 : lower + 12}
+      textAnchor="middle"
+      fill={isBest ? colors.win : colors.loss}
+      className="text-[11px] font-semibold tabular-nums"
+    >
+      {unit.full(value)}
+    </text>
   );
 }
 
@@ -179,7 +252,6 @@ function DrawdownTip({ active, payload, unit = R_UNIT }: TipProps<DrawdownPoint>
 /** How far the cumulative result sits below its running peak. Terracotta: it only ever shows loss. */
 export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readonly DrawdownPoint[]; unit?: Unit; className?: string }) {
   const gradientId = useId();
-  const reducedMotion = useReducedMotion();
   const deepest = Math.min(0, ...data.map((p) => p.drawdown));
   const yAxis = axisFor(unit, [deepest]);
   return (
@@ -219,8 +291,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
               fill={`url(#${gradientId})`}
               dot={false}
               activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}
-              isAnimationActive={!reducedMotion}
-              animationDuration={chartTheme.drawInMs}
+              isAnimationActive={false}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -263,7 +334,6 @@ export function BalanceChart({
   unit: Unit;
   className?: string;
 }) {
-  const reducedMotion = useReducedMotion();
   const yAxis = niceAxis([start, ...data.map((p) => p.balance)], { includeZero: false });
   return (
     <div className={className ?? "h-[220px]"} role="img" aria-label={`Account balance, ending at ${unit.full(data.at(-1)?.balance ?? start)}`}>
@@ -287,12 +357,11 @@ export function BalanceChart({
           <Line
             type="linear"
             dataKey="balance"
-            stroke={colors.info}
+            stroke={colors.balance}
             strokeWidth={chartTheme.line.strokeWidth}
             dot={false}
-            activeDot={{ r: 4, fill: colors.info, stroke: colors.surface, strokeWidth: 2 }}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
+            activeDot={{ r: 4, fill: colors.balance, stroke: colors.surface, strokeWidth: 2 }}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -359,7 +428,6 @@ function ResultScatter({
   ariaLabel: string;
   className?: string;
 }) {
-  const reducedMotion = useReducedMotion();
   const groups = (["win", "loss", "breakeven"] as const).map((result) => ({
     result,
     points: data.filter((p) => resultOf(p.r) === result),
@@ -410,8 +478,7 @@ function ResultScatter({
                 fill={result === "breakeven" ? colors.surface : TONE[result]}
                 stroke={TONE[result]}
                 strokeWidth={result === "breakeven" ? 2 : 0}
-                isAnimationActive={!reducedMotion}
-                animationDuration={chartTheme.drawInMs}
+                isAnimationActive={false}
               />
             ))}
           </ScatterChart>

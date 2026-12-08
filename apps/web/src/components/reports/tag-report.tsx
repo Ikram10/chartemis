@@ -11,7 +11,6 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { TagChip } from "@/components/tag-chip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { InfoTip } from "@/components/info-tip";
 import { cn } from "@/lib/utils";
 import { usePageSize } from "@/components/steps-context";
@@ -108,7 +107,6 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
   const { mode, base, step } = useShownAmountMode();
   const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
-  const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<TagMetric>(initial);
   const items: { value: TagMetric; label: string }[] = [
     ...(mistakes ? [{ value: "cost" as const, label: "Cost vs no mistake (R)" }] : []),
@@ -206,7 +204,7 @@ function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; ti
                 );
               }}
             />
-            <Bar dataKey="v" radius={[0, chartTheme.bar.radius, chartTheme.bar.radius, 0]} maxBarSize={22} minPointSize={2} isAnimationActive={!reducedMotion}>
+            <Bar dataKey="v" radius={[0, chartTheme.bar.radius, chartTheme.bar.radius, 0]} maxBarSize={22} minPointSize={2} isAnimationActive={false}>
               {data.map((d) => (
                 <Cell key={d.value} fill={fill(d)} />
               ))}

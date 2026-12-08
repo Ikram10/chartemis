@@ -22,6 +22,7 @@
   --ct-primary-foreground: #0A0E19;
   --ct-ring: #D8B36A;
   --ct-bronze: #B8975A;
+  --ct-brass: #D8B36A;
   --ct-laurel: #4FB98A;
   --ct-terracotta: #EE6A5E;
   --ct-laurel-cb: #6CB4F5;
@@ -38,8 +39,8 @@
 
 [data-theme="marble"] {
   color-scheme: light;
-  --ct-background: #F5F6F8;
-  --ct-background-gradient-end: #F5F6F8;
+  --ct-background: #EDEFF3;
+  --ct-background-gradient-end: #EDEFF3;
   --ct-surface: #FFFFFF;
   --ct-raised: #EEF0F3;
   --ct-border: #E1E4EA;
@@ -49,6 +50,7 @@
   --ct-primary-foreground: #FFFFFF;
   --ct-ring: #2F58B8;
   --ct-bronze: #8A6A3A;
+  --ct-brass: #9A7328;
   --ct-laurel: #12734F;
   --ct-terracotta: #B53A27;
   --ct-laurel-cb: #1F5FA8;
@@ -75,6 +77,7 @@
   --ct-radius-sm: 6px;
   --ct-radius-md: 8px;
   --ct-radius-lg: 12px;
+  --ct-radius-panel: 16px;
   --ct-radius-full: 9999px;
 }
 
@@ -95,6 +98,7 @@
   --color-primary: var(--ct-primary);
   --color-primary-foreground: var(--ct-primary-foreground);
   --color-bronze: var(--ct-bronze);
+  --color-brass: var(--ct-brass);
   --color-laurel: var(--ct-laurel);
   --color-terracotta: var(--ct-terracotta);
   --color-crimson: var(--ct-crimson);
@@ -120,6 +124,7 @@
   --radius-sm: var(--ct-radius-sm);
   --radius-md: var(--ct-radius-md);
   --radius-lg: var(--ct-radius-lg);
+  --radius-panel: var(--ct-radius-panel);
 
   --shadow-card: var(--ct-shadow-card);
   --shadow-pop: var(--ct-shadow-pop);
@@ -131,9 +136,11 @@
 }
 
 /*
- * Derived values. Built only from the tokens above; no new colours.
+ * Derived values. Built only from the tokens above; no new colours. Re-declared on every themed
+ * element, so a Midnight subtree inside Marble (the shell, design refresh 7 Dec 2026) derives its own.
  */
-:root {
+:root,
+[data-theme] {
   /* Surfaces separate by elevation, not borders (design-direction 5.1). */
   --elev-highlight: color-mix(in srgb, var(--ct-foreground) 7%, transparent);
   --vein: color-mix(in srgb, var(--ct-bronze) calc(var(--ct-veining-opacity) * 100%), transparent);
@@ -153,7 +160,9 @@
 
   /* Motion (design-direction 5.5) */
   --duration-ui: 150ms;
-  --duration-draw-in: 500ms;
+  --duration-hunt-draw: 600ms;
+  /* A steady pen: eased in and out, so the line is drawn, not flung (design refresh Phase 4). */
+  --ease-draw: cubic-bezier(0.37, 0, 0.63, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -190,6 +199,15 @@
   }
 }
 
+/*
+ * Figures and titles are both Inter (Ikram, 8 Dec 2026, after an Archivo trial); tabular figures
+ * keep columns aligned.
+ */
+:root {
+  --font-figures: var(--font-inter);
+  --font-titles: var(--font-inter);
+}
+
 /* The three type voices (design-direction 5.2). */
 @utility type-wordmark {
   font-family: var(--font-display);
@@ -204,7 +222,7 @@
  * reversing Q66): the streak numeral, milestone numbers and the sign-in headline are Inter.
  */
 @utility type-page-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-titles);
   font-size: 24px;
   line-height: 30px;
   font-weight: 600;
@@ -212,7 +230,7 @@
 }
 /* Section headings and the trade page's title ("EURUSD"); 0 tracking keeps capitals open. */
 @utility type-section-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-titles);
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;
@@ -220,7 +238,7 @@
 }
 /* The journaling streak numeral and milestone numbers: Inter since V1.1 P1-1 (reverses Q66). */
 @utility type-milestone {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
@@ -236,7 +254,7 @@
   letter-spacing: -0.01em;
 }
 @utility type-kpi {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
   font-size: 32px;
   line-height: 38px;
   font-weight: 600;
@@ -244,7 +262,7 @@
   letter-spacing: -0.01em;
 }
 @utility type-kpi-hero {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
   font-size: 40px;
   line-height: 46px;
   font-weight: 600;
@@ -274,8 +292,8 @@
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  /* Sentence case, as written (design refresh, 7 Dec 2026): no all-caps labels or table headers. */
+  letter-spacing: 0.01em;
 }
 @utility type-price {
   font-family: var(--font-mono);
@@ -321,11 +339,66 @@
   box-shadow: inset 0 0 0 1px var(--ct-foreground);
 }
 
-/* A card: surface colour, 12px radius, elevation instead of a border. */
+/* A card (tier 2, a panel): surface colour, 16px radius, elevation instead of a border (design refresh Phase 2). */
 @utility card-surface {
   background-color: var(--ct-surface);
-  border-radius: var(--ct-radius-lg);
+  border-radius: var(--ct-radius-panel);
   box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
+}
+
+/*
+ * The page header's controls as one toolbar (Ikram, 8 Dec 2026): a single surface pill holding the
+ * groups (accounts and dates · filters and views · units · privacy), separated by hairline dividers.
+ * Buttons inside are flat until hovered or open, so the pill, not each button, is the visible shape.
+ */
+@utility header-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ct-radius-lg);
+  background-color: var(--ct-surface);
+  /* A hairline ring too, so the pill keeps its shape on Midnight, where the card shadow is faint (ui-reviewer). */
+  box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight), 0 0 0 1px var(--ct-border);
+  /* Quieter than the title (Ikram, 8 Dec 2026): 13px muted labels, full ink once a control narrows the page or is in use. */
+  & button:not([role="radio"]) {
+    background-color: transparent;
+    font-size: 13px;
+    color: var(--ct-muted);
+  }
+  & button:not([role="radio"]) svg:not([class*="size-"]) {
+    width: 14px;
+    height: 14px;
+  }
+  & button[data-changed],
+  & button:not([role="radio"]):not(:disabled):hover,
+  & button[aria-expanded="true"] {
+    color: var(--ct-foreground);
+  }
+  & button:not([role="radio"]):not(:disabled):hover,
+  & button[aria-expanded="true"],
+  & button[aria-pressed="true"] {
+    background-color: var(--ct-raised);
+  }
+  /* A pressed toggle (privacy) carries the same muted ring as a selected segment, not only an icon swap. */
+  & button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--ct-muted);
+    color: var(--ct-foreground);
+  }
+  & [role="radiogroup"] {
+    background-color: transparent;
+  }
+}
+@utility toolbar-divider {
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background-color: var(--ct-border);
+  /* On a phone the folded controls wrap, so a divider would start a line: gaps group them instead. */
+  @media (width < 40rem) {
+    display: none;
+  }
 }
 
 /* Loader: an arrow gliding along its track. */
@@ -360,6 +433,137 @@
   animation: laurel-shimmer 700ms var(--ease-out) 1;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+}
+
+/* Design refresh Phase 4 (Ikram, 8 Dec 2026): one motion moment per screen. Each one is off under
+   reduced motion, and none counts a figure up (V1.1 P0-4). */
+
+/* The hunt line draws in once, left to right, and its arrowhead settles at the end. The rest of the
+   chart is still. `hunt-draw` goes on the chart's wrapper, `hunt-line` on the hunt line's Area. */
+@keyframes hunt-draw {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+@keyframes hunt-arrow-settle {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@utility hunt-draw {
+  & .hunt-line {
+    animation: hunt-draw var(--duration-hunt-draw) var(--ease-draw) both;
+  }
+  & .hunt-arrow {
+    animation: hunt-arrow-settle 220ms var(--ease-out) calc(var(--duration-hunt-draw) - 80ms) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & .hunt-line,
+    & .hunt-arrow {
+      animation: none;
+    }
+  }
+}
+
+/* Grade: the verdict stamps when a grade is saved. */
+@keyframes verdict-stamp {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@utility verdict-stamp {
+  display: inline-block;
+  animation: verdict-stamp var(--duration-ui) var(--ease-out) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Grade: the next trade slides in after a save (not on a first visit). */
+@keyframes grade-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes grade-arrive-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility grade-arrive {
+  animation: grade-arrive 200ms var(--ease-out) backwards;
+  /* On a phone the panel fills the width: it fades in, so the slide never adds a sideways scroll. */
+  @media (width < 48rem) {
+    animation-name: grade-arrive-fade;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Grade: the saved trade's queue row fills with its tick. */
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@utility tick-in {
+  animation: tick-in 200ms var(--ease-out) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* An earned moment (queue cleared, day closed): one brass sweep passes across the card and is gone.
+   Brass is never left behind on the page. The element needs `relative` and `overflow-hidden`. */
+@keyframes moment-sweep {
+  from {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@utility moment-sweep {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ct-brass) 22%, transparent) 50%, transparent 70%);
+    animation: moment-sweep 1000ms var(--ease-draw) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      content: none;
+    }
   }
 }
 

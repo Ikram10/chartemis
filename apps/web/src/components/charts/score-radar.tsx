@@ -164,3 +164,41 @@ export function ScoreBar({ value, label, ticks = true, className }: ScoreBarProp
     </div>
   );
 }
+
+export interface SectionBarsProps {
+  /** One row per graded section, in the model's order; `value` 0–100 or null for no data. */
+  readonly axes: readonly RadarAxis[];
+  /** Names the list for assistive technology. */
+  readonly title: string;
+  readonly className?: string;
+}
+
+/**
+ * The Discipline score by section as one bar per section, the pass rate at its end (design
+ * refresh Phase 3, Ikram 8 Dec 2026: replaces the Discipline radar, which stays for Health).
+ * Bars read faster than a polygon when every section sits near 100. A section with no data
+ * shows "—" and no bar, never 0.
+ */
+export function SectionBars({ axes, title, className }: SectionBarsProps) {
+  return (
+    <ul aria-label={title} className={cn("flex w-full flex-col gap-2.5", className)}>
+      {axes.map((axis) => {
+        const value = axis.value === null ? null : Math.max(0, Math.min(100, Math.round(axis.value)));
+        return (
+          <li key={axis.name} className="grid grid-cols-[minmax(0,9rem)_1fr_2.25rem] items-center gap-3">
+            <span className="type-label truncate text-muted-foreground" title={axis.name}>
+              {axis.name}
+            </span>
+            <span aria-hidden className="relative h-2 rounded-[3px] bg-muted-foreground/15">
+              {value === null ? null : <span className="absolute inset-y-0 left-0 rounded-[3px] bg-moonlight" style={{ width: `${value}%` }} />}
+            </span>
+            <span className={cn("type-label text-right font-semibold tabular-nums", value === null ? "text-muted-foreground" : "text-foreground")}>
+              <span className="sr-only">: </span>
+              {value === null ? "—" : value}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

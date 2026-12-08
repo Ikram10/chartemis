@@ -11,7 +11,7 @@ Precedence: `CLAUDE.md` and the current phase spec for product decisions (since 
 
 Check:
 1. **Doc against doc.** The same fact stated differently (a threshold, a version number, a table name, a label such as "Models" against "Strategies", the default view mode, the Q numbers and their status). Cite both lines.
-2. **Docs against code.** Template values in `packages/core` (`templates/`, and until 3R-i-c the older `RULES`, rubric criteria and taxonomy) against the trading docs, through each rule's `src`. Derived numbers in `docs/design/fixtures.md` against the fixture code. Commands listed in `CLAUDE.md` against `package.json` scripts and files that exist.
+2. **Docs against code.** Template values in `packages/core` (`templates/`) against the trading docs, through each rule's `src`. Derived numbers in `docs/design/fixtures.md` against the fixture code. Commands listed in `CLAUDE.md` against `package.json` scripts and files that exist.
 3. **Handoff hygiene.** Statuses that are out of date (branches, PRs, "not yet" items that were since built, "next actions" already done). Decisions in a phase spec that the handoff does not record.
 4. **Open items.** Collect every "Ikram to mirror in the claude.ai Trading project", every "to confirm" and every open question with its "needed by" phase, and say which are now due.
 5. **Invented rules.** Any template rule, threshold, tag or criterion with no source line in the trading docs or an answered question, and any user rule hard-coded in app code. This is the most serious finding.
@@ -19,4 +19,4 @@ Check:
 
 Output: findings table (Severity · Where · Conflicts with · What is stale · Fix), then a short list of open mirror and confirm items for Ikram, then the single most important fix. State what you could not check. No praise.
 
-Budget (usage is limited): review only what the caller names or what `git diff main...HEAD --stat` shows changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 15 tool calls: check only the docs changed in the diff against the files they cite (use grep, not full reads). Keep the report under 300 words.
+Budget (usage is limited): review only what the caller names or what `git status --short`, `git diff HEAD --stat` and `git diff main...HEAD --stat` (or the stacked parent branch in place of `main`) show changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 15 tool calls: check only the docs changed in the diff against the files they cite (use grep, not full reads). Keep the report under 300 words.

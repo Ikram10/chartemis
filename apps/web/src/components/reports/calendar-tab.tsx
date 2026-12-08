@@ -5,7 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
-import { WinGauge } from "@/components/charts/kpi-visuals";
+import { WinSplit } from "@/components/charts/kpi-visuals";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -234,7 +234,7 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
               <span className="type-label text-muted-foreground">win rate · {s.withR === s.trades ? `${s.trades} trades` : `${s.withR} of ${s.trades} trades with R`}</span>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <WinGauge wins={s.wins} breakevens={s.breakevens} losses={s.losses} className="w-40" />
+              <WinSplit wins={s.wins} breakevens={s.breakevens} losses={s.losses} className="w-40" />
               <p className="type-label text-muted-foreground tabular-nums">
                 {s.wins} wins · {s.breakevens} breakeven · {s.losses} losses
               </p>

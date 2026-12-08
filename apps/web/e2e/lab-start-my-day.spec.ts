@@ -66,7 +66,7 @@ test("Review tab: today's +1.95R, in $, then R with no money in privacy; session
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(hero).toContainText("+$1,950.00");
-  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(hero).toContainText("+1.95R");
   await expect(page.getByRole("main")).not.toContainText("1,950.00");
 });

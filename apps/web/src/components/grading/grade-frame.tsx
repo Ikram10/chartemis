@@ -9,11 +9,12 @@ import { ArrowLeft, Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
+import { savedJustNow } from "@/lib/grading/moment";
 import { cn } from "@/lib/utils";
 import { GradePanel } from "./grade-panel";
 import { useGradingContext } from "./grading-context";
@@ -82,7 +83,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                       slug === current ? "chip-on" : "chip-off",
                     )}
                   >
-                    {done ? <Check aria-hidden strokeWidth={2} className="size-3" /> : null}
+                    {done ? <Check aria-hidden strokeWidth={2} className={cn("size-3", savedJustNow(slug) && "tick-in")} /> : null}
                     {t.chipLabel}
                     {stop ? <span className="text-warn xl:basis-full">Stop needed</span> : null}
                     {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
@@ -135,6 +136,8 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
   const saved = useGrading((s) => s.saved);
   const sample = useGrading((s) => s.sample);
   const heading = useRef<HTMLHeadingElement>(null);
+  // Reached by the last save: the queue-cleared moment, one brass sweep (design refresh Phase 4).
+  const [cleared] = useState(() => savedJustNow());
   useEffect(() => {
     if (sampleIfEmpty) useGrading.getState().gradeSample(Date.now());
     // Arriving after the last save: focus lands on what happened.
@@ -144,7 +147,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
   const times = entries.map(([, s]) => s.seconds).filter((x): x is number => x !== null);
   const average = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
   return (
-    <section aria-labelledby="all-graded" className="card-surface mx-auto flex w-full max-w-xl flex-col items-center gap-3 p-8 text-center">
+    <section aria-labelledby="all-graded" className={cn("card-surface relative mx-auto flex w-full max-w-xl flex-col items-center gap-3 overflow-hidden p-8 text-center", cleared && "moment-sweep")}>
       <h1 ref={heading} tabIndex={-1} id="all-graded" className="sr-only">
         All graded
       </h1>

@@ -107,7 +107,7 @@ test("a trade with no note offers a template; the star table is the trade defaul
 
 test("privacy masks money and size in the strip and the list; R and pips stay", async ({ page }) => {
   await open(page, "/lab/notebook");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   const strip = page.getByRole("region", { name: "Note summary" });
   await expect(strip).toContainText("−1.06R");
   await expect(strip).toContainText("pips");

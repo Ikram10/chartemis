@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AA_TEXT, AA_UI, blend, contrastRatio, parseHex } from "./contrast";
+import { CALENDAR_TINT } from "@/lib/calendar-tint";
 import { colour, grounds, INK_CHIP_TOKENS, TEXT_TOKENS, THEME_IDS, TINT_STRENGTH, TINTED_TOKENS, UI_TOKENS, VEINING_OPACITY } from "./tokens";
 
 describe("contrast maths", () => {
@@ -47,6 +48,13 @@ describe.each(THEME_IDS)("%s theme contrast", (theme) => {
       const fill = blend(rgb, token, TINT_STRENGTH);
       expect(contrastRatio(colour("foreground", theme), fill), `text on ${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
       expect(contrastRatio(token, fill), `${name} edge on ${ground}`).toBeGreaterThanOrEqual(AA_UI);
+    }
+  });
+
+  it.each(["laurel", "terracotta", "laurel-cb", "terracotta-cb"])("ink text on a calendar day tinted %s reaches 4.5:1 at the strongest tint", (name) => {
+    const token = colour(name, theme);
+    for (const [ground, rgb] of allGrounds) {
+      expect(contrastRatio(colour("foreground", theme), blend(rgb, token, CALENDAR_TINT.max)), `ink on ${name} day on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
     }
   });
 

@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The three small visuals that sit at the right of a KPI widget (design-direction §2.2):
- * semicircle gauge, ring and two-bar. Plain SVG so they stay crisp at 96×56 and follow the
+ * the win split, the profit beam and the two-bar. Plain SVG so they stay crisp at 96×56 and follow the
  * theme through CSS variables. Each carries its numbers as text, never colour alone.
  */
 
@@ -22,7 +22,7 @@ function Count({ value, tone, label }: { value: number; tone: string; label: str
   );
 }
 
-export interface WinGaugeProps {
+export interface WinSplitProps {
   readonly wins: number;
   readonly breakevens: number;
   readonly losses: number;
@@ -31,47 +31,27 @@ export interface WinGaugeProps {
   readonly className?: string;
 }
 
-/** Semicircle split into wins, breakevens and losses, with the three counts beneath. */
-export function WinGauge({ wins, breakevens, losses, unit = "trades", className }: WinGaugeProps) {
+/**
+ * One bar split into wins, breakevens and losses, each segment as wide as its share, with the
+ * three counts beneath (design refresh Phase 3, Ikram 8 Dec 2026: replaces the semicircle gauge).
+ * A part with no trades draws no segment; its count still reads 0.
+ */
+export function WinSplit({ wins, breakevens, losses, unit = "trades", className }: WinSplitProps) {
   const total = wins + breakevens + losses;
-  const r = 34;
-  const length = Math.PI * r;
-  const gap = 3;
   const parts = [
-    { key: "win", value: wins, color: COLOR.win },
-    { key: "breakeven", value: breakevens, color: COLOR.breakeven },
-    { key: "loss", value: losses, color: COLOR.loss },
+    { key: "win", value: wins, fill: "bg-laurel" },
+    { key: "breakeven", value: breakevens, fill: "bg-muted-foreground/70" },
+    { key: "loss", value: losses, fill: "bg-terracotta" },
   ].filter((p) => p.value > 0);
-  const usable = length - gap * Math.max(0, parts.length - 1);
-  let offset = 0;
 
   return (
     <figure
-      className={cn("flex w-24 flex-col items-center gap-1", className)}
+      className={cn("flex w-24 flex-col gap-1.5", className)}
       aria-label={`${wins} winning, ${breakevens} breakeven and ${losses} losing ${unit}`}
     >
-      <svg viewBox="0 0 80 44" className="w-full" aria-hidden>
-        <path d="M6 40 A34 34 0 0 1 74 40" fill="none" stroke={COLOR.track} strokeWidth={6} strokeLinecap="butt" />
-        {total > 0
-          ? parts.map((part) => {
-              const dash = (part.value / total) * usable;
-              const el = (
-                <path
-                  key={part.key}
-                  d="M6 40 A34 34 0 0 1 74 40"
-                  fill="none"
-                  stroke={part.color}
-                  strokeWidth={6}
-                  strokeLinecap="butt"
-                  strokeDasharray={`${dash} ${length}`}
-                  strokeDashoffset={-offset}
-                />
-              );
-              offset += dash + gap;
-              return el;
-            })
-          : null}
-      </svg>
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px] bg-raised" aria-hidden>
+        {total > 0 ? parts.map((part) => <span key={part.key} className={part.fill} style={{ flexGrow: part.value, flexBasis: 0, minWidth: part.value > 0 ? 3 : 0 }} />) : null}
+      </div>
       <figcaption className="flex w-full justify-between" aria-hidden>
         <Count value={wins} tone="text-laurel" label="Wins" />
         <Count value={breakevens} tone="text-muted-foreground" label="Breakeven" />
@@ -81,7 +61,7 @@ export function WinGauge({ wins, breakevens, losses, unit = "trades", className 
   );
 }
 
-export interface ProfitRingProps {
+export interface ProfitBeamProps {
   /** Gross profit and gross loss as positive amounts, in the same unit. */
   readonly grossProfit: number;
   readonly grossLoss: number;
@@ -90,34 +70,45 @@ export interface ProfitRingProps {
   readonly className?: string;
 }
 
-/** Ring showing how gross profit and gross loss split the total. */
-export function ProfitRing({ grossProfit, grossLoss, label, className }: ProfitRingProps) {
+/** The steepest tilt, in degrees, when one side holds everything. */
+const BEAM_MAX_TILT = 20;
+
+/**
+ * A balance beam for profit factor (design refresh Phase 3): won R hangs on the left, lost R on
+ * the right, each weight sized by its share, and the beam tips toward the heavier side. Level
+ * means a profit factor of 1. Amounts are in the spoken label and the card's detail line.
+ */
+export function ProfitBeam({ grossProfit, grossLoss, label, className }: ProfitBeamProps) {
   const total = grossProfit + grossLoss;
-  const r = 20;
-  const length = 2 * Math.PI * r;
-  const gap = total > 0 && grossProfit > 0 && grossLoss > 0 ? 3 : 0;
-  const profit = total > 0 ? (grossProfit / total) * (length - gap * 2) : 0;
-  const loss = total > 0 ? (grossLoss / total) * (length - gap * 2) : 0;
+  const lean = total > 0 ? (grossProfit - grossLoss) / total : 0;
+  // Counter-clockwise (negative) lowers the left end, where the won side hangs.
+  const tilt = (-lean * BEAM_MAX_TILT * Math.PI) / 180;
+  const cx = 48;
+  const cy = 22;
+  const half = 36;
+  const left = { x: cx - half * Math.cos(tilt), y: cy - half * Math.sin(tilt) };
+  const right = { x: cx + half * Math.cos(tilt), y: cy + half * Math.sin(tilt) };
+  const weight = (share: number) => (total > 0 ? 4 + 14 * share : 4);
+  const wonH = weight(total > 0 ? grossProfit / total : 0);
+  const lostH = weight(total > 0 ? grossLoss / total : 0);
 
   return (
     <svg
-      viewBox="0 0 56 56"
-      className={cn("size-14 -rotate-90", className)}
+      viewBox="0 0 96 60"
+      className={cn("h-14 w-24", className)}
       role="img"
       aria-label={label ?? `Gross profit ${grossProfit.toFixed(2)}, gross loss ${grossLoss.toFixed(2)}`}
     >
-      <circle cx="28" cy="28" r={r} fill="none" stroke={COLOR.track} strokeWidth={6} />
-      <circle cx="28" cy="28" r={r} fill="none" stroke={COLOR.win} strokeWidth={6} strokeDasharray={`${profit} ${length}`} />
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        fill="none"
-        stroke={COLOR.loss}
-        strokeWidth={6}
-        strokeDasharray={`${loss} ${length}`}
-        strokeDashoffset={-(profit + gap)}
-      />
+      {/* the stand */}
+      <path d={`M${cx} ${cy} L${cx - 7} 56 L${cx + 7} 56 Z`} fill="var(--chart-cursor)" />
+      <line x1={cx - 14} y1={56.5} x2={cx + 14} y2={56.5} stroke="var(--chart-cursor)" strokeWidth={1} />
+      {/* hangers and weights stay upright whatever the tilt */}
+      <line x1={left.x} y1={left.y} x2={left.x} y2={left.y + 6} stroke="var(--chart-cursor)" strokeWidth={1} />
+      <line x1={right.x} y1={right.y} x2={right.x} y2={right.y + 6} stroke="var(--chart-cursor)" strokeWidth={1} />
+      {grossProfit > 0 ? <rect x={left.x - 7} y={left.y + 6} width={14} height={wonH} rx={2} fill={COLOR.win} /> : null}
+      {grossLoss > 0 ? <rect x={right.x - 7} y={right.y + 6} width={14} height={lostH} rx={2} fill={COLOR.loss} /> : null}
+      <line x1={left.x} y1={left.y} x2={right.x} y2={right.y} stroke="var(--color-foreground)" strokeWidth={2} strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={2.5} fill="var(--color-foreground)" />
     </svg>
   );
 }

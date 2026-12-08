@@ -18,7 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { chipLabel, keysFromParams, paramsFromKeys, RANGE_PRESETS, type SpecCategory } from "@/lib/analytics/filter-params";
 import { COMPARE_GROUPS, withGroupParams, withoutGroups, type CompareGroupId, type RepCompareSide } from "@/lib/reports/compare";
 import type { RepAmount } from "@/lib/reports/figures";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { unitIn } from "@/lib/view-mode";
 import { AmountText, pct, PlainText, ratio, shownValue, SignedRText, useShownAmountMode } from "./stat-parts";
@@ -156,7 +155,6 @@ function Row({ label, a, b, diff: d, smallA, smallB }: { label: string; a: React
 function CompareChart({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
   const { mode, base, step } = useShownAmountMode();
   const unit = unitIn(mode, step);
-  const reducedMotion = useReducedMotion();
   // Both groups on the same days: each side's running total at the end of each day either traded.
   const keys = [...new Set([...a.cumulative, ...b.cumulative].map((p) => p.key))].sort();
   const labelOf = new Map([...a.cumulative, ...b.cumulative].map((p) => [p.key, p.label]));
@@ -205,8 +203,8 @@ function CompareChart({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
                 );
               }}
             />
-            <Line type="linear" dataKey="a" stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} dot={false} isAnimationActive={!reducedMotion} />
-            <Line type="linear" dataKey="b" stroke={colors.info} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 4" dot={false} isAnimationActive={!reducedMotion} />
+            <Line type="linear" dataKey="a" stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} dot={false} isAnimationActive={false} />
+            <Line type="linear" dataKey="b" stroke={colors.info} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
