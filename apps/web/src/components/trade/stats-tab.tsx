@@ -140,7 +140,7 @@ export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion
 
   return (
     <div className="flex flex-col gap-5">
-      <section aria-labelledby="trade-net" className="card-surface flex flex-col gap-1 p-5">
+      <section aria-labelledby="trade-net" className="flex flex-col gap-1 px-1 py-2">
         <h2 id="trade-net" className="type-label text-muted-foreground">
           {mode === "pips" ? "Gross pips" : "Net result"}
           {mode === "percent" && !net.missing ? " · % of starting balance" : ""}

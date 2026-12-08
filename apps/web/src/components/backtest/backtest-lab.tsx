@@ -70,9 +70,9 @@ export function BacktestNav({ active, base = "/lab/backtest", compare = true }: 
 }
 
 /** One labelled figure in R. */
-export function Fig({ label, children, muted, tip }: { label: string; children: ReactNode; muted?: boolean; tip?: string }) {
+export function Fig({ label, children, muted, tip, className }: { label: string; children: ReactNode; muted?: boolean; tip?: string; className?: string }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cn("flex flex-col gap-1", className)}>
       <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
         {label}
         {tip ? <InfoTip label={`About ${label}`} text={tip} /> : null}
@@ -468,29 +468,35 @@ export function AllLoggedLine({ all, counted }: { all: BtFigures; counted: numbe
   );
 }
 
+/** One figure inside a hairline strip (tier 3). */
+const CELL = "justify-center bg-surface px-5 py-4";
+
 export function RunningStrip({ session, description, privateDescription, gradesRead = true }: { session: BtSessionRow; description: string; privateDescription?: string; gradesRead?: boolean }) {
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const small = isSmallSample(f.trades);
   return (
-    <section aria-label="This session so far" className="card-surface flex flex-col gap-3 p-5">
-      <dl className="flex flex-wrap items-start gap-x-10 gap-y-3">
-        <div className="flex flex-col gap-1">
+    <section aria-label="This session so far" className="flex flex-col gap-3">
+      {/* Two tiers (design refresh Phase 2): net R on the page ground as the lead, the rest in one panel divided by hairlines. */}
+      <div className="flex flex-wrap items-stretch gap-x-8 gap-y-3">
+        <dl className="flex min-w-44 flex-col justify-center gap-1 px-1 py-2">
           <dt className="type-label text-muted-foreground">Net R after costs</dt>
           <dd>
             {/* Nothing graded yet: "—", never 0.00R (Gate D). */}
             {f.trades === 0 ? <span className="type-kpi text-muted-foreground">—</span> : <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />}
           </dd>
-        </div>
-        <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
-        <Fig label="W / BE / L" muted={small}>
-          {`${f.wins} / ${f.breakevens} / ${f.losses}`}
-        </Fig>
-        <Fig label="Discipline" muted={small} tip={`Figures count the ${f.trades} rule-following graded trades. Discretionary and ungraded trades are counted apart.`}>
-          {discipline(f.discipline)}
-        </Fig>
-        <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
-      </dl>
+        </dl>
+        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-px overflow-hidden rounded-panel bg-border shadow-card md:grid-cols-4">
+          <Fig label="Trades" className={CELL}>{`${session.trades} (${f.trades} rule-following)`}</Fig>
+          <Fig label="W / BE / L" muted={small} className={CELL}>
+            {`${f.wins} / ${f.breakevens} / ${f.losses}`}
+          </Fig>
+          <Fig label="Discipline" muted={small} className={CELL} tip={`Figures count the ${f.trades} rule-following graded trades. Discretionary and ungraded trades are counted apart.`}>
+            {discipline(f.discipline)}
+          </Fig>
+          <Fig label="Sample goal" className={CELL}>{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
+        </dl>
+      </div>
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
       <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
       {apartChips(session.discretionary, session.toGrade)}

@@ -7,6 +7,14 @@ import { formatPercent, formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type StatFormat = "r" | "percent" | "ratio";
+export type StatTier = "card" | "band" | "cell";
+
+/** The box of a stat by tier: a card, nothing (on the ground), or a strip cell. */
+export const STAT_TIER: Record<StatTier, string> = {
+  card: "card-surface min-h-[116px] p-5 max-sm:p-4",
+  band: "min-h-[116px] px-1 py-5 max-sm:px-0 max-sm:py-3",
+  cell: "bg-surface min-h-[116px] p-5 max-sm:p-4",
+};
 
 const FORMATTERS: Record<StatFormat, (value: number) => string> = {
   r: (value) => formatR(value),
@@ -31,6 +39,11 @@ export interface StatWidgetProps {
   readonly result?: "win" | "loss" | "breakeven";
   /** The screen's one hero numeral (40px `kpi-hero`). */
   readonly hero?: boolean;
+  /**
+   * Surface tier (design refresh Phase 2): `card` is a panel of its own; `band` sits on the page
+   * ground with no card (the hero); `cell` is one figure inside a shared strip (`KpiBand`).
+   */
+  readonly tier?: StatTier;
   readonly className?: string;
 }
 
@@ -49,6 +62,7 @@ export function StatWidget({
   signed = false,
   result,
   hero = false,
+  tier = "card",
   className,
 }: StatWidgetProps) {
   const formatValue = typeof format === "function" ? format : FORMATTERS[format];
@@ -62,7 +76,7 @@ export function StatWidget({
         : "text-terracotta";
 
   return (
-    <section className={cn("card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:p-4", !hero && "max-sm:grid-cols-1", className)}>
+    <section className={cn("grid grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2", STAT_TIER[tier], !hero && "max-sm:grid-cols-1", className)}>
       <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
         <Tooltip>

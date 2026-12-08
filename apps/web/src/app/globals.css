@@ -77,6 +77,7 @@
   --ct-radius-sm: 6px;
   --ct-radius-md: 8px;
   --ct-radius-lg: 12px;
+  --ct-radius-panel: 16px;
   --ct-radius-full: 9999px;
 }
 
@@ -123,6 +124,7 @@
   --radius-sm: var(--ct-radius-sm);
   --radius-md: var(--ct-radius-md);
   --radius-lg: var(--ct-radius-lg);
+  --radius-panel: var(--ct-radius-panel);
 
   --shadow-card: var(--ct-shadow-card);
   --shadow-pop: var(--ct-shadow-pop);
@@ -195,6 +197,22 @@
   }
 }
 
+/*
+ * The Archivo trial (design refresh Phase 2, D5): figures and titles read their family from these.
+ * Inter by default; the lab's switch sets data-figures="archivo" on <html> (lib/figures-trial.ts):
+ * Archivo Semi-Condensed for numerals, so they read like instrument dials, Archivo for titles.
+ */
+:root {
+  --font-figures: var(--font-inter);
+  --font-titles: var(--font-inter);
+  --figures-stretch: normal;
+}
+:root[data-figures="archivo"] {
+  --font-figures: var(--font-archivo), var(--font-inter);
+  --font-titles: var(--font-archivo), var(--font-inter);
+  --figures-stretch: 87.5%;
+}
+
 /* The three type voices (design-direction 5.2). */
 @utility type-wordmark {
   font-family: var(--font-display);
@@ -209,7 +227,7 @@
  * reversing Q66): the streak numeral, milestone numbers and the sign-in headline are Inter.
  */
 @utility type-page-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-titles);
   font-size: 24px;
   line-height: 30px;
   font-weight: 600;
@@ -217,7 +235,7 @@
 }
 /* Section headings and the trade page's title ("EURUSD"); 0 tracking keeps capitals open. */
 @utility type-section-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-titles);
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;
@@ -225,7 +243,8 @@
 }
 /* The journaling streak numeral and milestone numbers: Inter since V1.1 P1-1 (reverses Q66). */
 @utility type-milestone {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
+  font-stretch: var(--figures-stretch);
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
@@ -241,7 +260,8 @@
   letter-spacing: -0.01em;
 }
 @utility type-kpi {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
+  font-stretch: var(--figures-stretch);
   font-size: 32px;
   line-height: 38px;
   font-weight: 600;
@@ -249,7 +269,8 @@
   letter-spacing: -0.01em;
 }
 @utility type-kpi-hero {
-  font-family: var(--font-sans);
+  font-family: var(--font-figures);
+  font-stretch: var(--figures-stretch);
   font-size: 40px;
   line-height: 46px;
   font-weight: 600;
@@ -326,10 +347,10 @@
   box-shadow: inset 0 0 0 1px var(--ct-foreground);
 }
 
-/* A card: surface colour, 12px radius, elevation instead of a border. */
+/* A card (tier 2, a panel): surface colour, 16px radius, elevation instead of a border (design refresh Phase 2). */
 @utility card-surface {
   background-color: var(--ct-surface);
-  border-radius: var(--ct-radius-lg);
+  border-radius: var(--ct-radius-panel);
   box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
 }
 

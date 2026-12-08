@@ -75,3 +75,27 @@ for (const route of LAB_ROUTES) {
     });
   }
 }
+
+/**
+ * The Archivo trial (design refresh Phase 2, D5): the screens it matters most on, with figures and
+ * titles in Archivo, beside their Inter captures above (<route>__<theme>__archivo.png).
+ */
+const ARCHIVO_ROUTES = ["/lab/dashboard", "/lab/grade", "/lab/trade/19-nov", "/lab/app-shell/backtest/mar"] as const;
+for (const route of ARCHIVO_ROUTES) {
+  for (const theme of THEMES) {
+    test(`${route} in ${theme} with Archivo`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => {
+        window.localStorage.setItem("theme", value);
+        window.localStorage.setItem("chartemis.figures", "archivo");
+      }, theme);
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-figures", "archivo");
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(() => page.locator(".recharts-responsive-container:not(:has(svg))").count(), { timeout: 10_000 })
+        .toBe(0);
+      await save(`${slug(route)}__${theme}__archivo.png`, await page.screenshot({ fullPage: true }));
+    });
+  }
+}

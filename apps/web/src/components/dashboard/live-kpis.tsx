@@ -3,7 +3,9 @@
 import { Info } from "lucide-react";
 import { useMemo } from "react";
 import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
-import { StatWidget } from "@/components/stat-widget";
+import { STAT_TIER, StatWidget, type StatTier } from "@/components/stat-widget";
+import { KpiBand } from "@/components/dashboard/kpi-band";
+import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatR } from "@/lib/format";
@@ -61,9 +63,9 @@ const NET_LABEL: Record<ViewMode, string> = {
 };
 
 /** A card with no figure yet, shaped like `StatWidget` so the row doesn't shift when figures arrive. */
-export function EmptyStat({ label, definition, why, detail }: { label: string; definition: string; why: string; detail?: string }) {
+export function EmptyStat({ label, definition, why, detail, tier = "card" }: { label: string; definition: string; why: string; detail?: string; tier?: StatTier }) {
   return (
-    <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:grid-cols-1 max-sm:p-4">
+    <section aria-label={label} className={cn("grid grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 max-sm:grid-cols-1", STAT_TIER[tier])}>
       <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
         <Tooltip>
@@ -90,18 +92,16 @@ const resultBySign = (v: number, digits: number): "win" | "loss" | undefined => 
   return shown > 0 ? "win" : shown < 0 ? "loss" : undefined;
 };
 
-/** Below `sm` two columns, Net across both (V1.1 P0-8). */
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(-n+2)]:col-span-3 min-[1440px]:grid-cols-5 min-[1440px]:[&>*]:col-span-1 min-[1440px]:[&>*:nth-child(-n+2)]:col-span-1 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2";
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {
   const defs = [KPI_DEFS.net, KPI_DEFS.winRate, KPI_DEFS.profitFactor, KPI_DEFS.dayWin, KPI_DEFS.avg];
   return (
-    <div className={GRID}>
-      {KPI_LABELS.map((label, i) => (
-        <EmptyStat key={label} label={label} definition={defs[i]!} why="no data yet" />
+    <KpiBand hero={<EmptyStat label={KPI_LABELS[0]} definition={defs[0]!} why="no data yet" tier="band" />}>
+      {KPI_LABELS.slice(1).map((label, i) => (
+        <EmptyStat key={label} label={label} definition={defs[i + 1]!} why="no data yet" tier="cell" />
       ))}
-    </div>
+    </KpiBand>
   );
 }
 
@@ -138,10 +138,11 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
   const ratio = k.avgWinR !== null && k.avgLossR !== null && k.avgLossR !== 0 ? k.avgWinR / Math.abs(k.avgLossR) : null;
 
   return (
-    <div className={GRID}>
-      {net.value === null ? (
-        <EmptyStat label={NET_LABEL[mode]} definition={KPI_DEFS.net} why={net.why} detail={netDetail} />
-      ) : (
+    <KpiBand
+      hero={
+        net.value === null ? (
+          <EmptyStat label={NET_LABEL[mode]} definition={KPI_DEFS.net} why={net.why} detail={netDetail} tier="band" />
+        ) : (
         <StatWidget
           label={NET_LABEL[mode]}
           value={net.value}
@@ -150,12 +151,16 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           result={resultBySign(net.value, net.digits)}
           definition={mode === "pips" ? "Sum of every trade's price move, in pips, before costs. Not net: R and money include commission, fees and swap." : KPI_DEFS.net}
           detail={netDetail}
+          tier="band"
         />
-      )}
+        )
+      }
+    >
       {k.winRatePct === null ? (
-        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" />
+        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" tier="cell" />
       ) : (
         <StatWidget
+          tier="cell"
           label="Trade win %"
           value={Math.round(k.winRatePct)}
           format="percent"
@@ -165,9 +170,10 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       )}
       {k.profitFactor === null ? (
-        <EmptyStat label="Profit factor" definition={KPI_DEFS.profitFactor} why={k.withR ? "no losing trade yet" : "no trades with R"} detail={k.withR ? `${r.full(k.grossWinR)} · no losses` : undefined} />
+        <EmptyStat label="Profit factor" definition={KPI_DEFS.profitFactor} why={k.withR ? "no losing trade yet" : "no trades with R"} detail={k.withR ? `${r.full(k.grossWinR)} · no losses` : undefined} tier="cell" />
       ) : (
         <StatWidget
+          tier="cell"
           label="Profit factor"
           value={k.profitFactor}
           format="ratio"
@@ -177,12 +183,13 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       )}
       {k.dayWinPct === null ? (
-        <EmptyStat label="Day win %" definition={KPI_DEFS.dayWin} why="no days with R" />
+        <EmptyStat label="Day win %" definition={KPI_DEFS.dayWin} why="no days with R" tier="cell" />
       ) : (
         <DayWin k={k} />
       )}
       {ratio === null ? (
         <EmptyStat
+          tier="cell"
           label="Avg win / avg loss"
           definition={KPI_DEFS.avg}
           why={k.avgWinR === null && k.avgLossR === null ? "no wins or losses yet" : k.avgWinR === null ? "no wins yet" : "no losses yet"}
@@ -190,6 +197,7 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       ) : (
         <StatWidget
+          tier="cell"
           label="Avg win / avg loss"
           value={ratio}
           format="ratio"
@@ -198,7 +206,7 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           visual={<TwoBar win={k.avgWinR!} loss={Math.abs(k.avgLossR!)} winLabel={r.full(k.avgWinR!)} lossLabel={r.full(k.avgLossR!)} className="max-w-24" />}
         />
       )}
-    </div>
+    </KpiBand>
   );
 }
 
@@ -206,6 +214,7 @@ function DayWin({ k }: { k: KpiFigures }) {
   const days = `${k.days} ${k.days === 1 ? "day" : "days"}`;
   return (
     <StatWidget
+      tier="cell"
       label="Day win %"
       value={Math.round(k.dayWinPct!)}
       format="percent"
