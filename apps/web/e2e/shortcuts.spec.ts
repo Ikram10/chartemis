@@ -25,13 +25,14 @@ test("J opens the older trade", async ({ page }) => {
   await expect(page).toHaveURL(/\/trade\/13-nov$/);
 });
 
-test("? lists the shortcuts", async ({ page }) => {
+test("? opens the palette, with no key hints on screen (Ikram, 8 Dec)", async ({ page }) => {
   await page.goto("/lab/dashboard");
   // A streamed page briefly holds two <main>s while React swaps them in: wait for one.
   await expect(page.locator("main")).toHaveCount(1);
   await page.locator("main").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Shift+?");
-  await expect(page.getByRole("option", { name: /Add trade/ })).toContainText("N");
+  await expect(page.getByRole("option", { name: /Add trade/ })).toBeVisible();
+  await expect(page.getByRole("dialog").locator("kbd")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("combobox")).toHaveCount(0);
 });
