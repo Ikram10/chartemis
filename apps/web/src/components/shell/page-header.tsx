@@ -133,7 +133,7 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
               <span aria-hidden className="toolbar-divider" />
               <span className="inline-flex h-8 items-center rounded-md">
                 <Popover open={open} onOpenChange={setOpen}>
-                  <PopoverTrigger render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
+                  <PopoverTrigger render={<Button variant="secondary" data-changed={count ? "" : undefined} className={count ? "rounded-r-none" : undefined} />}>
                     <SlidersHorizontal aria-hidden strokeWidth={1.5} />
                     {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
                     <ChevronDown aria-hidden strokeWidth={1.5} />

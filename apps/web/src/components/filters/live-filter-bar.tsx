@@ -132,7 +132,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
           setRangeOpen(open);
         }}
       >
-        <PopoverTrigger render={<Button variant="secondary" />}>
+        <PopoverTrigger render={<Button variant="secondary" data-changed={range.preset === "all" ? undefined : ""} />}>
           <CalendarDays aria-hidden strokeWidth={1.5} /> {range.label} <ChevronDown aria-hidden strokeWidth={1.5} />
         </PopoverTrigger>
         <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-3">
@@ -170,7 +170,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
       {noRange ? null : <span aria-hidden className="toolbar-divider" />}
       <span className="inline-flex h-8 items-center rounded-md">
         <Popover open={filtersOpen} onOpenChange={openFilters}>
-          <PopoverTrigger id={FILTERS_TRIGGER} render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
+          <PopoverTrigger id={FILTERS_TRIGGER} render={<Button variant="secondary" data-changed={count ? "" : undefined} className={count ? "rounded-r-none" : undefined} />}>
             <SlidersHorizontal aria-hidden strokeWidth={1.5} />
             {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
             <ChevronDown aria-hidden strokeWidth={1.5} />
