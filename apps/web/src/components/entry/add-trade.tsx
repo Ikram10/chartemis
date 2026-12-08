@@ -105,8 +105,11 @@ export function AddTrade({
   context,
   note,
   onSave,
+  startDate,
 }: {
   initial: TradeForm;
+  /** The date the form starts on when it starts empty (a session's next market day, V1.2 P2-b). */
+  startDate?: string;
   context: EntryContext;
   /** The line under "Trade details" (times, markets). */
   note: string;
@@ -117,7 +120,7 @@ export function AddTrade({
   const mode = useViewMode((s) => s.mode);
   const nextKey = useRef(initial.fills.length);
   // The date is typed once (V1.1 P1-5): the first fill's, when the form starts filled.
-  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date);
+  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date || startDate || "");
   const [rows, setRows] = useState<Row[]>(() =>
     initial.fills.map((f, i) => {
       const t = splitTime(f.time);
@@ -398,7 +401,7 @@ export function AddTrade({
                               size="sm"
                               aria-pressed={f.nextDay}
                               aria-label={`+1d: fill ${i + 1} on the next day`}
-                              title="On the next day (N)"
+                              title="On the next day"
                               className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
                               onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
                             >

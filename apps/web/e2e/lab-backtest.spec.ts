@@ -26,7 +26,7 @@ async function fill(page: Page, values: { open: string; close: string; entry: st
   await r.getByLabel("Close", { exact: true }).fill(values.close);
   await r.getByLabel("Entry", { exact: true }).fill(values.entry);
   await r.getByLabel("Stop", { exact: true }).fill(values.stop);
-  await r.getByLabel("Exit (T · L · E)").fill(values.exit);
+  await r.getByLabel("Exit", { exact: true }).fill(values.exit);
 }
 
 test("the workbench: focus starts in the row, B/S set the side, N the next-day close", async ({ page }) => {
@@ -34,13 +34,13 @@ test("the workbench: focus starts in the row, B/S set the side, N the next-day c
   const r = row(page);
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("s");
-  await expect(r.getByRole("radio", { name: "Short (S)" })).toHaveAttribute("aria-checked", "true");
+  await expect(r.getByRole("radio", { name: "Short" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("b");
-  await expect(r.getByRole("radio", { name: "Long (B)" })).toHaveAttribute("aria-checked", "true");
+  await expect(r.getByRole("radio", { name: "Long" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("n");
-  await expect(r.getByRole("button", { name: "Next day (N)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(r.getByRole("button", { name: "Next day" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("n");
-  await expect(r.getByRole("button", { name: "Next day (N)" })).toHaveAttribute("aria-pressed", "false");
+  await expect(r.getByRole("button", { name: "Next day" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("the workbench: Save on a blank row names each problem and moves focus to the first", async ({ page }) => {
@@ -70,7 +70,7 @@ test("the workbench: Esc saves to grade later, clears the row on the same date, 
   await expect(r.getByLabel("Preview")).toContainText("R after costs");
   await expect(r.getByLabel("Preview")).not.toContainText("R after costs—");
   await page.keyboard.press("Escape");
-  await expect(r.getByRole("status")).toHaveText("Saved. It waits in the Grade column below.");
+  await expect(r.getByRole("status")).toHaveText(/^Trade #\d+ saved\. It waits in the Grade column below\.$/);
   await expect(r.getByLabel(/^Open/)).toHaveValue("");
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await expect(r.getByLabel("Market date")).toHaveValue(date);
@@ -104,7 +104,7 @@ test("V1.2 P1: T, L and E set the exit and its reason; typing the exit makes it 
   await page.keyboard.press("e");
   await expect(r.getByLabel("Exit · at entry")).toHaveValue("1.08620");
   await r.getByLabel("Exit · at entry").fill("1.08650");
-  await expect(r.getByLabel("Exit (T · L · E)")).toHaveValue("1.08650");
+  await expect(r.getByLabel("Exit", { exact: true })).toHaveValue("1.08650");
 });
 
 test("V1.2 P1: Tab goes from Close straight to Entry (Next day and Side are keys)", async ({ page }) => {
@@ -322,12 +322,7 @@ test("V1.2 P1: Grade #N opens the grading drawer; Esc steps back, then closes it
   await expect(drawer).toBeVisible();
   const panel = drawer.locator('[aria-labelledby="grade-title"]');
   await expect(panel).toBeFocused();
-  // Keys help open: the first Esc closes only the help.
-  await page.keyboard.press("?");
-  await expect(panel).toHaveAttribute("data-keys-open", "");
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeVisible();
-  await expect(panel).not.toHaveAttribute("data-keys-open", "");
+  // No key help on screen (Ikram, 8 Dec 2026): Esc closes the drawer.
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   await expect(grade).toBeFocused();
@@ -405,4 +400,29 @@ test("Audit: Stop needed clears in the queue once a valid stop is typed", async 
   await page.getByLabel(/^Initial stop/).fill("1.11979");
   await page.getByLabel(/^Initial stop/).press("Tab");
   await expect(chip).not.toContainText("Stop needed");
+});
+
+test("V1.2 P2-b: by mouse, Exit at fills the exit, and Save, grade later saves without grading", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  await r.getByLabel(/^Open/).fill("08:20");
+  await r.getByLabel("Close", { exact: true }).fill("10:05");
+  await r.getByLabel("Entry", { exact: true }).fill("1.08620");
+  await r.getByLabel("Stop", { exact: true }).fill("1.08580");
+  const exitAt = r.getByRole("group", { name: "Exit at" });
+  // No target typed yet: Target can't fill the exit.
+  await expect(exitAt.getByRole("button", { name: "Target" })).toBeDisabled();
+  await r.getByLabel("Target (optional)").fill("1.08700");
+  await exitAt.getByRole("button", { name: "Target" }).click();
+  await expect(r.getByRole("textbox", { name: /^Exit/ })).toHaveValue("1.08700");
+  await expect(exitAt.getByRole("button", { name: "Target" })).toHaveAttribute("aria-pressed", "true");
+  await r.getByRole("button", { name: "Save, grade later" }).click();
+  await expect(r.getByRole("status")).toHaveText(/^Trade #\d+ saved\. It waits in the Grade column below\.$/);
+  // No key hints on screen (Ikram, 8 Dec 2026); the keys still work.
+  await expect(r.locator("kbd")).toHaveCount(0);
+});
+
+test("V1.2 P2-b: the running strip draws the session's curve by trade number", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await expect(page.getByRole("img", { name: /^Cumulative net R by trade number: \+5\.13R after 12 trades$/ })).toBeVisible();
 });

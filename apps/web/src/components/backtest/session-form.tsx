@@ -4,7 +4,7 @@ import { ratesNeeded, readRate, sessionProblems, sessionRiskWarning, SESSION_PRO
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -124,11 +124,21 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
     const own = k === "accountId" ? accounts.find((a) => a.id === value)?.currency : undefined;
     setV((x) => ({ ...x, [k]: value, ...(own ? { rates: Object.fromEntries(Object.entries(x.rates).filter(([c]) => c !== own)) } : {}) }));
     setMessage(null);
+    if (k === "accountId") setRatesRefused(null);
   };
-  const shown = (k: Key) => (tried ? problems.get(k) : undefined);
+  // A refusal from the server about the rates (V1.2 P2-b) is shown on the rates line, where a check here would be.
+  const [ratesRefused, setRatesRefused] = useState<string | null>(null);
+  const shown = (k: Key) => (k === "rates" && ratesRefused ? ratesRefused : tried ? problems.get(k) : undefined);
+  // Focus the rates once the refusal has drawn: its input, or the problem line when the rates are locked.
+  useEffect(() => {
+    if (!ratesRefused) return;
+    if (refs.current.rates) refs.current.rates.focus();
+    else document.getElementById(`${uid}-rates-problem`)?.focus();
+  }, [ratesRefused, uid]);
   const setRate = (c: string, value: string) => {
     setV((x) => ({ ...x, rates: { ...x.rates, [c]: value } }));
     setMessage(null);
+    setRatesRefused(null);
   };
   // The currencies your instruments need a rate for, plus any the session already holds (so an edit
   // never drops one silently). None until the account is chosen.
@@ -149,9 +159,10 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       const res = autoAccount ? await save(v, id, rev, true) : await save(v, id, rev);
       if (res.ok) router.push(`${doneBase}/${res.id}` as Route);
       else if (res.message === SESSION_PROBLEMS.ratesLocked || res.message === SESSION_PROBLEMS.ownCurrency) {
-        // Named on the rates, as a check here would be.
-        setMessage(res.message);
-        refs.current.rates?.focus();
+        // Named on the rates, as a check here would be; focus moves there (or to the line, once locked).
+        setRatesRefused(res.message);
+        setMessage(null);
+        // Focus moves once the problem has drawn (the effect below): in the locked case it isn't in the page yet.
       } else setMessage(res.message);
     });
   };
@@ -320,7 +331,7 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
               ))}
             </div>
             {shown("rates") ? (
-              <p id={`${fid("rates")}-problem`} className="type-label text-warn">
+              <p id={`${fid("rates")}-problem`} tabIndex={-1} className="type-label text-warn outline-none">
                 {shown("rates")}
               </p>
             ) : (

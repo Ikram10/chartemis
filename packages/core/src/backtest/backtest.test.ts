@@ -371,6 +371,14 @@ describe("quickEntryForm (guardrail 1, Q183)", () => {
     expect(go([{ pct: 10, price: 1.102, time: "2026-03-03T09:30" }], 1_000)).toBe("partials");
   });
 
+  it("refuses a partial or a rest below the instrument's smallest size, even when it is a whole step (V1.2 P2-b)", () => {
+    // A contract with a 1-unit step and a 5-unit minimum; the fallback sizes 5 units (no risk %).
+    const big = { ...EURUSD, sizeStep: 1, minSize: 5 };
+    const go = (pct: number) => quickEntryForm({ ...row, partials: [{ pct, price: 1.102, time: "2026-03-03T09:30" }] }, { ...session, riskPct: null }, { instrument: big, accountCurrency: "USD", balance: 100_000 });
+    // 40% of 5 is 2 units: whole steps, but under the 5-unit minimum.
+    expect(go(40).problem).toBe("partials");
+  });
+
   it("leaves out a target on the loss side, so the trade still saves (no planned R)", () => {
     for (const target of [1.0985, 1.1]) {
       const q = quickEntryForm({ ...row, target }, session, { instrument: EURUSD, accountCurrency: "USD", balance: 100_000 });

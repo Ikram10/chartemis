@@ -4,8 +4,8 @@ import { GradeFrame } from "@/components/grading/grade-frame";
 import { GradePanel } from "@/components/grading/grade-panel";
 import { tradeFor } from "@/lab/grading-lab";
 
-/** Sample states for capture and review: a hard rule missed with its reason, discretionary, the keys. */
-const STATES = ["rule-break", "discretionary", "keys"] as const;
+/** Sample states for capture and review: a hard rule missed with its reason, discretionary. */
+const STATES = ["rule-break", "discretionary"] as const;
 type State = (typeof STATES)[number];
 
 export function generateStaticParams() {
@@ -20,7 +20,7 @@ export default async function LabGradeStatePage({ params }: PageProps<"/lab/grad
   const s = state as State;
   return (
     <GradeFrame current={day}>
-      <GradePanel key={`${day}-${s}`} slug={day} preset={s === "keys" ? undefined : s} keysOpen={s === "keys"} />
+      <GradePanel key={`${day}-${s}`} slug={day} preset={s} />
     </GradeFrame>
   );
 }

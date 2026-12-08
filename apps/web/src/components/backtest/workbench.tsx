@@ -126,6 +126,7 @@ export function Workbench({
       onAddInstrument={addInstrument ? openAdd : undefined}
       zoneHref={editHref ? editHref.replace("focus=rates", "focus=zone") : undefined}
       preferSymbol={added}
+      opens={data.opens}
     />
     </>
   );

@@ -993,11 +993,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Grade: discretionary",
     description: "Sample state: Discretionary on; the verdict reads Discretionary and the risk is above the 0.5% discretionary cap.",
   },
-  {
-    path: "/lab/grade/19-nov/keys" as Route,
-    title: "Grade: the keys",
-    description: "The keyboard keys shown in the panel.",
-  },
+  
   {
     path: "/lab/grade/done" as Route,
     title: "All graded",

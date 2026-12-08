@@ -462,7 +462,7 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
           <Icon aria-hidden strokeWidth={1.5} />
         </TooltipTrigger>
         <TooltipContent>
-          {label} <kbd className="font-mono">{shortcut === "older" ? "J" : "K"}</kbd>
+          {label}
         </TooltipContent>
       </Tooltip>
     ) : (

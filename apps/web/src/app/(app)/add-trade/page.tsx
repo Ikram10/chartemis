@@ -8,6 +8,9 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { loadEntryContext } from "@/lib/trades/data";
 import { loadEntryHelpers } from "@/lib/trades/sizing";
+import { sessionNextDate } from "@/lib/backtest/market-day";
+import { createClient } from "@/lib/supabase/server";
+import { dateKeyIn } from "@chartemis/core";
 
 /** Add trade (Phase 4B-i): the approved form on the user's own accounts, instruments, models and settings. */
 export const metadata: Metadata = { title: "Add trade" };
@@ -49,8 +52,22 @@ async function Form({ searchParams }: { searchParams: PageProps<"/add-trade">["s
     );
   }
   return session ? (
-    <AppAddTrade context={{ ...context, backHref: `/backtest/${session.id}` }} accountId={session.accountId} session={{ id: session.id, modelId: session.modelId }} />
+    <AppAddTrade
+      context={{ ...context, backHref: `/backtest/${session.id}` }}
+      accountId={session.accountId}
+      session={{ id: session.id, modelId: session.modelId, startDate: await sessionStartDate(session.id, session.range?.from ?? null, context.settings.timeZone) }}
+    />
   ) : (
     <AppAddTrade context={context} accountId={selectedAccountId} />
   );
+}
+
+/** The session's next market day after its latest trade, in your zone (V1.2 P2-b); its first date when it has none. A failed read leaves the date blank. */
+async function sessionStartDate(sessionId: string, rangeFrom: string | null, timeZone: string): Promise<string | undefined> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("trades").select("opened_at").eq("backtest_session_id", sessionId).is("archived_at", null).not("opened_at", "is", null).order("opened_at", { ascending: false }).limit(1);
+  if (error) return undefined;
+  const last = data?.[0]?.opened_at;
+  if (!last && !rangeFrom) return undefined;
+  return sessionNextDate(last ? dateKeyIn(new Date(last), timeZone) : null, rangeFrom ?? "");
 }

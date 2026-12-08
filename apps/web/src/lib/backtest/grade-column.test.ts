@@ -17,7 +17,7 @@ describe("the Exit column", () => {
   it("names a typed exit", () => expect(exitText({ exitReason: "manual" })).toBe("typed"));
   it("names T / L / E exits", () => expect(exitText({ exitReason: "target" })).toBe("at target"));
   it("— when not recorded (imports, older trades)", () => {
-    expect(exitText({ exitReason: null })).toBe("—");
-    expect(exitText({})).toBe("—");
+    expect(exitText({ exitReason: null })).toBe("not recorded");
+    expect(exitText({})).toBe("not recorded");
   });
 });

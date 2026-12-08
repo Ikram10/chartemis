@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { MASK, useViewMode } from "@/lib/view-mode";
 import { sizeLabels } from "@/components/trade/size-labels";
 import { Fig } from "./backtest-lab";
+import { nextDate, nextMarketDay } from "@/lib/backtest/market-day";
 import { completePrice, readPrice, typoChecks } from "./price-entry";
 
 /**
@@ -75,6 +76,8 @@ export interface EntryRowProps {
   readonly onAddInstrument?: () => void;
   /** An instrument just added: the row switches to it (the row's typed values stay). */
   readonly preferSymbol?: string | null;
+  /** The session's trades' open instants (ms): a save names its trade number in replay order (V1.2 P2-b). */
+  readonly opens?: readonly number[];
   /** Edit session, opened on its chart time zone. */
   readonly zoneHref?: string;
 }
@@ -91,22 +94,6 @@ const HHMM = /^([01]?\d|2[0-3]):?([0-5]\d)$/;
 const readTime = (s: string): string | null => {
   const m = HHMM.exec(s.trim());
   return m ? `${m[1]!.padStart(2, "0")}:${m[2]}` : null;
-};
-/** The day after a "YYYY-MM-DD" date. */
-const nextDate = (d: string): string => {
-  const [y, m, day] = d.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, day + 1)).toISOString().slice(0, 10);
-};
-
-/** The next Monday–Friday after a "YYYY-MM-DD" date (V1.1 P1-9, F14): replay goes day by day. */
-const nextMarketDay = (d: string): string => {
-  let next = nextDate(d);
-  for (let i = 0; i < 3; i++) {
-    const wd = new Date(`${next}T00:00:00Z`).getUTCDay();
-    if (wd !== 0 && wd !== 6) break;
-    next = nextDate(next);
-  }
-  return next;
 };
 
 interface PartialRow {
@@ -144,7 +131,7 @@ function rowProblems(row: RowState): Partial<Record<FieldKey, string>> {
   const close = readTime(row.close);
   if (!open) p.open = "Type the open as HH:MM, e.g. 08:20.";
   if (!close) p.close = "Type the close as HH:MM, e.g. 10:05.";
-  else if (open && !row.nextDay && close < open) p.close = "The close is before the open. Held past midnight? Press N for a next-day close.";
+  else if (open && !row.nextDay && close < open) p.close = "The close is before the open. Held past midnight? Turn on Next day.";
   const entry = readPrice(row.entry);
   const stop = readPrice(row.stop);
   const target = readPrice(row.target);
@@ -156,7 +143,7 @@ function rowProblems(row: RowState): Partial<Record<FieldKey, string>> {
   else if (stop === "bad") p.stop = bad;
   else if (typeof entry === "number" && (row.direction === "long" ? stop >= entry : stop <= entry)) p.stop = "The stop must sit on the loss side of entry.";
   if (target === "bad") p.target = bad;
-  if (exit === null) p.exit = "Type the exit price, or press T, L or E.";
+  if (exit === null) p.exit = "Type the exit price, or pick Exit at: Target, Stop or Entry.";
   else if (exit === "bad") p.exit = bad;
   return p;
 }
@@ -218,7 +205,7 @@ const PRICE_TEXT = /^\d+(\.\d+)?$/;
 /** "America/New_York" → "New York", as the session form names zones. */
 const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop() ?? z).replace(/_/g, " "));
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref, opens = [] }: EntryRowProps) {
   // Privacy hides money and size here too, as on Add trade (Q49).
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const [picked, setSymbol] = useState<string | null>(null);
@@ -259,6 +246,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const [busy, setBusy] = useState(false);
   // The row's trade id, made on its first Save so a retried save stays one trade (save_trade is idempotent on it).
   const rowId = useRef<string | null>(null);
+  const savedOpens = useRef<number[]>([]);
   const id = useId();
   const refs = useRef<Partial<Record<FieldKey | "symbol", HTMLElement | null>>>({});
   // The row's times are as the chart shows them (0032); session and window still follow your zone.
@@ -351,11 +339,11 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setStatus(null);
     setFailed(null);
   };
-  /** T, L or E: the exit at the target, the stop or entry. */
+  /** Exit at the target, the stop or entry (the Exit at buttons, or T, L or E). */
   const exitAt = (source: "target" | "stop" | "entry") => {
     const v = shownRow[source].trim();
     if (!v) {
-      setFailed(`Type the ${source} first, then ${source === "target" ? "T" : source === "stop" ? "L" : "E"}.`);
+      setFailed(`Type the ${source} first.`);
       return;
     }
     const n = readPrice(completePrice(v, prefix));
@@ -449,15 +437,15 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     if (typos.length && askedTypo !== typoKey) {
       setAskedTypo(typoKey);
       setStatus(null);
-      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or press ${grade ? "Enter" : "Esc"} again to save it as it is.`);
+      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or save again to keep it as it is.`);
       refs.current[typos[0]!.field]?.focus();
       return;
     }
     if (!persist) {
       setStatus(
         (grade
-          ? "Lab: nothing is saved. In the app, Enter saves the trade and opens its grading, which returns here."
-          : "Lab: nothing is saved. In the app, Esc saves the trade to grade later and starts the next row on this date.") +
+          ? "Lab: nothing is saved. In the app, Save and grade saves the trade and opens its grading, which returns here."
+          : "Lab: nothing is saved. In the app, Save, grade later saves the trade and starts the next row on this date.") +
           (shot ? " The screenshot would upload onto it." : ""),
       );
       return;
@@ -468,7 +456,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         // The notice above the row already says why; take the trader to the way out.
         rateLink.current?.focus();
         setFailed(null);
-      } else if (q?.problem === "partials") setFailed(`Too small to split: each partial exit and the rest need at least ${instrument && words ? words.size(instrumentSpec(instrument).sizeStep) : "one size step"}.`);
+      } else if (q?.problem === "partials") setFailed(`Too small to split: each partial exit and the rest need at least ${instrument && words ? words.size(Math.max(instrumentSpec(instrument).sizeStep, instrumentSpec(instrument).minSize)) : "the smallest size"}.`);
       else setFailed("This row can't be sized yet. Check its prices.");
       return;
     }
@@ -476,11 +464,17 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setFailed(null);
     rowId.current ??= crypto.randomUUID();
     const res = await persist.save(instrument.symbol, input, rowId.current);
+    // Its number in replay order (guardrail 2): one more than the session's trades opened before it.
+    const at = d?.openedAt?.getTime();
+    // Saves made here since the page last loaded count too, so two quick saves never share a number.
+    const known = [...opens, ...savedOpens.current.filter((o) => !opens.includes(o))];
+    const saved = typeof at === "number" ? `Trade #${known.filter((o) => o <= at).length + 1} saved.` : "Saved.";
     if (!res.ok) {
       setBusy(false);
       setFailed(res.message);
       return;
     }
+    if (typeof at === "number") savedOpens.current.push(at);
     const entryText = fmt(readPrice(row.entry) as number);
     setSavedPrices((m) => ({ ...m, [instrument.symbol]: entryText }));
     try {
@@ -499,7 +493,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     if (grade && !persist.gradeInPlace) {
       // The row stays busy, with its id, until grading opens: a second Enter or Esc meanwhile can't
       // save a second copy.
-      setStatus(`Saved.${shotNote} Opening its grading…`);
+      setStatus(`${saved}${shotNote} Opening its grading…`);
       persist.grade(res.id);
       return;
     }
@@ -511,7 +505,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setTried(false);
     setLeftLines(new Set());
     setAskedTypo(null);
-    setStatus(grade ? `Saved.${shotNote} Grading opened; closing it leaves the trade to grade later.` : `Saved.${shotNote} It waits in the Grade column below.`);
+    setStatus(grade ? `${saved}${shotNote} Grading opened; closing it leaves the trade to grade later.` : `${saved}${shotNote} It waits in the Grade column below.`);
     persist.refresh();
     if (grade) persist.grade(res.id);
     else refs.current.open?.focus();
@@ -588,10 +582,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}
         </h2>
-        <p className="type-label text-muted-foreground">
-          <kbd className="font-mono">B</kbd> / <kbd className="font-mono">S</kbd> long or short · <kbd className="font-mono">T</kbd> / <kbd className="font-mono">L</kbd> / <kbd className="font-mono">E</kbd> exit at target, stop or entry ·{" "}
-          <kbd className="font-mono">N</kbd> close next day · <kbd className="font-mono">D</kbd> next market day · <kbd className="font-mono">Enter</kbd> saves and grades · <kbd className="font-mono">Esc</kbd> saves to grade later
-        </p>
       </div>
       {zoneHref ? (
         <p className="type-label -mt-2 text-muted-foreground">
@@ -704,7 +694,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           tabIndex={-1}
           aria-label="Next market day"
           aria-keyshortcuts="D"
-          title="Next market day (D; weekends skipped)"
+          title="Next market day (weekends skipped)"
         >
           <ChevronRight aria-hidden strokeWidth={1.5} />
         </Button>
@@ -728,7 +718,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
           )}
         >
-          Next day (N)
+          Next day
         </button>
         <div role="radiogroup" aria-label="Side" className="flex flex-col gap-1">
           <span className="type-label text-muted-foreground" aria-hidden>
@@ -765,16 +755,46 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                     on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
                   )}
                 >
-                  {dir === "long" ? "Long (B)" : "Short (S)"}
+                  {dir === "long" ? "Long" : "Short"}
                 </button>
               );
             })}
           </div>
         </div>
+        {/* Two lines, read like a ticket: when and which way, then the prices and how it closed (V1.2 P2-b), so Exit never wraps away from Entry, Stop and Target. */}
+        <div aria-hidden className="basis-full" />
         {text("entry", "Entry", { mono: true, width: "w-28", placeholder: prefix ?? undefined })}
         {text("stop", "Stop", { mono: true, width: "w-28" })}
         {text("target", "Target (optional)", { mono: true, width: "w-28" })}
-        {text("exit", `${shownRow.partials.length ? "Last exit" : "Exit"}${row.exitReason && row.exitReason !== "manual" ? ` · ${REASON_LABEL[row.exitReason]}` : " (T · L · E)"}`, { mono: true, width: "w-28" })}
+        {text("exit", `${shownRow.partials.length ? "Last exit" : "Exit"}${row.exitReason && row.exitReason !== "manual" ? ` · ${REASON_LABEL[row.exitReason]}` : ""}`, { mono: true, width: "w-28" })}
+        {/* One click fills the exit at the target, the stop or the entry, and records why it closed (V1.2 P1; the T / L / E keys do the same). */}
+        <div role="group" aria-label="Exit at" className="flex flex-col gap-1">
+          <span className="type-label text-muted-foreground" aria-hidden>
+            Exit at
+          </span>
+          <div className="flex gap-1">
+            {(["target", "stop", "entry"] as const).map((src) => {
+              const on = row.exitReason === SOURCE_REASON[src];
+              return (
+                <button
+                  key={src}
+                  type="button"
+                  aria-pressed={on}
+                  aria-keyshortcuts={src === "target" ? "T" : src === "stop" ? "L" : "E"}
+                  tabIndex={-1}
+                  disabled={!shownRow[src].trim()}
+                  onClick={() => exitAt(src)}
+                  className={cn(
+                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50",
+                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
+                  )}
+                >
+                  {src === "target" ? "Target" : src === "stop" ? "Stop" : "Entry"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         {shownRow.partials.length ? (
           <ul aria-label="Partial exits" className="flex w-full flex-col gap-2">
             {shownRow.partials.map((x, n) => {
@@ -891,8 +911,12 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         ) : (
           <p className="type-label text-muted-foreground">Paste or drop a screenshot here to save it with the trade.</p>
         )}
-        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter" className="ml-auto">
-          {busy ? "Saving…" : "Save"} <kbd aria-hidden className="type-micro ml-1 font-mono">Enter</kbd>
+        {/* Two ways out, both visible (Enter and Esc do the same): grade it now, or keep logging and grade later. */}
+        <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Escape" className="ml-auto" onClick={() => void submit(false)}>
+          Save, grade later
+        </Button>
+        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
+          {busy ? "Saving…" : "Save and grade"}
         </Button>
         </div>
       </form>

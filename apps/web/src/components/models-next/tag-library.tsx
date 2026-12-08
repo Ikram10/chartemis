@@ -280,7 +280,7 @@ export function TagLibraryEditor() {
           ) : null}
         </div>
         <Button variant="secondary" disabled={!lastChange} onClick={() => undoLast(TAGS_SCOPE)}>
-          <Undo2 aria-hidden strokeWidth={1.5} /> Undo <span className="type-label text-muted-foreground">Ctrl+Z</span>
+          <Undo2 aria-hidden strokeWidth={1.5} /> Undo
           {lastChange ? <span className="sr-only">, {lastChange}</span> : null}
         </Button>
       </div>

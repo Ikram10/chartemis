@@ -101,7 +101,7 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
           </Button>
         ) : null}
         <Button variant="secondary" size="sm" disabled={!lastChange || status === "conflict"} onClick={() => undoLast(scope)}>
-          <Undo2 aria-hidden strokeWidth={1.5} /> Undo <span className="type-label text-muted-foreground">Ctrl+Z</span>
+          <Undo2 aria-hidden strokeWidth={1.5} /> Undo
           {lastChange ? <span className="sr-only">, {lastChange}</span> : null}
         </Button>
       </div>

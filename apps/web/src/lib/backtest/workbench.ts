@@ -32,6 +32,8 @@ export interface WorkbenchData {
   readonly range: { readonly from: string; readonly to: string; readonly label: string };
   /** The market date the first row starts on: the session's latest trade, else the range's start. */
   readonly startDate: string;
+  /** The session's trades' open instants (ms), so a save can name its trade number in replay order. */
+  readonly opens: readonly number[];
   /** The zone the chart shows (0032), when it is one this runtime reads; null = yours. */
   readonly chartZone: string | null;
   /** Blocked only for want of an instrument: the workbench offers Add an instrument. */
@@ -60,7 +62,8 @@ export async function accountEvents(supabase: Supabase, accountId: string, timeZ
   return events;
 }
 
-export async function loadWorkbench(session: LiveSession, lastOpenedAt: string | null): Promise<WorkbenchData | null> {
+export async function loadWorkbench(session: LiveSession, openedAts: readonly string[]): Promise<WorkbenchData | null> {
+  const lastOpenedAt = openedAts.at(-1) ?? null;
   const [account, saved, supabase] = await Promise.all([loadAccount(session.accountId), loadTradingSettings(`/backtest/${session.id}`), createClient()]);
   if (!account) return null;
   const settings = settingsOrEmpty(saved);
@@ -93,6 +96,7 @@ export async function loadWorkbench(session: LiveSession, lastOpenedAt: string |
     sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot, rates: session.fxRates },
     range: { from: session.rangeFrom, to: session.rangeTo, label: rangeLabel(session.rangeFrom, session.rangeTo) },
     startDate,
+    opens: openedAts.map((o) => new Date(o).getTime()),
     chartZone,
     blocked,
     needsInstrument: !!saved.settings && account.status === "active" && !instruments.length,

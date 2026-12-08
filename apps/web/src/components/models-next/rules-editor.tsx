@@ -785,7 +785,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
               <Settings2 aria-hidden strokeWidth={1.5} /> Model settings
             </Button>
             <Button variant="secondary" disabled={!canUndo || readOnly} title={canUndo ? `Undo: ${lastChange}` : undefined} onClick={() => undoLast(model.id)}>
-              <Undo2 aria-hidden strokeWidth={1.5} /> Undo <span className="type-label text-muted-foreground">Ctrl+Z</span>
+              <Undo2 aria-hidden strokeWidth={1.5} /> Undo
               {canUndo ? <span className="sr-only">, {lastChange}</span> : null}
             </Button>
           </div>
