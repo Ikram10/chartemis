@@ -7,7 +7,7 @@ import { useEffect, useId, useRef } from "react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { huntLineEnd } from "@/components/charts/hunt-line-end";
-import { BucketReport } from "@/components/reports/bucket-report";
+import { BucketReport, SharedBucketRange } from "@/components/reports/bucket-report";
 import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
 import { SignedRText } from "@/components/reports/stat-parts";
@@ -79,7 +79,7 @@ export function CohortPicker({ options, focusOnArrival = true, label = "Rule set
 }
 
 /** "Every figure counts the 12 trades graded on the model's rules. Counted apart: 2 discretionary, 1 not graded yet." (that one a link to grade it). */
-function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["counts"]; ruleSets: number; greyed: boolean; notGradedHref?: string | null }) {
+function CountsNote({ c, ruleSets, notGradedHref }: { c: BtStatsView["counts"]; ruleSets: number; notGradedHref?: string | null }) {
   const noR = c.withoutR ? ` ${trades(c.withoutR)} without R (no usable stop) count here but in no R figure.` : "";
   const sets = ruleSets > 1 ? ` They span ${ruleSets} rule sets, pooled here.` : "";
   const notGraded = c.notGraded ? `${c.notGraded} not graded yet` : null;
@@ -97,7 +97,7 @@ function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["co
         notGraded
       )}
       {c.discretionary || notGraded ? "." : null}
-      {`${noR} Rule figures use R as graded.${greyed ? " Under 10 trades figures are greyed." : ""}`}
+      {`${noR} Rule figures use R as graded.`}
     </p>
   );
 }
@@ -304,9 +304,13 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
         <section aria-labelledby="bt-stats-net" className="card-surface grid gap-6 p-5 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <h2 id="bt-stats-net" className="type-label text-muted-foreground">
-                {`Net R after costs · ${trades(figures.trades)}`}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="bt-stats-net" className="type-label text-muted-foreground">
+                  {`Net R after costs · ${trades(figures.trades)}`}
+                </h2>
+                {/* Why figures are greyed sits in the pill, not a sentence (V1.1 P0-5 leftovers, V1.2 P2-c). */}
+                {greyed ? <LowSamplePill text={small ? `${trades(figures.trades)}: fewer than 10, so these figures are greyed.` : "Figures from fewer than 10 trades are greyed, here and in the sections below."} /> : null}
+              </div>
               {figures.trades && hasR ? (
                 <SignedRText value={figures.netR} bySign className="type-kpi-hero" muted={small} />
               ) : (
@@ -315,7 +319,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
             </div>
             {figures.trades ? <FigureRow f={figures} /> : null}
             <AllLoggedLine all={view.all} counted={figures.trades} />
-            <CountsNote c={counts} ruleSets={view.ruleSets} greyed={greyed} notGradedHref={notGradedHref} />
+            <CountsNote c={counts} ruleSets={view.ruleSets} notGradedHref={notGradedHref} />
           </div>
           <StatsCurve curve={view.curve} small={small} />
         </section>
@@ -345,6 +349,8 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
                 <span className="font-medium text-foreground">All trades in one bucket:</span> {allLine}
               </p>
             ) : null}
+            {/* One R range for every bucket chart on the tab, so bars compare across sections (V1.2 P2-c). */}
+            <SharedBucketRange sections={shown}>
             <div className="grid items-start gap-6 min-[2200px]:grid-cols-2 [&>*]:min-w-0">
               {shown.flatMap((s, i) => {
                 const card = <BucketReport key={s.id} sections={[s]} headline={null} compact />;
@@ -354,6 +360,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
               })}
               {view.grid && !shown.length ? <InstrumentSessionGrid grid={view.grid} /> : null}
             </div>
+            </SharedBucketRange>
           </>
         )}
       </div>

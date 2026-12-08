@@ -7,7 +7,7 @@ import { APlusLaurel } from "@/components/a-plus-laurel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Route } from "next";
 import Link from "next/link";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { AmountText, pct, ratio, SignedRText } from "@/components/reports/stat-parts";
 import { buttonVariants } from "@/components/ui/button";
@@ -141,7 +141,11 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
           ) : (
             <p className="type-body text-muted-foreground">No graded trades yet. The figures fill in from the first trade you grade against this model.</p>
           )}
-          {stats && muted ? <p className="mt-3 type-label text-muted-foreground">Fewer than 10 trades: figures are shown greyed.</p> : null}
+          {stats && muted ? (
+            <div className="mt-3">
+              <LowSamplePill text="Fewer than 10 trades: the figures are greyed." />
+            </div>
+          ) : null}
         </section>
         )}
       </header>

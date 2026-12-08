@@ -12,7 +12,7 @@ import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -924,8 +924,9 @@ function GapHero({ view }: { view: CompareView }) {
         </Fig>
       </dl>
       {view.smallSample ? (
-        <p className="type-label basis-full text-muted-foreground" role="note">
-          Fewer than 30 trades a side: differences may be noise. Figures under 10 trades are greyed.
+        <p className="type-label flex basis-full flex-wrap items-center gap-2 text-muted-foreground" role="note">
+          Fewer than 30 trades a side: differences may be noise.
+          <LowSamplePill text="Figures from fewer than 10 trades are greyed." />
         </p>
       ) : null}
     </section>

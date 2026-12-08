@@ -150,6 +150,19 @@ export function todayView({
   return { date, nextOpen, blocked, buffers, risk, tradesLeft, empty: !nextOpen && !buffers.length && !risk && !tradesLeft };
 }
 
+/**
+ * How many full-risk trades the tightest loss room covers, when that is fewer than the trades left (V1.2 P2-c):
+ * "3 left", but only 2R of room means the third can't be taken at full risk. Null when the room covers them all,
+ * no 1R is known (Risk per trade off), or no trades-per-day limit is set. With several accounts, the tightest.
+ */
+export function fullRiskRoom(view: TodayView): number | null {
+  if (!view.tradesLeft || view.tradesLeft.left === 0) return null;
+  const rs = view.buffers.flatMap((b) => (b.state === "known" && b.r !== null && b.money > 0 ? [b.r] : []));
+  if (!rs.length) return null;
+  const covers = Math.floor(Math.min(...rs) + 1e-9);
+  return covers < view.tradesLeft.left ? covers : null;
+}
+
 const BINDING_WORDS: Readonly<Record<TodayBinding, string>> = { daily: "the daily loss limit", max: "the max loss limit", own: "your daily stop" };
 
 /**

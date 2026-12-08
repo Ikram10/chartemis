@@ -242,7 +242,8 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
           </TableBody>
         </Table>
         <p className="type-label text-muted-foreground">
-          Follow rate = days met ÷ days decided. {view.footnote ? `${view.footnote} ` : ""}Under 10 decided days, figures are greyed.
+          Follow rate = days met ÷ days decided. {view.footnote ? `${view.footnote} ` : ""}
+          <InfoTip label="About greyed figures" text="Under 10 decided days, a rule's figures are greyed." />
         </p>
       </section>
     </div>

@@ -12,7 +12,7 @@ import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
 import type { NewsLine } from "@/lib/calendar/events";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
-import { pct, todayView, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
+import { fullRiskRoom, pct, todayView, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
 function subscribe(listener: () => void) {
@@ -136,6 +136,7 @@ export function TodayCard({
   );
   // 1R differs by account balance, so it is shown beside Risk per trade only with one account (ui-reviewer).
   const oneR = known.length === 1 && view.buffers.length === 1 ? hero!.oneR : null;
+  const fullRoom = fullRiskRoom(view);
 
   return (
     <DashboardCard
@@ -259,6 +260,10 @@ export function TodayCard({
                     label="About trades left"
                     text={`${view.tradesLeft.taken} of ${view.tradesLeft.max} taken, counted from trades logged today on all your live accounts.`}
                   />
+                  {/* The count can outrun the loss room: say how many still fit at full risk (V1.2 P2-c). */}
+                  {!allHit && fullRoom !== null ? (
+                    <span className="type-label basis-full text-muted-foreground">{fullRoom === 0 ? "Room for none at full risk" : `Room for ${fullRoom} at full risk`}</span>
+                  ) : null}
                 </dd>
               </div>
             ) : null}

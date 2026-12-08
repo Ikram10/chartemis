@@ -69,7 +69,7 @@ export const LAB_ENTRY_CONTEXT: EntryContext = {
   // The lab's one account ("") at the fixture month's end balance (fixtures.md Derived), your 1% and 0.5%.
   sizing: { maxRiskPct: 1, discretionRiskPct: 0.5, balances: { "": 110_554.45 } },
   // The fixture month's last trade (19 Nov).
-  lastTrade: { accountId: null, pair: "EUR/USD", model: "SLQ", discretionary: false, side: "Sell", lots: 10, label: "EUR/USD, short, 19 Nov" },
+  lastTrade: { accountId: null, pair: "EUR/USD", model: "SLQ", discretionary: false, side: "Sell", lots: 10, commission: 50, label: "EUR/USD, short, 19 Nov" },
 };
 
 export const deriveForm = (form: TradeForm): Derived => deriveTradeForm(form, LAB_ENTRY_CONTEXT);
