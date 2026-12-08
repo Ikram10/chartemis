@@ -1787,6 +1787,7 @@
 - **Phase 1 approved by Ikram (7 Dec)**; Phase 2 started on his "proceed to next step".
 - **Phase 2 built (same branch, PR #106):** three surface tiers (the Dashboard's net figure on the ground with the other four KPIs in one hairline strip; the trade page's net result and a backtest session's net R on the ground, the session's figures in a strip); panels at 16px (`radius-panel`), menus 12, controls 8, chips 6; the **Archivo trial**: a switch on `/lab` (kept in this browser, lab only, also `?figures=archivo`) sets KPI numerals in Archivo Semi-Condensed and titles in Archivo; captures `design/screens/*__archivo.png` for Dashboard, Grade, the 19 Nov trade and a backtest session. **For Ikram:** pick Inter or Archivo before it spreads to the app.
 - **Phase 2 decided (Ikram, 8 Dec):** the tiers are dropped (he wants the hero in a card that stands out, and every KPI in its own card again); KPI and hero numerals in Archivo Semi-Condensed across the app, titles stay Inter; `kpi-hero` is 48/54. The lab switch and the `__archivo` captures are removed. Radius by role (16px panels) stays.
+- **Figures back to Inter (Ikram, 8 Dec):** after seeing Archivo across the app he prefers Inter for figures; Archivo is removed, and the hero goes back to 40/46.
 
 ## Next actions, in order
 1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).

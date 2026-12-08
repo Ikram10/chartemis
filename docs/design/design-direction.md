@@ -188,11 +188,11 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Voice | Font | Use |
 | --- | --- | --- |
 | Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
-| Interface | Inter, tabular figures; KPI and hero numerals in Archivo Semi-Condensed (Ikram, 8 Dec 2026), titles stay Inter | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 48 (`kpi-hero`, Ikram 8 Dec 2026); labels 12 medium muted; tables 13 |
+| Interface | Inter, tabular figures, for titles and figures alike (Ikram, 8 Dec 2026, after an Archivo trial) | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`; a 48 trial was rejected, Ikram 8 Dec 2026); labels 12 medium muted; tables 13 |
 | Instrument | JetBrains Mono | Prices, steps (pips, ticks, points), sizes |
 
 ### 5.3 Shape, spacing, density
-Radius by role (design refresh Phase 2, 7 Dec 2026): **16 panels** (cards, dialogs; `radius-panel`) / 12 menus and popovers / 8 controls / 6 chips, so size signals hierarchy. Every figure keeps its own card, the hero included; the hero leads by size (48px), not by losing its card (Ikram, 8 Dec 2026: a three-tier trial with the hero on the ground and the other KPIs in one hairline strip was rejected). 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.
+Radius by role (design refresh Phase 2, 7 Dec 2026): **16 panels** (cards, dialogs; `radius-panel`) / 12 menus and popovers / 8 controls / 6 chips, so size signals hierarchy. Every figure keeps its own card, the hero included; the hero leads by size (40px), not by losing its card (Ikram, 8 Dec 2026: a three-tier trial with the hero on the ground and the other KPIs in one hairline strip was rejected). 4-pt spacing grid. TradeZella-like density: 40px table rows, 20px card padding, full-width dashboard with 24px gutters.
 
 ### 5.4 Charts
 Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.

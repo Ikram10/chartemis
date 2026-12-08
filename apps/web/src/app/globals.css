@@ -198,13 +198,12 @@
 }
 
 /*
- * Figures are Archivo Semi-Condensed, so numerals read like instrument dials; titles stay Inter
- * (design refresh Phase 2, Ikram 8 Dec 2026).
+ * Figures and titles are both Inter (Ikram, 8 Dec 2026, after an Archivo trial); tabular figures
+ * keep columns aligned.
  */
 :root {
-  --font-figures: var(--font-archivo), var(--font-inter);
+  --font-figures: var(--font-inter);
   --font-titles: var(--font-inter);
-  --figures-stretch: 87.5%;
 }
 
 /* The three type voices (design-direction 5.2). */
@@ -217,7 +216,7 @@
 }
 /*
  * Page titles are Inter 600 24/30 (Q-E, Ikram 25 Nov 2026): a clear step under the 32px KPIs and
- * the 48px hero. Cinzel is the logotype's only voice (type-wordmark; V1.1 P1-1, Ikram 5 Dec 2026,
+ * the 40px hero. Cinzel is the logotype's only voice (type-wordmark; V1.1 P1-1, Ikram 5 Dec 2026,
  * reversing Q66): the streak numeral, milestone numbers and the sign-in headline are Inter.
  */
 @utility type-page-title {
@@ -238,7 +237,6 @@
 /* The journaling streak numeral and milestone numbers: Inter since V1.1 P1-1 (reverses Q66). */
 @utility type-milestone {
   font-family: var(--font-figures);
-  font-stretch: var(--figures-stretch);
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
@@ -255,7 +253,6 @@
 }
 @utility type-kpi {
   font-family: var(--font-figures);
-  font-stretch: var(--figures-stretch);
   font-size: 32px;
   line-height: 38px;
   font-weight: 600;
@@ -264,9 +261,8 @@
 }
 @utility type-kpi-hero {
   font-family: var(--font-figures);
-  font-stretch: var(--figures-stretch);
-  font-size: 48px;
-  line-height: 54px;
+  font-size: 40px;
+  line-height: 46px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;
