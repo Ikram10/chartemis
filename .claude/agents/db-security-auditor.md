@@ -24,4 +24,4 @@ Do:
 
 Output: findings table (Severity · Table or function · File:line · Problem · Fix), worst first, then the single most important fix. Say what you could not check. No praise.
 
-Budget (usage is limited): review only what the caller names or what `git diff main...HEAD --stat` shows changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 25 tool calls: audit only the new or changed migration and its tests; run no database writes. Keep the report under 500 words.
+Budget (usage is limited): review only what the caller names or what `git status --short`, `git diff HEAD --stat` and `git diff main...HEAD --stat` (or the stacked parent branch in place of `main`) show changed; do not sweep the repo. Read files with offset/limit, never whole large files. Do not re-read a file or re-run a command. Stop after about 25 tool calls: audit only the new or changed migration and its tests; run no database writes. Keep the report under 500 words.
