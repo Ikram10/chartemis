@@ -359,7 +359,8 @@
   padding: 3px;
   border-radius: var(--ct-radius-lg);
   background-color: var(--ct-surface);
-  box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
+  /* A hairline ring too, so the pill keeps its shape on Midnight, where the card shadow is faint (ui-reviewer). */
+  box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight), 0 0 0 1px var(--ct-border);
   & button:not([role="radio"]) {
     background-color: transparent;
   }
@@ -367,6 +368,11 @@
   & button[aria-expanded="true"],
   & button[aria-pressed="true"] {
     background-color: var(--ct-raised);
+  }
+  /* A pressed toggle (privacy) carries the same muted ring as a selected segment, not only an icon swap. */
+  & button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--ct-muted);
+    color: var(--ct-foreground);
   }
   & [role="radiogroup"] {
     background-color: transparent;
@@ -377,6 +383,10 @@
   height: 20px;
   margin-inline: 4px;
   background-color: var(--ct-border);
+  /* On a phone the folded controls wrap, so a divider would start a line: gaps group them instead. */
+  @media (width < 40rem) {
+    display: none;
+  }
 }
 
 /* Loader: an arrow gliding along its track. */
