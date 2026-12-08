@@ -29,7 +29,7 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
   const view = sessionView(data, id);
   if (!view) notFound();
   const sid = view.session.id;
-  const workbench = view.session.archived ? null : await loadWorkbench(view.session, view.trades.at(-1)?.openedAt ?? null);
+  const workbench = view.session.archived ? null : await loadWorkbench(view.session, view.trades.map((t) => t.openedAt));
   return (
     // V1.2 P1: Enter on the row, and "Grade #N", grade in a drawer over this page.
     <SessionGrading session={sid} load={loadSessionGrading}>

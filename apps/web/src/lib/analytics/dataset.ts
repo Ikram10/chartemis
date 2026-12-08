@@ -1,5 +1,5 @@
 import "server-only";
-import { EXIT_REASONS, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot } from "@chartemis/core";
+import { EXIT_REASONS, instrumentSpec, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot, type SizeUnit, type StepName } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -33,6 +33,9 @@ export interface LiveTrade extends AnalyticsTrade {
   readonly accountId: string;
   /** How the last exit happened (0032, typed trades only); null when not recorded. */
   readonly exitReason?: ExitReason | null;
+  /** The instrument's price step and size unit (V1.2 P2-a), so pips and sizes are never added across them; pips and lots when unknown. */
+  readonly stepName?: StepName;
+  readonly sizeUnit?: SizeUnit;
 }
 
 export interface Dataset {
@@ -175,7 +178,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     (f, t) => {
       const q = supabase
         .from("trades")
-        .select("id, account_id, backtest_session_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason")
+        .select("id, account_id, backtest_session_id, instrument_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason")
         .in("account_id", ids);
       return (scope.kind === "backtest" && scope.session ? q.eq("backtest_session_id", scope.session) : q)
         .is("archived_at", null)
@@ -206,6 +209,8 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     if (tag) tagsOf.set(row.trade_id, [...(tagsOf.get(row.trade_id) ?? []), tag]);
   }
   const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
+  // Archived instruments are still read, so a past trade keeps its step and unit.
+  const specOf = new Map(saved.instruments.map((i) => [i.id, instrumentSpec(i)]));
   const out: LiveTrade[] = rows
     .slice()
     .reverse()
@@ -237,6 +242,8 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         discretionary: t.discretionary,
         session: t.session,
         window: t.window,
+        stepName: specOf.get(t.instrument_id)?.stepName ?? "pip",
+        sizeUnit: specOf.get(t.instrument_id)?.unit ?? "lot",
         exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
         tags: tagsOf.get(t.id) ?? [],
         // An unreadable snapshot can't show a hard miss, so it never counts as a clean graded trade (Q154).

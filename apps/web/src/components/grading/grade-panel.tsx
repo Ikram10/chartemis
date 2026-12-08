@@ -52,7 +52,7 @@ import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ScoreRing, scoreText } from "./score-ring";
-import { GRADE_KEYS, isTypingTarget } from "./keys";
+import { isTypingTarget } from "./keys";
 
 
 /** The lab timer's clock, read in handlers and effects only. */
@@ -322,7 +322,7 @@ function Screenshot() {
       ) : (
         <>
           <ImageUp aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
-          <p className="type-label">Paste (Ctrl+V) or drop a screenshot</p>
+          <p className="type-label">Paste or drop a screenshot</p>
         </>
       )}
     </div>
@@ -363,7 +363,7 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
 }
 
 /** `onSaved`: the session's grading drawer (V1.2 P1) closes after Save, instead of going on through the queue. */
-export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: string; preset?: GradePreset; keysOpen?: boolean; onSaved?: (verdict: string) => void }) {
+export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: GradePreset; onSaved?: (verdict: string) => void }) {
   const router = useRouter();
   const { src, useGrading } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
@@ -386,7 +386,6 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
   // Money in the trade's own currency, hidden in privacy.
   const money = (value: number, options?: { signed?: boolean }) => (viewMode === "privacy" ? MASK : formatMoney(value, t.moneySymbol, options));
   const [current, setCurrent] = useState(0);
-  const [showKeys, setShowKeys] = useState(keysOpen);
   /** A refusal to save, shown beside the button; `said` is for screen readers only. */
   const [problem, setProblem] = useState("");
   const [said, setSaid] = useState("");
@@ -594,14 +593,12 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
       // Caps Lock and Shift don't change a shortcut.
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (k === "Escape") {
-        if (showKeys) setShowKeys(false);
         backToPanel();
         return;
       }
       // Buttons and chips handle their own Enter and Space.
       const onControl = (e.target as HTMLElement).closest?.("button, a, [role=radio], [role=checkbox]");
       if ((k === "Enter" || k === " ") && onControl) return;
-      if (k === "?") return setShowKeys((s) => !s);
       if (k === "ArrowDown" || k === "j" || k === "ArrowUp" || k === "k") {
         e.preventDefault();
         const at = navigable.indexOf(cur);
@@ -700,21 +697,13 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
         aria-keyshortcuts="a"
         onClick={(e) => markRest(e.timeStamp)}
       >
-        <Check aria-hidden strokeWidth={1.5} className="size-4" /> {restBlank ? `Mark all ${restBlank} met` : "All marked"}{" "}
-        <span aria-hidden className="type-micro font-mono opacity-80">
-          A
-        </span>
+        <Check aria-hidden strokeWidth={1.5} className="size-4" /> {restBlank ? `Mark all ${restBlank} met` : "All marked"}
       </Button>
       <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" aria-keyshortcuts="Enter" className={rail ? "flex-1" : undefined} disabled={saving} aria-busy={saving || undefined}>
         {saving ? (
           "Saving…"
         ) : (
-          <>
-            {saveLabel}{" "}
-            <span aria-hidden className="type-micro font-mono opacity-80">
-              Enter
-            </span>
-          </>
+          saveLabel
         )}
       </Button>
     </div>
@@ -801,7 +790,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} data-local-keys data-keys-open={showKeys ? "" : undefined} aria-labelledby="grade-title" className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}>
+    <div ref={root} tabIndex={-1} data-local-keys aria-labelledby="grade-title" className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           {/* In the session's drawer there is no queue: its title row names the trade. */}
@@ -836,24 +825,9 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
           </Button>
-          <Button variant="outline" className="max-md:hidden" data-keys-toggle aria-expanded={showKeys} onClick={() => setShowKeys((s) => !s)}>
-            Keys
-          </Button>
         </div>
       </div>
 
-      {showKeys ? (
-        <section aria-label="Keyboard keys" className="card-surface p-4">
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
-            {GRADE_KEYS.map(([key, what]) => (
-              <div key={key} className="flex gap-3">
-                <dt className="type-label w-20 shrink-0 font-mono">{key}</dt>
-                <dd className="type-label text-muted-foreground">{what}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ) : null}
 
       <div
         className={
@@ -912,7 +886,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             {t.rResult.kind !== "ok" ? (
               <div className="flex flex-col gap-1">
                 <label htmlFor="grade-stop" className="type-label text-muted-foreground">
-                  Initial stop (needed for R)<span className="max-md:hidden"> · T</span>
+                  Initial stop (needed for R)
                 </label>
                 <Input
                   ref={stopInput}
@@ -960,7 +934,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
                 <div
                   ref={modelGroup}
                   role="radiogroup"
-                  aria-label="Model (G)"
+                  aria-label="Model"
                   className="flex flex-wrap gap-1.5"
                   onKeyDown={(e) => {
                     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -1053,9 +1027,6 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
                 <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
                   <h2 id={`group-${g.id}`} className="type-card-title">{g.title}</h2>
                   <span className="flex items-center gap-2">
-                    {isCurrent ? (
-                      <span className="type-label rounded-sm bg-raised px-1.5 font-normal text-foreground max-md:hidden">{keyed.length === 1 ? "Key 1" : `Keys 1–${keyed.length}`}</span>
-                    ) : null}
                     {/* The section's blank rules in one click (V1.1 P0-6); a rule already marked keeps its result. */}
                     {/* Stays in place once the section is done, so nothing moves under the pointer and focus stays put. */}
                     {keyed.length > 0 ? (
@@ -1137,7 +1108,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
               {moreCategories.length ? (
                 <details ref={moreRef} open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)} className="flex flex-col gap-3">
                   <summary className="type-label cursor-pointer text-muted-foreground">
-                    More tags<span className="max-md:hidden"> (M)</span>
+                    More tags
                   </summary>
                   <div className="mt-3 flex flex-col gap-3">
                     {moreCategories.map((c) => (

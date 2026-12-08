@@ -158,15 +158,6 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
                     className={cn("type-body flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2", i === index ? "bg-raised text-foreground" : "text-muted-foreground")}
                   >
                     <span>{c.label}</span>
-                    {c.keys ? (
-                      <span className="flex gap-1" aria-label={`Shortcut ${c.keys}`}>
-                        {c.keys.split(" ").map((k, n) => (
-                          <kbd key={n} className="type-micro min-w-5 rounded border border-border px-1 text-center font-mono text-muted-foreground">
-                            {k}
-                          </kbd>
-                        ))}
-                      </span>
-                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -174,9 +165,6 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
           ))}
           {!shown.length ? <li className="type-body px-2 py-3 text-muted-foreground">Nothing matches “{query}”.</li> : null}
         </ul>
-        <p className="type-micro hidden border-t border-border px-3 py-2 text-muted-foreground normal-case md:block">
-          ↑ ↓ to move · Enter to open · Esc to close · On a trade, J older and K newer
-        </p>
       </DialogContent>
     </Dialog>
   );

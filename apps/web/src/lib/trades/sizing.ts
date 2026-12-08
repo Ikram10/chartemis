@@ -27,7 +27,7 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
       saved.settings ? loadAccountTrades(active, saved.settings.timeZone, new Date()) : Promise.resolve(new Map()),
       supabase
         .from("trades")
-        .select("account_id, instrument_id, symbol, model_id, discretionary, direction, lots, opened_at")
+        .select("account_id, instrument_id, symbol, model_id, discretionary, direction, lots, commission, opened_at")
         // Duplicate last trade copies your last live trade, never a replayed one (V1.2 P0-1).
         .in("account_id", active.filter((a) => !backtestTypes.has(a.typeId)).map((a) => a.id))
         .is("archived_at", null)
@@ -67,6 +67,7 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
           discretionary: row.discretionary,
           side: row.direction === "short" ? "Sell" : "Buy",
           lots: row.lots,
+          commission: Number(row.commission) || 0,
           label: `${row.symbol}, ${row.direction === "short" ? "short" : "long"}, ${day}`,
         }
       : null;

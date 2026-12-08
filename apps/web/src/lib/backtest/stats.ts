@@ -172,7 +172,8 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
       : []),
     labelSection(following, "window", "Execution windows", "Window", "By the execution window each trade opened in.", (t) => t.window, input.windowLabels ?? [], "No window", breakevenR),
     // Month and Week repeat the total on a short replay; Day & Time's own hideIfSingle keeps them out then.
-    ...dayTimeSections(following, breakevenR),
+    // Time of day keeps only the hours (and slots) traded (V1.2 P2-c): a replay of one session is a few rows, not 24.
+    ...dayTimeSections(following, breakevenR).map((sec) => (sec.id === "time" ? tradedOnly(sec) : sec)),
   ];
   const grid = gridOf(following, input.sessionLabels ?? []);
   const modelIds = new Set(following.flatMap((t) => (t.model ? [t.model] : [])));
@@ -206,4 +207,10 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
       breakevenR,
     ),
   };
+}
+
+/** A section without its empty buckets, in every variant; "No trades" rows say nothing on a short replay. */
+export function tradedOnly(section: BucketSection): BucketSection {
+  const keep = (bs: BucketSection["buckets"]) => bs.filter((b) => b.trades > 0);
+  return { ...section, buckets: keep(section.buckets), variants: section.variants?.map((v) => ({ ...v, buckets: keep(v.buckets) })) };
 }

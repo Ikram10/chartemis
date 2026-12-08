@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InfoTip } from "@/components/info-tip";
 import { cn } from "@/lib/utils";
-import { unitFor, useLots } from "@/lib/view-mode";
+import { usePageSize } from "@/components/steps-context";
+import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
 import { shownSign } from "@/lib/format";
 import { AmountText, pct, PlainText, shownValue, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -103,8 +104,8 @@ type TagMetric = "net" | "cost" | "winRate" | "trades" | "avgWin" | "avgLoss";
  * names read in full. Bars of tags under ~10 trades are drawn muted and say so in the tooltip.
  */
 function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; title: string; rows: readonly TagRowStats[]; initial: TagMetric; mistakes: boolean }) {
-  const { mode, base } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, base, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
   const [metric, setMetric] = useState<TagMetric>(initial);
   const items: { value: TagMetric; label: string }[] = [
@@ -249,10 +250,11 @@ export function TagReport({
   /** The URL's filters and date range, carried to the other categories. */
   query?: string;
 }) {
-  const { mode } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   const netLabel = useNetLabel();
-  const lots = useLots();
+  const size = usePageSize();
+  const lots = useLots(size.format);
   const [cross, setCross] = useState<CrossView>("net");
   const categoryId = rep.id;
   const mistakes = rep.mistakes;
@@ -380,7 +382,7 @@ export function TagReport({
                 <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
-                <TableHead className="type-micro text-right text-muted-foreground">Avg daily lots</TableHead>
+                <TableHead className="type-micro text-right text-muted-foreground">{size.unit === null ? "Avg daily size" : `Avg daily ${size.units}`}</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Avg win</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Avg loss</TableHead>
               </TableRow>
@@ -405,7 +407,7 @@ export function TagReport({
                     <TableCell className="text-right">
                       <AmountText amount={row.net} className="font-medium" muted={small} />
                     </TableCell>
-                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{lots(row.avgDailyVolume)}</TableCell>
+                    <TableCell className={cn("text-right font-mono tabular-nums", small && "text-muted-foreground")}>{size.unit === null ? "—" : lots(row.avgDailyVolume)}</TableCell>
                     <TableCell className="text-right">{row.avgWin ? <AmountText amount={row.avgWin} muted={small} /> : "—"}</TableCell>
                     <TableCell className="text-right">{row.avgLoss ? <AmountText amount={row.avgLoss} muted={small} /> : "—"}</TableCell>
                   </TableRow>
@@ -427,7 +429,7 @@ export function TagReport({
             onValueChange={setCross}
             options={[
               { value: "winRate", label: "Win rate" },
-              { value: "net", label: mode === "pips" ? "Pips" : "Net" },
+              { value: "net", label: mode === "pips" ? `${(step ?? "pip")[0]!.toUpperCase()}${(step ?? "pip").slice(1)}s` : "Net" },
               { value: "trades", label: "Trades" },
             ]}
           />

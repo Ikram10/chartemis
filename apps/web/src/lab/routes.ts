@@ -744,6 +744,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The live Filters and Date range kept in the URL (5A): EUR/USD shorts, 2–13 Nov, with their chips, the scope line and the KPI row greyed under 10 trades.",
   },
   {
+    path: "/lab/app-shell/with-trades?steps=mixed" as Route,
+    title: "Signed-in app, trades in pips and points",
+    description: "V1.2 P2-a: with trades in different price steps the pips view is off (its reason on the switch) and figures read in R, as money does with mixed currencies.",
+  },
+  {
+    path: "/lab/app-shell/with-trades?steps=tick" as Route,
+    title: "Signed-in app, every trade in ticks",
+    description: "V1.2 P2-a: the pips option and its figures say ticks when every trade shares that step (choose ticks on the switch to see them).",
+  },
+  {
     path: "/lab/app-shell/with-trades?range=last-month" as Route,
     title: "Signed-in app, no trades match",
     description: "A date range with no trades (5A): the no-match state with Clear filters.",
@@ -983,11 +993,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Grade: discretionary",
     description: "Sample state: Discretionary on; the verdict reads Discretionary and the risk is above the 0.5% discretionary cap.",
   },
-  {
-    path: "/lab/grade/19-nov/keys" as Route,
-    title: "Grade: the keys",
-    description: "The keyboard keys shown in the panel.",
-  },
+  
   {
     path: "/lab/grade/done" as Route,
     title: "All graded",

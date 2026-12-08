@@ -46,6 +46,9 @@ export interface PeriodFigures {
   /** The shared size unit ("lot") and price step ("pip") when there is one. */
   readonly sizeUnit: string | null;
   readonly stepName: string | null;
+  /** The units and steps a mixed period holds, sorted, for its reason ("lots and contracts"); empty when it shares one. */
+  readonly mixedUnits: readonly string[];
+  readonly mixedSteps: readonly string[];
   /** Wins over trades with a result; null with none. */
   readonly winRatePct: number | null;
   /** Net R of the wins ÷ net R of the losses; null with no loss. */
@@ -129,6 +132,8 @@ export function periodFigures(rows: readonly TradeListRow[], accounts: readonly 
     volume: units.size <= 1 ? sum(live.map((t) => t.lots ?? 0)) : null,
     sizeUnit: units.size === 1 ? [...units][0]! : units.size === 0 ? "lot" : null,
     stepName: steps.size === 1 ? [...steps][0]! : steps.size === 0 ? "pip" : null,
+    mixedUnits: units.size > 1 ? [...units].sort() : [],
+    mixedSteps: steps.size > 1 ? ["pip", "tick", "point"].filter((x) => steps.has(x)) : [],
     winRatePct: c.winRatePct,
     profitFactor: c.profitFactor,
     result: dayResult(live.map((t) => t.r), band),

@@ -1780,6 +1780,8 @@
 - **Audit fixes:** a backtest trade's grade page leads back to its session (no queue chips, Save not Save & next); the grading drawer's Save; "Stop needed" in the queue clears once a usable stop is typed; the session list shows each trade's grade and exit, with Grade again.
 - **Decided (Ikram, 7 Dec 2026):** warnings are foreground text with an ochre ⚠ (`text-warn`), never ochre words; ochre stays on icons, outlines and chips; amber chips are ink text on an ochre tint with an ochre edge (`chip-warn`); Marble ochre is #A85200. The Grade queue is a left rail beside the panel from 1280px (a chip row below). design-direction §2.3a and §5.1.
 
+- **PR #104 merged** into `main` (`7aad56b`) on Ikram's approval (7 Dec 2026), CI green. No migration.
+
 ## Design refresh (7 Dec 2026; branch `claude/project-thread-8fv945`)
 - **Audit and plan approved by Ikram (7 Dec):** D1–D5 yes (a brass "precision instrument" direction; brass in Marble; a Midnight shell in Marble; heat map, discipline and progress in brass; an Archivo trial for numerals and titles in Phase 2). Four phases: brand, hierarchy and type, charts, moments.
 - **Phase 1 built:** the `brass` token and Marble stone ground (tokens.json, globals.css), the Midnight shell in both themes, the hunt line with its arrowhead (`components/charts/hunt-line-end.tsx`), brass for earned and selected states, sentence-case labels, the balance line in ink. ui-reviewer: no blockers; its majors fixed (balance line, a guard test that brass is never text). Not done: today-card's news "warning" lines stay moonlight (Q33 warnings are information).
@@ -1794,8 +1796,13 @@
 - **KPI row (Ikram, 8 Dec):** Net R no longer sits alone. From 1024px to 1439px it is a tall card beside a 2×2 of the other four; from 1440px all five share one row; below 1024px Net spans the row above the 2×2 (`KPI_GRID`, shared by the lab, live and empty rows).
 - **Page header toolbar (Ikram, 8 Dec):** one grouped toolbar (accounts and dates · filters and views · units · a Privacy eye toggle), sticky from `md` with a hairline once scrolled (design-direction §2.1). Next on his go-ahead: customisable Dashboard widgets with snapping drag and drop (dnd-kit; KPI row fixed; S/M/L on a 12-column grid; hide and re-add; keyboard moves; desktop only), the layout saved in his account (a migration, staging first).
 
+## V1.2 P2-b and shortcuts hidden (8 Dec 2026; branch `claude/project-thread-x3z4qr`, PR #105; no migration)
+- **Ikram (8 Dec):** keep keyboard shortcuts working but show none in the UI (no key chips, hints or "(B)" labels; `aria-keyshortcuts` stays); improve backtesting so it is effective and enjoyable.
+- **Built:** the workbench row gains Exit at (Target · Stop · Entry) buttons and a visible "Save, grade later"; "Trade #N saved" in replay order; the next trade starts on the next market day (also on Add trade from a session); the running strip shows a sample-goal bar and the session's hunt line by trade number; "Open (zone)" in the trade list; "not recorded" for exits with no reason; partials and the rest must each reach the instrument's smallest size. Details in `docs/phases/v1-2.md` "P2-b built".
+- **Reviews:** rules-auditor and server-code-reviewer: no blockers; minors fixed (rates refusal focus, a stable trade number after quick saves).
+
 ## Next actions, in order
-1. **V1.2 is live** (7 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
+1. **V1.2 is live** (7 Dec). **V1.2 P2 polish** planned in `docs/phases/v1-2.md` "P2" (three PRs: units, the workbench, stats and copy), for Ikram's approval. Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
 4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.

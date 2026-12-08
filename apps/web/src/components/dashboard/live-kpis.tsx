@@ -7,7 +7,8 @@ import { StatWidget } from "@/components/stat-widget";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatR } from "@/lib/format";
-import { formatMoney, unitFor, useShownMode, type ViewMode } from "@/lib/view-mode";
+import { formatMoney, grossStepsLabel, unitFor, unitIn, useShownMode, type ViewMode } from "@/lib/view-mode";
+import { usePageSteps } from "@/components/steps-context";
 
 /** The Dashboard's first row on real trades, already worked out on the server (core stats, nullable R). */
 export interface KpiFigures {
@@ -123,7 +124,10 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
   const mode = useShownMode(k.currency === null);
   const r = useMemo(() => unitFor("r"), []);
   const pct = useMemo(() => unitFor("percent"), []);
-  const pips = useMemo(() => unitFor("pips"), []);
+  // The page's own step words (V1.2 P2-a); with steps mixed the pips view shows R (`useShownMode`).
+  const step = usePageSteps().step;
+  const pips = useMemo(() => unitIn("pips", step), [step]);
+  const label = (m: ViewMode) => (m === "pips" ? grossStepsLabel(step) : NET_LABEL[m]);
   const money = useMemo(() => (k.currency ? (v: number) => formatMoney(v, CURRENCY_SYMBOL[k.currency!]) : null), [k.currency]);
   // A figure that leaves trades with no R out says how many it used (feature-parity, nullable R).
   const ofR = k.withR < k.trades ? `of ${k.withR} with R` : undefined;
@@ -146,15 +150,15 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
   return (
     <div className={GRID}>
       {net.value === null ? (
-        <EmptyStat label={NET_LABEL[mode]} definition={KPI_DEFS.net} why={net.why} detail={netDetail} />
+        <EmptyStat label={label(mode)} definition={KPI_DEFS.net} why={net.why} detail={netDetail} />
       ) : (
         <StatWidget
-          label={NET_LABEL[mode]}
+          label={label(mode)}
           value={net.value}
           format={net.format}
           hero
           result={resultBySign(net.value, net.digits)}
-          definition={mode === "pips" ? "Sum of every trade's price move, in pips, before costs. Not net: R and money include commission, fees and swap." : KPI_DEFS.net}
+          definition={mode === "pips" ? `Sum of every trade's price move, in ${step ?? "pip"}s, before costs. Not net: R and money include commission, fees and swap.` : KPI_DEFS.net}
           detail={netDetail}
         />
       )}

@@ -4,7 +4,7 @@ import { challengeView } from "@/lib/accounts/challenge";
 import { LAB_INSTANT } from "@/lab/challenge-data";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
-import { stopSignals, todayLimits, todayView, type TodayAccount, type TodayBuffer, type TodayView } from "./today";
+import { fullRiskRoom, stopSignals, todayLimits, todayView, type TodayAccount, type TodayBuffer, type TodayView } from "./today";
 
 const known = (b: TodayBuffer | undefined) => {
   if (!b || b.state !== "known") throw new Error("expected a known buffer");
@@ -184,5 +184,14 @@ describe("stopSignals (V1.1 P1-12, F8)", () => {
   });
   it("leaves an account with no 1R (Risk per trade off) to its hit flag", () => {
     expect(stopSignals(view([buffer("FTMO", null)]))).toEqual([]);
+  });
+
+  it("names how many full-risk trades the room covers when fewer than the trades left (V1.2 P2-c)", () => {
+    expect(fullRiskRoom(view([buffer("FTMO", 2.4)], { left: 3, taken: 0, max: 3 }))).toBe(2);
+    expect(fullRiskRoom(view([buffer("FTMO", 0.6)], { left: 2, taken: 1, max: 3 }))).toBe(0);
+    expect(fullRiskRoom(view([buffer("FTMO", 3)], { left: 3, taken: 0, max: 3 }))).toBeNull();
+    expect(fullRiskRoom(view([buffer("A", 5), buffer("B", 1.5)], { left: 3, taken: 0, max: 3 }))).toBe(1);
+    expect(fullRiskRoom(view([buffer("FTMO", null)], { left: 3, taken: 0, max: 3 }))).toBeNull();
+    expect(fullRiskRoom(view([buffer("FTMO", 1)], null))).toBeNull();
   });
 });

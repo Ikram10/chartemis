@@ -285,6 +285,11 @@ export function LiveTradeBody({
                     <>
                       <Row label={`${words.Units} traded`}>
                         <Mono>{lotsText}</Mono>
+                        {trade.instrumentKnown ? null : (
+                          <span className="type-label block text-warn">
+                            {trade.symbol} isn&apos;t in your instruments, so its size and steps read as lots and pips.
+                          </span>
+                        )}
                       </Row>
                       <Row label={`Gross ${words.steps}`}>{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
                       <Row label={`${words.Step} value`}>{trade.pipValuePerLot === null || trade.lots === null ? <span className="text-muted-foreground">Not known</span> : money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
@@ -457,7 +462,7 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
           <Icon aria-hidden strokeWidth={1.5} />
         </TooltipTrigger>
         <TooltipContent>
-          {label} <kbd className="font-mono">{shortcut === "older" ? "J" : "K"}</kbd>
+          {label}
         </TooltipContent>
       </Tooltip>
     ) : (

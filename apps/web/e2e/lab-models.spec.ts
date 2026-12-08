@@ -38,7 +38,7 @@ test("reword a rule: it saves, and Undo puts it back", async ({ page }) => {
   await text.fill("Resting limit order.");
   await text.press("Tab");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
-  await page.getByRole("button", { name: /^Undo Ctrl\+Z\s*,\s*Saved "Resting limit order\."$/ }).click();
+  await page.getByRole("button", { name: /^Undo\s*,\s*Saved "Resting limit order\."$/ }).click();
   await expect(text).toHaveValue("Limit order.");
 });
 
@@ -53,7 +53,7 @@ test("Enter adds the next rule, empty and focused; left empty, it disappears", a
   await expect(added).toBeFocused();
   await added.press("Escape");
   await expect(page.getByLabel("Rule 5 in Execution & Risk", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Undo Ctrl+Z", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 });
 
 test("Escape cancels an edit: nothing is saved", async ({ page }) => {
@@ -64,7 +64,7 @@ test("Escape cancels an edit: nothing is saved", async ({ page }) => {
   await text.pressSequentially(" OOPS");
   await text.press("Escape");
   await expect(text).toHaveValue("Limit order.");
-  await expect(page.getByRole("button", { name: "Undo Ctrl+Z", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 });
 
 test("change a rule's kind to Hard rule, and toggle a graded section", async ({ page }) => {

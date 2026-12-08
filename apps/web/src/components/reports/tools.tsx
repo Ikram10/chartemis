@@ -10,6 +10,7 @@ import { chartTheme, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
 import { unitFor } from "@/lib/view-mode";
 import { isSmallSample } from "@/components/sample-size";
+import { InfoTip } from "@/components/info-tip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -330,7 +331,7 @@ export function PivotReport({ view }: { view: PivotView }) {
         <h2 id="pivot-grid" className="type-card-title">
           {view.metrics.find((m) => m.id === view.metric)?.label} by {rowLabel.toLowerCase()} and {colLabel.toLowerCase()}
         </h2>
-        <p className="type-label text-muted-foreground">Each cell shows its trade count under the figure; under 10 trades it is greyed. A trade with several tags counts once per tag.</p>
+        <p className="type-label text-muted-foreground">Each cell shows its trade count under the figure. A trade with several tags counts once per tag. <InfoTip label="About greyed cells" text="A cell from fewer than 10 trades is greyed." /></p>
         {g.rows.length ? (
           <Table className="text-[13px]" scrollLabel="Pivot grid">
             <TableHeader>

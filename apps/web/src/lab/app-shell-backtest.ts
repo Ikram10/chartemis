@@ -90,6 +90,7 @@ export function labWorkbench(id: string): WorkbenchData | null {
     sizing: { riskPct: s.riskPct, commissionPerLot: s.commissionPerLot, rates: s.fxRates },
     range: { from: s.rangeFrom, to: s.rangeTo, label: rangeLabel(s.rangeFrom, s.rangeTo) },
     startDate: last ? dateKeyIn(new Date(last.openedAt), s.chartZone ?? LAB_BACKTEST.timeZone) : s.rangeFrom,
+    opens: LAB_BACKTEST_SESSIONS.trades.filter((t) => t.session === id).map((t) => new Date(t.openedAt).getTime()),
     chartZone: s.chartZone,
     needsInstrument: false,
     blocked: null,

@@ -1,6 +1,6 @@
 "use client";
 
-import { dayResult, templateToDoc, type NoteDoc } from "@chartemis/core";
+import { dayResult, instrumentWords, templateToDoc, type Instrument, type NoteDoc } from "@chartemis/core";
 import { ArrowUpRight, Ellipsis, FolderInput, RotateCcw, Star, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Textarea } from "@/components/ui/textarea";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatPips } from "@/components/trade/price-format";
-import { formatR, roundTo } from "@/lib/format";
+import { formatR } from "@/lib/format";
 import type { NotebookResult } from "@/lib/notebook/actions";
 import type { DayTrade, JournalDayFull, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
@@ -293,6 +293,8 @@ export function OwnNotePane({
   );
 }
 
+const capital = (w: string) => `${w[0]!.toUpperCase()}${w.slice(1)}`;
+
 /** The trade's figures for the strip, in the view mode (R stays visible in privacy; money doesn't). */
 function useTradeFigures(trade: TradeListRow, currency: string) {
   const mode = useViewMode((s) => s.mode);
@@ -308,10 +310,12 @@ function useTradeFigures(trade: TradeListRow, currency: string) {
       : mode === "currency" || !hasR
         ? { label: "Net result", text: money(trade.net), tone: hasR ? tone : "" }
         : { label: "Net result · R", text: formatR(trade.r!), tone };
+  const w = instrumentWords({ unit: (trade.sizeUnit ?? undefined) as Instrument["unit"], stepName: (trade.stepName ?? undefined) as Instrument["stepName"] });
   const figures: Figure[] = [
     { label: "Side", value: trade.direction === "long" ? "Long" : "Short" },
-    ...(trade.lots !== null ? [{ label: "Lots", value: mode === "privacy" ? MASK : String(roundTo(trade.lots, 2)), mono: true }] : []),
-    ...(trade.pips !== null ? [{ label: "Gross pips", value: formatPips(trade.pips), mono: true }] : []),
+    // The instrument's own words (V1.2 P2-a): contracts and ticks, not always lots and pips.
+    ...(trade.lots !== null ? [{ label: capital(w.units), value: mode === "privacy" ? MASK : w.sizeNumber(trade.lots), mono: true }] : []),
+    ...(trade.pips !== null ? [{ label: `Gross ${w.steps}`, value: formatPips(trade.pips), mono: true }] : []),
     ...(hasR && mode === "currency" ? [{ label: "R", value: formatR(trade.r!), tone }] : []),
     ...(!hasR || mode !== "currency" ? (trade.net !== null ? [{ label: "Net", value: money(trade.net), tone: hasR ? tone : "" }] : []) : []),
     { label: "Model", value: trade.discretionary ? `${trade.modelName ?? "No model"} · Discretionary` : (trade.modelName ?? "Not set") },

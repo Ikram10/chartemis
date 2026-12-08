@@ -12,7 +12,7 @@ import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -346,6 +346,20 @@ const timeIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2
  * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
  * graded (app); without it the lab says what "Grade #N" will do.
  */
+/**
+ * The workbench's two panes (Ikram, 8 Dec 2026): from 1680px the ticket sits on the left and the session's
+ * trades on the right, so each saved trade lands beside the row it came from. Below that they stack.
+ */
+export function SessionPanes({ ticket, trades }: { ticket: ReactNode; trades: ReactNode }) {
+  if (!ticket) return <>{trades}</>;
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 min-[1680px]:grid-cols-2 [&>*]:min-w-0">
+      {ticket}
+      {trades}
+    </div>
+  );
+}
+
 export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/London" }: { trades: readonly BacktestTrade[]; tradeBase?: string; timeZone?: string }) {
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
   // The session's grading page (any account, not just the header's), which returns here after Save.
@@ -363,7 +377,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
       <Table className="text-[13px]">
         <TableHeader>
           <TableRow>
-            {["#", "Market date", "Open", "Side", "Exit", "Net R", "Grade"].map((h, i) => (
+            {["#", "Market date", `Open (${timeZone === "UTC" ? "UTC" : (timeZone.split("/").pop() ?? timeZone).replace(/_/g, " ")})`, "Side", "Exit", "Net R", "Grade"].map((h, i) => (
               <TableHead key={h} className={cn("type-micro text-muted-foreground", i === 5 && "text-right", i === 6 && "pl-6")}>
                 {h}
               </TableHead>
@@ -391,7 +405,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 <TableCell className="text-right">
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
-                <TableCell className={cn("pl-6", g.tone)}>
+                <TableCell className={cn("whitespace-normal pl-6", g.tone)}>
                   {g.toGrade && grading && !gradeHref ? (
                     <button type="button" onClick={(e) => grading.open(t.id, `#${t.n}`, e.currentTarget)} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Grade #{t.n}
@@ -467,6 +481,51 @@ export function AllLoggedLine({ all, counted }: { all: BtFigures; counted: numbe
   );
 }
 
+/** The sample goal as a thin bar under its count: how far the session is toward a sample worth reading. */
+function SampleGoalBar({ done, goal }: { done: number; goal: number }) {
+  const share = Math.min(1, done / goal);
+  return (
+    <span aria-hidden className="block h-1.5 w-28 overflow-hidden rounded-full bg-raised">
+      <span className={"block h-full rounded-full bg-moonlight transition-[width] duration-300"} style={{ width: `${share * 100}%` }} />
+    </span>
+  );
+}
+
+/**
+ * The session's hunt line (V1.2 P2-b): cumulative net R by trade number over the same trades as the
+ * figures beside it, so each saved trade visibly moves it. Small and still; it draws in once.
+ */
+export function SessionSparkline({ curve }: { curve: BtSessionRow["curve"] }) {
+  if (curve.length < 2) return null;
+  const W = 440;
+  const H = 64;
+  const pad = 6;
+  const values = [0, ...curve.map((p) => p.cumR)];
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2);
+  const y = (v: number) => pad + (1 - (v - lo) / span) * (H - pad * 2);
+  const d = values.map((v, i) => `${i ? "L" : "M"} ${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const last = values.length - 1;
+  const angle = (Math.atan2(y(values[last]!) - y(values[last - 1]!), x(last) - x(last - 1)) * 180) / Math.PI;
+  const end = values[last]!;
+  return (
+    <div className="ml-auto flex min-w-[240px] max-w-[440px] flex-1 flex-col gap-1 max-md:ml-0">
+      <dt className="type-label text-muted-foreground">By trade number</dt>
+      <dd className="hunt-draw">
+        <svg width="100%" height={H} preserveAspectRatio="xMaxYMid meet" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cumulative net R by trade number: ${formatR(end)} after ${curve.length} trades`} className="overflow-visible">
+          <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke={chartTheme.colors.cursor} strokeDasharray="2 4" />
+          <path className="hunt-line" d={d} fill="none" stroke={chartTheme.colors.cumulative} strokeWidth={chartTheme.huntLine.strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
+          <g transform={`translate(${x(last)} ${y(end)}) rotate(${angle})`} aria-hidden>
+            <path className="hunt-arrow" d="M 3 0 L -9 -5.5 L -6 0 L -9 5.5 Z" fill={chartTheme.colors.cumulative} stroke={chartTheme.colors.surface} strokeWidth={1.25} strokeLinejoin="round" />
+          </g>
+        </svg>
+      </dd>
+    </div>
+  );
+}
+
 export function RunningStrip({ session, description, privateDescription, gradesRead = true }: { session: BtSessionRow; description: string; privateDescription?: string; gradesRead?: boolean }) {
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
@@ -488,7 +547,20 @@ export function RunningStrip({ session, description, privateDescription, gradesR
         <Fig label="Discipline" muted={small} tip={`Figures count the ${f.trades} rule-following graded trades. Discretionary and ungraded trades are counted apart.`}>
           {discipline(f.discipline)}
         </Fig>
-        <Fig label="Sample goal">{session.goal ? `${f.trades} of ${session.goal}` : "—"}</Fig>
+        <div className="flex flex-col gap-1">
+          <dt className="type-label text-muted-foreground">Sample goal</dt>
+          <dd className="type-body flex flex-col gap-1.5 font-medium tabular-nums">
+            {session.goal ? (
+              <>
+                <span>{f.trades >= session.goal ? `${f.trades} of ${session.goal} · reached` : `${f.trades} of ${session.goal}`}</span>
+                <SampleGoalBar done={f.trades} goal={session.goal} />
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </div>
+        <SessionSparkline curve={session.curve} />
       </dl>
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
       <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
@@ -852,8 +924,9 @@ function GapHero({ view }: { view: CompareView }) {
         </Fig>
       </dl>
       {view.smallSample ? (
-        <p className="type-label basis-full text-muted-foreground" role="note">
-          Fewer than 30 trades a side: differences may be noise. Figures under 10 trades are greyed.
+        <p className="type-label flex basis-full flex-wrap items-center gap-2 text-muted-foreground" role="note">
+          Fewer than 30 trades a side: differences may be noise.
+          <LowSamplePill text="Figures from fewer than 10 trades are greyed." />
         </p>
       ) : null}
     </section>

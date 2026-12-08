@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 /** 3R-iii: the grading lab (in memory, nothing saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/grade", "/lab/grade/12-oct", "/lab/grade/19-nov/rule-break", "/lab/grade/19-nov/discretionary", "/lab/grade/19-nov/keys", "/lab/grade/done"];
+const ROUTES = ["/lab/grade", "/lab/grade/12-oct", "/lab/grade/19-nov/rule-break", "/lab/grade/19-nov/discretionary", "/lab/grade/done"];
 
 for (const theme of THEMES)
   for (const route of ROUTES)

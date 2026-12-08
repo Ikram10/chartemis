@@ -1,7 +1,7 @@
 import "server-only";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
+import { AccountControl, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { FiguresUnavailable } from "@/components/dashboard/app-dashboard";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { NoMatches } from "@/components/filters/filter-scope";
@@ -74,7 +74,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} noRange={tab === "calendar"} />}
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}
-          viewMode={<UnitControl pathname={pathname} />}
+          viewMode={<UnitControl pathname={pathname} withSteps />}
         />
         <ReportsLayout
           nav={
@@ -84,7 +84,9 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           }
         >
           <Suspense fallback={<BodySkeleton tab={tab} />}>
-            <Body tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
+            <WithSteps notice pathname={pathname}>
+              <Body tab={tab} category={category} pathname={pathname} searchParams={searchParams} />
+            </WithSteps>
           </Suspense>
         </ReportsLayout>
       </div>

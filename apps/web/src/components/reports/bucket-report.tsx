@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { MASK, unitFor, useLots, useViewMode } from "@/lib/view-mode";
+import { MASK, unitIn, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
 import { useROnly } from "./reports-context";
 import { AmountText, Figure, pct, PlainText, ratio, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -22,6 +22,35 @@ import { AmountText, Figure, pct, PlainText, ratio, shownValue, SignedRText, sig
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
 const plural = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
+
+/**
+ * One R range for every bucket chart on a page (V1.2 P2-c, the backtest Stats tab): each chart's axis also
+ * spans these extremes, so a bar in one section compares with a bar in another. Net R and average R only.
+ */
+type SharedRange = { readonly net: readonly number[]; readonly avgR: readonly number[] };
+const SharedRangeContext = createContext<SharedRange | null>(null);
+
+export function SharedBucketRange({ sections, children }: { sections: readonly BucketSection[]; children: ReactNode }) {
+  const range = useMemo<SharedRange>(() => {
+    const all = sections.flatMap((s) => [...s.buckets, ...(s.variants ?? []).flatMap((v) => v.buckets)]).filter((b) => b.trades > 0);
+    const ends = (vs: readonly number[]) => (vs.length ? [Math.min(...vs), Math.max(...vs)] : []);
+    return { net: ends(all.flatMap((b) => (b.net.r === null ? [] : [b.net.r]))), avgR: ends(all.flatMap((b) => (b.avgR === null ? [] : [b.avgR]))) };
+  }, [sections]);
+  return <SharedRangeContext.Provider value={range}>{children}</SharedRangeContext.Provider>;
+}
+
+/** A bucket name on the chart's axis, cut to one line with an ellipsis; the full name is its tooltip and the table's. */
+const AXIS_CHARS = 22;
+function BucketTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const full = payload?.value ?? "";
+  const cut = full.length > AXIS_CHARS ? `${full.slice(0, AXIS_CHARS - 1).trimEnd()}…` : full;
+  return (
+    <text x={x} y={y} dy={4} textAnchor="end" fill={tick.fill} fontSize={tick.fontSize}>
+      {cut !== full ? <title>{full}</title> : null}
+      {cut}
+    </text>
+  );
+}
 
 type Metric = "net" | "winRate" | "avgR" | "trades";
 
@@ -32,7 +61,11 @@ function useBucketLabel(section: BucketSection) {
     if (!section.lots || !b.range) return b.label;
     if (mode === "privacy") return `Size band ${index + 1}`;
     const { lo, hi } = b.range;
-    return lo === hi ? `${lo.toFixed(2)} lots` : `${lo.toFixed(2)}–${hi.toFixed(2)} lots`;
+    const unit = section.unit ?? "lot";
+    // Lots keep two decimals; whole contracts and shares read as whole numbers.
+    const d = unit === "lot" || !Number.isInteger(lo) || !Number.isInteger(hi) ? 2 : 0;
+    const units = lo === hi && hi === 1 && d === 0 ? unit : `${unit}s`;
+    return lo === hi ? `${lo.toFixed(d)} ${units}` : `${lo.toFixed(d)}–${hi.toFixed(d)} ${units}`;
   };
 }
 
@@ -42,8 +75,8 @@ function LowSample({ trades }: { trades: number }) {
 
 /** Horizontal bars, one per bucket; coloured by the sign shown (Q76), greyed under ~10 trades with a loss outline kept. */
 function BucketChart({ title, buckets, metric, labelOf }: { title: string; buckets: readonly RepBucket[]; metric: Metric; labelOf: (b: RepBucket, i: number) => string }) {
-  const { mode, base } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, base, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   // A bucket with no figure in the metric (no trades, or no R) has no bar, never a 0 bar that reads as a result.
   const data = buckets.map((b, i) => {
     const raw = metric === "net" ? (b.trades ? shownValue(b.net, mode, base) : null) : metric === "winRate" ? b.winRatePct : metric === "avgR" ? b.avgR : b.trades;
@@ -51,7 +84,11 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
     return { label: labelOf(b, i), v, missing: raw === null, sign: shownSign(v), trades: b.trades, small: isSmallSample(b.trades), breakeven: b.key === "be" };
   });
   const amount = metric === "net";
-  const xAxis = metric === "winRate" ? { domain: [0, 100] as [number, number], ticks: [0, 20, 40, 60, 80, 100] } : amount ? axisFor(unit, data.map((d) => d.v)) : niceAxis(data.map((d) => d.v));
+  const shared = useContext(SharedRangeContext);
+  // The page's shared R range joins this chart's own values (net only when it reads in R).
+  const extra = !shared ? [] : metric === "avgR" ? shared.avgR : amount && unit.mode === "r" ? shared.net : [];
+  const values = [...data.map((d) => d.v), ...extra];
+  const xAxis = metric === "winRate" ? { domain: [0, 100] as [number, number], ticks: [0, 20, 40, 60, 80, 100] } : amount ? axisFor(unit, values) : niceAxis(values);
   const fmt = (d: (typeof data)[number]) => (d.missing ? (d.trades ? "— no trades with R" : "No trades") : amount ? unit.full(d.v) : metric === "avgR" ? signedR(d.v) : metric === "winRate" ? `${Math.round(d.v)}%` : `${d.v}`);
   const signed = metric === "net" || metric === "avgR";
   const fill = (d: (typeof data)[number]) => {
@@ -79,7 +116,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
             interval={0}
             tickFormatter={(v: number) => (amount ? unit.tick(v, stepOf(xAxis.ticks)) : metric === "avgR" ? `${v}R` : metric === "winRate" ? `${v}%` : `${v}`)}
           />
-          <YAxis type="category" dataKey="label" width={160} tickLine={false} axisLine={false} tick={tick} interval={0} />
+          <YAxis type="category" dataKey="label" width={160} tickLine={false} axisLine={false} tick={<BucketTick />} interval={0} />
           <ReferenceLine x={0} stroke={colors.cursor} />
           <Tooltip
             cursor={{ fill: colors.grid }}
@@ -136,6 +173,8 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell>
                 <span className="flex items-center gap-2">
                   <span className={cn((b.none || !b.trades) && "text-muted-foreground")}>{labelOf(b, i)}</span>
+                  {/* The greying is visual; a screen reader hears it with the row (V1.2 P2-c). */}
+                  {small && b.trades ? <span className="sr-only">(low sample)</span> : null}
                 </span>
               </TableCell>
               <TableCell className="text-right tabular-nums">
@@ -375,7 +414,8 @@ function ShareList({ shares, tag, muted }: { shares: RepResultSide["bySession"];
  * decided on net R with each trade's own breakeven. A trade with no R sits on no side.
  */
 export function WinsLossesReport({ view }: { view: WinsLossesView }) {
-  const lots = useLots();
+  // Lots to two decimals; whole contracts and shares as whole numbers (masked in privacy).
+  const lots = useLots((n) => (view.sizeUnit && view.sizeUnit !== "lot" && Number.isInteger(n) ? String(n) : n.toFixed(2)));
   const ratioR = view.win.avg?.r !== null && view.win.avg && view.loss.avg?.r ? view.win.avg.r! / Math.abs(view.loss.avg.r) : null;
   const smallRatio = isSmallSample(view.win.trades) || isSmallSample(view.loss.trades);
   const rows: { label: string; definition?: string; cell: (s: RepResultSide, small: boolean) => ReactNode }[] = [
@@ -383,7 +423,11 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
     { label: "Net", cell: (s, small) => (s.net ? <AmountText amount={s.net} muted={small} /> : <span className="text-muted-foreground">—</span>) },
     { label: "Average", cell: (s, small) => (s.avg ? <AmountText amount={s.avg} muted={small} /> : <span className="text-muted-foreground">—</span>) },
     { label: "Average hold", cell: (s) => <span className="tabular-nums">{hold(s.avgHoldMin)}</span> },
-    { label: "Average size", cell: (s) => <span className="tabular-nums">{s.avgLots === null ? "—" : `${lots(s.avgLots)} lots`}</span> },
+    {
+      label: "Average size",
+      ...(view.sizeUnit === null ? { definition: "Not shown: your trades are sized in different units (lots, contracts or shares), which aren't averaged together." } : {}),
+      cell: (s) => <span className="tabular-nums">{s.avgLots === null ? "—" : `${lots(s.avgLots)} ${view.sizeUnit ?? "lot"}s`}</span>,
+    },
     {
       label: "Average planned R",
       definition: "Target ÷ stop distance, over the trades with both.",
@@ -465,7 +509,7 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
             ))}
           </TableBody>
         </Table>
-        {SIDES.some((s) => view[s.key].trades > 0 && isSmallSample(view[s.key].trades)) ? <p className="type-label text-muted-foreground">A side under 10 trades is greyed.</p> : null}
+        {SIDES.some((s) => view[s.key].trades > 0 && isSmallSample(view[s.key].trades)) ? <LowSamplePill text="A side from fewer than 10 trades is greyed." /> : null}
       </section>
     </div>
   );

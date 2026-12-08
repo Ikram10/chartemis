@@ -160,7 +160,9 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
   // Each partial's size, rounded down to the step; the last exit takes the rest, which must be a size too.
   const partLots = partials.map((x) => floorToStep((lots * x.pct) / 100, sizeStep));
   const restLots = Math.round((lots - partLots.reduce((t, l) => t + l, 0)) * 1e8) / 1e8;
-  if (partLots.some((l) => !(l > 0)) || !(restLots > 0)) return none("partials");
+  // Each part must be a size you could trade: above 0 and at least the instrument's smallest size (V1.2 P2-b).
+  const tradable = (l: number) => l > 0 && l >= minSize - 1e-9;
+  if (!partLots.every(tradable) || !tradable(restLots)) return none("partials");
   // In time order (all validated above); a partial at the close time stays before the last exit.
   const ms = (t: string) => {
     const w = parseWallTime(t, "UTC");

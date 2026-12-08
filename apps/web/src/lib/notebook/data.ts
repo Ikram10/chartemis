@@ -7,7 +7,7 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { rangeLabel } from "@/lib/backtest/view";
 import { createClient } from "@/lib/supabase/server";
 import { journalAccounts } from "@/lib/journal/data";
-import { loadTrades, loadTradesByIds } from "@/lib/trades/data";
+import { loadTrades, loadTradesByIds, withSpecs } from "@/lib/trades/data";
 import { readAll } from "@/lib/trades/ledger";
 import type { TradeListRow } from "@/lib/trades/mapping";
 
@@ -189,7 +189,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     notesCapped: notes.data.length > NOTES_READ,
     trades: trades.trades,
     tradesCapped: trades.capped,
-    noteTrades,
+    noteTrades: withSpecs(noteTrades, saved.instruments),
     dayTrades,
     dayBreakevenR: (() => {
       const bands = new Set(dayAccounts.map((a) => a.breakevenR));

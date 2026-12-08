@@ -166,7 +166,7 @@ export function SessionGrading({ session, load, lab = false, initial, children }
             <span id="sheet-close-hint" className="sr-only">
               Closing leaves the trade to grade later.
             </span>
-            <SheetClose render={<Button type="button" variant="outline" size="sm" title="Esc to close; the trade stays to grade" aria-describedby="sheet-close-hint" />}>
+            <SheetClose render={<Button type="button" variant="outline" size="sm" aria-describedby="sheet-close-hint" />}>
               Close
             </SheetClose>
           </div>

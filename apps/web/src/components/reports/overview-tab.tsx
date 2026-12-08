@@ -9,7 +9,8 @@ import { DailyRBars, type DailyPoint } from "@/components/charts/series-charts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
-import { formatUsd, MASK, unitFor, useLots, type ViewMode } from "@/lib/view-mode";
+import { usePageSize } from "@/components/steps-context";
+import { formatUsd, MASK, grossStepsLabel, unitIn, useLots, type ViewMode } from "@/lib/view-mode";
 import type { ReportsFigures } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
 import { AmountText, duration, pct, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
@@ -64,9 +65,9 @@ function Row({ label, children, note, hint }: { label: string; children: ReactNo
  * Net / Gross: gross is before costs, so it exists in $ and pips only; R is always net.
  */
 export function OverviewTab() {
-  const { mode, base } = useShownAmountMode();
+  const { mode, base, step } = useShownAmountMode();
   const { figures: f, periodLabel } = useReports();
-  const unit = unitFor(mode);
+  const unit = unitIn(mode, step);
   const [showing, setShowing] = useState<"net" | "gross">("net");
   const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
@@ -99,7 +100,7 @@ export function OverviewTab() {
         <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
           <div className="flex flex-col gap-1">
             <h2 id="your-stats" className="type-label text-muted-foreground">
-              {gross ? "Gross result" : mode === "pips" ? "Gross pips" : "Net result"} · {periodLabel}
+              {gross ? "Gross result" : mode === "pips" ? grossStepsLabel(step) : "Net result"} · {periodLabel}
             </h2>
             <AmountText amount={total} className="type-kpi-hero" />
           </div>
@@ -215,7 +216,9 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const d = f.days;
   const dd = f.drawdown;
   const daily = f.dailyDrawdown;
-  const lots = useLots();
+  // Sizes in the page's own unit; never added across lots, contracts and shares (V1.2 P2-a).
+  const size = usePageSize();
+  const lots = useLots(size.format);
   const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
   const total: ShownAmount = gross ? s.gross : s.net;
   // Gross R averages over the trades with an R; money and pips over every trade (Phase 5A, the 4A note).
@@ -229,7 +232,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
             <AmountText amount={total} />
           </Row>
           <Row label="Average daily volume">
-            {d.avgDailyVolume === null ? "—" : <><span className="font-mono">{lots(d.avgDailyVolume)}</span> lots</>}
+            {size.reason ? <span className="text-muted-foreground">—<span className="type-label ml-1.5">{size.reason}</span></span> : d.avgDailyVolume === null ? "—" : <><span className="font-mono">{lots(d.avgDailyVolume)}</span> {size.units}</>}
           </Row>
           <Row label="Average winning trade" note={net}>
             {s.avgWin ? <AmountText amount={s.avgWin} /> : "—"}

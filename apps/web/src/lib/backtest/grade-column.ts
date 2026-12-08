@@ -12,5 +12,5 @@ export function gradeText(t: BacktestTrade): { text: string; tone?: string; toGr
   return { text: `${score} · Within the rules` };
 }
 
-/** The exit column: how the last exit happened; "typed" when you typed the price (0032), "—" when not recorded (imports, older trades). */
-export const exitText = (t: Pick<BacktestTrade, "exitReason">): string => (t.exitReason ? EXIT_REASON_WORDS[t.exitReason] : "—");
+/** The exit column: how the last exit happened; "typed" when you typed the price (0032), "not recorded" when it wasn't (imports, older trades). */
+export const exitText = (t: Pick<BacktestTrade, "exitReason">): string => (t.exitReason ? EXIT_REASON_WORDS[t.exitReason] : "not recorded");

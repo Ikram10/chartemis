@@ -91,7 +91,7 @@ export interface EntrySizing {
   readonly reduced?: Readonly<Record<string, boolean>>;
 }
 
-/** What Duplicate last trade copies: never prices, times or the stop (they are this trade's own). */
+/** What Duplicate last trade copies: never prices, times, swap or the stop (they are this trade's own). */
 export interface LastTrade {
   readonly accountId: string | null;
   readonly pair: string;
@@ -99,6 +99,8 @@ export interface LastTrade {
   readonly discretionary: boolean;
   readonly side: "Buy" | "Sell";
   readonly lots: number | null;
+  /** Its commission, in its account's money; copied onto the exit fill (V1.2 P2-c), as quick entry books it. */
+  readonly commission: number;
   /** "EUR/USD, long, 19 Nov": how the button names it. */
   readonly label: string;
 }

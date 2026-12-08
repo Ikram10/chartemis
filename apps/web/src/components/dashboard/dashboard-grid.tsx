@@ -13,7 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CalendarMonth, DashAmount, DashboardFigures, HealthAxisView } from "@/lib/dashboard/figures";
 import { cn } from "@/lib/utils";
-import { MONEY_HIDDEN, unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
+import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
+import { usePageSteps } from "@/components/steps-context";
 import { DashboardCard } from "./dashboard-card";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -119,8 +120,10 @@ export interface DashboardGridProps {
 export function DashboardGrid({ figures: f, startBalance, progress, progressAside, ruleCost, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
-  const shown: ViewMode = (mode === "currency" || mode === "percent") && startBalance === null ? "r" : mode;
-  const unit = useMemo(() => unitFor(shown), [shown]);
+  // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
+  const { step } = usePageSteps();
+  const shown: ViewMode = ((mode === "currency" || mode === "percent") && startBalance === null) || (mode === "pips" && step === null) ? "r" : mode;
+  const unit = useMemo(() => unitIn(shown, step), [shown, step]);
   const balanceUnit = useMemo(() => (mode === "privacy" ? MONEY_HIDDEN : unitFor(mode === "percent" ? "percent" : "currency", { signed: false })), [mode]);
   const value = (a: DashAmount) => amountIn(a, shown, startBalance);
 
@@ -156,7 +159,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const h = f.health;
   const healthGreyed = isSmallSample(h.withR);
   const d = f.discipline;
-  const recentShownMode = shown === "pips" ? "Gross pips" : "Net";
+  const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
 
   return (
     // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
@@ -266,7 +269,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
 
       {/* Row 3 */}
       {ruleCost}
-      <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? "Each trading day's price move in pips, before costs." : "Each trading day's net result, after costs."}>
+      <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
 

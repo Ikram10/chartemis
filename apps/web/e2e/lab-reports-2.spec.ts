@@ -121,8 +121,8 @@ test("Day & time: Monday to Friday always; the time card switches bucket size", 
 test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => {
   await open(page, "/lab/reports/symbols");
   const rows = page.locator("section[aria-labelledby=symbol-title] tbody tr");
-  await expect(rows.nth(0)).toContainText(/EUR\/USD(Low sample)?8/);
-  await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample)?4/);
+  await expect(rows.nth(0)).toContainText(/EUR\/USD(Low sample|\(low sample\))?8/);
+  await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample|\(low sample\))?4/);
 });
 
 test("Risk: no trade above the cap and no day past the −2% stop on the fixture month", async ({ page }) => {

@@ -128,17 +128,24 @@ export interface BtSessionRow {
   readonly figures: BtFigures;
   /** Over every trade logged in the session, graded or not (V1.2 P1): a quieter line beside the rule-following hero. */
   readonly allFigures: BtFigures;
+  /**
+   * Cumulative net R by trade number over the same rule-following graded trades as `figures`, in replay
+   * order (guardrail 2): the session's own hunt line, drawn on the running strip as it grows.
+   */
+  readonly curve: readonly { readonly n: number; readonly cumR: number }[];
 }
 
 /** A session's row from its trades. */
-export function sessionRowOf(s: Omit<BtSessionRow, "trades" | "toGrade" | "discretionary" | "figures" | "allFigures">, trades: readonly BacktestTrade[]): BtSessionRow {
+export function sessionRowOf(s: Omit<BtSessionRow, "trades" | "toGrade" | "discretionary" | "figures" | "allFigures" | "curve">, trades: readonly BacktestTrade[]): BtSessionRow {
+  const following = trades.filter(isRuleFollowing);
   return {
     ...s,
     trades: trades.length,
     toGrade: trades.filter((t) => !t.snapshot).length,
     discretionary: trades.filter((t) => t.snapshot?.discretionary).length,
-    figures: figuresOf(trades.filter(isRuleFollowing)),
+    figures: figuresOf(following),
     allFigures: figuresOf(trades),
+    curve: sequenceCurve(following.map((t) => ({ id: t.id, openedAt: t.openedAt, closedAt: t.closedAt, r: t.r }))).points.map((p) => ({ n: p.n, cumR: p.cumR })),
   };
 }
 

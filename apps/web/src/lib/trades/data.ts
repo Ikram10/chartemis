@@ -71,6 +71,15 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
   };
 });
 
+/** Each trade's size unit and price step from your instruments (V1.2 P0-2), archived ones included. */
+export function withSpecs(rows: readonly TradeListRow[], instruments: readonly (Parameters<typeof instrumentSpec>[0] & { readonly id: string })[]): TradeListRow[] {
+  const specOf = new Map(instruments.map((i) => [i.id, instrumentSpec(i)]));
+  return rows.map((t) => {
+    const spec = specOf.get(t.instrumentId);
+    return spec ? { ...t, sizeUnit: spec.unit, stepName: spec.stepName } : t;
+  });
+}
+
 /**
  * Your trades by id, whatever the header selects (RLS: yours only), for the Notebook's notes whose trade
  * isn't in the live list: a backtest trade's note stays under All notes and opens there (V1.2 P0-1,
@@ -129,10 +138,6 @@ export const loadTrades = cache(async (pathname: string) => {
   const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
   const saved = await loadTradingSettings(pathname);
   // Each trade's size unit and price step (V1.2 P0-2), so a mix is never summed.
-  const specOf = new Map(saved.instruments.map((i) => [i.id, instrumentSpec(i)]));
-  const trades = data.slice(0, TRADES_PAGE).map((t) => {
-    const spec = specOf.get(t.instrumentId);
-    return spec ? { ...t, sizeUnit: spec.unit, stepName: spec.stepName } : t;
-  });
+  const trades = withSpecs(data.slice(0, TRADES_PAGE), saved.instruments);
   return { trades, capped: data.length > TRADES_PAGE, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
 });

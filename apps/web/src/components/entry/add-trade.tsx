@@ -105,8 +105,11 @@ export function AddTrade({
   context,
   note,
   onSave,
+  startDate,
 }: {
   initial: TradeForm;
+  /** The date the form starts on when it starts empty (a session's next market day, V1.2 P2-b). */
+  startDate?: string;
   context: EntryContext;
   /** The line under "Trade details" (times, markets). */
   note: string;
@@ -117,7 +120,7 @@ export function AddTrade({
   const mode = useViewMode((s) => s.mode);
   const nextKey = useRef(initial.fills.length);
   // The date is typed once (V1.1 P1-5): the first fill's, when the form starts filled.
-  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date);
+  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date || startDate || "");
   const [rows, setRows] = useState<Row[]>(() =>
     initial.fills.map((f, i) => {
       const t = splitTime(f.time);
@@ -171,13 +174,20 @@ export function AddTrade({
     setDate(value);
     setRows((rs) => rs.map((r) => ({ ...r, time: composeTime(value, r.clock, r.nextDay) })));
   };
-  /** Duplicate last trade (V1.1 P1-5): its account, pair, model and side and lots; never prices or times. */
+  /**
+   * Duplicate last trade (V1.1 P1-5): its account, pair, model, side, lots and commission (on the exit fill, V1.2 P2-c);
+   * never prices or times. Focus moves to the first fill's time and the page says what was copied.
+   */
   const last = context.lastTrade ?? null;
+  const [dupNote, setDupNote] = useState("");
   const duplicate = () => {
     if (!last) return;
     const exit = last.side === "Buy" ? "Sell" : "Buy";
     set({ ...(last.accountId ? { accountId: last.accountId, backtestSessionId: null } : {}), pair: last.pair, model: last.model, setup: null, discretionary: last.discretionary, missed: false });
-    setRows((rs) => rs.map((r, i) => ({ ...r, side: i === 0 ? last.side : exit, lots: last.lots })));
+    setRows((rs) => rs.map((r, i) => ({ ...r, side: i === 0 ? last.side : exit, lots: last.lots, commission: i === rs.length - 1 ? last.commission : 0, fee: 0 })));
+    const commission = last.commission ? ` and ${mode === "privacy" ? "its" : usd(last.commission, { signed: false })} commission` : "";
+    setDupNote(`Copied ${last.label}: account, pair, model, side, size${commission}. Add this trade's times and prices.`);
+    requestAnimationFrame(() => document.getElementById(`${id}-details`)?.closest("section")?.querySelector<HTMLInputElement>('input[aria-label^="Fill 1 time"]')?.focus());
   };
   const addFill = () => {
     const key = nextKey.current++;
@@ -234,7 +244,9 @@ export function AddTrade({
         <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> Back
       </Link>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {/* The preview sits beside the form only where the executions table still fits (V1.2 P2-c): by the page's own width, so an open sidebar at 1280 stacks it below instead of scrolling the table. */}
+      <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-6 @[70rem]:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-labelledby={`${id}-details`} className="card-surface flex flex-col gap-6 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
@@ -242,10 +254,13 @@ export function AddTrade({
                 Trade details
               </h2>
               <p className="type-label text-muted-foreground">{note}</p>
+              <p role="status" className="type-label text-foreground">
+                {dupNote}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {last ? (
-                <Button variant="ghost" onClick={duplicate} title={`Copies its account, pair, model, side and lots: ${last.label}`}>
+                <Button variant="ghost" onClick={duplicate} title={`Copies its account, pair, model, side, size and commission: ${last.label}`}>
                   <Copy aria-hidden strokeWidth={1.5} /> Duplicate last trade
                 </Button>
               ) : null}
@@ -398,7 +413,7 @@ export function AddTrade({
                               size="sm"
                               aria-pressed={f.nextDay}
                               aria-label={`+1d: fill ${i + 1} on the next day`}
-                              title="On the next day (N)"
+                              title="On the next day"
                               className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
                               onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
                             >
@@ -549,7 +564,7 @@ export function AddTrade({
           ) : null}
         </section>
 
-        <section aria-labelledby={`${id}-preview`} className="card-surface flex flex-col gap-4 p-5 xl:sticky xl:top-4">
+        <section aria-labelledby={`${id}-preview`} className="card-surface flex flex-col gap-4 p-5 @[70rem]:sticky @[70rem]:top-4">
           <h2 id={`${id}-preview`} className="type-card-title">
             Preview
           </h2>
@@ -635,6 +650,7 @@ export function AddTrade({
             </div>
           </div>
         </section>
+      </div>
       </div>
     </div>
   );

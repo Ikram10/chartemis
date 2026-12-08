@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { StepName } from "@chartemis/core";
+import { usePageSteps } from "@/components/steps-context";
 import { roundTo } from "./format";
 
 /**
@@ -111,10 +113,18 @@ const compactUsd = (value: number) => {
 };
 
 /** The pips mode's formatters in an instrument's own step words ("gross ticks", "+20.0 ticks"; V1.2 P0-2). */
-export function stepsUnit(steps: string): Unit {
+export function stepsUnit(steps: string, { signed = true }: { signed?: boolean } = {}): Unit {
   const pips = unitFor("pips");
-  return { ...pips, name: `gross ${steps}`, netName: `gross ${steps}`, full: (v) => plain(v, 1, ` ${steps}`, true) };
+  return { ...pips, name: `gross ${steps}`, netName: `gross ${steps}`, full: (v) => plain(v, 1, ` ${steps}`, signed) };
 }
+
+/** `unitFor`, with the pips mode in the page's own step words (V1.2 P2-a): "gross ticks". */
+export function unitIn(mode: ViewMode, step: StepName | null, opts: { signed?: boolean } = {}): Unit {
+  return mode === "pips" && step && step !== "pip" ? stepsUnit(`${step}s`, opts) : unitFor(mode, opts);
+}
+
+/** "Gross pips", "Gross ticks": the pips mode's figure label. */
+export const grossStepsLabel = (step: StepName | null) => `Gross ${step ?? "pip"}s`;
 
 /** The formatter set for a view mode. `signed` is off for levels such as an account balance. */
 export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } = {}): Unit {
@@ -177,10 +187,14 @@ export function useLots(format?: (lots: number) => string) {
   return (lots: number) => (mode === "privacy" ? MASK : format ? format(lots) : roundTo(lots, 2).toFixed(2));
 }
 
-/** The mode figures follow: with accounts in different currencies the money view shows R, as the switch does (Q93). */
-export const shownMode = (mode: ViewMode, mixed: boolean): ViewMode => (mixed && mode === "currency" ? "r" : mode);
+/**
+ * The mode figures follow: with accounts in different currencies the money view shows R, as the
+ * switch does (Q93); with trades in different price steps the pips view does too (V1.2 P2-a).
+ */
+export const shownMode = (mode: ViewMode, mixed: boolean, pipsOff = false): ViewMode => ((mixed && mode === "currency") || (pipsOff && mode === "pips") ? "r" : mode);
 
-/** The stored view mode, as the page shows it (`shownMode`). */
+/** The stored view mode, as the page shows it (`shownMode`), with the page's steps. */
 export function useShownMode(mixed: boolean): ViewMode {
-  return shownMode(useViewMode((s) => s.mode), mixed);
+  const steps = usePageSteps();
+  return shownMode(useViewMode((s) => s.mode), mixed, steps.step === null);
 }

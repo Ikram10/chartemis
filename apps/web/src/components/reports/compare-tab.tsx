@@ -19,7 +19,7 @@ import { chipLabel, keysFromParams, paramsFromKeys, RANGE_PRESETS, type SpecCate
 import { COMPARE_GROUPS, withGroupParams, withoutGroups, type CompareGroupId, type RepCompareSide } from "@/lib/reports/compare";
 import type { RepAmount } from "@/lib/reports/figures";
 import { cn } from "@/lib/utils";
-import { unitFor } from "@/lib/view-mode";
+import { unitIn } from "@/lib/view-mode";
 import { AmountText, pct, PlainText, ratio, shownValue, SignedRText, useShownAmountMode } from "./stat-parts";
 
 const { colors, axis } = chartTheme;
@@ -153,8 +153,8 @@ function Row({ label, a, b, diff: d, smallA, smallB }: { label: string; a: React
 }
 
 function CompareChart({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
-  const { mode, base } = useShownAmountMode();
-  const unit = unitFor(mode);
+  const { mode, base, step } = useShownAmountMode();
+  const unit = unitIn(mode, step);
   // Both groups on the same days: each side's running total at the end of each day either traded.
   const keys = [...new Set([...a.cumulative, ...b.cumulative].map((p) => p.key))].sort();
   const labelOf = new Map([...a.cumulative, ...b.cumulative].map((p) => [p.key, p.label]));
