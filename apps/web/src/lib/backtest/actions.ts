@@ -259,3 +259,26 @@ export async function undoQuickTrade(id: unknown, rev: unknown): Promise<QuickTr
   revalidatePath("/trades");
   return { ok: true, id, rev: res.data };
 }
+
+/**
+ * Remove a trade from its session, or bring it back (Q192, Ikram 8 Dec 2026): the trade is archived,
+ * as Trades archives one, so it leaves every figure and the session's numbering; graded or not. Only a
+ * session's trade, and never in an archived session (no edits there, 0027). Its current rev is read
+ * here: the person confirmed the removal on the row they saw.
+ */
+export async function setSessionTradeRemoved(id: unknown, removed: unknown): Promise<QuickTradeResult> {
+  await requireUser("/backtest");
+  if (!isUuid(id) || typeof removed !== "boolean") return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const t = await supabase.from("trades").select("backtest_session_id, rev").eq("id", id).maybeSingle();
+  if (t.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
+  if (!t.data?.backtest_session_id) return { ok: false, message: "This trade is no longer available. Reload the page." };
+  const s = await supabase.from("backtest_sessions").select("archived_at").eq("id", t.data.backtest_session_id).maybeSingle();
+  if (s.error || !s.data) return { ok: false, message: "The session couldn't be read just now. Try again." };
+  if (s.data.archived_at) return { ok: false, message: "This session is archived. Restore it to change its trades." };
+  const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: removed, p_rev: t.data.rev });
+  if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
+  revalidatePath("/backtest", "layout");
+  revalidatePath("/trades");
+  return { ok: true, id, rev: res.data };
+}

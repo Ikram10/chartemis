@@ -12,6 +12,8 @@ const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", 
 // Pretend saves: nothing is stored; Enter opens the grading drawer on the lab's sample trade (19 Nov).
 const labSave = async () => ({ ok: true as const, id: "19-nov", rev: 1 });
 const labUndo = async (id: unknown) => ({ ok: true as const, id: String(id), rev: 2 });
+// Q192: pretend removal; nothing is stored, so the row stays after a refresh.
+const labRemove = async (id: unknown) => ({ ok: true as const, id: String(id), rev: 2 });
 const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothing is saved. In the app, the instrument joins your list and the row switches to it." });
 
 /** The shared session body with its workbench (nothing is saved). */
@@ -25,6 +27,7 @@ export function LabSession({ id, gradingOpen = false }: { id: string; gradingOpe
       view={sessionView(LAB_BACKTEST_SESSIONS, id, LAB_BT_BASE)!}
       gradesRead
       links={LINKS}
+      remove={labRemove}
       timeZone={LAB_BACKTEST_SESSIONS.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" addInstrument={labAddInstrument} /> : null}
     />

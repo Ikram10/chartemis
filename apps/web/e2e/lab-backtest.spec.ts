@@ -62,14 +62,14 @@ test("the workbench: Save on a blank row names each problem and moves focus to t
   await expect(r.getByLabel("Preview")).toContainText("Closes on");
 });
 
-test("the workbench: Esc saves to grade later, clears the row on the same date, and Undo archives it", async ({ page }) => {
+test("the workbench: Shift+Enter saves to grade later, clears the row on the same date, and Undo archives it", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const r = row(page);
   const date = await r.getByLabel("Market date").inputValue();
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await expect(r.getByLabel("Preview")).toContainText("R after costs");
   await expect(r.getByLabel("Preview")).not.toContainText("R after costs—");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toHaveText(/^Trade #\d+ saved\. It waits in the Grade column below\.$/);
   await expect(r.getByLabel(/^Open/)).toHaveValue("");
   await expect(r.getByLabel(/^Open/)).toBeFocused();
@@ -425,4 +425,40 @@ test("V1.2 P2-b: by mouse, Exit at fills the exit, and Save, grade later saves w
 test("V1.2 P2-b: the running strip draws the session's curve by trade number", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   await expect(page.getByRole("img", { name: /^Cumulative net R by trade number: \+5\.13R after 12 trades$/ })).toBeVisible();
+});
+
+test("Q191: Esc clears the row without saving, with Restore", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  const date = await r.getByLabel("Market date").inputValue();
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
+  await page.keyboard.press("Escape");
+  await expect(r.getByRole("status")).toHaveText("Row cleared. Nothing was saved.");
+  await expect(r.getByLabel(/^Open/)).toHaveValue("");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("");
+  await expect(r.getByLabel("Market date")).toHaveValue(date);
+  await expect(r.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await r.getByRole("button", { name: "Restore" }).click();
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveValue("1.08620");
+  await expect(r.getByLabel(/^Open/)).toHaveValue("08:20");
+  await expect(r.getByRole("button", { name: "Restore" })).toHaveCount(0);
+});
+
+test("Q192: a session's trade can be removed after a confirm, and restored", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  await settled(page);
+  const list = page.locator("section[aria-labelledby='session-trades']");
+  const bin = list.getByRole("button", { name: /^Remove trade #\d+$/ }).first();
+  const name = (await bin.getAttribute("aria-label")) ?? "";
+  const n = name.replace("Remove trade #", "");
+  await bin.click();
+  await expect(list.getByText(`Remove #${n}?`)).toBeVisible();
+  await list.getByRole("button", { name: "Cancel" }).click();
+  await expect(list.getByRole("button", { name })).toBeFocused();
+  await list.getByRole("button", { name }).click();
+  await list.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(list.getByRole("status")).toContainText(`Trade #${n} removed.`);
+  await expect(list.getByRole("button", { name: "Restore" })).toBeFocused();
+  await list.getByRole("button", { name: "Restore" }).click();
+  await expect(list.getByRole("status")).toHaveText(`Trade #${n} is back in the session.`);
 });

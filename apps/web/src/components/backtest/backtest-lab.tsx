@@ -5,8 +5,8 @@ import type { DriftRow } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useState, useTransition, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { InfoTip } from "@/components/info-tip";
@@ -360,7 +360,58 @@ export function SessionPanes({ ticket, trades }: { ticket: ReactNode; trades: Re
   );
 }
 
-export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/London" }: { trades: readonly BacktestTrade[]; tradeBase?: string; timeZone?: string }) {
+/** Removes a session's trade (true) or brings it back (false): Q192. */
+export type RemoveSessionTrade = (id: unknown, removed: unknown) => Promise<{ readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string }>;
+
+export function SessionTrades({
+  trades: list,
+  tradeBase,
+  timeZone = "Europe/London",
+  remove,
+}: {
+  trades: readonly BacktestTrade[];
+  tradeBase?: string;
+  timeZone?: string;
+  /** Remove a trade from the session, after a confirm, with Restore (Q192). Absent: no Remove (an archived session). */
+  remove?: RemoveSessionTrade;
+}) {
+  const router = useRouter();
+  // Q192: one row asks to confirm at a time; the last removal can be restored.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removed, setRemoved] = useState<{ id: string; n: number } | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const restoreRef = useRef<HTMLButtonElement | null>(null);
+  const binRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const doRemove = async (t: BacktestTrade) => {
+    if (!remove || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    const res = await remove(t.id, true);
+    setRemoving(false);
+    if (!res.ok) {
+      setRemoveError(res.message);
+      return;
+    }
+    setConfirming(null);
+    setRemoved({ id: t.id, n: t.n });
+    router.refresh();
+    requestAnimationFrame(() => restoreRef.current?.focus());
+  };
+  const doRestore = async () => {
+    if (!remove || !removed || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    const res = await remove(removed.id, false);
+    setRemoving(false);
+    if (!res.ok) {
+      setRemoveError(res.message);
+      return;
+    }
+    setRemoved(null);
+    setNote(`Trade #${removed.n} is back in the session.`);
+    router.refresh();
+  };
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
   // The session's grading page (any account, not just the header's), which returns here after Save.
   const gradeHref = tradeBase ? (t: BacktestTrade) => (t.session ? `/backtest/${t.session}/grade/${t.id}` : `/grade/${t.id}`) : undefined;
@@ -382,6 +433,11 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 {h}
               </TableHead>
             ))}
+            {remove ? (
+              <TableHead className="w-0">
+                <span className="sr-only">Remove</span>
+              </TableHead>
+            ) : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -450,14 +506,70 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                     </span>
                   )}
                 </TableCell>
+                {remove ? (
+                  <TableCell className="whitespace-nowrap text-right">
+                    {confirming === t.id ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="type-label">Remove #{t.n}?</span>
+                        <Button type="button" variant="outline" size="sm" disabled={removing} onClick={() => void doRemove(t)}>
+                          <Trash2 aria-hidden className="size-3.5" />
+                          {removing ? "Removing…" : "Remove"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={removing}
+                          onClick={() => {
+                            setConfirming(null);
+                            setRemoveError(null);
+                            requestAnimationFrame(() => binRefs.current[t.id]?.focus());
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        ref={(el) => {
+                          binRefs.current[t.id] = el;
+                        }}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Remove trade #${t.n}`}
+                        title={`Remove trade #${t.n}`}
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() => {
+                          setConfirming(t.id);
+                          setRemoveError(null);
+                        }}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </Button>
+                    )}
+                  </TableCell>
+                ) : null}
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <p className="type-label text-muted-foreground" role="status">
-        {note ?? ""}
-      </p>
+      {removeError ? (
+        <p className="type-label text-warn" role="alert">
+          {removeError}
+        </p>
+      ) : null}
+      <div className="flex min-h-6 flex-wrap items-center gap-3">
+        <p className="type-label text-muted-foreground" role="status">
+          {removed ? `Trade #${removed.n} removed. It's left out of every figure, and the trades after it are numbered again.` : (note ?? "")}
+        </p>
+        {removed && remove ? (
+          <Button ref={restoreRef} type="button" variant="outline" size="sm" disabled={removing} onClick={() => void doRestore()}>
+            Restore
+          </Button>
+        ) : null}
+      </div>
     </section>
   );
 }
