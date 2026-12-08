@@ -34,7 +34,7 @@ test("real trade page: only built tabs show; the net, fills and running P&L are 
   await expect(page.getByRole("link", { name: "Older trade" })).toHaveAttribute("href", "/lab/app-shell/trade/18-nov");
   await expect(page.getByRole("button", { name: "No newer trade" })).toBeDisabled();
   // The view-mode switch is in the header; privacy hides the money.
-  await page.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(fills).not.toContainText("$2,000.00");
 });
 

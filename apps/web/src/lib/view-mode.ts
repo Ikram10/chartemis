@@ -11,12 +11,18 @@ export const DEFAULT_VIEW_MODE: ViewMode = "r";
 
 interface ViewModeState {
   readonly mode: ViewMode;
+  /** The last unit chosen ($, %, R or pips), so turning privacy off returns to it (Ikram, 8 Dec 2026). */
+  readonly lastUnit: Exclude<ViewMode, "privacy">;
   setMode: (mode: ViewMode) => void;
+  /** Privacy on, or back to the last unit. */
+  togglePrivacy: () => void;
 }
 
 export const useViewMode = create<ViewModeState>((set) => ({
   mode: DEFAULT_VIEW_MODE,
-  setMode: (mode) => set({ mode }),
+  lastUnit: "r",
+  setMode: (mode) => set(mode === "privacy" ? { mode } : { mode, lastUnit: mode }),
+  togglePrivacy: () => set((s) => ({ mode: s.mode === "privacy" ? s.lastUnit : "privacy" })),
 }));
 
 /** One amount in every unit a view mode can show. R and $ are net of costs; pips are the gross price move. */

@@ -346,6 +346,39 @@
   box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
 }
 
+/*
+ * The page header's controls as one toolbar (Ikram, 8 Dec 2026): a single surface pill holding the
+ * groups (accounts and dates · filters and views · units · privacy), separated by hairline dividers.
+ * Buttons inside are flat until hovered or open, so the pill, not each button, is the visible shape.
+ */
+@utility header-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ct-radius-lg);
+  background-color: var(--ct-surface);
+  box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
+  & button:not([role="radio"]) {
+    background-color: transparent;
+  }
+  & button:not([role="radio"]):not(:disabled):hover,
+  & button[aria-expanded="true"],
+  & button[aria-pressed="true"] {
+    background-color: var(--ct-raised);
+  }
+  & [role="radiogroup"] {
+    background-color: transparent;
+  }
+}
+@utility toolbar-divider {
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background-color: var(--ct-border);
+}
+
 /* Loader: an arrow gliding along its track. */
 @keyframes arrow-flight {
   from {

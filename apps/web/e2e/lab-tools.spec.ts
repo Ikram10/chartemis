@@ -55,7 +55,7 @@ test("Tools: the three tools are reachable from the Reports sub-nav", async ({ p
 test("Export PDF: printing hides the bars and controls and shows the export slogan; privacy stays", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   await expect(page.getByRole("button", { name: "Export PDF" }).filter({ visible: true })).toBeEnabled();
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await page.emulateMedia({ media: "print" });
   await expect(page.getByText("Your strategy, immortalized.")).toBeVisible();
   // The page prints what's on screen: with privacy on, money stays masked.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd, MASK, MONEY_HIDDEN, sumAmounts, unitFor, valueIn, type Amount } from "./view-mode";
+import { formatUsd, MASK, MONEY_HIDDEN, sumAmounts, unitFor, valueIn, type Amount, useViewMode } from "./view-mode";
 
 const ctx = { startingBalance: 100_000 };
 const win: Amount = { r: 1.95, usd: 1950, pips: 20 };
@@ -61,5 +61,17 @@ describe("view modes", () => {
     expect(unitFor("currency").tick(4000)).toBe("$4k");
     expect(unitFor("currency").tick(-500)).toBe("−$500");
     expect(unitFor("r").tick(-2)).toBe("−2R");
+  });
+});
+
+describe("privacy toggle (Ikram, 8 Dec 2026)", () => {
+  it("turns privacy on and returns to the last unit", () => {
+    useViewMode.setState({ mode: "r", lastUnit: "r" });
+    useViewMode.getState().setMode("currency");
+    useViewMode.getState().togglePrivacy();
+    expect(useViewMode.getState().mode).toBe("privacy");
+    useViewMode.getState().togglePrivacy();
+    expect(useViewMode.getState().mode).toBe("currency");
+    useViewMode.setState({ mode: "r", lastUnit: "r" });
   });
 });

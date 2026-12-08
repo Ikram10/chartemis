@@ -63,7 +63,7 @@ export function AccountSelector({
         }
       }}
     >
-      <PopoverTrigger render={<Button variant="secondary" aria-label={`Accounts: ${label}`} className="w-48 justify-between" />}>
+      <PopoverTrigger render={<Button variant="secondary" aria-label={`Accounts: ${label}`} className="max-w-60 justify-between gap-2" />}>
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDown aria-hidden strokeWidth={1.5} />
       </PopoverTrigger>

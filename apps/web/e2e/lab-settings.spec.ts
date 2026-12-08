@@ -133,7 +133,7 @@ test("privacy hides balances and commission amounts", async ({ page }) => {
   await open(page, "/lab/settings/accounts");
   const table = page.getByRole("table", { name: "Your accounts" });
   await expect(table).toContainText("$100,000.00");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(table).not.toContainText("$");
   await table.getByRole("link", { name: "FTMO 100k · Challenge" }).click();
   // The account opens on its status (3R-ii-b): money masked there too, R left showing.
@@ -182,7 +182,7 @@ test("the unit switch shows the account's currency and skips a disabled option w
   await page.keyboard.press("ArrowLeft");
   await expect(percent).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("radio", { name: /Privacy/ })).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Gross pips" })).toBeFocused();
 });
 
 test("the challenge card: target reached, floors with room, days met, and money hidden in privacy", async ({ page }) => {
@@ -193,7 +193,7 @@ test("the challenge card: target reached, floors with room, days met, and money 
   await expect(card).toContainText("12 days · minimum 4");
   await expect(card).toContainText("Firm's trading day began Thu 19 Nov, 00:00 Europe/Prague");
   await expect(card).toContainText("Europe/Prague");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(card).not.toContainText("$");
 });
 
@@ -220,7 +220,7 @@ test("fees and payouts: totals, add, edit and delete ask first", async ({ page }
   await add.getByRole("button", { name: "Save" }).click();
   await expect(add.getByLabel("Amount")).toBeFocused();
   await add.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await section.getByRole("button", { name: /Edit the fee/ }).click();
   await expect(page.getByRole("dialog", { name: "Edit fee" }).getByLabel("Amount")).toHaveValue("•••");
   await page.getByRole("dialog", { name: "Edit fee" }).getByRole("button", { name: "Cancel" }).click();

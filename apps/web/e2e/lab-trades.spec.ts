@@ -63,7 +63,7 @@ test("Table view: net +10.57R, then $, then R without money in privacy", async (
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(summary).toContainText("+$10,554.45");
-  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(summary).toContainText("+10.57R");
   await expect(summary).toContainText("+2.99R");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
@@ -83,7 +83,7 @@ test("Table view: the column chooser hides a column; selection shows the bulk ac
 
 test("privacy on the Week view hides lots and commissions, keeps R", async ({ page }) => {
   await open(page, "/lab/trades/week");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   const first = page.getByRole("article").first();
   await expect(first).toContainText("+3.78R");
   const html = await first.innerHTML();
