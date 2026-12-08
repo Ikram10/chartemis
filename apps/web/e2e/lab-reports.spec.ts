@@ -49,7 +49,7 @@ test("Overview: R first, then $; privacy shows R but no money; gross only in $, 
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(stats).toContainText("+$10,554.45");
   await expect(page.getByRole("combobox", { name: "Results showing" })).toBeEnabled();
-  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.getByRole("main")).not.toContainText("10,554.45");
   await expect(page.getByRole("main")).not.toContainText("682.40");
   await expect(stats).toContainText("+10.57R");
@@ -125,7 +125,7 @@ test("Mistakes: a mistake that outperformed carries the neutral note", async ({ 
 
 test("privacy masks lots in the page, not only on screen (Overview and Performance)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   const html = await page.locator("main").innerHTML();
   const avgLots = await page.locator("section[aria-labelledby=your-stats] dt", { hasText: "Average daily volume" }).locator("xpath=..").innerText();
   expect(avgLots).toMatch(/•••\s*lots/);
@@ -151,6 +151,6 @@ test("Models and rules: each model's figures, each rule's follow rate and cost; 
   await expect(page.getByRole("columnheader", { name: "Rule cost" }).first()).toBeVisible();
   const card = page.locator("section[aria-labelledby=model-smc]");
   await expect(card).toContainText("+12.01R");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(card).toContainText("+12.01R");
 });

@@ -65,7 +65,7 @@ test("set up: Getting started is gone; Today has what can be lost in R and money
   await expect(today).toContainText(/opens in/);
   // Your rules stay in Settings (Ikram, 5 Dec 2026).
   await expect(today).not.toContainText("Limit orders only");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(today).toContainText("2.0R");
   await expect(today).not.toContainText("2,000");
 });
@@ -91,7 +91,7 @@ test("one hero, every loss limit under All limits, trades left; the target and d
   // The challenge card below keeps its levels and days, not the room.
   await expect(page.getByText(/^Room \$/)).toHaveCount(0);
   await expect(page.getByText("4 more to go")).toBeVisible();
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(today.getByText("10.0R · ••• left")).toBeVisible();
   await expect(today).not.toContainText("10,000");
 });

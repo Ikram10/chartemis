@@ -90,8 +90,14 @@ const resultBySign = (v: number, digits: number): "win" | "loss" | undefined => 
   return shown > 0 ? "win" : shown < 0 ? "loss" : undefined;
 };
 
-/** Below `sm` two columns, Net across both (V1.1 P0-8). */
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(-n+2)]:col-span-3 min-[1440px]:grid-cols-5 min-[1440px]:[&>*]:col-span-1 min-[1440px]:[&>*:nth-child(-n+2)]:col-span-1 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2";
+/**
+ * The KPI row's layout (design refresh, Ikram 8 Dec 2026). Below `lg`, Net across two columns over
+ * a 2×2 of the others; from `lg`, Net a tall card on the left beside that 2×2; from 1440px one row
+ * of five, Net a little wider.
+ */
+export const KPI_GRID =
+  "grid grid-cols-2 gap-3 sm:gap-6 max-lg:[&>*:first-child]:col-span-2 lg:max-xl:grid-cols-3 lg:max-xl:gap-4 xl:max-[1440px]:grid-cols-[minmax(0,1.25fr)_repeat(2,minmax(0,1fr))] lg:max-[1440px]:[&>*:first-child]:row-span-2 lg:max-[1440px]:[&>*:first-child]:content-center min-[1440px]:max-2xl:grid-cols-5 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))]";
+const GRID = KPI_GRID;
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {

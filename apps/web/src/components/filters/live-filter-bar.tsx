@@ -120,24 +120,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
   };
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
-      <span className="inline-flex h-8 items-center rounded-md bg-secondary">
-        <Popover open={filtersOpen} onOpenChange={openFilters}>
-          <PopoverTrigger id={FILTERS_TRIGGER} render={<Button variant="secondary" className={count ? "rounded-r-none" : undefined} />}>
-            <SlidersHorizontal aria-hidden strokeWidth={1.5} />
-            {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
-            <ChevronDown aria-hidden strokeWidth={1.5} />
-          </PopoverTrigger>
-          <PopoverContent align="start" collisionPadding={16} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
-            <FilterPanel categories={categories} selection={draft} onClose={() => setFiltersOpen(false)} onApply={apply} />
-          </PopoverContent>
-        </Popover>
-        {count ? (
-          <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={() => go(paramsFromKeys([], spec, params), focusFilters)}>
-            <X aria-hidden strokeWidth={1.5} />
-          </Button>
-        ) : null}
-      </span>
+    <div className={cn("flex flex-wrap items-center gap-0.5 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
       {noRange ? null : (
       <Popover
         open={rangeOpen}
@@ -149,7 +132,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
           setRangeOpen(open);
         }}
       >
-        <PopoverTrigger render={<Button variant="secondary" />}>
+        <PopoverTrigger render={<Button variant="secondary" data-changed={range.preset === "all" ? undefined : ""} />}>
           <CalendarDays aria-hidden strokeWidth={1.5} /> {range.label} <ChevronDown aria-hidden strokeWidth={1.5} />
         </PopoverTrigger>
         <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-3">
@@ -184,6 +167,24 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
         </PopoverContent>
       </Popover>
       )}
+      {noRange ? null : <span aria-hidden className="toolbar-divider" />}
+      <span className="inline-flex h-8 items-center rounded-md">
+        <Popover open={filtersOpen} onOpenChange={openFilters}>
+          <PopoverTrigger id={FILTERS_TRIGGER} render={<Button variant="secondary" data-changed={count ? "" : undefined} className={count ? "rounded-r-none" : undefined} />}>
+            <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+            {count ? `${count} ${count === 1 ? "filter" : "filters"}` : "Filters"}
+            <ChevronDown aria-hidden strokeWidth={1.5} />
+          </PopoverTrigger>
+          <PopoverContent align="start" collisionPadding={16} className="w-[680px] max-w-[calc(100vw-2rem)] p-0">
+            <FilterPanel categories={categories} selection={draft} onClose={() => setFiltersOpen(false)} onApply={apply} />
+          </PopoverContent>
+        </Popover>
+        {count ? (
+          <Button variant="secondary" size="icon-sm" className="mr-0.5" aria-label="Clear all filters" onClick={() => go(paramsFromKeys([], spec, params), focusFilters)}>
+            <X aria-hidden strokeWidth={1.5} />
+          </Button>
+        ) : null}
+      </span>
       {views ? <SavedViews {...views} /> : null}
     </div>
   );
@@ -244,12 +245,13 @@ export function ClearFiltersButton() {
 /** The bar before the spec has loaded: the same buttons, inert. */
 export function FilterBarPlaceholder({ label = "All time" }: { readonly label?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-hidden>
-      <Button variant="secondary" disabled tabIndex={-1}>
-        <SlidersHorizontal strokeWidth={1.5} /> Filters <ChevronDown strokeWidth={1.5} />
-      </Button>
+    <div className="flex flex-wrap items-center gap-0.5" aria-hidden>
       <Button variant="secondary" disabled tabIndex={-1}>
         <CalendarDays strokeWidth={1.5} /> {label} <ChevronDown strokeWidth={1.5} />
+      </Button>
+      <span className="toolbar-divider" />
+      <Button variant="secondary" disabled tabIndex={-1}>
+        <SlidersHorizontal strokeWidth={1.5} /> Filters <ChevronDown strokeWidth={1.5} />
       </Button>
     </div>
   );

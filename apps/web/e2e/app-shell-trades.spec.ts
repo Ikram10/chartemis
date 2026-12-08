@@ -49,7 +49,7 @@ test("real Week view: each week's net as fixtures.md, Mon–Fri tiles, view tabs
   // In $ mode the net is money; in privacy it reads R.
   await page.getByRole("radio", { name: "Account currency" }).click();
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("$10,554.45");
-  await page.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("+10.57R");
   await expect(weeks.nth(0)).not.toContainText("$220.35");
 });

@@ -1,6 +1,8 @@
 "use client";
 
-import { EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { mixedReason } from "@/lib/accounts/selection";
 import { useViewMode, type ViewMode, shownMode } from "@/lib/view-mode";
@@ -13,7 +15,6 @@ const OPTIONS: readonly SegmentOption<ViewMode>[] = [
   { value: "percent", label: "%", ariaLabel: "Percent of starting balance" },
   { value: "r", label: "R", ariaLabel: "R multiple" },
   { value: "pips", label: "pips", ariaLabel: "Gross pips" },
-  { value: "privacy", label: <EyeOff aria-hidden strokeWidth={1.5} />, ariaLabel: "Privacy: hide money and size" },
 ];
 
 export interface ViewModeSwitchProps {
@@ -32,6 +33,7 @@ export interface ViewModeSwitchProps {
 export function ViewModeSwitch({ value, onValueChange, currency, currencies = [] }: ViewModeSwitchProps) {
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
+  const togglePrivacy = useViewMode((s) => s.togglePrivacy);
   const mixed = currency === "mixed";
   const mode = value ?? shownMode(stored, mixed);
   // Money can't be added across currencies: the page shows R instead, and the stored choice is kept
@@ -52,15 +54,40 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
           : o,
   );
 
+  // Privacy isn't a unit: it hides money and size, and figures show in R meanwhile (Q49). It is its own
+  // toggle beside the units (Ikram, 8 Dec 2026); choosing a unit turns it off.
+  const privacy = mode === "privacy";
   return (
-    <SegmentedControl
-      label="View mode"
-      options={options}
-      value={mode}
-      onValueChange={(next) => {
-        if (value === undefined) setMode(next);
-        onValueChange?.(next);
-      }}
-    />
+    <span className="inline-flex items-center">
+      <SegmentedControl
+        label="View mode"
+        options={options}
+        value={privacy ? "r" : mode}
+        onValueChange={(next) => {
+          if (value === undefined) setMode(next);
+          onValueChange?.(next);
+        }}
+      />
+      <span aria-hidden className="toolbar-divider" />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-pressed={privacy}
+              aria-label="Privacy: hide money and size"
+              onClick={() => {
+                if (value === undefined) togglePrivacy();
+                onValueChange?.(privacy ? useViewMode.getState().lastUnit : "privacy");
+              }}
+            />
+          }
+        >
+          {privacy ? <EyeOff aria-hidden strokeWidth={1.5} /> : <Eye aria-hidden strokeWidth={1.5} />}
+        </TooltipTrigger>
+        <TooltipContent>{privacy ? "Privacy on: money and size hidden" : "Hide money and size"}</TooltipContent>
+      </Tooltip>
+    </span>
   );
 }

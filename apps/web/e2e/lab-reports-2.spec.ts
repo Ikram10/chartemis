@@ -85,7 +85,7 @@ test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix t
 
 test("Recap privacy: R shows, money does not", async ({ page }) => {
   await open(page, "/lab/reports/recaps/monthly-2026-11-01");
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText(/\$\d/);
 });
@@ -136,7 +136,7 @@ test("Risk: every R band is shown, traded or not; lots bands are masked in priva
   await open(page, "/lab/reports/risk");
   const r = page.locator("section[aria-labelledby=r-title] tbody");
   for (const band of ["−2R or worse", "−2R to −1R", "−1R to breakeven", "Breakeven", "Breakeven to 1R", "1R to 2R", "2R to 3R", "3R or better"]) await expect(r.getByText(band, { exact: true })).toBeVisible();
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   const lots = page.locator("section[aria-labelledby=lots-title]");
   await expect(lots).toContainText("Size band 1");
   await expect(lots).not.toContainText(/\d\.\d\d lots/);
@@ -146,7 +146,7 @@ test("Wins vs losses: 5 winners, 3 breakevens, 4 losers; privacy keeps R and hid
   await open(page, "/lab/reports/wins-losses");
   const table = page.locator("section[aria-labelledby=wins-losses]");
   await expect(table.getByRole("row", { name: /^Trades/ })).toHaveText(/Trades\s*5\s*3\s*4/);
-  await page.getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.getByRole("main")).not.toContainText(/\$\d/);
 });
 

@@ -49,7 +49,7 @@ test("the view-mode switch changes every amount: R → $ → % → pips → priv
   await expect(page.getByRole("heading", { level: 3, name: "Gross pips" })).toBeVisible();
 
   // Privacy hides money and size, not results (Ikram, 19 Nov 2026).
-  await group.getByRole("radio", { name: /Privacy/ }).click();
+  await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(netKpi(page)).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
   await expect(page.getByRole("main")).not.toContainText("110,554");
