@@ -20,6 +20,7 @@ import { STAGES } from "@/lab/progress-data";
 import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
 import { TemplateText } from "@/components/start-my-day/plan-tab";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
+import { KPI_GRID } from "@/components/dashboard/live-kpis";
 
 export type EmptyScreenId = "dashboard" | "trades" | "reports" | "models" | "progress" | "start-my-day" | "loading";
 
@@ -78,7 +79,7 @@ function EmptyDashboard() {
           Open Today
         </Link>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className={KPI_GRID}>
         {KPIS.map((k) => (
           <section key={k} aria-label={k} className="card-surface flex flex-col gap-2 p-5">
             <p className="type-label text-muted-foreground">{k}</p>
@@ -332,7 +333,7 @@ function LoadingScreen() {
   return (
     <Shell active="dashboard" title="Dashboard">
       <Loader />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className={KPI_GRID}>
         {KPIS.map((k) => (
           <StatWidgetSkeleton key={k} />
         ))}

@@ -48,7 +48,7 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.2 Dashboard (seen)
 - Widget set and order are confirmed; the exact row grouping below is approximate, so check it against `01-dashboard` when building.
-- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (a W/BE/L split bar with counts), Profit factor (a balance beam: won R and lost R as weights, tipped by the lean), Day win % (split bar), Avg win / avg loss (two-bar). Each has an (i) definition tooltip. *(Design refresh Phase 3, Ikram 8 Dec 2026: the split bar and beam replace TradeZella's gauge and ring.)*
+- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (a W/BE/L split bar with counts), Profit factor (a balance beam: won R and lost R as weights, tipped by the lean), Day win % (split bar), Avg win / avg loss (two-bar). Each has an (i) definition tooltip. *(Design refresh Phase 3, Ikram 8 Dec 2026: the split bar and beam replace TradeZella's gauge and ring.)* *Layout (Ikram, 8 Dec 2026):* from 1024px to 1439px Net is a tall card on the left with the other four in a 2×2 grid beside it; from 1440px the five share one row; below 1024px Net spans the row above the 2×2.
 - Row 2: Health score radar · Progress tracker heat map · Cumulative P&L (area).
 - Row 3: Net daily P&L (bars) · Recent trades / Open positions (tabbed table) · Account balance.
 - Row 4: Month calendar (weekly totals column, journal icon on logged days) · Drawdown.
