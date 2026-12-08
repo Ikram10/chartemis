@@ -6,7 +6,7 @@ import type { SessionResult } from "@/lib/backtest/actions";
 import type { SessionPageView } from "@/lib/backtest/view";
 import type { CreatedResult } from "@/lib/notebook/actions";
 import { ArchiveSession } from "./archive-session";
-import { RunningStrip, SessionTrades } from "./backtest-lab";
+import { RunningStrip, SessionPanes, SessionTrades } from "./backtest-lab";
 import { SessionMoreMenu } from "./session-more-menu";
 import { SessionNoteButton } from "./session-note-button";
 
@@ -62,15 +62,19 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
       {view.riskWarning ? <p className="type-label text-warn">{view.riskWarning}</p> : null}
       {!gradesRead ? <p className="type-label text-warn">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}
       <RunningStrip session={view.row} description={view.description} privateDescription={view.privateDescription} gradesRead={gradesRead} />
-      {session.archived ? null : workbench}
-      {view.trades.length ? (
-        <SessionTrades trades={view.trades} tradeBase={links.tradeBase} timeZone={timeZone} />
-      ) : (
-        <section className="card-surface flex flex-col items-start gap-3 p-5">
-          <h2 className="type-card-title">No trades yet</h2>
-          <p className="type-label text-muted-foreground">Type each trade into the row above as you replay, or import a cTrader file of them. Each one is sized and costed from this session.</p>
-        </section>
-      )}
+      <SessionPanes
+        ticket={session.archived ? null : workbench}
+        trades={
+          view.trades.length ? (
+            <SessionTrades trades={view.trades} tradeBase={links.tradeBase} timeZone={timeZone} />
+          ) : (
+            <section className="card-surface flex flex-col items-start gap-3 p-5">
+              <h2 className="type-card-title">No trades yet</h2>
+              <p className="type-label text-muted-foreground">Type each trade into the row as you replay, or import a cTrader file of them. Each one is sized and costed from this session.</p>
+            </section>
+          )
+        }
+      />
     </div>
   );
 }

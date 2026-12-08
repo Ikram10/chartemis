@@ -346,6 +346,20 @@ const timeIn = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2
  * The session's trades, newest first. `tradeBase` ("/trades") links each trade's page, where it is
  * graded (app); without it the lab says what "Grade #N" will do.
  */
+/**
+ * The workbench's two panes (Ikram, 8 Dec 2026): from 1680px the ticket sits on the left and the session's
+ * trades on the right, so each saved trade lands beside the row it came from. Below that they stack.
+ */
+export function SessionPanes({ ticket, trades }: { ticket: ReactNode; trades: ReactNode }) {
+  if (!ticket) return <>{trades}</>;
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 min-[1680px]:grid-cols-2 [&>*]:min-w-0">
+      {ticket}
+      {trades}
+    </div>
+  );
+}
+
 export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/London" }: { trades: readonly BacktestTrade[]; tradeBase?: string; timeZone?: string }) {
   const tradeHref = tradeBase ? (t: BacktestTrade) => `${tradeBase}/${t.id}` : undefined;
   // The session's grading page (any account, not just the header's), which returns here after Save.
@@ -391,7 +405,7 @@ export function SessionTrades({ trades: list, tradeBase, timeZone = "Europe/Lond
                 <TableCell className="text-right">
                   {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
                 </TableCell>
-                <TableCell className={cn("pl-6", g.tone)}>
+                <TableCell className={cn("whitespace-normal pl-6", g.tone)}>
                   {g.toGrade && grading && !gradeHref ? (
                     <button type="button" onClick={(e) => grading.open(t.id, `#${t.n}`, e.currentTarget)} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Grade #{t.n}
@@ -483,8 +497,8 @@ function SampleGoalBar({ done, goal }: { done: number; goal: number }) {
  */
 export function SessionSparkline({ curve }: { curve: BtSessionRow["curve"] }) {
   if (curve.length < 2) return null;
-  const W = 240;
-  const H = 56;
+  const W = 440;
+  const H = 64;
   const pad = 6;
   const values = [0, ...curve.map((p) => p.cumR)];
   const lo = Math.min(...values);
@@ -497,10 +511,10 @@ export function SessionSparkline({ curve }: { curve: BtSessionRow["curve"] }) {
   const angle = (Math.atan2(y(values[last]!) - y(values[last - 1]!), x(last) - x(last - 1)) * 180) / Math.PI;
   const end = values[last]!;
   return (
-    <div className="ml-auto flex flex-col gap-1 max-md:ml-0">
+    <div className="ml-auto flex min-w-[240px] max-w-[440px] flex-1 flex-col gap-1 max-md:ml-0">
       <dt className="type-label text-muted-foreground">By trade number</dt>
       <dd className="hunt-draw">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cumulative net R by trade number: ${formatR(end)} after ${curve.length} trades`} className="overflow-visible">
+        <svg width="100%" height={H} preserveAspectRatio="xMaxYMid meet" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cumulative net R by trade number: ${formatR(end)} after ${curve.length} trades`} className="overflow-visible">
           <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke={chartTheme.colors.cursor} strokeDasharray="2 4" />
           <path className="hunt-line" d={d} fill="none" stroke={chartTheme.colors.cumulative} strokeWidth={chartTheme.huntLine.strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
           <g transform={`translate(${x(last)} ${y(end)}) rotate(${angle})`} aria-hidden>

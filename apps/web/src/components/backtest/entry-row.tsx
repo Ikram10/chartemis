@@ -567,7 +567,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       ref={section}
       data-local-keys
       aria-labelledby={`${id}-title`}
-      className="card-surface flex flex-col gap-4 p-5"
+      className="card-surface @container/ticket flex flex-col gap-4 p-5"
       onPaste={(e) => {
         if (takeShot([...e.clipboardData.files])) e.preventDefault();
       }}
@@ -601,6 +601,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           ) : null}
         </p>
       ) : null}
+      {/* A wide ticket (one pane, under 1680px) keeps its preview in a column beside the fields, so the card fills its width (Ikram, 8 Dec 2026). */}
+      <div className="grid gap-4 @[1000px]/ticket:grid-cols-[minmax(0,1fr)_24rem] @[1000px]/ticket:items-start">
+      <div className="flex min-w-0 flex-col gap-4">
       <form
         className="flex flex-wrap items-end gap-3"
         aria-busy={busy || undefined}
@@ -912,12 +915,15 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           <p className="type-label text-muted-foreground">Paste or drop a screenshot here to save it with the trade.</p>
         )}
         {/* Two ways out, both visible (Enter and Esc do the same): grade it now, or keep logging and grade later. */}
-        <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Escape" className="ml-auto" onClick={() => void submit(false)}>
-          Save, grade later
-        </Button>
-        <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
-          {busy ? "Saving…" : "Save and grade"}
-        </Button>
+        {/* The two saves stay together, at the right, when the row narrows (two panes from 1680px). */}
+        <div className="ml-auto flex gap-3">
+          <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Escape" onClick={() => void submit(false)}>
+            Save, grade later
+          </Button>
+          <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
+            {busy ? "Saving…" : "Save and grade"}
+          </Button>
+        </div>
         </div>
       </form>
 
@@ -931,9 +937,10 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </ul>
       ) : null}
 
-      {/* V1.1 P1-9: the preview is one quiet line under the row, not a card of dashes. */}
-      <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3">
-        <dl className="flex flex-wrap items-start gap-x-8 gap-y-2">
+      </div>
+      {/* V1.1 P1-9: the preview is one quiet line under the row (a column beside it on a wide ticket), not a card of dashes. */}
+      <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3 @[1000px]/ticket:border-t-0 @[1000px]/ticket:border-l @[1000px]/ticket:pl-6 @[1000px]/ticket:pt-0">
+        <dl className="flex flex-wrap items-start gap-x-8 gap-y-2 @[1000px]/ticket:grid @[1000px]/ticket:grid-cols-2 @[1000px]/ticket:gap-x-6 @[1000px]/ticket:gap-y-3">
           <Fig label="R after costs">{d?.r ? <RValue value={d.r} /> : "—"}</Fig>
           {shownRow.partials.length ? (
             <Fig label="Average exit">
@@ -956,6 +963,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           <Fig label="Session · window" tip={`Session and window come from the open time, in your own zone (${zoneName(settings.timeZone)}).`}>{d ? `${d.session ? d.session.replace(/^\w/, (c) => c.toUpperCase()) : "Outside every session"} · ${d.window ?? "no window"}` : "—"}</Fig>
         </dl>
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
+      </div>
       </div>
       {clockProblem ? <p className="type-label text-warn">{clockProblem}</p> : null}
       {sizing && (sizing.aboveSessionRisk || overCap) ? (
