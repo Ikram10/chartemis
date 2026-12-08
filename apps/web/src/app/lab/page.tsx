@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LAB_ROUTES } from "@/lab/routes";
-import { FiguresSwitch } from "./figures-switch";
 
 export default function LabIndexPage() {
   return (
@@ -15,7 +14,6 @@ export default function LabIndexPage() {
         <h1 className="type-page-title">Design lab</h1>
         <p className="type-body text-muted-foreground">Fixture data only. Nothing here reads the database.</p>
       </div>
-      <FiguresSwitch />
       <ul className="flex flex-col gap-3">
         {LAB_ROUTES.map((route) => (
           <li key={route.path}>

@@ -198,18 +198,12 @@
 }
 
 /*
- * The Archivo trial (design refresh Phase 2, D5): figures and titles read their family from these.
- * Inter by default; the lab's switch sets data-figures="archivo" on <html> (lib/figures-trial.ts):
- * Archivo Semi-Condensed for numerals, so they read like instrument dials, Archivo for titles.
+ * Figures are Archivo Semi-Condensed, so numerals read like instrument dials; titles stay Inter
+ * (design refresh Phase 2, Ikram 8 Dec 2026).
  */
 :root {
-  --font-figures: var(--font-inter);
-  --font-titles: var(--font-inter);
-  --figures-stretch: normal;
-}
-:root[data-figures="archivo"] {
   --font-figures: var(--font-archivo), var(--font-inter);
-  --font-titles: var(--font-archivo), var(--font-inter);
+  --font-titles: var(--font-inter);
   --figures-stretch: 87.5%;
 }
 
@@ -223,7 +217,7 @@
 }
 /*
  * Page titles are Inter 600 24/30 (Q-E, Ikram 25 Nov 2026): a clear step under the 32px KPIs and
- * the 40px hero. Cinzel is the logotype's only voice (type-wordmark; V1.1 P1-1, Ikram 5 Dec 2026,
+ * the 48px hero. Cinzel is the logotype's only voice (type-wordmark; V1.1 P1-1, Ikram 5 Dec 2026,
  * reversing Q66): the streak numeral, milestone numbers and the sign-in headline are Inter.
  */
 @utility type-page-title {
@@ -271,8 +265,8 @@
 @utility type-kpi-hero {
   font-family: var(--font-figures);
   font-stretch: var(--figures-stretch);
-  font-size: 40px;
-  line-height: 46px;
+  font-size: 48px;
+  line-height: 54px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;

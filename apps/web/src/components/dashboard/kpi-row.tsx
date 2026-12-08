@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
 import { resultOf } from "@/components/result-badge";
-import { KpiBand } from "@/components/dashboard/kpi-band";
 import { StatWidget } from "@/components/stat-widget";
 import { averagesIn, grossIn, netIn } from "@/lab/dashboard-data";
 import { avgWinLossRatio, FIXTURE_SUMMARY } from "@/lab/fixtures";
@@ -35,8 +34,7 @@ export function KpiRow() {
   const dayCount = days.wins + days.breakevens + days.losses;
 
   return (
-    <KpiBand
-      hero={
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(-n+2)]:col-span-3 min-[1440px]:grid-cols-5 min-[1440px]:[&>*]:col-span-1 min-[1440px]:[&>*:nth-child(-n+2)]:col-span-1 2xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))] max-sm:[&>*:first-child]:col-span-2">
       <StatWidget
         label={NET_LABEL[mode]}
         value={netIn(mode)}
@@ -49,12 +47,8 @@ export function KpiRow() {
             : "Sum of every live trade's result, after commission and swap."
         }
         detail={`${FIXTURE_SUMMARY.trades} trades`}
-        tier="band"
       />
-      }
-    >
       <StatWidget
-        tier="cell"
         label="Trade win %"
         value={FIXTURE_SUMMARY.winRatePct}
         format="percent"
@@ -62,7 +56,6 @@ export function KpiRow() {
         visual={<WinGauge wins={FIXTURE_SUMMARY.wins} breakevens={FIXTURE_SUMMARY.breakevens} losses={FIXTURE_SUMMARY.losses} />}
       />
       <StatWidget
-        tier="cell"
         label="Profit factor"
         value={FIXTURE_SUMMARY.profitFactor}
         format="ratio"
@@ -77,7 +70,6 @@ export function KpiRow() {
         }
       />
       <StatWidget
-        tier="cell"
         label="Day win %"
         value={Math.round((days.wins / dayCount) * 100)}
         format="percent"
@@ -86,13 +78,12 @@ export function KpiRow() {
         visual={<WinGauge wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
       />
       <StatWidget
-        tier="cell"
         label="Avg win / avg loss"
         value={avgWinLossRatio()}
         format="ratio"
         definition="Average winning trade ÷ average losing trade, in R after costs."
         visual={<TwoBar win={avgR.win} loss={avgR.loss} winLabel={unit.full(avg.win)} lossLabel={unit.full(-avg.loss)} className="max-w-24" />}
       />
-    </KpiBand>
+    </div>
   );
 }
