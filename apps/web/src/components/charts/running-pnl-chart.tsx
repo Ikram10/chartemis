@@ -2,7 +2,6 @@
 
 import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import type { Unit } from "@/lib/view-mode";
 import { chartTheme, stepOf } from "./chart-theme";
 import { axisFor } from "./series-charts";
@@ -45,7 +44,6 @@ function Tip({ active, payload, unit }: { active?: boolean; payload?: readonly {
  */
 export function RunningPnlChart({ points, unit, className, result }: { points: readonly RunningPnlPoint[]; unit: Unit; className?: string; result?: "win" | "loss" | "breakeven" | null }) {
   const id = useId();
-  const reducedMotion = useReducedMotion();
   const data = points.map((p) => ({ ...p, x: seconds(p.time) }));
   const yAxis = axisFor(unit, [0, ...data.map((p) => p.value)]);
   // Gradients use each shape's own bounding box: the area spans zero and every value, the line
@@ -120,8 +118,7 @@ export function RunningPnlChart({ points, unit, className, result }: { points: r
               return <circle key={index} cx={cx} cy={cy} r={4} fill={colors.surface} stroke={stroke} strokeWidth={2} strokeDasharray="none" />;
             }}
             activeDot={{ r: 5, stroke: colors.surface, strokeWidth: 2, strokeDasharray: "none" }}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
+            isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>

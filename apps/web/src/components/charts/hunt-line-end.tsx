@@ -27,7 +27,7 @@ export function huntLineEnd(colour: string, surface: string) {
     return (
       <g key={`end-${index}`} transform={`translate(${cx} ${cy}) rotate(${angle})`} data-testid="hunt-line-end" aria-hidden>
         {/* An arrowhead with a notched back, like the logo's arrow. Its tip sits on the point. */}
-        <path d="M 3 0 L -11 -7 L -7 0 L -11 7 Z" fill={colour} stroke={surface} strokeWidth={1.5} strokeLinejoin="round" />
+        <path className="hunt-arrow" d="M 3 0 L -11 -7 L -7 0 L -11 7 Z" fill={colour} stroke={surface} strokeWidth={1.5} strokeLinejoin="round" />
       </g>
     );
   };

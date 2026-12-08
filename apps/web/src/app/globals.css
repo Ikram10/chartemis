@@ -160,7 +160,9 @@
 
   /* Motion (design-direction 5.5) */
   --duration-ui: 150ms;
-  --duration-draw-in: 500ms;
+  --duration-hunt-draw: 600ms;
+  /* A steady pen: eased in and out, so the line is drawn, not flung (design refresh Phase 4). */
+  --ease-draw: cubic-bezier(0.37, 0, 0.63, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -376,6 +378,137 @@
   animation: laurel-shimmer 700ms var(--ease-out) 1;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+}
+
+/* Design refresh Phase 4 (Ikram, 8 Dec 2026): one motion moment per screen. Each one is off under
+   reduced motion, and none counts a figure up (V1.1 P0-4). */
+
+/* The hunt line draws in once, left to right, and its arrowhead settles at the end. The rest of the
+   chart is still. `hunt-draw` goes on the chart's wrapper, `hunt-line` on the hunt line's Area. */
+@keyframes hunt-draw {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+@keyframes hunt-arrow-settle {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@utility hunt-draw {
+  & .hunt-line {
+    animation: hunt-draw var(--duration-hunt-draw) var(--ease-draw) both;
+  }
+  & .hunt-arrow {
+    animation: hunt-arrow-settle 220ms var(--ease-out) calc(var(--duration-hunt-draw) - 80ms) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & .hunt-line,
+    & .hunt-arrow {
+      animation: none;
+    }
+  }
+}
+
+/* Grade: the verdict stamps when a grade is saved. */
+@keyframes verdict-stamp {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@utility verdict-stamp {
+  display: inline-block;
+  animation: verdict-stamp var(--duration-ui) var(--ease-out) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Grade: the next trade slides in after a save (not on a first visit). */
+@keyframes grade-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes grade-arrive-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility grade-arrive {
+  animation: grade-arrive 200ms var(--ease-out) backwards;
+  /* On a phone the panel fills the width: it fades in, so the slide never adds a sideways scroll. */
+  @media (width < 48rem) {
+    animation-name: grade-arrive-fade;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Grade: the saved trade's queue row fills with its tick. */
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@utility tick-in {
+  animation: tick-in 200ms var(--ease-out) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* An earned moment (queue cleared, day closed): one brass sweep passes across the card and is gone.
+   Brass is never left behind on the page. The element needs `relative` and `overflow-hidden`. */
+@keyframes moment-sweep {
+  from {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@utility moment-sweep {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ct-brass) 22%, transparent) 50%, transparent 70%);
+    animation: moment-sweep 1000ms var(--ease-draw) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      content: none;
+    }
   }
 }
 

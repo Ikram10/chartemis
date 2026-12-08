@@ -25,7 +25,6 @@ export const chartTheme = {
   bar: { radius: 4, dailyRadius: 3, gap: 2 },
   axis: { fontSize: 11, tickMargin: 8 },
   grid: { strokeDasharray: undefined as string | undefined },
-  drawInMs: 500,
   margin: { top: 8, right: 8, bottom: 0, left: 0 },
 } as const;
 

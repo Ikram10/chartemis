@@ -21,7 +21,6 @@ import {
   ZAxis,
 } from "recharts";
 import { resultOf } from "@/components/result-badge";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit } from "@/lib/view-mode";
 import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
@@ -108,7 +107,6 @@ export function DailyRBars({
   /** Label every day (a week's five days) instead of thinning the labels to fit. */
   allTicks?: boolean;
 }) {
-  const reducedMotion = useReducedMotion();
   // A day without trades keeps its slot on the axis but draws no bar.
   const points = data.map((p) => ({ ...p, plotted: p.trades === 0 || p.missing ? null : (p.value ?? p.r) }));
   const { best, worst } = extremes(points);
@@ -152,8 +150,7 @@ export function DailyRBars({
             radius={[chartTheme.bar.dailyRadius, chartTheme.bar.dailyRadius, 0, 0]}
             minPointSize={3}
             maxBarSize={40}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
+            isAnimationActive={false}
           >
             {points.map((p) => (
               <Cell key={p.day} fill={TONE[p.result ?? resultOf(p.r)]} />
@@ -255,7 +252,6 @@ function DrawdownTip({ active, payload, unit = R_UNIT }: TipProps<DrawdownPoint>
 /** How far the cumulative result sits below its running peak. Terracotta: it only ever shows loss. */
 export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readonly DrawdownPoint[]; unit?: Unit; className?: string }) {
   const gradientId = useId();
-  const reducedMotion = useReducedMotion();
   const deepest = Math.min(0, ...data.map((p) => p.drawdown));
   const yAxis = axisFor(unit, [deepest]);
   return (
@@ -295,8 +291,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
               fill={`url(#${gradientId})`}
               dot={false}
               activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}
-              isAnimationActive={!reducedMotion}
-              animationDuration={chartTheme.drawInMs}
+              isAnimationActive={false}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -339,7 +334,6 @@ export function BalanceChart({
   unit: Unit;
   className?: string;
 }) {
-  const reducedMotion = useReducedMotion();
   const yAxis = niceAxis([start, ...data.map((p) => p.balance)], { includeZero: false });
   return (
     <div className={className ?? "h-[220px]"} role="img" aria-label={`Account balance, ending at ${unit.full(data.at(-1)?.balance ?? start)}`}>
@@ -367,8 +361,7 @@ export function BalanceChart({
             strokeWidth={chartTheme.line.strokeWidth}
             dot={false}
             activeDot={{ r: 4, fill: colors.balance, stroke: colors.surface, strokeWidth: 2 }}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -435,7 +428,6 @@ function ResultScatter({
   ariaLabel: string;
   className?: string;
 }) {
-  const reducedMotion = useReducedMotion();
   const groups = (["win", "loss", "breakeven"] as const).map((result) => ({
     result,
     points: data.filter((p) => resultOf(p.r) === result),
@@ -486,8 +478,7 @@ function ResultScatter({
                 fill={result === "breakeven" ? colors.surface : TONE[result]}
                 stroke={TONE[result]}
                 strokeWidth={result === "breakeven" ? 2 : 0}
-                isAnimationActive={!reducedMotion}
-                animationDuration={chartTheme.drawInMs}
+                isAnimationActive={false}
               />
             ))}
           </ScatterChart>

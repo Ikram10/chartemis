@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatR } from "@/lib/format";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
@@ -670,7 +669,6 @@ function FiguresTable({ view }: { view: CompareView }) {
 }
 
 function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "drawdown" }) {
-  const reducedMotion = useReducedMotion();
   const gid = useId().replace(/:/g, "");
   const data = view.points.map((p) => (kind === "equity" ? { n: p.n, backtest: p.backtest, raw: p.backtestRaw, live: p.live } : { n: p.n, backtest: p.backtestDd, raw: null, live: p.liveDd }));
   const values = data.flatMap((d) => [d.backtest, d.raw, d.live].filter((v): v is number => v !== null));
@@ -683,7 +681,7 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
   const btColor = colors.cumulative;
   const liveColor = colors.info;
   const ticks = data.map((d) => d.n).filter((n) => n === 0 || n % 2 === 1 || n === data.length - 1);
-  const anim = { isAnimationActive: !reducedMotion, animationDuration: chartTheme.drawInMs, animationEasing: "ease-out" as const };
+  const anim = { isAnimationActive: false };
   return (
     <section aria-labelledby={titleId} className="card-surface flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

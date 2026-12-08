@@ -200,7 +200,12 @@ Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading a
 **Design refresh Phase 3 (Ikram, 8 Dec 2026):** daily bars have 3px ends, a firmer zero line, and only the best and worst days carry their figure (one more grid step below when the worst day reaches the floor). Calendar days are tinted by size: laurel or terracotta at 16–40% (the month's biggest |R|, never under a 2R scale, sets the top), ink text with a sign, no outline; breakeven keeps its dotted outline; the week column keeps its sign colour.
 
 ### 5.5 Motion
-150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
+
+**One motion moment per screen (design refresh Phase 4, Ikram 8 Dec 2026).** Charts are still; only these move, once each, and all are off under reduced motion:
+- **The hunt line draws in:** the cumulative R curve (Dashboard, Reports, a backtest session's Stats) is revealed left to right in 600 ms on a steady pen curve (`--ease-draw`), and the arrowhead settles at its end. No other chart animates.
+- **Grade:** Save stamps the verdict (scale 1.04 → 1, 150 ms; the panel waits 160 ms before moving on), the next trade slides in (fades on a phone), and the saved trade's queue row fills with its tick. Only after a save, never on a first visit or a reload; not in a session's grading drawer, which has its own motion.
+- **Earned moments:** emptying the grading queue, and closing a day with all three steps done, pass one brass sweep across the card (1 s); it leaves no brass behind. The A+ laurel keeps its shimmer.
 
 ### 5.6 Icons
 Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are in use: the crescent-and-arrow (logo) and the laurel (A+). The meander, moon phases, column, owl and bow stay in `glyphs.tsx` for `/lab/system` only (V1.1 P1-1, 5 Dec 2026).
@@ -211,7 +216,7 @@ Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are 
 | --- | --- |
 | Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px; Cinzel wordmark |
 | Sign-in | One card on the Midnight ground: the logo, the Inter headline "The anatomy of a perfect trade.", one plain line and a single Google button. No constellation or star field |
-| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon |
+| Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon. Closing a day with all three done passes one brass sweep across it (§5.5) |
 | Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
 | Discipline score | One bar per section with its full name and pass rate (design refresh Phase 3, 8 Dec 2026; was a pentagon radar); review lists name sections, never numerals (reverses Q28) |
