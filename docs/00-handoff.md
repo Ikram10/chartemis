@@ -1801,8 +1801,11 @@
 - **Built:** the workbench row gains Exit at (Target · Stop · Entry) buttons and a visible "Save, grade later"; "Trade #N saved" in replay order; the next trade starts on the next market day (also on Add trade from a session); the running strip shows a sample-goal bar and the session's hunt line by trade number; "Open (zone)" in the trade list; "not recorded" for exits with no reason; partials and the rest must each reach the instrument's smallest size. Details in `docs/phases/v1-2.md` "P2-b built".
 - **Reviews:** rules-auditor and server-code-reviewer: no blockers; minors fixed (rates refusal focus, a stable trade number after quick saves).
 
+- **Session page fills the width (Ikram, 8 Dec):** the ticket's preview sits beside its fields under 1680px, and the ticket and trades sit side by side from 1680px. **P2-c (stats and copy)** built on his "proceed": shared bucket axes, cut long labels, Low sample pills in place of greying sentences, Add trade without sideways scroll, Duplicate last trade carries commission, "Room for N at full risk" on the Today card.
+- **PR #105 merged** into `main` (`feec937`) on Ikram's go-ahead, CI green, no migration; `main`'s files equal the tested head (`55a6f56`). **V1.2 P2 (a–c) is live.**
+
 ## Next actions, in order
-1. **V1.2 is live** (7 Dec). **V1.2 P2 polish** planned in `docs/phases/v1-2.md` "P2" (three PRs: units, the workbench, stats and copy), for Ikram's approval. Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: V1.2 P2 polish or the TradingView import (needs a real export's header row).
+1. **V1.2 and its P2 polish are live** (8 Dec). Still open: Q191 (what Esc does in the row), Q199, Q200; whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
 4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
