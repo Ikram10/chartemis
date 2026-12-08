@@ -8,7 +8,6 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { Info } from "lucide-react";
 import { chartTheme, stepOf } from "@/components/charts/chart-theme";
 import { axisFor } from "@/components/charts/series-charts";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor } from "@/lib/view-mode";
 import { isSmallSample } from "@/components/sample-size";
 import { Button } from "@/components/ui/button";
@@ -224,7 +223,6 @@ export function WhatIfReport({ view }: { view: WhatIfView }) {
 
 /** Your trades and the What-If on one R axis: yours the gold line, the What-If dashed (hypothetical). */
 function PairChart({ data }: { data: readonly PairPoint[] }) {
-  const reducedMotion = useReducedMotion();
   const unit = unitFor("r");
   const yAxis = axisFor(unit, data.flatMap((d) => [d.real, d.hypothetical]));
   return (
@@ -253,8 +251,8 @@ function PairChart({ data }: { data: readonly PairPoint[] }) {
                 );
               }}
             />
-            <Line type="linear" dataKey="real" stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} dot={false} isAnimationActive={!reducedMotion} />
-            <Line type="linear" dataKey="hypothetical" stroke={colors.info} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 4" dot={false} isAnimationActive={!reducedMotion} />
+            <Line type="linear" dataKey="real" stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} dot={false} isAnimationActive={false} />
+            <Line type="linear" dataKey="hypothetical" stroke={colors.info} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

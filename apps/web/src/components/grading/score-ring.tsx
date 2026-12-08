@@ -2,8 +2,7 @@ import type { GradeScore, Verdict } from "@chartemis/core";
 import { cn } from "@/lib/utils";
 
 /**
- * The live score while grading (3R-iii): passed of total as a ring, in the shared chart style
- * (`ProfitRing`). Neutral until the grade is complete; crimson only for a rule break (Q19), laurel
+ * The live score while grading (3R-iii): passed of total as a ring, in the shared chart style. Neutral until the grade is complete; crimson only for a rule break (Q19), laurel
  * when everything is met. The figure beside it says the same in words, so colour is never alone.
  */
 export function ScoreRing({ score, verdict, className }: { score: GradeScore | null; verdict: Verdict; className?: string }) {

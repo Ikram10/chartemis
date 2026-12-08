@@ -1,7 +1,7 @@
 
 import type { ReactNode } from "react";
 import { FIXTURE_SECTIONS } from "@/lab/fixture-review";
-import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
+import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";
 import { DailyRBars, DrawdownChart, TradeTimeScatter } from "@/components/charts/series-charts";
 import { BowGlyph, LaurelGlyph, MeanderBorder, MOON_PHASES, MoonPhaseGlyph, OwlGlyph } from "@/components/glyphs/glyphs";
 import { LogoMark } from "@/components/glyphs/logo-mark";
@@ -65,7 +65,7 @@ export function ChartsDemo() {
       </Card>
       <Card title="Discipline score" note="Pass rate of each rubric star over the 11 reviewed trades.">
         <div className="flex flex-col items-center gap-4">
-          <ScoreRadar title="Discipline score" axes={discipline} />
+          <SectionBars title="Discipline score" axes={discipline} className="max-w-80" />
           <div className="flex w-full items-end justify-between gap-6">
             <div className="flex flex-col gap-1">
               <p className="type-label text-muted-foreground">Discipline score</p>

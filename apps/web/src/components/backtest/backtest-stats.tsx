@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
+import { huntLineEnd } from "@/components/charts/hunt-line-end";
 import { BucketReport } from "@/components/reports/bucket-report";
 import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
@@ -14,7 +15,6 @@ import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import type { BtGrid, BtStatsView } from "@/lib/backtest/stats";
 import { formatR } from "@/lib/format";
 import type { BucketSection, RepBucket } from "@/lib/reports/buckets";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor } from "@/lib/view-mode";
 import type { CohortPick } from "@/lib/backtest/view";
 import { cn } from "@/lib/utils";
@@ -104,18 +104,18 @@ function CountsNote({ c, ruleSets, greyed, notGradedHref }: { c: BtStatsView["co
 
 /** Cumulative net R by trade number (#1…#N, replay order), with its drawdown shaded: the shape behind "Deepest fall". */
 function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: boolean }) {
-  const reducedMotion = useReducedMotion();
   const gid = useId().replace(/:/g, "");
   if (curve.length < 2) return null;
   const data = [{ n: 0, cum: 0, dd: 0 }, ...curve.map((p) => ({ n: p.n, cum: p.cumR, dd: p.drawdownR }))];
   const y = rAxis(data.flatMap((d) => [d.cum, d.dd]));
   const last = curve.at(-1)!;
   const ticks = data.map((d) => d.n).filter((n) => n === 0 || n === data.length - 1 || (data.length > 12 ? n % 5 === 0 : n % 2 === 1));
-  const anim = { isAnimationActive: !reducedMotion, animationDuration: chartTheme.drawInMs, animationEasing: "ease-out" as const };
+  // Still: only the hunt line moves, once, by CSS (`hunt-draw`, design refresh Phase 4).
+  const anim = { isAnimationActive: false };
   return (
     <figure className="flex min-w-0 flex-col gap-2">
       <figcaption className="type-label text-muted-foreground">Cumulative net R by trade number · drawdown shaded</figcaption>
-      <div className={cn("h-[180px]", small && "opacity-70")} role="img" aria-label={`Cumulative net R by trade number: ends at ${formatR(last.cumR)} after ${trades(curve.length)}`}>
+      <div className={cn("hunt-draw h-[180px]", small && "opacity-70")} role="img" aria-label={`Cumulative net R by trade number: ends at ${formatR(last.cumR)} after ${trades(curve.length)}`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }} accessibilityLayer={false} tabIndex={-1}>
             <defs>
@@ -143,7 +143,7 @@ function StatsCurve({ curve, small }: { curve: BtStatsView["curve"]; small: bool
               }}
             />
             <Area type="stepAfter" dataKey="dd" baseValue={0} stroke="none" fill={colors.loss} fillOpacity={0.18} dot={false} {...anim} />
-            <Area type="linear" dataKey="cum" baseValue={0} stroke={colors.cumulative} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-cum)`} dot={false} {...anim} />
+            <Area type="linear" dataKey="cum" className="hunt-line" baseValue={0} stroke={colors.cumulative} strokeWidth={chartTheme.huntLine.strokeWidth} fill={`url(#${gid}-cum)`} dot={huntLineEnd(colors.cumulative, colors.surface)} {...anim} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

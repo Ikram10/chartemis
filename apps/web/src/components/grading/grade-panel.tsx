@@ -49,6 +49,8 @@ import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ScoreRing, scoreText } from "./score-ring";
 import { GRADE_KEYS, isTypingTarget } from "./keys";
 
@@ -374,6 +376,11 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
   const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
   const hasDraft = useGrading((s) => slug in s.drafts);
   const store = useGrading.getState;
+  // Design refresh Phase 4: reached by a save just now, this trade slides in; Save stamps the verdict.
+  // In a session's drawer (onSaved) the drawer's own motion is enough: no slide.
+  const [arrived] = useState(() => !onSaved && savedJustNow());
+  const [stamp, setStamp] = useState(0);
+  const reducedMotion = useReducedMotion();
   const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
   const t = v.trade;
   // Money in the trade's own currency, hidden in privacy.
@@ -521,6 +528,16 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
         setSaving(false);
       }
     }
+    // Saved (on the server, when there is one): the verdict stamps before the panel moves on
+    // (design refresh Phase 4). The grade joins the session after it, since the queue home swaps to
+    // the next trade on commit. Save stays busy meanwhile, so it can't save twice.
+    if (!reducedMotion) {
+      setStamp((n) => n + 1);
+      setSaving(true);
+      await new Promise((done) => window.setTimeout(done, STAMP_MS));
+      setSaving(false);
+    }
+    if (!onSaved) markSaved(slug);
     store().commit(slug, prepared.grade, newRev);
     say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
     if (onSaved) return onSaved(VERDICT_LABELS[v.verdict]);
@@ -712,7 +729,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
             {/* The verdict and A+ share a line, so A+ appearing never pushes the rail down (ux-review). */}
             <span className="inline-flex flex-wrap items-center gap-x-3">
-              <span className={cn(rail ? "type-section-title" : "type-kpi", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
+              <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
                 {VERDICT_LABELS[v.verdict]}
               </span>
               {v.aPlus ? (
@@ -784,7 +801,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} data-local-keys data-keys-open={showKeys ? "" : undefined} aria-labelledby="grade-title" className="flex flex-col gap-5 outline-none">
+    <div ref={root} tabIndex={-1} data-local-keys data-keys-open={showKeys ? "" : undefined} aria-labelledby="grade-title" className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           {/* In the session's drawer there is no queue: its title row names the trade. */}
@@ -1199,7 +1216,7 @@ export function GradePanel({ slug, preset, keysOpen = false, onSaved }: { slug: 
               {v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}{" "}
               {/* Until every rule is marked the problem line below says what is left, so no "open" verdict here. */}
               {v.verdict === "open" ? null : (
-                <span className={cn(v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
+                <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
                   {VERDICT_LABELS[v.verdict]}
                   {v.aPlus ? " · A+" : ""}
                 </span>

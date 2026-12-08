@@ -7,6 +7,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { shownSign } from "@/lib/format";
 import { unitFor, type Unit } from "@/lib/view-mode";
 
@@ -43,15 +44,25 @@ export interface MonthCalendarProps {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
-/** Traded days carry the emphasis: a tint plus an edge in the result colour. Empty days are quiet. */
+/**
+ * No borders (design refresh Phase 3, Ikram 8 Dec 2026): a traded day is tinted in its result
+ * colour, stronger the bigger the day (`calendarTint`), and its text is ink with a sign, so
+ * colour is never alone. A breakeven day keeps a dotted edge; an empty day is a faint well.
+ */
 const CELL = {
-  win: "bg-[color-mix(in_srgb,var(--color-laurel)_var(--tint-strength),transparent)] ring-1 ring-inset ring-laurel/60",
-  loss: "bg-[color-mix(in_srgb,var(--color-terracotta)_var(--tint-strength),transparent)] ring-1 ring-inset ring-terracotta/60",
+  win: "",
+  loss: "",
   breakeven: "outline-1 -outline-offset-1 outline-dotted outline-muted-foreground/60",
-  empty: "ring-1 ring-inset ring-border",
+  empty: "bg-raised/50",
 } as const;
 
-const TEXT = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
+const TINT_COLOUR = { win: "var(--color-laurel)", loss: "var(--color-terracotta)" } as const;
+
+/** Text on a tinted day is ink (4.5:1 up to the strongest tint); a breakeven or untinted day stays muted. */
+const TEXT = { win: "text-foreground", loss: "text-foreground", breakeven: "text-muted-foreground" } as const;
+
+/** The week column keeps the result colours: it sits on the plain card, not on a tint. */
+const WEEK_TEXT = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -84,6 +95,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
     return `${dayName(day)}: ${figure} · ${plural(d.trades ?? 0, "trade")}`;
   };
   const pickedText = picked === null ? null : summary(picked);
+  // The month's biggest day by |R| sets the full tint.
+  const maxAbs = Math.max(CALENDAR_SCALE_FLOOR_R, ...Object.values(days).map((d) => (d.r === undefined ? 0 : Math.abs(d.r))));
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -155,11 +168,13 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                   const r = data?.r;
                   const result = r === undefined ? null : data?.result !== undefined ? data.result : resultOf(r);
                   const isToday = day === today;
+                  const tinted = r !== undefined && (result === "win" || result === "loss");
                   return (
                     <td
                       key={day}
                       aria-current={isToday ? "date" : undefined}
                       className={cn("relative rounded-md align-top max-sm:h-12 max-sm:p-1", compact ? "px-0.5 py-1" : "p-2", height, CELL[result ?? "empty"], picked === day && "max-sm:outline-2 max-sm:outline-foreground")}
+                      style={tinted ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r!, maxAbs) * 100).toFixed(1)}%, transparent)` } : undefined}
                     >
                       {summary(day) ? (
                         <button
@@ -174,7 +189,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         <span
                           className={cn(
                             "type-label inline-flex size-5 items-center justify-center rounded-full",
-                            isToday ? "bg-foreground font-semibold text-background" : "text-muted-foreground",
+                            isToday ? "bg-foreground font-semibold text-background" : tinted ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
                           {day}
@@ -193,15 +208,15 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                       {r !== undefined && result ? (
                         <div className={cn("flex flex-col max-sm:sr-only", compact ? "mt-0.5" : "mt-2")}>
                           {compact ? (
-                            // One Dashboard column: a short figure that fits the cell ("0.9R", "$1k"); the full figure is read out.
+                            // One Dashboard column: a short signed figure that fits the cell ("+0.9R", "+$1k"); the full figure is read out.
                             <span className={cn("text-[11px] leading-4 font-semibold tabular-nums", TEXT[result])}>
-                              <span aria-hidden className="max-sm:hidden">{unit.tick(data?.value ?? r, 0.1)}</span>
+                              <span aria-hidden className="max-sm:hidden">{shownSign(data?.value ?? r, 1) > 0 ? "+" : ""}{unit.tick(data?.value ?? r, 0.1)}</span>
                               <span className="sr-only">{unit.full(data?.value ?? r)}</span>
                             </span>
                           ) : (
                             <span className={cn("text-sm font-semibold tabular-nums", TEXT[result])}>{unit.full(data?.value ?? r)}</span>
                           )}
-                          <span className={cn("type-label text-muted-foreground tabular-nums", compact && "sr-only")}>
+                          <span className={cn("type-label tabular-nums", tinted ? "text-foreground" : "text-muted-foreground", compact && "sr-only")}>
                             {plural(data?.trades ?? 0, "trade")}
                           </span>
                         </div>
@@ -219,7 +234,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                   <p className={cn("type-micro text-muted-foreground max-sm:sr-only", compact && "sr-only")}>Week {index + 1}</p>
                   {future ? null : count > 0 ? (
                     // A week's total is coloured by its sign as shown (Q76), never by the ±0.1R band.
-                    <p className={cn("font-semibold tabular-nums max-sm:text-[11px]", compact ? "text-xs" : "mt-1 text-sm", TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
+                    <p className={cn("font-semibold tabular-nums max-sm:text-[11px]", compact ? "text-xs" : "mt-1 text-sm", WEEK_TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"])}>{unit.full(totalShown)}</p>
                   ) : null}
                   {today !== undefined && week.every((d) => d === null || d > today) ? null : (
                     <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 ? "mt-1" : "max-sm:sr-only", compact && count > 0 && "sr-only")}>

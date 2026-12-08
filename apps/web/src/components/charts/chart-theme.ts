@@ -1,25 +1,30 @@
 /**
- * Shared chart style (design-direction §5.4): 2px lines, primary cumulative line (brass dark, ink light) with a fading
+ * Shared chart style (design-direction §5.4): 2px lines, the brass cumulative "hunt line" (2.5px, both themes; design
+ * refresh, Ikram 7 Dec 2026) with a fading
  * area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every
  * chart. Colours are CSS variables only, so charts follow the theme without re-rendering.
  */
 export const chartTheme = {
   line: { strokeWidth: 2 },
+  /** The cumulative R curve, the brand line: a touch heavier than other series. */
+  huntLine: { strokeWidth: 2.5 },
   colors: {
-    cumulative: "var(--ct-primary)",
+    cumulative: "var(--ct-brass)",
     win: "var(--color-laurel)",
     loss: "var(--color-terracotta)",
     info: "var(--color-moonlight)",
+    /** The account balance line: ink, so the brass hunt line stays the only accent line (design refresh, 7 Dec 2026). */
+    balance: "var(--color-foreground)",
     grid: "var(--chart-grid)",
     axis: "var(--chart-axis)",
     cursor: "var(--chart-cursor)",
     surface: "var(--color-surface)",
   },
   area: { topOpacity: 0.28, bottomOpacity: 0 },
-  bar: { radius: 4, gap: 2 },
+  /** `dailyRadius`: the daily net bars, slimmer ends so the best and worst labels sit close (design refresh Phase 3). */
+  bar: { radius: 4, dailyRadius: 3, gap: 2 },
   axis: { fontSize: 11, tickMargin: 8 },
   grid: { strokeDasharray: undefined as string | undefined },
-  drawInMs: 500,
   margin: { top: 8, right: 8, bottom: 0, left: 0 },
 } as const;
 

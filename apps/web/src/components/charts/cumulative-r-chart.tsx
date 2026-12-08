@@ -2,10 +2,11 @@
 
 import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { cn } from "@/lib/utils";
 import { unitFor, type Unit } from "@/lib/view-mode";
 import { resultOf } from "@/components/result-badge";
 import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
+import { huntLineEnd } from "./hunt-line-end";
 
 const R_UNIT = unitFor("r");
 
@@ -40,16 +41,18 @@ function CumulativeTooltip({ active, payload, unit = R_UNIT }: TooltipProps) {
   );
 }
 
-/** Cumulative net result over time: the gold line with a fading area. */
+/**
+ * Cumulative net result over time: the brass hunt line with a fading area and the arrowhead at its end.
+ * It draws in once, left to right, and the arrowhead settles (`hunt-draw`, design refresh Phase 4).
+ */
 export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: readonly CumulativePoint[]; unit?: Unit; className?: string }) {
   const gradientId = useId();
-  const reducedMotion = useReducedMotion();
   const { colors, axis } = chartTheme;
   const values = data.map((p) => p.cumulative);
   const yAxis = unit.mode === "r" || unit.mode === "privacy" ? rAxis(values) : niceAxis(values);
 
   return (
-    <div className={className ?? "h-[260px]"} role="img" aria-label={`Cumulative ${unit.netName}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}>
+    <div className={cn("hunt-draw", className ?? "h-[260px]")} role="img" aria-label={`Cumulative ${unit.netName}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={[...data]} margin={chartTheme.margin}>
           <defs>
@@ -84,13 +87,12 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
             type="linear"
             dataKey="cumulative"
             stroke={colors.cumulative}
-            strokeWidth={chartTheme.line.strokeWidth}
+            strokeWidth={chartTheme.huntLine.strokeWidth}
             fill={`url(#${gradientId})`}
-            dot={false}
+            className="hunt-line"
+            dot={huntLineEnd(colors.cumulative, colors.surface)}
             activeDot={{ r: 4, fill: colors.cumulative, stroke: colors.surface, strokeWidth: 2 }}
-            isAnimationActive={!reducedMotion}
-            animationDuration={chartTheme.drawInMs}
-            animationEasing="ease-out"
+            isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>

@@ -4,12 +4,12 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
+import { huntLineEnd } from "@/components/charts/hunt-line-end";
 import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { roundTo } from "@/lib/format";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { unitFor, type Unit, type ViewMode } from "@/lib/view-mode";
 import type { RepPoint } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
@@ -92,14 +92,13 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
 /**
  * A Reports chart card (design-direction §2.8, `bfdcd393`): a metric picker, "+ Add metric" for a
  * second series on its own axis, and a Day / Week / Month grouping. Amounts follow the view mode;
- * the cumulative result is the gold area of §5.4, period results are win/loss bars.
+ * the cumulative result is the brass hunt line of §5.4, period results are win/loss bars.
  */
 export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
   const { mode, base } = useShownAmountMode();
   const { figures } = useReports();
   const pips = mode === "pips";
   const unit = unitFor(mode);
-  const reducedMotion = useReducedMotion();
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");
@@ -148,7 +147,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
         </Select>
       </div>
       <div
-        className="h-[280px]"
+        className="hunt-draw h-[280px]"
         role="img"
         aria-label={`${metricOf(metric, pips).label}${second ? ` and ${metricOf(second, pips).label}` : ""} by ${grouping}, ${data.length} ${data.length === 1 ? "point" : "points"}`}
       >
@@ -219,15 +218,15 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                 type="linear"
                 dataKey="a"
                 stroke={colors.cumulative}
-                strokeWidth={chartTheme.line.strokeWidth}
+                strokeWidth={chartTheme.huntLine.strokeWidth}
                 fill={`url(#${id}-fill)`}
-                dot={false}
-                isAnimationActive={!reducedMotion}
-                animationDuration={chartTheme.drawInMs}
+                className="hunt-line"
+            dot={huntLineEnd(colors.cumulative, colors.surface)}
+                isAnimationActive={false}
               />
             ) : null}
             {asBars ? (
-              <Bar yAxisId="a" dataKey="a" radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]} maxBarSize={40} minPointSize={2} isAnimationActive={!reducedMotion}>
+              <Bar yAxisId="a" dataKey="a" radius={[chartTheme.bar.radius, chartTheme.bar.radius, 0, 0]} maxBarSize={40} minPointSize={2} isAnimationActive={false}>
                 {data.map((d) => (
                   <Cell key={d.label} fill={kind === "amount" && d.r !== null ? TONE[resultOf(d.r)] : kind === "amount" ? colors.axis : colors.info} />
                 ))}
@@ -241,7 +240,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                 stroke={colors.info}
                 strokeWidth={chartTheme.line.strokeWidth}
                 dot={{ r: 3, fill: colors.surface, strokeWidth: 2 }}
-                isAnimationActive={!reducedMotion}
+                isAnimationActive={false}
               />
             ) : null}
           </ComposedChart>
