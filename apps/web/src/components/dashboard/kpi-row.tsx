@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
+import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
 import { resultOf } from "@/components/result-badge";
 import { StatWidget } from "@/components/stat-widget";
 import { averagesIn, grossIn, netIn } from "@/lab/dashboard-data";
@@ -53,7 +53,7 @@ export function KpiRow() {
         value={FIXTURE_SUMMARY.winRatePct}
         format="percent"
         definition="Wins ÷ live trades. A trade inside the account's breakeven band (±0.1R by default) is not a win."
-        visual={<WinGauge wins={FIXTURE_SUMMARY.wins} breakevens={FIXTURE_SUMMARY.breakevens} losses={FIXTURE_SUMMARY.losses} />}
+        visual={<WinSplit wins={FIXTURE_SUMMARY.wins} breakevens={FIXTURE_SUMMARY.breakevens} losses={FIXTURE_SUMMARY.losses} />}
       />
       <StatWidget
         label="Profit factor"
@@ -62,7 +62,7 @@ export function KpiRow() {
         definition="Gross profit ÷ gross loss, in R after costs, from unrounded R. Breakeven trades are left out."
         detail={`${ratioUnit.full(grossR.profit)} / ${ratioUnit.full(-grossR.loss)}`}
         visual={
-          <ProfitRing
+          <ProfitBeam
             grossProfit={grossR.profit}
             grossLoss={grossR.loss}
             label={`Gross profit ${ratioUnit.full(grossR.profit)}, gross loss ${ratioUnit.full(-grossR.loss)}`}
@@ -75,7 +75,7 @@ export function KpiRow() {
         format="percent"
         definition="Winning days ÷ days with a trade."
         detail={`${dayCount} days`}
-        visual={<WinGauge wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
+        visual={<WinSplit wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
       />
       <StatWidget
         label="Avg win / avg loss"

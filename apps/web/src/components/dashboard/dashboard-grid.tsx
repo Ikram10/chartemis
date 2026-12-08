@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
-import { ScoreBar, ScoreRadar } from "@/components/charts/score-radar";
+import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";
 import { BalanceChart, DailyRBars, DrawdownChart, TradeDurationScatter, TradeTimeScatter, type DailyPoint } from "@/components/charts/series-charts";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
 import { isSmallSample } from "@/components/sample-size";
@@ -181,11 +181,11 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </TabsList>
           <TabsContent value="discipline" className="flex flex-col items-center gap-4">
             {d.axes ? (
-              <ScoreRadar title="Discipline score by section" axes={d.axes} size={220} />
+              <SectionBars title="Discipline score by section" axes={d.axes} />
             ) : (
               <p className="type-label self-start text-muted-foreground">
                 {d.graded
-                  ? "Your graded trades use different sections, so there's one score and no radar."
+                  ? "Your graded trades use different sections, so there's one score and no breakdown."
                   : d.discretionary
                     ? "No rule-following graded trades in this period; discretionary trades are shown apart."
                     : "No graded trades in this period."}

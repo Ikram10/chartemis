@@ -21,7 +21,8 @@ export const chartTheme = {
     surface: "var(--color-surface)",
   },
   area: { topOpacity: 0.28, bottomOpacity: 0 },
-  bar: { radius: 4, gap: 2 },
+  /** `dailyRadius`: the daily net bars, slimmer ends so the best and worst labels sit close (design refresh Phase 3). */
+  bar: { radius: 4, dailyRadius: 3, gap: 2 },
   axis: { fontSize: 11, tickMargin: 8 },
   grid: { strokeDasharray: undefined as string | undefined },
   drawInMs: 500,

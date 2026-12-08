@@ -2,7 +2,7 @@
 
 import { Info } from "lucide-react";
 import { useMemo } from "react";
-import { ProfitRing, TwoBar, WinGauge } from "@/components/charts/kpi-visuals";
+import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
 import { StatWidget } from "@/components/stat-widget";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
@@ -107,8 +107,8 @@ export function EmptyKpiRow() {
 
 /**
  * The five KPI cards on real trades (design-direction §2.2, Phase 4B-iii-a), built like the lab's
- * `KpiRow`: the net figure is the screen's hero; win rates carry the W/BE/L gauge, profit factor
- * its ring and the averages their two bars. The net follows the view mode: money and % only when
+ * `KpiRow`: the net figure is the screen's hero; win rates carry the W/BE/L split, profit factor
+ * its beam and the averages their two bars. The net follows the view mode: money and % only when
  * the accounts share a currency (Q93), pips gross; ratios stay in R. A figure with no trades behind
  * it is "—", never 0.
  */
@@ -161,7 +161,7 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           format="percent"
           definition={KPI_DEFS.winRate}
           detail={ofR}
-          visual={<WinGauge wins={k.wins} breakevens={k.breakevens} losses={k.losses} />}
+          visual={<WinSplit wins={k.wins} breakevens={k.breakevens} losses={k.losses} />}
         />
       )}
       {k.profitFactor === null ? (
@@ -173,7 +173,7 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           format="ratio"
           definition={KPI_DEFS.profitFactor}
           detail={[`${r.full(k.grossWinR)} / ${r.full(-k.grossLossR)}`, ofR].filter(Boolean).join(" · ")}
-          visual={<ProfitRing grossProfit={k.grossWinR} grossLoss={k.grossLossR} label={`Wins ${r.full(k.grossWinR)}, losses ${r.full(-k.grossLossR)}`} />}
+          visual={<ProfitBeam grossProfit={k.grossWinR} grossLoss={k.grossLossR} label={`Wins ${r.full(k.grossWinR)}, losses ${r.full(-k.grossLossR)}`} />}
         />
       )}
       {k.dayWinPct === null ? (
@@ -211,7 +211,7 @@ function DayWin({ k }: { k: KpiFigures }) {
       format="percent"
       definition={`${KPI_DEFS.dayWin} Breakeven within ±${k.dayBreakevenR}R.`}
       detail={k.withR === k.trades ? days : `of ${days} with R`}
-      visual={<WinGauge wins={k.dayWins} breakevens={k.dayBreakevens} losses={k.dayLosses} unit="days" />}
+      visual={<WinSplit wins={k.dayWins} breakevens={k.dayBreakevens} losses={k.dayLosses} unit="days" />}
     />
   );
 }

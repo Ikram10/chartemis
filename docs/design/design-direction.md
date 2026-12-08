@@ -48,14 +48,14 @@ Status key: **seen** = captured and specified here; **not yet seen** = follow th
 
 ### 2.2 Dashboard (seen)
 - Widget set and order are confirmed; the exact row grouping below is approximate, so check it against `01-dashboard` when building.
-- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (semicircle gauge W/BE/L), Profit factor (ring), Day win % (gauge), Avg win / avg loss (two-bar). Each has an (i) definition tooltip.
+- Row 1, five KPI widgets: Net P&L (with trade count), Trade win % (a W/BE/L split bar with counts), Profit factor (a balance beam: won R and lost R as weights, tipped by the lean), Day win % (split bar), Avg win / avg loss (two-bar). Each has an (i) definition tooltip. *(Design refresh Phase 3, Ikram 8 Dec 2026: the split bar and beam replace TradeZella's gauge and ring.)*
 - Row 2: Health score radar · Progress tracker heat map · Cumulative P&L (area).
 - Row 3: Net daily P&L (bars) · Recent trades / Open positions (tabbed table) · Account balance.
 - Row 4: Month calendar (weekly totals column, journal icon on logged days) · Drawdown.
 - Row 5: Trade time performance and Trade duration performance (scatter plots).
 - Calendar and cumulative P&L default to the **current month**, with month and year jump.
 - **Fixed layout in Phase 5**; widget templates are V2.
-- Chartemis additions, styled to match: **Discipline score** (pentagon radar labelled with each section's name, V1.1 P1-1) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
+- Chartemis additions, styled to match: **Discipline score** (one bar per section with its full name and pass rate, design refresh Phase 3, 8 Dec 2026; the Health score keeps its radar) beside the Health score; before any trade, a **Getting started** card (setup steps, until done or dismissed) and the **Today** card (what you can still lose today in money and R before your tightest loss limit, with All limits one click away; risk per trade; trades left; the next session; simplified by Ikram, 5 Dec 2026) under the header (3R-iv); once trades exist, Today's status (Prepare → Grade → Close) as a slim banner, and the Today card and the challenge cards move below the charts so rows 2–3 are above the fold (Ikram, 29 Nov 2026, 5B-ii); Health score formula follows the Zella Score pattern, adopted with fixes on 29 Nov 2026 (feature-parity "Health score" and "Settled at 5B": an axis with no data is left out of the score and the radar; % figures per "% view", Q30).
 - **Filters panel (partly seen):** category list on the left (General, Tags, Day & Time, Strategy, Insights), options on the right. General is seen: Instrument, Intraday/Multiday, Open/Closed, Reviewed/Unreviewed, Side, Symbol, Status, Trade rating, Exit price, Entry price, R-multiple, Position size, Volume. Chartemis adds Model, Rule break, Automatic fail, Mood. *Not yet seen:* the Tags, Day & Time, Strategy and Insights categories. Fallback: Tags = one multi-select per tag category; Day & Time = weekday, session, execution window, date; Strategy = strategy and version.
 
 ### 2.3 Trades (seen)
@@ -197,6 +197,8 @@ Radius by role (design refresh Phase 2, 7 Dec 2026): **16 panels** (cards, dialo
 ### 5.4 Charts
 Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.
 
+**Design refresh Phase 3 (Ikram, 8 Dec 2026):** daily bars have 3px ends, a firmer zero line, and only the best and worst days carry their figure (one more grid step below when the worst day reaches the floor). Calendar days are tinted by size: laurel or terracotta at 16–40% (the month's biggest |R|, never under a 2R scale, sets the top), ink text with a sign, no outline; breakeven keeps its dotted outline; the week column keeps its sign colour.
+
 ### 5.5 Motion
 150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); chart draw-in 500 ms; skeletons shaped like the content. `prefers-reduced-motion` disables all of it.
 
@@ -212,7 +214,7 @@ Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are 
 | Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon |
 | Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
-| Discipline score | Pentagon radar labelled with each section's short name ("Liquidity" for "Liquidity & DXY"), full name in the tooltip; review lists name sections, never numerals (reverses Q28) |
+| Discipline score | One bar per section with its full name and pass rate (design refresh Phase 3, 8 Dec 2026; was a pentagon radar); review lists name sections, never numerals (reverses Q28) |
 | Insights | A plain lightbulb (Lucide) in moonlight marks automatic insights |
 | Empty states | A plain message + one action (no column, no slogan: Q20) |
 | Loading | Arrow-in-flight loader (the logo's arrow) + "Patience in the hunt. Precision in the strike." |

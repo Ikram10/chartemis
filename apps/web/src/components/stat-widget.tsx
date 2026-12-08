@@ -23,7 +23,7 @@ export interface StatWidgetProps {
   readonly definition: string;
   /** Small line under the numeral, e.g. "12 trades". */
   readonly detail?: ReactNode;
-  /** Small chart at the right of the card (gauge, ring, two-bar), about 96×56. */
+  /** Small chart at the right of the card (win split, profit beam, two-bar), about 96×56. */
   readonly visual?: ReactNode;
   /** Colours the numeral by sign. Only for values where the sign is the message (net R). */
   readonly signed?: boolean;
@@ -75,7 +75,7 @@ export function StatWidget({
           <TooltipContent>{definition}</TooltipContent>
         </Tooltip>
       </header>
-      {/* The visual has a fixed box centred on the card, so ring, gauge and two-bar line up. On a phone it sits under the figure (V1.1 P0-8). */}
+      {/* The visual has a fixed box centred on the card, so the win split, profit beam and two-bar line up. On a phone it sits under the figure (V1.1 P0-8). */}
       <div className={cn("col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden", !hero && "max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-4 max-sm:h-16 max-sm:justify-start")}>{visual}</div>
       <p className={cn(hero ? "type-kpi-hero" : "type-kpi max-sm:text-2xl", "col-start-1 row-start-2", tone)}>{formatValue(value)}</p>
       {/* One detail line is always reserved, so every card in a row is the same height. */}
