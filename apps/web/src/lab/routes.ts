@@ -435,7 +435,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/backtest/mar" as Route,
     title: "Session (live)",
-    description: "Phase 6B-ii: a session's page with the workbench (quick entry, Enter to grade, Esc to grade later, Undo), Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
+    description: "Phase 6B-ii: a session's page with the workbench (quick entry, Enter to grade, Shift+Enter to grade later with Undo, Esc to clear the row), Remove a trade, Add trade, Import CSV, Edit, Session note and Archive, the running strip and its trades.",
   },
   {
     path: "/lab/app-shell/backtest/mar/grading" as Route,

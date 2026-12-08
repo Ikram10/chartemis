@@ -32,8 +32,11 @@ import { completePrice, readPrice, typoChecks } from "./price-entry";
  * Save ask once. Esc on a partial line drops that line.
  *
  * With `persist` (the app): Enter saves the trade and opens its grading, which returns to the session;
- * Esc saves it to grade later and starts a fresh row on the same date, with Undo. Without it (the lab)
- * nothing is saved and the row says what would happen.
+ * Shift+Enter saves it to grade later and starts a fresh row on the same date, with Undo. Without it
+ * (the lab) nothing is saved and the row says what would happen.
+ *
+ * Esc clears the row (its date, side and pair stay), with Restore; it never saves (Q191, Ikram 8 Dec
+ * 2026: Esc cancels everywhere else in the app).
  */
 
 export type QuickSaveResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string };
@@ -252,6 +255,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   // The row's times are as the chart shows them (0032); session and window still follow your zone.
   const zone = chartZone ?? settings.timeZone;
   const [shot, setShot] = useState<File | null>(null);
+  // Q191: what Esc cleared, until Restore, a save or the next change.
+  const [cleared, setCleared] = useState<{ row: RowState; shot: File | null } | null>(null);
   // The typo check asked about these prices once; Save again keeps them.
   const [askedTypo, setAskedTypo] = useState<string | null>(null);
   // Partial lines left once: their problems show from then on, as the row's fields do.
@@ -330,6 +335,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const change = (k: Exclude<keyof RowState, "nextDay" | "direction" | "exitReason" | "partials">, v: string) => {
+    setCleared(null);
     setRow((r) => {
       // An exit set by T, L or E follows its price; typing the exit makes it your own.
       if (k === "exit") return { ...r, exit: v, exitReason: v.trim() ? "manual" : null };
@@ -416,6 +422,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
 
   /** Save (Enter: then grade; Esc: grade later). Problems first: focus moves to the first one. */
   const submit = async (grade: boolean) => {
+    setCleared(null);
     setTouched(new Set(FIELD_ORDER));
     setTried(true);
     const first = FIELD_ORDER.find((k) => problems[k]);
@@ -491,7 +498,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       setShot(null);
     }
     if (grade && !persist.gradeInPlace) {
-      // The row stays busy, with its id, until grading opens: a second Enter or Esc meanwhile can't
+      // The row stays busy, with its id, until grading opens: a second Enter or Shift+Enter meanwhile can't
       // save a second copy.
       setStatus(`${saved}${shotNote} Opening its grading…`);
       persist.grade(res.id);
@@ -509,6 +516,32 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     persist.refresh();
     if (grade) persist.grade(res.id);
     else refs.current.open?.focus();
+  };
+
+  // Q191: Esc clears what was typed (the date, side and pair stay) and offers Restore; nothing is saved.
+  const clearRow = () => {
+    if (busy) return;
+    const empty = blank(row.date, row.direction);
+    if (JSON.stringify(row) === JSON.stringify(empty) && !shot) return;
+    setCleared({ row, shot });
+    rowId.current = null;
+    setRow(empty);
+    setShot(null);
+    setTouched(new Set());
+    setTried(false);
+    setLeftLines(new Set());
+    setAskedTypo(null);
+    setFailed(null);
+    setStatus("Row cleared. Nothing was saved.");
+    refs.current.open?.focus();
+  };
+  const restoreRow = () => {
+    if (!cleared) return;
+    setRow(cleared.row);
+    setShot(cleared.shot);
+    setCleared(null);
+    setStatus("Row restored.");
+    refs.current.open?.focus();
   };
 
   const undo = async () => {
@@ -633,9 +666,15 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             e.preventDefault();
             exitAt(EXIT_KEYS[key]);
           }
-          if (e.key === "Escape" && !e.defaultPrevented) {
+          // Shift+Enter saves to grade later; Esc clears the row (Q191).
+          if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             void submit(false);
+            return;
+          }
+          if (e.key === "Escape" && !e.defaultPrevented) {
+            e.preventDefault();
+            clearRow();
           }
         }}
         onSubmit={(e) => {
@@ -914,10 +953,10 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         ) : (
           <p className="type-label text-muted-foreground">Paste or drop a screenshot here to save it with the trade.</p>
         )}
-        {/* Two ways out, both visible (Enter and Esc do the same): grade it now, or keep logging and grade later. */}
+        {/* Two ways out, both visible (Enter and Shift+Enter do the same): grade it now, or keep logging and grade later. */}
         {/* The two saves stay together, at the right, when the row narrows (two panes from 1680px). */}
         <div className="ml-auto flex gap-3">
-          <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Escape" onClick={() => void submit(false)}>
+          <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Shift+Enter" onClick={() => void submit(false)}>
             Save, grade later
           </Button>
           <Button type="submit" disabled={busy} aria-keyshortcuts="Enter">
@@ -997,6 +1036,11 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {last && persist ? (
           <Button type="button" variant="outline" size="sm" onClick={() => void undo()} disabled={busy}>
             Undo
+          </Button>
+        ) : null}
+        {cleared ? (
+          <Button type="button" variant="outline" size="sm" onClick={restoreRow} disabled={busy}>
+            Restore
           </Button>
         ) : null}
       </div>
