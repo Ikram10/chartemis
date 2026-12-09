@@ -3,10 +3,11 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { RemoveTradeResult } from "@/lib/trades/actions";
+import { TradeRemovedContext } from "./trade-removed";
 
 export type RemoveTradeAction = (id: unknown, removed: unknown, rev: unknown) => Promise<RemoveTradeResult>;
 
@@ -23,6 +24,17 @@ export function TradeManage({ id, rev, editHref, remove }: { id: string; rev: nu
   const [error, setError] = useState<string | null>(null);
   const binRef = useRef<HTMLButtonElement>(null);
   const restoreRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const tellPage = use(TradeRemovedContext);
+  // Focus moves into the question when it opens: Cancel, the safe default (ui-reviewer).
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+  }, [confirming]);
+  const cancel = () => {
+    setConfirming(false);
+    setError(null);
+    requestAnimationFrame(() => binRef.current?.focus());
+  };
 
   const doRemove = async () => {
     setBusy(true);
@@ -35,6 +47,7 @@ export function TradeManage({ id, rev, editHref, remove }: { id: string; rev: nu
     }
     setConfirming(false);
     setRemovedRev(res.rev);
+    tellPage?.(true);
     requestAnimationFrame(() => restoreRef.current?.focus());
   };
 
@@ -49,6 +62,7 @@ export function TradeManage({ id, rev, editHref, remove }: { id: string; rev: nu
       return;
     }
     setRemovedRev(null);
+    tellPage?.(false);
     // The page's rev is now older than the trade's: reload it, so Edit and a second Remove use the new one.
     router.refresh();
   };
@@ -81,22 +95,23 @@ export function TradeManage({ id, rev, editHref, remove }: { id: string; rev: nu
         </Link>
       ) : null}
       {confirming ? (
-        <span className="inline-flex items-center gap-2">
+        <span
+          role="group"
+          aria-label="Remove this trade?"
+          className="inline-flex items-center gap-2"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !busy) {
+              e.preventDefault();
+              cancel();
+            }
+          }}
+        >
           <span className="type-label">Remove this trade?</span>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void doRemove()}>
             <Trash2 aria-hidden className="size-4" strokeWidth={1.5} />
             {busy ? "Removing…" : "Remove"}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setConfirming(false);
-              setError(null);
-              requestAnimationFrame(() => binRef.current?.focus());
-            }}
-          >
+          <Button ref={cancelRef} type="button" variant="ghost" disabled={busy} onClick={cancel}>
             Cancel
           </Button>
         </span>

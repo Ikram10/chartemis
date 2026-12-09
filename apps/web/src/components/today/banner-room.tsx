@@ -1,5 +1,6 @@
 "use client";
 
+import { OctagonAlert } from "lucide-react";
 import { usePrivacy } from "@/components/settings/form-parts";
 import { rLeftText } from "@/lib/accounts/challenge";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -17,8 +18,11 @@ export function BannerRoom({ room, account }: { room: KnownBuffer; account: stri
   const on = account ? ` on ${account}` : "";
   if (room.money <= 0) {
     return (
-      <p className="type-label text-crimson">
-        Nothing left today{on}: {BINDING_WORDS[room.binding]} is hit
+      <p className="type-label flex items-start gap-1.5 font-medium">
+        <OctagonAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0 text-crimson" />
+        <span>
+          Nothing left today{on}: {BINDING_WORDS[room.binding]} is hit
+        </span>
       </p>
     );
   }
@@ -28,7 +32,7 @@ export function BannerRoom({ room, account }: { room: KnownBuffer; account: stri
   return (
     <p className="type-label flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
       <span>Can still lose today{on}</span>
-      <span className="font-medium tabular-nums text-foreground">{leadR ? r : money}</span>
+      <span className="type-body font-semibold tabular-nums text-foreground">{leadR ? r : money}</span>
       {r !== null ? <span className="tabular-nums">· {leadR ? money : r}</span> : null}
       <span>before {BINDING_WORDS[room.binding]}</span>
     </p>

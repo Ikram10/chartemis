@@ -40,7 +40,7 @@ export const NOT_EDITABLE_WORDS: Record<NotEditable, string> = {
   imported: "An imported trade keeps the fills from its file. Its stop can be set when you grade it; to change anything else, remove it and import the file again.",
   backtest: "A backtest trade is changed from its session: remove it there and log it again.",
   "long-hold": "This trade's fills span more than two days, which the form can't hold. Remove it and add it again.",
-  sample: "A sample trade can't be edited.",
+  sample: "A sample trade can't be changed.",
 };
 
 /** "08:42:00" → "08:42": the form shows minutes unless the seconds say something. */

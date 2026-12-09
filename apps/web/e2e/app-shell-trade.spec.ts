@@ -97,13 +97,18 @@ test("4C-ii: a graded trade's Strategy tab reads its stored grade; an ungraded o
 test("remove a trade asks first, then offers Restore (audit P0-1)", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/19-nov");
   await page.getByRole("button", { name: "Remove this trade" }).click();
-  await expect(page.getByText("Remove this trade?")).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("group", { name: "Remove this trade?" })).toBeVisible();
+  // Focus moves to Cancel, the safe default; Escape steps back.
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Remove this trade" })).toBeFocused();
   await page.getByRole("button", { name: "Remove this trade" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Trade removed" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
+  // A removed trade offers no Grade or Insights.
+  await expect(page.getByRole("link", { name: "Grade this trade" })).toHaveCount(0);
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByRole("button", { name: "Remove this trade" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grade this trade" })).toBeVisible();
 });

@@ -61,6 +61,10 @@ async function Form({ params }: { params: PageProps<"/trades/[id]/edit">["params
   return (
     <>
       {header}
+      {(review.count ?? 0) > 0 ? (
+        // The grade keeps the figures it was graded on (non-negotiable 3), so a changed trade needs grading again.
+        <p className="type-body text-muted-foreground">This trade is graded. Its grade keeps the figures it was graded on: grade it again after you save, so the grade matches.</p>
+      ) : null}
       <AppEditTrade id={id} rev={row.rev} initial={result.form} context={{ ...context, backHref: back, lastTrade: null }} graded={(review.count ?? 0) > 0} />
     </>
   );
