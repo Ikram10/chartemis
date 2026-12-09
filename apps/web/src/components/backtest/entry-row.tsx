@@ -637,7 +637,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     if (p) out.push(p);
     if (clockProblem && ((k === "open" && opened && !opened.ok) || (k === "close" && !(opened && !opened.ok) && closed && !closed.ok))) out.push(clockProblem);
     const typo = typos.find((x) => x.field === k);
-    if (typo && !p) out.push(`${typo.text} A typo? Save asks before keeping it.`);
+    if (typo && !p) out.push(`${typo.text} A typo? Fix it, or save again to keep it.`);
     if (k === "target" && targetWarning) out.push(`${targetWarning} It still saves.`);
     if (k === "date" && outOfRange) out.push(`Outside this session's market range (${sessionRange.label}). It still saves.`);
     return out;
@@ -654,7 +654,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <span
           aria-hidden
           data-field-hint
-          className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-foreground shadow-md group-focus-within:flex"
+          className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-foreground shadow-md group-focus-within:flex group-hover:flex"
         >
           {n.map((x) => (
             <span key={x} className="text-warn">
