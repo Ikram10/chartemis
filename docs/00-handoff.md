@@ -1832,16 +1832,17 @@
 - **Q200:** Edit session shows risk % and cost per unit as text once the session has trades.
 - **Reviews:** db-security (no blocker or major), rules and server-code (no blocker or high). Fixed: quick entry sizes on the cent-rounded balance it stores; SQL needs at least a cent; an import skips a position with no fills; more SQL checks (an import stores the balance and a merge keeps it, Q200 on an import-only session, no balance on an older trade with no session).
 - **Accepted:** SQL can't check the sized balance itself (as gross; Q112 list). A session with no trades can change its risk % while its first trade is saving (single user, first trade only); a session whose only import was undone stays locked, as its rates do. A merged position counts in the import's running balance with its whole new net, which is right because 0018 refuses a file that doesn't list every close already in. A backtest trade is never edited through Add trade, so its stored balance can't go stale that way.
-- **Not yet:** 0034 on staging (Ikram's go-ahead), then prod with the merge. 0034 and this code go out together: the code sends `sizedBalance`, which 0032's shape check refuses.
+- **0034 on staging (9 Dec 2026, Ikram's go-ahead; prod untouched):** only 0034 was pending. Applied through the Supabase connector (base64, as 0033) with its history row (`0034 session_balance`). The four function bodies match the file (md5); `save_backtest_session` stays definer and signed-in only, the three helpers stay out of reach of anon and signed-in users; `trades.sized_balance` and its check exist. The security advisor is unchanged (46 user functions, `rls_auto_enable`, the leaked-password note). The SQL checks (`backtest_rls.sql` above all, plus `trades_rls.sql` and `reviews_rls.sql`) are still to run on staging through the CLI (not signed in here); they pass on PGlite.
+- **Not yet:** prod with the merge (Ikram's go-ahead). 0034 and this code go out together: the code sends `sizedBalance`, which 0032's shape check refuses.
 
 ## Next actions, in order
-1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are built (9 Dec, PR #116; 0034 to staging on Ikram's go-ahead). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
+1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are built (9 Dec, PR #116; 0034 on staging, prod with the merge on Ikram's go-ahead). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
 4. Answer **Q131, Q132, Q149, Q150**.
 5. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 6. Look at the live Dashboard and Reports with your trades.
-7. Answer Q188 and Q189. Q190, Q199 and Q200 are built (PR #116; 0034 to staging on Ikram's go-ahead). Share the FX Replay export's header row when you can (Q179).
+7. Answer Q188 and Q189. Q190, Q199 and Q200 are built (PR #116; 0034 on staging). Share the FX Replay export's header row when you can (Q179).
 
 ## Open questions (ask Ikram when they matter)
 
