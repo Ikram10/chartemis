@@ -295,7 +295,7 @@ function ExcursionCard({ x, of }: { x: BtExcursion; of: number }) {
         <Fig label="Average MAE" tip="The worst price reached while open, in R of the stop distance from entry.">
           <SignedRText value={x.maeR} muted={small} />
         </Fig>
-        <Fig label={`Winners kept (of ${x.winners})`} muted={small} tip="For each winner, its R after costs as a share of its MFE, averaged. Low means exits leave much of the move.">
+        <Fig label={`Winners kept (of ${x.winners})`} muted={small} tip="For each winner, its R after costs as a share of its MFE (a price distance, before costs), averaged. Low means exits leave much of the move.">
           {x.kept === null ? "— no winners" : `${Math.round(x.kept * 100)}% of the move`}
         </Fig>
       </dl>

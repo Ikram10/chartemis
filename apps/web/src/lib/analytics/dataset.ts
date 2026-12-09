@@ -248,7 +248,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         sizeUnit: specOf.get(t.instrument_id)?.unit ?? "lot",
         exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
         excursionR:
-          t.stop !== null && t.mae !== null && t.mfe !== null && t.entry !== null
+          t.r !== null && t.stop !== null && t.mae !== null && t.mfe !== null && t.entry !== null
             ? excursionInR({ direction: t.direction === "short" ? "short" : "long", entry: t.entry, stop: t.stop, mae: t.mae, mfe: t.mfe })
             : null,
         tags: tagsOf.get(t.id) ?? [],

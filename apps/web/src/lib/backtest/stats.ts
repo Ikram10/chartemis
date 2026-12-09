@@ -137,7 +137,7 @@ function gridOf(trades: readonly AnalyticsTrade[], order: readonly string[]): Bt
 export interface BtExcursion {
   /** Rule-following trades with MAE, MFE and R. */
   readonly trades: number;
-  /** Mean MFE and MAE, in R of the stop distance (MAE negative). */
+  /** Mean MFE and MAE, in R of the stop distance; MAE shown negative (against you). */
   readonly mfeR: number;
   readonly maeR: number;
   /** Winners only: the mean share of the MFE their R kept (after costs); null with no winner. */
@@ -146,15 +146,20 @@ export interface BtExcursion {
 }
 
 /** MAE and MFE over the trades that have both and an R (pure). */
-export function excursionFigures(rows: readonly { readonly r: number | null; readonly mae: number; readonly mfe: number }[], breakevenR: number): BtExcursion | null {
-  const known = rows.filter((x): x is { r: number; mae: number; mfe: number } => x.r !== null);
+export function excursionFigures(
+  /** MAE and MFE as core `excursionInR` gives them: distances from entry in R, both ≥ 0. */
+  rows: readonly { readonly r: number | null; readonly mae: number; readonly mfe: number; readonly breakevenR?: number }[],
+  breakevenR: number,
+): BtExcursion | null {
+  const known = rows.filter((x): x is { r: number; mae: number; mfe: number; breakevenR?: number } => x.r !== null);
   if (!known.length) return null;
   const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const winners = known.filter((x) => x.r > breakevenR && x.mfe > 0);
+  // Each trade's own breakeven band decides a winner, as its stored result does.
+  const winners = known.filter((x) => x.r > (x.breakevenR ?? breakevenR) && x.mfe > 0);
   return {
     trades: known.length,
     mfeR: mean(known.map((x) => x.mfe)),
-    maeR: mean(known.map((x) => x.mae)),
+    maeR: -mean(known.map((x) => x.mae)),
     kept: winners.length ? mean(winners.map((x) => Math.min(1, x.r / x.mfe))) : null,
     winners: winners.length,
   };
@@ -211,7 +216,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
     ? excursionFigures(
         following.flatMap((t) => {
           const x = input.excursionOf!(t.id);
-          return x ? [{ r: t.r, mae: x.mae, mfe: x.mfe }] : [];
+          return x ? [{ r: t.r, mae: x.mae, mfe: x.mfe, ...(t.breakevenR !== undefined ? { breakevenR: t.breakevenR } : {}) }] : [];
         }),
         breakevenR,
       )

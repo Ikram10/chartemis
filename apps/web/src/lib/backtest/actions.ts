@@ -179,9 +179,7 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     if (input.row.excursion && prior.data.mae === null) return withExcursion(supabase, id, prior.data.rev, input.row);
     return { ok: true, id, rev: prior.data.rev };
   }
-  // Q6 on every fill (Q128: a typed MAE/MFE that breaks it is never saved), before the trade itself.
-  const excursion = quickExcursionCheck(input.row);
-  if (!excursion?.ok) return { ok: false, message: EXCURSION_PROBLEM };
+
   const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, fx_rates, chart_zone, archived_at").eq("id", sessionId).maybeSingle();
   if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
@@ -209,6 +207,10 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
   );
   if (!q.form) return { ok: false, message: q.problem === "pip-value" ? noRateText(instrument, account.currency) : QUICK_PROBLEM[q.problem ?? "prices"] };
+  // Q6 on every fill (Q128: a typed MAE/MFE that breaks it is never saved), before the trade itself.
+  const excursion = quickExcursionCheck(input.row);
+  if (!excursion) return { ok: false, message: "MAE and MFE must be prices above zero." };
+  if (!excursion.ok) return { ok: false, message: EXCURSION_PROBLEM };
   const derived = deriveEntry(q.form, { accountCurrency: account.currency, settings, rates, readZone });
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
   const payload = tradePayload({
@@ -244,7 +246,10 @@ async function withExcursion(supabase: Awaited<ReturnType<typeof createClient>>,
   const x = row.excursion!;
   const res = await supabase.rpc("set_trade_excursion", { p_id: id, p_mae: x.mae, p_mfe: x.mfe, p_rev: rev });
   if (res.error || typeof res.data !== "number") {
-    return { ok: true, id, rev, note: `MAE and MFE weren't saved: ${refused(res.error ?? {}).message} Add them on the trade's page.` };
+    // The trade did save: our own refusal (23514) as written, else plain words; never "Reload" (server-code review).
+    const m = (res.error?.message ?? "").trim();
+    const why = res.error?.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m) ? (m.endsWith(".") ? m : `${m}.`) : "They couldn't be saved just now.";
+    return { ok: true, id, rev, note: `The trade is saved, but not its MAE and MFE: ${why} Add them on the trade's page.` };
   }
   return { ok: true, id, rev: res.data };
 }

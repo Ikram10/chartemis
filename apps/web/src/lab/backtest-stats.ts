@@ -90,7 +90,8 @@ export function labStatsInput(trades: readonly BtTrade[]): BtStatsInput {
  */
 export function labExcursion(r: number, n: number): { readonly mae: number; readonly mfe: number } | null {
   if (n % 3 === 2) return null;
-  return { mae: r < 0 ? r - 0.05 : -(0.2 + (n % 4) * 0.15), mfe: Math.max(r, 0) + 0.4 + (n % 3) * 0.5 };
+  // As core `excursionInR` gives them: distances from entry in R, both ≥ 0.
+  return { mae: r < 0 ? 0.05 - r : 0.2 + (n % 4) * 0.15, mfe: Math.max(r, 0) + 0.4 + (n % 3) * 0.5 };
 }
 
 /** The lab library's Setups category, as the live page passes its own (V1.2 P1). */
