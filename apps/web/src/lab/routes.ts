@@ -521,6 +521,27 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "November so far, marked as a sample: rule breaks 2 (−2.11R), Fix this first.",
   },
   {
+    path: "/lab/review" as Route,
+    title: "Weekly review, saved",
+    description: "Audit P1-2: week of 9 Nov, reviewed (sample): the week on the left, Keep / Stop / Try and the rule to watch read as text, with Edit.",
+  },
+  {
+    path: "/lab/review/2026-11-02" as Route,
+    title: "Weekly review, not reviewed yet",
+    description: "Week of 2 Nov: one rule break, the rules missed with their cost, and Limit order suggested as the rule to watch (−1.99R).",
+  },
+  {
+    path: "/lab/review/2026-10-26" as Route,
+    title: "Weekly review, a quiet week",
+    description: "A week with no trades (sample journal days): days journaled and the streak, nothing suggested.",
+  },
+  {
+    path: "/lab/review/2026-11-02?w=375" as Route,
+    title: "Weekly review at 375px",
+    description: "The review on a phone: the week, then your review below it.",
+    width: 375,
+  },
+  {
     path: "/lab/add-trade",
     title: "Add trade, empty",
     description: "The executions table with stop, target, model and setup; required fields marked, Save disabled.",

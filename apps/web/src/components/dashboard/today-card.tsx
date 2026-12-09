@@ -1,7 +1,7 @@
 "use client";
 
 import { wallTime, type TradingSettings } from "@chartemis/core";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight, Eye } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useSyncExternalStore } from "react";
@@ -80,6 +80,7 @@ export function TodayCard({
   blocks: blocksIn,
   openActions,
   openNowMs,
+  watch = null,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -103,6 +104,8 @@ export function TodayCard({
   openActions?: OpenPnlActions;
   /** The lab's fixed instant, for the age of a typed open P&L. */
   openNowMs?: number;
+  /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked. */
+  watch?: { readonly text: string; readonly model: string; readonly line: string; readonly href: string } | null;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -228,7 +231,7 @@ export function TodayCard({
             ) : null}
           </section>
         ) : null}
-        {view.risk || view.tradesLeft ? (
+        {view.risk || view.tradesLeft || watch ? (
           <dl className="flex flex-wrap content-start gap-x-10 gap-y-3">
             {/* Not set: Getting started (or Settings) has the step, so it isn't asked for twice here. */}
             {view.risk ? (
@@ -270,6 +273,20 @@ export function TodayCard({
                   {!allHit && fullRoom !== null ? (
                     <span className="type-label basis-full text-muted-foreground">{fullRoom === 0 ? "Room for none at full risk" : `Room for ${fullRoom} at full risk`}</span>
                   ) : null}
+                </dd>
+              </div>
+            ) : null}
+            {watch ? (
+              <div className="flex max-w-80 basis-full flex-col gap-1">
+                <dt className="type-label text-muted-foreground">Rule to watch</dt>
+                <dd className="flex flex-col gap-0.5">
+                  <Link href={watch.href as Route} className="type-body inline-flex items-start gap-1.5 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Eye aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    {watch.text}
+                  </Link>
+                  <span className="type-label tabular-nums text-muted-foreground">
+                    {watch.model} · {watch.line}
+                  </span>
                 </dd>
               </div>
             ) : null}
