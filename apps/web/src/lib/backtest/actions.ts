@@ -205,7 +205,8 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   const q = quickEntryForm(
     input.row,
     { riskPct: s.data.risk_pct, commissionPerLot: s.data.commission_per_lot, rates },
-    { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
+    // The balance in cents, as it is stored (0034), so grading reads exactly the one it was sized on.
+    { instrument, accountCurrency: account.currency, balance: Math.round(balanceBefore(account.baseBalance, events, opened.at.getTime()) * 100) / 100 },
   );
   if (!q.form) return { ok: false, message: q.problem === "pip-value" ? noRateText(instrument, account.currency) : QUICK_PROBLEM[q.problem ?? "prices"] };
   // Q6 on every fill (Q128: a typed MAE/MFE that breaks it is never saved), before the trade itself.

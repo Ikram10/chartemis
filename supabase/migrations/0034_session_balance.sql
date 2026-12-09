@@ -19,7 +19,7 @@
 
 alter table public.trades
   add column sized_balance numeric null
-  constraint trades_sized_balance_check check (sized_balance is null or (sized_balance > 0 and sized_balance < 1e12 and backtest_session_id is not null));
+  constraint trades_sized_balance_check check (sized_balance is null or (sized_balance >= 0.01 and sized_balance < 1e12 and backtest_session_id is not null));
 
 -- 2. The trade save path (replaced) ---------------------------------------------------------------------
 
@@ -51,9 +51,9 @@ as $$
     and (pg_catalog.jsonb_typeof(p -> 'session') = 'null' or (pg_catalog.jsonb_typeof(p -> 'session') = 'string' and char_length(p ->> 'session') <= 40 and (p ->> 'session') !~ '[\r\n\v\f\u0085\u2028\u2029]'))
     and (pg_catalog.jsonb_typeof(p -> 'window') = 'null' or (pg_catalog.jsonb_typeof(p -> 'window') = 'string' and char_length(p ->> 'window') <= 40 and (p ->> 'window') !~ '[\r\n\v\f\u0085\u2028\u2029]'))
     and (not p ? 'exitReason' or pg_catalog.jsonb_typeof(p -> 'exitReason') = 'null' or coalesce(p ->> 'exitReason', '') in ('target', 'stop', 'entry', 'manual'))
-    -- 0034 (Q190): the session balance the trade was sized on, a positive number when sent.
+    -- 0034 (Q190): the session balance the trade was sized on, at least a cent when sent.
     and (not p ? 'sizedBalance' or (pg_catalog.jsonb_typeof(p -> 'sizedBalance') = 'number'
-         and (p ->> 'sizedBalance')::numeric > 0 and (p ->> 'sizedBalance')::numeric < 1e12))
+         and (p ->> 'sizedBalance')::numeric >= 0.01 and (p ->> 'sizedBalance')::numeric < 1e12))
     and pg_catalog.jsonb_typeof(p -> 'legs') = 'array' and pg_catalog.jsonb_array_length(p -> 'legs') <= 50
     and not exists (select 1 from pg_catalog.jsonb_array_elements(p -> 'legs') e where not public.trade_leg_shape_ok(e.value)), false)
 $$;

@@ -1822,7 +1822,7 @@
 - **Q124:** a reset restarts the account at its **base** balance (as built), so balance and limits always agree. feature-parity and phase-4.md updated.
 - **Q127:** kept as built: on one date a payout counts before a reset; a day across accounts with different breakeven bands uses ±0.1R.
 - **Q190:** each backtest session is sized on **its own running balance** (the account's starting balance plus that session's closed trades, in market order), and the balance used is **stored on the trade**, so grading checks the same figure (Q183) and other sessions never move it. Built 9 Dec (below).
-- **Q199:** a cTrader import into a session uses the **session's fixed rates**, as a typed session trade does (0030–0031). A currency with no rate still imports with no R (Q115). **To build.**
+- **Q199:** a cTrader import into a session uses the **session's fixed rates**, as a typed session trade does (0030–0031). A currency with no rate still imports with no R (Q115). Built 9 Dec (below).
 - **Q200:** a session's **risk % and cost per unit lock** once it has trades or imports, as its rates do; to test other values, start a new session. Built 9 Dec (below).
 
 ## Built on 9 Dec 2026 (Q190, Q199, Q200; branch `claude/project-thread-ds83bl`, PR #116; 0034 not applied anywhere)
@@ -1830,7 +1830,8 @@
 - **Q190:** quick entry and its preview size on the session's own running balance (base balance plus the net of that session's trades closed before, `sessionEvents`); quick entry, Add trade into a session and import into a session store it. Grading checks the stored balance, else (a trade saved before 0034) the session balance worked out on read, so re-grading an older session trade can read a different risk % than before; saved grades don't change.
 - **Q199:** an import into a session prices a foreign pip value on the session's rates (core `importPayload` `session`), and sends the rates and the balance.
 - **Q200:** Edit session shows risk % and cost per unit as text once the session has trades.
-- **Accepted:** SQL can't check the sized balance itself (as gross; Q112 list).
+- **Reviews:** db-security (no blocker or major), rules and server-code (no blocker or high). Fixed: quick entry sizes on the cent-rounded balance it stores; SQL needs at least a cent; an import skips a position with no fills; more SQL checks (an import stores the balance and a merge keeps it, Q200 on an import-only session, no balance on an older trade with no session).
+- **Accepted:** SQL can't check the sized balance itself (as gross; Q112 list). A session with no trades can change its risk % while its first trade is saving (single user, first trade only); a session whose only import was undone stays locked, as its rates do. A merged position counts in the import's running balance with its whole new net, which is right because 0018 refuses a file that doesn't list every close already in. A backtest trade is never edited through Add trade, so its stored balance can't go stale that way.
 - **Not yet:** 0034 on staging (Ikram's go-ahead), then prod with the merge. 0034 and this code go out together: the code sends `sizedBalance`, which 0032's shape check refuses.
 
 ## Next actions, in order

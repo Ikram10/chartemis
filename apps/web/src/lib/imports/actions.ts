@@ -217,7 +217,8 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   }
   if (session) {
     const ev = session.events;
-    for (const p of payloads) if (p.net !== null) ev.push({ at: Math.max(...p.legs.map((l) => Date.parse(l.at))), kind: "trade", amount: p.net });
+    // A merged position counts with its whole net: 0018 refuses a file that doesn't list every close already in.
+    for (const p of payloads) if (p.net !== null && p.legs.length) ev.push({ at: Math.max(...p.legs.map((l) => Date.parse(l.at))), kind: "trade", amount: p.net });
     payloads.forEach((p, i) => {
       const b = balanceBefore(ctx.baseBalance, ev, trades[i]!.openAt.getTime());
       payloads[i] = { ...p, sizedBalance: Math.round((b >= 0.01 ? b : NOTIONAL_BALANCE) * 100) / 100 };

@@ -110,7 +110,8 @@ export function Workbench({
       startDate={data.startDate}
       sizing={data.sizing}
       balanceAt={(at) => {
-        const b = balanceBefore(data.baseBalance, data.events, at);
+        // In cents, as the save sizes and stores it (Q190).
+        const b = Math.round(balanceBefore(data.baseBalance, data.events, at) * 100) / 100;
         return b > 0 ? b : null;
       }}
       riskCapPct={data.riskCapPct}
