@@ -98,7 +98,7 @@ export function FigureRow({ f }: { f: BtFigures }) {
       <Fig label="Profit factor" muted={small}>
         {f.profitFactor === null ? "— no losses" : ratio(f.profitFactor)}
       </Fig>
-      <Fig label="W / BE / L" muted={small} sub={f.longestWins || f.longestLosses ? `runs up to ${f.longestWins} W · ${f.longestLosses} L` : null}>
+      <Fig label="W / BE / L" muted={small} sub={f.longestWins || f.longestLosses ? `longest run ${f.longestWins} W · ${f.longestLosses} L` : null}>
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
       <Fig label="Deepest fall">

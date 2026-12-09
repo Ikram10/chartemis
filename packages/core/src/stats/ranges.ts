@@ -25,7 +25,7 @@ export function wilsonRange(k: number, n: number, z: number = Z95): Range | null
   return { lo: k === 0 ? 0 : Math.max(0, centre - half), hi: k === n ? 1 : Math.min(1, centre + half) };
 }
 
-/** Student's t, two-sided 95%, for 1–29 degrees of freedom; from 30 the normal 1.96 is used. */
+/** Student's t, two-sided 95%, at n − 1 degrees of freedom for 2–30 values; from 31 values the normal 1.96. */
 const T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045];
 export const t95 = (n: number): number => T95[n - 2] ?? Z95;
 

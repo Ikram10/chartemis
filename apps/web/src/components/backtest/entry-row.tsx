@@ -645,17 +645,24 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const mark = (k: FieldKey) => (notes(k).length ? <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-ochre" /> : null);
   const hint = (k: FieldKey) => {
     const n = notes(k);
+    // The words stay in the page for screen readers (the field's description); the box shows them in focus.
     return n.length ? (
-      <span
-        id={`${id}-${k}-problem`}
-        className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-foreground shadow-md group-focus-within:flex"
-      >
-        {n.map((x) => (
-          <span key={x} className="text-warn">
-            {x}
-          </span>
-        ))}
-      </span>
+      <>
+        <span id={`${id}-${k}-problem`} className="sr-only">
+          {n.join(" ")}
+        </span>
+        <span
+          aria-hidden
+          data-field-hint
+          className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-foreground shadow-md group-focus-within:flex"
+        >
+          {n.map((x) => (
+            <span key={x} className="text-warn">
+              {x}
+            </span>
+          ))}
+        </span>
+      </>
     ) : null;
   };
   const toFix = FIELD_ORDER.filter((k) => shown(k)).length;
@@ -1129,7 +1136,20 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {/* The two saves stay together, at the right, when the row narrows (two panes from 1680px). */}
         <div className="ml-auto flex items-center gap-3">
           {/* How many fields still stop Save, beside it; each field says what it needs while in focus. */}
-          {toFix ? <span className="type-label text-warn">{`${toFix} to fix`}</span> : null}
+          {/* A button: it takes you to the first field that needs you, where its words show. */}
+          <span role="status" className="contents">
+            {toFix ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="type-label text-warn"
+                onClick={() => refs.current[FIELD_ORDER.find((k) => shown(k))!]?.focus()}
+              >
+                {`${toFix} to fix`}
+              </Button>
+            ) : null}
+          </span>
           <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Shift+Enter" onClick={() => void submit(false)}>
             Save, grade later
           </Button>
@@ -1161,6 +1181,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
               <span className="inline-flex items-center gap-1 text-warn">
                 <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
                 {`${sizing.riskPct.toFixed(2)}%`}
+                <span className="type-label font-normal">{overCap ? "above your cap" : "above the session's"}</span>
               </span>
             ) : sizing ? (
               `${sizing.riskPct.toFixed(2)}%`

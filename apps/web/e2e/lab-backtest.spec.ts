@@ -50,15 +50,15 @@ test("the workbench: Save on a blank row names each problem and moves focus to t
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("Enter");
   // Each field says what it needs while in focus; the others are marked, and Save counts them (Ikram, 7 Dec 2026).
-  await expect(r.getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
-  await expect(r.getByText("Type the entry price.")).toBeHidden();
+  await expect(r.locator("[data-field-hint]").getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
+  await expect(r.locator("[data-field-hint]").getByText("Type the entry price.")).toBeHidden();
   await expect(r.getByLabel("Entry", { exact: true })).toHaveAccessibleDescription("Type the entry price.");
   await expect(r.getByText(/^\d+ to fix$/)).toBeVisible();
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   // A close before the open asks for N.
   await fill(page, { open: "10:00", close: "09:00", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await page.keyboard.press("Enter");
-  await expect(r.getByText(/The close is before the open/)).toBeVisible();
+  await expect(r.locator("[data-field-hint]").getByText(/The close is before the open/)).toBeVisible();
   await expect(r.getByLabel("Close", { exact: true })).toBeFocused();
   await page.keyboard.press("n");
   await expect(r.getByText(/The close is before the open/)).toHaveCount(0);
@@ -514,7 +514,7 @@ test("Backtest Stats: likely ranges and the longest runs, from 10 trades with R 
   await page.goto("/lab/app-shell/backtest/mar/stats");
   await expect(page.getByText("likely 19–68%").first()).toBeVisible();
   await expect(page.getByText("likely −0.60R to +1.46R").first()).toBeVisible();
-  await expect(page.getByText("runs up to 1 W · 2 L").first()).toBeVisible();
+  await expect(page.getByText("longest run 1 W · 2 L").first()).toBeVisible();
 });
 
 test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", async ({ page }) => {
@@ -525,7 +525,7 @@ test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", 
   await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toContainText("A typo?");
   // The stop is marked; its words float under it while it has focus.
-  await expect(r.getByText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/)).toBeVisible();
+  await expect(r.locator("[data-field-hint]").getByText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/)).toBeVisible();
   await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toContainText("It waits in the Grade column below.");

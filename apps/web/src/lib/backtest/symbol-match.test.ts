@@ -9,6 +9,8 @@ describe("matchInstrumentSymbol (V1.2 P2: the session's pair from your instrumen
     ["EUR/USD", "EURUSD"],
     ["eur-usd ", "EURUSD"],
     ["us30", "US30"],
+    ["EURUSD.raw", "EURUSD"],
+    ["eurusd.r ", "EURUSD"],
   ])("%s reads as %s", (v, want) => expect(matchInstrumentSymbol(v, list)).toBe(want));
   it("is null for an unknown, blank or ambiguous value", () => {
     expect(matchInstrumentSymbol("GBPUSD", list)).toBeNull();
