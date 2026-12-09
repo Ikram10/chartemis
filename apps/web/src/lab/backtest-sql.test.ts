@@ -164,3 +164,14 @@ describe("0032 exit reasons = core EXIT_REASONS", () => {
     expect(sql).toContain(`'${SESSION_PROBLEMS.chartZone.replace(/'/g, "''")}'`);
   });
 });
+
+describe("0034 (Q190, Q199, Q200)", () => {
+  const sql = readFileSync(path.join(MIGRATIONS, "0034_session_balance.sql"), "utf8");
+  it("the sizing lock is in core's words", () => {
+    expect(sql).toContain(`'${SESSION_PROBLEMS.sizingLocked.replace(/'/g, "''")}'`);
+  });
+  it("keeps 0031's stale-rates refusal for every new session trade", () => {
+    expect(sql).toContain(`'${SESSION_PROBLEMS.ratesChanged.replace(/'/g, "''")}'`);
+    expect(sql).toContain("    if not v_known then\n");
+  });
+});

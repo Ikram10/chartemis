@@ -88,6 +88,8 @@ export const SESSION_PROBLEMS = {
   ratesLocked: "A session with trades keeps its currency rates.",
   /** 0031: a typed trade costed on rates the session no longer has (they changed in between). */
   ratesChanged: "This session's currency rates changed. Reload the page.",
+  /** 0034 (Q200): once a session has trades or imports, its risk per trade and cost per unit stay. */
+  sizingLocked: "A session with trades keeps its risk per trade and cost per unit.",
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
