@@ -61,6 +61,27 @@ describe("accountLedger (Q81, Q86)", () => {
     expect(l.sinceReset?.toISOString()).toBe("2026-11-10T00:00:00.000Z");
   });
 
+  it("a trading day is the firm day a trade opened, not closed (Q126, as FTMO counts)", () => {
+    // Opened Monday 21:00 UK, closed Tuesday 08:00; a second trade opens and closes Tuesday. Prague resets at 23:00 UK.
+    const overnight: LedgerTrade = { tradeType: "live", openedAt: at("2026-11-16T21:00:00Z"), closedAt: at("2026-11-17T08:00:00Z"), net: 300 };
+    const tuesday: LedgerTrade = { tradeType: "live", openedAt: at("2026-11-17T09:00:00Z"), closedAt: at("2026-11-17T10:00:00Z"), net: 200 };
+    const l = accountLedger({ ...base, dayReset: { time: "00:00", zone: "Europe/Prague" }, trades: [overnight, tuesday], transactions: [] });
+    expect(l.tradingDays).toBe(2);
+    // Both opened on Tuesday's firm day (after 23:00 UK Monday): one day.
+    const late: LedgerTrade = { ...overnight, openedAt: at("2026-11-16T23:30:00Z") };
+    expect(accountLedger({ ...base, dayReset: { time: "00:00", zone: "Europe/Prague" }, trades: [late, tuesday], transactions: [] }).tradingDays).toBe(1);
+    // A trade still open isn't counted until it closes; without an open time the close day is used.
+    expect(accountLedger({ ...base, trades: [live("2026-11-17T08:00:00Z", 300)], transactions: [] }).tradingDays).toBe(1);
+  });
+
+  it("a trade opened before a reset and closed after it counts on its close day, in the new attempt", () => {
+    // Opened Mon 16 Nov, reset dated Tue 17 Nov, closed Tue: one trading day, Tuesday (not Monday, the old attempt's).
+    const straddle: LedgerTrade = { tradeType: "live", openedAt: at("2026-11-16T15:00:00Z"), closedAt: at("2026-11-17T09:00:00Z"), net: 300 };
+    const tuesday: LedgerTrade = { tradeType: "live", openedAt: at("2026-11-17T10:00:00Z"), closedAt: at("2026-11-17T11:00:00Z"), net: 200 };
+    const l = accountLedger({ ...base, trades: [straddle, tuesday], transactions: [{ kind: "reset", amount: 0, date: "2026-11-17" }] });
+    expect(l).toMatchObject({ tradingDays: 1, trades: 2, balance: 100_500 });
+  });
+
   it("a transaction counts at the start of its day, before that day's trades", () => {
     const l = accountLedger({ ...base, trades: [live("2026-11-15T09:00:00Z", 500)], transactions: [{ kind: "reset", amount: 99, date: "2026-11-15" }] });
     expect(l.balance).toBe(100_500);

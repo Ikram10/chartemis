@@ -1804,11 +1804,15 @@
 - **Session page fills the width (Ikram, 8 Dec):** the ticket's preview sits beside its fields under 1680px, and the ticket and trades sit side by side from 1680px. **P2-c (stats and copy)** built on his "proceed": shared bucket axes, cut long labels, Low sample pills in place of greying sentences, Add trade without sideways scroll, Duplicate last trade carries commission, "Room for N at full risk" on the Today card.
 - **PR #105 merged** into `main` (`feec937`) on Ikram's go-ahead, CI green, no migration; `main`'s files equal the tested head (`55a6f56`). **V1.2 P2 (a–c) is live.**
 
+## Audit P0 (9 Dec 2026; audit doc https://claude.ai/artifact/X9Vr7eJw8x3GdWr5hZpcck)
+- **PR #110 merged** (`8ae54cb`) on Ikram's go-ahead, CI green, no migration: Edit a live trade you typed (`/trades/[id]/edit`, saved on the trade's rev through `save_trade`; account, taken/missed and a graded trade's model kept; refused if a typed MAE/MFE no longer reaches the new fills) and Remove with a confirm and Restore (`set_trade_archived`); the Dashboard's Today banner shows the room left today (the Today card's hero).
+- **Q126 (Ikram, 9 Dec 2026):** a challenge's trading days count the firm day a trade **opened**, as FTMO does (core `accountLedger`, `LedgerTrade.openedAt`). A trade counts once closed. Day and Week views keep the close day.
+
 ## Next actions, in order
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Still open: Q199, Q200; whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
-4. Answer **Q124, Q126, Q127, Q131, Q132, Q149, Q150**.
+4. Answer **Q124, Q127, Q131, Q132, Q149, Q150**.
 5. Confirm the 4E-ii limits: 20 screenshots per trade, day or note; 900 MB per user; images only; Undo import refused for a trade with screenshots.
 6. Look at the live Dashboard and Reports with your trades.
 7. Answer Q188–Q192. Share the FX Replay export's header row when you can (Q179).
@@ -1852,7 +1856,7 @@
 | 123 | *(closed 27 Nov: accept joins-later; holding waits for the cTrader API, Ikram)* A history export lists closed deals only, so a position still partly open comes in with its closed lots, and its later closes join it on the next import. The 19 Nov decision was to hold such a position until fully closed, which needs cTrader's open-positions list. Accept the merge-later behaviour, add an optional "open positions" upload to Import, or wait for the cTrader API (V2)? | 4B-ii staging test |
 | 124 | Q81 says a reset returns to the **initial** balance; the ledger starts from the **base** balance (Q94/Q96), which a scaling plan can raise. Which one? | 4B-iii-a staging test |
 | 125 | *(closed 29 Nov: left out of the Dashboard and Reports, as Q145, Ikram)* A Backtest account in the selection counts on the Dashboard like a live one. Leave backtest accounts out of the Dashboard now, or wait for Phase 6? | 4B-iii-a staging test |
-| 126 | Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
+| 126 | *(closed 9 Dec: the day a trade opened, as FTMO, Ikram)* Trading days are counted on the firm day a trade **closed**; FTMO counts days a trade was opened. Which for the minimum-days rule? | 4B-iii-a staging test |
 | 127 | On one date a payout counts before a reset (applied). Confirm; and with accounts on different breakeven bands, a day's result uses ±0.1R (applied). Confirm. | 4B-iii-a staging test |
 | 128 | *(closed 27 Nov: block Save, Ikram)* A typed MAE/MFE that breaks Q6: **block Save** (built, recommended: the check is certain, and a saved flag would withhold the A+ laurel, Q80), or save it with the Data quality flag? | 4B-iii-b Checkpoint A |
 | 129 | *(closed 27 Nov: every fill, Ikram)* Check MAE/MFE against **every fill** (built, recommended: an average exit may never have traded), or against the average exit? | 4B-iii-b Checkpoint A |

@@ -76,7 +76,7 @@ export async function loadAccountTrades(accounts: readonly AccountForm[], timeZo
     const rows = trades.filter((t) => t.account_id === account.id);
     const input: LedgerInput = {
       start: account.baseBalance,
-      trades: rows.map((t) => ({ tradeType: "live" as const, closedAt: new Date(t.closed_at!), net: t.net })),
+      trades: rows.map((t) => ({ tradeType: "live" as const, openedAt: new Date(t.opened_at), closedAt: new Date(t.closed_at!), net: t.net })),
       transactions: txs.filter((x) => x.account_id === account.id).map((x) => ({ kind: kindOf(x.kind), amount: x.amount, date: x.occurred_on })),
       now,
       timeZone,

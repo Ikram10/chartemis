@@ -25,7 +25,7 @@ const closed = FIXTURE_TRADES.filter((t) => closedAt(t).getTime() <= LAB_INSTANT
 
 export const LAB_LEDGER = accountLedger({
   start: FTMO_ACCOUNT.baseBalance,
-  trades: closed.map((t) => ({ tradeType: "live" as const, closedAt: closedAt(t), net: t.net })),
+  trades: closed.map((t) => ({ tradeType: "live" as const, openedAt: ukAt(t.openedAt), closedAt: closedAt(t), net: t.net })),
   transactions: [],
   now: LAB_INSTANT,
   timeZone: TZ_UK,
