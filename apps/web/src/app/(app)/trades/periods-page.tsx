@@ -1,7 +1,9 @@
 import "server-only";
 import type { Route } from "next";
 import Link from "next/link";
-import { Plus, Upload } from "lucide-react";
+import { CalendarDays, Plus, Upload } from "lucide-react";
+import { StreamedContext } from "@/components/shell/page-title";
+import { TradesContext } from "@/components/shell/title-contexts";
 import { Suspense } from "react";
 import { dateKeyIn, type Insight } from "@chartemis/core";
 import { loadDataset } from "@/lib/analytics/dataset";
@@ -26,12 +28,18 @@ import { asksForFilters, type ParamsInput } from "@/lib/analytics/filter-params"
 export const TRADES_VIEWS: Readonly<Record<LiveTradesView, string>> = { day: "/trades/day", week: "/trades/week", table: "/trades" };
 
 /** The Trades pages' frame (Phase 4B): header with the view tabs, Import and Add trade; the body streams in. */
-export function TradesFrame({ view, pathname, children }: { view: LiveTradesView; pathname: string; children: React.ReactNode }) {
+export function TradesFrame({ view, pathname, searchParams, children }: { view: LiveTradesView; pathname: string; searchParams: Promise<ParamsInput>; children: React.ReactNode }) {
   return (
     <AppShell active="trades" variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Trades"
+          icon={<CalendarDays />}
+          context={
+            <StreamedContext>
+              <TradesContext pathname={pathname} searchParams={searchParams} />
+            </StreamedContext>
+          }
           dateRange=""
           controls={<FilterControls pathname={pathname} />}
           chips={<FilterChips pathname={pathname} />}

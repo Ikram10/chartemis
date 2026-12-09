@@ -1,3 +1,4 @@
+import { Upload } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ export default function ImportPage({ searchParams }: PageProps<"/import">) {
   return (
     <AppShell active={null} variant="app">
       <div className="flex flex-col gap-6">
-        <PageHeader title="Import trades" soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
+        <PageHeader title="Import trades" icon={<Upload />} soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
         <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
           <Body searchParams={searchParams} />
         </Suspense>

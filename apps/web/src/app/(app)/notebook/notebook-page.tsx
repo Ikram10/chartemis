@@ -5,7 +5,7 @@ import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { LiveStrategyTab } from "@/components/trade/live-strategy";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
-import { FileText } from "lucide-react";
+import { FileText, NotebookPen } from "lucide-react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { dayOf, NotebookFrame, type NotebookView } from "@/components/notebook/live-notebook";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
@@ -29,7 +29,7 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
     <AppShell active="notebook" variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Notebook"
+          title="Notebook" icon={<NotebookPen />}
           soon
           dateRange=""
           account={<AccountControl pathname={pathname} />}

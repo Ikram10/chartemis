@@ -1,3 +1,5 @@
+import { StreamedContext } from "@/components/shell/page-title";
+import { DashboardContext } from "@/components/shell/title-contexts";
 import { wallTime } from "@chartemis/core";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
@@ -80,6 +82,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       period="All time"
+      context={
+        <StreamedContext>
+          <DashboardContext searchParams={searchParams} />
+        </StreamedContext>
+      }
       controls={<FilterControls pathname="/" />}
       chips={<FilterChips pathname="/" />}
       kpis={

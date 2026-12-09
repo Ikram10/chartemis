@@ -1,3 +1,4 @@
+import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -15,7 +16,7 @@ export default function TemplatesPage() {
   return (
     <AppShell active="notebook" variant="app">
       <div className="flex flex-col gap-6">
-        <PageHeader title="Templates" soon dateRange="" account={null} viewMode={null} />
+        <PageHeader title="Templates" icon={<FileText />} soon dateRange="" account={null} viewMode={null} />
         <Suspense fallback={<div aria-hidden className="card-surface mx-auto h-96 w-full max-w-4xl" />}>
           <Body />
         </Suspense>
