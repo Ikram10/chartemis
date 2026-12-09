@@ -490,3 +490,16 @@ test("Q192: a session's trade can be removed after a confirm, and restored", asy
   await list.getByRole("button", { name: "Restore" }).click();
   await expect(list.getByRole("status")).toHaveText(`Trade #${n} is back in the session.`);
 });
+
+test("P1-1: Compare breaks the gap into friction, rules and the rest, from backtest to live expectancy", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/compare?model=slq&friction=0.05");
+  await settled(page);
+  const gap = page.locator("section[aria-labelledby='cmp-gap-steps']");
+  await expect(gap.getByRole("heading", { name: "Where the gap comes from" })).toBeVisible();
+  const steps = gap.getByRole("listitem");
+  await expect(steps.first()).toContainText("Backtest expectancy");
+  await expect(steps.nth(1)).toContainText("Friction");
+  await expect(steps.nth(1)).toContainText("−0.05R");
+  await expect(gap).toContainText("Outcome variance and overlap");
+  await expect(steps.last()).toContainText("Live expectancy");
+});

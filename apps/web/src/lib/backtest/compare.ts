@@ -1,5 +1,6 @@
 import { adherenceDrift, cohorts, currentCohort, sequenceCurve, type Cohort, type DriftRow, type SequenceCurve } from "@chartemis/core";
 import { figuresOf, type BacktestTrade, type BtFigures } from "./figures";
+import { gapBreakdown, type GapBreakdown } from "./gap";
 
 /**
  * Live vs Backtest (Phase 6C-ii), shared by the lab and the app. Pure; no database.
@@ -54,6 +55,8 @@ export interface CompareView {
    */
   readonly firstN: { readonly n: number; readonly deltaR: number } | null;
   readonly drift: readonly DriftRow[];
+  /** Why live expectancy differs from the backtest's, step by step (audit P1-1); null with no R on a side. */
+  readonly gap: GapBreakdown | null;
   readonly smallSample: boolean;
   readonly modelOptions: readonly CompareOption[];
   readonly cohortOptions: readonly CompareOption[];
@@ -158,6 +161,8 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
   const name = modelId ? nameOf(modelId) : "Model";
   // Rules of an unknown model: every rule graded counts as present, so none is marked retired.
   const present = (modelId && input.presentRuleIds.get(modelId)) || new Set([...backtest, ...live].flatMap((t) => t.snapshot?.groups.flatMap((g) => g.rules.map((r) => r.id)) ?? []));
+  const drift = adherenceDrift(snapshotsOf(live), snapshotsOf(backtest), present);
+  const liveFigures = figuresOf(live);
   return {
     modelId,
     modelName: name,
@@ -174,12 +179,13 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
     frictionNote: params.friction !== undefined && frictionR !== f ? `Friction ${params.friction} is outside 0–1R per trade, so 0R is used.` : null,
     missingNote: missing.length ? missing.join(" ") : null,
     backtest: figuresOf(backtest, frictionR),
-    live: figuresOf(live),
+    live: liveFigures,
     points,
     backtestCurve: bCurve,
     liveCurve: lCurve,
     firstN: firstN(lCurve, bCurve),
-    drift: adherenceDrift(snapshotsOf(live), snapshotsOf(backtest), present),
+    drift,
+    gap: gapBreakdown({ backtest, backtestRawR: figuresOf(backtest).expectancyR, liveR: liveFigures.expectancyR, frictionR, drift }),
     // Only trades with an R feed the figures, so only they count toward the sample.
     smallSample: bCurve.withR < COMPARE_MIN_TRADES || lCurve.withR < COMPARE_MIN_TRADES,
     modelOptions: modelIds.map((id) => ({ value: id, label: nameOf(id) })),

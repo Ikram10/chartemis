@@ -1009,6 +1009,75 @@ function DriftTable({ rows: all }: { rows: readonly DriftRow[] }) {
   );
 }
 
+/**
+ * The gap breakdown (audit P1-1): a waterfall in R per trade from backtest to live expectancy. Rows,
+ * not a chart, so each step's text, figure and bar read together and a screen reader hears the list.
+ */
+function GapWaterfall({ view }: { view: CompareView }) {
+  const g = view.gap;
+  if (!g) return null;
+  const rows = g.steps.map((s, i) => {
+    const from = g.startR + g.steps.slice(0, i).reduce((a, x) => a + x.r, 0);
+    return { ...s, from, to: from + s.r };
+  });
+  const ends = [0, g.startR, g.endR, ...rows.flatMap((r) => [r.from, r.to])];
+  const lo = Math.min(...ends);
+  const hi = Math.max(...ends);
+  const span = hi - lo || 1;
+  const x = (v: number) => ((v - lo) / span) * 100;
+  const bar = (a: number, b: number, tone: string, key: string) => (
+    <div key={key} className="relative h-3 rounded-sm bg-raised" aria-hidden>
+      <span className="absolute inset-y-0 w-px bg-muted-foreground/70" style={{ left: `${x(0)}%` }} />
+      <span className={cn("absolute inset-y-0 rounded-sm", tone)} style={{ left: `${x(Math.min(a, b))}%`, width: `max(2px, ${Math.abs(x(b) - x(a))}%)` }} />
+    </div>
+  );
+  const small = view.smallSample;
+  return (
+    <section aria-labelledby="cmp-gap-steps" className="card-surface flex flex-col gap-3 p-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="cmp-gap-steps" className="type-card-title flex items-center gap-1.5">
+          Where the gap comes from
+          <InfoTip
+            label="About where the gap comes from"
+            text="In R per trade. Each rule: the extra share of live trades that missed it, times what a miss cost in your backtest (missed average R − kept average R). What's left is outcome variance, plus overlap when one trade missed several rules. The steps add up to live expectancy."
+          />
+        </h2>
+      </div>
+      <ol className="flex flex-col gap-2">
+        <li className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3">
+          <span className="type-label truncate font-medium text-foreground">Backtest expectancy</span>
+          {bar(0, g.startR, "bg-foreground", "start")}
+          <span className={cn("text-right text-[13px] font-semibold tabular-nums", small && "text-muted-foreground")}>{formatR(g.startR)}</span>
+        </li>
+        {rows.map((r) => (
+          <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3">
+            <span className={cn("type-label min-w-0", r.lowSample ? "text-muted-foreground" : "text-foreground")}>
+              <span className="block truncate" title={r.label}>
+                {r.label}
+                {r.rule?.retired ? <span className="text-muted-foreground"> · no longer in the model</span> : null}
+              </span>
+              {r.rule ? (
+                <span className="block text-muted-foreground tabular-nums">{`Missed ${Math.round(r.rule.liveMissPct)}% live vs ${Math.round(r.rule.backtestMissPct)}% backtest · a miss ${formatR(r.rule.perMissR)}`}</span>
+              ) : null}
+            </span>
+            {bar(r.from, r.to, r.r >= 0 ? "bg-laurel" : "bg-terracotta", r.key)}
+            <span className={cn("text-right text-[13px] tabular-nums", r.lowSample || small ? "text-muted-foreground" : "font-medium")}>
+              {formatR(r.r)}
+              {r.lowSample ? <span className="sr-only"> (low sample)</span> : null}
+            </span>
+          </li>
+        ))}
+        <li className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3 border-t border-border pt-2">
+          <span className="type-label truncate font-medium text-foreground">Live expectancy</span>
+          {bar(0, g.endR, "bg-foreground", "end")}
+          <span className={cn("text-right text-[13px] font-semibold tabular-nums", small && "text-muted-foreground")}>{formatR(g.endR)}</span>
+        </li>
+      </ol>
+      {rows.some((r) => r.lowSample) ? <LowSamplePill text="Rules with fewer than 10 graded trades on a side are greyed." /> : null}
+    </section>
+  );
+}
+
 function GapHero({ view }: { view: CompareView }) {
   const { live, backtest } = view;
   const gap = live.expectancyR === null || backtest.expectancyR === null ? null : live.expectancyR - backtest.expectancyR;
@@ -1055,6 +1124,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
       ) : null}
       <CompareControls view={view} />
       <GapHero view={view} />
+      <GapWaterfall view={view} />
       <div className="grid items-start gap-6 min-[1600px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <FiguresTable view={view} />
         <div className="grid gap-6 min-[2200px]:grid-cols-2">
