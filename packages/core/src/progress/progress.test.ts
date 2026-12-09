@@ -1,6 +1,6 @@
 import { TRADING_TEMPLATE_LONDON_NY as T } from "../templates/trading";
 import { describe, expect, it } from "vitest";
-import { followRate, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, riskCapPct, scoreDay, stopLossMatch, streaks, tradeWithinMaxLoss } from "./progress";
+import { disciplineDay, disciplineMark, disciplineStreak, followRate, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, riskCapPct, scoreDay, stopLossMatch, streaks, tradeWithinMaxLoss, type DisciplineDay } from "./progress";
 
 describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
   it("journal by 07:00: 07:00 meets, 07:12 misses, no time is not recorded", () => {
@@ -84,5 +84,42 @@ describe("Progress Tracker rules (Ikram, 21 Nov 2026)", () => {
     expect(streaks([true, null, true, false, true, true])).toEqual({ current: 2, best: 2 });
     expect(streaks([true, true, true, null])).toEqual({ current: 3, best: 3 });
     expect(followRate(["met", "not-recorded", "missed"])).toEqual({ met: 1, decided: 2, rate: 0.5 });
+  });
+});
+
+describe("discipline streak (audit P2-1)", () => {
+  const d = (over: Partial<DisciplineDay>): DisciplineDay => ({ journaled: true, traded: true, perfect: true, open: false, ...over });
+
+  it("extends on a journaled day within the rules, a no-trade day included", () => {
+    expect(disciplineDay(d({}))).toBe(true);
+    expect(disciplineDay(d({ traded: false, perfect: null }))).toBe(true);
+    expect(disciplineDay(d({ traded: false, perfect: true }))).toBe(true);
+  });
+
+  it("breaks on a missed rule, journaled or not", () => {
+    expect(disciplineDay(d({ perfect: false }))).toBe(false);
+    expect(disciplineDay(d({ journaled: false, perfect: false }))).toBe(false);
+  });
+
+  it("breaks on a trading day left unjournaled, even with every rule met", () => {
+    expect(disciplineDay(d({ journaled: false }))).toBe(false);
+  });
+
+  it("skips a no-trade day you didn't journal, and today while open", () => {
+    expect(disciplineDay(d({ journaled: false, traded: false, perfect: null }))).toBeNull();
+    expect(disciplineDay(d({ open: true, perfect: false }))).toBeNull();
+  });
+
+  it("counts the current and best runs", () => {
+    const days = [d({}), d({}), d({ perfect: false }), d({ traded: false, perfect: null }), d({ journaled: false, traded: false, perfect: null }), d({}), d({ open: true, journaled: false })];
+    expect(disciplineStreak(days)).toEqual({ current: 2, best: 2 });
+  });
+
+  it("names the highest mark reached", () => {
+    expect(disciplineMark(4)).toBeNull();
+    expect(disciplineMark(5)).toBe(5);
+    expect(disciplineMark(24)).toBe(10);
+    expect(disciplineMark(50)).toBe(50);
+    expect(disciplineMark(120)).toBe(50);
   });
 });

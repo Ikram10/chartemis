@@ -208,7 +208,7 @@ function EmptyProgress() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.6fr)]">
         <section aria-labelledby="empty-streak" className="card-surface flex flex-col gap-2 self-start p-5">
           <h2 id="empty-streak" className="type-label text-muted-foreground">
-            Perfect-day streak
+            Discipline streak
           </h2>
           {streak.best === 0 ? (
             <p className="type-body flex items-baseline gap-2">
@@ -220,10 +220,10 @@ function EmptyProgress() {
           ) : (
             <p className="flex items-baseline gap-2">
               <span className="type-kpi tabular-nums">{streak.current}</span>
-              <span className="type-body text-muted-foreground">perfect days</span>
+              <span className="type-body text-muted-foreground">days</span>
             </p>
           )}
-          <p className="type-label text-muted-foreground">Your first day is scored once it ends.</p>
+          <p className="type-label text-muted-foreground">Close today in your journal with every rule kept to start it.</p>
         </section>
         <section aria-labelledby="empty-today" className="card-surface flex flex-col gap-4 p-5">
           <h2 id="empty-today" className="type-label text-muted-foreground">

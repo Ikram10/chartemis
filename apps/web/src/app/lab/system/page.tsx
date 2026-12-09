@@ -65,7 +65,7 @@ function Swatches() {
 
 const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[] = [
   { utility: "type-wordmark", spec: "Cinzel 600 · 22/28 · +8% · the logo wordmark", sample: "Chartemis" },
-  { utility: "type-milestone", spec: "Inter 600 · 28/34 · −1% · journaling streak and milestone numerals (V1.1 P1-1)", sample: "13" },
+  { utility: "type-milestone", spec: "Inter 600 · 28/34 · −1% · milestone numerals (V1.1 P1-1)", sample: "13" },
   { utility: "type-signin-headline", spec: "Inter 600 · 28/34 · −1% · sign-in headline (V1.1 P1-1)", sample: "The anatomy of a perfect trade." },
   { utility: "type-kpi-hero", spec: "Inter 600 · 40/46 · tabular · the one hero per screen", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: formatR(FIXTURE_SUMMARY.netR) },

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { EmptyCell, HeatMap } from "@/components/heat-map";
 import { InfoTip } from "@/components/info-tip";
+import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/discipline-streak";
 import { isSmallSample } from "@/components/sample-size";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -101,11 +102,13 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
     <div className="flex flex-col gap-6">
       {/* V1.1 P1-2: one KPI strip, then today's rules beside the heat map, then the rules table. */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <Card id="progress-streak" title="Perfect-day streak">
-            {/* The page's one hero. The journaling streak of design-direction §6 is a separate figure (master-plan §1). */}
-            <p className="flex items-baseline gap-2">
+          <Card id="progress-streak" title="Discipline streak">
+            {/* The page's one hero: one streak (audit P2-1, Ikram 9 Dec 2026), merging the perfect-day and journaling streaks. */}
+            <p className="flex flex-wrap items-baseline gap-2">
               <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
-              <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "perfect day" : "perfect days"}</span>
+              <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "day" : "days"}</span>
+              <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
+              <DisciplineMark mark={summary.streak.mark} />
             </p>
             <dl className="type-label grid grid-cols-2 gap-2 text-muted-foreground">
               <div>

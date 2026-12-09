@@ -217,7 +217,7 @@ Lucide at 1.5px stroke for UI. Two custom Chartemis glyphs on the same grid are 
 | Logo | Crescent moon pierced by a gold arrow; clean SVG at 16, 24, 32, 64 px; Cinzel wordmark |
 | Sign-in | One card on the Midnight ground: the logo, the Inter headline "The anatomy of a perfect trade.", one plain line and a single Google button. No constellation or star field |
 | Today | The Prepare → Grade → Close stepper with "N of 3 done". No bow or moon. Closing a day with all three done passes one brass sweep across it (§5.5) |
-| Streak | Inter numeral (reverses Q66). Milestone laurels are not built |
+| Streak | **One discipline streak** (audit P2-1, Ikram 9 Dec 2026; replaces the perfect-day and journaling streaks): Mon–Fri days closed in your journal with every rule kept, a journaled no-trade day included; a missed rule or an unjournaled trading day starts it again; today counts once closed. Inter numeral, the best streak beside it, and a quiet bronze laurel with "N-day mark" at 5, 10, 25 and 50 days. No confetti, no motion |
 | A+ review | Laurel wreath on the trade and in the trade log for a 5/5 review with no automatic fail, no unresolved No stop or Data quality flag (Q17, Q80), and risk checked and within the cap (Q120); a Mistakes tag does not block it (Q79); the FRVP A+ modifier is a plain label and earns no laurel; one brief gold shimmer |
 | Discipline score | One bar per section with its full name and pass rate (design refresh Phase 3, 8 Dec 2026; was a pentagon radar); review lists name sections, never numerals (reverses Q28) |
 | Insights | A plain lightbulb (Lucide) in moonlight marks automatic insights |

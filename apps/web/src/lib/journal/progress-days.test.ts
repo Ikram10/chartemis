@@ -1,6 +1,7 @@
 import { parseWallTime, PROGRESS_RULE_KEYS, TZ_UK } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_TRADES } from "@/lab/fixtures";
+import { DAILY_ENTRIES } from "@/lab/notebook-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { progressSummary } from "@/lib/progress/view";
 import { progressDays, ruleRows, type JournalTrade, type ProgressInput } from "./progress-days";
@@ -130,7 +131,7 @@ describe("the fixture month through the live path (rules-auditor D11)", () => {
   }));
   // Journal by is left off: the fixtures record no plan times before 19 Nov ("not recorded" in the lab).
   const rules = PROGRESS_RULE_KEYS.map((key) => ({ key, enabled: key !== "journal-by", limitTime: key === "journal-by" ? "07:00" : null }));
-  const days = progressDays({
+  const input = {
     timeZone: "Europe/London",
     today: "2026-11-19",
     now: new Date("2026-11-19T10:48:00Z"),
@@ -138,14 +139,22 @@ describe("the fixture month through the live path (rules-auditor D11)", () => {
     journalStart: null,
     rules,
     risk: LAB_SETTINGS.risk,
-    entries: [],
+    // The lab journal: 2–18 Nov closed (13 days), 19 Nov still open.
+    entries: DAILY_ENTRIES.map((e) => ({ day: e.date, planFirstSavedAt: null, closedAt: e.finishedAt === null ? null : at(`${e.date}T18:00`) })),
     trades,
     accounts: [{ id: "ftmo", start: 100_000, events: trades.filter((t) => Date.parse(t.closedAt!) <= Date.parse("2026-11-19T10:48:00Z")).map((t) => ({ at: Date.parse(t.closedAt!), kind: "trade" as const, amount: t.net! })) }],
+  };
+  const days = progressDays(input);
+
+  it("11 perfect days, a discipline streak of 13 (every journaled weekday), and today (19 Nov) open: fixtures.md's Progress figures", () => {
+    expect(days.filter((d) => d.score.perfect === true)).toHaveLength(11);
+    expect(progressSummary(days).streak).toEqual({ current: 13, best: 13, mark: 10 });
+    expect(days.at(-1)).toMatchObject({ isToday: true, score: { met: 3, decided: 3, open: 1, perfect: null } });
   });
 
-  it("11 perfect days, a streak of 11, and today (19 Nov) open: fixtures.md's Progress figures", () => {
-    expect(days.filter((d) => d.score.perfect === true)).toHaveLength(11);
-    expect(progressSummary(days).streak.current).toBe(11);
-    expect(days.at(-1)).toMatchObject({ isToday: true, score: { met: 3, decided: 3, open: 1, perfect: null } });
+  it("a trading day left unjournaled breaks the discipline streak (audit P2-1)", () => {
+    const unjournaled = progressDays({ ...input, entries: input.entries.filter((e) => e.day !== "2026-11-12") });
+    // 12 Nov had a trade, so the run restarts after it: 13–18 Nov is four weekdays.
+    expect(progressSummary(unjournaled).streak).toMatchObject({ current: 4, best: 8 });
   });
 });
