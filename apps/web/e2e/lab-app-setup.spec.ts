@@ -107,6 +107,14 @@ test("Today card states: a hit hero with other accounts, All limits open, trades
   // 1R differs by account, so it is shown on each account's line, not beside Risk per trade.
   await expect(several.getByRole("definition").filter({ hasText: /^1%/ })).not.toContainText("1R");
   await expect(page.locator("section[aria-labelledby=today-all-hit]")).toContainText("None · loss limit hit");
+  // The banner keeps the card's hero in view (audit P0-3): the tightest account, named, here hit.
+  await expect(page.getByRole("region", { name: "Today", exact: true })).toContainText("Nothing left today on FTMO");
+});
+
+test("the Today banner shows what can still be lost today, as the card's hero (audit P0-3)", async ({ page }) => {
+  await open(page, "/lab/app-shell/with-trades");
+  const banner = page.getByRole("region", { name: "Today", exact: true });
+  await expect(banner).toContainText(/Can still lose today\s*\S+\s*·\s*\S+\s*before (the daily loss limit|the max loss limit|your daily stop)/);
 });
 
 test("on an FOMC day the header names the blocked session and never offers it as the next open", async ({ page }) => {

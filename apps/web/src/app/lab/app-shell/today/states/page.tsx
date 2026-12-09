@@ -1,5 +1,5 @@
 import { TodayBanner } from "@/components/today/today-banner";
-import { stopSignals, todayView } from "@/lib/today/today";
+import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppDashboard, DashboardNextStep } from "@/components/dashboard/app-dashboard";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -50,6 +50,8 @@ const EQUITY = at({
  * The Today card's states no other lab page shows (ui-reviewer, V1.1 P0-7): a hit hero with other
  * accounts and a needs-equity line, All limits open, trades over the limit, and every limit hit.
  */
+const SEVERAL = todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [FTMO_HIT, PERSONAL, EQUITY], tradesToday: 5 });
+
 export default function LabTodayStates() {
   return (
     <AppDashboard
@@ -66,7 +68,11 @@ export default function LabTodayStates() {
             ungraded={1}
             href="/lab/app-shell/day"
             gradeHref="/lab/grade"
-            stop={stopSignals(todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [FTMO_HIT, PERSONAL, EQUITY], tradesToday: 5 }))}
+            stop={stopSignals(SEVERAL)}
+            room={(() => {
+              const b = tightestBuffer(SEVERAL);
+              return b ? { buffer: b, account: b.name } : null;
+            })()}
           />
           <TodayCard id="today-several" settings={LAB_SETTINGS} accounts={[FTMO_HIT, PERSONAL, EQUITY]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={5} limitsOpen />
           <TodayCard id="today-all-hit" settings={LAB_SETTINGS} accounts={[FTMO_HIT]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={2} />

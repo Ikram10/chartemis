@@ -106,8 +106,11 @@ export function AddTrade({
   note,
   onSave,
   startDate,
+  edit,
 }: {
   initial: TradeForm;
+  /** Editing a saved trade (roadmap P0-1): the account stays, and a graded trade's model too (the reason). */
+  edit?: { readonly modelLocked: string | null };
   /** The date the form starts on when it starts empty (a session's next market day, V1.2 P2-b). */
   startDate?: string;
   context: EntryContext;
@@ -258,6 +261,7 @@ export function AddTrade({
                 {dupNote}
               </p>
             </div>
+            {edit ? null : (
             <div className="flex flex-wrap items-center gap-2">
               {last ? (
                 <Button variant="ghost" onClick={duplicate} title={`Copies its account, pair, model, side, size and commission: ${last.label}`}>
@@ -268,6 +272,7 @@ export function AddTrade({
                 <Upload aria-hidden strokeWidth={1.5} /> Upload CSV
               </Link>
             </div>
+            )}
           </div>
 
           {context.accounts.length ? (
@@ -277,7 +282,7 @@ export function AddTrade({
                   const toBacktest = !!context.accounts.find((a) => a.id === accountId)?.backtest;
                   // A session set the model: it goes with the session. A backtest trade is never a missed one.
                   set({ accountId, backtestSessionId: null, ...(session ? { model: null, setup: null } : {}), ...(toBacktest ? { missed: false } : {}) });
-                }} placeholder="Choose account" required />
+                }} placeholder="Choose account" required disabled={!!edit} />
               </Field>
               {backtest ? (
                 accountSessions.length ? (
@@ -318,8 +323,8 @@ export function AddTrade({
             <Field id={`${id}-pair`} label="Pair" required>
               <Pick id={`${id}-pair`} value={form.pair} items={ids(context.instruments)} labels={labelsOf(context.instruments)} onChange={(pair) => set({ pair })} placeholder="Choose pair" required />
             </Field>
-            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={backtest ? "The session's model." : context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
-              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder={backtest ? "Set by the session" : "Choose model"} required={!(context.allowDiscretionary && form.discretionary)} disabled={backtest} />
+            <Field id={`${id}-model`} label="Model" required={!(context.allowDiscretionary && form.discretionary)} hint={edit?.modelLocked ? edit.modelLocked : backtest ? "The session's model." : context.allowDiscretionary && form.discretionary ? "Optional for a discretionary trade." : undefined}>
+              <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder={backtest ? "Set by the session" : "Choose model"} required={!(context.allowDiscretionary && form.discretionary)} disabled={backtest || !!edit?.modelLocked} />
             </Field>
             <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
               <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
@@ -554,7 +559,7 @@ export function AddTrade({
               Cancel
             </Link>
             <Button disabled={missing.length > 0 || saving} onClick={save} aria-describedby={missing.length ? `${id}-missing` : undefined}>
-              {saving ? "Saving…" : "Save trade"}
+              {saving ? "Saving…" : edit ? "Save changes" : "Save trade"}
             </Button>
           </div>
           {missing.length ? (

@@ -12,7 +12,7 @@ import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
 import type { NewsLine } from "@/lib/calendar/events";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
-import { fullRiskRoom, pct, todayView, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
+import { byRoom, fullRiskRoom, pct, todayView, type KnownBuffer, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
 function subscribe(listener: () => void) {
@@ -31,7 +31,7 @@ function useWallClock(zone: string, fixed?: SessionNow): SessionNow | null {
 const LIMIT_LABEL = { daily: "Daily loss", max: "Max loss", own: "Your daily stop" } as const;
 const LIMIT_NAME = { daily: "the daily loss limit", max: "the max loss limit", own: "your daily stop" } as const;
 
-type Known = Extract<TodayBuffer, { state: "known" }>;
+type Known = KnownBuffer;
 
 /**
  * Every loss limit on one account (V1.1 P0-7), behind "All limits": the firm's daily and max loss and
@@ -58,17 +58,6 @@ function LimitList({ limits, currency, hidden, leadR }: { limits: TodayLimits; c
     </dl>
   );
 }
-
-/**
- * The tightest account first (ux-reviewer): a hit account always leads; then by R when both have it,
- * else by money in one currency (never compared across currencies). Otherwise the order stays.
- */
-const byRoom = (a: Known, b: Known) => {
-  const hit = Number(b.money <= 0) - Number(a.money <= 0);
-  if (hit) return hit;
-  if (a.r !== null && b.r !== null) return a.r - b.r;
-  return a.currency === b.currency ? a.money - b.money : 0;
-};
 
 /**
  * Today (3R-iv; ux-review §6.4; simplified by Ikram, 5 Dec 2026): the pre-session glance. What you can

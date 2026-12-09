@@ -1,4 +1,5 @@
 import { TodayBanner } from "@/components/today/today-banner";
+import { tightestBuffer, todayView } from "@/lib/today/today";
 import { LAB_VIEWS } from "@/lib/views/types";
 import type { Route } from "next";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
@@ -155,6 +156,11 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
           href="/lab/app-shell/day"
           gradeHref="/lab/grade"
           lastImport={{ text: "Last import 3 days ago", href: "/lab/import" }}
+          room={(() => {
+            // The same room the Today card below leads with (audit P0-3).
+            const b = tightestBuffer(todayView({ now: LAB_NOW, settings: state.settings, accounts: [a], tradesToday: 1 }));
+            return b ? { buffer: b, account: null } : null;
+          })()}
         />
       }
       todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}

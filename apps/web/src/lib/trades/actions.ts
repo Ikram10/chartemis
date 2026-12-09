@@ -15,14 +15,57 @@ import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { loadEntryContext } from "./data";
+import { editableReason, NOT_EDITABLE_WORDS } from "./edit";
 import { isUuid, parseTradeForm } from "./input";
 
 /** Save a new typed trade. `id` is made once per form in the browser, so a retry saves it once. */
 export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeResult> {
   await requireUser("/add-trade");
+  return writeTrade(form, id, null);
+}
+
+/**
+ * Save changes to a live trade you typed (roadmap P0-1, 9 Dec 2026), on the rev the form opened on, so
+ * an edit made elsewhere since is a conflict, never overwritten. The trade stays in its account and
+ * keeps its type (taken or missed); an imported or backtest trade is refused (its fills come from its
+ * file or session). A stored MAE / MFE must still fit the new fills (Q6, Q129), since save_trade
+ * leaves it as it is.
+ */
+export async function updateTrade(form: unknown, id: unknown, rev: unknown): Promise<SaveTradeResult> {
+  // The sign-in check first, on a fixed path (the id isn't read until it is checked).
+  await requireUser("/trades");
+  if (!isUuid(id) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const t = await supabase.from("trades").select("account_id, source, backtest_session_id, trade_type, archived_at, mae, mfe").eq("id", id).maybeSingle();
+  if (t.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
+  if (!t.data || t.data.archived_at) return { ok: false, message: "This trade is no longer available. Reload the page." };
+  const reason = editableReason(t.data);
+  if (reason) return { ok: false, message: NOT_EDITABLE_WORDS[reason] };
+  const tradeType = t.data.trade_type === "missed" ? "missed" : "live";
+  const excursion = t.data.mae !== null && t.data.mfe !== null ? { mae: Number(t.data.mae), mfe: Number(t.data.mfe) } : null;
+  return writeTrade(form, id, { rev, accountId: t.data.account_id, tradeType, excursion, path: `/trades/${id}/edit` });
+}
+
+interface ExistingTrade {
+  readonly rev: number;
+  readonly accountId: string;
+  readonly tradeType: "live" | "missed";
+  /** The stored MAE / MFE, checked against the new fills. */
+  readonly excursion: { readonly mae: number; readonly mfe: number } | null;
+  /** Where a sign-out returns to. */
+  readonly path: string;
+}
+
+async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | null): Promise<SaveTradeResult> {
   const parsed = parseTradeForm(form);
   if (!parsed || !isUuid(id) || !parsed.accountId || !parsed.pair) return { ok: false, message: UNREADABLE };
-  const ctx = await loadEntryContext("/add-trade");
+  // An edit stays in its account (save_trade refuses a move) and never joins a session.
+  if (existing && (parsed.accountId !== existing.accountId || parsed.backtestSessionId)) return { ok: false, message: "A trade stays in its account. Remove it and add it again to move it." };
+  // A taken trade stays taken and a missed one missed: remove it and add it again to change that.
+  if (existing && (parsed.missed ? "missed" : "live") !== existing.tradeType) {
+    return { ok: false, message: existing.tradeType === "missed" ? "A missed trade stays missed. Remove it and add the trade you took." : "A taken trade can't become a missed one. Remove it and add it again as missed." };
+  }
+  const ctx = await loadEntryContext(existing?.path ?? "/add-trade");
   if (!ctx.hasSettings) return { ok: false, message: "Set your time zone and sessions first (Settings → Sessions & windows), so your times are read right." };
   // The form may name only what the user has: their active accounts, instruments and models.
   if (!ctx.accounts.some((a) => a.id === parsed.accountId) || !ctx.instruments.some((i) => i.id === parsed.pair) || (parsed.model !== null && !ctx.models.some((m) => m.id === parsed.model))) {
@@ -32,6 +75,7 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
   // that session's model; a live account's trade never has one. 0027 checks the same.
   const account = ctx.accounts.find((a) => a.id === parsed.accountId)!;
   const session = account.backtest ? sessionFor(parsed, ctx) : null;
+  if (existing && account.backtest) return { ok: false, message: "A backtest trade is changed from its session." };
   if (account.backtest && !session) return { ok: false, message: "Choose a backtest session for this trade." };
   if (!account.backtest && parsed.backtestSessionId) return { ok: false, message: "Only a backtest account's trades belong to a session." };
   if (session && parsed.model !== session.modelId) return { ok: false, message: "A session's trades use its model." };
@@ -43,7 +87,7 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
     instrumentId: parsed.pair,
     modelId: parsed.model,
     discretionary: parsed.discretionary ?? false,
-    tradeType: "live",
+    tradeType: existing?.tradeType ?? "live",
     form: entryFormOf(parsed, ctx),
     derived,
     timeZone: ctx.settings.timeZone,
@@ -53,9 +97,25 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
+  if (existing?.excursion && payload.legs.length) {
+    const opening = payload.direction === "long" ? "buy" : "sell";
+    const entries = payload.legs.filter((l) => l.side === opening).map((l) => l.price);
+    const exits = payload.legs.filter((l) => l.side !== opening).map((l) => l.price);
+    if (entries.length && exits.length && !checkExcursionFills({ direction: payload.direction, entries, exits, ...existing.excursion }).ok) {
+      return { ok: false, message: "Your MAE and MFE no longer reach every fill. Clear them on the trade page first, or check the fills." };
+    }
+  }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_trade", { p_trade: payload as unknown as Json, p_rev: 0 });
-  if (error || typeof data !== "number") return { ok: false, message: refused(error ?? {}).message };
+  const { data, error } = await supabase.rpc("save_trade", { p_trade: payload as unknown as Json, p_rev: existing?.rev ?? 0 });
+  if (error || typeof data !== "number") {
+    const r = refused(error ?? {});
+    return { ok: false, message: existing && error?.code === "40001" ? "This trade changed since you opened it. Reload the page to edit the latest version." : r.message };
+  }
+  if (existing) {
+    // An edit changes figures on every screen that reads trades.
+    revalidatePath("/", "layout");
+    return { ok: true, href: `/trades/${id}` };
+  }
   revalidatePath("/trades");
   revalidatePath("/");
   if (session) {
@@ -63,6 +123,32 @@ export async function saveTrade(form: unknown, id: unknown): Promise<SaveTradeRe
     return { ok: true, href: `/backtest/${session.id}` };
   }
   return { ok: true, href: "/trades" };
+}
+
+export type RemoveTradeResult = { readonly ok: true; readonly rev: number } | { readonly ok: false; readonly message: string };
+
+/**
+ * Remove a live trade, or bring it back (roadmap P0-1): the trade is archived, as a session's Remove
+ * does (Q192), so it leaves every figure and stays restorable. `rev` is the one on the page the person
+ * confirmed on. A backtest trade is removed from its session's list instead.
+ */
+export async function setTradeRemoved(id: unknown, removed: unknown, rev: unknown): Promise<RemoveTradeResult> {
+  // The sign-in check first, on a fixed path (the id isn't read until it is checked).
+  await requireUser("/trades");
+  if (!isUuid(id) || typeof removed !== "boolean" || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const t = await supabase.from("trades").select("backtest_session_id, trade_type").eq("id", id).maybeSingle();
+  if (t.error) return { ok: false, message: "The trade couldn't be read just now. Try again." };
+  if (!t.data) return { ok: false, message: "This trade is no longer available. Reload the page." };
+  if (t.data.backtest_session_id) return { ok: false, message: "A backtest trade is removed from its session's list." };
+  if (t.data.trade_type === "sample") return { ok: false, message: NOT_EDITABLE_WORDS.sample };
+  const res = await supabase.rpc("set_trade_archived", { p_id: id, p_archived: removed, p_rev: rev });
+  if (res.error || typeof res.data !== "number") {
+    return { ok: false, message: res.error?.code === "40001" ? "This trade changed since you opened it. Reload the page and try again." : refused(res.error ?? {}).message };
+  }
+  // The trade leaves (or rejoins) every figure: Trades, the Dashboard, Reports, Progress, Grade.
+  revalidatePath("/", "layout");
+  return { ok: true, rev: res.data };
 }
 
 export type SaveExcursionResult = { readonly ok: true; readonly rev: number } | { readonly ok: false; readonly message: string; readonly conflict?: boolean };
