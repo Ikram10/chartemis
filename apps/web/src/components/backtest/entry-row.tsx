@@ -3,7 +3,7 @@
 import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, quickExcursionCheck, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
-import { ChevronRight, ImageIcon, Plus, X } from "lucide-react";
+import { ChevronRight, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -364,7 +364,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const closed = input ? parseWallTime(input.closeTime, zone) : null;
   const clockProblem = (opened && !opened.ok) || (closed && !closed.ok) ? `${opened && !opened.ok ? "The open" : "The close"} falls in the hour skipped by a clock change in ${zone}. Pick another minute.` : null;
   const outOfRange = DATE.test(row.date) && (row.date < sessionRange.from || row.date > sessionRange.to);
-  const warnings = [...rowWarnings(row), ...(outOfRange ? [`Outside this session's market range (${sessionRange.label}).`] : [])];
+  const targetWarning = rowWarnings(row)[0] ?? null;
   const money = (v: number) => (privacy ? MASK : `${moneySymbol}${v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
   // Q185: above the session's risk % (even at 0.01 lot) still saves; only above your cap is it a Rule break.
@@ -507,8 +507,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     // A likely typo asks once: the same prices again save as they are (ux-review V1.2 P1).
     if (typos.length && askedTypo !== typoKey) {
       setAskedTypo(typoKey);
-      setStatus(null);
-      setFailed(`${typos.map((x) => x.text).join(" ")} A typo? Fix it, or save again to keep it as it is.`);
+      setFailed(null);
+      // The field says which price looks off (its words float under it in focus); the status line says what Save does next.
+      setStatus(`A typo? ${typos.length === 1 ? "The marked price looks off" : "The marked prices look off"}: fix it, or save again to keep it as it is.`);
       refs.current[typos[0]!.field]?.focus();
       return;
     }
@@ -626,13 +627,46 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const completed = (k: FieldKey) => k !== "date" && k !== "open" && k !== "close" && !!shownRow[k].trim() && row[k] !== shownRow[k];
-  const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, shown(k) ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
+  // A field's problem, and any warning or likely typo on it (rebuilt from #103, Ikram 7 Dec 2026): the field's
+  // label gets an ochre mark (a problem also makes the field invalid), and the words float under it only while
+  // it has focus, so the row never grows. Screen readers read them as the field's description either way.
+  // The words are ordinary text with an ochre mark, never ochre words (Ikram, 7 Dec 2026).
+  const notes = (k: FieldKey): string[] => {
+    const out: string[] = [];
+    const p = shown(k);
+    if (p) out.push(p);
+    if (clockProblem && ((k === "open" && opened && !opened.ok) || (k === "close" && !(opened && !opened.ok) && closed && !closed.ok))) out.push(clockProblem);
+    const typo = typos.find((x) => x.field === k);
+    if (typo && !p) out.push(`${typo.text} A typo? Save asks before keeping it.`);
+    if (k === "target" && targetWarning) out.push(`${targetWarning} It still saves.`);
+    if (k === "date" && outOfRange) out.push(`Outside this session's market range (${sessionRange.label}). It still saves.`);
+    return out;
+  };
+  const mark = (k: FieldKey) => (notes(k).length ? <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-ochre" /> : null);
+  const hint = (k: FieldKey) => {
+    const n = notes(k);
+    return n.length ? (
+      <span
+        id={`${id}-${k}-problem`}
+        className="type-label pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-max max-w-72 flex-col gap-1 rounded-md border border-ochre/40 bg-popover px-2 py-1 text-foreground shadow-md group-focus-within:flex"
+      >
+        {n.map((x) => (
+          <span key={x} className="text-warn">
+            {x}
+          </span>
+        ))}
+      </span>
+    ) : null;
+  };
+  const toFix = FIELD_ORDER.filter((k) => shown(k)).length;
+  const describedBy = (k: FieldKey) => [completed(k) ? `${id}-${k}-reads` : null, notes(k).length ? `${id}-${k}-problem` : null].filter(Boolean).join(" ") || undefined;
   const text = (k: Exclude<FieldKey, "date">, label: string, opts: { mono?: boolean; width: string; placeholder?: string; autoFocus?: boolean }) => (
-    <div className="flex flex-col gap-1">
+    <div className="group relative flex flex-col gap-1">
       <span className="flex items-baseline gap-1">
         <label htmlFor={`${id}-${k}`} className="type-label text-muted-foreground">
           {label}
         </label>
+        {mark(k)}
         {/* A short price shows what it will read as, before it is saved (ux-review V1.2 P1). */}
         {completed(k) ? (
           <span id={`${id}-${k}-reads`} className="type-label font-mono text-foreground">
@@ -657,6 +691,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         data-row-open={k === "open" ? true : undefined}
         className={cn("h-9", opts.width, opts.mono && "font-mono")}
       />
+      {hint(k)}
     </div>
   );
 
@@ -778,10 +813,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             </Select>
           </div>
         )}
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
-            Market date
-          </label>
+        <div className="group relative flex flex-col gap-1">
+          <span className="flex items-baseline gap-1">
+            <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
+              Market date
+            </label>
+            {mark("date")}
+          </span>
           <Input
             id={`${id}-date`}
             ref={(el) => {
@@ -795,6 +833,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             aria-describedby={describedBy("date")}
             className="h-9 w-40"
           />
+          {hint("date")}
         </div>
         {/* F14: one step to the next market day, weekends skipped; the date stays as picked otherwise. */}
         <Button
@@ -1088,7 +1127,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         )}
         {/* Two ways out, both visible (Enter and Shift+Enter do the same): grade it now, or keep logging and grade later. */}
         {/* The two saves stay together, at the right, when the row narrows (two panes from 1680px). */}
-        <div className="ml-auto flex gap-3">
+        <div className="ml-auto flex items-center gap-3">
+          {/* How many fields still stop Save, beside it; each field says what it needs while in focus. */}
+          {toFix ? <span className="type-label text-warn">{`${toFix} to fix`}</span> : null}
           <Button type="button" variant="outline" disabled={busy} aria-keyshortcuts="Shift+Enter" onClick={() => void submit(false)}>
             Save, grade later
           </Button>
@@ -1098,16 +1139,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         </div>
         </div>
       </form>
-
-      {FIELD_ORDER.some((k) => shown(k)) ? (
-        <ul className="type-label flex flex-col gap-1 *:text-warn">
-          {FIELD_ORDER.filter((k) => shown(k)).map((k) => (
-            <li key={k} id={`${id}-${k}-problem`}>
-              {shown(k)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       </div>
       {/* V1.1 P1-9: the preview is one quiet line under the row (a column beside it on a wide ticket), not a card of dashes. */}
@@ -1124,8 +1155,18 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             <span className="font-mono">{sizing && words ? (privacy ? MASK : words.sizeNumber(sizing.lots)) : "—"}</span>
             {sizing && instrument ? <span className="type-label block font-normal text-muted-foreground">{privacy ? null : sizingKindText(sizing.kind, instrument, sizing.lots, moneySymbol)}</span> : null}
           </Fig>
-          <Fig label="Risk">
-            {sizing ? `${sizing.riskPct.toFixed(2)}%` : "—"}
+          <Fig label="Risk" tip={sizing && (sizing.aboveSessionRisk || overCap) ? riskNote(sizing) : undefined}>
+            {sizing && (sizing.aboveSessionRisk || overCap) ? (
+              // Above the session's risk or your cap: marked here, the words in the (i) tip (Ikram, 7 Dec 2026).
+              <span className="inline-flex items-center gap-1 text-warn">
+                <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5" />
+                {`${sizing.riskPct.toFixed(2)}%`}
+              </span>
+            ) : sizing ? (
+              `${sizing.riskPct.toFixed(2)}%`
+            ) : (
+              "—"
+            )}
             {sizing ? <span className="type-label block font-normal text-muted-foreground">of {money(sizing.balanceUsed)}</span> : null}
           </Fig>
           <Fig label="Costs" tip="Commission and fees, in the account's currency: the session's cost per unit when it sets one, else the instrument's own costs.">
@@ -1137,26 +1178,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {row.nextDay ? <p className="type-label text-muted-foreground">{`Closes on ${dayLabel(closeDate)}.`}</p> : null}
       </div>
       </div>
-      {clockProblem ? <p className="type-label text-warn">{clockProblem}</p> : null}
-      {sizing && (sizing.aboveSessionRisk || overCap) ? (
-        <p className="type-label text-warn">
-          {riskNote(sizing)}
-        </p>
-      ) : null}
-      {typos.length ? (
-        <ul className="type-label flex flex-col gap-1 *:text-warn">
-          {typos.map((x) => (
-            <li key={x.text}>{`${x.text} A typo? Save asks before keeping it.`}</li>
-          ))}
-        </ul>
-      ) : null}
-      {warnings.length ? (
-        <ul className="type-label flex flex-col gap-1 *:text-warn">
-          {warnings.map((w) => (
-            <li key={w}>{w} It still saves.</li>
-          ))}
-        </ul>
-      ) : null}
       {failed ? (
         <p className="type-label text-warn" role="alert">
           {failed}
