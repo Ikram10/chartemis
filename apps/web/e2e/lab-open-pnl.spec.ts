@@ -27,7 +27,7 @@ test("before: the limit asks for open P&L; the form checks it, and Esc returns f
   await expect(before.getByText("its limit uses equity: enter your open P&L to see the room")).toBeVisible();
   const enter = before.getByRole("button", { name: "Enter open P&L" });
   await enter.click();
-  const form = before.getByRole("form", { name: "Open P&L on Prop 50k · second" });
+  const form = before.getByRole("form", { name: "Open P&L on Second prop 100k" });
   const pnl = form.getByLabel("Open P&L now ($)");
   await expect(pnl).toBeFocused();
   await expect(form.getByLabel("Equity at the firm's reset")).toBeVisible();

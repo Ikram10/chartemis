@@ -36,7 +36,7 @@ const at = (account: AccountForm, open: OpenEntry | null): TodayAccount => ({
 });
 
 /** A second account on the same rules, its open P&L not typed yet. */
-const BEFORE = at({ ...PROP, id: "lab-prop-equity-2", name: "Prop 50k · second" }, null);
+const BEFORE = at({ ...PROP, id: "lab-prop-equity-2", name: "Second prop 100k" }, null);
 const AFTER = at(PROP, ENTRY);
 
 /**
