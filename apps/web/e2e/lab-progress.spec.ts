@@ -25,21 +25,21 @@ for (const theme of THEMES) {
   }
 }
 
-test("today shows 4 of 4 decided with one open (journal late, Q72); Reflect has no rule", async ({ page }) => {
+test("today shows 4 of 4 decided with two open (journal late, Q72; Day closed open until the day ends)", async ({ page }) => {
   await open(page, "/lab/progress");
   const todayCard = page.locator("section[aria-labelledby=progress-today]");
   await expect(todayCard).toContainText("4/4");
   await expect(todayCard).toContainText("4 met of 4 decided");
-  await expect(todayCard).toContainText("1 open");
+  await expect(todayCard).toContainText("2 open");
   const checklist = page.locator("section[aria-labelledby=progress-checklist]");
-  await expect(checklist).toContainText("No Reflect rules.");
+  await expect(checklist).toContainText("Day closed");
   await expect(checklist).toContainText("07:12 · late");
 });
 
-test("the rules table lists the five seeds; Edit rules opens the editor by keyboard", async ({ page }) => {
+test("the rules table lists the six seeds; Edit rules opens the editor by keyboard", async ({ page }) => {
   await open(page, "/lab/progress");
   const table = page.getByRole("table", { name: "Current rules with follow rate" });
-  await expect(table.getByRole("row")).toHaveCount(6);
+  await expect(table.getByRole("row")).toHaveCount(7);
   await page.getByRole("link", { name: "Edit rules" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/progress\/edit$/);
