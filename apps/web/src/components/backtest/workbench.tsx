@@ -121,6 +121,7 @@ export function Workbench({
       accountCurrency={data.accountCurrency}
       moneySymbol={data.moneySymbol}
       sessionRange={data.range}
+      stopDistances={data.stopDistances}
       persist={persist}
       editHref={editHref}
       chartZone={data.chartZone}

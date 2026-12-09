@@ -69,7 +69,7 @@ export function BacktestNav({ active, base = "/lab/backtest", compare = true }: 
 }
 
 /** One labelled figure in R. */
-export function Fig({ label, children, muted, tip }: { label: string; children: ReactNode; muted?: boolean; tip?: string }) {
+export function Fig({ label, children, muted, tip, sub }: { label: string; children: ReactNode; muted?: boolean; tip?: string; sub?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
@@ -77,24 +77,28 @@ export function Fig({ label, children, muted, tip }: { label: string; children: 
         {tip ? <InfoTip label={`About ${label}`} text={tip} /> : null}
       </dt>
       <dd className={cn("text-base font-semibold tabular-nums", muted && "text-muted-foreground")}>{children}</dd>
+      {sub ? <dd className="type-label whitespace-nowrap tabular-nums text-muted-foreground">{sub}</dd> : null}
     </div>
   );
 }
+
+const RANGE_TIP = "If you kept trading these rules, the true figure is likely in this range (95%). Shown from 10 trades with R.";
+const rangeR = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${Math.abs(x).toFixed(2)}R`;
 
 export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);
   return (
     <dl className="grid max-w-[1100px] grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
-      <Fig label={`Expectancy (of ${f.trades})`}>
+      <Fig label={`Expectancy (of ${f.trades})`} tip={f.expectancyRange ? RANGE_TIP : undefined} sub={f.expectancyRange ? `likely ${rangeR(f.expectancyRange.lo)} to ${rangeR(f.expectancyRange.hi)}` : null}>
         <SignedRText value={f.expectancyR} bySign muted={small} />
       </Fig>
-      <Fig label="Win %" muted={small}>
+      <Fig label="Win %" muted={small} tip={f.winRange ? RANGE_TIP : undefined} sub={f.winRange ? `likely ${Math.round(f.winRange.lo)}–${Math.round(f.winRange.hi)}%` : null}>
         {pct(f.winRatePct)}
       </Fig>
       <Fig label="Profit factor" muted={small}>
         {f.profitFactor === null ? "— no losses" : ratio(f.profitFactor)}
       </Fig>
-      <Fig label="W / BE / L" muted={small}>
+      <Fig label="W / BE / L" muted={small} sub={f.longestWins || f.longestLosses ? `longest run ${f.longestWins} W · ${f.longestLosses} L` : null}>
         {`${f.wins} / ${f.breakevens} / ${f.losses}`}
       </Fig>
       <Fig label="Deepest fall">

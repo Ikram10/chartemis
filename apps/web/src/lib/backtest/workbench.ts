@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
 import type { LiveSession } from "./data";
 import { rangeLabel } from "./view";
+import { matchInstrumentSymbol } from "./symbol-match";
+import { stopDistancesBySymbol } from "@/components/backtest/price-entry";
 
 /**
  * What the workbench's entry row needs (Phase 6B-ii), read on the server: the session's account (its
@@ -40,7 +42,10 @@ export interface WorkbenchData {
   readonly needsInstrument: boolean;
   /** Why the row can't save here, or null. */
   readonly blocked: string | null;
+  /** The session's trades' stop distances (|entry − stop|, in price) per symbol, for the stop-size check (V1.2 P2). */
+  readonly stopDistances: Readonly<Record<string, readonly number[]>>;
 }
+
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -64,9 +69,17 @@ export async function loadWorkbench(session: LiveSession, openedAts: readonly st
   const [account, saved, supabase] = await Promise.all([loadAccount(session.accountId), loadTradingSettings(`/backtest/${session.id}`), createClient()]);
   if (!account) return null;
   const settings = settingsOrEmpty(saved);
-  const events = await sessionEvents(supabase, session.id);
+  const [events, stops] = await Promise.all([
+    sessionEvents(supabase, session.id),
+    // A failed read only turns the stop check back to its 5% rule.
+    readAll<{ symbol: string; entry: number | null; stop: number | null }>((from, to) =>
+      supabase.from("trades").select("symbol, entry, stop").eq("backtest_session_id", session.id).is("archived_at", null).eq("trade_type", "live").not("stop", "is", null).order("id").range(from, to),
+    ),
+  ]);
   const instruments = saved.instruments.filter((i) => !i.archived);
-  const first = session.symbol ? instruments.filter((i) => i.symbol === session.symbol) : [];
+  // A pair stored another way ("eur/usd") still names its instrument (V1.2 P2).
+  const pair = session.symbol ? matchInstrumentSymbol(session.symbol, instruments) : null;
+  const first = pair ? instruments.filter((i) => i.symbol === pair) : [];
   const blocked = !saved.settings
     ? "Set your time zone and sessions first (Settings → Sessions & windows), so your times are read right."
     : account.status !== "active"
@@ -87,7 +100,7 @@ export async function loadWorkbench(session: LiveSession, openedAts: readonly st
     events: events ?? [],
     // Whole instruments: the row sizes on the size step and costs on the instrument's own costs (P0-2/P0-3).
     instruments: [...first, ...instruments.filter((i) => !first.includes(i))],
-    defaultSymbol: first.length ? session.symbol : null,
+    defaultSymbol: first.length ? pair : null,
     settings,
     riskCapPct: settings.risk.maxRiskPct,
     sizing: { riskPct: session.riskPct, commissionPerLot: session.commissionPerLot, rates: session.fxRates },
@@ -96,6 +109,7 @@ export async function loadWorkbench(session: LiveSession, openedAts: readonly st
     opens: openedAts.map((o) => new Date(o).getTime()),
     chartZone,
     blocked,
+    stopDistances: stopDistancesBySymbol(stops ?? []),
     needsInstrument: !!saved.settings && account.status === "active" && !instruments.length,
   };
 }

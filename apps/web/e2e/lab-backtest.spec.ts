@@ -49,13 +49,16 @@ test("the workbench: Save on a blank row names each problem and moves focus to t
   // Focus lands in the row once it has hydrated; Enter before that does nothing.
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(r.getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
-  await expect(r.getByText("Type the entry price.")).toBeVisible();
+  // Each field says what it needs while in focus; the others are marked, and Save counts them (Ikram, 7 Dec 2026).
+  await expect(r.locator("[data-field-hint]").getByText("Type the open as HH:MM, e.g. 08:20.")).toBeVisible();
+  await expect(r.locator("[data-field-hint]").getByText("Type the entry price.")).toBeHidden();
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveAccessibleDescription("Type the entry price.");
+  await expect(r.getByText(/^\d+ to fix$/)).toBeVisible();
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   // A close before the open asks for N.
   await fill(page, { open: "10:00", close: "09:00", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await page.keyboard.press("Enter");
-  await expect(r.getByText(/The close is before the open/)).toBeVisible();
+  await expect(r.locator("[data-field-hint]").getByText(/The close is before the open/)).toBeVisible();
   await expect(r.getByLabel("Close", { exact: true })).toBeFocused();
   await page.keyboard.press("n");
   await expect(r.getByText(/The close is before the open/)).toHaveCount(0);
@@ -201,11 +204,14 @@ test("V1.2 P1: + Instrument opens Add an instrument, which checks its fields", a
 test("V1.2 P1: a completed price shows what it reads as, and a likely typo makes Save ask once", async ({ page }) => {
   await page.goto("/lab/backtest/session");
   const r = row(page);
+  // Wait for hydration (focus lands in the row), so the typed price isn't lost.
+  await expect(r.getByLabel(/^Open/)).toBeFocused();
   // The sample row's last entry is 1.08620: "10848" reads as 1.10848, 2% away.
   await r.getByLabel("Entry", { exact: true }).fill("10848");
   await expect(r.getByText("→ 1.10848")).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(r.getByRole("alert")).toContainText("A typo?");
+  await expect(r.getByRole("status")).toContainText("A typo?");
+  await expect(r.getByLabel("Entry", { exact: true })).toHaveAccessibleDescription(/from your last entry/);
   await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
@@ -502,4 +508,25 @@ test("P1-1: Compare breaks the gap into friction, rules and the rest, from backt
   await expect(steps.nth(1)).toContainText("−0.05R");
   await expect(gap).toContainText("Outcome variance and overlap");
   await expect(steps.last()).toContainText("Live expectancy");
+});
+
+test("Backtest Stats: likely ranges and the longest runs, from 10 trades with R (fixtures.md)", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/stats");
+  await expect(page.getByText("likely 19–68%").first()).toBeVisible();
+  await expect(page.getByText("likely −0.60R to +1.46R").first()).toBeVisible();
+  await expect(page.getByText("longest run 1 W · 2 L").first()).toBeVisible();
+});
+
+test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  // The lab session's earlier EUR/USD stops have a median of 6 pips; 20 pips is 3.3×.
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08420", exit: "1.08700" });
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("status")).toContainText("A typo?");
+  // The stop is marked; its words float under it while it has focus.
+  await expect(r.locator("[data-field-hint]").getByText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/)).toBeVisible();
+  await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("status")).toContainText("It waits in the Grade column below.");
 });
