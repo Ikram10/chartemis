@@ -11,7 +11,7 @@ import { TodayBanner } from "@/components/today/today-banner";
 import { loadDayStatus } from "@/lib/journal/data";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
-import { stopSignals, todayView } from "@/lib/today/today";
+import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
@@ -290,16 +290,17 @@ async function TodayStatus() {
       return fallback;
     });
   const [views, lastImport] = await Promise.all([optional(challengeViews(), null), optional(loadLastImport(), null)]);
-  const stop = views
-    ? stopSignals(
-        todayView({
-          now: wallTime(new Date(), day.settings.timeZone),
-          settings: day.settings,
-          accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
-          tradesToday: day.summary.trades,
-        }),
-      )
-    : [];
+  const view = views
+    ? todayView({
+        now: wallTime(new Date(), day.settings.timeZone),
+        settings: day.settings,
+        accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
+        tradesToday: day.summary.trades,
+      })
+    : null;
+  const stop = view ? stopSignals(view) : [];
+  // The Today card's hero, kept in view now the card sits below the charts (audit P0-3).
+  const tightest = view ? tightestBuffer(view) : null;
   const reminder = importReminder(lastImport, new Date());
   return (
     <TodayBanner
@@ -311,6 +312,7 @@ async function TodayStatus() {
       gradeHref="/grade"
       stop={closed ? [] : stop}
       lastImport={reminder ? { text: reminder, href: "/import" } : null}
+      room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
     />
   );
 }

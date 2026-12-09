@@ -3,6 +3,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { KnownBuffer } from "@/lib/today/today";
+import { BannerRoom } from "./banner-room";
 
 
 /**
@@ -19,6 +21,7 @@ export function TodayBanner({
   closeHref = `${href}/close`,
   stop = [],
   lastImport = null,
+  room = null,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -32,6 +35,8 @@ export function TodayBanner({
   stop?: readonly string[];
   /** "Last import 3 days ago" (F9), linking to Import; null when recent or never. */
   lastImport?: { readonly text: string; readonly href: string } | null;
+  /** The Today card's hero, the least room left today (audit P0-3), with the account named when there are several; null hides it. */
+  room?: { readonly buffer: KnownBuffer; readonly account: string | null } | null;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -55,6 +60,7 @@ export function TodayBanner({
           </li>
         ))}
       </ol>
+      {room ? <BannerRoom room={room.buffer} account={room.account} /> : null}
       {/* The step the day is on, in the lab's words: the Dashboard's one primary action (V1.1 P0-3).
           Prepared with nothing to grade (graded, or a no-trade day, 3R-iv), Close is next. */}
       {done === 3 ? (

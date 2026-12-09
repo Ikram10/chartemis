@@ -11,7 +11,8 @@ import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-
 import { deleteNote, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadTradeNote } from "@/lib/notebook/data";
 import { isUuid } from "@/lib/notebook/input";
-import { saveExcursion } from "@/lib/trades/actions";
+import { saveExcursion, setTradeRemoved } from "@/lib/trades/actions";
+import { TradeManage } from "@/components/trade/trade-manage";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 
 export async function generateMetadata({ params }: PageProps<"/trades/[id]">): Promise<Metadata> {
@@ -47,10 +48,18 @@ async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }
       : Promise.resolve(null),
   ]);
   if (!trade) notFound();
+  // Edit and Remove (audit P0-1): a live or missed trade on an active account, never a backtest one
+  // (a session's trades are removed from its list). Edit only for a trade typed by hand.
+  const manageable = trade.accountActive && !trade.backtestSessionId && trade.tradeType !== "sample";
   return (
     <LiveTradeBody
       trade={trade}
       saveExcursion={saveExcursion}
+      manage={
+        manageable ? (
+          <TradeManage id={trade.id} rev={trade.rev} editHref={trade.source === "manual" ? `/trades/${trade.id}/edit` : null} remove={setTradeRemoved} />
+        ) : undefined
+      }
       viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
       attachments={<AppAttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
       insights={

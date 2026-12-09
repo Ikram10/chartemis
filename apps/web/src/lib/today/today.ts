@@ -150,6 +150,21 @@ export function todayView({
   return { date, nextOpen, blocked, buffers, risk, tradesLeft, empty: !nextOpen && !buffers.length && !risk && !tradesLeft };
 }
 
+export type KnownBuffer = Extract<TodayBuffer, { state: "known" }>;
+
+/** Hit first, then the least room: in R where both have it, else in money within one currency. */
+export const byRoom = (a: KnownBuffer, b: KnownBuffer) => {
+  const hit = Number(b.money <= 0) - Number(a.money <= 0);
+  if (hit) return hit;
+  if (a.r !== null && b.r !== null) return a.r - b.r;
+  return a.currency === b.currency ? a.money - b.money : 0;
+};
+
+/** The account that leads the Today card (and the Dashboard's Today banner, audit P0-3): the least room left today. */
+export function tightestBuffer(view: TodayView): KnownBuffer | null {
+  return view.buffers.filter((b): b is KnownBuffer => b.state === "known").sort(byRoom)[0] ?? null;
+}
+
 /**
  * How many full-risk trades the tightest loss room covers, when that is fewer than the trades left (V1.2 P2-c):
  * "3 left", but only 2R of room means the third can't be taken at full risk. Null when the room covers them all,
@@ -163,7 +178,7 @@ export function fullRiskRoom(view: TodayView): number | null {
   return covers < view.tradesLeft.left ? covers : null;
 }
 
-const BINDING_WORDS: Readonly<Record<TodayBinding, string>> = { daily: "the daily loss limit", max: "the max loss limit", own: "your daily stop" };
+export const BINDING_WORDS: Readonly<Record<TodayBinding, string>> = { daily: "the daily loss limit", max: "the max loss limit", own: "your daily stop" };
 
 /**
  * When to stop trading today (V1.1 P1-12, v1-trader-review F8): a loss limit hit, less than 1R of room

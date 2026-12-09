@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
  */
 const REVIEWED: Record<string, string> = {
   "app/(app)/add-trade/page.tsx": "one session's latest open time (backtest by design)",
+  "app/(app)/trades/[id]/edit/page.tsx": "one trade by id; a backtest trade is refused (editableReason)",
   "app/(app)/backtest/[session]/grade/[id]/page.tsx": "one trade by id (the session's own)",
   "lib/analytics/dataset.ts": "dataset scope",
   "lib/analytics/fills-read.ts": "ids from the dataset",

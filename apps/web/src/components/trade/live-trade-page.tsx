@@ -88,6 +88,7 @@ export function LiveTradePage({
   notes,
   attachments,
   insights,
+  manage,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -97,10 +98,11 @@ export function LiveTradePage({
   notes?: ReactNode;
   attachments?: ReactNode;
   insights?: ReactNode;
+  manage?: ReactNode;
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} />
     </AppShell>
   );
 }
@@ -142,11 +144,14 @@ export function LiveTradeBody({
   notes,
   attachments,
   insights,
+  manage,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
+  /** Edit and Remove (app only, audit P0-1); none on a backtest or sample trade. */
+  manage?: ReactNode;
   /** The tab it opens on (the lab captures Strategy). */
   defaultTab?: "stats" | "strategy" | "notes" | "attachments";
   /** The trade's note editor (4E-i); no tab without it. */
@@ -199,7 +204,7 @@ export function LiveTradeBody({
 
   return (
     <div className="flex flex-col gap-5">
-      <Header trade={trade} viewMode={viewMode} links={links} insights={insights} />
+      <Header trade={trade} viewMode={viewMode} links={links} insights={insights} manage={manage} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <Tabs key={wide ? "wide" : "narrow"} defaultValue={defaultTab === "notes" || (defaultTab === "attachments" && wide) ? "stats" : defaultTab} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
@@ -453,7 +458,7 @@ function ExcursionRowLive({
 const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
   trade.backtestSessionId && links.gradeInSession ? links.gradeInSession(trade.backtestSessionId, trade.id) : links.grade(trade.id);
 
-function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode }) {
+function Header({ trade, viewMode, links, insights, manage }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; manage?: ReactNode }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
     id ? (
@@ -489,6 +494,7 @@ function Header({ trade, viewMode, links, insights }: { trade: LiveTrade; viewMo
         <Link href={(trade.backtestSessionId && links.session ? links.session(trade.backtestSessionId) : links.all) as Route} className={buttonVariants({ variant: "ghost" })}>
           {trade.backtestSessionId && links.session ? "Back to the session" : "All trades"}
         </Link>
+        {manage}
         {/* The page's one primary action while the trade is ungraded (V1.1 P0-3). */}
         {trade.tradeType !== "live" || trade.gradeUnread || !trade.accountActive ? null : (
           <Link href={gradeHref(trade, links) as Route} className={buttonVariants({ variant: trade.grade ? "outline" : "default" })}>

@@ -2,6 +2,7 @@
 
 import { TradeNoteBody, type NoteActions } from "@/components/notebook/note-panes";
 import { LiveTradePage } from "@/components/trade/live-trade-page";
+import { TradeManage } from "@/components/trade/trade-manage";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NB_TEMPLATES } from "@/lab/app-shell-notebook";
 import { LAB_TRADE_LINKS } from "@/lab/app-shell-trade";
@@ -36,6 +37,9 @@ export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultT
         notes={notes}
         attachments={<AttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
         insights={<InsightsPopover insights={labLiveInsightsOfTrade(trade.id)} />}
+        // Edit and Remove (audit P0-1): Remove pretends to archive. The fixture trades are imported, so the app
+        // would show no Edit on them; the lab shows it as on a typed trade, opening the filled form.
+        manage={<TradeManage id={trade.id} rev={trade.rev} editHref="/lab/add-trade/filled" remove={async (_id, _removed, rev) => ({ ok: true, rev: (rev as number) + 1 })} />}
       />
     </AttachmentBackendProvider>
   );
