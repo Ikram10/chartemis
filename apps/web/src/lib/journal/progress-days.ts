@@ -199,6 +199,8 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       score: result.score,
       isToday,
       weekday: isWeekday(day),
+      journaled: !!entry?.closedAt,
+      traded: trades.length > 0,
     });
   }
   return days;

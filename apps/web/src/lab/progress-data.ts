@@ -140,6 +140,8 @@ export const PROGRESS_DAYS: readonly ProgressDay[] = SCORED_DAYS.map((dom) => {
     score: scoreDay(checks.map((c) => c.outcome)),
     isToday: dom === FIXTURE_TODAY,
     weekday: isWeekday(dom),
+    journaled: DAILY_ENTRIES.some((e) => e.date === iso(dom) && e.finishedAt !== null),
+    traded: TRADE_DAYS.has(dom),
   };
 });
 

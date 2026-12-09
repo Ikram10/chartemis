@@ -5,12 +5,14 @@ import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { HeatMap } from "@/components/heat-map";
+import { InfoTip } from "@/components/info-tip";
+import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/discipline-streak";
 import { buttonVariants } from "@/components/ui/button";
 import { progressHeatMap } from "@/lab/dashboard-data";
 import { LAB_DASHBOARD, LAB_JOURNALED } from "@/lab/dashboard-figures";
 import { calendarMonth } from "@/lib/dashboard/figures";
-import { PROGRESS_RULES, today as todayProgress } from "@/lab/progress-data";
-import { FIXTURE_SUMMARY, STARTING_BALANCE } from "@/lab/fixtures";
+import { PROGRESS_RULES, progressSummary, today as todayProgress } from "@/lab/progress-data";
+import { STARTING_BALANCE } from "@/lab/fixtures";
 import { TODAY_STAGES, TODAY_UNGRADED, type TodayStage } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
@@ -122,18 +124,23 @@ export function LabProgressAside({ href = "/lab/progress" as Route }: { href?: R
   );
 }
 
-/** The Progress tracker card on the fixture month: the heat map, today's score and the journaling streak (§6). */
+/** The Progress tracker card on the fixture month: the heat map, today's score and the discipline streak (audit P2-1). */
 export function LabProgress({ todayHref = "/lab/start-my-day/plan" as Route }: { todayHref?: Route }) {
+  const { streak } = progressSummary();
   return (
     <>
       <HeatMap cells={progressHeatMap()} weekdaysOnly />
       <TodayScore />
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">Journaling streak</p>
-          <p className="flex items-baseline gap-2">
-            <span className="type-milestone tabular-nums">{FIXTURE_SUMMARY.journalingStreakDays}</span>
-            <span className="type-label text-muted-foreground">trading days</span>
+          <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+            Discipline streak
+            <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
+          </p>
+          <p className="flex flex-wrap items-baseline gap-2">
+            <span className="type-card-title tabular-nums">{streak.current}</span>
+            <span className="type-label text-muted-foreground">{`${streak.current === 1 ? "day" : "days"} · best ${streak.best}`}</span>
+            <DisciplineMark mark={streak.mark} />
           </p>
         </div>
         <Link href={todayHref} className={buttonVariants({ variant: "secondary" })}>

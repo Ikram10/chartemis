@@ -3,7 +3,7 @@
  * fixture month) and the app (your journal and trades, Phase 4D-i). The builders are generic over
  * scored days; only each rule's "average" depends on the source, so the caller passes it.
  */
-import { followRate, scoreDay, streaks, type DayScore, type RuleOutcome } from "@chartemis/core";
+import { disciplineMark, disciplineStreak, followRate, scoreDay, streaks, type DayScore, type RuleOutcome } from "@chartemis/core";
 import type { HeatMapCell } from "@/components/heat-map";
 
 export type ProgressStage = "prepare" | "trade" | "reflect";
@@ -54,6 +54,10 @@ export interface ProgressDay {
   readonly isToday: boolean;
   /** Mon–Fri: only these days count toward the streak. */
   readonly weekday: boolean;
+  /** You closed the day in your journal (Today → Close). */
+  readonly journaled: boolean;
+  /** At least one live trade opened that day. */
+  readonly traded: boolean;
 }
 
 export interface RuleSummary {
@@ -69,7 +73,12 @@ export interface RuleSummary {
 }
 
 export interface ProgressSummary {
-  readonly streak: { readonly current: number; readonly best: number };
+  /**
+   * The discipline streak (audit P2-1, Ikram 9 Dec 2026): Mon–Fri days journaled and within the
+   * rules, no-trade days included (core `disciplineStreak`). It replaces the perfect-day and
+   * journaling streaks. `mark` is the highest quiet mark (5, 10, 25, 50) the current run reached.
+   */
+  readonly streak: { readonly current: number; readonly best: number; readonly mark: number | null };
   readonly perfectDays: number;
   /** Finished days with at least one rule decided (today is left out until it ends, Q62). */
   readonly scoredDays: number;
@@ -106,7 +115,12 @@ export function ruleSummaries(rules: readonly ProgressRuleRow[], days: readonly 
 export function progressSummary(days: readonly ProgressDay[]): ProgressSummary {
   const period = scoreDay(days.flatMap((d) => d.checks.map((c) => c.outcome)));
   return {
-    streak: streaks(days.filter((d) => d.weekday).map((d) => d.score.perfect)),
+    streak: (() => {
+      const run = disciplineStreak(
+        days.filter((d) => d.weekday).map((d) => ({ journaled: d.journaled, traded: d.traded, perfect: d.score.perfect, open: d.isToday && !d.journaled })),
+      );
+      return { ...run, mark: disciplineMark(run.current) };
+    })(),
     perfectDays: days.filter((d) => d.score.perfect === true).length,
     scoredDays: days.filter((d) => d.score.perfect !== null).length,
     periodScore: period.score,

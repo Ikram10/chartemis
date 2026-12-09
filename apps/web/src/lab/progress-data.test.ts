@@ -41,7 +41,8 @@ describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
     const s = progressSummary();
     expect(s.perfectDays).toBe(11);
     expect(today().score.perfect).toBeNull();
-    expect(s.streak).toEqual({ current: 11, best: 11 });
+    // The discipline streak (audit P2-1): the 13 journaled weekdays 2–18 Nov; today is open.
+    expect(s.streak).toEqual({ current: 13, best: 13, mark: 10 });
     expect([s.met, s.decided]).toEqual([48, 48]);
   });
 

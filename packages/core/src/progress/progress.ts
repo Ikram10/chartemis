@@ -201,6 +201,45 @@ export function streaks(values: readonly (boolean | null)[]): { readonly current
   return { current: run, best };
 }
 
+/** One day as the discipline streak reads it (audit P2-1; Ikram, 9 Dec 2026). */
+export interface DisciplineDay {
+  /** You closed the day in your journal (Today → Close). */
+  readonly journaled: boolean;
+  /** At least one live trade opened that day. */
+  readonly traded: boolean;
+  /** The day's Progress result: every decided rule met, or null when nothing was decided. */
+  readonly perfect: boolean | null;
+  /** Today, not closed yet: neither extends nor breaks the streak (Q61, Q62). */
+  readonly open: boolean;
+}
+
+/**
+ * Whether a day keeps the discipline streak going: true extends it, false breaks it, null skips it.
+ * A journaled day within the rules extends it, a no-trade day included. A day with a missed rule,
+ * or a trading day left unjournaled, breaks it. A no-trade day you didn't journal is skipped.
+ */
+export function disciplineDay(day: DisciplineDay): boolean | null {
+  if (day.open) return null;
+  if (day.perfect === false) return false;
+  if (day.journaled) return true;
+  return day.traded ? false : null;
+}
+
+/** The one streak (merges the perfect-day and journaling streaks): consecutive days that keep it going. */
+export function disciplineStreak(days: readonly DisciplineDay[]): { readonly current: number; readonly best: number } {
+  return streaks(days.map(disciplineDay));
+}
+
+/** The quiet marks a streak can reach (audit P2-1): a small laurel at each. */
+export const DISCIPLINE_MARKS = [5, 10, 25, 50] as const;
+
+/** The highest mark a run has reached, or null below the first. */
+export function disciplineMark(run: number): (typeof DISCIPLINE_MARKS)[number] | null {
+  let mark: (typeof DISCIPLINE_MARKS)[number] | null = null;
+  for (const m of DISCIPLINE_MARKS) if (run >= m) mark = m;
+  return mark;
+}
+
 /** Met ÷ decided over a rule's outcomes; null when never decided. */
 export function followRate(outcomes: readonly RuleOutcome[]): { readonly met: number; readonly decided: number; readonly rate: number | null } {
   const { met, decided, score } = scoreDay(outcomes);

@@ -1,5 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { InfoTip } from "@/components/info-tip";
+import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/discipline-streak";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -13,10 +15,9 @@ export function ProgressAside({ href }: { href: Route }) {
 }
 
 /**
- * The live Progress tracker card (5B-ii): the last 13 weeks' day scores, today's score and the
- * perfect-day streak, from the same Progress view as the Progress page (so the two never disagree).
- * The journaling streak (§6, Inter since V1.1 P1-1) isn't built on real data yet, so the perfect-day streak shows,
- * in Inter as on the Progress page (Q66).
+ * The Progress tracker card (5B-ii): the last 13 weeks' day scores, today's score and the
+ * discipline streak (audit P2-1), from the same Progress view as the Progress page (so the two never
+ * disagree). The lab's Dashboard passes the fixture month's view.
  */
 export function ProgressCardBody({
   cells,
@@ -26,7 +27,7 @@ export function ProgressCardBody({
 }: {
   cells: readonly HeatMapCell[];
   today: { readonly met: number; readonly decided: number; readonly open: number };
-  streak: { readonly current: number; readonly best: number };
+  streak: { readonly current: number; readonly best: number; readonly mark: number | null };
   todayHref: Route;
 }) {
   return (
@@ -54,10 +55,14 @@ export function ProgressCardBody({
       </div>
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">Perfect-day streak</p>
-          <p className="flex items-baseline gap-2">
+          <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+            Discipline streak
+            <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
+          </p>
+          <p className="flex flex-wrap items-baseline gap-2">
             <span className="type-card-title tabular-nums">{streak.current}</span>
-            <span className="type-label text-muted-foreground">best {streak.best}</span>
+            <span className="type-label text-muted-foreground">{`${streak.current === 1 ? "day" : "days"} · best ${streak.best}`}</span>
+            <DisciplineMark mark={streak.mark} />
           </p>
         </div>
         <Link href={todayHref} className={buttonVariants({ variant: "secondary" })}>
