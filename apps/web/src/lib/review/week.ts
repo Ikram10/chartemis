@@ -65,6 +65,40 @@ export interface ReviewSuggestion {
   readonly reason: string;
 }
 
+/** One weekday of the week strip. */
+export interface ReviewDayTile {
+  readonly date: string;
+  /** "Mon". */
+  readonly weekday: string;
+  /** Day of the month. */
+  readonly dom: number;
+  readonly trades: number;
+  /** Summed net R of the day's closed trades; null with none (or none with an R). */
+  readonly r: number | null;
+  /** Decided on the summed R with the ±0.1R band (Q46); null with no R. */
+  readonly result: "win" | "loss" | "breakeven" | null;
+  readonly journaled: boolean;
+  /** Kept the discipline streak going (true), broke it (false), or neither (null). */
+  readonly disciplined: boolean | null;
+}
+
+/** A rule's result on each graded trade, in trade order. */
+export type RuleMark = "met" | "missed";
+
+export interface ReviewMissedRule extends RepEdgeScanRow {
+  readonly marks: readonly RuleMark[];
+}
+
+/** One chip of the week picker. */
+export interface ReviewWeekChip {
+  readonly monday: string;
+  /** "2 Nov". */
+  readonly label: string;
+  readonly reviewed: boolean;
+  readonly current: boolean;
+  readonly href: string;
+}
+
 export interface RepWeekReview {
   /** The week's Monday, `YYYY-MM-DD`. */
   readonly monday: string;
@@ -87,8 +121,18 @@ export interface RepWeekReview {
     /** The discipline streak as the week ended (Friday), and the best before then. */
     readonly streak: { readonly current: number; readonly best: number };
   };
-  /** The rules missed this week, costliest first (the recap's edge scan); empty on a quiet week. */
-  readonly missedRules: readonly RepEdgeScanRow[];
+  /** Monday to Friday, each tinted by its result (the calendar's rule). */
+  readonly days: readonly ReviewDayTile[];
+  /** Cumulative net R after each trade with an R, in close order (the hunt line); empty with none. */
+  readonly curve: readonly { readonly label: string; readonly r: number; readonly cumulative: number }[];
+  /** The rules missed this week that cost R, costliest first, each with its marks per trade. */
+  readonly missedRules: readonly ReviewMissedRule[];
+  /** Missed rules that cost nothing or did better when missed (luck, not a gain), shown apart. */
+  readonly missedNoCost: readonly ReviewMissedRule[];
+  /** Last week's rule to watch and how it went this week; null when none was picked. */
+  readonly lastWatch: { readonly rule: ReviewRuleOption; readonly marks: readonly RuleMark[]; readonly kept: number; readonly decided: number } | null;
+  /** The weeks around this one, newest first, for the picker. */
+  readonly weeks: readonly ReviewWeekChip[];
   /** Graded rule-following trades this week (discretionary left out, Q140). */
   readonly graded: number;
   readonly recurringMistakes: RepRecap["recurringMistakes"];
@@ -199,6 +243,20 @@ export function reviewProblems(d: ReviewDraft, ruleIds: ReadonlySet<string>): Pa
 /** Nothing written and no rule picked: there is nothing to save. */
 export const isEmptyDraft = (d: ReviewDraft) => !d.keep.trim() && !d.stop.trim() && !d.try.trim() && d.watchRuleId === null;
 
+/** The rule's result on each graded rule-following trade, in order (discretionary left out, Q140). */
+export function ruleMarks(ruleId: string, graded: readonly GradedItem[]): RuleMark[] {
+  const out: RuleMark[] = [];
+  for (const g of graded) {
+    if (g.snapshot.discretionary) continue;
+    const r = resultIn(g.snapshot, ruleId);
+    if (r === "met" || r === "missed") out.push(r);
+  }
+  return out;
+}
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
+const BREAKEVEN_R = 0.1;
+
 export interface WeekReviewInput {
   readonly monday: string;
   /** The week's recap; null on a week with no trades. */
@@ -213,6 +271,16 @@ export interface WeekReviewInput {
   /** The oldest week with anything to review (your first trade or journal day); no Previous link before it. */
   readonly earliest: string | null;
   readonly hrefOf: (monday: string) => string;
+  /** The week's closed trades in close order: the day they closed (your zone) and their net R (null = no R). */
+  readonly trades: readonly { readonly day: string; readonly r: number | null }[];
+  /** The week's graded trades in close order (snapshots). */
+  readonly graded: readonly GradedItem[];
+  /** The rule picked in the previous week's review, if any and still active. */
+  readonly previousWatch: ReviewRuleOption | null;
+  /** Mondays you have reviewed (for the picker's marks). */
+  readonly reviewed: ReadonlySet<string>;
+  /** How many weeks the picker shows, ending at the newest. */
+  readonly pickerWeeks?: number;
 }
 
 export function weekReview(i: WeekReviewInput): RepWeekReview {
@@ -221,7 +289,43 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
   const upToFriday = i.days.filter((d) => d.weekday && d.date <= friday).sort((a, b) => (a.date < b.date ? -1 : 1));
   const asDiscipline = (d: ReviewDay) => ({ open: d.isToday, perfect: d.score.perfect, journaled: d.journaled, traded: d.traded });
   const r = i.recap;
-  const missedRules = r?.edgeScan?.rows ?? [];
+  const scanRows = r?.edgeScan?.rows ?? [];
+  const withMarks = scanRows.map((row) => ({ ...row, marks: ruleMarks(row.id, i.graded) }));
+  const costs = (row: RepEdgeScanRow) => row.costR !== null && row.costR < -0.005;
+  const missedRules = withMarks.filter(costs);
+  const days: ReviewDayTile[] = WEEKDAYS.map((weekday, n) => {
+    const date = addDays(i.monday, n);
+    const own = i.trades.filter((t) => t.day === date);
+    const rs = own.flatMap((t) => (t.r === null ? [] : [t.r]));
+    const dayR = rs.length ? rs.reduce((a, b) => a + b, 0) : null;
+    const pd = week.find((d) => d.date === date);
+    return {
+      date,
+      weekday,
+      dom: utc(date).getUTCDate(),
+      trades: own.length,
+      r: dayR,
+      result: dayR === null ? null : Math.abs(dayR) <= BREAKEVEN_R + 1e-9 ? "breakeven" : dayR > 0 ? "win" : "loss",
+      journaled: pd?.journaled ?? false,
+      disciplined: pd ? disciplineDay(asDiscipline(pd)) : null,
+    };
+  });
+  let run = 0;
+  const curve = i.trades.flatMap((t, n) => {
+    if (t.r === null) return [];
+    run += t.r;
+    return [{ label: `#${n + 1} ${WEEKDAYS[(utc(t.day).getUTCDay() + 6) % 7] ?? ""}`.trim(), r: t.r, cumulative: run }];
+  });
+  const lastMarks = i.previousWatch ? ruleMarks(i.previousWatch.id, i.graded) : [];
+  const newest = i.latest;
+  const count = i.pickerWeeks ?? 8;
+  const weeks: ReviewWeekChip[] = [];
+  for (let k = 0; k < count; k++) {
+    const m = addDays(newest, -7 * k);
+    if (i.earliest !== null && m < mondayOf(i.earliest)) break;
+    const a = utc(m);
+    weeks.push({ monday: m, label: `${a.getUTCDate()} ${MONTHS[a.getUTCMonth()]}`, reviewed: i.reviewed.has(m), current: m === i.monday, href: i.hrefOf(m) });
+  }
   const prev = addDays(i.monday, -7);
   const next = addDays(i.monday, 7);
   return {
@@ -238,14 +342,19 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
       disciplined: week.filter((d) => disciplineDay(asDiscipline(d)) === true).length,
       streak: disciplineStreak(upToFriday.map(asDiscipline)),
     },
+    days,
+    curve,
     missedRules,
+    missedNoCost: withMarks.filter((row) => !costs(row)),
+    lastWatch: i.previousWatch ? { rule: i.previousWatch, marks: lastMarks, kept: lastMarks.filter((m) => m === "met").length, decided: lastMarks.length } : null,
+    weeks,
     graded: r?.edgeScan?.graded ?? 0,
     recurringMistakes: r?.recurringMistakes ?? [],
     fixFirst: r && r.stats.trades ? r.fixFirst : null,
     mistakeDescriptions: r?.mistakeDescriptions ?? {},
     ruleBreaks: r?.ruleBreaks.trades ?? [],
     recapHref: i.recapHref,
-    suggestion: suggestWatchRule(missedRules, i.rules),
+    suggestion: suggestWatchRule(scanRows, i.rules),
     rules: i.rules,
     saved: i.saved,
   };

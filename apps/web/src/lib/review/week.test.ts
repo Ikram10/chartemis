@@ -88,7 +88,22 @@ describe("weekReview on a quiet week", () => {
       latest: "2026-11-09",
       earliest: "2026-11-11",
       hrefOf: (m) => `/review/${m}`,
+      trades: [],
+      graded: [],
+      previousWatch: null,
+      reviewed: new Set(),
     });
+    expect(v.days.map((d) => [d.weekday, d.r, d.journaled])).toEqual([
+      ["Mon", null, true],
+      ["Tue", null, false],
+      ["Wed", null, true],
+      ["Thu", null, false],
+      ["Fri", null, false],
+    ]);
+    expect(v.curve).toEqual([]);
+    expect(v.lastWatch).toBeNull();
+    // The picker stops at the earliest week: just this one.
+    expect(v.weeks.map((w) => [w.monday, w.current, w.reviewed])).toEqual([["2026-11-09", true, false]]);
     expect(v.figures).toMatchObject({ trades: 0, net: null, journaled: 2, disciplined: 2, streak: { current: 2, best: 2 } });
     // An unjournaled no-trade day is skipped, never a break.
     expect(v.prevHref).toBeNull();

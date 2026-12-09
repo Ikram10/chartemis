@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";
 import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { InfoTip } from "@/components/info-tip";
+import { RuleMarks } from "@/components/review/rule-marks";
 import { usePrivacy } from "@/components/settings/form-parts";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
@@ -105,7 +106,7 @@ export function TodayCard({
   /** The lab's fixed instant, for the age of a typed open P&L. */
   openNowMs?: number;
   /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked. */
-  watch?: { readonly text: string; readonly model: string; readonly line: string; readonly href: string } | null;
+  watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | null;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -284,8 +285,11 @@ export function TodayCard({
                     <Eye aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     {watch.text}
                   </Link>
-                  <span className="type-label tabular-nums text-muted-foreground">
-                    {watch.model} · {watch.line}
+                  <span className="type-label flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums text-muted-foreground">
+                    {watch.marks?.length ? <RuleMarks marks={watch.marks} /> : null}
+                    <span>
+                      {watch.model} · {watch.line}
+                    </span>
                   </span>
                 </dd>
               </div>
