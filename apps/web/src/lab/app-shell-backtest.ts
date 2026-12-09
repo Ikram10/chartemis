@@ -94,5 +94,7 @@ export function labWorkbench(id: string): WorkbenchData | null {
     chartZone: s.chartZone,
     needsInstrument: false,
     blocked: null,
+    // Sample: the session's earlier EUR/USD stops, 4–8 pips (median 6), for the stop-size check (V1.2 P2).
+    stopDistances: { [WORKBENCH_INSTRUMENT.symbol]: [0.0004, 0.0005, 0.0006, 0.0007, 0.0008] },
   };
 }

@@ -510,3 +510,15 @@ test("Backtest Stats: likely ranges and the longest runs, from 10 trades with R 
   await expect(page.getByText("likely −0.60R to +1.46R").first()).toBeVisible();
   await expect(page.getByText("runs up to 1 W · 2 L").first()).toBeVisible();
 });
+
+test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  // The lab session's earlier EUR/USD stops have a median of 6 pips; 20 pips is 3.3×.
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08420", exit: "1.08700" });
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("alert")).toContainText(/Stop is 3\.3× your usual 6 pips on EUR\/USD/);
+  await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("status")).toContainText("It waits in the Grade column below.");
+});

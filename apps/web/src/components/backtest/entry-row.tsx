@@ -16,7 +16,7 @@ import { MASK, useViewMode } from "@/lib/view-mode";
 import { sizeLabels } from "@/components/trade/size-labels";
 import { Fig } from "./backtest-lab";
 import { nextDate, nextMarketDay } from "@/lib/backtest/market-day";
-import { completePrice, readPrice, typoChecks } from "./price-entry";
+import { completePrice, readPrice, typoChecks, usualStopDistance } from "./price-entry";
 
 /**
  * The quick-entry row (Phase 6A lab, live in 6B-ii): keyboard first for bar replay. Focus starts in
@@ -81,6 +81,8 @@ export interface EntryRowProps {
   readonly preferSymbol?: string | null;
   /** The session's trades' open instants (ms): a save names its trade number in replay order (V1.2 P2-b). */
   readonly opens?: readonly number[];
+  /** Earlier stop distances on each pair in this session, for the stop-size check. */
+  readonly stopDistances?: Readonly<Record<string, readonly number[]>>;
   /** Edit session, opened on its chart time zone. */
   readonly zoneHref?: string;
 }
@@ -234,7 +236,7 @@ const PRICE_TEXT = /^\d+(\.\d+)?$/;
 /** "America/New_York" → "New York", as the session form names zones. */
 const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop() ?? z).replace(/_/g, " "));
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref, opens = [] }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref, opens = [], stopDistances }: EntryRowProps) {
   // Privacy hides money and size here too, as on Add trade (Q49).
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const [picked, setSymbol] = useState<string | null>(null);
@@ -319,7 +321,15 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   };
 
   const problems = rowProblems(row);
-  const typos = typoChecks(shownRow, row, prefix);
+  const usualDistance = instrument ? usualStopDistance(stopDistances?.[instrument.symbol] ?? []) : null;
+  const typos = typoChecks(
+    shownRow,
+    row,
+    prefix,
+    instrument && usualDistance !== null
+      ? { distance: usualDistance, stepSize: instrument.pipSize, steps: instrumentWords(instrument).steps, label: instrument.label }
+      : null,
+  );
   const typoKey = typos.map((t) => t.text).join("|");
   const partial = partialProblems(row);
   const partialsOk = partial.lines.every((x) => x === null) && partial.total === null;
