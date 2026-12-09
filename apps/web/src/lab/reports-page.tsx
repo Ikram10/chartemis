@@ -1,3 +1,5 @@
+import { ChartColumn } from "lucide-react";
+import { tableRows } from "@/lab/trades-data";
 import { parseRecapId } from "@/lib/reports/recaps";
 import { LAB_REVIEW_WEEKS, labReviewHref } from "@/lab/review-data";
 import { Suspense } from "react";
@@ -53,6 +55,8 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
         <div className="flex flex-col gap-6">
           <PageHeader
             title="Reports"
+            icon={<ChartColumn />}
+            context={reportsContext()}
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"
@@ -94,4 +98,10 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
       </ReportsProvider>
     </AppShell>
   );
+}
+
+/** The title's context line (page title trial, 9 Dec 2026): the period and its trades. */
+function reportsContext(): string {
+  const rows = tableRows();
+  return `1–19 Nov 2026 · ${rows.length} trades, ${rows.filter((r) => r.fixture.reviewed).length} graded`;
 }
