@@ -3,7 +3,11 @@
  * file (each close's profit, commission and swap) and R from the stop through `computeR`, as for a
  * typed trade:
  * - risk uses the pip value at entry; profit is the file's (cTrader already converts each close);
- * - a pip value in another currency than the account's gives no R (Q115), and the file's P&L is kept;
+ * - a pip value in another currency than the account's gives no R (Q115), and the file's P&L is kept,
+ *   unless the import is into a backtest session with a fixed rate for that currency (Q199, Ikram
+ *   9 Dec 2026): then risk uses the session's rate, as a typed session trade does (V1.2 P0-4);
+ * - an import into a session also sends the session's rates (compared under its lock, 0034) and the
+ *   session balance each position opened on (Q190, `sizedBalance`);
  * - the stop is the file's when given, the one typed on the preview when the file's was moved, or
  *   none (No stop, no R);
  * - commission and swap ride on the closes (the file signs a charge negative; here a charge is
@@ -12,9 +16,9 @@
 
 import type { Instrument, TradingSettings } from "../settings/types";
 import { deriveSession, deriveWindow } from "../trade/derive";
-import { pipValueCurrency, pipValueFor } from "../trade/pip";
+import { pipValueFor, type CurrencyRates } from "../trade/pip";
 import { computeR } from "../trade/r";
-import type { LegPayload, TradePayload } from "../trade/save";
+import { sizedBalanceOk, type LegPayload, type TradePayload } from "../trade/save";
 import type { ImportTrade } from "./ctrader";
 
 export interface ImportPayloadInput {
@@ -28,6 +32,11 @@ export interface ImportPayloadInput {
   readonly stop: number | null;
   /** The target to save (the file's take profit, or a hand-set one kept on a merge). */
   readonly target: number | null;
+  /**
+   * A backtest session's import (Q199, Q190): its fixed rates (pip values in another currency use
+   * them) and the session balance before this position opened. Left out on a live account.
+   */
+  readonly session?: { readonly rates: CurrencyRates; readonly sizedBalance: number | null } | null;
 }
 
 export type ImportTradePayload = TradePayload & { readonly positionId: string };
@@ -55,9 +64,9 @@ export function importPayload(input: ImportPayloadInput): ImportTradePayload {
   const swap = legs.reduce((a, l) => a + l.swap, 0);
   const gross = round(trade.gross, 2);
   const net = round(gross - commission - swap, 2);
-  const sameCurrency = pipValueCurrency(instrument) === input.accountCurrency.trim().toUpperCase();
   const quoteDivided = instrument.pipValue.kind === "quoteDivided";
-  const pipValue = sameCurrency ? pipValueFor(instrument, input.accountCurrency, quoteDivided ? trade.entry : undefined) : null;
+  // Q115: null when the pip value is in another currency with no rate (a live account has none).
+  const pipValue = pipValueFor(instrument, input.accountCurrency, quoteDivided ? trade.entry : undefined, input.session?.rates);
   const r =
     input.stop !== null && pipValue !== null
       ? computeR({ direction: trade.direction, entry: trade.entry, stop: input.stop, lots: trade.lots, pipSize: instrument.pipSize, pipValuePerLot: pipValue, grossPnl: gross, commission, swap })
@@ -85,12 +94,14 @@ export function importPayload(input: ImportPayloadInput): ImportTradePayload {
     net,
     risk: ok ? ok.risk : null,
     r: ok ? net / ok.risk : null,
-    rStatus: noStop ? "no-stop" : ok ? "ok" : !sameCurrency ? "no-pip-value" : "invalid-stop",
+    rStatus: noStop ? "no-stop" : ok ? "ok" : pipValue === null ? "no-pip-value" : "invalid-stop",
     plannedR,
     pips,
     session: deriveSession(trade.openAt, input.settings),
     window: deriveWindow(trade.openAt, input.settings),
     legs,
     positionId: trade.positionId,
+    ...(input.session ? { fxRates: { ...input.session.rates } } : {}),
+    ...(input.session && sizedBalanceOk(input.session.sizedBalance) ? { sizedBalance: Math.round(input.session.sizedBalance * 100) / 100 } : {}),
   };
 }

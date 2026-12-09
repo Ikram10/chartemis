@@ -135,8 +135,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     all<Pick<Tables<"trade_tags">, "trade_id" | "tag_id">>((f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", ids).order("trade_id").order("tag_id").range(f, t)),
     all<Pick<Tables<"trade_legs">, "trade_id" | "side" | "price">>((f, t) => supabase.from("trade_legs").select("trade_id, side, price").in("trade_id", ids).order("trade_id").order("id").range(f, t)),
     // Every closed live trade on these accounts, for the balance and the drawdown rule before each trade.
-    all<Pick<TradeRow, "id" | "account_id" | "closed_at" | "net">>((f, t) =>
-      supabase.from("trades").select("id, account_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t),
+    all<Pick<TradeRow, "id" | "account_id" | "backtest_session_id" | "closed_at" | "net">>((f, t) =>
+      supabase.from("trades").select("id, account_id, backtest_session_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t),
     ),
     all<Pick<Tables<"prop_transactions">, "account_id" | "kind" | "amount" | "occurred_on">>((f, t) =>
       supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),
@@ -154,7 +154,14 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   const accountOf = new Map(pool.map((a) => [a.id, a]));
   const eventsOf = new Map<string, EquityEvent[]>();
   const push = (accountId: string, e: EquityEvent) => eventsOf.set(accountId, [...(eventsOf.get(accountId) ?? []), e]);
-  for (const x of closed) if (x.closed_at && x.net !== null) push(x.account_id, { at: new Date(x.closed_at).getTime(), kind: "trade", amount: x.net });
+  // Q190: a session sizes on its own running balance, so its trades also make a path of their own.
+  const sessionEventsOf = new Map<string, EquityEvent[]>();
+  for (const x of closed) {
+    if (!x.closed_at || x.net === null) continue;
+    const e: EquityEvent = { at: new Date(x.closed_at).getTime(), kind: "trade", amount: x.net };
+    push(x.account_id, e);
+    if (x.backtest_session_id) sessionEventsOf.set(x.backtest_session_id, [...(sessionEventsOf.get(x.backtest_session_id) ?? []), e]);
+  }
   for (const x of txs) {
     const kind = x.kind === "payout" || x.kind === "reset" ? x.kind : "fee";
     // A transaction counts at the start of its date in your zone, as the ledger (Q81).
@@ -170,15 +177,18 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     const opened = new Date(t.opened_at);
     const events = eventsOf.get(account.id) ?? [];
     // The balance just before this trade opened, on the ledger's rules (payouts, resets; fees never).
-    // The workbench sizes a backtest trade on the same balance (lib/backtest/workbench, Q183).
-    const balance = balanceBefore(account.baseBalance, events, opened.getTime());
+    // Q190: a session trade is checked on the balance stored when it was sized (0034), else, for one
+    // saved before, on its session's running balance (lib/backtest/workbench `sessionEvents`).
+    const balance = t.backtest_session_id
+      ? (t.sized_balance ?? balanceBefore(account.baseBalance, sessionEventsOf.get(t.backtest_session_id) ?? [], opened.getTime()))
+      : balanceBefore(account.baseBalance, events, opened.getTime());
     const fills = legsOf.get(t.id) ?? [];
     const opening = t.direction === "long" ? "buy" : "sell";
     const entries = fills.filter((f) => f.side === opening).map((f) => f.price);
     const exits = fills.filter((f) => f.side !== opening).map((f) => f.price);
     const excursion = t.mae !== null && t.mfe !== null && entries.length && exits.length ? checkExcursionFills({ direction: t.direction === "short" ? "short" : "long", entries, exits, mae: t.mae, mfe: t.mfe }) : null;
     const review = reviewOf.get(t.id);
-    // Q183: a backtest trade's risk is checked on the balance it was sized on (the ledger, else the
+    // Q183: a backtest trade's risk is checked on the balance it was sized on (above, else the
     // notional 10,000 of quick entry), with no −5% drawdown cut; guardrail 6: its session's model only.
     const backtest = backtestTypes.has(account.typeId);
     const previous: PreviousGrade | null = review

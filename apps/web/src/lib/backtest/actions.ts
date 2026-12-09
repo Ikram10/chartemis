@@ -21,7 +21,7 @@ import { parseQuickRow } from "./quick-input";
 import { AUTO_ACCOUNT_BALANCE, autoAccountFor } from "./auto-account";
 import { noRateText } from "./quick-words";
 import { ratesOf } from "./rates";
-import { accountEvents } from "./workbench";
+import { sessionEvents } from "./workbench";
 
 /** The embedded `account_types` row (one, or a one-row list) is a backtest type. */
 const isBacktestRow = (v: unknown): boolean => {
@@ -159,8 +159,8 @@ const QUICK_PROBLEM: Record<QuickEntryProblem, string> = {
 
 /**
  * Save the workbench's row as a trade in the session (Phase 6B-ii). The row is rebuilt, then worked out
- * again here through core: sized on the account's balance just before it opens (else a notional 10,000,
- * guardrail 1; the balance grading checks it on, Q183), costed from the session, on the session's model
+ * again here through core: sized on the session's running balance just before it opens (Q190; else a
+ * notional 10,000, guardrail 1), which is stored with it so grading checks the same figure (Q183), costed from the session, on the session's model
  * (guardrail 6). `id` is made once per row in the browser, so a retry saves it once.
  */
 export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unknown): Promise<QuickTradeResult> {
@@ -197,14 +197,16 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   const readZone = sessionZone ?? settings.timeZone;
   const opened = parseWallTime(input.row.openTime, readZone);
   if (!opened.ok) return { ok: false, message: "The open time doesn't exist in the chart's time zone (a clock change). Pick another minute." };
-  const events = await accountEvents(supabase, account.id, settings.timeZone);
-  if (!events) return { ok: false, message: "The account's balance couldn't be read just now. Try again." };
+  // Q190: the session's own running balance (its trades closed before this one opened).
+  const events = await sessionEvents(supabase, s.data.id);
+  if (!events) return { ok: false, message: "The session's balance couldn't be read just now. Try again." };
   // One rates object for sizing, costs and R (V1.2 P0-4); 0031 checks it is still the session's.
   const rates = ratesOf(s.data.fx_rates);
   const q = quickEntryForm(
     input.row,
     { riskPct: s.data.risk_pct, commissionPerLot: s.data.commission_per_lot, rates },
-    { instrument, accountCurrency: account.currency, balance: balanceBefore(account.baseBalance, events, opened.at.getTime()) },
+    // The balance in cents, as it is stored (0034), so grading reads exactly the one it was sized on.
+    { instrument, accountCurrency: account.currency, balance: Math.round(balanceBefore(account.baseBalance, events, opened.at.getTime()) * 100) / 100 },
   );
   if (!q.form) return { ok: false, message: q.problem === "pip-value" ? noRateText(instrument, account.currency) : QUICK_PROBLEM[q.problem ?? "prices"] };
   // Q6 on every fill (Q128: a typed MAE/MFE that breaks it is never saved), before the trade itself.
@@ -226,6 +228,8 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
     backtestSessionId: s.data.id,
     fxRates: rates,
     exitReason: honestReason(input.row, instrument.pipSize),
+    // Q190 (0034): stored once, so grading checks the risk cap on the balance it was sized on (Q183).
+    sizedBalance: q.sizing?.balanceUsed ?? null,
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
