@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
 import { savedJustNow } from "@/lib/grading/moment";
 import { cn } from "@/lib/utils";
@@ -132,7 +132,7 @@ const VERDICT_SHORT = { ok: "Within the rules", "rule-break": "Rule break", disc
  * the screen capture does) with nothing graded, it grades the queue as a labelled sample.
  */
 export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }) {
-  const { src, useGrading, homeHref, homeLabel, note } = useGradingContext();
+  const { src, useGrading, homeHref, homeLabel, closeHref, note } = useGradingContext();
   const saved = useGrading((s) => s.saved);
   const sample = useGrading((s) => s.sample);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -146,6 +146,10 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
   const entries = Object.entries(saved);
   const times = entries.map(([, s]) => s.seconds).filter((x): x is number => x !== null);
   const average = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+  // The day in one line (audit P2-2): within the rules over rule-following grades, and A+.
+  const ruled = entries.filter(([, s]) => s.verdict === "ok" || s.verdict === "rule-break");
+  const within = ruled.filter(([, s]) => s.verdict === "ok").length;
+  const aPlus = ruled.filter(([, s]) => s.aPlus).length;
   return (
     <section aria-labelledby="all-graded" className={cn("card-surface relative mx-auto flex w-full max-w-xl flex-col items-center gap-3 overflow-hidden p-8 text-center", cleared && "moment-sweep")}>
       <h1 ref={heading} tabIndex={-1} id="all-graded" className="sr-only">
@@ -174,9 +178,27 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
           ))}
         </ul>
       ) : null}
-      <Link href={homeHref as Route} className="type-body font-medium underline underline-offset-4">
-        {homeLabel}
-      </Link>
+      {ruled.length ? (
+        // Over this session's grades, as the line above says; Close sums the whole day.
+        <p className="type-section-title tabular-nums">
+          {within} of {ruled.length} within the rules{aPlus ? ` · ${aPlus} A+` : ""}
+          {entries.length > ruled.length ? <span className="type-label block text-muted-foreground">{entries.length - ruled.length} discretionary left out</span> : null}
+        </p>
+      ) : null}
+      {closeHref ? (
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <Link href={closeHref as Route} className={buttonVariants()}>
+            Close the day
+          </Link>
+          <Link href={homeHref as Route} className="type-body font-medium underline underline-offset-4">
+            {homeLabel}
+          </Link>
+        </div>
+      ) : (
+        <Link href={homeHref as Route} className="type-body font-medium underline underline-offset-4">
+          {homeLabel}
+        </Link>
+      )}
     </section>
   );
 }

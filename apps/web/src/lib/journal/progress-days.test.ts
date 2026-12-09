@@ -41,11 +41,12 @@ const BASE: ProgressInput = {
 };
 
 describe("progressDays (4D-i: your Progress, worked out on read)", () => {
-  it("Mon–Thu scored; today (19 Nov) is 4 met of 4 decided, 1 open; the plan met, late (Q72)", () => {
+  it("Mon–Thu scored; today (19 Nov) is 4 met of 4 decided, 2 open (Day closed too); the plan met, late (Q72)", () => {
     const days = progressDays(BASE);
     expect(days.map((d) => d.date)).toEqual(["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19"]);
     const today = days.at(-1)!;
-    expect(today).toMatchObject({ isToday: true, score: { met: 4, decided: 4, open: 1 } });
+    expect(today).toMatchObject({ isToday: true, score: { met: 4, decided: 4, open: 2 } });
+    expect(today.checks.find((c) => c.rule === "day-closed")?.outcome).toBe("open");
     expect(today.checks.find((c) => c.rule === "journal-by")).toMatchObject({ outcome: "met", late: true, value: "07:12 · late" });
     expect(today.checks.find((c) => c.rule === "max-loss-day")?.outcome).toBe("open");
   });
@@ -146,10 +147,29 @@ describe("the fixture month through the live path (rules-auditor D11)", () => {
   };
   const days = progressDays(input);
 
-  it("11 perfect days, a discipline streak of 13 (every journaled weekday), and today (19 Nov) open: fixtures.md's Progress figures", () => {
-    expect(days.filter((d) => d.score.perfect === true)).toHaveLength(11);
+  it("13 perfect days (11 trading days and the journaled 4 and 10 Nov), a discipline streak of 13, and today (19 Nov) open: fixtures.md's Progress figures", () => {
+    expect(days.filter((d) => d.score.perfect === true)).toHaveLength(13);
     expect(progressSummary(days).streak).toEqual({ current: 13, best: 13, mark: 10 });
-    expect(days.at(-1)).toMatchObject({ isToday: true, score: { met: 3, decided: 3, open: 1, perfect: null } });
+    expect(days.at(-1)).toMatchObject({ isToday: true, score: { met: 3, decided: 3, open: 2, perfect: null } });
+  });
+
+  it("a trading day you never closed misses Day closed (audit P1-3)", () => {
+    // Your journal started on 2 Nov (Q142), so an unclosed day after it is decided.
+    const unjournaled = progressDays({ ...input, journalStart: "2026-11-02", entries: input.entries.filter((e) => e.day !== "2026-11-12") });
+    const day = unjournaled.find((d) => d.date === "2026-11-12")!;
+    expect(day.checks.find((c) => c.rule === "day-closed")?.outcome).toBe("missed");
+    expect(day.score.perfect).toBe(false);
+  });
+
+  it("a day closed afterwards still misses Day closed, and doesn't extend the streak (no backfill)", () => {
+    const late = progressDays({
+      ...input,
+      journalStart: "2026-11-02",
+      entries: input.entries.map((e) => (e.day === "2026-11-12" ? { ...e, closedAt: "2026-11-14T09:00:00Z" } : e)),
+    });
+    const day = late.find((d) => d.date === "2026-11-12")!;
+    expect(day.checks.find((c) => c.rule === "day-closed")?.outcome).toBe("missed");
+    expect(day.journaled).toBe(false);
   });
 
   it("a trading day left unjournaled breaks the discipline streak (audit P2-1)", () => {

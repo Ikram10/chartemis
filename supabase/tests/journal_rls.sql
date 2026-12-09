@@ -1,4 +1,4 @@
--- Checks for migration 0022 (the day journal and the Progress Tracker's rules). One DO block: it
+-- Checks for migrations 0022 and 0033 (the day journal, its line for tomorrow, and the Progress Tracker's rules). One DO block: it
 -- creates two throwaway users, runs every check, then ALWAYS raises an exception, so Postgres rolls
 -- everything back.
 --
@@ -107,7 +107,12 @@ begin
       ('mood as text', today, entry || jsonb_build_object('mood', '7'), 'Mood, sleep and confidence are whole numbers from 1 to 10.'),
       ('long plan', today, entry || jsonb_build_object('plan', repeat('x', 20001)), 'A plan or note is at most 20,000 characters.'),
       ('tomorrow', today + 1, entry, 'That day hasn''t started yet.'),
-      ('too old', today - 32, entry, 'Only the last 31 days can be changed.')
+      ('too old', today - 32, entry, 'Only the last 31 days can be changed.'),
+      ('long tomorrow', today, entry || jsonb_build_object('tomorrow', repeat('x', 281)), 'The line for tomorrow is one line of at most 280 characters.'),
+      ('two-line tomorrow', today, entry || jsonb_build_object('tomorrow', E'Wait for NY.\nNo Asia.'), 'The line for tomorrow is one line of at most 280 characters.'),
+      ('CR tomorrow', today, entry || jsonb_build_object('tomorrow', E'Wait.\rNo Asia.'), 'The line for tomorrow is one line of at most 280 characters.'),
+      ('vertical tab tomorrow', today, entry || jsonb_build_object('tomorrow', 'Wait.' || pg_catalog.chr(11) || 'No Asia.'), 'The line for tomorrow is one line of at most 280 characters.'),
+      ('U+2028 tomorrow', today, entry || jsonb_build_object('tomorrow', 'Wait.' || pg_catalog.chr(8232) || 'No Asia.'), 'The line for tomorrow is one line of at most 280 characters.')
     ) c(name, day, doc, message)
   loop
     msg := null;
@@ -116,7 +121,7 @@ begin
     exception when check_violation then msg := sqlerrm; end;
     if msg is distinct from tc.message then raise exception 'FAILED: % (%)', tc.name, msg; end if;
   end loop;
-  for tc in select * from (values ('no key', entry - 'note'), ('extra key', entry || '{"x": 1}'), ('array', '[]'::jsonb), ('plan number', entry || '{"plan": 3}')) c(name, doc) loop
+  for tc in select * from (values ('no key', entry - 'note'), ('extra key', entry || '{"x": 1}'), ('array', '[]'::jsonb), ('plan number', entry || '{"plan": 3}'), ('tomorrow number', entry || '{"tomorrow": 3}')) c(name, doc) loop
     ok := false;
     begin
       perform public.save_daily_entry(today, tc.doc, v);
@@ -128,6 +133,29 @@ begin
     perform public.save_daily_entry(today, entry, v - 1);
   exception when serialization_failure then ok := true; end;
   if not ok then raise exception 'FAILED: a stale rev saved'; end if;
+
+  -- 0033: the line for tomorrow is trimmed; left out of a save it is kept; blank or null clears it.
+  v := public.save_daily_entry(today, entry || jsonb_build_object('tomorrow', '  Wait for the NY open.  '), v);
+  if (select tomorrow from public.daily_entries where user_id = a and day = today) is distinct from 'Wait for the NY open.' then
+    raise exception 'FAILED: the line for tomorrow was not saved trimmed';
+  end if;
+  v := public.save_daily_entry(today, entry, v);
+  if (select tomorrow from public.daily_entries where user_id = a and day = today) is distinct from 'Wait for the NY open.' then
+    raise exception 'FAILED: a save without the key dropped the line for tomorrow';
+  end if;
+  v := public.save_daily_entry(today, entry || jsonb_build_object('tomorrow', '   '), v);
+  if (select tomorrow from public.daily_entries where user_id = a and day = today) is not null then
+    raise exception 'FAILED: a blank line for tomorrow was stored';
+  end if;
+  v := public.save_daily_entry(today, entry || jsonb_build_object('tomorrow', repeat('x', 280)), v);
+  if (select pg_catalog.char_length(tomorrow) from public.daily_entries where user_id = a and day = today) is distinct from 280 then
+    raise exception 'FAILED: a 280-character line for tomorrow was not kept';
+  end if;
+  v := public.save_daily_entry(today, entry || '{"tomorrow": null}'::jsonb, v);
+  if (select tomorrow from public.daily_entries where user_id = a and day = today) is not null then
+    raise exception 'FAILED: a null line for tomorrow did not clear it';
+  end if;
+  v := public.save_daily_entry(today, entry || jsonb_build_object('tomorrow', 'Wait for the NY open.'), v);
 
   -- Close: read only until reopened; reopening keeps the first-saved time.
   v := public.set_day_closed(today, true, v);
@@ -175,13 +203,21 @@ begin
   if msg is distinct from 'The plan''s first-saved time never changes.' then raise exception 'FAILED: the first-saved guard (%)', msg; end if;
   perform set_config('role', 'authenticated', true);
 
-  -- Progress rules: five, once; Journal by keeps a time; stale revs refused.
+  -- Progress rules: six (Day closed from 0033), once; Journal by keeps a time; stale revs refused.
   perform public.ensure_progress_rules();
   perform public.ensure_progress_rules();
-  if (select count(*) from public.progress_rules where user_id = a) <> 5
+  if (select count(*) from public.progress_rules where user_id = a) <> 6
     or (select limit_time from public.progress_rules where user_id = a and key = 'journal-by') <> '07:00' then
     raise exception 'FAILED: the progress rules were not seeded once, with Journal by at 07:00';
   end if;
+  if not (select enabled from public.progress_rules where user_id = a and key = 'day-closed') then
+    raise exception 'FAILED: Day closed was not added on';
+  end if;
+  msg := null;
+  begin
+    perform public.save_progress_rule('day-closed', true, '18:00', 1);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Journal by needs a time as HH:MM; the other rules take none.' then raise exception 'FAILED: Day closed took a time (%)', msg; end if;
   v := public.save_progress_rule('journal-by', true, '07:30', 1);
   v := public.save_progress_rule('playbook-match', false, null, 1);
   if (select limit_time from public.progress_rules where user_id = a and key = 'journal-by') <> '07:30'
@@ -230,7 +266,7 @@ begin
   end if;
   perform set_config('role', 'authenticated', true);
   perform set_config('role', 'postgres', true);
-  if (select count(*) from public.progress_rules where user_id = a) <> 5 or (select rev from public.progress_rules where user_id = a and key = 'journal-by') <> 2 then
+  if (select count(*) from public.progress_rules where user_id = a) <> 6 or (select rev from public.progress_rules where user_id = a and key = 'journal-by') <> 2 then
     raise exception 'FAILED: user B changed A''s rules';
   end if;
 

@@ -8,11 +8,11 @@ describe("brand-new account (empty states, Ikram 21 Nov 2026)", () => {
   });
 
   it("today's rules are open or not applicable, never missed or met, at 06:45", () => {
-    expect(EMPTY_TODAY.map((r) => r.outcome)).toEqual(["open", "not-applicable", "not-applicable", "not-applicable", "open"]);
+    expect(EMPTY_TODAY.map((r) => r.outcome)).toEqual(["open", "not-applicable", "not-applicable", "not-applicable", "open", "open"]);
   });
 
   it("nothing is decided, so there is no score and the streak is 0", () => {
-    expect(emptyScore()).toMatchObject({ decided: 0, score: null, perfect: null, open: 2 });
+    expect(emptyScore()).toMatchObject({ decided: 0, score: null, perfect: null, open: 3 });
     expect(emptyStreak()).toEqual({ current: 0, best: 0 });
   });
 });

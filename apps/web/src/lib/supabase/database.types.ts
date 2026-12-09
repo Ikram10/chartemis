@@ -450,6 +450,7 @@ export type Database = {
           plan_saved_at: string | null
           rev: number
           sleep: number | null
+          tomorrow: string | null
           updated_at: string
           user_id: string
         }
@@ -466,6 +467,7 @@ export type Database = {
           plan_saved_at?: string | null
           rev?: number
           sleep?: number | null
+          tomorrow?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -481,6 +483,7 @@ export type Database = {
           plan_saved_at?: string | null
           rev?: number
           sleep?: number | null
+          tomorrow?: string | null
           updated_at?: string
           user_id?: string
         }

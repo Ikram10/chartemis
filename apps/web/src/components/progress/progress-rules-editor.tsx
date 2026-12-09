@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { STAGES, type ProgressRuleRow, type RuleId } from "@/lib/progress/view";
 
-const FORMAT: Record<RuleId, string> = { "journal-by": "Time", "playbook-match": "% of trades", "stop-loss-match": "% of trades", "max-loss-trade": "Planned risk", "max-loss-day": "% of balance" };
+const FORMAT: Record<RuleId, string> = { "journal-by": "Time", "playbook-match": "% of trades", "stop-loss-match": "% of trades", "max-loss-trade": "Planned risk", "max-loss-day": "% of balance", "day-closed": "Closed" };
 
 export type SaveProgressRule = (id: RuleId, enabled: boolean, limit: string | null, rev: number) => Promise<{ ok: true; rev: number } | { ok: false; message: string }>;
 
@@ -120,7 +120,7 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
         </TableBody>
       </Table>
       <p className="type-label text-muted-foreground">
-        Reflect has no rule yet. Max loss per day uses your daily stop (Settings → Risk); turning a rule off leaves past days&apos; results as they were scored.
+        Max loss per day uses your daily stop (Settings → Risk); turning a rule off leaves past days&apos; results as they were scored.
       </p>
     </section>
   );

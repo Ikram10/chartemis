@@ -4,7 +4,7 @@
  * it is Monday 23 Nov 2026, 06:45 UK, before the 07:00 journal deadline.
  */
 
-import { journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, scoreDay, stopLossMatch, streaks, type RuleOutcome } from "@chartemis/core";
+import { dayClosed, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, scoreDay, stopLossMatch, streaks, type RuleOutcome } from "@chartemis/core";
 import { PROGRESS_RULES, type RuleId } from "./progress-data";
 import { FTMO_ACCOUNT, type AccountForm } from "./settings-data";
 import { LAB_SETTINGS } from "./trading-settings";
@@ -30,6 +30,8 @@ function outcomeOf(id: RuleId): RuleOutcome {
       return maxLossPerTrade([]);
     case "max-loss-day":
       return maxLossPerDay(null, false, LAB_SETTINGS.risk.dailyStopPct);
+    case "day-closed":
+      return dayClosed({ journaled: false, dayOver: false, traded: false, planned: false });
   }
 }
 

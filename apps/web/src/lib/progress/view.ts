@@ -7,14 +7,14 @@ import { disciplineMark, disciplineStreak, followRate, scoreDay, streaks, type D
 import type { HeatMapCell } from "@/components/heat-map";
 
 export type ProgressStage = "prepare" | "trade" | "reflect";
-export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day";
+export type RuleId = "journal-by" | "playbook-match" | "stop-loss-match" | "max-loss-trade" | "max-loss-day" | "day-closed";
 
-/** A rule as shown: one of the five master-plan rules, on or off, with its condition in words. */
+/** A rule as shown: one of the five master-plan rules or Day closed (audit P1-3), on or off, with its condition in words. */
 export interface ProgressRuleRow {
   readonly id: RuleId;
   readonly stage: ProgressStage;
   readonly title: string;
-  readonly format: "time" | "percent" | "risk";
+  readonly format: "time" | "percent" | "risk" | "closed";
   readonly condition: string;
   readonly enabled: boolean;
   /** Journal by's time, "HH:MM" in your zone. */
@@ -142,4 +142,11 @@ export function progressHeatMap(days: readonly ProgressDay[], from: string, to: 
     else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} rules met${day.score.open ? `, ${day.score.open} open` : ""}` });
   }
   return cells;
+}
+
+/** Day closed's average: the days you closed out of those it applied to. */
+export function closedShare(days: readonly ProgressDay[]): RuleSummary["average"] {
+  const checks = days.flatMap((d) => d.checks.filter((c) => c.rule === "day-closed" && (c.outcome === "met" || c.outcome === "missed")));
+  if (!checks.length) return { kind: "text", text: "No days to close yet" };
+  return { kind: "text", text: `${checks.filter((c) => c.outcome === "met").length} of ${checks.length} days closed` };
 }

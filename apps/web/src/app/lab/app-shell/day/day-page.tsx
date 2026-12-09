@@ -11,12 +11,13 @@ import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { LabDay } from "./lab-day";
 
 /** The real Today (4D-i) on the fixture day, both moments of the page. */
-export function LabDayPage({ tab }: { tab: TodayTab }) {
+export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: "graded" }) {
   const state = SETUP_STATES.setUp;
   return (
     <JournalFrame active={null} title="Today" collapsed>
       <LabDay
         tab={tab}
+        variant={variant}
         journal={labProgressView().today.checks.find((c) => c.rule === "journal-by") ?? null}
         template={{ name: "Pre-Market Bias Memo", body: MEMO_TEMPLATE_BODY }}
         todayCard={

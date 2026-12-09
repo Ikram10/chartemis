@@ -11,6 +11,7 @@
  *   planned risk, so this rule does not apply to it (Stop-loss match already misses it).
  * - Max loss per day: the day's worst realised result stays within the daily stop
  *   (the user's `risk.dailyStopPct`; Ikram's is −2%, risk_management.md §3); "open" until the day is closed.
+ * - Day closed (Reflect, audit P1-3): see dayClosed.
  * - Trade rules are "not-applicable" on a day with no trade; Max loss per day stays "open" for
  *   the whole of an unfinished day (Q61).
  * - Day score = met ÷ decided; perfect day = every decided rule met, once no rule is open (Q62).
@@ -79,6 +80,26 @@ export function journalBy(input: JournalInput): JournalCheck {
   if (entry !== null) return { outcome: "missed", late: false, due: null };
   if (dayClosed) return { outcome: "not-applicable", late: false, due: null };
   return { outcome: "open", late: false, due: minutesOf(now!) <= minutesOf(limit) ? "before-limit" : "before-first-entry" };
+}
+
+/**
+ * Day closed, the Reflect rule (audit P1-3; Ikram, 9 Dec 2026): you closed the day in your journal
+ * (Today → Close). Met once closed, whatever else happened. While the day is open it is open. A past
+ * day you traded or planned on and never closed misses; a past day with neither is not applicable
+ * (nothing to close). Before your journal start (Q142) it is "not recorded".
+ */
+export function dayClosed(input: {
+  readonly journaled: boolean;
+  /** The day has ended (a past day). Today stays open until you close it. */
+  readonly dayOver: boolean;
+  readonly traded: boolean;
+  readonly planned: boolean;
+  readonly recorded?: boolean;
+}): RuleOutcome {
+  if (input.journaled) return "met";
+  if (input.recorded === false) return "not-recorded";
+  if (!input.dayOver) return "open";
+  return input.traded || input.planned ? "missed" : "not-applicable";
 }
 
 /**

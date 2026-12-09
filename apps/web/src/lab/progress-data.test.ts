@@ -7,16 +7,16 @@ import { maxDrawdown } from "./reports-data";
 describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
   it("today matches fixtures.md: journal met late (plan 07:12, first entry 08:42, Q72), max loss per day open", () => {
     const t = today();
-    expect(t.checks.map((c) => c.outcome)).toEqual(["met", "met", "met", "met", "open"]);
+    expect(t.checks.map((c) => c.outcome)).toEqual(["met", "met", "met", "met", "open", "open"]);
     expect(t.checks[0]!.late).toBe(true);
     expect(t.checks.map((c) => c.outcome === "met" ? "met" : c.outcome)).toEqual(FIXTURE_PROGRESS_TODAY.map((r) => r.state));
     expect(t.checks[0]!.value).toBe("07:12 · late");
-    expect([t.score.met, t.score.decided, t.score.open]).toEqual([4, 4, 1]);
+    expect([t.score.met, t.score.decided, t.score.open]).toEqual([4, 4, 2]);
   });
 
-  it("scores Mon–Fri 2–19 Nov; no-trade days (4 and 10 Nov) have nothing decided", () => {
+  it("scores Mon–Fri 2–19 Nov; the journaled no-trade days (4 and 10 Nov) are decided by Day closed alone, and perfect", () => {
     expect(PROGRESS_DAYS).toHaveLength(14);
-    for (const dom of [4, 10]) expect(PROGRESS_DAYS.find((d) => d.dayOfMonth === dom)!.score.perfect).toBeNull();
+    for (const dom of [4, 10]) expect(PROGRESS_DAYS.find((d) => d.dayOfMonth === dom)!.score).toMatchObject({ met: 1, decided: 1, perfect: true });
   });
 
   it("past journal times are not recorded, so the rule is decided once (today)", () => {
@@ -37,18 +37,20 @@ describe("Progress Tracker (fixture month; Ikram, 21 Nov 2026)", () => {
     expect(maxDrawdown().maxPct).toBeGreaterThan(-5);
   });
 
-  it("11 perfect days; today is unfinished (a rule open), so it neither extends nor breaks the streak (Q62)", () => {
+  it("13 perfect days (the 11 trading days and the two journaled no-trade days); today is unfinished (a rule open), so it neither extends nor breaks the streak (Q62)", () => {
     const s = progressSummary();
-    expect(s.perfectDays).toBe(11);
+    expect(s.perfectDays).toBe(13);
     expect(today().score.perfect).toBeNull();
     // The discipline streak (audit P2-1): the 13 journaled weekdays 2–18 Nov; today is open.
     expect(s.streak).toEqual({ current: 13, best: 13, mark: 10 });
-    expect([s.met, s.decided]).toEqual([48, 48]);
+    // 48 trading-day checks, plus Day closed on the 13 closed days.
+    expect([s.met, s.decided]).toEqual([61, 61]);
   });
 
-  it("the heat map leaves weekends and no-trade days unscored", () => {
+  it("the heat map leaves weekends unscored; a journaled no-trade day scores on Day closed", () => {
     const cells = progressScoreHeatMap();
-    expect(cells.find((c) => c.date === "2026-11-04")!.value).toBeNull();
+    expect(cells.find((c) => c.date === "2026-11-04")!.value).toBe(1);
+    expect(cells.find((c) => c.date === "2026-11-07")?.value ?? null).toBeNull();
     expect(cells.find((c) => c.date === "2026-11-18")!.value).toBe(1);
     expect(cells.find((c) => c.date === "2026-11-19")!.value).toBe(1);
   });

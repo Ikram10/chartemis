@@ -6,7 +6,7 @@ import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 import { requireUser } from "@/lib/auth/user";
 import type { EquityEvent } from "@/lib/grading/equity";
-import { progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
+import { closedShare, progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
@@ -25,6 +25,8 @@ export interface JournalDay {
   readonly confidence: number | null;
   readonly note: string | null;
   readonly closedAt: string | null;
+  /** One line for tomorrow, written on Close (0033; audit P1-3). */
+  readonly tomorrow: string | null;
   /** 0 for a day not saved yet. */
   readonly rev: number;
 }
@@ -49,6 +51,7 @@ export type JournalData =
       readonly now: string;
       readonly entry: JournalDay;
       readonly summary: TodaySummary;
+      readonly carried: CarriedLine | null;
       /** Null when the history couldn't be read (the plan and close still work). */
       readonly progress: ProgressView | null;
       readonly rules: readonly (ProgressRuleSetting & { readonly rev: number })[];
@@ -79,10 +82,10 @@ export async function journalAccounts() {
   return accounts.filter((a) => a.status === "active" && !backtest.has(a.typeId));
 }
 
-const toEntry = (row: { day: string; plan: string | null; plan_first_saved_at: string | null; plan_saved_at: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null; closed_at: string | null; rev: number } | null | undefined, today: string): JournalDay =>
+const toEntry = (row: { day: string; plan: string | null; plan_first_saved_at: string | null; plan_saved_at: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null; closed_at: string | null; tomorrow: string | null; rev: number } | null | undefined, today: string): JournalDay =>
   row
-    ? { day: row.day, plan: row.plan, planFirstSavedAt: row.plan_first_saved_at, planSavedAt: row.plan_saved_at, mood: row.mood, sleep: row.sleep, confidence: row.confidence, note: row.note, closedAt: row.closed_at, rev: row.rev }
-    : { day: today, plan: null, planFirstSavedAt: null, planSavedAt: null, mood: null, sleep: null, confidence: null, note: null, closedAt: null, rev: 0 };
+    ? { day: row.day, plan: row.plan, planFirstSavedAt: row.plan_first_saved_at, planSavedAt: row.plan_saved_at, mood: row.mood, sleep: row.sleep, confidence: row.confidence, note: row.note, closedAt: row.closed_at, tomorrow: row.tomorrow, rev: row.rev }
+    : { day: today, plan: null, planFirstSavedAt: null, planSavedAt: null, mood: null, sleep: null, confidence: null, note: null, closedAt: null, tomorrow: null, rev: 0 };
 
 /**
  * Today's trades on your active accounts: how many, their net R, and how many the grading queue
@@ -131,7 +134,15 @@ async function todaySummary(supabase: Client, accountIds: readonly string[], day
   };
 }
 
-export type DayStatus = { readonly settings: null } | { readonly settings: TradingSettings; readonly today: string; readonly entry: JournalDay; readonly summary: TodaySummary };
+/** The last journal day before today and its line for tomorrow, shown on today's Prepare (audit P1-3). */
+export interface CarriedLine {
+  readonly day: string;
+  readonly text: string;
+}
+
+export type DayStatus =
+  | { readonly settings: null }
+  | { readonly settings: TradingSettings; readonly today: string; readonly entry: JournalDay; readonly summary: TodaySummary; readonly carried: CarriedLine | null };
 
 /** Today's entry and trades only: the Dashboard banner's light read (no history, no write). */
 export const loadDayStatus = cache(async (pathname: string): Promise<DayStatus> => {
@@ -145,12 +156,15 @@ export const loadDayStatus = cache(async (pathname: string): Promise<DayStatus> 
   const dayStart = zonedWallTimeToUtc(y, m, d, 0, 0, tz).toISOString();
   const supabase = await createClient();
   const accounts = await journalAccounts();
-  const [entry, summary] = await Promise.all([
+  const [entry, summary, last] = await Promise.all([
     supabase.from("daily_entries").select("*").eq("day", today).maybeSingle(),
     todaySummary(supabase, accounts.map((a) => a.id), dayStart, now),
+    // The last journal day in the week before today: its line for tomorrow carries over (a Friday's to Monday).
+    supabase.from("daily_entries").select("day, tomorrow").lt("day", today).gte("day", minusDays(today, 7)).order("day", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (entry.error) throw new Error("Could not read your journal");
-  return { settings: saved.settings, today, entry: toEntry(entry.data, today), summary };
+  if (entry.error || last.error) throw new Error("Could not read your journal");
+  const carried = last.data?.tomorrow ? { day: last.data.day, text: last.data.tomorrow } : null;
+  return { settings: saved.settings, today, entry: toEntry(entry.data, today), summary, carried };
 });
 
 /**
@@ -183,7 +197,7 @@ export const loadJournal = cache(async (pathname: string): Promise<JournalData> 
     // A history too long to read, or a failed read: Progress says so; the plan and close still work.
     progress = null;
   }
-  return { settings, today: day.today, now: new Date().toISOString(), entry: day.entry, summary: day.summary, progress, rules };
+  return { settings, today: day.today, now: new Date().toISOString(), entry: day.entry, summary: day.summary, carried: day.carried, progress, rules };
 });
 
 /** The last 13 weeks scored on read, with each rule's average. Throws on a failed or oversized read. */
@@ -289,6 +303,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
       ? { kind: "text", text: `avg loss ${(lossR.reduce((a, b) => a + b, 0) / lossR.length).toFixed(2).replace("-", "−")}R (${lossR.length} ${lossR.length === 1 ? "trade" : "trades"})` }
       : { kind: "text", text: losses.length ? "No losses with R" : "No losses" },
     "max-loss-day": dips.length ? { kind: "pct-of-balance", pct: dips.reduce((a, b) => a + b, 0) / dips.length, suffix: `avg worst dip over ${dips.length} ${dips.length === 1 ? "day" : "days"}` } : { kind: "text", text: "No trading days yet" },
+    "day-closed": closedShare(days),
   };
 
   return {

@@ -34,7 +34,7 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
           seconds: input.seconds,
         }),
     };
-    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades" };
+    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades", ...(back ? {} : { closeHref: "/today/close" }) };
   });
   // Drafts kept in this browser come back once the page has hydrated (Q137).
   useEffect(() => {

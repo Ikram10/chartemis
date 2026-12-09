@@ -6,18 +6,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { LaurelGlyph } from "@/components/glyphs/glyphs";
+import { ScalePills } from "./scale-pills";
 import { FillInPlan } from "./fill-in-plan";
 import { formatR } from "@/lib/format";
 import type { JournalResult } from "@/lib/journal/actions";
-import type { JournalDay, TodaySummary } from "@/lib/journal/data";
+import type { CloseSummary } from "@/lib/journal/close-summary";
+import type { CarriedLine, JournalDay, TodaySummary } from "@/lib/journal/data";
 import type { ProgressCheckRow } from "@/lib/progress/view";
 import { cn } from "@/lib/utils";
 
 export type TodayTab = "prepare" | "close";
 
 export interface TodayActions {
-  readonly saveEntry: (day: string, rev: number, input: { plan: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null }) => Promise<JournalResult>;
+  readonly saveEntry: (day: string, rev: number, input: { plan: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null; tomorrow?: string | null }) => Promise<JournalResult>;
   readonly setClosed: (day: string, closed: boolean, rev: number) => Promise<JournalResult>;
 }
 
@@ -33,6 +37,8 @@ export interface TodayLinks {
 /** A solid focus outline (3:1 on both themes), as the shared controls use. */
 const FOCUS = "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 const SCALE: Readonly<Record<string, string>> = { Mood: "1 low · 10 high", Sleep: "1 poor · 10 rested", Confidence: "1 low · 10 high" };
+const signClass = (r: number | null) => (r === null ? "text-muted-foreground" : r > 0 ? "text-laurel" : r < 0 ? "text-terracotta" : "");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 
 const clockIn = (iso: string, tz: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(new Date(iso));
@@ -49,6 +55,8 @@ export function LiveToday({
   day,
   entry,
   summary,
+  close: closeView,
+  carried,
   journal,
   timeZone,
   template,
@@ -61,6 +69,10 @@ export function LiveToday({
   day: string;
   entry: JournalDay;
   summary: TodaySummary;
+  /** What the day meant (audit P1-3), from today's stored grades; null when they couldn't be read. Close only. */
+  close?: CloseSummary | null;
+  /** The last journal day's line for tomorrow, shown on Prepare (audit P1-3). */
+  carried?: CarriedLine | null;
   /** Today's Journal by check, when the rule is on. */
   journal: ProgressCheckRow | null;
   timeZone: string;
@@ -100,12 +112,22 @@ export function LiveToday({
   const [sleep, setSleep] = useState<number | null>(entry.sleep);
   const [confidence, setConfidence] = useState<number | null>(entry.confidence);
   const [note, setNote] = useState(entry.note ?? "");
+  const [tomorrow, setTomorrow] = useState(entry.tomorrow ?? "");
   const [status, setStatus] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   // Closing a day with all three steps done: one brass sweep across the stepper (design refresh Phase 4).
   const [swept, setSwept] = useState(0);
   const closed = entry.closedAt !== null;
+  // Close day and Reopen share one place: when one turns into the other, focus follows it.
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const reopenButton = useRef<HTMLButtonElement>(null);
+  const wasClosed = useRef(closed);
+  useEffect(() => {
+    if (wasClosed.current === closed) return;
+    wasClosed.current = closed;
+    (closed ? reopenButton : closeButton).current?.focus();
+  }, [closed]);
 
   const prepared = entry.planFirstSavedAt !== null;
   const graded = summary.ungraded === 0 && (summary.trades > 0 || closed);
@@ -121,7 +143,7 @@ export function LiveToday({
     if (busy) return;
     setBusy(true);
     setStatus("Saving…");
-    const res = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null });
+    const res = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null, tomorrow: tomorrow.trim() ? tomorrow.trim() : null });
     setBusy(false);
     if (res.ok) {
       savedPlan.current = plan;
@@ -144,7 +166,7 @@ export function LiveToday({
     let current = rev;
     if (to) {
       // What you typed is saved first, so closing never drops it.
-      const saved = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null });
+      const saved = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null, tomorrow: tomorrow.trim() ? tomorrow.trim() : null });
       if (!saved.ok) {
         setBusy(false);
         setStatus(saved.message);
@@ -229,6 +251,12 @@ export function LiveToday({
                 to change the plan.
               </p>
             ) : null}
+            {carried ? (
+              <p className="type-body rounded-md border-l-2 border-moonlight bg-raised px-3 py-2">
+                <span className="type-label block text-muted-foreground">From your close on {dayLabel(carried.day).replace(/ \d{4}$/, "")}</span>
+                {carried.text}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 id="today-plan" className="type-card-title">
                 Plan
@@ -282,6 +310,14 @@ export function LiveToday({
             <p className="type-label text-muted-foreground">
               {summary.trades === 0 ? "No trades today" : `${summary.trades} ${summary.trades === 1 ? "trade" : "trades"}${summary.withR < summary.trades ? ` · ${summary.withR} with R` : ""}`}
             </p>
+            {closeView === null ? (
+              <p role="note" className="type-label text-muted-foreground">Today&apos;s grades couldn&apos;t be read, so the summary waits.</p>
+            ) : closeView && closeView.graded > 0 ? (
+              <DaySummary s={closeView} />
+            ) : closeView && summary.trades > 0 ? (
+              <p className="type-label text-muted-foreground">Grade today&apos;s trades to see how the day kept your rules.</p>
+            ) : null}
+            {closeView?.bias || (closeView && closeView.sides.length) ? <PlanAgainstOutcome s={closeView} /> : null}
             {summary.ungraded > 0 ? (
               // The next step while trades wait: the screen's primary action (closing still works).
               <Link href={links.grade as Route} className={cn(buttonVariants(), "mt-2 self-start")}>
@@ -317,32 +353,26 @@ export function LiveToday({
             <h2 id="today-close" className="type-card-title">
               Close the day
             </h2>
-            <div className="flex flex-wrap gap-6">
-              {(
-                [
-                  ["Mood", mood, setMood],
-                  ["Sleep", sleep, setSleep],
-                  ["Confidence", confidence, setConfidence],
-                ] as const
-              ).map(([label, value, set]) => (
-                <label key={label} className="flex flex-col gap-1.5">
-                  <span className="type-label text-muted-foreground">{label} (1–10)</span>
-                  <select
-                    value={value ?? ""}
-                    disabled={closed}
-                    onChange={(e) => set(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
-                    className="h-9 w-32 rounded-md border border-(--control-border) bg-surface px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-                  >
-                    <option value="">Not set</option>
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="type-micro text-muted-foreground">{SCALE[label]}</span>
-                </label>
-              ))}
+            {closed ? (
+              // A closed day reads as text, so every value can still be reached and copied (Reopen to change it).
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+                {([["Mood", mood], ["Sleep", sleep], ["Confidence", confidence]] as const).map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="type-label text-muted-foreground">{k}</dt>
+                    <dd className="type-body tabular-nums">{v === null ? "Not set" : `${v} of 10`}</dd>
+                  </div>
+                ))}
+                <dt className="type-label text-muted-foreground">Day note</dt>
+                <dd className="type-body whitespace-pre-wrap">{note.trim() ? note : "None"}</dd>
+                <dt className="type-label text-muted-foreground">For tomorrow</dt>
+                <dd className="type-body">{tomorrow.trim() ? tomorrow.trim() : "None"}</dd>
+              </dl>
+            ) : (
+              <>
+            <div className="flex flex-col gap-4">
+              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={setMood} disabled={closed} />
+              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={setSleep} disabled={closed} />
+              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={setConfidence} disabled={closed} />
             </div>
             <label className="flex flex-col gap-1.5">
               <span className="type-label text-muted-foreground">Day note</span>
@@ -351,15 +381,38 @@ export function LiveToday({
                 onChange={(e) => setNote(e.currentTarget.value)}
                 disabled={closed}
                 maxLength={20_000}
-                className="min-h-[200px]"
-                placeholder="What went to plan, what didn't, and the one thing to change tomorrow."
+                rows={3}
+                className="min-h-[88px] max-h-[50vh] [field-sizing:content]"
+                placeholder="What went to plan, and what didn't."
               />
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="type-label text-muted-foreground">One thing for tomorrow</span>
+              <Input
+                value={tomorrow}
+                onChange={(e) => setTomorrow(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void save();
+                  }
+                }}
+                disabled={closed}
+                maxLength={280}
+                placeholder="Wait for the New York open before any entry."
+                aria-describedby="today-tomorrow-hint"
+              />
+              <span id="today-tomorrow-hint" className="type-micro text-muted-foreground">
+                Shows at the top of tomorrow&apos;s Prepare.
+              </span>
+            </label>
+              </>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               {closed ? (
                 <>
                   <p className="type-label text-muted-foreground">Closed at {clockIn(entry.closedAt!, timeZone)}</p>
-                  <Button variant="outline" onClick={() => close(false)} aria-disabled={busy || undefined}>
+                  <Button ref={reopenButton} variant="outline" onClick={() => close(false)} aria-disabled={busy || undefined}>
                     <RotateCcw aria-hidden strokeWidth={1.5} /> Reopen
                   </Button>
                 </>
@@ -369,7 +422,7 @@ export function LiveToday({
                     Save
                   </Button>
                   {/* Gold only once nothing is left to grade (Grade leads before then); closing still works. */}
-                  <Button variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || undefined}>
+                  <Button ref={closeButton} variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || undefined}>
                     <Flag aria-hidden strokeWidth={1.5} /> Close day
                   </Button>
                 </>
@@ -380,6 +433,91 @@ export function LiveToday({
           </section>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Today's grades in a few lines (audit P1-3): Discipline, rule breaks, within the rules, A+ and the rules missed. */
+function DaySummary({ s }: { s: CloseSummary }) {
+  return (
+    <div className="mt-2 flex flex-col gap-3 border-t border-border pt-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        <dt className="type-label text-muted-foreground">Discipline</dt>
+        <dd className="type-body tabular-nums">{s.discipline === null ? "—" : `${Math.round(s.discipline)}%`}</dd>
+        <dt className="type-label text-muted-foreground">Rule breaks</dt>
+        <dd className="type-body tabular-nums">
+          {s.ruleBreaks.count}
+          {s.ruleBreaks.count ? (
+            <span className={cn("type-label", signClass(s.ruleBreaks.netR))}>
+              {" · "}
+              {s.ruleBreaks.netR === null ? "no R" : formatR(s.ruleBreaks.netR)}
+              {s.ruleBreaks.withR < s.ruleBreaks.count && s.ruleBreaks.netR !== null ? ` (${s.ruleBreaks.withR} with R)` : ""}
+            </span>
+          ) : null}
+        </dd>
+        <dt className="type-label text-muted-foreground">Within the rules</dt>
+        <dd className="type-body tabular-nums">
+          {s.ruled ? `${s.within} of ${s.ruled}` : "—"}
+          {s.discretionary ? <span className="type-label text-muted-foreground"> · {plural(s.discretionary, "discretionary", "discretionary")}</span> : null}
+        </dd>
+        <dt className="type-label text-muted-foreground">A+</dt>
+        <dd className="type-body inline-flex items-center gap-1 tabular-nums">
+          {s.aPlus > 0 ? (
+            <span className="inline-flex text-bronze" aria-hidden="true">
+              <LaurelGlyph size={14} />
+            </span>
+          ) : null}
+          {s.aPlus}
+        </dd>
+      </dl>
+      {s.missed.length ? (
+        <div className="flex flex-col gap-1">
+          <p className="type-label flex items-baseline justify-between gap-3 text-muted-foreground">
+            <span>Rules missed today</span>
+            <span className="shrink-0">Net R of those trades</span>
+          </p>
+          <ul className="flex flex-col gap-1">
+            {s.missed.slice(0, 3).map((m) => (
+              <li key={m.text} className="type-label flex items-baseline justify-between gap-3">
+                <span className="min-w-0">{m.text}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">
+                  {m.times > 1 ? `×${m.times} · ` : ""}
+                  <span className={signClass(m.r)}>{m.r === null ? "no R" : formatR(m.r)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {s.missed.length > 3 ? <p className="type-micro text-muted-foreground">and {plural(s.missed.length - 3, "more rule")}</p> : null}
+        </div>
+      ) : s.ruled ? (
+        <p className="type-label text-muted-foreground">No rule missed today.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The plan's bias beside the day's trades by side (audit P1-3). Shown side by side; no verdict on it. */
+function PlanAgainstOutcome({ s }: { s: CloseSummary }) {
+  return (
+    <div className="mt-1 flex flex-col gap-1 border-t border-border pt-3">
+      <p className="type-label text-muted-foreground">Plan and outcome</p>
+      <p className="type-label">
+        <span className="text-muted-foreground">Bias: </span>
+        {s.bias ?? <span className="text-muted-foreground">none written</span>}
+      </p>
+      {s.sides.length ? (
+        <p className="type-label tabular-nums">
+          <span className="text-muted-foreground">Traded: </span>
+          {s.sides.map((x, i) => (
+            <span key={x.side}>
+              {i ? " · " : ""}
+              {x.trades} {x.side} <span className={signClass(x.netR)}>{x.netR === null ? "no R" : formatR(x.netR)}</span>
+            </span>
+          ))}
+        </p>
+      ) : (
+        <p className="type-label text-muted-foreground">No trades today.</p>
       )}
     </div>
   );

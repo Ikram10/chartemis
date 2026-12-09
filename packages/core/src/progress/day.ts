@@ -8,9 +8,9 @@
  * - Playbook match (4C note): an imported trade still waiting for its model keeps the rule "open",
  *   never "missed"; a discretionary trade still misses it (Q113).
  */
-import { journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, scoreDay, stopLossMatch, type DayScore, type JournalCheck, type RuleOutcome, type StopInput, type TradeLossInput } from "./progress";
+import { dayClosed, journalBy, maxLossPerDay, maxLossPerTrade, playbookMatch, scoreDay, stopLossMatch, type DayScore, type JournalCheck, type RuleOutcome, type StopInput, type TradeLossInput } from "./progress";
 
-export const PROGRESS_RULE_KEYS = ["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day"] as const;
+export const PROGRESS_RULE_KEYS = ["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day", "day-closed"] as const;
 export type ProgressRuleKey = (typeof PROGRESS_RULE_KEYS)[number];
 
 export interface ProgressRuleSetting {
@@ -45,6 +45,10 @@ export interface DayInput {
   readonly journalRecorded?: boolean;
   /** Closed by the user, or a past day. */
   readonly closed: boolean;
+  /** You closed the day in your journal (Today → Close): Day closed (audit P1-3). Absent = only a past day counts as closed by you. */
+  readonly journaled?: boolean;
+  /** A past day (today is never over, even once closed). Defaults to `closed`. */
+  readonly dayOver?: boolean;
   /** Now, "HH:MM" in the user's zone, while the day is open (today). */
   readonly now?: string;
   /** The day's live trades. */
@@ -95,6 +99,15 @@ export function dayChecks(input: DayInput): DayChecks {
   if (on.has("max-loss-per-day")) {
     // The stop is stored negative (settings: −2); Q61: open for the whole unfinished day.
     outcomes["max-loss-per-day"] = maxLossPerDay(input.worstRealisedPct, input.closed, input.dailyStopPct === null ? null : -Math.abs(input.dailyStopPct));
+  }
+  if (on.has("day-closed")) {
+    outcomes["day-closed"] = dayClosed({
+      journaled: input.journaled ?? false,
+      dayOver: input.dayOver ?? input.closed,
+      traded: input.trades.length > 0,
+      planned: input.planFirstSavedAt !== null,
+      ...(input.journalRecorded === false ? { recorded: false } : {}),
+    });
   }
   const score = scoreDay(Object.values(outcomes));
   // Q61/Q62: an unfinished day neither extends nor breaks a streak, even with no rule left open.
