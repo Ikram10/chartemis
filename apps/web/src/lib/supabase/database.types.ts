@@ -1514,6 +1514,7 @@ export type Database = {
           rev: number
           risk: number | null
           save_hash: string | null
+          sized_balance: number | null
           session: string | null
           source: string
           stop: number | null
@@ -1559,6 +1560,7 @@ export type Database = {
           rev?: number
           risk?: number | null
           save_hash?: string | null
+          sized_balance?: number | null
           session?: string | null
           source?: string
           stop?: number | null
@@ -1603,6 +1605,7 @@ export type Database = {
           rev?: number
           risk?: number | null
           save_hash?: string | null
+          sized_balance?: number | null
           session?: string | null
           source?: string
           stop?: number | null

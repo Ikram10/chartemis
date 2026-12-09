@@ -6,11 +6,14 @@
  * `tradePayload`, `tradeProblems`) on the user's own accounts, instruments, models and settings, and
  * calls one 0018 function. A refusal comes back in plain words.
  */
-import { checkExcursionFills, tradePayload, tradeProblems } from "@chartemis/core";
+import { checkExcursionFills, NOTIONAL_BALANCE, tradePayload, tradeProblems } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { deriveTradeForm, entryFormOf, sessionFor } from "@/components/entry/entry-context";
 import type { SaveTradeResult } from "@/components/entry/add-trade";
+import { loadAccount } from "@/lib/accounts/data";
 import { requireUser } from "@/lib/auth/user";
+import { sessionEvents } from "@/lib/backtest/workbench";
+import { balanceBefore } from "@/lib/grading/equity";
 import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
@@ -81,6 +84,16 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
   if (session && parsed.model !== session.modelId) return { ok: false, message: "A session's trades use its model." };
   const derived = deriveTradeForm(parsed, ctx);
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
+  const supabase = await createClient();
+  // Q190: a session trade stores the session's running balance before it opened (as quick entry
+  // does; the notional 10,000 at or below 0), so grading checks its risk on that (Q183).
+  let sizedBalance: number | null = null;
+  if (session && derived.openedAt) {
+    const [full, events] = await Promise.all([loadAccount(parsed.accountId), sessionEvents(supabase, session.id)]);
+    if (!full || !events) return { ok: false, message: "The session's balance couldn't be read just now. Try again." };
+    const b = balanceBefore(full.baseBalance, events, derived.openedAt.getTime());
+    sizedBalance = b >= 0.01 ? b : NOTIONAL_BALANCE;
+  }
   const payload = tradePayload({
     id,
     accountId: parsed.accountId,
@@ -94,6 +107,7 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
     backtestSessionId: session?.id ?? null,
     // The rates it was worked out on (0031 refuses them if the session's changed since).
     fxRates: session?.rates ?? {},
+    sizedBalance,
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
@@ -105,7 +119,6 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
       return { ok: false, message: "Your MAE and MFE no longer reach every fill. Clear them on the trade page first, or check the fills." };
     }
   }
-  const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_trade", { p_trade: payload as unknown as Json, p_rev: existing?.rev ?? 0 });
   if (error || typeof data !== "number") {
     const r = refused(error ?? {});

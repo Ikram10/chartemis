@@ -63,6 +63,18 @@ describe("importPayload (a cTrader position as import_trades saves it)", () => {
     expect(tradeProblems(p)).toEqual([]);
   });
 
+  it("Q199: into a session, a pip value in another currency uses the session's rate; the rates and balance ride along", () => {
+    // A GBP account: EUR/USD's pip value is $10 a lot, so at 0.79 it is £7.90; 10 lots × 10 pips = £790.
+    const p = payloadOf(trade, { accountCurrency: "GBP", session: { rates: { USD: 0.79 }, sizedBalance: 101950.456 } });
+    expect(p).toMatchObject({ rStatus: "ok", risk: expect.closeTo(790, 6), r: expect.closeTo(1950 / 790, 9), fxRates: { USD: 0.79 }, sizedBalance: 101950.46 });
+    expect(tradeProblems(p)).toEqual([]);
+    // No rate for the currency: no R still (Q115), the rates still sent.
+    expect(payloadOf(trade, { accountCurrency: "GBP", session: { rates: {}, sizedBalance: null } })).toMatchObject({ rStatus: "no-pip-value", r: null, fxRates: {} });
+    // A live account's import sends neither.
+    expect(payloadOf(trade)).not.toHaveProperty("fxRates");
+    expect(payloadOf(trade)).not.toHaveProperty("sizedBalance");
+  });
+
   it("USD/CAD: risk at the entry rate's pip value", () => {
     const t = tradeOf(row({ symbol: "USDCAD.raw", side: "Buy", volume: "10", close: "2026-11-19T11:57:00", closePrice: "1.39400", profit: "1434.72", commission: "-50.00", stop: "1.38900", target: "" }).replace(",1.08425,", ",1.39000,"));
     const p = payloadOf(t, { instrument: USDCAD });
