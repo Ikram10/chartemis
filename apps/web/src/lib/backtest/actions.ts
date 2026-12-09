@@ -5,7 +5,7 @@
  * field, checks it with core `sessionProblems` on the user's own backtest accounts and models, and
  * calls one 0027 function. A refusal comes back in plain words.
  */
-import { deriveEntry, isValidTimeZone, parseWallTime, quickEntryForm, sessionProblems, tradePayload, tradeProblems, type ExitReason, type QuickEntryProblem, type QuickEntryRow } from "@chartemis/core";
+import { deriveEntry, isValidTimeZone, parseWallTime, quickEntryForm, quickExcursionCheck, sessionProblems, tradePayload, tradeProblems, type ExitReason, type QuickEntryProblem, type QuickEntryRow } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { loadAccount, loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { toSavePayload } from "@/lib/accounts/mapping";
@@ -146,7 +146,7 @@ export async function setSessionArchived(id: unknown, archived: unknown, rev: un
   return { ok: true, id, rev: res.data };
 }
 
-export type QuickTradeResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string };
+export type QuickTradeResult = { readonly ok: true; readonly id: string; readonly rev: number; readonly note?: string } | { readonly ok: false; readonly message: string };
 
 const QUICK_PROBLEM: Record<QuickEntryProblem, string> = {
   times: "The close is before the open.",
@@ -171,11 +171,17 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   // A retry of a save that went through: the trade is already in this session, so say so. (Its size is
   // worked out again on each try, and a trade closed in between could change it, so save_trade's
   // same-payload check can't be relied on here.)
-  const prior = await supabase.from("trades").select("rev, backtest_session_id").eq("id", id).maybeSingle();
+  const prior = await supabase.from("trades").select("rev, backtest_session_id, mae").eq("id", id).maybeSingle();
   if (prior.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (prior.data) {
-    return prior.data.backtest_session_id === sessionId ? { ok: true, id, rev: prior.data.rev } : { ok: false, message: "This row was already saved elsewhere. Reload the page." };
+    if (prior.data.backtest_session_id !== sessionId) return { ok: false, message: "This row was already saved elsewhere. Reload the page." };
+    // The trade went in but its MAE and MFE may not have: set them now, as the first try would have.
+    if (input.row.excursion && prior.data.mae === null) return withExcursion(supabase, id, prior.data.rev, input.row);
+    return { ok: true, id, rev: prior.data.rev };
   }
+  // Q6 on every fill (Q128: a typed MAE/MFE that breaks it is never saved), before the trade itself.
+  const excursion = quickExcursionCheck(input.row);
+  if (!excursion?.ok) return { ok: false, message: EXCURSION_PROBLEM };
   const s = await supabase.from("backtest_sessions").select("id, account_id, model_id, risk_pct, commission_per_lot, fx_rates, chart_zone, archived_at").eq("id", sessionId).maybeSingle();
   if (s.error) return { ok: false, message: "Your session couldn't be read just now. Try again." };
   if (!s.data) return { ok: false, message: "This session is no longer available. Reload the page." };
@@ -225,6 +231,21 @@ export async function saveQuickTrade(sessionId: unknown, row: unknown, id: unkno
   if (res.error || typeof res.data !== "number") return { ok: false, message: refused(res.error ?? {}).message };
   revalidatePath("/backtest", "layout");
   revalidatePath("/trades");
+  return input.row.excursion ? withExcursion(supabase, id, res.data, input.row) : { ok: true, id, rev: res.data };
+}
+
+const EXCURSION_PROBLEM = "MAE and MFE must reach every fill: MAE at or beyond the entry and every exit on the loss side, MFE on the profit side.";
+
+/**
+ * The row's MAE and MFE onto the trade just saved (0020 `set_trade_excursion`, which checks Q6 again).
+ * The trade stays saved if this fails; the result says so, and the values can be typed on its page.
+ */
+async function withExcursion(supabase: Awaited<ReturnType<typeof createClient>>, id: string, rev: number, row: QuickEntryRow): Promise<QuickTradeResult> {
+  const x = row.excursion!;
+  const res = await supabase.rpc("set_trade_excursion", { p_id: id, p_mae: x.mae, p_mfe: x.mfe, p_rev: rev });
+  if (res.error || typeof res.data !== "number") {
+    return { ok: true, id, rev, note: `MAE and MFE weren't saved: ${refused(res.error ?? {}).message} Add them on the trade's page.` };
+  }
   return { ok: true, id, rev: res.data };
 }
 

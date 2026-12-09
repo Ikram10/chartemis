@@ -1,5 +1,5 @@
 import "server-only";
-import { EXIT_REASONS, instrumentSpec, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot, type SizeUnit, type StepName } from "@chartemis/core";
+import { EXIT_REASONS, excursionInR, instrumentSpec, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot, type SizeUnit, type StepName } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -33,6 +33,8 @@ export interface LiveTrade extends AnalyticsTrade {
   readonly accountId: string;
   /** How the last exit happened (0032, typed trades only); null when not recorded. */
   readonly exitReason?: ExitReason | null;
+  /** Typed MAE and MFE in stop distances from entry (core `excursionInR`); null without both or a stop (audit P0-7). */
+  readonly excursionR?: { readonly mae: number; readonly mfe: number } | null;
   /** The instrument's price step and size unit (V1.2 P2-a), so pips and sizes are never added across them; pips and lots when unknown. */
   readonly stepName?: StepName;
   readonly sizeUnit?: SizeUnit;
@@ -178,7 +180,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     (f, t) => {
       const q = supabase
         .from("trades")
-        .select("id, account_id, backtest_session_id, instrument_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason")
+        .select("id, account_id, backtest_session_id, instrument_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason, entry, stop, mae, mfe")
         .in("account_id", ids);
       return (scope.kind === "backtest" && scope.session ? q.eq("backtest_session_id", scope.session) : q)
         .is("archived_at", null)
@@ -245,6 +247,10 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         stepName: specOf.get(t.instrument_id)?.stepName ?? "pip",
         sizeUnit: specOf.get(t.instrument_id)?.unit ?? "lot",
         exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
+        excursionR:
+          t.stop !== null && t.mae !== null && t.mfe !== null && t.entry !== null
+            ? excursionInR({ direction: t.direction === "short" ? "short" : "long", entry: t.entry, stop: t.stop, mae: t.mae, mfe: t.mfe })
+            : null,
         tags: tagsOf.get(t.id) ?? [],
         // An unreadable snapshot can't show a hard miss, so it never counts as a clean graded trade (Q154).
         graded: review !== undefined && review.schema === 1 && sectionsOf(review.groups) !== null,

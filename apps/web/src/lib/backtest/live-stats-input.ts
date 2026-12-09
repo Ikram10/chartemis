@@ -28,10 +28,12 @@ export function liveStatsInput(
   const setups = setupsCategories.map((c) => ({ c, n: used(c.id) })).sort((a, b) => b.n - a.n)[0]?.c;
   // Exit reasons from the same read as the trades they label (0032), so none is lost to a smaller read.
   const exits = new Map(dataset.trades.map((t) => [t.id, t.exitReason ?? null]));
+  const excursions = new Map(dataset.trades.map((t) => [t.id, t.excursionR ?? null]));
   return {
     trades,
     ...(setups ? { setups: { id: setups.id, label: setups.label } } : {}),
     exitReasonOf: (id) => exits.get(id) ?? null,
+    excursionOf: (id) => excursions.get(id) ?? null,
     ...(ids && wholeSession ? { allTrades: dataset.trades } : {}),
     grades: dataset.grades,
     models: models.map((m) => ({

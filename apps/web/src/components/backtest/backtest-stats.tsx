@@ -12,13 +12,13 @@ import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
 import { SignedRText } from "@/components/reports/stat-parts";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
-import type { BtGrid, BtStatsView } from "@/lib/backtest/stats";
+import type { BtExcursion, BtGrid, BtStatsView } from "@/lib/backtest/stats";
 import { formatR } from "@/lib/format";
 import type { BucketSection, RepBucket } from "@/lib/reports/buckets";
 import { unitFor } from "@/lib/view-mode";
 import type { CohortPick } from "@/lib/backtest/view";
 import { cn } from "@/lib/utils";
-import { AllLoggedLine, FigureRow } from "./backtest-lab";
+import { AllLoggedLine, Fig, FigureRow } from "./backtest-lab";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const R = unitFor("r");
@@ -273,6 +273,36 @@ function EdgeSummary({ sections }: { sections: readonly BucketSection[] }) {
   );
 }
 
+/**
+ * How far the trades ran (audit P0-7): mean MFE and MAE in R of the stop, and how much of the best price
+ * reached the winners kept. From the trades with MAE and MFE typed in the row (or on the trade page).
+ */
+function ExcursionCard({ x, of }: { x: BtExcursion; of: number }) {
+  const small = isSmallSample(x.trades);
+  return (
+    <section aria-labelledby="bt-excursion" className="card-surface flex max-w-[1322px] flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="bt-excursion" className="type-card-title">
+          Reached while open
+        </h2>
+        <span className="type-label text-muted-foreground">{`${x.trades} of ${trades(of)} with MAE and MFE`}</span>
+        {small ? <LowSamplePill text={`${trades(x.trades)} with MAE and MFE: fewer than 10, so these figures are greyed.`} /> : null}
+      </div>
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3">
+        <Fig label="Average MFE" tip="The best price reached while open, in R of the stop distance from entry.">
+          <SignedRText value={x.mfeR} muted={small} />
+        </Fig>
+        <Fig label="Average MAE" tip="The worst price reached while open, in R of the stop distance from entry.">
+          <SignedRText value={x.maeR} muted={small} />
+        </Fig>
+        <Fig label={`Winners kept (of ${x.winners})`} muted={small} tip="For each winner, its R after costs as a share of its MFE, averaged. Low means exits leave much of the move.">
+          {x.kept === null ? "— no winners" : `${Math.round(x.kept * 100)}% of the move`}
+        </Fig>
+      </dl>
+    </section>
+  );
+}
+
 /** The index after which the grid sits: the Sessions section, else Instruments, else the start. */
 const gridAfter = (shown: readonly BucketSection[]) => {
   const session = shown.findIndex((s) => s.id === "session");
@@ -344,6 +374,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
                 <ModelRules m={m} />
               </div>
             ))}
+            {view.excursion ? <ExcursionCard x={view.excursion} of={figures.trades} /> : null}
             {allLine ? (
               <p className="type-label card-surface px-5 py-3 text-muted-foreground">
                 <span className="font-medium text-foreground">All trades in one bucket:</span> {allLine}

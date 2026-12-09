@@ -48,3 +48,19 @@ describe("parseQuickRow", () => {
     expect(parseQuickRow(v)).toBeNull();
   });
 });
+
+describe("parseQuickRow: MAE and MFE (audit P0-7)", () => {
+  const base = { symbol: "EURUSD", openTime: "2026-03-23T08:20", closeTime: "2026-03-23T10:05", direction: "long", entry: 1.0862, stop: 1.0848, target: 1.089, exit: 1.089 };
+  it("keeps both prices", () => {
+    expect(parseQuickRow({ ...base, excursion: { mae: 1.0855, mfe: 1.0895 } })?.row.excursion).toEqual({ mae: 1.0855, mfe: 1.0895 });
+  });
+  it("absent or null is none", () => {
+    expect(parseQuickRow(base)?.row.excursion).toBeUndefined();
+    expect(parseQuickRow({ ...base, excursion: null })?.row.excursion).toBeUndefined();
+  });
+  it("one price, or one that doesn't read, makes the row unreadable", () => {
+    expect(parseQuickRow({ ...base, excursion: { mae: 1.0855 } })).toBeNull();
+    expect(parseQuickRow({ ...base, excursion: { mae: -1, mfe: 1.09 } })).toBeNull();
+    expect(parseQuickRow({ ...base, excursion: [1, 2] })).toBeNull();
+  });
+});
