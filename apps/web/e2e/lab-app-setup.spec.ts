@@ -101,7 +101,7 @@ test("Today card states: a hit hero with other accounts, All limits open, trades
   const several = page.locator("section[aria-labelledby=today-several]");
   await expect(several).toContainText("Stop for today · your daily stop is hit");
   await expect(several).toContainText("Personal 50k");
-  await expect(several).toContainText("uses live equity");
+  await expect(several).toContainText("Prop 25kits limit uses equity");
   await expect(several.getByText("Limit hit")).toBeVisible();
   await expect(several).toContainText("None left · 2 over");
   // 1R differs by account, so it is shown on each account's line, not beside Risk per trade.

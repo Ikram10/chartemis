@@ -739,6 +739,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "V1.1 P0-7: a hit hero with other accounts (one with no firm limit, one that needs live equity), All limits open, trades over the limit, and every limit hit.",
   },
   {
+    path: "/lab/app-shell/today/open-pnl" as Route,
+    title: "Signed-in app, open P&L for equity-based limits",
+    description: "Audit P0-5: two prop accounts whose limits are measured from equity, one before open P&L is typed (Enter open P&L) and one after (room from balance + open P&L, \"up to\" where a trailed high is assumed), on the Today and challenge cards.",
+  },
+  {
     path: "/lab/app-shell/with-trades" as Route,
     title: "Signed-in app, with trades",
     description: "The fixture month through the live ledger and KPI maths: the KPI row, the challenge card and the Today card on real balances, buffers and trading days (4B-iii-a).",

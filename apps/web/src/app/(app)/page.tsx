@@ -1,4 +1,5 @@
 import { wallTime } from "@chartemis/core";
+import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
@@ -341,6 +342,7 @@ async function Today({ place }: { place: "top" | "below" }) {
       settings={saved.settings}
       accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
       links={{ accounts: "/settings/accounts" }}
+      openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}
       toGrade={waiting ? { count: waiting, href: "/grade" } : null}
       news={news}
       tradesToday={day?.settings ? day.summary.trades : null}

@@ -12,11 +12,11 @@ import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 const dayLabel = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** A floor's state as a chip. Crimson only for a limit hit (Q19); a warning is ochre; info is moonlight; clear is neutral. */
-function StateChip({ state }: { state: FloorState }) {
+function StateChip({ state, asksOpen = false }: { state: FloorState; asksOpen?: boolean }) {
   const styles: Record<FloorState, { text: string; className: string }> = {
     clear: { text: "Clear", className: "bg-raised text-muted-foreground" },
     hit: { text: "Limit hit", className: "bg-crimson/15 text-crimson" },
-    "needs-equity": { text: "Needs live equity", className: "bg-moonlight/15 text-moonlight" },
+    "needs-equity": { text: asksOpen ? "Needs open P&L" : "Needs live equity", className: "bg-moonlight/15 text-moonlight" },
     "limit-above-base": { text: "Limit above the base balance", className: "chip-warn" },
   };
   const s = styles[state];
@@ -72,7 +72,8 @@ export function ChallengeCard({
   const headingId = useId();
   const { target, daily, maxLoss, tradingDays, today, oneR, riskPct } = view;
   /** Room left above a floor, or how far past it the balance is. R is rounded down (`rLeftText`). */
-  const roomText = (room: number, roomR: number | null) => (room >= 0 ? `Room ${money(room)}${roomR === null ? "" : ` · ${rLeftText(roomR)}`}` : `Over by ${money(-room)}`);
+  const roomText = (room: number, roomR: number | null, estimate = false) =>
+    room >= 0 ? `Room ${estimate ? "up to " : ""}${money(room)}${roomR === null ? "" : ` · ${rLeftText(roomR)}`}` : `Over by ${money(-room)}`;
   // R leads in R mode (R is the default, §4) and in privacy, where money is hidden; otherwise money leads.
   const leadR = today?.r !== null && today?.r !== undefined && (mode === "r" || hidden);
   const showToday = today && riskPct !== undefined;
@@ -125,6 +126,7 @@ export function ChallengeCard({
               )}
               <span className="type-label text-muted-foreground tabular-nums">
                 {today.binding === "daily" ? "The daily loss limit comes first." : "The max loss limit comes first."}
+                {(today.binding === "daily" ? daily?.estimate : maxLoss?.estimate) ? " Up to this: its highest equity isn't entered." : null}
                 {oneR !== null && riskPct ? ` 1R = ${money(oneR)}, your ${riskPct}% Risk per trade.` : null}
                 {riskPct === null ? (
                   <>
@@ -146,7 +148,9 @@ export function ChallengeCard({
         ) : riskPct !== undefined && [daily?.state, maxLoss?.state].includes("needs-equity") ? (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
-            <dd className="type-body text-muted-foreground">Needs live equity (open-position prices), not tracked yet.</dd>
+            <dd className="type-body text-muted-foreground">
+              {view.openAsks.length ? "Needs your open P&L: enter it on the Today card." : "Needs live equity (open-position prices), not tracked yet."}
+            </dd>
           </div>
         ) : null}
         <div className={cn("flex flex-col gap-1.5 sm:col-span-2", !hideToday && (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>
@@ -155,6 +159,11 @@ export function ChallengeCard({
             {money(view.balance)}
             <span className="type-label font-normal text-muted-foreground">{noTrades ? "No trades yet: the base balance." : "% limits are of the base balance."}</span>
           </dd>
+          {view.open ? (
+            <dd className="type-label tabular-nums text-muted-foreground">
+              Equity {money(view.open.equity)}, with the open P&amp;L you typed ({hidden ? MASK : formatMoney(view.open.entry.pnl, CURRENCY_SYMBOL[currency])}).
+            </dd>
+          ) : null}
         </div>
         {target ? (
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
@@ -176,10 +185,10 @@ export function ChallengeCard({
             <dd className="flex flex-col gap-1.5">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="type-body font-medium tabular-nums">{daily.floor === null ? "—" : money(daily.floor)}</span>
-                <StateChip state={daily.state} />
+                <StateChip state={daily.state} asksOpen={view.openAsks.length > 0} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
-                {daily.room === null || hideToday ? "" : roomText(daily.room, daily.roomR)}
+                {daily.room === null || hideToday ? "" : roomText(daily.room, daily.roomR, daily.estimate)}
                 {/* The firm's day only means something once the account is trading. */}
                 {noTrades ? null : `${daily.room === null || hideToday ? "" : " · "}Firm's trading day began ${dayLabel(daily.firmDay)}, ${daily.resetTime} ${daily.resetZone.replaceAll("_", " ")}`}
               </span>
@@ -192,10 +201,10 @@ export function ChallengeCard({
             <dd className="flex flex-col gap-1.5">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="type-body font-medium tabular-nums">{maxLoss.floor === null ? "—" : money(maxLoss.floor)}</span>
-                <StateChip state={maxLoss.state} />
+                <StateChip state={maxLoss.state} asksOpen={view.openAsks.length > 0} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
-                {maxLoss.room === null || hideToday ? "" : `${roomText(maxLoss.room, maxLoss.roomR)} · `}
+                {maxLoss.room === null || hideToday ? "" : `${roomText(maxLoss.room, maxLoss.roomR, maxLoss.estimate)} · `}
                 {maxLoss.kind === "static" ? "Fixed floor" : "Trailing floor"}
               </span>
             </dd>
