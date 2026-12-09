@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dayChecks, playbookMatchDay, PROGRESS_RULE_KEYS, type DayInput, type DayTrade } from "./day";
 
-const RULES = PROGRESS_RULE_KEYS.map((key) => ({ key, enabled: true, limitTime: key === "journal-by" ? "07:00" : null }));
+// The five trading-day rules; Day closed (audit P1-3) has its own tests below.
+const RULES = PROGRESS_RULE_KEYS.filter((k) => k !== "day-closed").map((key) => ({ key, enabled: true, limitTime: key === "journal-by" ? "07:00" : null }));
 // 19 Nov (fixtures.md): short EUR/USD 08:42, stop on the loss side, risk 1% of the balance, +1.95R.
 const T19: DayTrade = {
   openedAt: "08:42:00",
@@ -77,5 +78,30 @@ describe("dayChecks (4D-i: a day's Progress results, worked out on read)", () =>
     const d = dayChecks({ ...DAY, closed: true, planFirstSavedAt: null, journalRecorded: false });
     expect(d.outcomes["journal-by"]).toBe("not-recorded");
     expect(d.score).toMatchObject({ met: 4, decided: 4, perfect: true });
+  });
+});
+
+describe("Day closed (audit P1-3, the Reflect rule)", () => {
+  const ON = [{ key: "day-closed" as const, enabled: true, limitTime: null }];
+  const base: DayInput = { rules: ON, planFirstSavedAt: null, closed: true, trades: [], worstRealisedPct: null, dailyStopPct: null };
+  const trade = { openedAt: "08:00:00", model: "m", discretionary: false, awaitingModel: false, direction: "long", entry: 1.1, stop: 1.09, net: 10, risk: 10, commission: 0, swap: 0, riskPct: 1, capPct: 1 } as DayTrade;
+  it("is met once you close the day, a no-trade day included", () => {
+    expect(dayChecks({ ...base, journaled: true }).outcomes["day-closed"]).toBe("met");
+  });
+  it("stays open today until closed", () => {
+    expect(dayChecks({ ...base, closed: false, now: "12:00", dayOver: false, trades: [trade] }).outcomes["day-closed"]).toBe("open");
+  });
+  it("misses a past day you traded or planned on and never closed", () => {
+    expect(dayChecks({ ...base, trades: [trade] }).outcomes["day-closed"]).toBe("missed");
+    expect(dayChecks({ ...base, planFirstSavedAt: "06:40:00" }).outcomes["day-closed"]).toBe("missed");
+  });
+  it("doesn't apply to a past day with no trade and no plan", () => {
+    expect(dayChecks(base).outcomes["day-closed"]).toBe("not-applicable");
+  });
+  it("is not recorded before your journal start (Q142)", () => {
+    expect(dayChecks({ ...base, trades: [trade], journalRecorded: false }).outcomes["day-closed"]).toBe("not-recorded");
+  });
+  it("turned off, it isn't scored", () => {
+    expect(dayChecks({ ...base, rules: [{ key: "day-closed", enabled: false, limitTime: null }], trades: [trade] }).outcomes["day-closed"]).toBeUndefined();
   });
 });

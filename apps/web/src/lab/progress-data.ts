@@ -5,6 +5,7 @@
  */
 
 import {
+  dayClosed,
   journalBy,
   maxLossPerDay,
   maxLossPerTrade,
@@ -17,6 +18,7 @@ import {
 } from "@chartemis/core";
 import type { HeatMapCell } from "@/components/heat-map";
 import {
+  closedShare,
   progressHeatMap,
   progressSummary as sharedSummary,
   ruleSummaries as sharedSummaries,
@@ -60,6 +62,7 @@ export const PROGRESS_RULES: readonly ProgressRuleRow[] = [
     enabled: true,
     src: "risk_management.md §3 (the London/NY FX template)",
   },
+  { id: "day-closed", userId: LAB_USER_ID, stage: "reflect", title: "Day closed", format: "closed", condition: "Day closed on Today → Close, the same day", enabled: true, src: "Audit P1-3 (Ikram, 9 Dec 2026)" },
 ];
 
 /** The Journal by rule's limit, from its row. */
@@ -127,6 +130,11 @@ function dayChecks(dom: number): ProgressCheckRow[] {
     ),
     check("max-loss-trade", maxLossPerTrade(lossInputs), trades.length ? `${lossInputs.filter((t) => tradeWithinMaxLoss(t) === true).length} of ${lossInputs.filter((t) => tradeWithinMaxLoss(t) !== null).length}` : null),
     check("max-loss-day", maxLossPerDay(drawdown ? drawdown.pct : null, !isToday, LAB_SETTINGS.risk.dailyStopPct), null, drawdown?.pct),
+    check(
+      "day-closed",
+      dayClosed({ journaled: !!entry?.finishedAt, dayOver: !isToday, traded: trades.length > 0, planned: planTime !== null }),
+      null,
+    ),
   ];
 }
 
@@ -170,6 +178,8 @@ function averageOf(id: RuleId): RuleSummary["average"] {
       const avg = losses.reduce((a, t) => a + t.r, 0) / losses.length;
       return { kind: "text", text: `avg loss ${minus(avg, 2)}R (${losses.length} trades)` };
     }
+    case "day-closed":
+      return closedShare(PROGRESS_DAYS);
     case "max-loss-day": {
       const dd = dailyDrawdowns();
       return { kind: "pct-of-balance", pct: dd.averagePct, suffix: `avg worst dip over ${dd.days.length} days` };
@@ -183,6 +193,7 @@ const AVERAGES = (): Record<RuleId, RuleSummary["average"]> => ({
   "stop-loss-match": averageOf("stop-loss-match"),
   "max-loss-trade": averageOf("max-loss-trade"),
   "max-loss-day": averageOf("max-loss-day"),
+  "day-closed": averageOf("day-closed"),
 });
 
 export const ruleSummaries = (): RuleSummary[] => sharedSummaries(PROGRESS_RULES, PROGRESS_DAYS, today(), AVERAGES());

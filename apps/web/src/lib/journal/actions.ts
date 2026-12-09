@@ -18,6 +18,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isRev = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e9;
 const scale = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 10 ? v : undefined);
+/** The line for tomorrow (0033): one line of at most 280 characters; blank is none. */
+const line = (v: unknown): string | null | undefined => {
+  if (v === null) return null;
+  if (typeof v !== "string" || /[\r\n\u2028\u2029\u0085]/.test(v)) return undefined;
+  const t = v.trim();
+  return !t ? null : [...t].length <= 280 ? t : undefined;
+};
 const text = (v: unknown): string | null | undefined => (v === null ? null : typeof v === "string" && v.length <= 20_000 ? v : undefined);
 
 const fail = (error: { code?: string; message?: string } | null): JournalResult => {
@@ -29,12 +36,13 @@ const refresh = () => {
   for (const path of ["/today", "/today/close", "/progress", "/progress/edit", "/"]) revalidatePath(path);
 };
 
-/** Save a day's plan, mood, sleep, confidence and note. The plan's first-saved time is kept by 0022 (Q72). */
+/** Save a day's plan, mood, sleep, confidence, note and (optionally) its line for tomorrow. The plan's first-saved time is kept by 0022 (Q72). */
 export async function saveDailyEntry(day: unknown, rev: unknown, input: unknown): Promise<JournalResult> {
   await requireUser("/today");
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : null;
   if (typeof day !== "string" || !DAY.test(day) || !isRev(rev) || !o) return { ok: false, message: UNREADABLE };
-  const doc = { plan: text(o.plan), mood: scale(o.mood), sleep: scale(o.sleep), confidence: scale(o.confidence), note: text(o.note) };
+  const doc = { plan: text(o.plan), mood: scale(o.mood), sleep: scale(o.sleep), confidence: scale(o.confidence), note: text(o.note), ...(Object.hasOwn(o, "tomorrow") ? { tomorrow: line(o.tomorrow) } : {}) };
+  if ("tomorrow" in doc && doc.tomorrow === undefined) return { ok: false, message: "The line for tomorrow is one line of at most 280 characters." };
   if (Object.values(doc).some((v) => v === undefined)) return { ok: false, message: "Mood, sleep and confidence are whole numbers from 1 to 10; a plan or note is at most 20,000 characters." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_daily_entry", { p_day: day, p: doc as unknown as Json, p_rev: rev });
@@ -60,6 +68,7 @@ const KEY: Readonly<Record<RuleId, string>> = {
   "stop-loss-match": "stop-loss-match",
   "max-loss-trade": "max-loss-per-trade",
   "max-loss-day": "max-loss-per-day",
+  "day-closed": "day-closed",
 };
 
 /** Turn one Progress rule on or off; Journal by also takes its time. */

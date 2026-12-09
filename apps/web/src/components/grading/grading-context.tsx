@@ -12,6 +12,8 @@ export interface GradingContextValue {
   /** Where "All graded" leads back to, and its words. */
   readonly homeHref: string;
   readonly homeLabel: string;
+  /** Today → Close, offered as the next step once the queue is clear (audit P2-2); absent where it doesn't apply (a backtest session). */
+  readonly closeHref?: string;
   /** A line under "All graded", such as the lab's "kept in this tab only". */
   readonly note?: string;
 }

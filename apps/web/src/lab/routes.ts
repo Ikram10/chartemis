@@ -721,7 +721,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/day/close" as Route,
     title: "Real Today, Close",
-    description: "4D-i: today's result, mood, sleep and confidence, the day note and Close day (secondary while a trade waits to be graded).",
+    description: "4D-i: today's result, mood, sleep and confidence as 1–10 pills, the day note, one line for tomorrow and Close day (secondary while a trade waits to be graded).",
+  },
+  {
+    path: "/lab/app-shell/day/close/graded" as Route,
+    title: "Real Today, Close with grades",
+    description: "Audit P1-3: the day's summary from its stored grades (within the rules, A+, Discipline, rule breaks, the rules missed), the plan's bias beside the trades, and Close day as the primary.",
   },
   {
     path: "/lab/app-shell/today" as Route,

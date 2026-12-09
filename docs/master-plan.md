@@ -86,8 +86,8 @@ Slogans (one home each): "Quantify the hunt." brand line · "The anatomy of a pe
 | trade_tags · trade_rule_results | Tags; each rule's result on the trade (Phase 4) | trade_id, tag_id · trade_id, rule_id, result (met/missed/na), reason |
 | trade_reviews | Graded review (Phase 4) | model_id, snapshot jsonb (the rules as graded, 3R `GradeSnapshot`), score, verdict, A+ flag, improvement |
 | trade_emotions | Per-trade emotion tag | trade_id, emotion |
-| daily_entries | Day journal + ritual | date, account, memo, recap, mood, sleep, confidence, ritual stage timestamps, finished_at |
-| progress_rules / progress_checks | Progress Tracker | stage, format, limit, enabled · date, rule, value, passed |
+| daily_entries | Day journal + ritual | date, account, memo, recap, mood, sleep, confidence, ritual stage timestamps, finished_at, tomorrow (one line shown on the next Prepare; 0033) |
+| progress_rules / progress_checks | Progress Tracker (six rules since 0033: Day closed under Reflect) | stage, format, limit, enabled · date, rule, value, passed |
 | notes / note_folders / templates (0024, 4E-i) | Notebook | folder: name, kind (trade/day/recap/free built in, backtest from 0027, custom yours), sort, default_template_id · note: folder_id, trade_id (one note per trade), backtest_session_id (0027, one note per session), title, body (the editor's JSON), body_text (for search), favorite, trashed_at · template: name, kind (day/note), body (plain text), template_key (copied from London/NY FX). Daily Journal and Sessions Recap read `daily_entries` (no copy) |
 | attachment_uploads (0025, 4E-ii) | Upload reservations: Storage accepts a file only at a reserved, unexpired path | id, trade_id / day / note_id, path, expires_at (an hour); counted against the caps |
 | attachments (0025, 4E-ii) | Screenshots on a trade, a journal day or a note | trade_id / day / note_id (exactly one), path (`<user_id>/<id>.<png|jpg>` in the private `attachments` bucket), mime, size_bytes; 20 per owner, 900 MB per user |

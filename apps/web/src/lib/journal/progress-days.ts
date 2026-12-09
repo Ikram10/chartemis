@@ -72,9 +72,10 @@ export const RULE_ID: Readonly<Record<ProgressRuleKey, RuleId>> = {
   "stop-loss-match": "stop-loss-match",
   "max-loss-per-trade": "max-loss-trade",
   "max-loss-per-day": "max-loss-day",
+  "day-closed": "day-closed",
 };
 
-/** The five rules as the screen shows them, from your saved settings. */
+/** The six rules as the screen shows them, from your saved settings. */
 export function ruleRows(rules: readonly (ProgressRuleSetting & { readonly rev?: number })[], dailyStopPct: number | null): ProgressRuleRow[] {
   const row = (key: ProgressRuleKey) => rules.find((r) => r.key === key);
   const meta: Record<ProgressRuleKey, Omit<ProgressRuleRow, "id" | "enabled" | "rev">> = {
@@ -89,8 +90,9 @@ export function ruleRows(rules: readonly (ProgressRuleSetting & { readonly rev?:
       condition: dailyStopPct === null ? "Off: no daily stop in your risk settings" : `Realised loss within ${Math.abs(dailyStopPct)}% of the day's start`,
       src: "Your daily stop (Settings → Risk)",
     },
+    "day-closed": { stage: "reflect", title: "Day closed", format: "closed", condition: "Day closed on Today → Close, the same day", src: "Your rule" },
   };
-  return (["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day"] as const).map((key) => ({
+  return (["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day", "day-closed"] as const).map((key) => ({
     id: RULE_ID[key],
     enabled: row(key)?.enabled ?? true,
     ...(row(key)?.rev === undefined ? {} : { rev: row(key)!.rev! }),
@@ -177,6 +179,9 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       planFirstSavedAt: firstSaved,
       journalRecorded: day >= (input.journalStart ?? input.today),
       closed,
+      // Day closed counts only when closed on the day itself; a later close never repairs it (as Q72's plan).
+      journaled: !!entry?.closedAt && dayOf(entry.closedAt) === day,
+      dayOver: !isToday,
       ...(closed ? {} : { now: nowClock }),
       trades: dayTrades,
       worstRealisedPct: worst,
@@ -187,6 +192,7 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       const base = { date: day, rule: RULE_ID[key], outcome };
       if (key === "journal-by")
         return { ...base, value: entry?.planFirstSavedAt ? `${clock(entry.planFirstSavedAt, tz).slice(0, 5)}${result.journal?.late ? " · late" : ""}` : null, late: result.journal?.late ?? false, due: result.journal?.due ?? null };
+      if (key === "day-closed") return { ...base, value: entry?.closedAt ? clock(entry.closedAt, tz).slice(0, 5) : null };
       if (key === "max-loss-per-day") return { ...base, value: null, ...(worst === null ? {} : { pctOfBalance: worst }) };
       if (key === "playbook-match") return { ...base, value: n ? `${dayTrades.filter((t) => t.model && !t.discretionary).length} of ${n}` : null };
       if (key === "stop-loss-match") return { ...base, value: n ? `${trades.filter((t) => t.rStatus === "ok" || t.rStatus === "no-pip-value").length} of ${n}` : null };
@@ -199,7 +205,7 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
       score: result.score,
       isToday,
       weekday: isWeekday(day),
-      journaled: !!entry?.closedAt,
+      journaled: !!entry?.closedAt && dayOf(entry.closedAt) === day,
       traded: trades.length > 0,
     });
   }

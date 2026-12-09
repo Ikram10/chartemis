@@ -6,7 +6,7 @@ import { createGrading } from "@/lib/grading/engine";
 import { LAB_SOURCE, useGrading } from "@/lab/grading-lab";
 import { GradingProvider } from "./grading-context";
 
-const VALUE = { src: LAB_SOURCE, useGrading, shell: { variant: "lab", now: LAB_NOW }, homeHref: "/lab/dashboard", homeLabel: "Back to the Dashboard", note: "In the lab, grades are kept in this tab only." } as const;
+const VALUE = { src: LAB_SOURCE, useGrading, shell: { variant: "lab", now: LAB_NOW }, homeHref: "/lab/dashboard", homeLabel: "Back to the Dashboard", closeHref: "/lab/app-shell/day/close", note: "In the lab, grades are kept in this tab only." } as const;
 
 /**
  * The grading lab's routes run on the fixture month. With `back`, one trade on its own, as a backtest

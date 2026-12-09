@@ -230,7 +230,7 @@ function EmptyProgress() {
             Today · Mon 23 Nov
           </h2>
           {STAGES.map((stage) => {
-            const rules = EMPTY_TODAY.filter((r) => r.rule === "journal-by" ? stage.id === "prepare" : stage.id === "trade");
+            const rules = EMPTY_TODAY.filter((r) => (r.rule === "journal-by" ? "prepare" : r.rule === "day-closed" ? "reflect" : "trade") === stage.id);
             return (
               <div key={stage.id} className="flex flex-col gap-1">
                 <h3 className="type-card-title">{stage.label}</h3>

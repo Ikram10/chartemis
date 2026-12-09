@@ -8,7 +8,9 @@ import { loadWeekCalendar } from "@/lib/calendar/data";
 import { todayNewsLines } from "@/lib/calendar/events";
 import { challengeViewsFor } from "@/lib/dashboard/views";
 import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
+import { closeSummary } from "@/lib/journal/close-summary";
 import { loadJournal } from "@/lib/journal/data";
+import { tryLoadReviews } from "@/lib/grading/reviews";
 import { loadDayPlanTemplate } from "@/lib/notebook/data";
 
 const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progress: "/progress", trade: "/trades/" };
@@ -28,9 +30,11 @@ async function Loaded({ tab }: { tab: TodayTab }) {
   const path = tab === "prepare" ? "/today" : "/today/close";
   const data = await loadJournal(path);
   if (!data.settings) return <NeedsZone />;
-  const [[views, calendar], template] = await Promise.all([
+  const [[views, calendar], template, reviews] = await Promise.all([
     tab === "prepare" ? Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : Promise.resolve([null, null] as const),
     tab === "prepare" ? loadDayPlanTemplate(path) : Promise.resolve(null),
+    // Close's summary reads today's stored grades (audit P1-3); null when they couldn't be read.
+    tab === "close" ? tryLoadReviews(data.summary.rows.map((t) => t.id)) : Promise.resolve(undefined),
   ]);
   return (
     <LiveToday
@@ -38,6 +42,8 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       day={data.today}
       entry={data.entry}
       summary={data.summary}
+      close={reviews === undefined ? undefined : reviews === null ? null : closeSummary(data.summary.rows, reviews, data.entry.plan)}
+      carried={tab === "prepare" ? data.carried : null}
       journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
       timeZone={data.settings.timeZone}
       template={template}

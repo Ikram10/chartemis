@@ -159,6 +159,8 @@ export interface GradeDraft {
 export interface SavedGrade {
   readonly snapshot: GradeSnapshot | null;
   readonly verdict: Verdict;
+  /** A+ as the panel decided it (shown on "All graded", audit P2-2); absent on grades kept before it. */
+  readonly aPlus?: boolean;
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
   /** Seconds from opening the trade to saving it. */
@@ -475,7 +477,7 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
         ? snapshotOf({ model: v.model, results: d.results, reasons: d.reasons, outcome: v.outcome!, discretionary: d.discretionary, gradedAt, riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
         : null;
       const opened = get().opened[slug];
-      const grade: SavedGrade = { snapshot, verdict: v.verdict, tagIds: v.tagIds, emotion: d.emotion, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
+      const grade: SavedGrade = { snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: d.emotion, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
       return { problems: [], view: v, draft: d, grade };
     },
     commit(slug, grade, rev) {

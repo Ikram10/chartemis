@@ -280,4 +280,6 @@ export const FIXTURE_PROGRESS_TODAY = [
   { rule: "Stop-loss match", state: "met" },
   { rule: "Max loss per trade", state: "met" },
   { rule: "Max loss per day", state: "open" },
+  // Reflect (audit P1-3): open until the day is closed on Today → Close.
+  { rule: "Day closed", state: "open" },
 ] as const;
