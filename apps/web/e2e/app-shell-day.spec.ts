@@ -50,7 +50,9 @@ test("Prepare: the plan's template is a fill-in form, saved as the same text (V1
 test("Close: mood, sleep and confidence from 1 to 10; Close day closes and Reopen reopens", async ({ page }) => {
   await open(page, "/lab/app-shell/day/close");
   await expect(page.locator("section[aria-labelledby=today-result]")).toContainText("+1.95R");
-  await page.getByLabel("Mood (1–10)").selectOption("7");
+  const mood = page.getByRole("radiogroup", { name: /Mood/ });
+  await mood.getByRole("radio", { name: "7", exact: true }).click();
+  await expect(mood.getByRole("radio", { name: "7", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Close day" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Day closed." })).toBeVisible();
 });
