@@ -100,7 +100,7 @@ Q81 and Q86 were decided the same day (handoff "Decided on 26 Nov (4B plan)").
   - Today's "Can still lose today" uses the realised balance as equity (no prices in Phase 4).
 - **Lab first only for new screens:** the MAE/MFE entry and a missed-trade row.
 - **Questions closed here (26 Nov, Ikram):**
-  - Q81: payouts lower the balance, a reset restarts it at initial, fees never change it (built from the base balance, Q94/Q96; Q124 asks whether a reset should use initial);
+  - Q81: payouts lower the balance, a reset restarts it at initial, fees never change it (built from the base balance, Q94/Q96; Q124 closed 9 Dec 2026: the base balance);
   - Q86: a payout lowers the equity peak by the same amount.
 - **Tests:**
   - `trades_rls.sql`;
