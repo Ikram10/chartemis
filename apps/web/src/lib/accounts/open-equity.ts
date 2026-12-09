@@ -115,7 +115,7 @@ export interface OpenCookie extends OpenEntry {
 const num = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= OPEN_MAX ? v : undefined);
 
 /** A cookie's value read back; null when it is missing, malformed, another user's or another day's. */
-export function readOpenCookie(raw: string | undefined, user: string, day: string): OpenEntry | null {
+export function readOpenCookie(raw: string | undefined, user: string, day: string, now?: number): OpenEntry | null {
   if (!raw) return null;
   let v: unknown;
   try {
@@ -126,6 +126,8 @@ export function readOpenCookie(raw: string | undefined, user: string, day: strin
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
   if (o.user !== user || o.day !== day || typeof o.at !== "string" || Number.isNaN(Date.parse(o.at))) return null;
+  // A time ahead of now would hide the entry's age (server review): refused.
+  if (Date.parse(o.at) > (now ?? Date.now()) + 60_000) return null;
   const pnl = num(o.pnl);
   const dayStartEquity = num(o.dayStartEquity ?? null);
   const highestEquityToday = num(o.highestEquityToday ?? null);

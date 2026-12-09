@@ -183,7 +183,7 @@ export function TodayCard({
                           {second ? <span className="type-body text-muted-foreground">{second}</span> : null}
                         </span>
                         <span className="type-label text-muted-foreground">
-                          {estimate ? `Can still lose up to this today, before ${LIMIT_NAME[hero.binding]}: the high it trails is assumed` : `Can still lose today, before ${LIMIT_NAME[hero.binding]}`}
+                          {estimate ? `Can still lose up to this today, before ${LIMIT_NAME[hero.binding]}. Its highest equity isn't entered.` : `Can still lose today, before ${LIMIT_NAME[hero.binding]}`}
                         </span>
                         {/* With no settings yet, Getting started has the step, so it isn't asked for twice. */}
                         {leadR && hero.r === null && settings ? <span className="type-label text-muted-foreground">No R: Risk per trade is off</span> : null}
@@ -210,7 +210,7 @@ export function TodayCard({
                   <li key={b.id} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
                     {accountLink(b.id, b.name, "type-body text-foreground")}
                     {b.state === "needs-equity" ? (
-                      <span className="text-muted-foreground">{b.open.asks.length ? "its limit uses equity: enter your open P&L to see the room" : "can't show: its limit uses live equity (not tracked yet)"}</span>
+                      <span className="text-muted-foreground">{b.open.asks.length ? "its limit uses equity" : "can't show: its limit uses live equity (not tracked yet)"}</span>
                     ) : b.money <= 0 ? (
                       <span className="text-crimson">stop for today · {LIMIT_NAME[b.binding]} is hit</span>
                     ) : (
@@ -221,7 +221,7 @@ export function TodayCard({
                         {b.oneR !== null ? ` · 1R ${hidden ? MASK : formatMoney(b.oneR, CURRENCY_SYMBOL[b.currency], { signed: false, digits: 0 })}` : ""}
                       </span>
                     )}
-                    {b.open?.asks.length ? <span className="basis-full">{openControl(b)}</span> : null}
+                    {b.open?.asks.length ? <span className={b.state === "needs-equity" && !b.open.entry ? "" : "basis-full"}>{openControl(b)}</span> : null}
                   </li>
                 ))}
               </ul>

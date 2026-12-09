@@ -24,19 +24,19 @@ for (const theme of THEMES)
 test("before: the limit asks for open P&L; the form checks it, and Esc returns focus", async ({ page }) => {
   await open(page);
   const before = page.locator("section[aria-labelledby=today]");
-  await expect(before.getByText("its limit uses equity: enter your open P&L to see the room")).toBeVisible();
+  await expect(before.getByText("its limit uses equity", { exact: true })).toBeVisible();
   const enter = before.getByRole("button", { name: "Enter open P&L" });
   await enter.click();
   const form = before.getByRole("form", { name: "Open P&L on Second prop 100k" });
   const pnl = form.getByLabel("Open P&L now ($)");
   await expect(pnl).toBeFocused();
-  await expect(form.getByLabel("Equity at the firm's reset")).toBeVisible();
-  await expect(form.getByLabel("Highest equity so far")).toBeVisible();
-  await form.getByRole("button", { name: "Use this" }).click();
+  await expect(form.getByLabel("Equity at the firm's reset ($)")).toBeVisible();
+  await expect(form.getByLabel("Highest equity since the account started ($)")).toBeVisible();
+  await form.getByRole("button", { name: "Save open P&L" }).click();
   await expect(form.getByRole("alert")).toHaveText("Enter your open P&L (0 with nothing open).");
   await expect(pnl).toBeFocused();
   await pnl.fill("12abc");
-  await form.getByRole("button", { name: "Use this" }).click();
+  await form.getByRole("button", { name: "Save open P&L" }).click();
   await expect(form.getByRole("alert")).toHaveText("Enter an amount, like −250 or 1,200.");
   await page.keyboard.press("Escape");
   await expect(form).toBeHidden();

@@ -91,5 +91,7 @@ describe("typing open P&L", () => {
     expect(readOpenCookie(raw, "u1", "2026-11-20")).toBeNull();
     expect(readOpenCookie("{not json", "u1", "2026-11-19")).toBeNull();
     expect(readOpenCookie(JSON.stringify({ user: "u1", day: "2026-11-19", at: AT, pnl: "x" }), "u1", "2026-11-19")).toBeNull();
+    // A time ahead of now would hide the entry's age.
+    expect(readOpenCookie(raw, "u1", "2026-11-19", Date.parse(AT) - 5 * 60_000)).toBeNull();
   });
 });

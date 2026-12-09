@@ -53,7 +53,7 @@ export const challengeViewsFor = cache(async (pathname: string) => {
       const zone = saved.settings?.timeZone ?? "UTC";
       let open = null;
       try {
-        open = readOpenCookie(store.get(openCookieName(account.id))?.value, user.id, openDay(account.rules, now, zone).key);
+        open = readOpenCookie(store.get(openCookieName(account.id))?.value, user.id, openDay(account.rules, now, zone).key, now.getTime());
       } catch {
         // A reset zone that can't be read: no entry applies, the limit stays "needs live equity".
       }

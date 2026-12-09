@@ -19,8 +19,8 @@ export interface OpenPnlActions {
 
 const FIELDS: Readonly<Record<OpenAsk, { label: string; hint: string }>> = {
   dayStartEquity: { label: "Equity at the firm's reset", hint: "Optional. Leave empty if nothing was open at the reset." },
-  highestEquityToday: { label: "Highest equity today", hint: "Optional. Without it the room shows as “up to”." },
-  highestEquity: { label: "Highest equity so far", hint: "Optional. Without it the room shows as “up to”." },
+  highestEquityToday: { label: "Highest equity since the firm's reset", hint: "Optional; your daily loss trails it. Without it the room shows as “up to”." },
+  highestEquity: { label: "Highest equity since the account started", hint: "Optional; your max loss trails it. Without it the room shows as “up to”. Enter it again each day." },
 };
 
 function subscribe(listener: () => void) {
@@ -138,19 +138,19 @@ export function OpenPnl({
         }}
       >
         {fields.map((f, i) => {
-          const meta = f === "pnl" ? { label: `Open P&L now (${CURRENCY_SYMBOL[currency]})`, hint: "Your open positions' floating P&L; − for a loss." } : FIELDS[f];
+          const meta = f === "pnl" ? { label: "Open P&L now", hint: "Your open positions' floating P&L; − for a loss." } : FIELDS[f];
           const bad = problem?.field === f || (!problem?.field && problem && f === "pnl");
           return (
             <div key={f} className="flex flex-col gap-1">
               <label htmlFor={`${formId}-${f}`} className="type-label text-foreground">
-                {meta.label}
+                {meta.label} ({CURRENCY_SYMBOL[currency]})
               </label>
               <Input
                 ref={i === 0 ? first : undefined}
                 id={`${formId}-${f}`}
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder={f === "pnl" ? "−250" : ""}
+                placeholder={f === "pnl" ? "−250" : "100,000"}
                 value={values[f] ?? ""}
                 aria-invalid={bad || undefined}
                 aria-describedby={`${formId}-${f}-hint${bad ? ` ${formId}-problem` : ""}`}
@@ -168,15 +168,15 @@ export function OpenPnl({
             {problem.message}
           </p>
         ) : null}
+        <p className="type-label text-muted-foreground">Kept in this browser until the firm&apos;s next daily reset.</p>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" size="sm" disabled={pending}>
-            {pending ? "Saving…" : "Use this"}
+            {pending ? "Saving…" : "Save open P&L"}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={close}>
             Cancel
           </Button>
         </div>
-        <p className="type-label text-muted-foreground">Kept in this browser until the firm&apos;s next daily reset.</p>
       </form>
     );
   }
@@ -188,23 +188,29 @@ export function OpenPnl({
       {entry ? (
         <span className="type-label tabular-nums text-muted-foreground">
           From open P&amp;L {money(entry.pnl)} typed at {time}
-          {age !== null && age >= OPEN_STALE_MINUTES ? <span className="text-warn"> · {age} min ago, update it</span> : null}
+          {age !== null && age >= OPEN_STALE_MINUTES ? <span className="text-warn ml-1 inline-flex items-center gap-1">{age} min ago: update it</span> : null}
         </span>
       ) : null}
-      <button
-        ref={opener}
-        type="button"
-        onClick={begin}
-        className="type-label rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {entry ? "Change" : "Enter open P&L"}
-      </button>
+      {entry ? (
+        <button
+          ref={opener}
+          type="button"
+          onClick={begin}
+          className="type-label rounded-sm px-1 py-1 font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Change
+        </button>
+      ) : (
+        <Button ref={opener} type="button" variant="outline" size="sm" onClick={begin}>
+          Enter open P&amp;L
+        </Button>
+      )}
       {entry && actions ? (
         <button
           type="button"
           onClick={forget}
           disabled={pending}
-          className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="type-label rounded-sm px-1 py-1 text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           Clear
         </button>
