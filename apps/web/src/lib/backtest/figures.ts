@@ -1,4 +1,4 @@
-import { reportStats, sequenceCurve, type ExitReason, type GradeSnapshot, type StatTrade } from "@chartemis/core";
+import { meanRange, reportStats, sequenceCurve, wilsonRange, type ExitReason, type GradeSnapshot, type Range, type StatTrade } from "@chartemis/core";
 import { disciplineOf } from "@/lib/grading/figures";
 
 /**
@@ -45,7 +45,16 @@ export interface BtFigures {
   readonly discipline: number | null;
   /** Trades with an R: with none, net R and the deepest fall read "—", never 0R (non-negotiable 2). */
   readonly withR: number;
+  /** Longest run of wins and of losses in replay order; a breakeven or a no-R trade neither extends nor breaks one (Q46/Q51). */
+  readonly longestWins: number;
+  readonly longestLosses: number;
+  /** Likely ranges at 95% (from #103), from 10 trades with R; null below (feature-parity "Likely range"). Win % as 0–100. */
+  readonly winRange: Range | null;
+  readonly expectancyRange: Range | null;
 }
+
+/** Fewer trades with R than this and no likely range is shown: greying already flags the figure. */
+export const RANGE_MIN_TRADES = 10;
 
 /**
  * What a set's figures read from a trade: its times, R, breakeven band and grade (groups and
@@ -103,7 +112,18 @@ export function figuresOf(trades: readonly FigureTrade[], frictionR = 0): BtFigu
     maxDrawdownR: curve.maxDrawdownR,
     discipline: disciplineOf(graded).score,
     withR: curve.withR,
+    longestWins: s.maxConsecutiveWins,
+    longestLosses: s.maxConsecutiveLosses,
+    ...rangesOf(ordered, s.wins, s.wins + s.breakevens + s.losses, frictionR),
   };
+}
+
+/** Win % over the trades with a result (as `winRatePct`), expectancy over net R per trade with R. */
+function rangesOf(ordered: readonly FigureTrade[], wins: number, decided: number, frictionR: number) {
+  const rs = ordered.flatMap((t) => (t.r === null ? [] : [t.r - frictionR]));
+  if (rs.length < RANGE_MIN_TRADES) return { winRange: null, expectancyRange: null };
+  const w = wilsonRange(wins, decided);
+  return { winRange: w ? { lo: w.lo * 100, hi: w.hi * 100 } : null, expectancyRange: meanRange(rs) };
 }
 
 /** Graded on a model, not discretionary: the trades a model's figures count (Q140, Q186). */

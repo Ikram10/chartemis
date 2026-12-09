@@ -77,6 +77,23 @@ describe("the Stats tab on the lab backtest", () => {
     expect(cells.reduce((a, c) => a + c.netR, 0)).toBeCloseTo(v.figures.netR, 10);
   });
 
+  it("V1.2 P2: streaks and likely ranges (fixtures.md, by hand)", () => {
+    const f = labSessionStats("mar").figures;
+    // W L L W BE L W L W L W L: the breakeven neither extends nor breaks a run.
+    expect([f.longestWins, f.longestLosses]).toEqual([1, 2]);
+    const r2 = (x: number) => Math.round(x * 100) / 100;
+    // Wilson, 5 wins of 12 with a result: 19.3–68.0%.
+    expect([Math.round(f.winRange!.lo * 10) / 10, Math.round(f.winRange!.hi * 10) / 10]).toEqual([19.3, 68]);
+    // Mean +0.4275R, sample sd 1.6213R: ± t(11) 2.201 × 1.6213 ÷ √12.
+    expect([r2(f.expectancyRange!.lo), r2(f.expectancyRange!.hi)]).toEqual([-0.6, 1.46]);
+  });
+
+  it("no likely range under 10 trades with R", () => {
+    const may = labSessionStats("may").figures;
+    expect(may.withR).toBeLessThan(10);
+    expect([may.winRange, may.expectancyRange]).toEqual([null, null]);
+  });
+
   it("a set on one instrument and one session has no grid (it would repeat a section)", () => {
     expect(labSessionStats("jan").grid).toBeNull();
   });

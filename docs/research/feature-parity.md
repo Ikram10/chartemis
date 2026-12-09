@@ -191,6 +191,8 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 - **Firm rules** don't apply to backtest accounts (Q182).
 - **Grading a backtest trade (Q183, Ikram 2 Dec 2026):** the risk cap is checked on the balance the trade was sized on (the ledger, else the notional 10,000); the −5% drawdown cut doesn't apply on backtest accounts.
 - **Sessions:** every new backtest trade belongs to a session (Q181), and its model is the session's.
+- **Longest win and loss run (V1.2 P2, proposed 7 Dec 2026, rebuilt from #103 on 9 Dec; for Ikram's approval):** over a session's or rule set's rule-following trades with R, in replay order; a breakeven neither extends nor breaks a run (Q46, Q51), and a trade with no R is skipped.
+- **Likely range (V1.2 P2, proposed 7 Dec 2026, rebuilt from #103 on 9 Dec; for Ikram's approval):** a 95% range shown under Win % and Expectancy on backtest Stats, only from 10 trades with R. Win %: the Wilson interval on wins ÷ trades with a result (W + BE + L), z = 1.96. Expectancy: mean net R ± t × sample standard deviation ÷ √n over trades with R, with t the two-sided 95% Student's t at n − 1 degrees of freedom up to 30 trades and 1.96 from 31 (rules-auditor, 7 Dec 2026: 1.96 drew a 10–12-trade range 12–15% too narrow). Plain meaning: "If you kept trading these rules, the true figure is likely in this range." Core `wilsonRange`, `meanRange`.
 
 ## Added from other journals
 | Feature | From | Phase |

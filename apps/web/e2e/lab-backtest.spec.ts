@@ -503,3 +503,10 @@ test("P1-1: Compare breaks the gap into friction, rules and the rest, from backt
   await expect(gap).toContainText("Outcome variance and overlap");
   await expect(steps.last()).toContainText("Live expectancy");
 });
+
+test("Backtest Stats: likely ranges and the longest runs, from 10 trades with R (fixtures.md)", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/stats");
+  await expect(page.getByText("likely 19–68%").first()).toBeVisible();
+  await expect(page.getByText("likely −0.60R to +1.46R").first()).toBeVisible();
+  await expect(page.getByText("runs up to 1 W · 2 L").first()).toBeVisible();
+});
