@@ -10,6 +10,7 @@
 import type { TradingSettings } from "@chartemis/core";
 import { sessionPhase, type SessionNow } from "@/components/shell/session-indicator";
 import type { ChallengeView } from "@/lib/accounts/challenge";
+import type { OpenAsk } from "@/lib/accounts/open-equity";
 import type { Currency } from "@/lib/accounts/model";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -29,6 +30,14 @@ export interface TodayRoom {
   readonly money: number;
   readonly r: number | null;
   readonly hit: boolean;
+  /** The room may be overstated: its floor trails a high that wasn't typed (P0-5). */
+  readonly estimate: boolean;
+}
+
+/** Open P&L for an account whose firm limit is measured from equity (P0-5): what to ask, and what was typed. */
+export interface TodayOpen {
+  readonly asks: readonly OpenAsk[];
+  readonly entry: ChallengeView["open"];
 }
 
 /** Every loss limit on one account (V1.1 P0-7): the firm's daily and max loss, and your own daily stop; each null when not set. */
@@ -56,9 +65,11 @@ export type TodayBuffer =
       readonly limits: TodayLimits;
       /** 1R in money on this account (your Risk per trade × its balance), or null when Risk per trade is off. */
       readonly oneR: number | null;
+      /** Null unless a firm limit on the account is measured from equity. */
+      readonly open: TodayOpen | null;
     }
-  /** A limit measured from equity can't be placed before trades bring live equity (Q94), as on the challenge card. */
-  | { readonly id: string; readonly name: string; readonly currency: Currency; readonly state: "needs-equity" };
+  /** A limit measured from equity can't be placed until open P&L is typed (Q94, P0-5), as on the challenge card. */
+  | { readonly id: string; readonly name: string; readonly currency: Currency; readonly state: "needs-equity"; readonly open: TodayOpen };
 
 export interface TodayView {
   /** "Thu, 26 Nov". */
@@ -80,7 +91,9 @@ export interface TodayView {
 export const pct = (v: number) => `${Number(v.toFixed(2))}%`.replace("-", "−");
 
 const room = (row: ChallengeView["daily"] | ChallengeView["maxLoss"]): TodayRoom | null =>
-  row && (row.state === "clear" || row.state === "hit") && row.room !== null ? { money: Math.max(0, row.room), r: row.roomR === null ? null : Math.max(0, row.roomR), hit: row.state === "hit" } : null;
+  row && (row.state === "clear" || row.state === "hit") && row.room !== null
+    ? { money: Math.max(0, row.room), r: row.roomR === null ? null : Math.max(0, row.roomR), hit: row.state === "hit", estimate: row.estimate }
+    : null;
 
 /**
  * Every limit on one account, from the challenge card's own figures, plus your own daily stop
@@ -97,7 +110,7 @@ export function todayLimits(view: ChallengeView, dailyStopPct: number | null = n
           const floor = view.ownDay.startBalance * (1 - Math.abs(dailyStopPct) / 100);
           const hit = view.ownDay.lowBalance - floor <= 1e-6 * view.ownDay.startBalance;
           const money = hit ? 0 : Math.max(0, view.balance - floor);
-          return { money, r: view.oneR ? money / view.oneR : null, hit };
+          return { money, r: view.oneR ? money / view.oneR : null, hit, estimate: false };
         })();
   return { daily: room(view.daily), max: room(view.maxLoss), own };
 }
@@ -135,11 +148,12 @@ export function todayView({
     .filter((a) => a.active)
     .flatMap(({ id, name, currency, view }): TodayBuffer[] => {
       const limits = todayLimits(view, settings?.risk.dailyStopPct ?? null);
-      if (!view.today && [view.daily?.state, view.maxLoss?.state].includes("needs-equity")) return [{ id, name, currency, state: "needs-equity" }];
+      const open = view.openAsks.length ? { asks: view.openAsks, entry: view.open } : null;
+      if (!view.today && [view.daily?.state, view.maxLoss?.state].includes("needs-equity")) return [{ id, name, currency, state: "needs-equity", open: open ?? { asks: [], entry: null } }];
       // The hero is the tightest of the firm's limits and your own daily stop (ui-reviewer, P0-7).
       const rooms = (["daily", "max", "own"] as const).flatMap((key) => (limits[key] ? [{ key, room: limits[key]! }] : []));
       const tightest = rooms.reduce<(typeof rooms)[number] | null>((best, x) => (!best || x.room.money < best.room.money ? x : best), null);
-      return tightest ? [{ id, name, currency, state: "known", money: tightest.room.money, r: tightest.room.r, binding: tightest.key, limits, oneR: view.oneR }] : [];
+      return tightest ? [{ id, name, currency, state: "known", money: tightest.room.money, r: tightest.room.r, binding: tightest.key, limits, oneR: view.oneR, open }] : [];
     });
   const risk =
     settings && (settings.risk.maxRiskPct !== null || settings.risk.discretionRiskPct !== null)

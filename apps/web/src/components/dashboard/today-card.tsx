@@ -5,6 +5,7 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useSyncExternalStore } from "react";
+import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";
 import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { usePrivacy } from "@/components/settings/form-parts";
@@ -45,7 +46,8 @@ function LimitList({ limits, currency, hidden, leadR }: { limits: TodayLimits; c
     if (!room) return [];
     if (room.hit || room.money <= 0) return [{ key, value: "Limit hit", hit: true }];
     const r = room.r === null ? null : rLeftText(room.r);
-    return [{ key, value: `${r === null ? money(room.money) : leadR ? `${r} · ${money(room.money)}` : `${money(room.money)} · ${r}`} left`, hit: false }];
+    // A floor that trails an assumed high may sit lower than the firm's: say "up to" (P0-5).
+    return [{ key, value: `${room.estimate ? "Up to " : ""}${r === null ? money(room.money) : leadR ? `${r} · ${money(room.money)}` : `${money(room.money)} · ${r}`} left`, hit: false }];
   });
   return (
     <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1">
@@ -76,6 +78,8 @@ export function TodayCard({
   id = "today",
   limitsOpen = false,
   blocks: blocksIn,
+  openActions,
+  openNowMs,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -95,6 +99,10 @@ export function TodayCard({
   limitsOpen?: boolean;
   /** Sessions your news rules block today, when the news isn't shown on the card (the Today page has its calendar). */
   blocks?: readonly { readonly session: string; readonly name: string }[];
+  /** Saving open P&L for equity-based limits (P0-5); the lab passes none, so nothing is kept. */
+  openActions?: OpenPnlActions;
+  /** The lab's fixed instant, for the age of a typed open P&L. */
+  openNowMs?: number;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now);
@@ -126,6 +134,9 @@ export function TodayCard({
   // 1R differs by account balance, so it is shown beside Risk per trade only with one account (ui-reviewer).
   const oneR = known.length === 1 && view.buffers.length === 1 ? hero!.oneR : null;
   const fullRoom = fullRiskRoom(view);
+  // Open P&L for an account whose firm limit is measured from equity (P0-5).
+  const openControl = (b: TodayBuffer) =>
+    b.open && b.open.asks.length ? <OpenPnl accountId={b.id} accountName={b.name} currency={b.currency} zone={zone} asks={b.open.asks} entry={b.open.entry?.entry ?? null} actions={openActions} nowMs={openNowMs} /> : null;
 
   return (
     <DashboardCard
@@ -161,6 +172,7 @@ export function TodayCard({
                 ) : (
                   (() => {
                     const r = hero.r === null ? null : rLeftText(hero.r);
+                    const estimate = hero.limits[hero.binding]?.estimate ?? false;
                     const lead = leadR && r ? r : moneyOf(hero);
                     const second = leadR && r ? moneyOf(hero) : r;
                     return (
@@ -170,13 +182,16 @@ export function TodayCard({
                           <span className="type-kpi">{lead}</span>
                           {second ? <span className="type-body text-muted-foreground">{second}</span> : null}
                         </span>
-                        <span className="type-label text-muted-foreground">Can still lose today, before {LIMIT_NAME[hero.binding]}</span>
+                        <span className="type-label text-muted-foreground">
+                          {estimate ? `Can still lose up to this today, before ${LIMIT_NAME[hero.binding]}: the high it trails is assumed` : `Can still lose today, before ${LIMIT_NAME[hero.binding]}`}
+                        </span>
                         {/* With no settings yet, Getting started has the step, so it isn't asked for twice. */}
                         {leadR && hero.r === null && settings ? <span className="type-label text-muted-foreground">No R: Risk per trade is off</span> : null}
                       </span>
                     );
                   })()
                 )}
+                {openControl(hero)}
                 <details className="group" open={limitsOpen || undefined}>
                   <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-sm type-label text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                     <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 transition-transform group-open:rotate-90" />
@@ -195,16 +210,18 @@ export function TodayCard({
                   <li key={b.id} className="type-body flex flex-wrap items-baseline gap-x-2 tabular-nums">
                     {accountLink(b.id, b.name, "type-body text-foreground")}
                     {b.state === "needs-equity" ? (
-                      <span className="text-muted-foreground">can&apos;t show: its limit uses live equity (not tracked yet)</span>
+                      <span className="text-muted-foreground">{b.open.asks.length ? "its limit uses equity: enter your open P&L to see the room" : "can't show: its limit uses live equity (not tracked yet)"}</span>
                     ) : b.money <= 0 ? (
                       <span className="text-crimson">stop for today · {LIMIT_NAME[b.binding]} is hit</span>
                     ) : (
                       <span className="text-muted-foreground">
+                        {b.limits[b.binding]?.estimate ? "up to " : ""}
                         {b.r === null ? moneyOf(b) : leadR ? `${rLeftText(b.r)} · ${moneyOf(b)}` : `${moneyOf(b)} · ${rLeftText(b.r)}`} left
                         {` before ${LIMIT_NAME[b.binding]}`}
                         {b.oneR !== null ? ` · 1R ${hidden ? MASK : formatMoney(b.oneR, CURRENCY_SYMBOL[b.currency], { signed: false, digits: 0 })}` : ""}
                       </span>
                     )}
+                    {b.open?.asks.length ? <span className="basis-full">{openControl(b)}</span> : null}
                   </li>
                 ))}
               </ul>

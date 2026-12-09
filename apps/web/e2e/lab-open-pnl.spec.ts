@@ -1,0 +1,54 @@
+import AxeBuilder from "@axe-core/playwright";
+import { settled } from "./settled";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Audit P0-5: open P&L typed by hand for a firm limit measured from equity (lab, sample data). */
+const ROUTE = "/lab/app-shell/today/open-pnl";
+const THEMES = ["midnight", "marble"] as const;
+
+async function open(page: Page, theme: (typeof THEMES)[number] = "midnight") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((t) => window.localStorage.setItem("theme", t), theme);
+  await page.goto(ROUTE);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+}
+
+for (const theme of THEMES)
+  test(`axe: ${ROUTE} in ${theme}`, async ({ page }) => {
+    await open(page, theme);
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+    const results = await new AxeBuilder({ page: await settled(page) }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+test("before: the limit asks for open P&L; the form checks it, and Esc returns focus", async ({ page }) => {
+  await open(page);
+  const before = page.locator("section[aria-labelledby=today]");
+  await expect(before.getByText("its limit uses equity: enter your open P&L to see the room")).toBeVisible();
+  const enter = before.getByRole("button", { name: "Enter open P&L" });
+  await enter.click();
+  const form = before.getByRole("form", { name: "Open P&L on Prop 50k · second" });
+  const pnl = form.getByLabel("Open P&L now ($)");
+  await expect(pnl).toBeFocused();
+  await expect(form.getByLabel("Equity at the firm's reset")).toBeVisible();
+  await expect(form.getByLabel("Highest equity so far")).toBeVisible();
+  await form.getByRole("button", { name: "Use this" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Enter your open P&L (0 with nothing open).");
+  await expect(pnl).toBeFocused();
+  await pnl.fill("12abc");
+  await form.getByRole("button", { name: "Use this" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Enter an amount, like −250 or 1,200.");
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(enter).toBeFocused();
+});
+
+test("after: the room comes from balance + open P&L, and a trailed high that was assumed reads up to", async ({ page }) => {
+  await open(page);
+  const after = page.locator("section[aria-labelledby=today]");
+  await expect(after.getByText("From open P&L −$1,200 typed at 10:42")).toBeVisible();
+  await expect(after.getByText("4.1R · $4,200 left")).toBeVisible();
+  await expect(after.getByText("Up to 8.7R · $8,800 left")).toBeVisible();
+  await expect(page.getByText("Equity $99,200.00, with the open P&L you typed (−$1,200.00).")).toBeVisible();
+  await expect(page.getByText("Needs your open P&L: enter it on the Today card.")).toBeVisible();
+});

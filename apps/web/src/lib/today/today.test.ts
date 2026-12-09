@@ -39,7 +39,7 @@ describe("the Today card (3R-iv)", () => {
     const a = account();
     // Without a daily stop of yours, the firm's tightest limit leads.
     const v = todayView({ now: NOW, settings: { ...LAB_SETTINGS, risk: { ...LAB_SETTINGS.risk, dailyStopPct: null } }, accounts: [a] });
-    expect(v.buffers).toEqual([{ id: a.id, name: a.name, currency: "USD", state: "known", money: a.view.today!.money, r: a.view.today!.r, binding: a.view.today!.binding, limits: todayLimits(a.view, null), oneR: 1_000 }]);
+    expect(v.buffers).toEqual([{ id: a.id, name: a.name, currency: "USD", state: "known", money: a.view.today!.money, r: a.view.today!.r, binding: a.view.today!.binding, limits: todayLimits(a.view, null), oneR: 1_000, open: null }]);
     expect(known(v.buffers[0]).money).toBe(5_000);
     expect(known(v.buffers[0]).r).toBe(5);
   });
@@ -102,9 +102,9 @@ describe("the Today card (3R-iv)", () => {
     it("shows the FTMO 100k account's daily and max room and your daily stop, in money and R", () => {
       const v = todayView({ now: NOW, settings: LAB_SETTINGS, accounts: [account()] });
       expect(known(v.buffers[0]).limits).toEqual({
-        daily: { money: 5_000, r: 5, hit: false },
-        max: { money: 10_000, r: 10, hit: false },
-        own: { money: 2_000, r: 2, hit: false },
+        daily: { money: 5_000, r: 5, hit: false, estimate: false },
+        max: { money: 10_000, r: 10, hit: false, estimate: false },
+        own: { money: 2_000, r: 2, hit: false, estimate: false },
       });
       // Your −2% daily stop is tighter than the firm's 5%, so it leads (reviewers, P0-7).
       expect(known(v.buffers[0]).binding).toBe("own");
@@ -116,13 +116,13 @@ describe("the Today card (3R-iv)", () => {
       // Day start 102,000 − 2% = 99,960 floor: 1,040 left of the day's 2,040.
       expect(todayLimits(view, -2).own!.money).toBeCloseTo(1_040, 6);
       const at = challengeView({ account: FTMO_ACCOUNT, balance: 99_960, equity: 99_960, dayStartBalance: 102_000, highestBalance: 102_000, tradingDays: 2, now: LAB_INSTANT, maxRiskPct: 1 });
-      expect(todayLimits(at, -2).own).toEqual({ money: 0, r: 0, hit: true });
+      expect(todayLimits(at, -2).own).toEqual({ money: 0, r: 0, hit: true, estimate: false });
     });
 
     it("a breach that recovered still reads hit, as Progress marks the day (rules-auditor D2)", () => {
       // Day start 100,000; a −2,500 close (past −2%), then a +1,500 close: balance 99,000.
       const view = challengeView({ account: FTMO_ACCOUNT, balance: 99_000, equity: 99_000, dayStartBalance: 100_000, ownDay: { startBalance: 100_000, lowBalance: 97_500 }, highestBalance: 100_000, tradingDays: 1, now: LAB_INSTANT, maxRiskPct: 1 });
-      expect(todayLimits(view, -2).own).toEqual({ money: 0, r: 0, hit: true });
+      expect(todayLimits(view, -2).own).toEqual({ money: 0, r: 0, hit: true, estimate: false });
     });
 
     it("exactly −2.00% from summed nets is hit, despite float error (Q64, rules-auditor D3)", () => {
@@ -135,7 +135,7 @@ describe("the Today card (3R-iv)", () => {
     it("a hit limit reads hit with no room", () => {
       const view = challengeView({ account: FTMO_ACCOUNT, balance: 110_500, equity: 110_500, dayStartBalance: 116_000, highestBalance: 116_000, tradingDays: 5, now: LAB_INSTANT, maxRiskPct: 1 });
       const l = todayLimits(view);
-      expect(l.daily).toEqual({ money: 0, r: 0, hit: true });
+      expect(l.daily).toEqual({ money: 0, r: 0, hit: true, estimate: false });
     });
 
     it("an account with a target but no loss limit has no row (the target stays on the challenge card)", () => {
@@ -160,7 +160,7 @@ describe("the Today card (3R-iv)", () => {
 });
 
 describe("stopSignals (V1.1 P1-12, F8)", () => {
-  const room = (money: number, r: number | null, hit = false) => ({ money, r, hit });
+  const room = (money: number, r: number | null, hit = false) => ({ money, r, hit, estimate: false });
   const buffer = (name: string, r: number | null, hit = false): TodayBuffer => ({
     id: name,
     name,
@@ -171,6 +171,7 @@ describe("stopSignals (V1.1 P1-12, F8)", () => {
     binding: "own",
     limits: { daily: room(5000, 5), max: room(10000, 10), own: room(r === null ? 500 : r * 1000, r, hit) },
     oneR: 1000,
+    open: null,
   });
   const view = (buffers: TodayBuffer[], tradesLeft: TodayView["tradesLeft"] = null): TodayView => ({ date: "Thu, 19 Nov", nextOpen: null, blocked: null, buffers, risk: null, tradesLeft, empty: false });
 

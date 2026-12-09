@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -55,6 +56,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               settings={data.settings}
               accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
               links={{ accounts: "/settings/accounts" }}
+              openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}
               tradesToday={data.summary.trades}
               blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
             />
