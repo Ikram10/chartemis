@@ -152,6 +152,8 @@
    * reaches 4.7:1 or better on surface and raised in both themes.
    */
   --control-border: color-mix(in srgb, var(--ct-muted) 88%, transparent);
+  /* Secondary buttons: a hairline that their label, not their outline, makes read as a button (Ikram, 9 Dec 2026). */
+  --control-border-quiet: color-mix(in srgb, var(--ct-muted) 45%, transparent);
 
   /* Charts (design-direction 5.4) */
   --chart-grid: color-mix(in srgb, var(--ct-foreground) 6%, transparent);
@@ -364,6 +366,7 @@
   /* Quieter than the title (Ikram, 8 Dec 2026): 13px muted labels, full ink once a control narrows the page or is in use. */
   & button:not([role="radio"]) {
     background-color: transparent;
+    border-color: transparent;
     font-size: 13px;
     color: var(--ct-muted);
   }
