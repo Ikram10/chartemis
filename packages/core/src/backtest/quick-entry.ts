@@ -27,6 +27,7 @@ import { cents, floorToStep, tradeCosts } from "../trade/costs";
 import type { EntryFill, EntryForm, FillSide } from "../trade/entry";
 import type { ExitReason } from "../trade/save";
 import { pipValueFor, type CurrencyRates } from "../trade/pip";
+import { checkExcursionFills, type ExcursionCheck } from "../trade/excursion";
 import { validateStop, type Direction } from "../trade/stop";
 import { parseWallTime } from "../time/zones";
 
@@ -48,6 +49,12 @@ export interface QuickEntryRow {
   readonly partials?: readonly QuickPartial[];
   /** Why the last exit happened (T, L, E or typed); stored on the trade (0032). */
   readonly exitReason?: ExitReason | null;
+  /**
+   * The worst and best prices the replay reached while the trade was open (audit P0-7), both or
+   * neither. Not part of the form: saved afterwards through `set_trade_excursion` (0020), checked
+   * against every fill (Q6, Q129).
+   */
+  readonly excursion?: { readonly mae: number; readonly mfe: number } | null;
 }
 
 export interface QuickPartial {
@@ -202,4 +209,17 @@ export function quickEntryForm(row: QuickEntryRow, session: QuickEntrySession, c
     planned: { time: row.openTime, side: open, entry: row.entry },
   };
   return { form, sizing: { lots, kind, balanceUsed, commission, fee, costSource: override !== null ? "session" : "instrument", riskPct, aboveSessionRisk }, problem: null };
+}
+
+/**
+ * The row's MAE and MFE against its fills (Q6 on every fill, Q129): the entry, each partial exit and the
+ * last exit. `ok` with no excursion; `null` while a price the check needs is missing.
+ */
+export function quickExcursionCheck(row: QuickEntryRow): ExcursionCheck | null {
+  if (!row.excursion) return { ok: true };
+  const exits = [...(row.partials ?? []).map((p) => p.price), row.exit];
+  if (row.entry === null || exits.some((p) => p === null || !(p > 0)) || !(row.entry > 0)) return null;
+  const { mae, mfe } = row.excursion;
+  if (!(mae > 0) || !(mfe > 0) || !Number.isFinite(mae) || !Number.isFinite(mfe)) return null;
+  return checkExcursionFills({ direction: row.direction, entries: [row.entry], exits: exits as number[], mae, mfe });
 }

@@ -33,6 +33,8 @@ export interface BtStatsInput {
   readonly models: readonly StatsModel[];
   /** The breakeven band when trades don't carry their own (±0.1R by default; Q70). */
   readonly breakevenR: number;
+  /** Each trade's typed MAE and MFE in R of its stop (audit P0-7); null when not recorded. */
+  readonly excursionOf?: (tradeId: string) => { readonly mae: number; readonly mfe: number } | null;
   /** Your sessions and execution windows in your order, so empty ones read as gaps; trades' own labels follow. */
   readonly sessionLabels?: readonly string[];
   readonly windowLabels?: readonly string[];
@@ -90,6 +92,8 @@ export interface BtStatsView {
   readonly grid: BtGrid | null;
   /** The model's figures, Discipline and each rule's follow rate and cost. */
   readonly models: readonly ModelReportLine[];
+  /** How far the rule-following trades ran, from typed MAE and MFE (audit P0-7); null when none has both. */
+  readonly excursion: BtExcursion | null;
 }
 
 const iso = (d: Date) => d.toISOString();
@@ -128,6 +132,37 @@ function gridOf(trades: readonly AnalyticsTrade[], order: readonly string[]): Bt
   const rows = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b));
   const columns = [...order.filter((x) => sessions.has(x)), ...[...sessions].filter((x) => !order.includes(x)).sort((a, b) => (a === "No session" ? 1 : b === "No session" ? -1 : a.localeCompare(b)))];
   return { rows, columns, cells };
+}
+
+export interface BtExcursion {
+  /** Rule-following trades with MAE, MFE and R. */
+  readonly trades: number;
+  /** Mean MFE and MAE, in R of the stop distance; MAE shown negative (against you). */
+  readonly mfeR: number;
+  readonly maeR: number;
+  /** Winners only: the mean share of the MFE their R kept (after costs); null with no winner. */
+  readonly kept: number | null;
+  readonly winners: number;
+}
+
+/** MAE and MFE over the trades that have both and an R (pure). */
+export function excursionFigures(
+  /** MAE and MFE as core `excursionInR` gives them: distances from entry in R, both ≥ 0. */
+  rows: readonly { readonly r: number | null; readonly mae: number; readonly mfe: number; readonly breakevenR?: number }[],
+  breakevenR: number,
+): BtExcursion | null {
+  const known = rows.filter((x): x is { r: number; mae: number; mfe: number; breakevenR?: number } => x.r !== null);
+  if (!known.length) return null;
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  // Each trade's own breakeven band decides a winner, as its stored result does.
+  const winners = known.filter((x) => x.r > (x.breakevenR ?? breakevenR) && x.mfe > 0);
+  return {
+    trades: known.length,
+    mfeR: mean(known.map((x) => x.mfe)),
+    maeR: -mean(known.map((x) => x.mae)),
+    kept: winners.length ? mean(winners.map((x) => Math.min(1, x.r / x.mfe))) : null,
+    winners: winners.length,
+  };
 }
 
 export function backtestStats(input: BtStatsInput): BtStatsView {
@@ -177,6 +212,15 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
   ];
   const grid = gridOf(following, input.sessionLabels ?? []);
   const modelIds = new Set(following.flatMap((t) => (t.model ? [t.model] : [])));
+  const excursion = input.excursionOf
+    ? excursionFigures(
+        following.flatMap((t) => {
+          const x = input.excursionOf!(t.id);
+          return x ? [{ r: t.r, mae: x.mae, mfe: x.mfe, ...(t.breakevenR !== undefined ? { breakevenR: t.breakevenR } : {}) }] : [];
+        }),
+        breakevenR,
+      )
+    : null;
   return {
     counts: {
       trades: trades.length,
@@ -191,6 +235,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
     ruleSets: input.ruleSetOf ? new Set(following.flatMap((t) => input.ruleSetOf!(t.id) ?? [])).size : 0,
     sections,
     grid,
+    excursion,
     models: modelsReport(
       input.models
         .filter((m) => modelIds.has(m.id))

@@ -1,6 +1,6 @@
 "use client";
 
-import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
+import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, quickExcursionCheck, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
 import { ChevronRight, ImageIcon, Plus, X } from "lucide-react";
@@ -39,7 +39,7 @@ import { completePrice, readPrice, typoChecks } from "./price-entry";
  * 2026: Esc cancels everywhere else in the app).
  */
 
-export type QuickSaveResult = { readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string };
+export type QuickSaveResult = { readonly ok: true; readonly id: string; readonly rev: number; readonly note?: string } | { readonly ok: false; readonly message: string };
 
 export interface EntryRowPersist {
   readonly save: (symbol: string, row: QuickEntryRow, id: string) => Promise<QuickSaveResult>;
@@ -118,6 +118,8 @@ interface RowState {
   /** How the last exit happened: T, L, E or typed (0032); null until an exit is set. */
   exitReason: ExitReason | null;
   partials: readonly PartialRow[];
+  /** The worst and best prices reached while open (audit P0-7), or null when not recorded. */
+  excursion: { readonly mae: string; readonly mfe: string } | null;
 }
 
 /** The field an exit key copies, and the reason it stores. */
@@ -159,6 +161,30 @@ function rowWarnings(row: RowState): string[] {
   return typeof target === "number" && (row.direction === "long" ? target <= entry : target >= entry) ? ["The target sits on the loss side of entry, so planned R is left out."] : [];
 }
 
+
+/**
+ * The MAE / MFE line's problem (audit P0-7), or null: both prices, each readable, and Q6 on every fill
+ * (Q128: a typed MAE/MFE that breaks it can't be saved). Checked only once the row's prices read.
+ */
+function excursionProblemOf(row: RowState): string | null {
+  const x = row.excursion;
+  if (!x) return null;
+  const mae = readPrice(x.mae);
+  const mfe = readPrice(x.mfe);
+  if (mae === null || mfe === null) return "Type both MAE and MFE, or remove the line.";
+  if (mae === "bad" || mfe === "bad") return "Type a price with a dot for decimals, e.g. 1.08620.";
+  const entry = readPrice(row.entry);
+  const exit = readPrice(row.exit);
+  const partials = row.partials.map((p) => readPrice(p.price));
+  if (typeof entry !== "number" || typeof exit !== "number" || partials.some((p) => typeof p !== "number")) return null;
+  const check = quickExcursionCheck({ openTime: "", closeTime: "", direction: row.direction, entry, stop: null, target: null, exit, partials: partials.map((price) => ({ pct: 1, price: price as number, time: "" })), excursion: { mae, mfe } });
+  if (!check || check.ok) return null;
+  const loss = row.direction === "long" ? "at or below" : "at or above";
+  const gain = row.direction === "long" ? "at or above" : "at or below";
+  return check.issues.some((i) => i.startsWith("mae"))
+    ? `MAE is the worst price reached: ${loss} the entry and every exit.`
+    : `MFE is the best price reached: ${gain} the entry and every exit.`;
+}
 
 /** One problem per partial line (null when it reads), then one for all of them together. */
 type PartialField = "pct" | "price" | "time";
@@ -222,7 +248,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const rateLink = useRef<HTMLAnchorElement>(null);
   const decimals = decimalsOf(instrument?.pipSize ?? 0.0001);
   const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(decimals));
-  const blank = (date: string, direction: "long" | "short"): RowState => ({ date, open: "", close: "", nextDay: false, direction, entry: "", stop: "", target: "", exit: "", exitReason: null, partials: [] });
+  const blank = (date: string, direction: "long" | "short"): RowState => ({ date, open: "", close: "", nextDay: false, direction, entry: "", stop: "", target: "", exit: "", exitReason: null, partials: [], excursion: null });
   const [typed, setRow] = useState<RowState>(() =>
     start
       ? {
@@ -237,6 +263,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           exit: fmt(start.exit),
           exitReason: start.exitReason ?? (start.exit !== null ? "manual" : null),
           partials: (start.partials ?? []).map((x) => ({ pct: String(x.pct), price: fmt(x.price), time: x.time.slice(11, 16) })),
+          excursion: start.excursion ? { mae: fmt(start.excursion.mae), mfe: fmt(start.excursion.mfe) } : null,
         }
       : blank("", "long"),
   );
@@ -261,6 +288,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const [askedTypo, setAskedTypo] = useState<string | null>(null);
   // Partial lines left once: their problems show from then on, as the row's fields do.
   const [leftLines, setLeftLines] = useState<ReadonlySet<number>>(new Set());
+  const [leftExcursion, setLeftExcursion] = useState(false);
   const section = useRef<HTMLElement>(null);
   // Focus to move after the next render (a line added or removed, a screenshot removed).
   const focusNext = useRef<string | null>(null);
@@ -287,6 +315,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     target: completePrice(shownRow.target, prefix),
     exit: completePrice(shownRow.exit, prefix),
     partials: shownRow.partials.map((x) => ({ ...x, price: completePrice(x.price, prefix) })),
+    excursion: shownRow.excursion ? { mae: completePrice(shownRow.excursion.mae, prefix), mfe: completePrice(shownRow.excursion.mfe, prefix) } : null,
   };
 
   const problems = rowProblems(row);
@@ -296,6 +325,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
   const partialsOk = partial.lines.every((x) => x === null) && partial.total === null;
   const restPct = 100 - shownRow.partials.reduce((t, x) => t + (Number(x.pct.trim().replace(",", ".")) || 0), 0);
   const shown = (k: FieldKey) => (touched.has(k) ? problems[k] : undefined);
+  const excursionProblem = excursionProblemOf(row);
   const ok = Object.keys(problems).length === 0 && partialsOk && instrument !== null;
   const closeDate = row.nextDay ? nextDate(row.date) : row.date;
   const input: QuickEntryRow | null = ok
@@ -309,6 +339,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         exit: readPrice(row.exit) as number,
         partials: row.partials.map((x) => ({ pct: Number(x.pct.trim().replace(",", ".")), price: readPrice(x.price) as number, time: partialAt(row, readTime(x.time)!) })),
         exitReason: row.exitReason,
+        ...(row.excursion && !excursionProblem ? { excursion: { mae: readPrice(row.excursion.mae) as number, mfe: readPrice(row.excursion.mfe) as number } } : {}),
       }
     : null;
   const opened = input ? parseWallTime(input.openTime, zone) : null;
@@ -376,6 +407,23 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setStatus(`Partial exit ${n + 1} removed.`);
     focusNext.current = n > 0 ? `[data-partial-remove="${n - 1}"]` : "[data-add-partial]";
   };
+  const setExcursion = (k: "mae" | "mfe", v: string) => {
+    setRow((r) => ({ ...r, excursion: { mae: r.excursion?.mae ?? "", mfe: r.excursion?.mfe ?? "", [k]: v } }));
+    setStatus(null);
+    setFailed(null);
+  };
+  const addExcursion = () => {
+    if (shownRow.excursion) return;
+    setRow((r) => ({ ...r, excursion: { mae: "", mfe: "" } }));
+    setStatus(null);
+    focusNext.current = '[data-excursion-field="mae"]';
+  };
+  const removeExcursion = () => {
+    setRow((r) => ({ ...r, excursion: null }));
+    setLeftExcursion(false);
+    setStatus("MAE and MFE removed.");
+    focusNext.current = "[data-add-excursion]";
+  };
   /** A pasted or dropped picture is held until the trade is saved (a screenshot needs its trade). */
   const takeShot = (files: readonly File[]) => {
     const file = files.find((f) => f.type.startsWith("image/"));
@@ -440,6 +488,12 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       (section.current?.querySelector(bad >= 0 ? `[data-partial-field="${bad}-${partial.fields[bad]}"]` : `[data-partial-field="0-pct"]`) as HTMLElement | null)?.focus();
       return;
     }
+    if (excursionProblem) {
+      setStatus(null);
+      setFailed(excursionProblem);
+      (section.current?.querySelector('[data-excursion-field="mae"]') as HTMLElement | null)?.focus();
+      return;
+    }
     // A likely typo asks once: the same prices again save as they are (ux-review V1.2 P1).
     if (typos.length && askedTypo !== typoKey) {
       setAskedTypo(typoKey);
@@ -491,10 +545,11 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       // A tab that can't store the date starts the next row on the session's latest trade.
     }
     // The screenshot goes on the trade now it exists; a failed upload never undoes the save.
-    let shotNote = "";
+    // MAE and MFE that didn't save (the trade did) say so, as a screenshot that didn't upload does.
+    let shotNote = res.note ? ` ${res.note}` : "";
     if (shot && persist.attach) {
       const up = await persist.attach(res.id, shot);
-      shotNote = up.ok ? " Screenshot saved." : ` The screenshot didn't upload: ${up.message} Add it on the trade page.`;
+      shotNote += up.ok ? " Screenshot saved." : ` The screenshot didn't upload: ${up.message} Add it on the trade page.`;
       setShot(null);
     }
     if (grade && !persist.gradeInPlace) {
@@ -511,6 +566,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setTouched(new Set());
     setTried(false);
     setLeftLines(new Set());
+    setLeftExcursion(false);
     setAskedTypo(null);
     setStatus(grade ? `${saved}${shotNote} Grading opened; closing it leaves the trade to grade later.` : `${saved}${shotNote} It waits in the Grade column below.`);
     persist.refresh();
@@ -653,7 +709,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             } else setSide(key === "b" ? "long" : "short");
           }
           // Other letters never land in a partial line's numbers ("t1.08750").
-          if (t.closest("[data-partial]") && /^[a-z]$/.test(key) && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+          if (t.closest("[data-partial],[data-excursion]") && /^[a-z]$/.test(key) && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
           // Esc on a partial line drops that line; it never saves the trade (ux-review V1.2 P1).
           const line = t.closest<HTMLElement>("[data-partial]");
           if (e.key === "Escape" && line) {
@@ -661,8 +717,13 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             removePartial(Number(line.dataset.partial));
             return;
           }
+          if (e.key === "Escape" && t.closest("[data-excursion]")) {
+            e.preventDefault();
+            removeExcursion();
+            return;
+          }
           // A partial line's keys are its own fields (no exit keys there).
-          if ((key === "t" || key === "l" || key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey && !t.closest("[data-partial]")) {
+          if ((key === "t" || key === "l" || key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey && !t.closest("[data-partial],[data-excursion]")) {
             e.preventDefault();
             exitAt(EXIT_KEYS[key]);
           }
@@ -907,6 +968,50 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             ) : null}
           </ul>
         ) : null}
+        {shownRow.excursion ? (
+          <div
+            role="group"
+            aria-label="MAE and MFE"
+            data-excursion
+            className="flex w-full flex-wrap items-end gap-3 border-l-2 border-border pl-3"
+            onBlur={(e) => {
+              // Checked once focus leaves the line, as a partial line is.
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLeftExcursion(true);
+            }}
+          >
+            <span className="type-label pb-2 text-muted-foreground">Reached while open</span>
+            {(["mae", "mfe"] as const).map((k) => {
+              const bad = (tried || leftExcursion) && excursionProblem ? `${id}-excursion` : undefined;
+              return (
+                <label key={k} className="flex flex-col gap-1">
+                  <span className="type-label text-muted-foreground">{k === "mae" ? "MAE (worst price)" : "MFE (best price)"}</span>
+                  <Input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    data-excursion-field={k}
+                    value={shownRow.excursion![k]}
+                    onChange={(e) => setExcursion(k, e.target.value)}
+                    onBlur={() => {
+                      const v = readPrice(completePrice(shownRow.excursion?.[k] ?? "", prefix));
+                      if (typeof v === "number") setExcursion(k, fmt(v));
+                    }}
+                    className="h-9 w-28 font-mono"
+                    aria-invalid={bad ? true : undefined}
+                    aria-describedby={bad}
+                  />
+                </label>
+              );
+            })}
+            <Button type="button" variant="ghost" size="icon" onClick={removeExcursion} aria-label="Remove MAE and MFE">
+              <X aria-hidden strokeWidth={1.5} />
+            </Button>
+            {(tried || leftExcursion) && excursionProblem ? (
+              <p id={`${id}-excursion`} className="type-label w-full text-warn">
+                {excursionProblem}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {/* The trade's actions, Save last: after its partial exits, not before them (ui-review V1.2 P1). */}
         <div className="flex w-full flex-wrap items-center gap-3">
         <Button
@@ -926,6 +1031,24 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         >
           <Plus aria-hidden strokeWidth={1.5} /> Partial exit
         </Button>
+        {/* Audit P0-7: the prices the replay reached, so the Stats tab reads how far trades ran. Hidden once its line is open. */}
+        {shownRow.excursion ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-add-excursion
+          onClick={addExcursion}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+        >
+          <Plus aria-hidden strokeWidth={1.5} /> MAE / MFE
+        </Button>
+        )}
         {onAddInstrument ? (
           <Button type="button" variant="ghost" size="sm" onClick={onAddInstrument}>
             <Plus aria-hidden strokeWidth={1.5} /> Add instrument

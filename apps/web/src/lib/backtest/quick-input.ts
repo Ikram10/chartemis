@@ -39,9 +39,11 @@ export function parseQuickRow(v: unknown): QuickTradeInput | null {
   if (!partials) return null;
   const exitReason = exitReasonOf(o.exitReason);
   if (exitReason === undefined) return null;
+  const excursion = excursionOf(o.excursion);
+  if (excursion === undefined) return null;
   const zone = o.chartZone;
   if (zone !== undefined && zone !== null && (typeof zone !== "string" || zone.length > 64)) return null;
-  return { symbol, row: { openTime, closeTime, direction, entry, stop, target, exit, partials, exitReason }, ...(zone === undefined ? {} : { chartZone: zone }) };
+  return { symbol, row: { openTime, closeTime, direction, entry, stop, target, exit, partials, exitReason, ...(excursion ? { excursion } : {}) }, ...(zone === undefined ? {} : { chartZone: zone }) };
 }
 
 /** Absent = none (an older tab). Any line that doesn't read makes the whole row unreadable. */
@@ -64,4 +66,13 @@ function partialsOf(v: unknown): QuickPartial[] | null {
 function exitReasonOf(v: unknown): ExitReason | null | undefined {
   if (v === undefined || v === null) return null;
   return typeof v === "string" && (EXIT_REASONS as readonly string[]).includes(v) ? (v as ExitReason) : undefined;
+}
+
+/** Absent or null = none; both prices, or the whole row is unreadable. */
+function excursionOf(v: unknown): { mae: number; mfe: number } | null | undefined {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "object" || Array.isArray(v)) return undefined;
+  const mae = priceOf((v as Record<string, unknown>).mae);
+  const mfe = priceOf((v as Record<string, unknown>).mfe);
+  return typeof mae === "number" && typeof mfe === "number" ? { mae, mfe } : undefined;
 }

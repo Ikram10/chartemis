@@ -77,7 +77,21 @@ export function labStatsInput(trades: readonly BtTrade[]): BtStatsInput {
     },
     setups: { id: SETUPS.id, label: SETUPS.label },
     exitReasonOf: (id) => trades.find((t) => t.id === id)?.exitReason ?? null,
+    excursionOf: (id) => {
+      const n = trades.findIndex((t) => t.id === id);
+      return n < 0 ? null : labExcursion(trades[n]!.r, n);
+    },
   };
+}
+
+/**
+ * A sample MAE and MFE in R for the lab (audit P0-7): made up from the trade's R and its place, so the
+ * Stats card can be seen; every third trade has none, as a replay with some left blank.
+ */
+export function labExcursion(r: number, n: number): { readonly mae: number; readonly mfe: number } | null {
+  if (n % 3 === 2) return null;
+  // As core `excursionInR` gives them: distances from entry in R, both ≥ 0.
+  return { mae: r < 0 ? 0.05 - r : 0.2 + (n % 4) * 0.15, mfe: Math.max(r, 0) + 0.4 + (n % 3) * 0.5 };
 }
 
 /** The lab library's Setups category, as the live page passes its own (V1.2 P1). */

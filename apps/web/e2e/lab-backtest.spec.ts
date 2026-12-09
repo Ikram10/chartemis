@@ -139,6 +139,34 @@ test("V1.2 P1: a short price completes from the last entry; a partial exit line 
   await expect(r.getByRole("list", { name: "Partial exits" })).toHaveCount(0);
 });
 
+test("audit P0-7: MAE and MFE in the row are checked against every fill; Esc drops the line", async ({ page }) => {
+  await page.goto("/lab/backtest/session");
+  const r = row(page);
+  await r.getByRole("button", { name: "MAE / MFE" }).click();
+  const line = r.getByRole("group", { name: "MAE and MFE" });
+  await expect(line.getByLabel("MAE (worst price)")).toBeFocused();
+  // A long's MAE above its entry (1.08620) can't be the worst price reached.
+  await line.getByLabel("MAE (worst price)").fill("1.08700");
+  await line.getByLabel("MFE (best price)").fill("1.09500");
+  await page.keyboard.press("Enter");
+  await expect(r.getByText("MAE is the worst price reached: at or below the entry and every exit.").first()).toBeVisible();
+  await expect(line.getByLabel("MAE (worst price)")).toBeFocused();
+  await line.getByLabel("MAE (worst price)").fill("1.08550");
+  await expect(r.getByText(/^MAE is the worst price reached/)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(r.getByRole("status")).toContainText("Lab: nothing is saved.");
+  await line.getByLabel("MFE (best price)").press("Escape");
+  await expect(r.getByRole("group", { name: "MAE and MFE" })).toHaveCount(0);
+  await expect(r.getByRole("button", { name: "MAE / MFE" })).toBeFocused();
+});
+
+test("audit P0-7: a session's Stats show how far the trades ran", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/stats");
+  const card = page.getByRole("region", { name: "Reached while open" });
+  await expect(card).toContainText("Average MFE");
+  await expect(card).toContainText("Winners kept");
+});
+
 test("V1.2 P1: the partial-exit sample shows its line and the exit at target", async ({ page }) => {
   await page.goto("/lab/backtest/session/partials");
   const r = row(page);
@@ -461,4 +489,17 @@ test("Q192: a session's trade can be removed after a confirm, and restored", asy
   await expect(list.getByRole("button", { name: "Restore" })).toBeFocused();
   await list.getByRole("button", { name: "Restore" }).click();
   await expect(list.getByRole("status")).toHaveText(`Trade #${n} is back in the session.`);
+});
+
+test("P1-1: Compare breaks the gap into friction, rules and the rest, from backtest to live expectancy", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/compare?model=slq&friction=0.05");
+  await settled(page);
+  const gap = page.locator("section[aria-labelledby='cmp-gap-steps']");
+  await expect(gap.getByRole("heading", { name: "Where the gap comes from" })).toBeVisible();
+  const steps = gap.getByRole("listitem");
+  await expect(steps.first()).toContainText("Backtest expectancy");
+  await expect(steps.nth(1)).toContainText("Friction");
+  await expect(steps.nth(1)).toContainText("−0.05R");
+  await expect(gap).toContainText("Outcome variance and overlap");
+  await expect(steps.last()).toContainText("Live expectancy");
 });

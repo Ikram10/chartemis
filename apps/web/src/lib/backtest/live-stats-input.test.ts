@@ -9,7 +9,7 @@ import { backtestStats } from "./stats";
 const datasetOf = (trades: typeof BACKTEST_TRADES) => {
   const lab = labStatsInput(trades);
   return {
-    dataset: { trades: lab.trades, grades: lab.grades, accounts: [{ breakevenR: 0.1 }], sources: { sessions: lab.sessionLabels!, windows: lab.windowLabels! } } as unknown as Pick<Dataset, "trades" | "grades" | "accounts" | "sources">,
+    dataset: { trades: lab.trades.map((t) => ({ ...t, excursionR: lab.excursionOf!(t.id) })), grades: lab.grades, accounts: [{ breakevenR: 0.1 }], sources: { sessions: lab.sessionLabels!, windows: lab.windowLabels! } } as unknown as Pick<Dataset, "trades" | "grades" | "accounts" | "sources">,
     ruleSetOf: lab.ruleSetOf!,
   };
 };
@@ -29,6 +29,8 @@ describe("the live Stats input (6C-i)", () => {
     expect(input.setups).toEqual(LAB_SETUPS);
     expect(input.exitReasonOf!(SESSION_MAR[0]!.id)).toBe(SESSION_MAR[0]!.exitReason);
     expect(liveStatsInput(dataset, [SLQ], ruleSetOf).setups).toBeUndefined();
+    // Audit P0-7: MAE and MFE in R come from the dataset's own read too.
+    expect(input.excursionOf!(SESSION_MAR[0]!.id)).toEqual(labStatsInput(SESSION_MAR).excursionOf!(SESSION_MAR[0]!.id));
   });
 
   it("a rule set keeps only its own trades", () => {
