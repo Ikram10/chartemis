@@ -16,7 +16,7 @@ import { EntryRow, type EntryRowPersist } from "./entry-row";
 
 /**
  * The session's workbench (Phase 6B-ii): the quick-entry row on the session's account, sizing each
- * trade on the balance just before it opens (Q183). Enter saves and opens the trade's grading
+ * trade on the session's running balance just before it opens (Q190). Enter saves and opens the trade's grading
  * (`gradeBase`/<id>), which comes back here; Shift+Enter saves it to grade later, with Undo; Esc clears the row (Q191).
  */
 export function Workbench({
@@ -110,7 +110,8 @@ export function Workbench({
       startDate={data.startDate}
       sizing={data.sizing}
       balanceAt={(at) => {
-        const b = balanceBefore(data.baseBalance, data.events, at);
+        // In cents, as the save sizes and stores it (Q190).
+        const b = Math.round(balanceBefore(data.baseBalance, data.events, at) * 100) / 100;
         return b > 0 ? b : null;
       }}
       riskCapPct={data.riskCapPct}

@@ -51,6 +51,14 @@ describe("tradePayload (Add trade → save_trade)", () => {
     expect("exitReason" in tradePayload({ ...base, form: missed, derived: deriveEntry(missed, ctx), exitReason: "stop" })).toBe(false);
   });
 
+  it("Q190: the sized balance rides only with a session, in cents, and only when it is a real balance", () => {
+    const base = { id: ID, accountId: ID, instrumentId: ID, modelId: ID, discretionary: false, tradeType: "live" as const, form: FORM, derived: deriveEntry(FORM, ctx), timeZone: TRADING_TEMPLATE_LONDON_NY.timeZone };
+    const S = "00000000-0000-4000-8000-000000000002";
+    expect(tradePayload({ ...base, backtestSessionId: S, sizedBalance: 101950.456 })).toMatchObject({ backtestSessionId: S, sizedBalance: 101950.46 });
+    expect("sizedBalance" in tradePayload({ ...base, sizedBalance: 100000 })).toBe(false);
+    for (const bad of [null, 0, 0.004, -5, Number.NaN, 1e12]) expect("sizedBalance" in tradePayload({ ...base, backtestSessionId: S, sizedBalance: bad })).toBe(false);
+  });
+
   it("Q122: a typed swap rides on its fill, signed, and the save still adds up", () => {
     const p = payloadOf({ ...FORM, fills: [FORM.fills[0]!, { ...FORM.fills[1]!, swap: -6 }] });
     expect(p.legs[1]!.swap).toBe(-6);

@@ -6,10 +6,12 @@
  * then calls 0018's `import_trades` / `undo_import`. Nothing the browser says about the trades is
  * trusted: Import parses the file again, and typed initial stops are checked with core `validateStop`.
  */
-import { importPayload, LINE_BREAK, parseExport, previewImport, validateStop, type ImportTrade, type Instrument } from "@chartemis/core";
+import { importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, previewImport, validateStop, type ImportTrade, type Instrument } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/user";
 import { loadAccount } from "@/lib/accounts/data";
+import { ratesOf } from "@/lib/backtest/rates";
+import { balanceBefore, type EquityEvent } from "@/lib/grading/equity";
 import { loadTradingSettings } from "@/lib/settings/data";
 import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
@@ -22,6 +24,7 @@ const PATH = "/import";
 interface Context {
   readonly accountId: string;
   readonly currency: string;
+  readonly baseBalance: number;
   readonly timeZone: string;
   readonly settings: NonNullable<Awaited<ReturnType<typeof loadTradingSettings>>["settings"]>;
   readonly instruments: readonly (Instrument & { readonly id: string })[];
@@ -68,6 +71,7 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   return {
     accountId,
     currency: account.currency,
+    baseBalance: account.baseBalance,
     timeZone: saved.settings.timeZone,
     settings: saved.settings,
     instruments,
@@ -170,6 +174,24 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   // A trade holds at most 50 fills (an entry and 49 closes).
   const long = trades.find((t) => t.closes.length > 49);
   if (long) return { ok: false, message: `Position ${long.positionId} has ${long.closes.length} closes; at most 49 can be imported on one trade.` };
+  // Q199 and Q190 (Ikram, 9 Dec 2026): an import into a session costs a foreign pip value on the
+  // session's rates (0034 compares them under its lock) and stores the session balance each position
+  // opened on: its starting balance plus the net of the session's trades closed before, this file's
+  // positions included (a position this file changes counts with its new net).
+  let session: { readonly rates: Record<string, number>; readonly events: EquityEvent[] } | null = null;
+  if (sessionId) {
+    const supabase = await createClient();
+    const [s, others] = await Promise.all([
+      supabase.from("backtest_sessions").select("account_id, fx_rates").eq("id", sessionId).maybeSingle(),
+      supabase.from("trades").select("position_id, closed_at, net").eq("backtest_session_id", sessionId).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").limit(5001),
+    ]);
+    if (s.error || others.error || !others.data) return { ok: false, message: READ_FAILED };
+    if (!s.data || s.data.account_id !== ctx.accountId) return { ok: false, message: "This session belongs to another account." };
+    if (others.data.length > 5000) return { ok: false, message: "This session has more than 5,000 trades; start a new session to import more." };
+    const inFile = new Set(trades.map((t) => t.positionId));
+    const events: EquityEvent[] = others.data.flatMap((x) => (x.closed_at && x.net !== null && !(x.position_id && inFile.has(x.position_id)) ? [{ at: new Date(x.closed_at).getTime(), kind: "trade" as const, amount: x.net }] : []));
+    session = { rates: ratesOf(s.data.fx_rates), events };
+  }
   const payloads = [];
   for (const t of trades) {
     const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
@@ -191,7 +213,16 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) stop = v;
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;
-    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target }));
+    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null }));
+  }
+  if (session) {
+    const ev = session.events;
+    // A merged position counts with its whole net: 0018 refuses a file that doesn't list every close already in.
+    for (const p of payloads) if (p.net !== null && p.legs.length) ev.push({ at: Math.max(...p.legs.map((l) => Date.parse(l.at))), kind: "trade", amount: p.net });
+    payloads.forEach((p, i) => {
+      const b = balanceBefore(ctx.baseBalance, ev, trades[i]!.openAt.getTime());
+      payloads[i] = { ...p, sizedBalance: Math.round((b >= 0.01 ? b : NOTIONAL_BALANCE) * 100) / 100 };
+    });
   }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("import_trades", {

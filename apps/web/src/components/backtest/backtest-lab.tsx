@@ -948,6 +948,8 @@ const isLevel = (r: DriftRow) => r.deltaPts !== null && Math.round(r.deltaPts * 
 
 function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) => string }) {
   const wide = !r.lowSample && r.deltaPts !== null && Math.abs(r.deltaPts) >= 5;
+  // Only a rule kept less often live is a warning; one kept more often live is marked plainly (from #92).
+  const worse = wide && r.deltaPts! < 0;
   return (
     <TableRow className={cn("h-10", r.lowSample && "text-muted-foreground")}>
       <TableCell className="max-w-[560px] whitespace-normal">
@@ -960,10 +962,10 @@ function DriftRowView({ r, rate }: { r: DriftRow; rate: (x: DriftRow["live"]) =>
       <TableCell className="text-right tabular-nums">
         {rate(r.backtest)} <span className="type-label text-muted-foreground">{`n = ${r.backtest.decided}`}</span>
       </TableCell>
-      <TableCell className={cn("text-right tabular-nums", wide && "text-warn font-semibold")}>
-        {wide ? <TriangleAlert aria-hidden strokeWidth={1.5} className="mr-1 inline size-3 align-[-1px]" /> : null}
+      <TableCell className={cn("text-right tabular-nums", worse && "text-warn", wide && "font-semibold")}>
+        {worse ? <TriangleAlert aria-hidden strokeWidth={1.5} className="mr-1 inline size-3 align-[-1px]" /> : null}
         {r.deltaPts === null ? "—" : signedPts(r.deltaPts)}
-        {wide ? <span className="sr-only"> (marked: a gap of 5 points or more)</span> : null}
+        {wide ? <span className="sr-only">{worse ? " (marked: kept 5 points or more less often live)" : " (kept 5 points or more often live)"}</span> : null}
       </TableCell>
     </TableRow>
   );
@@ -981,9 +983,10 @@ function DriftTable({ rows: all }: { rows: readonly DriftRow[] }) {
         <h2 id="cmp-drift" className="type-card-title">
           Rule by rule
         </h2>
-        <p className="type-label text-muted-foreground">How often each rule was kept live and in backtest, over graded trades with R. Biggest gaps first; a gap of 5 points or more is marked; under 10 graded trades on a side is greyed and listed last.</p>
+        <p className="type-label text-muted-foreground">How often each rule was kept live and in backtest, over graded trades with R. Biggest gaps first; a rule kept 5 points or more less often live is marked; under 10 graded trades on a side is greyed and listed last.</p>
       </div>
-      <Table className="text-[13px]">
+      {/* Capped on ultrawide, so a rule and its rates stay close enough to read across. */}
+      <Table className="text-[13px] min-[2200px]:max-w-[1400px]">
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
@@ -1143,6 +1146,8 @@ export function BacktestCompare({ view }: { view: CompareView }) {
       <CompareControls view={view} />
       <GapHero view={view} />
       <GapWaterfall view={view} />
+      {/* The verdict, then the most actionable part: which rules you keep less often live than in backtest. */}
+      <DriftTable rows={view.drift} />
       <div className="grid items-start gap-6 min-[1600px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <FiguresTable view={view} />
         <div className="grid gap-6 min-[2200px]:grid-cols-2">
@@ -1150,7 +1155,6 @@ export function BacktestCompare({ view }: { view: CompareView }) {
           <SequenceChart view={view} kind="drawdown" />
         </div>
       </div>
-      <DriftTable rows={view.drift} />
     </div>
   );
 }

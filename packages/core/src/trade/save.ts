@@ -70,6 +70,12 @@ export interface TradePayload {
   readonly fxRates?: Readonly<Record<string, number>>;
   /** Why the last exit happened (0032); left out when unknown (imports, Add trade). */
   readonly exitReason?: ExitReason;
+  /**
+   * Q190 (0034): the session's running balance the trade was sized on (its starting balance plus the
+   * net of the session's trades closed before this one opened). Session trades only; stored once, so
+   * grading checks the risk cap on the same figure (Q183).
+   */
+  readonly sizedBalance?: number;
 }
 
 export interface TradePayloadInput {
@@ -89,6 +95,8 @@ export interface TradePayloadInput {
   readonly fxRates?: Readonly<Record<string, number>>;
   /** Why the last exit happened (0032); a missed trade has none. */
   readonly exitReason?: ExitReason | null;
+  /** Q190 (0034): the session balance the trade was sized on; sent with the session only. */
+  readonly sizedBalance?: number | null;
 }
 
 export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, missed: boolean): RStatus {
@@ -100,6 +108,13 @@ export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, m
   // With nothing missing a trade has an R or one of the reasons above; anything else is a bug.
   throw new RangeError("The trade has no R and no reason for it");
 }
+
+/** A sized balance 0034 stores: at least a cent and below 1e12 (`trade_num_ok`). */
+export function sizedBalanceOk(v: number | null | undefined): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0.01 && v < 1e12;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** The save payload for a typed trade whose form has nothing missing (`derived.missing` empty). */
 export function tradePayload(input: TradePayloadInput): TradePayload {
@@ -140,6 +155,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     window: derived.window,
     legs,
     ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId, fxRates: { ...(input.fxRates ?? {}) } } : {}),
+    ...(input.backtestSessionId && sizedBalanceOk(input.sizedBalance) ? { sizedBalance: cents(input.sizedBalance) } : {}),
     ...(input.exitReason && !missed ? { exitReason: input.exitReason } : {}),
   };
 }

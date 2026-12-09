@@ -1,5 +1,5 @@
 import "server-only";
-import { dateKeyIn, isValidTimeZone, zonedWallTimeToUtc, type CurrencyRates, type Instrument, type TradingSettings } from "@chartemis/core";
+import { dateKeyIn, isValidTimeZone, type CurrencyRates, type Instrument, type TradingSettings } from "@chartemis/core";
 import { loadAccount } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import type { EquityEvent } from "@/lib/grading/equity";
@@ -13,16 +13,16 @@ import { stopDistancesBySymbol } from "@/components/backtest/price-entry";
 
 /**
  * What the workbench's entry row needs (Phase 6B-ii), read on the server: the session's account (its
- * currency, base balance and the closes and transactions that make its balance before each trade),
- * your instruments and settings, and the date the next row starts on. The row sizes a trade on the
- * balance just before it opens, as grading checks it (Q183); the save works it out again here.
+ * currency and base balance) and the session's own closes, which make its running balance before each
+ * trade (Q190), your instruments and settings, and the date the next row starts on. The row sizes a
+ * trade on that balance; the save works it out again and stores it, and grading checks it (Q183).
  */
 export interface WorkbenchData {
   readonly sessionId: string;
   readonly accountCurrency: string;
   readonly moneySymbol: string;
   readonly baseBalance: number;
-  /** The account's closed trades (at their close) and transactions (at the start of their date). */
+  /** The session's own closed trades, at their close (Q190: it sizes on its own running balance). */
   readonly events: readonly EquityEvent[];
   /** Your active instruments; the session's symbol first when it has one. */
   readonly instruments: readonly Instrument[];
@@ -49,21 +49,18 @@ export interface WorkbenchData {
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** The account's balance events (Q81, Q86): live closed trades at their close, transactions at the start of their date. */
-export async function accountEvents(supabase: Supabase, accountId: string, timeZone: string): Promise<EquityEvent[] | null> {
-  const [trades, txs] = await Promise.all([
-    readAll<{ closed_at: string | null; net: number | null }>((from, to) =>
-      supabase.from("trades").select("closed_at, net").eq("account_id", accountId).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("closed_at").order("id").range(from, to),
-    ),
-    readAll<{ kind: string; amount: number; occurred_on: string }>((from, to) => supabase.from("prop_transactions").select("kind, amount, occurred_on").eq("account_id", accountId).order("id").range(from, to)),
-  ]);
-  if (!trades || !txs) return null;
+/**
+ * Q190 (Ikram, 9 Dec 2026): a session sizes on its own running balance, so its events are only its own
+ * closed trades (at their close). Other sessions on the account, payouts and resets don't count.
+ * `balanceBefore(baseBalance, events, open)` is then the balance a trade opened at `open` is sized on.
+ */
+export async function sessionEvents(supabase: Supabase, sessionId: string): Promise<EquityEvent[] | null> {
+  const trades = await readAll<{ closed_at: string | null; net: number | null }>((from, to) =>
+    supabase.from("trades").select("closed_at, net").eq("backtest_session_id", sessionId).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("closed_at").order("id").range(from, to),
+  );
+  if (!trades) return null;
   const events: EquityEvent[] = [];
   for (const t of trades) if (t.closed_at && t.net !== null) events.push({ at: new Date(t.closed_at).getTime(), kind: "trade", amount: t.net });
-  for (const x of txs) {
-    const [y, m, d] = x.occurred_on.split("-").map(Number) as [number, number, number];
-    events.push({ at: zonedWallTimeToUtc(y, m, d, 0, 0, timeZone).getTime(), kind: x.kind === "payout" || x.kind === "reset" ? x.kind : "fee", amount: x.amount });
-  }
   return events;
 }
 
@@ -73,7 +70,7 @@ export async function loadWorkbench(session: LiveSession, openedAts: readonly st
   if (!account) return null;
   const settings = settingsOrEmpty(saved);
   const [events, stops] = await Promise.all([
-    accountEvents(supabase, account.id, settings.timeZone),
+    sessionEvents(supabase, session.id),
     // A failed read only turns the stop check back to its 5% rule.
     readAll<{ symbol: string; entry: number | null; stop: number | null }>((from, to) =>
       supabase.from("trades").select("symbol, entry, stop").eq("backtest_session_id", session.id).is("archived_at", null).eq("trade_type", "live").not("stop", "is", null).order("id").range(from, to),
@@ -90,7 +87,7 @@ export async function loadWorkbench(session: LiveSession, openedAts: readonly st
       : !instruments.length
         ? "Add an instrument first: the pair you replay."
         : events === null
-          ? "The account's balance couldn't be read just now. Reload to try again."
+          ? "The session's balance couldn't be read just now. Reload to try again."
           : null;
   // The row's times are as the chart shows them (0032); a zone this runtime can't read falls back to yours.
   const chartZone = session.chartZone && isValidTimeZone(session.chartZone) ? session.chartZone : null;

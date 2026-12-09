@@ -1,4 +1,4 @@
--- Checks for migration 0027 (backtest sessions). One DO block: it creates two throwaway users, runs
+-- Checks for migration 0027 (backtest sessions), with 0030–0032 and 0034. One DO block: it creates two throwaway users, runs
 -- every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -357,6 +357,94 @@ begin
     exception when invalid_parameter_value then ok := true; end;
     if not ok then raise exception 'FAILED: a session trade with no or bad rates was accepted'; end if;
   end loop;
+
+  -- 0034 (Q200): a used session keeps its risk per trade and cost per unit; s2 (no trades) may change them.
+  for tc in select * from (values (sess || '{"risk_pct": 0.5}'), (sess || '{"risk_pct": 2.5, "commission_per_lot": 6}'), (sess || '{"risk_pct": null}')) c(doc) loop
+    msg := null;
+    begin
+      perform public.save_backtest_session(s1, tc.doc, 2);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from 'A session with trades keeps its risk per trade and cost per unit.' then raise exception 'FAILED: a used session changed its sizing (%)', msg; end if;
+  end loop;
+  -- The same values written differently (2.50 for 2.5) still save.
+  begin
+    perform public.save_backtest_session(s1, sess || '{"risk_pct": 2.50, "commission_per_lot": 5.0, "symbol": null, "target_trades": null}', 2);
+    raise exception 'UNDO_SAME_SIZING';
+  exception when others then
+    if sqlerrm <> 'UNDO_SAME_SIZING' then raise exception 'FAILED: an unchanged sizing was refused (%)', sqlerrm; end if;
+  end;
+  -- 0034 (Q199): an import into a session names its rates too: none is a bad payload, stale ones are refused.
+  ok := false;
+  begin
+    perform public.import_trades(jsonb_build_object('accountId', acc_bt, 'fileName', 'r.csv', 'blocked', 0, 'backtestSessionId', s2, 'trades', jsonb_build_array(
+      (good - 'fxRates') || jsonb_build_object('id', gen_random_uuid(), 'modelId', null, 'positionId', '8000077', 'legs', jsonb_build_array(good -> 'legs' -> 0, (good -> 'legs' -> 1) || '{"dedupeKey": "8000077|x"}')))));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a session import with no rates was accepted'; end if;
+  msg := null;
+  begin
+    perform public.import_trades(jsonb_build_object('accountId', acc_bt, 'fileName', 'r.csv', 'blocked', 0, 'backtestSessionId', s2, 'trades', jsonb_build_array(
+      good || jsonb_build_object('id', gen_random_uuid(), 'modelId', null, 'positionId', '8000077', 'legs', jsonb_build_array(good -> 'legs' -> 0, (good -> 'legs' -> 1) || '{"dedupeKey": "8000077|x"}')))));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Position 8000077: This session''s currency rates changed. Reload the page.' then raise exception 'FAILED: a session import on stale rates (%)', msg; end if;
+  -- 0034 (Q190): a session trade stores the balance it was sized on, once; a later save keeps it.
+  begin
+    trade := good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1, 'sizedBalance', 101950.5);
+    perform public.save_trade(trade, 0);
+    if (select sized_balance from public.trades where id = (trade ->> 'id')::uuid) is distinct from 101950.5 then raise exception 'FAILED: the sized balance was not stored'; end if;
+    perform public.save_trade(trade || '{"sizedBalance": 5, "target": 1.08125, "plannedR": 3}', 1);
+    perform public.save_trade((trade - 'sizedBalance') || '{"target": 1.08225, "plannedR": 2}', 2);
+    if (select sized_balance from public.trades where id = (trade ->> 'id')::uuid) is distinct from 101950.5 then raise exception 'FAILED: a later save moved the sized balance'; end if;
+    raise exception 'UNDO_SIZED_BALANCE';
+  exception when others then
+    if sqlerrm <> 'UNDO_SIZED_BALANCE' then raise exception 'FAILED: the sized balance (%)', sqlerrm; end if;
+  end;
+  -- An import stores it too, a merge keeps it, and a session used only by an import keeps its sizing (Q200).
+  begin
+    v := public.save_backtest_session(s3, sess || '{"name": "Import only"}', 0);
+    trade := good || jsonb_build_object('id', gen_random_uuid(), 'modelId', null, 'positionId', '8000055', 'sizedBalance', 100000, 'legs', jsonb_build_array(
+      good -> 'legs' -> 0 || '{"commission": 0}', (good -> 'legs' -> 1) || '{"lots": 5, "dedupeKey": "8000055|a"}', (good -> 'legs' -> 1) || '{"lots": 5, "at": "2026-01-06T10:00:00Z", "dedupeKey": "8000055|b"}'));
+    perform public.import_trades(jsonb_build_object('accountId', acc_bt, 'fileName', 'r.csv', 'blocked', 0, 'backtestSessionId', s3,
+      'trades', jsonb_build_array(jsonb_set(trade, '{legs}', jsonb_build_array(trade -> 'legs' -> 0 || '{"lots": 5}', trade -> 'legs' -> 1))
+        || '{"net": 975, "gross": 1000, "risk": 500, "r": 1.95}')));
+    -- (the full position: 10 lots, both closes, $50 commission; +1.95R as `good`)
+    if (select sized_balance from public.trades where position_id = '8000055' and user_id = a) is distinct from 100000 then raise exception 'FAILED: an import did not store its sized balance'; end if;
+    perform public.import_trades(jsonb_build_object('accountId', acc_bt, 'fileName', 'r2.csv', 'blocked', 0, 'backtestSessionId', s3,
+      'trades', jsonb_build_array(trade || '{"sizedBalance": 5}')));
+    if (select sized_balance from public.trades where position_id = '8000055' and user_id = a) is distinct from 100000 then raise exception 'FAILED: a merge moved the sized balance'; end if;
+    msg := null;
+    begin
+      perform public.save_backtest_session(s3, sess || '{"name": "Import only", "risk_pct": 0.5}', v);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from 'A session with trades keeps its risk per trade and cost per unit.' then raise exception 'FAILED: an import-only session changed its sizing (%)', msg; end if;
+    raise exception 'UNDO_IMPORT_BALANCE';
+  exception when others then
+    if sqlerrm <> 'UNDO_IMPORT_BALANCE' then raise exception 'FAILED: the import''s sized balance (%)', sqlerrm; end if;
+  end;
+  -- Only on a session trade (an older backtest trade has none), and only a positive number.
+  ok := false;
+  begin
+    perform public.save_trade(good || jsonb_build_object('id', t_old, 'sizedBalance', 100000), (select rev from public.trades where id = t_old));
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: an older trade with no session took a sized balance'; end if;
+  for tc in select * from (values
+      (good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc_live, 'sizedBalance', 100000)),
+      (good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1, 'sizedBalance', 0)),
+      (good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1, 'sizedBalance', 0.004)),
+      (good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1, 'sizedBalance', '100000')),
+      (good || jsonb_build_object('id', gen_random_uuid(), 'backtestSessionId', s1, 'sizedBalance', null))) c(doc) loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: a bad or misplaced sized balance was accepted (%)', tc.doc -> 'sizedBalance'; end if;
+  end loop;
+  perform set_config('role', 'postgres', true);
+  ok := false;
+  begin
+    update public.trades set sized_balance = 100000 where id = t_live;
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: a live trade took a sized balance'; end if;
+  perform set_config('role', 'authenticated', true);
 
   -- Archived: read only, no new trades; restored, it takes them again.
   v := public.set_backtest_session_archived(s1, true, 2);

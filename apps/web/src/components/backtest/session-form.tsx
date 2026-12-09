@@ -295,8 +295,28 @@ export function SessionForm({ mode, id, rev, initial, accounts, models, locked, 
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="type-card-title mb-1">Sizing and costs</legend>
         <p className="type-label text-muted-foreground sm:col-span-2">The session&apos;s risk % is checked when you grade its trades, and Add trade books its cost per unit on the exit fills when you apply them.</p>
-        {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1 unit a trade (or the instrument's smallest size).")}
-        {field("commissionPerLot", `Cost per unit (${currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "Instrument's own", hint: true }), "Round turn, for every trade in this session. Leave blank to use each instrument's own costs.")}
+        {locked ? (
+          // Q200 (Ikram, 9 Dec 2026): its trades were sized and costed on these, so they stay. Read as
+          // text, as the locked rates are (0034 refuses a change).
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <dt className="type-label font-medium">Risk per trade (%)</dt>
+                <dd className="type-body inline-flex h-9 items-center tabular-nums">{v.riskPct ? `${v.riskPct}%` : "None · 1 unit a trade"}</dd>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <dt className="type-label font-medium">{`Cost per unit (${currency ?? "account currency"})`}</dt>
+                <dd className="type-body inline-flex h-9 items-center tabular-nums">{v.commissionPerLot ? v.commissionPerLot : "Each instrument's own"}</dd>
+              </div>
+            </dl>
+            <p className="type-label text-muted-foreground">Locked: this session has trades, so its risk per trade and cost per unit stay as they were. To test other values, start a new session.</p>
+          </div>
+        ) : (
+          <>
+            {field("riskPct", "Risk per trade (%)", text("riskPct", { inputMode: "decimal", placeholder: "e.g. 1", hint: true }), "Blank: 1 unit a trade (or the instrument's smallest size).")}
+            {field("commissionPerLot", `Cost per unit (${currency ?? "account currency"})`, text("commissionPerLot", { inputMode: "decimal", placeholder: "Instrument's own", hint: true }), "Round turn, for every trade in this session. Leave blank to use each instrument's own costs.")}
+          </>
+        )}
         {rateCurrencies.length ? (
           <fieldset className="flex flex-col gap-2 sm:col-span-2" aria-describedby={`${fid("rates")}-${shown("rates") ? "problem" : "hint"}`}>
             <legend className="type-label font-medium">{`Currency rates into ${currency}`}</legend>
