@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { DriftRow } from "@chartemis/core";
 import { LAB_COMPARE_INPUT } from "@/lab/backtest-data";
 import { compareView } from "./compare";
-import type { FigureTrade } from "./figures";
-import { gapBreakdown } from "./gap";
+import { gapBreakdown, type GapTrade } from "./gap";
 
 /** A trade graded on one group with rules "a" and "b". */
-const trade = (id: string, r: number | null, a: "met" | "missed", b: "met" | "missed" = "met", discretionary = false): FigureTrade =>
+const trade = (id: string, r: number | null, a: "met" | "missed", b: "met" | "missed" = "met", discretionary = false): GapTrade =>
   ({
     id,
     direction: "long",
@@ -15,9 +14,10 @@ const trade = (id: string, r: number | null, a: "met" | "missed", b: "met" | "mi
     r,
     snapshot: {
       discretionary,
+      r,
       groups: [{ id: "g", title: "G", graded: true, rules: [{ id: "a", text: "Rule A", kind: "check", result: a }, { id: "b", text: "Rule B", kind: "check", result: b }] }],
     },
-  }) as unknown as FigureTrade;
+  }) as unknown as GapTrade;
 
 const rate = (met: number, decided: number) => ({ met, decided, ratePct: decided ? (met / decided) * 100 : null });
 const row = (ruleId: string, live: [number, number], bt: [number, number], lowSample = false): DriftRow => {
@@ -57,13 +57,28 @@ describe("gap breakdown (audit P1-1)", () => {
 
   it("past five rules the rest are summed; low samples are marked", () => {
     const many = ["a", "b", "c", "d", "e", "f", "g"];
-    const bt = [0, 1, 2, 3].flatMap((i) => many.map((id) => ({ ...trade(`${id}${i}`, i < 2 ? 1 : -1, "met"), snapshot: { discretionary: false, groups: [{ id: "g", title: "G", graded: true, rules: [{ id, text: id, kind: "check", result: i < 2 ? "met" : "missed" }] }] } }) as unknown as FigureTrade));
+    const bt = [0, 1, 2, 3].flatMap((i) => many.map((id) => ({ ...trade(`${id}${i}`, i < 2 ? 1 : -1, "met"), snapshot: { discretionary: false, r: i < 2 ? 1 : -1, groups: [{ id: "g", title: "G", graded: true, rules: [{ id, text: id, kind: "check", result: i < 2 ? "met" : "missed" }] }] } }) as unknown as GapTrade));
     const drift = many.map((id, k) => row(id, [4 - (k % 3) - 1, 8], [4, 8], id === "g"));
     const g = gapBreakdown({ backtest: bt, backtestRawR: 0, liveR: -1, frictionR: 0, drift })!;
     expect(g.steps.filter((s) => s.key.startsWith("rule:"))).toHaveLength(5);
     const other = g.steps.find((s) => s.key === "other-rules")!;
     expect(other.label).toMatch(/other rule/);
     expect(g.startR + g.steps.reduce((a, s) => a + s.r, 0)).toBeCloseTo(g.endR, 10);
+  });
+
+  it("prices with R as graded (the snapshot's), not the trade's R today, as the drift counts", () => {
+    // Trade 1 was edited after grading: its R today is −5R, but it was graded at +2R.
+    const edited = [{ ...backtest[0]!, r: -5 } as unknown as GapTrade, ...backtest.slice(1)];
+    const g = gapBreakdown({ backtest: edited, backtestRawR: 0.25, liveR: -0.6, frictionR: 0, drift: [row("a", [1, 4], [2, 4])] })!;
+    expect(g.steps.find((s) => s.key === "rule:a")!.rule!.perMissR).toBeCloseTo(-2.5, 10);
+  });
+
+  it("a priced rule under 0.005R joins the other rules, never the variance", () => {
+    // 1 point more missed live × −0.25R = −0.0025R.
+    const tiny = [trade("1", 0.25, "met"), trade("2", 0, "missed")];
+    const g = gapBreakdown({ backtest: tiny, backtestRawR: 0.125, liveR: 0, frictionR: 0, drift: [row("a", [49, 100], [50, 100])] })!;
+    expect(g.steps.map((s) => s.key)).toEqual(["other-rules", "variance"]);
+    expect(g.steps[0]!.r).toBeCloseTo(-0.0025, 10);
   });
 
   it("is null when a side has no expectancy", () => {

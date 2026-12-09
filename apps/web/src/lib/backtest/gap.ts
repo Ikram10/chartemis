@@ -1,5 +1,9 @@
-import type { DriftRow } from "@chartemis/core";
-import type { FigureTrade } from "./figures";
+import type { DriftRow, GradeSnapshot } from "@chartemis/core";
+
+/** What the breakdown reads from a backtest trade: its grade, with R as graded (Q121). */
+export interface GapTrade {
+  readonly snapshot: Pick<GradeSnapshot, "groups" | "discretionary" | "r"> | null;
+}
 
 /**
  * The gap breakdown on Compare (audit P1-1, 9 Dec 2026): why live expectancy differs from the
@@ -10,12 +14,13 @@ import type { FigureTrade } from "./figures";
  * - One step per drifting rule: (live miss rate − backtest miss rate) × the rule's effect, where the
  *   effect is the backtest's missed average R − kept average R (replay is the cleaner measure). A rule
  *   with no kept or no missed backtest trade has no effect to price and falls into the remainder.
- * - Other rules: the rules past the top `GAP_MAX_RULES`, summed.
+ * - Other rules: the rules past the top `GAP_MAX_RULES`, and rules under 0.005R each, summed.
  * - Outcome variance and overlap: whatever is left, so the steps add to the end exactly. Misses on one
  *   trade overlap (two missed rules share one result), and that overlap lands here too.
  * - End: live expectancy.
  *
- * Rates are over graded trades with R, met or missed, as the drift table counts them (Q157);
+ * Rates and effects are over graded trades with R **as graded** (the snapshot's, Q121), met or
+ * missed, as the drift table counts them (Q157), so both come from one population;
  * discretionary trades are left out (Q186). Pure; no database.
  */
 
@@ -46,7 +51,7 @@ const MIN_STEP_R = 0.005;
  * `backtestRawR` is the backtest's expectancy before friction.
  */
 export function gapBreakdown(input: {
-  readonly backtest: readonly FigureTrade[];
+  readonly backtest: readonly GapTrade[];
   readonly backtestRawR: number | null;
   readonly liveR: number | null;
   readonly frictionR: number;
@@ -64,12 +69,12 @@ export function gapBreakdown(input: {
     const liveMissPct = 100 - d.live.ratePct;
     const backtestMissPct = 100 - d.backtest.ratePct;
     const r = ((liveMissPct - backtestMissPct) / 100) * perMissR;
-    if (Math.abs(r) < MIN_STEP_R) continue;
     rules.push({ key: `rule:${d.ruleId}`, label: d.text, r, rule: { liveMissPct, backtestMissPct, perMissR, retired: d.retired }, lowSample: d.lowSample });
   }
   rules.sort((a, b) => Math.abs(b.r) - Math.abs(a.r) || a.label.localeCompare(b.label));
-  const shown = rules.slice(0, GAP_MAX_RULES);
-  const rest = rules.slice(GAP_MAX_RULES);
+  const big = rules.filter((x) => Math.abs(x.r) >= MIN_STEP_R);
+  const shown = big.slice(0, GAP_MAX_RULES);
+  const rest = rules.filter((x) => !shown.includes(x) && x.r !== 0);
 
   const steps: GapStep[] = [];
   if (input.frictionR) steps.push({ key: "friction", label: "Friction", r: -input.frictionR, lowSample: false });
@@ -81,20 +86,20 @@ export function gapBreakdown(input: {
 }
 
 /** Each rule's backtest effect: missed average R − kept average R, when both exist. */
-function ruleEffects(trades: readonly FigureTrade[]): Map<string, number> {
+function ruleEffects(trades: readonly GapTrade[]): Map<string, number> {
   const acc = new Map<string, { kept: number; keptN: number; missed: number; missedN: number }>();
   for (const t of trades) {
     const s = t.snapshot;
-    if (!s || s.discretionary || t.r === null) continue;
+    if (!s || s.discretionary || s.r === null) continue;
     for (const g of s.groups)
       for (const rule of g.rules) {
         if (rule.result !== "met" && rule.result !== "missed") continue;
         const a = acc.get(rule.id) ?? { kept: 0, keptN: 0, missed: 0, missedN: 0 };
         if (rule.result === "met") {
-          a.kept += t.r;
+          a.kept += s.r;
           a.keptN++;
         } else {
-          a.missed += t.r;
+          a.missed += s.r;
           a.missedN++;
         }
         acc.set(rule.id, a);

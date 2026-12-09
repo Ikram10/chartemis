@@ -1025,55 +1025,69 @@ function GapWaterfall({ view }: { view: CompareView }) {
   const hi = Math.max(...ends);
   const span = hi - lo || 1;
   const x = (v: number) => ((v - lo) / span) * 100;
-  const bar = (a: number, b: number, tone: string, key: string) => (
-    <div key={key} className="relative h-3 rounded-sm bg-raised" aria-hidden>
-      <span className="absolute inset-y-0 w-px bg-muted-foreground/70" style={{ left: `${x(0)}%` }} />
-      <span className={cn("absolute inset-y-0 rounded-sm", tone)} style={{ left: `${x(Math.min(a, b))}%`, width: `max(2px, ${Math.abs(x(b) - x(a))}%)` }} />
+  const bar = (a: number, b: number, tone: string, thin = false) => (
+    <div className="relative h-3" aria-hidden>
+      <span className="absolute inset-x-0 top-0.5 h-2 rounded-sm bg-raised" />
+      <span className={cn("absolute inset-y-0 rounded-sm", thin ? "top-1 h-1" : "top-0 h-3", tone)} style={{ left: `${x(Math.min(a, b))}%`, width: `max(2px, ${Math.abs(x(b) - x(a))}%)` }} />
+      <span className="absolute -inset-y-0.5 w-0.5 bg-foreground/50" style={{ left: `calc(${x(0)}% - 1px)` }} />
     </div>
   );
   const small = view.smallSample;
+  const fig = (v: number, strong: boolean, muted: boolean) => <span className={cn("text-right text-[13px] tabular-nums", strong && "font-semibold", muted && "text-muted-foreground")}>{formatR(v)}</span>;
+  // Below md each row stacks: the label, then the bar and its figure.
+  const rowCls = "grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1.2fr)_minmax(120px,1.5fr)_5.5rem]";
+  const labelCls = "type-label col-span-2 min-w-0 md:col-span-1";
+  const startLabel = view.frictionR ? "Backtest expectancy, before friction" : "Backtest expectancy";
   return (
     <section aria-labelledby="cmp-gap-steps" className="card-surface flex flex-col gap-3 p-5">
-      <div className="flex flex-col gap-1">
-        <h2 id="cmp-gap-steps" className="type-card-title flex items-center gap-1.5">
-          Where the gap comes from
-          <InfoTip
-            label="About where the gap comes from"
-            text="In R per trade. Each rule: the extra share of live trades that missed it, times what a miss cost in your backtest (missed average R − kept average R). What's left is outcome variance, plus overlap when one trade missed several rules. The steps add up to live expectancy."
-          />
-        </h2>
-      </div>
-      <ol className="flex flex-col gap-2">
-        <li className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3">
-          <span className="type-label truncate font-medium text-foreground">Backtest expectancy</span>
-          {bar(0, g.startR, "bg-foreground", "start")}
-          <span className={cn("text-right text-[13px] font-semibold tabular-nums", small && "text-muted-foreground")}>{formatR(g.startR)}</span>
+      <h2 id="cmp-gap-steps" className="type-card-title flex items-center gap-1.5">
+        Where the gap comes from
+        <InfoTip
+          label="About where the gap comes from"
+          text="In R per trade, from backtest expectancy before friction, less the friction you set, to live expectancy. Each rule: the extra share of live trades that missed it, times how a miss did in your backtest (missed average R − kept average R). Rules with no kept or no missed backtest trade fall into the remainder, as does overlap when one trade missed several rules. The steps add up exactly."
+        />
+      </h2>
+      <ol role="list" className="flex flex-col gap-3">
+        <li className={rowCls}>
+          <span className={cn(labelCls, "font-medium text-foreground")}>
+            {startLabel}
+            <span className="sr-only">: starting point</span>
+          </span>
+          {bar(0, g.startR, "bg-foreground/70", true)}
+          {fig(g.startR, true, small)}
         </li>
         {rows.map((r) => (
-          <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3">
-            <span className={cn("type-label min-w-0", r.lowSample ? "text-muted-foreground" : "text-foreground")}>
-              <span className="block truncate" title={r.label}>
-                {r.label}
-                {r.rule?.retired ? <span className="text-muted-foreground"> · no longer in the model</span> : null}
-              </span>
+          <li key={r.key} className={rowCls}>
+            <span className={cn(labelCls, r.lowSample ? "text-muted-foreground" : "text-foreground")}>
+              <span className="line-clamp-2 break-words">{r.label}</span>
               {r.rule ? (
-                <span className="block text-muted-foreground tabular-nums">{`Missed ${Math.round(r.rule.liveMissPct)}% live vs ${Math.round(r.rule.backtestMissPct)}% backtest · a miss ${formatR(r.rule.perMissR)}`}</span>
+                <span className="block text-muted-foreground tabular-nums">
+                  {`Missed ${Math.round(r.rule.liveMissPct)}% live vs ${Math.round(r.rule.backtestMissPct)}% backtest · missing it averaged ${formatR(Math.abs(r.rule.perMissR)).replace("+", "")} ${r.rule.perMissR < 0 ? "worse" : "better"}`}
+                  {r.rule.retired ? " · no longer in the model" : ""}
+                </span>
               ) : null}
+              <span className="sr-only">{`: step, running total ${formatR(r.to)}`}</span>
             </span>
-            {bar(r.from, r.to, r.r >= 0 ? "bg-laurel" : "bg-terracotta", r.key)}
+            {bar(r.from, r.to, cn(r.r >= 0 ? "bg-laurel" : "bg-terracotta", r.lowSample && "opacity-50"))}
             <span className={cn("text-right text-[13px] tabular-nums", r.lowSample || small ? "text-muted-foreground" : "font-medium")}>
               {formatR(r.r)}
               {r.lowSample ? <span className="sr-only"> (low sample)</span> : null}
             </span>
           </li>
         ))}
-        <li className="grid grid-cols-[minmax(0,1fr)_minmax(120px,2fr)_5.5rem] items-center gap-3 border-t border-border pt-2">
-          <span className="type-label truncate font-medium text-foreground">Live expectancy</span>
-          {bar(0, g.endR, "bg-foreground", "end")}
-          <span className={cn("text-right text-[13px] font-semibold tabular-nums", small && "text-muted-foreground")}>{formatR(g.endR)}</span>
+        <li className={cn(rowCls, "border-t border-border pt-3")}>
+          <span className={cn(labelCls, "font-medium text-foreground")}>
+            Live expectancy
+            <span className="sr-only">: end point</span>
+          </span>
+          {bar(0, g.endR, "bg-foreground/70", true)}
+          {fig(g.endR, true, small)}
         </li>
       </ol>
-      {rows.some((r) => r.lowSample) ? <LowSamplePill text="Rules with fewer than 10 graded trades on a side are greyed." /> : null}
+      <p className="type-label flex flex-wrap items-center gap-2 tabular-nums text-muted-foreground">
+        {`Gap ${formatR(g.endR - g.startR)} per trade before friction${view.frictionR ? `, ${formatR(g.endR - g.startR + view.frictionR)} after it` : ""}.`}
+        {rows.some((r) => r.lowSample) ? <LowSamplePill text="Rules with fewer than 10 graded trades on a side are greyed." /> : null}
+      </p>
     </section>
   );
 }
