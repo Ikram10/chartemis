@@ -4,6 +4,7 @@
  * - balance = start + net of closed trades − payouts;
  * - a reset starts the account again at its start balance: trades before it no longer count toward
  *   the balance, the peak, the day start or the trading days (they stay in the journal);
+ * - a trading day is the firm day a closed trade opened on (Q126, as FTMO counts);
  * - fees never change the balance;
  * - a payout lowers the equity peak by the same amount, so a withdrawal never reads as a drawdown.
  *
@@ -19,6 +20,11 @@ export interface LedgerTrade {
   readonly tradeType: "live" | "missed" | "sample";
   /** Null for a missed trade. */
   readonly closedAt: Date | null;
+  /**
+   * When it opened: a trading day is the firm day a trade OPENED (Q126, Ikram 9 Dec 2026, as FTMO
+   * counts). A trade counts once closed; without an open time its close day is used.
+   */
+  readonly openedAt?: Date | null;
   /** Net P&L in the account's currency; null for a missed trade. */
   readonly net: number | null;
 }
@@ -54,7 +60,7 @@ export interface Ledger {
    * reset today moves both with it, so it is never a day loss.
    */
   readonly ownDay: { readonly startBalance: number; readonly lowBalance: number };
-  /** Distinct firm days with a closed trade since the last reset. */
+  /** Distinct firm days a trade closed since the last reset was opened on (Q126). */
   readonly tradingDays: number;
   /** When the last reset counted from (the start of its day), or null. */
   readonly sinceReset: Date | null;
@@ -63,7 +69,7 @@ export interface Ledger {
 }
 
 type Event = { readonly at: number; readonly order: number } & (
-  | { readonly kind: "trade"; readonly net: number; readonly day: string }
+  | { readonly kind: "trade"; readonly net: number; readonly day: string; readonly openAt: number; readonly closeDay: string }
   | { readonly kind: "payout"; readonly amount: number }
   | { readonly kind: "reset" }
 );
@@ -79,7 +85,8 @@ function ledgerEvents(input: LedgerInput): Event[] {
     if (t.tradeType !== "live" || t.closedAt === null || t.net === null) continue;
     if (!Number.isFinite(t.net)) throw new RangeError("A trade's net must be a finite number");
     if (t.closedAt.getTime() > input.now.getTime()) continue;
-    events.push({ kind: "trade", at: t.closedAt.getTime(), order: 1, net: t.net, day: dayOf(t.closedAt) });
+    const opened = t.openedAt ?? t.closedAt;
+    events.push({ kind: "trade", at: t.closedAt.getTime(), order: 1, net: t.net, day: dayOf(opened), openAt: opened.getTime(), closeDay: dayOf(t.closedAt) });
   }
   for (const x of input.transactions) {
     const m = DATE.exec(x.date);
@@ -176,7 +183,9 @@ export function accountLedger(input: LedgerInput): Ledger {
       balance += e.net;
       peak = Math.max(peak, balance);
       if (ownToday && ownLow !== null) ownLow = Math.min(ownLow, balance);
-      days.add(e.day);
+      // Q126: the day it opened. A trade opened before the last reset and closed after it belongs to the new
+      // attempt, but its open day was the old one's, so it counts on its close day (rules-auditor).
+      days.add(sinceReset !== null && e.openAt < sinceReset.getTime() ? e.closeDay : e.day);
       trades++;
     }
   }
