@@ -1,3 +1,5 @@
+import { parseRecapId } from "@/lib/reports/recaps";
+import { LAB_REVIEW_WEEKS, labReviewHref } from "@/lab/review-data";
 import { Suspense } from "react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { CalendarTab } from "@/components/reports/calendar-tab";
@@ -35,6 +37,12 @@ async function LabTool({ tab, params }: { tab: "what-if" | "pivot" | "custom-sta
   if (tab === "pivot") return <PivotReport view={labPivot(p)} />;
   return <CustomStatsReport view={labCustomStats(p)} />;
 }
+
+/** A weekly recap's week in the review lab, when the lab has that week. */
+const labReviewHrefFor = (id: string) => {
+  const p = parseRecapId(id);
+  return p?.kind === "weekly" && (LAB_REVIEW_WEEKS as readonly string[]).includes(p.from) ? labReviewHref(p.from) : null;
+};
 
 export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean }) {
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
@@ -77,7 +85,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "calendar" ? (
             <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />
           ) : tab === "recaps" ? (
-            recap ? <RecapView recap={recap} /> : <RecapsTab recaps={LAB_RECAPS} />
+            recap ? <RecapView recap={recap} reviewHref={labReviewHrefFor(recap.id)} /> : <RecapsTab recaps={LAB_RECAPS} />
           ) : report ? (
             <TagReport report={report} categories={TAG_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
           ) : null}

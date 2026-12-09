@@ -8,6 +8,8 @@ import { RuleBreakBadge } from "@/components/flags";
 import { INSIGHTS } from "@chartemis/core";
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
+import { InfoTip } from "@/components/info-tip";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -69,15 +71,18 @@ function EdgeCost({ costR, applied, missed }: { costR: number | null; applied: n
 }
 
 /** Weekly edge scan: what missing each rule cost this week, from the grades' snapshots. */
-function EdgeScanSection({ scan }: { scan: RepEdgeScan }) {
+export function EdgeScanSection({ scan, title = "Edge scan", id = "edge-scan", compact = false }: { scan: RepEdgeScan; title?: string; id?: string; /** The formula in an (i) tip (V1.1 P0-5), as on the weekly review. */ compact?: boolean }) {
+  const how = `Rule cost = (average R when missed − average R when kept) × misses. Over ${scan.graded} graded ${scan.graded === 1 ? "trade" : "trades"}, discretionary left out.`;
   return (
-    <section aria-labelledby="edge-scan" className="card-surface flex flex-col gap-3 p-5">
-      <h2 id="edge-scan" className="type-card-title">
-        Edge scan
-      </h2>
-      <p className="type-label text-muted-foreground">
-        Rule cost = (average R when missed − average R when kept) × misses. Over {scan.graded} graded {scan.graded === 1 ? "trade" : "trades"}, discretionary left out.
-      </p>
+    <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={id} className="type-card-title">
+          {title}
+        </h2>
+        {compact ? <InfoTip label="How rule cost is worked out" text={how} /> : null}
+        {compact && scan.rows.some((r) => isSmallSample(r.applied)) ? <LowSamplePill text="Rules decided on fewer than 10 trades have their cost greyed." /> : null}
+      </div>
+      {compact ? null : <p className="type-label text-muted-foreground">{how}</p>}
       {scan.rows.length ? (
         <Table className="text-[13px]">
           <TableHeader>
@@ -156,7 +161,7 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ recap: r }: { recap: RepRecap }) {
+export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /** A weekly recap's week to review (audit P1-2); null hides the button. */ reviewHref?: string | null }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
   return (
@@ -180,9 +185,16 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
               {r.sample ? " (month not finished)" : ""} · {r.accountLabel}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <p className="type-label text-muted-foreground">Net</p>
-            <AmountText amount={r.stats.net} className="type-kpi-hero" />
+          <div className="flex flex-wrap items-start gap-6">
+            {reviewHref ? (
+              <Link href={reviewHref as Route} className={buttonVariants({ variant: "outline" })}>
+                Review this week
+              </Link>
+            ) : null}
+            <div className="flex flex-col items-end gap-1">
+              <p className="type-label text-muted-foreground">Net</p>
+              <AmountText amount={r.stats.net} className="type-kpi-hero" />
+            </div>
           </div>
         </div>
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
