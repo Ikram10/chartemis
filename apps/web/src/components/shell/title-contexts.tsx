@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { scopedTrades } from "@/lib/analytics/scope";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
-import { countToGrade } from "@/lib/grading/count";
+import { countToGradeOnce } from "@/lib/grading/count";
 import { loadJournal } from "@/lib/journal/data";
 
 /**
@@ -24,6 +24,7 @@ async function guarded(read: () => Promise<string | null>): Promise<string | nul
     return await read();
   } catch (e) {
     unstable_rethrow(e);
+    console.error("Title context line could not be read:", e instanceof Error ? e.message : "unknown error");
     return null;
   }
 }
@@ -34,7 +35,8 @@ const toGradeText = (n: number | null) => (n === null ? null : n ? `${n.toLocale
 export async function DashboardContext({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   const line = await guarded(async () => {
     const s = await scopedTrades("/", searchParams);
-    const waiting = await countToGrade(s.dataset.accounts.map((a) => a.id)).catch(() => null);
+    if (!s.dataset.accounts.length) return longDay(s.today);
+    const waiting = await countToGradeOnce(s.dataset.accounts.map((a) => a.id));
     return [longDay(s.today), `${plural(s.trades.length, "trade")} in view`, toGradeText(waiting)].filter(Boolean).join(" · ");
   });
   return line;
@@ -45,7 +47,7 @@ export async function TradesContext({ pathname, searchParams }: { pathname: stri
   return guarded(async () => {
     const s = await scopedTrades(pathname, searchParams);
     const days = new Set(s.trades.map((t) => t.day)).size;
-    const waiting = await countToGrade(s.dataset.accounts.map((a) => a.id)).catch(() => null);
+    const waiting = s.dataset.accounts.length ? await countToGradeOnce(s.dataset.accounts.map((a) => a.id)) : null;
     return [`${plural(days, "trading day")} in view`, toGradeText(waiting)].filter(Boolean).join(" · ");
   });
 }

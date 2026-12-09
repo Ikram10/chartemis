@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -34,3 +35,7 @@ export async function countToGrade(accountIds: readonly string[]): Promise<numbe
   if (all.error || graded.error || all.count === null || graded.count === null) return null;
   return Math.max(0, all.count - graded.count);
 }
+
+/** One count per request for the same accounts, whatever their order (the Dashboard's title line and Today card share it). */
+const countByKey = cache((key: string) => countToGrade(key ? key.split(",") : []));
+export const countToGradeOnce = (accountIds: readonly string[]): Promise<number | null> => countByKey([...accountIds].sort().join(","));
