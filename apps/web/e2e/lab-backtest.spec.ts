@@ -421,7 +421,7 @@ test("Audit: the session's grading drawer saves with Save, not Save & next", asy
 test("Audit: the session list shows each verdict, typed exits, and Grade again opens the drawer", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
-  await expect(list).toContainText("Within the rules");
+  await expect(list.getByRole("img", { name: /Within the rules/ }).first()).toBeAttached();
   await expect(list).toContainText("typed");
   await list.getByRole("button", { name: "Grade again #1", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Grade #1" })).toBeVisible();
@@ -544,13 +544,13 @@ test("Audit P2-7: the row's preview and Exit at wait for prices", async ({ page 
   await expect(preview).not.toContainText("Type the entry");
 });
 
-test("Audit P2-6 and P2-4: the session list shows compact marks, A+ with its laurel, and Grade again on hover or focus", async ({ page }) => {
+test("Letter grades: the session list shows A+, A, B or ✕, and Grade again on hover or focus", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
-  // A trade that passed every section within the rules reads A+ (the full line stays for screen readers).
-  await expect(list.getByText(/sections · Within the rules · A\+$/).first()).toBeAttached();
+  // Each graded trade shows its letter; the full line stays for screen readers and as the tooltip.
+  await expect(list.getByRole("img", { name: /^Grade A\+: .*sections · Within the rules · A\+$/ }).first()).toBeAttached();
   await expect(list.getByTitle("A+").first()).toBeAttached();
-  await expect(list.getByText(/sections · Within the rules$/).first()).toBeAttached();
+  await expect(list.locator("[data-letter]").first()).toBeVisible();
   const again = list.getByRole("button", { name: "Grade again #1", exact: true });
   await expect(again).toBeVisible();
   await expect(again).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");

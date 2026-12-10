@@ -1865,6 +1865,12 @@
 - **Not done:** the screenshot thumbnail column (P2-6) needs signed links per row; left for later.
 - **Reviews:** ui-reviewer (major fixed: Grade again stays visible) and rules-auditor (no blockers; wording softened, the milestone counts trades with R, the gap range documented).
 
+## Letter grades (10 Dec 2026; branch `claude/project-thread-0xzvyg`; no migration)
+- **Decided (Ikram, 10 Dec 2026):** trades are graded **A+, A, B or ✕** (✕ for a rule break, in place of C), in live and backtest. The bands follow each model's pass mark; no band setting. Definition in feature-parity "Letter grade".
+- **Built:** core `letterGrade` (`models/letter.ts`); `LetterBadge`; letters in every star rating (tables, day cards, trade page, Notebook), the backtest session list, the grading panel (the letter it will save with) and the Dashboard Scores card (a count per letter); the analytics trade's `letter` and a Grade filter (`grade=`).
+- **Reviews:** ui-reviewer (fixed: A+ is an A with the laurel, so the laurel is its one mark; 12px badge text; a 3:1 edge on B; the Scores card letters on their own row, an empty letter faded) and rules-auditor (fixed: one letter rule on every path, Q80 withholding A+ on a trade with no R, no letter on a grade not fully graded, a stored grade's letter from its saved score; a grade with nothing applicable is B). Left (minor): the lab fixture trade pages don't pass the risk-cap flag (the fixture month is within the cap throughout); no rule-break row in the lab backtest sample.
+- **Not yet:** a Grade report in Reports and letters by side on backtest Stats and Compare.
+
 ## Next actions, in order
 0. **Weekly review PR 2** is built (above): 0035 to staging on Ikram's go-ahead, then his test, then merge and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).

@@ -1,5 +1,5 @@
 import "server-only";
-import { EXIT_REASONS, excursionInR, instrumentSpec, wallTime, type AnalyticsTrade, type ExitReason, type GradeSnapshot, type SizeUnit, type StepName } from "@chartemis/core";
+import { EXIT_REASONS, excursionInR, instrumentSpec, isOverRiskCap, letterGrade, wallTime, type LetterGrade, type AnalyticsTrade, type ExitReason, type GradeSnapshot, type SizeUnit, type StepName } from "@chartemis/core";
 import { cache } from "react";
 import { loadAccounts, loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -258,6 +258,8 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         // Only a schema 1 snapshot is read (as `snapshotFrom`, non-negotiable 3).
         hardRuleMissed: review && review.schema === 1 ? hardMissed(review.groups) : false,
         aPlus: review?.a_plus ?? false,
+        // Q80: a trade with no usable R withholds A+ (a typed MAE/MFE that breaks Q6 is refused on save, Q128).
+        letter: letterOfReview(review, t.r === null),
       };
     });
   const grades = new Map<string, GradedItem>();
@@ -300,3 +302,28 @@ const cachedDataset = cache(async (pathname: string, key: string): Promise<Datas
 
 /** The dataset for this request and scope (one read, however many parts of the page use it); live by default. */
 export const loadDataset = (pathname: string, scope: DatasetScope = LIVE_SCOPE): Promise<Dataset> => cachedDataset(pathname, scopeKey(scope));
+
+/**
+ * A stored grade's letter (A+, A, B, ✕; Ikram 10 Dec 2026) from the review row's saved verdict, A+,
+ * score, pass mark, hard misses and risk, as `letterOfSnapshot` reads a whole snapshot. Null when
+ * the snapshot can't be read (only schema 1).
+ */
+function letterOfReview(
+  review: { verdict: string; a_plus: boolean; schema: unknown; groups: unknown; score: unknown; pass_mark: unknown; risk_pct: unknown; risk_cap: unknown } | undefined,
+  dataFlag = false,
+): LetterGrade | null {
+  if (!review || review.schema !== 1) return null;
+  if (review.verdict !== "ok" && review.verdict !== "rule-break" && review.verdict !== "discretionary") return null;
+  const sc = review.score as { passed?: unknown; total?: unknown } | null;
+  if (!sc || typeof sc !== "object" || !Number.isInteger(sc.passed) || !Number.isInteger(sc.total)) return null;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return letterGrade({
+    verdict: review.verdict,
+    aPlus: review.a_plus && !dataFlag,
+    passed: sc.passed as number,
+    total: sc.total as number,
+    passMark: num(review.pass_mark),
+    hardMiss: hardMissed(review.groups),
+    overRiskCap: isOverRiskCap(num(review.risk_pct), num(review.risk_cap)),
+  });
+}

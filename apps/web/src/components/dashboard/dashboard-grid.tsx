@@ -15,7 +15,7 @@ import type { CalendarMonth, DashAmount, DashboardFigures, HealthAxisView } from
 import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { usePageSteps } from "@/components/steps-context";
-import { APlusLaurel } from "@/components/a-plus-laurel";
+import { LETTER_LABELS, LETTER_ORDER } from "@chartemis/core";
 import { DashboardCard } from "./dashboard-card";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -203,18 +203,23 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                   {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
                   {d.discretionary ? ` · ${d.discretionary} discretionary left out` : ""}
                 </p>
-                {/* Audit P2-4: the period's A+ count beside Discipline, with the laurel; nothing when none. */}
-                {f.aPlus ? (
-                  <p className="type-label inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-                    <span aria-hidden className="inline-flex">
-                      <APlusLaurel size={16} />
-                    </span>
-                    {`${f.aPlus} A+ in this period`}
-                  </p>
-                ) : null}
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>
+            {/* Letters (Ikram, 10 Dec 2026): the period's graded trades by letter; nothing when none. */}
+            {f.letters && LETTER_ORDER.some((l) => f.letters![l] > 0) ? (
+              <p className="type-label w-full tabular-nums text-muted-foreground">
+                {/* One quiet line (Ikram, 10 Dec 2026): letters with no trades are left out; only ✕ takes a colour. */}
+                <span className="sr-only">Grades in this period: </span>
+                {LETTER_ORDER.filter((l) => f.letters![l] > 0).map((l, i) => (
+                  <span key={l} data-letter={l}>
+                    {i > 0 ? <span aria-hidden> · </span> : null}
+                    {f.letters![l]} <span className={cn("font-semibold", l === "X" ? "text-crimson" : "text-foreground")}>{LETTER_LABELS[l].short}</span>
+                    <span className="sr-only"> ({LETTER_LABELS[l].text})</span>
+                  </span>
+                ))}
+              </p>
+            ) : null}
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
             <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>

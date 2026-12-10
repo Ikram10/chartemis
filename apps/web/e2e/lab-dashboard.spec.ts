@@ -167,11 +167,15 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
 
-test("audit P2-4: the Scores card counts the period's A+ trades", async ({ page }) => {
+test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
-  await expect(scores).toContainText("7 A+ in this period");
-  // A period with no A+ trade shows no line.
-  await page.goto("/lab/app-shell/with-trades?a_plus=no");
-  await expect(page.getByRole("region", { name: "Scores" })).not.toContainText("A+ in this period");
+  // One quiet line; letters with no trades are left out. The fixture month: 7 A+, 2 B, 2 rule breaks.
+  await expect(scores.locator('[data-letter="A+"]')).toHaveText(/^7 A\+/);
+  await expect(scores.locator('[data-letter="A"]')).toHaveCount(0);
+  await expect(scores.locator('[data-letter="X"]')).toContainText("2");
+  // The Grade filter keeps only the letters picked.
+  await page.goto("/lab/app-shell/with-trades?grade=A%2B");
+  await expect(scores.locator('[data-letter="B"]')).toHaveCount(0);
+  await expect(scores.locator('[data-letter="A+"]')).toContainText("7");
 });
