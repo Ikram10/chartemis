@@ -18,6 +18,7 @@ import {
   cohorts,
   currentCohort,
   deriveEntry,
+  isAPlusScore,
   MODEL_TEMPLATES,
   presentRuleHash,
   quickEntryForm,
@@ -108,7 +109,20 @@ function weekday(from: string, n: number): Date {
 const outcomeOf = (r: number) => (r > 0.1 ? "winner" : r < -0.1 ? "loser" : "breakeven");
 
 function build(spec: Spec): BtTrade[] {
-  return spec.rs.map((r, i) => {
+  return spec.rs.map((r, i) => withAPlus(buildOne(spec, r, i)));
+}
+
+/**
+ * A sample trade's A+ (audit P2-4), as grading saves it: within the rules, every section passed, not
+ * discretionary, risk checked at 1% (core `isAPlusScore`).
+ */
+function withAPlus(t: BtTrade): BtTrade {
+  const s = t.snapshot;
+  const aPlus = s !== null && s.verdict === "ok" && isAPlusScore({ complete: true, passed: s.score.passed, total: s.score.total, hardMisses: 0, discretionary: s.discretionary, overRiskCap: false, unresolvedDataFlag: false });
+  return { ...t, aPlus };
+}
+
+function buildOne(spec: Spec, r: number, i: number): BtTrade {
     const n = i + 1;
     const day = weekday(spec.marketFrom, n);
     // London open: 08:15 to 10:40 market time (UTC in Jan–Mar and Nov); New York 13:15 to 15:40.
@@ -149,7 +163,6 @@ function build(spec: Spec): BtTrade[] {
           })
         : null,
     };
-  });
 }
 
 const W = "slq.s1.window";

@@ -7,7 +7,7 @@ import { sessionView } from "@/lib/backtest/view";
 import { LAB_BACKTEST_SESSIONS, LAB_BT_BASE, labWorkbench } from "@/lab/app-shell-backtest";
 
 // Lab trades have no trade pages: the rows are not links.
-const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", edit: `${LAB_BT_BASE}/new`, notePath: "/lab/app-shell/notebook" };
+const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", edit: `${LAB_BT_BASE}/new`, notePath: "/lab/app-shell/notebook", compareBase: `${LAB_BT_BASE}/compare` };
 
 // Pretend saves: nothing is stored; Enter opens the grading drawer on the lab's sample trade (19 Nov).
 const labSave = async () => ({ ok: true as const, id: "19-nov", rev: 1 });
@@ -18,7 +18,8 @@ const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothi
 
 /** The shared session body with its workbench (nothing is saved). */
 /** `gradingOpen`: the drawer starts open on trade #15 (the lab route `/grading`, for its capture). */
-export function LabSession({ id, gradingOpen = false }: { id: string; gradingOpen?: boolean }) {
+/** `milestoneTrades`: the strip reads its sample milestone at this count (the lab route `/milestone`). */
+export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: string; gradingOpen?: boolean; milestoneTrades?: number }) {
   const workbench = labWorkbench(id);
   return (
     // Enter on the row and "Grade #N" open the grading drawer on the lab's sample trade (V1.2 P1).
@@ -28,6 +29,7 @@ export function LabSession({ id, gradingOpen = false }: { id: string; gradingOpe
       gradesRead
       links={LINKS}
       remove={labRemove}
+      milestoneTrades={milestoneTrades}
       timeZone={LAB_BACKTEST_SESSIONS.timeZone}
       workbench={workbench ? <Workbench data={workbench} save={labSave} undo={labUndo} gradeBase="/lab/grade" editHref="/lab/app-shell/backtest/new?accounts=gbp" addInstrument={labAddInstrument} /> : null}
     />

@@ -135,6 +135,7 @@ export const loadBacktest = cache(async (pathname: string): Promise<BacktestData
         exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(t.exit_reason) ? (t.exit_reason as ExitReason) : null,
         breakevenR: breakevenOf.get(t.account_id),
         snapshot: reviews?.get(t.id)?.snapshot ?? null,
+        aPlus: reviews?.get(t.id)?.aPlus ?? false,
       }),
     )
     .sort(byReplay)

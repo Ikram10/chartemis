@@ -4,7 +4,7 @@ import { settled } from "./settled";
 
 /** Phase 6: the backtest lab and the session workbench's lab twin (nothing is saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/session/partials", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats"];
+const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/session/partials", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats", "/lab/app-shell/backtest/mar/milestone"];
 
 for (const theme of THEMES)
   for (const route of ROUTES)
@@ -444,8 +444,9 @@ test("V1.2 P2-b: by mouse, Exit at fills the exit, and Save, grade later saves w
   await r.getByLabel("Entry", { exact: true }).fill("1.08620");
   await r.getByLabel("Stop", { exact: true }).fill("1.08580");
   const exitAt = r.getByRole("group", { name: "Exit at" });
-  // No target typed yet: Target can't fill the exit.
-  await expect(exitAt.getByRole("button", { name: "Target" })).toBeDisabled();
+  // Audit P2-7: no target typed yet, so there is no Target button (hidden, not disabled); Stop and Entry show.
+  await expect(exitAt.getByRole("button", { name: "Target" })).toHaveCount(0);
+  await expect(exitAt.getByRole("button", { name: "Stop" })).toBeVisible();
   await r.getByLabel("Target (optional)").fill("1.08700");
   await exitAt.getByRole("button", { name: "Target" }).click();
   await expect(r.getByRole("textbox", { name: /^Exit/ })).toHaveValue("1.08700");
@@ -529,4 +530,48 @@ test("V1.2 P2: a stop far from your usual one on the pair makes Save ask once", 
   await expect(r.getByLabel("Stop", { exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toContainText("It waits in the Grade column below.");
+});
+
+test("Audit P2-7: the row's preview and Exit at wait for prices", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const r = row(page);
+  await expect(r.getByRole("group", { name: "Exit at" })).toHaveCount(0);
+  const preview = r.getByRole("group", { name: "Preview" });
+  await expect(preview).toContainText("Type the times, entry, stop and exit to see R, size, risk and costs.");
+  await expect(preview).not.toContainText("—");
+  await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
+  await expect(preview).toContainText("R after costs");
+  await expect(preview).not.toContainText("Type the entry");
+});
+
+test("Audit P2-6 and P2-4: the session list shows compact marks, A+ with its laurel, and Grade again on hover or focus", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
+  // A trade that passed every section within the rules reads A+ (the full line stays for screen readers).
+  await expect(list.getByText(/sections · Within the rules · A\+$/).first()).toBeAttached();
+  await expect(list.getByTitle("A+").first()).toBeAttached();
+  await expect(list.getByText(/sections · Within the rules$/).first()).toBeAttached();
+  const again = list.getByRole("button", { name: "Grade again #1", exact: true });
+  await expect(again).toBeVisible();
+  await expect(again).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
+  await again.focus();
+  await expect(again).not.toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
+});
+
+test("Audit P2-3: a sample milestone says what it means and links Compare", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/milestone");
+  const strip = page.getByRole("region", { name: "This session so far" });
+  await expect(strip).toContainText("30 trades: enough to compare with live.");
+  await expect(strip.getByRole("link", { name: "Compare with live" })).toHaveAttribute("href", /\/lab\/app-shell\/backtest\/compare\?model=/);
+  // Not on the session as it is (12 rule-following trades).
+  await page.goto("/lab/app-shell/backtest/mar");
+  await expect(page.getByRole("region", { name: "This session so far" })).not.toContainText("enough to compare");
+});
+
+test("Audit P1-4: Compare gives the gap a likely range and says whether it could be noise", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/compare");
+  await settled(page);
+  const hero = page.locator("section[aria-labelledby='cmp-gap']");
+  await expect(hero).not.toContainText("differences may be noise");
+  await expect(hero.getByRole("note")).toHaveText(/likely range includes 0|likely (trails|beats) the backtest|too few to judge the gap/);
 });

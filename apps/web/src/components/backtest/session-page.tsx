@@ -15,7 +15,7 @@ import { SessionNoteButton } from "./session-note-button";
  * strip, the workbench (quick entry and grading in one loop, 6B-ii) and the session's trades, under
  * the Trades · Stats tabs (6C).
  */
-type SessionLinks = { readonly addTrade: string; readonly importCsv: string; readonly edit: string; readonly tradeBase?: string; readonly notePath?: string };
+type SessionLinks = { readonly addTrade: string; readonly importCsv: string; readonly edit: string; readonly tradeBase?: string; readonly notePath?: string; readonly compareBase?: string };
 
 /** The session's actions, in the frame's header beside its name. */
 export function SessionActions({
@@ -52,7 +52,7 @@ export function SessionActions({
 export const sessionTitle = (view: SessionPageView) => (view.session.archived ? `${view.session.name} · archived` : view.session.name);
 
 /** A session's page body: notes, the running strip and its trades (each opens its trade page). */
-export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, remove }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode; remove?: RemoveSessionTrade }) {
+export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, remove, milestoneTrades }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode; remove?: RemoveSessionTrade; milestoneTrades?: number }) {
   const { session } = view;
   return (
     // A readable width on ultrawide screens (V1.2 P2-b): the row and its table never stretch past 100rem.
@@ -61,7 +61,14 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-warn">{view.riskWarning}</p> : null}
       {!gradesRead ? <p className="type-label text-warn">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}
-      <RunningStrip session={view.row} description={view.description} privateDescription={view.privateDescription} gradesRead={gradesRead} />
+      <RunningStrip
+        session={view.row}
+        description={view.description}
+        privateDescription={view.privateDescription}
+        gradesRead={gradesRead}
+        compareHref={links.compareBase ? `${links.compareBase}?model=${encodeURIComponent(session.modelId)}` : undefined}
+        milestoneTrades={milestoneTrades}
+      />
       <SessionPanes
         ticket={session.archived ? null : workbench}
         trades={

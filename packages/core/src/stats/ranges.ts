@@ -42,3 +42,21 @@ export function meanRange(values: readonly number[], z?: number): Range | null {
   const half = ((z ?? t95(n)) * sd) / Math.sqrt(n);
   return { lo: mean - half, hi: mean + half };
 }
+
+/**
+ * The likely range of a difference of two means, `a` − `b` (Welch's standard error, 95%): the mean
+ * difference ± t × √(sa²/na + sb²/nb), with t at the smaller side's n − 1 degrees of freedom (on the
+ * safe, wider side of Welch's own). Null under 2 values on either side or with any value not finite.
+ */
+export function meanDiffRange(a: readonly number[], b: readonly number[]): Range | null {
+  const na = a.length;
+  const nb = b.length;
+  if (na < 2 || nb < 2 || a.some((v) => !Number.isFinite(v)) || b.some((v) => !Number.isFinite(v))) return null;
+  const mean = (xs: readonly number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
+  const variance = (xs: readonly number[], m: number) => xs.reduce((s, v) => s + (v - m) ** 2, 0) / (xs.length - 1);
+  const ma = mean(a);
+  const mb = mean(b);
+  const se = Math.sqrt(variance(a, ma) / na + variance(b, mb) / nb);
+  const half = t95(Math.min(na, nb)) * se;
+  return { lo: ma - mb - half, hi: ma - mb + half };
+}

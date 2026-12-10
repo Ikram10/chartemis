@@ -15,6 +15,7 @@ import type { CalendarMonth, DashAmount, DashboardFigures, HealthAxisView } from
 import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { usePageSteps } from "@/components/steps-context";
+import { APlusLaurel } from "@/components/a-plus-laurel";
 import { DashboardCard } from "./dashboard-card";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -202,6 +203,15 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                   {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
                   {d.discretionary ? ` · ${d.discretionary} discretionary left out` : ""}
                 </p>
+                {/* Audit P2-4: the period's A+ count beside Discipline, with the laurel; nothing when none. */}
+                {f.aPlus ? (
+                  <p className="type-label inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+                    <span aria-hidden className="inline-flex">
+                      <APlusLaurel size={16} />
+                    </span>
+                    {`${f.aPlus} A+ in this period`}
+                  </p>
+                ) : null}
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>

@@ -5,10 +5,11 @@ import type { DriftRow } from "@chartemis/core";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Trash2, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { Check, CircleX, Flag, Minus, Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
+import { APlusLaurel } from "@/components/a-plus-laurel";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
@@ -25,6 +26,7 @@ import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib
 import type { CompareView } from "@/lib/backtest/compare";
 import { useSessionGrading } from "./session-grading";
 import { exitText, gradeText } from "@/lib/backtest/grade-column";
+import { sampleMilestone } from "@/lib/backtest/milestones";
 
 const R = unitFor("r");
 const { colors, axis } = chartTheme;
@@ -367,6 +369,38 @@ export function SessionPanes({ ticket, trades }: { ticket: ReactNode; trades: Re
 /** Removes a session's trade (true) or brings it back (false): Q192. */
 export type RemoveSessionTrade = (id: unknown, removed: unknown) => Promise<{ readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string }>;
 
+/**
+ * "Grade again" quiet until you are on its row (audit P2-6): muted text, its underline only on the row's
+ * hover or focus, so 20 rows don't shout it. Always visible (AA), and underlined where there is no hover.
+ */
+const GRADE_AGAIN =
+  "type-label rounded-sm text-muted-foreground underline decoration-transparent underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-hover:decoration-current group-focus-within:decoration-current [@media(hover:none)]:decoration-current";
+
+/** A saved grade as one compact mark (audit P2-6): icon and a word, the full line in the tooltip and for screen readers. */
+function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
+  const icon =
+    g.mark === "a-plus" ? (
+      <APlusLaurel size={16} />
+    ) : g.mark === "within" ? (
+      <Check aria-hidden className="size-4 text-muted-foreground" />
+    ) : g.mark === "rule-break" ? (
+      <CircleX aria-hidden className="size-4 text-crimson" />
+    ) : g.mark === "discretionary" || g.mark === "open" ? (
+      <Minus aria-hidden className="size-4 text-muted-foreground" />
+    ) : null;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5", g.tone)} title={g.text}>
+      {icon ? (
+        <span aria-hidden className="inline-flex">
+          {icon}
+        </span>
+      ) : null}
+      <span aria-hidden>{g.short}</span>
+      <span className="sr-only">{g.text}</span>
+    </span>
+  );
+}
+
 export function SessionTrades({
   trades: list,
   tradeBase,
@@ -448,7 +482,7 @@ export function SessionTrades({
           {[...list].reverse().map((t) => {
             const g = gradeText(t);
             return (
-              <TableRow key={t.id} className="h-10">
+              <TableRow key={t.id} className="group h-10">
                 <TableCell className="tabular-nums text-muted-foreground">
                   {tradeHref ? (
                     <Link href={tradeHref(t) as Route} aria-label={`Trade #${t.n}`} className="rounded-sm underline decoration-muted-foreground/60 underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -490,20 +524,20 @@ export function SessionTrades({
                       Grade #{t.n}
                     </button>
                   ) : (
-                    <span className="inline-flex flex-wrap items-baseline gap-x-3">
-                      <span>{g.text}</span>
+                    <span className="inline-flex flex-wrap items-center gap-x-3">
+                      <GradeMarkView g={g} />
                       {/* Q136: grading again replaces the saved grade; the drawer opens on it. */}
                       {grading ? (
                         <button
                           type="button"
                           aria-label={`Grade again #${t.n}`}
                           onClick={(e) => grading.open(t.id, `#${t.n}`, e.currentTarget)}
-                          className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          className={GRADE_AGAIN}
                         >
                           Grade again
                         </button>
                       ) : gradeHref ? (
-                        <Link href={gradeHref(t) as Route} aria-label={`Grade again #${t.n}`} className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                        <Link href={gradeHref(t) as Route} aria-label={`Grade again #${t.n}`} className={GRADE_AGAIN}>
                           Grade again
                         </Link>
                       ) : null}
@@ -642,12 +676,51 @@ export function SessionSparkline({ curve }: { curve: BtSessionRow["curve"] }) {
   );
 }
 
-export function RunningStrip({ session, description, privateDescription, gradesRead = true }: { session: BtSessionRow; description: string; privateDescription?: string; gradesRead?: boolean }) {
+/**
+ * A reached sample milestone (audit P2-3): one line with Compare, and one brass sweep across the strip
+ * the first time this browser sees it for this session (design-direction §5.5, an earned moment).
+ */
+function useMilestoneSweep(sessionId: string, at: number | null) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (at === null) return;
+    const key = `chartemis:sample-milestone:${sessionId}:${at}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, "1");
+      ref.current?.classList.add("moment-sweep");
+    } catch {
+      // Storage can be unavailable: the line still shows, with no sweep.
+    }
+  }, [sessionId, at]);
+  return ref;
+}
+
+export function RunningStrip({
+  session,
+  description,
+  privateDescription,
+  gradesRead = true,
+  compareHref,
+  milestoneTrades,
+}: {
+  session: BtSessionRow;
+  description: string;
+  privateDescription?: string;
+  gradesRead?: boolean;
+  /** Compare with live for this session's model; the milestone line links it. */
+  compareHref?: string;
+  /** The lab's sample milestone: the count the line reads, in place of the session's own. */
+  milestoneTrades?: number;
+}) {
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const small = isSmallSample(f.trades);
+  // Trades with R, as Compare counts them (rules-auditor).
+  const milestone = sampleMilestone(milestoneTrades ?? f.withR);
+  const sweepRef = useMilestoneSweep(session.id, milestone?.at ?? null);
   return (
-    <section aria-label="This session so far" className="card-surface flex flex-col gap-3 p-5">
+    <section ref={sweepRef} aria-label="This session so far" className="card-surface relative flex flex-col gap-3 overflow-hidden p-5">
       <dl className="flex flex-wrap items-start gap-x-10 gap-y-3">
         <div className="flex flex-col gap-1">
           <dt className="type-label text-muted-foreground">Net R after costs</dt>
@@ -680,6 +753,19 @@ export function RunningStrip({ session, description, privateDescription, gradesR
       </dl>
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
       <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
+      {milestone ? (
+        <p className="type-label flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground" role="status">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Flag aria-hidden className="size-4 text-bronze" />
+            {milestone.text}
+          </span>
+          {compareHref ? (
+            <Link href={compareHref as Route} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Compare with live
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
       {apartChips(session.discretionary, session.toGrade)}
       {/* After the line that says what is apart; with grades unread every trade would look ungraded. */}
       {gradesRead ? <AllLoggedLine all={session.allFigures} counted={f.trades} /> : null}
@@ -1099,6 +1185,19 @@ function GapWaterfall({ view }: { view: CompareView }) {
   );
 }
 
+const GAP_RANGE_TIP = "If you kept trading these rules, the true difference between live and backtest expectancy is likely in this range (95%). Shown from 10 trades with R on each side.";
+
+/**
+ * Audit P1-4: a judgement on the gap in place of "may be noise". A range that crosses 0 can't tell live
+ * from backtest yet; one wholly below or above 0 says the gap is real at this sample.
+ */
+export function gapVerdict(range: { readonly lo: number; readonly hi: number } | null, smallSample = false): string {
+  if (!range) return "Fewer than 10 trades with R on a side: too few to judge the gap yet.";
+  if (range.lo <= 0 && range.hi >= 0) return "The likely range includes 0, so this gap could still be noise. More trades will narrow it.";
+  const side = range.hi < 0 ? "Live likely trails the backtest: the whole range is below 0" : "Live likely beats the backtest: the whole range is above 0";
+  return smallSample ? `${side}, though from fewer than 30 trades a side.` : `${side}.`;
+}
+
 function GapHero({ view }: { view: CompareView }) {
   const { live, backtest } = view;
   const gap = live.expectancyR === null || backtest.expectancyR === null ? null : live.expectancyR - backtest.expectancyR;
@@ -1110,6 +1209,12 @@ function GapHero({ view }: { view: CompareView }) {
           Live − backtest, expectancy per trade
         </h2>
         <span className={cn("type-kpi-hero tabular-nums", small && "text-muted-foreground")}>{gap === null ? "—" : formatR(gap)}</span>
+        {view.gapRange ? (
+          <p className="type-body inline-flex items-center gap-1 font-medium tabular-nums text-foreground">
+            {`likely ${rangeR(view.gapRange.lo)} to ${rangeR(view.gapRange.hi)}`}
+            <InfoTip label="About the likely range" text={GAP_RANGE_TIP} />
+          </p>
+        ) : null}
         <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest${view.frictionR ? ` · backtest after ${formatR(view.frictionR).replace("+", "")} of friction per trade` : ""}`}</p>
       </div>
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
@@ -1118,17 +1223,17 @@ function GapHero({ view }: { view: CompareView }) {
             {formatR(view.firstN.deltaR)}
           </Fig>
         ) : null}
-        <Fig label="Expectancy, live">
+        <Fig label="Expectancy, live" tip={live.expectancyRange ? RANGE_TIP : undefined} sub={live.expectancyRange ? `likely ${rangeR(live.expectancyRange.lo)} to ${rangeR(live.expectancyRange.hi)}` : null}>
           <SignedRText value={live.expectancyR} bySign muted={isSmallSample(live.trades)} />
         </Fig>
-        <Fig label="Expectancy, backtest">
+        <Fig label="Expectancy, backtest" tip={backtest.expectancyRange ? RANGE_TIP : undefined} sub={backtest.expectancyRange ? `likely ${rangeR(backtest.expectancyRange.lo)} to ${rangeR(backtest.expectancyRange.hi)}` : null}>
           <SignedRText value={backtest.expectancyR} bySign muted={isSmallSample(backtest.trades)} />
         </Fig>
       </dl>
-      {view.smallSample ? (
+      {gap !== null ? (
         <p className="type-label flex basis-full flex-wrap items-center gap-2 text-muted-foreground" role="note">
-          Fewer than 30 trades a side: differences may be noise.
-          <LowSamplePill text="Figures from fewer than 10 trades are greyed." />
+          {gapVerdict(view.gapRange, view.smallSample)}
+          {small ? <LowSamplePill text="Figures from fewer than 10 trades are greyed." /> : null}
         </p>
       ) : null}
     </section>
