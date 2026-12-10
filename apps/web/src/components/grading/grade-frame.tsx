@@ -180,7 +180,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
       ) : null}
       {ruled.length ? (
         // Over this session's grades, as the line above says; Close sums the whole day.
-        <p className="type-section-title tabular-nums">
+        <p className="type-figure">
           {within} of {ruled.length} within the rules{aPlus ? ` · ${aPlus} A+` : ""}
           {entries.length > ruled.length ? <span className="type-label block text-muted-foreground">{entries.length - ruled.length} discretionary left out</span> : null}
         </p>

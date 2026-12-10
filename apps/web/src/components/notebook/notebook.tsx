@@ -2,7 +2,8 @@
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { sectionVerdict } from "@/lib/review/section-verdict";
-import { APlusLaurel } from "@/components/a-plus-laurel";
+import { LetterBadge } from "@/components/letter-grade";
+import { letterGrade } from "@chartemis/core";
 import { ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -171,21 +172,20 @@ function FolderTree({ value, onChange, counts }: { value: FolderView; onChange: 
 
 // ---------- Note list ----------
 
-/** Stars as text inside a list link: no nested buttons (the detail is on the note itself). */
+/** The letter and score as text inside a list link: no nested buttons (the detail is on the note itself). */
 function StarsSummary({ trade }: { trade: TradePageData }) {
-  if (!trade.grades) return <span className="type-label text-muted-foreground">Not reviewed</span>;
+  if (!trade.grades) return <span className="type-label text-muted-foreground">Not graded</span>;
   const passed = trade.grades.filter((g) => g.passed).length;
   const total = trade.grades.length;
-  const { verdict, aPlus } = sectionVerdict({ passed, total, passMark: trade.passMark, automaticFail: trade.autoFail !== null, unresolvedDataFlag: hasUnresolvedDataFlag(trade) });
-  const ruleBreak = verdict === "rule-break";
+  const automaticFail = trade.autoFail !== null;
+  const { verdict, aPlus } = sectionVerdict({ passed, total, passMark: trade.passMark, automaticFail, unresolvedDataFlag: hasUnresolvedDataFlag(trade) });
+  const letter = letterGrade({ verdict, aPlus, passed, total, passMark: trade.passMark, hardMiss: automaticFail, overRiskCap: false });
   return (
-    <span className="type-label inline-flex items-center gap-1 text-muted-foreground">
-      <Star aria-hidden strokeWidth={1.5} className="size-3" />
-      <span className="tabular-nums">{passed}/{total} stars</span>
-      {aPlus ? <APlusLaurel size={16} /> : null}
-      {/* Q18: an automatic fail makes the verdict a rule break, and the fail shows as its own flag. */}
-      {ruleBreak ? <span className="text-crimson">· Rule break</span> : null}
-      {trade.autoFail ? <span className="text-crimson">· Automatic fail</span> : null}
+    <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
+      <LetterBadge letter={letter} discretionary={verdict === "discretionary"} detail={automaticFail ? "hard rule missed" : undefined} size="sm" />
+      <span className="tabular-nums">{passed}/{total}</span>
+      {/* Q18: an automatic fail is a rule break; the ✕ says so, the words say why. */}
+      {automaticFail ? <span>· Hard rule missed</span> : null}
     </span>
   );
 }

@@ -14,10 +14,11 @@ import { isUuid } from "@/lib/notebook/input";
 import { saveExcursion, setTradeRemoved } from "@/lib/trades/actions";
 import { TradeManage } from "@/components/trade/trade-manage";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
+import { pairLabel } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/trades/[id]">): Promise<Metadata> {
   const trade = await loadLiveTrade((await params).id);
-  return { title: trade ? `${trade.symbol} · ${trade.dateLabel}` : "Trade" };
+  return { title: trade ? `${pairLabel(trade.symbol)} · ${trade.dateLabel}` : "Trade" };
 }
 
 /**

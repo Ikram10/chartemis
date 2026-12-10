@@ -10,7 +10,7 @@ import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
 import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
-import { formatR, roundTo } from "@/lib/format";
+import { formatR, roundTo, sideLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
@@ -170,7 +170,7 @@ export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion
         </h2>
         <dl className="flex flex-col">
           <Row label="Side">
-            <span className="font-semibold uppercase">{trade.direction}</span>
+            <span>{sideLabel(trade.direction)}</span>
           </Row>
           <Row label="Account">{trade.outsideMonth ? "FTMO" : "FTMO 100k · Challenge"}</Row>
           <Row label="Lots traded">

@@ -108,7 +108,7 @@ export function GradeMix({ counts, discretionary = 0, label, className }: { coun
         {discretionary ? <span className="type-micro text-muted-foreground">+ {discretionary} discretionary, not scored</span> : null}
       </div>
       <div className="flex items-baseline gap-2" aria-hidden>
-        <span className="type-section-title tabular-nums text-foreground" data-a-or-better>
+        <span className="type-figure text-foreground" data-a-or-better>
           {pct === null ? "—" : `${pct}%`}
         </span>
         <span className="type-label text-muted-foreground">A or better{total ? ` · of ${total}` : ""}</span>

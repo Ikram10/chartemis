@@ -155,8 +155,8 @@
   /* Secondary buttons: a hairline that their label, not their outline, makes read as a button (Ikram, 9 Dec 2026). */
   --control-border-quiet: color-mix(in srgb, var(--ct-muted) 45%, transparent);
 
-  /* Charts (design-direction 5.4) */
-  --chart-grid: color-mix(in srgb, var(--ct-foreground) 6%, transparent);
+  /* Charts (design-direction 5.4): the grid recedes so the data is the brightest thing (UI upgrade P0-7). */
+  --chart-grid: color-mix(in srgb, var(--ct-foreground) 4%, transparent);
   --chart-axis: var(--ct-muted);
   --chart-cursor: color-mix(in srgb, var(--ct-foreground) 28%, transparent);
 
@@ -173,6 +173,7 @@
   --elev-highlight: transparent;
   /* The zero line and crosshair need more ink on a light ground. */
   --chart-cursor: color-mix(in srgb, var(--ct-foreground) 40%, transparent);
+  --chart-grid: color-mix(in srgb, var(--ct-foreground) 6%, transparent);
 }
 
 @layer base {
@@ -255,10 +256,14 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/*
+ * Four figure sizes, no more (UI upgrade P0-1, Ikram 10 Dec 2026): the hero 40, a KPI 28, a figure
+ * inside a card 20 (type-figure), a table figure 13. Everything else that is a number takes one of these.
+ */
 @utility type-kpi {
   font-family: var(--font-figures);
-  font-size: 32px;
-  line-height: 38px;
+  font-size: 28px;
+  line-height: 34px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -270,6 +275,14 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;
+}
+@utility type-figure {
+  font-family: var(--font-figures);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
 }
 @utility type-card-title {
   font-family: var(--font-sans);

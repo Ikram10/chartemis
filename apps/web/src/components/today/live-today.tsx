@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 import { ScalePills } from "./scale-pills";
 import { FillInPlan } from "./fill-in-plan";
-import { formatR } from "@/lib/format";
+import { formatR, pairLabel } from "@/lib/format";
 import type { JournalResult } from "@/lib/journal/actions";
 import type { CloseSummary } from "@/lib/journal/close-summary";
 import type { CarriedLine, JournalDay, TodaySummary } from "@/lib/journal/data";
@@ -338,7 +338,7 @@ export function LiveToday({
                 {summary.rows.map((t) => (
                   <li key={t.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                     <Link href={`${links.trade}${t.id}` as Route} className={cn(FOCUS, "type-body underline-offset-4 hover:underline")}>
-                      {clockIn(t.openedAt, timeZone)} · {t.symbol.length === 6 ? `${t.symbol.slice(0, 3)}/${t.symbol.slice(3)}` : t.symbol} · {t.direction === "long" ? "Long" : "Short"}
+                      {clockIn(t.openedAt, timeZone)} · {pairLabel(t.symbol)} · {t.direction === "long" ? "Long" : "Short"}
                     </Link>
                     <span className="flex items-center gap-3">
                       <span className={cn("tabular-nums", t.r === null ? "text-muted-foreground" : t.r > 0 ? "text-laurel" : t.r < 0 ? "text-terracotta" : "")}>{t.r === null ? "No R" : formatR(t.r)}</span>

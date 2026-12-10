@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { dayResult } from "@chartemis/core";
-import { formatR, roundTo } from "@/lib/format";
+import { formatR, pairLabel, roundTo } from "@/lib/format";
 import type { NotebookData, NoteFolder } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { weekLabels } from "@/lib/review/week";
@@ -52,7 +52,7 @@ const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-mut
 
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
-  `${t.symbol} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
+  `${pairLabel(t.symbol)} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
 export const dayOf = (iso: string, timeZone: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
 /** The Weekly reviews folder's key: not a stored folder, so no note can be moved into it. */

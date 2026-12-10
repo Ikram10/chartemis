@@ -16,6 +16,7 @@ import { importFile, previewImportFile, undoImport } from "@/lib/imports/actions
 import { MAX_FILE_CHARS, type ImportPreviewView, type PreviewTrade } from "@/lib/imports/shared";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
+import { pairLabel } from "@/lib/format";
 
 const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
 const STEPS = ["In cTrader, open History.", "Pick the date range, then Export → CSV.", "Choose that file here."] as const;
@@ -196,7 +197,7 @@ export function AppImport({
             {rows.map((t) => (
               <TableRow key={t.positionId} className="h-10">
                 <TableCell className="tabular-nums">{t.openWall.replace("T", " ").slice(0, 16)}</TableCell>
-                <TableCell className="font-medium">{t.symbol}</TableCell>
+                <TableCell className="font-medium">{pairLabel(t.symbol)}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
                 <TableCell className="text-right tabular-nums">{t.newCloses === undefined ? t.closes : `${t.newCloses} new`}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(t.net, p.currency)}</TableCell>

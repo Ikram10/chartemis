@@ -53,7 +53,7 @@ function Headline({ label, row, ties, children, hero = false }: { label: string;
   return (
     <section className="card-surface flex flex-col gap-2 p-5" aria-label={label}>
       <p className="type-label text-muted-foreground">{label}</p>
-      <p className={cn(hero ? "text-xl" : "text-base", "font-semibold")}>
+      <p className={cn(hero ? "type-figure" : "text-base font-semibold")}>
         {row.label}
         {tie ? <span className="type-label ml-2 font-normal text-muted-foreground">· {tie}</span> : null}
       </p>
@@ -301,7 +301,7 @@ export function TagReport({
           <>
             {byCost.length ? (
               <Headline label="Costliest mistake" row={byCost[0]!} ties={costTies(byCost[0]!.costR!)} hero>
-                <CostText costR={byCost[0]!.costR!} trades={byCost[0]!.withR} className="text-2xl font-semibold" />
+                <CostText costR={byCost[0]!.costR!} trades={byCost[0]!.withR} className="type-figure" />
               </Headline>
             ) : (
               <section className="card-surface flex flex-col gap-2 p-5" aria-label="Costliest mistake">
@@ -333,7 +333,7 @@ export function TagReport({
         ) : (
           <>
             <Headline label="Best performing" row={h.best} ties={h.ties.best} hero>
-              <AmountText amount={h.best.net} className="text-2xl font-semibold" muted={isSmallSample(h.best.trades)} />
+              <AmountText amount={h.best.net} className="type-figure" muted={isSmallSample(h.best.trades)} />
             </Headline>
             {rep.rows.length === 1 ? (
               <section className="card-surface flex flex-col gap-2 p-5" aria-label="Least performing">

@@ -27,7 +27,9 @@ export function LabLiveTrades({ view, mixed = false }: { view: "day" | "week" | 
         <PageHeader title="Trades" soon dateRange="" account={<AccountSelector accounts={options} value="all" />} viewMode={<ViewModeSwitch currency="USD" />} actions={<LiveViewTabs view={view} hrefs={HREFS} />} />
         {view === "table" ? (
           <div className="flex flex-col gap-2">
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="type-label tabular-nums text-muted-foreground">{LAB_LIST_ROWS.length} trades</p>
+              <span className="ml-auto" />
               <ExportCsvButton rows={LAB_LIST_ROWS} timeZone={TZ} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} />
             </div>
             <LiveTradeTable rows={LAB_LIST_ROWS} timeZone={TZ} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} />

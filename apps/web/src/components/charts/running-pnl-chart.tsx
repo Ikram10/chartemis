@@ -149,7 +149,7 @@ export function RunningPnlSparkline({ points, className }: { points: readonly Ru
           </defs>
           <XAxis type="number" dataKey="x" domain={["dataMin", "dataMax"]} hide />
           <YAxis domain={[lo, hi]} hide />
-          <ReferenceLine y={0} stroke={colors.grid} />
+          <ReferenceLine y={0} stroke={colors.cursor} />
           <Area type="linear" dataKey="value" baseValue={0} stroke={vHi === vLo ? colors.axis : `url(#${id}-s)`} strokeWidth={1.5} strokeDasharray="4 3" fill="none" dot={false} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>

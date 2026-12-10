@@ -5,7 +5,7 @@ import Link from "next/link";
 import { NoStopFlag } from "@/components/flags";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatR } from "@/lib/format";
+import { formatR, pairLabel, rangeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { noStopReason, type TradeListRow } from "@/lib/trades/mapping";
@@ -20,7 +20,7 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
  * own breakeven; a trade with no R keeps a neutral net (Q78). Day and Week views come with 4B-iii.
  */
 /** "EURUSD" → "EUR/USD" for six-letter currency pairs; anything else as stored. */
-export const pairLabel = (symbol: string) => (/^[A-Z]{6}$/.test(symbol) ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol);
+export { pairLabel } from "@/lib/format";
 
 export function LiveTradeTable({
   rows,
@@ -85,7 +85,7 @@ export function LiveTradeTable({
                   {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
                   {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
                 </TableCell>
-                <TableCell className={cn("text-muted-foreground", ph)}>{t.window ?? "—"}</TableCell>
+                <TableCell className={cn("text-muted-foreground", ph)}>{t.window ? rangeLabel(t.window) : "—"}</TableCell>
                 <TableCell>
                   <RatingCell t={t} />
                 </TableCell>

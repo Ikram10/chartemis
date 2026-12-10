@@ -125,12 +125,12 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
             </dl>
           </Card>
           <Card id="progress-period" title={`Period score · ${view.periodLabel}`}>
-            <p className="text-2xl font-semibold tabular-nums">{pct(summary.periodScore)}</p>
+            <p className="type-kpi">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
             <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>
           </Card>
           <Card id="progress-today" title="Today's progress">
-            <p className="text-2xl font-semibold tabular-nums">
+            <p className="type-kpi">
               {t.score.met}/{t.score.decided}
             </p>
             <ScoreBar value={t.score.score === null ? null : Math.round(t.score.score * 100)} label="Today's progress" ticks={false} />
@@ -193,7 +193,7 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
           <h2 id="progress-rules" className="type-card-title">
             Current rules
           </h2>
-          <Link href={view.editHref as Route} className={buttonVariants({ variant: "outline" })}>
+          <Link href={view.editHref as Route} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             <Pencil aria-hidden strokeWidth={1.5} />
             Edit rules
           </Link>

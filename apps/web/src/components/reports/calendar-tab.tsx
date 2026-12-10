@@ -230,7 +230,7 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
           </h2>
           <div className="flex flex-wrap items-center justify-around gap-4">
             <div className="flex flex-col items-center gap-1">
-              <PlainText className="text-3xl font-semibold">{pct(s.winRatePct)}</PlainText>
+              <PlainText className="type-kpi">{pct(s.winRatePct)}</PlainText>
               <span className="type-label text-muted-foreground">win rate · {s.withR === s.trades ? `${s.trades} trades` : `${s.withR} of ${s.trades} trades with R`}</span>
             </div>
             <div className="flex flex-col items-center gap-1">

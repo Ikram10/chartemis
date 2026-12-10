@@ -27,7 +27,10 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {capped && !scope ? <p className="type-label text-muted-foreground">Showing your newest {TRADES_PAGE} trades.</p> : null}
+        {/* UI upgrade P0-8: the table's own line (count, then Export), not a lone button over a blank band. */}
+        <p className="type-label tabular-nums text-muted-foreground">
+          {capped && !scope ? `Showing your newest ${TRADES_PAGE} trades` : `${trades.length} ${trades.length === 1 ? "trade" : "trades"}`}
+        </p>
         {/* V1.1 P1-12 (F13): the trades shown, with their grades, as a file. */}
         <div className="ml-auto">
           <ExportCsvButton rows={trades} timeZone={timeZone} currencyOf={currencyOf} />

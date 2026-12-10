@@ -35,7 +35,7 @@ export function ExportCsvButton({
   const n = rows.length;
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="sm"
       onClick={download}
       title={privacy ? "Privacy is on: money and size are left out of the file" : undefined}

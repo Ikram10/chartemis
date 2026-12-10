@@ -119,7 +119,7 @@ test("a missed hard rule asks for its reason, and Undo puts it back", async ({ p
   let digit = "";
   for (let i = 0; i < (await sections.count()) && !digit; i++) {
     const hard = sections.nth(i).locator("li", { hasText: "Hard rule" }).first();
-    if (await hard.count()) digit = (await hard.locator("span").first().textContent())!.trim();
+    if (await hard.count()) digit = (await hard.getAttribute("data-key")) ?? "";
     else await page.keyboard.press("ArrowDown");
   }
   expect(digit).toMatch(/^[1-9]$/);

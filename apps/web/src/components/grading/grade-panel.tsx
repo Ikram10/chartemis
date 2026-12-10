@@ -48,7 +48,7 @@ import {
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
-import { formatR } from "@/lib/format";
+import { formatR, rangeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -75,6 +75,7 @@ function RuleRow({
   discretionary,
 }: {
   rule: ModelRule;
+  /** The number key that picks this rule in the focused section; on the row as data, never shown. */
   keyNumber: number | null;
   result: RuleResult | undefined;
   reason: string;
@@ -90,7 +91,7 @@ function RuleRow({
   const options: RuleResult[] = rule.kind === "check" ? ["met", "missed", "na"] : ["met", "missed"];
   if (rule.kind === "info") {
     return (
-      <li className="flex items-start gap-3 py-1.5 pl-8">
+      <li className="flex items-start gap-3 py-1.5">
         <p className="type-label text-muted-foreground">
           <span className="font-medium">Info · </span>
           {rule.text}
@@ -99,17 +100,11 @@ function RuleRow({
     );
   }
   return (
-    <li className="flex flex-col gap-1.5 py-1.5">
+    <li className="flex flex-col gap-1.5 py-1.5" data-key={keyNumber ?? undefined}>
       {/* On a phone the Met / Missed / N/A control takes its own line under the rule text (V1.1 P0-8). */}
       <div className="flex items-start gap-3 max-sm:flex-wrap">
-        {keyNumber !== null ? (
-          <span aria-hidden className="type-micro mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-raised tabular-nums text-foreground">
-            {keyNumber}
-          </span>
-        ) : (
-          <span aria-hidden className="size-5 shrink-0" />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-2rem)]">
+        {/* Number keys still pick a rule in the focused section; the key isn't shown (Ikram, 8 Dec 2026). */}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-full">
           <p id={`${id}-text`} className="type-body">
             {rule.text}
           </p>
@@ -150,7 +145,7 @@ function RuleRow({
         </div>
       </div>
       {result === "missed" ? (
-        <div className="flex flex-col gap-1 pl-8">
+        <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-reason`} className="type-label text-muted-foreground">
             {rule.kind === "hard" ? "Reason (needed for a hard rule)" : "Reason (optional)"}
           </label>
@@ -851,7 +846,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           {needsStop ? null : quickPicks}
           {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
           <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
+            <dl className="grid grid-cols-3 gap-x-4 gap-y-2 tabular-nums">
               {(
                 [
                   ["R", v.r.kind === "ok" ? <RValue key="r" value={v.r} /> : "—"],
@@ -868,10 +863,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     ),
                   ],
                   ["Target", t.targetField === null ? "—" : <span key="tg" className="font-mono">{t.targetField.toFixed(5)}</span>],
-                  ["Opened", t.openTime.slice(0, 5)],
-                  ["Closed", t.closeTime.slice(0, 5)],
+                  ["Time", `${t.openTime.slice(0, 5)}–${t.closeTime.slice(0, 5)}`],
                   ["Session", t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : "—"],
-                  ["Window", t.window ?? "—"],
+                  ["Window", t.window ? rangeLabel(t.window) : "—"],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex flex-col">
@@ -1060,7 +1054,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     const appliesElsewhere = v.outcome !== null && r.kind !== "info" && r.appliesTo !== "always" && r.appliesTo !== v.outcome;
                     if (waits)
                       return (
-                        <li key={r.id} className="type-label py-1.5 pl-8 text-muted-foreground">
+                        <li key={r.id} className="type-label py-1.5 text-muted-foreground">
                           {r.text} · set the stop to grade this
                         </li>
                       );
