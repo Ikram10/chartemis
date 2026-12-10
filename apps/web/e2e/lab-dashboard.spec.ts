@@ -169,12 +169,13 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
 
 test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
-  const grades = page.getByRole("region", { name: "Scores" }).getByRole("list", { name: "Grades in this period" });
-  await expect(grades.getByRole("listitem")).toHaveCount(4);
-  // The fixture month's seven A+ trades (audit P2-4).
-  await expect(grades.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Grade A+" }) })).toContainText("7");
+  const scores = page.getByRole("region", { name: "Scores" });
+  // One quiet line; letters with no trades are left out. The fixture month: 7 A+, 2 B, 2 rule breaks.
+  await expect(scores.locator('[data-letter="A+"]')).toHaveText(/^7 A\+/);
+  await expect(scores.locator('[data-letter="A"]')).toHaveCount(0);
+  await expect(scores.locator('[data-letter="X"]')).toContainText("2");
   // The Grade filter keeps only the letters picked.
   await page.goto("/lab/app-shell/with-trades?grade=A%2B");
-  const only = page.getByRole("region", { name: "Scores" }).getByRole("list", { name: "Grades in this period" });
-  await expect(only.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Grade A" , exact: true }) })).toContainText("0");
+  await expect(scores.locator('[data-letter="B"]')).toHaveCount(0);
+  await expect(scores.locator('[data-letter="A+"]')).toContainText("7");
 });
