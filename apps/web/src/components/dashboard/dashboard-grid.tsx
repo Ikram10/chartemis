@@ -20,6 +20,7 @@ import { GradeMix } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { ownRuleCostCard, RULE_COST_DEFINITION, RuleCostCard, RuleCostList, type RuleCostProps } from "./rule-cost-card";
+import { pairLabel } from "@/lib/format";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const MINUS = "−";
@@ -313,7 +314,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                     // Six rows in a one-row card; twelve once Recent trades spans two rows (3xl).
                     <TableRow key={t.id} className={i >= 6 ? "hidden 3xl:table-row" : undefined}>
                       <TableCell className="tabular-nums">{t.closed}</TableCell>
-                      <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{t.symbol}</Link> : t.symbol}</TableCell>
+                      <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
                         {v === null ? "—" : unit.full(v)}
                       </TableCell>

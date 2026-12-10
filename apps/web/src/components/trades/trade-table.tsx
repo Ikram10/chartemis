@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
 import { amountOf } from "@/lab/fixtures";
 import { inMode, type TradeRow } from "@/lab/trades-data";
+import { rangeLabel, sideLabel } from "@/lib/format";
 
 export const TRADE_COLUMNS = [
   { id: "date", label: "Date / time" },
@@ -117,14 +118,14 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
                 </TableCell>
               ) : null}
               {show.has("pair") ? <TableCell>{t.pair}</TableCell> : null}
-              {show.has("side") ? <TableCell className={cn("font-semibold uppercase", ph("side"))}>{t.direction}</TableCell> : null}
+              {show.has("side") ? <TableCell className={ph("side")}>{sideLabel(t.direction)}</TableCell> : null}
               {show.has("model") ? <TableCell className={ph("model")}>{t.model}</TableCell> : null}
               {show.has("setup") ? (
                 <TableCell className={ph("setup")}>
                   <TagChip category="setups" value={t.setup} />
                 </TableCell>
               ) : null}
-              {show.has("window") ? <TableCell className={cn("whitespace-nowrap tabular-nums", ph("window"))}>{t.window}</TableCell> : null}
+              {show.has("window") ? <TableCell className={cn("whitespace-nowrap tabular-nums", ph("window"))}>{rangeLabel(t.window)}</TableCell> : null}
               {show.has("net") ? (
                 <TableCell className={cn("text-right font-medium tabular-nums", unit.masked ? undefined : tone)}>
                   {mode === "r" ? <RValue value={page.rResult} /> : unit.full(inMode(amountOf(t), mode))}

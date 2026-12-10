@@ -39,20 +39,28 @@ const SHOWING = [
   { value: "gross", label: "Gross" },
 ] as const;
 
+/**
+ * One key–value row (UI upgrade P0-4, 10 Dec 2026): muted label, figure right-aligned. A short note
+ * ("(net)", "(±0.1R)") stays beside the label; a longer one joins the (i) tip, never brackets in the label.
+ */
 function Row({ label, children, note, hint }: { label: string; children: ReactNode; note?: string; hint?: string }) {
+  const inline = note && note.length <= 10 ? note : undefined;
+  const tipNote = note && !inline ? note.replace(/^\((.*)\)$/, "$1") : undefined;
+  const tip = [tipNote && tipNote.charAt(0).toUpperCase() + tipNote.slice(1) + (/[.)]$/.test(tipNote) ? "" : "."), hint].filter(Boolean).join(" ");
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-border py-2 last:border-b-0">
       <dt className="flex items-center gap-1 text-[13px] text-muted-foreground">
         {label}
-        {note ? <span className="type-label ml-0.5">{note}</span> : null}
-        {hint ? (
+        {inline ? <span className="type-label ml-0.5">{inline}</span> : null}
+        {tip ? (
           <Tooltip>
             <TooltipTrigger aria-label={`About ${label}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
             </TooltipTrigger>
-            <TooltipContent className="max-w-64">{hint}</TooltipContent>
+            <TooltipContent className="max-w-64">{tip}</TooltipContent>
           </Tooltip>
         ) : null}
+        {tipNote ? <span className="sr-only">({tipNote})</span> : null}
       </dt>
       <dd className="text-[13px] font-medium tabular-nums">{children}</dd>
     </div>
@@ -194,7 +202,7 @@ function DecisionStrip() {
             {c.label}
             <InfoTip label={`About ${c.label}`} text={c.hint} />
           </dt>
-          <dd className="text-xl font-semibold tabular-nums">{c.value}</dd>
+          <dd className="type-figure">{c.value}</dd>
           <dd className="type-label text-muted-foreground tabular-nums">{c.sub}</dd>
         </div>
       ))}

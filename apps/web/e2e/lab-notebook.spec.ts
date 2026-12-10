@@ -78,7 +78,7 @@ test("an unreviewed trade's note is listed, highlighted and empty", async ({ pag
   await open(page, "/lab/notebook/trade/19-nov");
   const current = page.getByRole("list", { name: "Trade Notes notes" }).locator("[aria-current=page]");
   await expect(current).toContainText("19 Nov");
-  await expect(current).toContainText("Not reviewed");
+  await expect(current).toContainText("Not graded");
   await expect(current).toBeInViewport();
   await expect(page.getByText("Trade note · Not reviewed yet")).toBeVisible();
 });

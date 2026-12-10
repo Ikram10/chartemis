@@ -189,7 +189,7 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 | Voice | Font | Use |
 | --- | --- | --- |
 | Logotype | Cinzel 600, tracking +8% | The wordmark only (V1.1 P1-1, 5 Dec 2026). Never for titles, numerals, slogans, tables or P&L |
-| Interface | Inter, tabular figures, for titles and figures alike (Ikram, 8 Dec 2026, after an Archivo trial) | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), KPI numerals 32 semibold, the one hero numeral per screen 40 (`kpi-hero`; a 48 trial was rejected, Ikram 8 Dec 2026); labels 12 medium muted; tables 13 |
+| Interface | Inter, tabular figures, for titles and figures alike (Ikram, 8 Dec 2026, after an Archivo trial) | Everything else. Page titles 24/30 semibold −1% (`page-title`), section headings and the trade title 20/28 semibold (`section-title`), the one hero numeral per screen 40 (`kpi-hero`; a 48 trial was rejected, Ikram 8 Dec 2026), KPI numerals 28 (`kpi`), a figure inside a card 20 (`figure`), tables 13: **four figure sizes, no more** (UI upgrade, Ikram 10 Dec 2026); labels 12 medium muted |
 | Instrument | JetBrains Mono | Prices, steps (pips, ticks, points), sizes |
 
 ### 5.3 Shape, spacing, density

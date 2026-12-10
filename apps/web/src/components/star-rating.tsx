@@ -22,7 +22,7 @@ export interface StarRatingProps {
   readonly grades: readonly StarGrade[] | null;
   /** The model's pass mark (share of sections, e.g. 0.8 = 4 of 5); null = no pass mark (core `meetsPassMark`). */
   readonly passMark: number | null;
-  /** Placeholder marks drawn for an unreviewed trade (the model's graded sections). */
+  /** Unused since stars left lists (UI upgrade, 10 Dec 2026); kept so callers need no change. */
   readonly sectionCount?: number;
   /** "compact" for tables (stars + count); "detailed" for the trade page (one row per star). */
   readonly variant?: "compact" | "detailed";
@@ -87,7 +87,6 @@ function Verdict({ verdict, automaticFail, aPlus }: { verdict: ReviewVerdict; au
 export function StarRating({
   grades,
   passMark,
-  sectionCount = 5,
   variant = "compact",
   automaticFail = false,
   discretionary = false,
@@ -127,14 +126,7 @@ export function StarRating({
   }
   if (!grades) {
     return (
-      <span className={cn("type-label inline-flex items-center gap-1.5 text-muted-foreground", className)}>
-        <span className="flex gap-0.5" aria-hidden>
-          {Array.from({ length: sectionCount }, (_, i) => (
-            <Star key={i} strokeWidth={1.5} strokeDasharray="2 2.5" className="size-3" />
-          ))}
-        </span>
-        <span className={quietUnreviewed ? "sr-only" : undefined}>Not reviewed</span>
-      </span>
+      <span className={cn("type-label text-muted-foreground", quietUnreviewed && "sr-only", className)}>Not graded</span>
     );
   }
 
@@ -159,33 +151,31 @@ export function StarRating({
   );
 
   if (variant === "compact") {
+    // One rating mark in tables and lists (UI upgrade P0-2, Ikram 10 Dec 2026): the letter and the
+    // score, no stars. The sections and their reasons are one tooltip on the score.
+    const failed = sections.filter((g) => !g.passed);
+    const spoken = `${summary} ${total === 5 ? "stars" : "sections"}${failed.length ? `; failed: ${failed.map((g) => g.title).join(", ")}` : ", all passed"}`;
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
         {badge}
-        <span className="flex gap-0.5">
-          {sections.map((grade) => {
-            const ok = grade.passed;
-            return (
-              <Tooltip key={grade.star}>
-                <TooltipTrigger
-                  aria-label={`${grade.numeral ? `Star ${grade.numeral}` : `Section ${grade.star}`}, ${grade.title}: ${ok ? "pass" : "fail"}`}
-                  className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Star
-                    aria-hidden
-                    strokeWidth={1.5}
-                    className={cn("size-3", ok ? "fill-laurel text-laurel" : "text-muted-foreground")}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {name(grade)}: {ok ? "Pass" : "Fail"}
+        <Tooltip>
+          <TooltipTrigger
+            aria-label={spoken}
+            className="rounded-sm tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {summary}
+          </TooltipTrigger>
+          <TooltipContent>
+            <ul className="flex flex-col gap-0.5">
+              {sections.map((grade) => (
+                <li key={grade.star}>
+                  {grade.passed ? "Pass" : "Fail"} · {name(grade)}
                   {grade.reason ? ` — ${grade.reason}` : ""}
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </span>
-        <span className="tabular-nums text-muted-foreground">{summary}</span>
+                </li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
       </span>
     );
   }

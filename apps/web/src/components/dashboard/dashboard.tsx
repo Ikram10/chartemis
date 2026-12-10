@@ -72,7 +72,7 @@ function TodayScore() {
     <div className="flex flex-col gap-2">
       <p className="type-label flex items-baseline justify-between text-muted-foreground">
         Today&apos;s score
-        <span className="type-card-title tabular-nums text-foreground">
+        <span className="type-figure text-foreground">
           {met}/{total}
           {open ? <span className="type-label ml-2 font-normal text-muted-foreground">{open} open</span> : null}
         </span>
@@ -138,12 +138,12 @@ export function LabProgress({ todayHref = "/lab/start-my-day/plan" as Route }: {
             <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
           </p>
           <p className="flex flex-wrap items-baseline gap-2">
-            <span className="type-card-title tabular-nums">{streak.current}</span>
+            <span className="type-figure">{streak.current}</span>
             <span className="type-label text-muted-foreground">{`${streak.current === 1 ? "day" : "days"} · best ${streak.best}`}</span>
             <DisciplineMark mark={streak.mark} />
           </p>
         </div>
-        <Link href={todayHref} className={buttonVariants({ variant: "secondary" })}>
+        <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm" })}>
           Today&apos;s rules
         </Link>
       </div>

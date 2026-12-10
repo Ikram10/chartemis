@@ -110,7 +110,7 @@ function Stat({ label, value, note }: { label: string; value: React.ReactNode; n
     <div className="flex flex-col gap-0.5">
       <dt className="type-label text-muted-foreground">{label}</dt>
       <dd className="flex items-baseline gap-1.5">
-        <span className="type-section-title tabular-nums">{value}</span>
+        <span className="type-figure">{value}</span>
         {note ? <span className="type-label text-muted-foreground">{note}</span> : null}
       </dd>
     </div>

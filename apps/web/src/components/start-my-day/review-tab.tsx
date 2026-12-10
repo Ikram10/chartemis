@@ -90,7 +90,7 @@ function Kpi({ label, children, note, muted = false }: { label: string; children
   return (
     <div className="card-surface flex flex-col gap-1 p-5">
       <h2 className="type-label text-muted-foreground">{label}</h2>
-      <p className={cn("text-2xl font-semibold tabular-nums", muted && "text-muted-foreground")}>
+      <p className={cn("type-kpi", muted && "text-muted-foreground")}>
         {children}
         {note ? <span className="type-label ml-1.5 font-normal text-muted-foreground">{note}</span> : null}
       </p>

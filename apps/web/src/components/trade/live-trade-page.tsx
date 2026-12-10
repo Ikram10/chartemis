@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
-import { formatR, roundTo } from "@/lib/format";
+import { formatR, pairLabel, rangeLabel, roundTo, sideLabel } from "@/lib/format";
 import type { SaveExcursionResult } from "@/lib/trades/actions";
 import { noStopReason } from "@/lib/trades/mapping";
 import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
@@ -249,7 +249,7 @@ export function LiveTradeBody({
                 </h2>
                 <dl className="flex flex-col">
                   <Row label="Side">
-                    <span className="font-semibold uppercase">{trade.direction}</span>
+                    <span>{sideLabel(trade.direction)}</span>
                   </Row>
                   <Row label="Account">
                     {trade.accountName}
@@ -298,7 +298,7 @@ export function LiveTradeBody({
                         <Mono>{lotsText}</Mono>
                         {trade.instrumentKnown ? null : (
                           <span className="type-label block text-warn">
-                            {trade.symbol} isn&apos;t in your instruments, so its size and steps read as lots and pips.
+                            {pairLabel(trade.symbol)} isn&apos;t in your instruments, so its size and steps read as lots and pips.
                           </span>
                         )}
                       </Row>
@@ -356,7 +356,7 @@ export function LiveTradeBody({
                   <Row label={missed ? "Planned time" : "Entry time"}>{trade.openTime}</Row>
                   {trade.closeTime ? <Row label="Exit time">{trade.closeTime}</Row> : null}
                   {trade.held ? <Row label="Held">{trade.held}</Row> : null}
-                  <Row label="Window · session">{[trade.window, trade.sessionLabel].filter(Boolean).join(" · ") || <span className="text-muted-foreground">Outside your windows</span>}</Row>
+                  <Row label="Window · session">{[trade.window && rangeLabel(trade.window), trade.sessionLabel].filter(Boolean).join(" · ") || <span className="text-muted-foreground">Outside your windows</span>}</Row>
                 </dl>
               </section>
             </div>
@@ -489,7 +489,7 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
           {nav(trade.prevId, trade.backtestSessionId ? "Older in this session" : "Older trade", ChevronLeft, "older")}
           {nav(trade.nextId, trade.backtestSessionId ? "Newer in this session" : "Newer trade", ChevronRight, "newer")}
         </nav>
-        <h1 className="type-section-title">{trade.symbol}</h1>
+        <h1 className="type-section-title">{pairLabel(trade.symbol)}</h1>
         <p className="type-label text-muted-foreground">
           {trade.dateLabel}
           {trade.tradeType === "missed" ? " · Missed" : ""}

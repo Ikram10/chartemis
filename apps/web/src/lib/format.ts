@@ -35,3 +35,17 @@ export function formatPercent(value: number, digits = 0): string {
 export function formatRatio(value: number, digits = 2): string {
   return roundTo(value, digits).toFixed(digits);
 }
+
+// ---------- One way to write things (UI upgrade P0-5, 10 Dec 2026) ----------
+
+/** A six-letter FX symbol as a pair, "EURUSD" → "EUR/USD"; any other symbol as stored. */
+export const pairLabel = (symbol: string): string => (/^[A-Z]{6}$/.test(symbol) ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol);
+
+/** A trade's side in sentence case, "Long" / "Short", never capitals. */
+export const sideLabel = (direction: string): string => {
+  const d = direction.trim().toLowerCase();
+  return d === "long" ? "Long" : d === "short" ? "Short" : direction;
+};
+
+/** A range label with an en dash and no spaces around it, "7 - 8am" → "7–8am". Other text as stored. */
+export const rangeLabel = (label: string): string => label.replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
