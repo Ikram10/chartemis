@@ -114,7 +114,7 @@ export function GradeMix({ counts, discretionary = 0, label, className }: { coun
         <span className="type-label text-muted-foreground">A or better{total ? ` · of ${total}` : ""}</span>
       </div>
       {shown.length ? (
-        <figcaption className="type-micro tabular-nums text-muted-foreground" aria-hidden>
+        <figcaption className="type-label tabular-nums text-muted-foreground" aria-hidden>
           {shown.map((l, i) => (
             <span key={l} data-letter={l}>
               {i > 0 ? " · " : null}
