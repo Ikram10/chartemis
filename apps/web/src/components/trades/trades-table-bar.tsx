@@ -35,9 +35,9 @@ export function TradesTableBar({ rows, countLabel, action }: { rows: readonly Tr
       <dl className="type-label flex flex-wrap items-baseline gap-x-6 gap-y-1 tabular-nums">
         <div className="flex items-baseline gap-1.5">
           <dt className="text-muted-foreground">Net</dt>
-          <dd className={cn("font-semibold", tone)}>
+          <dd className={cn("type-figure font-semibold", tone)}>
             {net}
-            {f.withR < f.trades ? <span className="ml-1 font-normal text-muted-foreground">of {f.withR} with R</span> : null}
+            {f.withR < f.trades ? <span className="type-label ml-1 font-normal text-muted-foreground">of {f.withR} with R</span> : null}
           </dd>
         </div>
         <div className="flex items-baseline gap-1.5">
@@ -52,10 +52,12 @@ export function TradesTableBar({ rows, countLabel, action }: { rows: readonly Tr
             <span className="text-foreground">{f.graded}</span> of {f.trades} graded
           </dd>
         </div>
-        <div className="flex items-baseline gap-1.5">
-          <dt className="sr-only">Trades listed</dt>
-          <dd className="text-muted-foreground">{countLabel ?? `${rows.length} ${rows.length === 1 ? "trade" : "trades"}`}</dd>
-        </div>
+        {countLabel ? (
+          <div className="flex items-baseline gap-1.5">
+            <dt className="sr-only">Trades listed</dt>
+            <dd className="text-muted-foreground">{countLabel}</dd>
+          </div>
+        ) : null}
       </dl>
       {action ? <div className="ml-auto">{action}</div> : null}
     </div>

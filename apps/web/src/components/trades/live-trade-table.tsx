@@ -68,7 +68,7 @@ export function LiveTradeTable({
           {rows.map((t) => {
             const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
             return (
-              <TableRow key={t.id} className="h-10 has-[a:focus-visible]:bg-muted/30">
+              <TableRow key={t.id} className="h-10 has-[a:focus-visible]:bg-raised has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]">
                 <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="font-medium">
                   <Link

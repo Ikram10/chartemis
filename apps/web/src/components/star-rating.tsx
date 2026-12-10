@@ -161,7 +161,7 @@ export function StarRating({
         <Tooltip>
           <TooltipTrigger
             aria-label={spoken}
-            className="rounded-sm tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-sm tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {summary}
           </TooltipTrigger>

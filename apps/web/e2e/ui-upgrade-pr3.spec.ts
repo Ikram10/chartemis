@@ -2,15 +2,18 @@ import { expect, test } from "@playwright/test";
 
 /** UI upgrade PR 3 (Ikram, 10 Dec 2026): Grade, the trade page and Trades. */
 
-test("Grade: a section with every rule met folds to one line, and Show rules opens it", async ({ page }) => {
+test("Grade: a section you just marked stays open; Fold takes it to one line and Show rules opens it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
   await page.getByRole("button", { name: /^Mark all \d+ met/ }).filter({ visible: true }).first().click();
-  // Liquidity & DXY isn't the section in focus, so it folds and says how many were met.
+  // Marked during this visit, so it doesn't fold under the pointer; Fold takes it to one line.
   const section = page.getByRole("region", { name: /^Liquidity & DXY/ }).filter({ visible: true });
+  await expect(section.getByRole("list")).toBeVisible();
+  await section.getByRole("button", { name: "Fold" }).click();
   await expect(section).toContainText(/of \d+ met/);
   await expect(section.getByRole("list")).toBeHidden();
+  await expect(section.getByRole("button", { name: "Show rules" })).toBeFocused();
   await section.getByRole("button", { name: "Show rules" }).click();
   await expect(section.getByRole("list")).toBeVisible();
   // Its Info line sits in the title's (i), not as a row.

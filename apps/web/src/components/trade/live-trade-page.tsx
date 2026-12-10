@@ -268,9 +268,14 @@ export function LiveTradeBody({
                     Result
                   </h2>
                   <dl className="flex flex-col">
-                    <Row label="Realized R (net)">
-                      {hasR ? <span className={cn("font-medium", TONE[result!])}>{formatR(trade.r!)}</span> : <span className="text-muted-foreground">No R</span>}
-                    </Row>
+                    {/* The header's hero already says one of these, so the card carries the other. */}
+                    {(mode === "r" || mode === "privacy") && hasR ? (
+                      <Row label="Net P&L">{mode === "privacy" ? MASK : <span className={TONE[result!]}>{trade.net === null ? "—" : money(trade.net)}</span>}</Row>
+                    ) : (
+                      <Row label="Realized R (net)">
+                        {hasR ? <span className={cn("font-medium", TONE[result!])}>{formatR(trade.r!)}</span> : <span className="text-muted-foreground">No R</span>}
+                      </Row>
+                    )}
                     <Row label="Gross P&L">{trade.gross === null ? "—" : <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>}</Row>
                     <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
                     <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
