@@ -161,11 +161,14 @@ export function StarRating({
         <Tooltip>
           <TooltipTrigger
             aria-label={spoken}
-            className="rounded-sm tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-sm tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {summary}
           </TooltipTrigger>
           <TooltipContent>
+            <p className="mb-1 font-medium">
+              {sections.length - failed.length} of {sections.length} sections passed
+            </p>
             <ul className="flex flex-col gap-0.5">
               {sections.map((grade) => (
                 <li key={grade.star}>
