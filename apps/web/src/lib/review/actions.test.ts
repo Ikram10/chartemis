@@ -31,6 +31,12 @@ describe("saveWeeklyReview", () => {
     expect(revalidatePath).toHaveBeenCalled();
   });
 
+  it("never reaches the database when signed out", async () => {
+    requireUser.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(saveWeeklyReview("2026-11-09", 0, draft())).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("refuses unreadable input before the database", async () => {
     for (const [m, r, d] of [
       ["2026-11-10", 0, draft()],

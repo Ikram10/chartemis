@@ -17,9 +17,9 @@ create table public.weekly_reviews (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   week_start date not null check (extract(isodow from week_start) = 1 and week_start >= date '2000-01-03' and pg_catalog.isfinite(week_start)),
-  keep_line text check (keep_line is null or (char_length(keep_line) between 1 and 280 and keep_line !~ '[\r\n\v\f\u0085  ]')),
-  stop_line text check (stop_line is null or (char_length(stop_line) between 1 and 280 and stop_line !~ '[\r\n\v\f\u0085  ]')),
-  try_line text check (try_line is null or (char_length(try_line) between 1 and 280 and try_line !~ '[\r\n\v\f\u0085  ]')),
+  keep_line text check (keep_line is null or (char_length(keep_line) between 1 and 280 and keep_line !~ '[\r\n\v\f\u0085\u2028\u2029]')),
+  stop_line text check (stop_line is null or (char_length(stop_line) between 1 and 280 and stop_line !~ '[\r\n\v\f\u0085\u2028\u2029]')),
+  try_line text check (try_line is null or (char_length(try_line) between 1 and 280 and try_line !~ '[\r\n\v\f\u0085\u2028\u2029]')),
   watch_rule_id uuid,
   rev integer not null default 1 check (rev >= 1),
   created_at timestamptz not null default now(),
@@ -82,12 +82,11 @@ begin
     raise exception 'This week can be reviewed from its Friday.' using errcode = '23514';
   end if;
   for i in 1 .. 3 loop
-    v := p ->> keys[i];
-    if v ~ '[\r\n\v\f\u0085  ]' then
+    -- Trimmed first, as the app does (a blank line is no line: stored as null).
+    v := nullif(pg_catalog.regexp_replace(coalesce(p ->> keys[i], ''), '^[[:space:]\u00a0\ufeff]+|[[:space:]\u00a0\ufeff]+$', '', 'g'), '');
+    if v ~ '[\r\n\v\f\u0085\u2028\u2029]' then
       raise exception '% is one line.', labels[i] using errcode = '23514';
     end if;
-    -- A blank line is no line: stored as null.
-    v := nullif(pg_catalog.regexp_replace(coalesce(v, ''), '^[[:space:] ﻿]+|[[:space:] ﻿]+$', '', 'g'), '');
     if pg_catalog.char_length(coalesce(v, '')) > 280 then
       raise exception '% is at most 280 characters.', labels[i] using errcode = '23514';
     end if;

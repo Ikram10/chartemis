@@ -10,7 +10,7 @@ import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_LIST_ROWS } from "./app-shell-trades-list";
 import { FIXTURE_TRADES } from "./fixtures";
 
-export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates"] as const;
+export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates", "weekly"] as const;
 export type LabNotebookView = (typeof LAB_NOTEBOOK_VIEWS)[number];
 
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;

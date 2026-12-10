@@ -322,7 +322,7 @@ async function TodayStatus() {
 
 async function Today({ place }: { place: "top" | "below" }) {
   // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
-  const [saved, views, { trades }, waiting, day] = await Promise.all([
+  const [saved, views, { trades }, waiting, day, watch] = await Promise.all([
     loadTradingSettings("/"),
     challengeViews(),
     accountTrades(),
@@ -332,11 +332,16 @@ async function Today({ place }: { place: "top" | "below" }) {
       unstable_rethrow(e);
       return null;
     }),
+    // The rule picked in last week's review (audit P1-2), read alongside; optional, so a failed read shows no line.
+    loadDayStatus("/")
+      .then((d) => (d.settings ? loadRuleToWatch("/", d.today) : null))
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
+        return null;
+      }),
   ]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
-  // The rule picked in your latest weekly review (audit P1-2); optional, so a failed read shows no line.
-  const watch = day?.settings ? await loadRuleToWatch("/", day.today) : null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   // Today's releases under your news rules (4D-ii); optional, so a failed read shows no news section.
   const calendar = saved.settings ? await loadWeekCalendar(saved.settings, new Date()).catch(() => null) : null;

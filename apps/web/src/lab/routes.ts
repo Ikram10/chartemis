@@ -155,6 +155,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "18 Nov's Close review, read only; nothing recorded in the fixtures.",
   },
   {
+    path: "/lab/app-shell/notebook/weekly" as Route,
+    title: "Real Notebook, Weekly reviews",
+    description: "The Weekly reviews folder: the two sample reviews (2 and 9 Nov), each opening its review page.",
+  },
+  {
     path: "/lab/app-shell/notebook/templates" as Route,
     title: "Real Notebook, Templates",
     description: "Your templates (two London/NY FX ones added), the full review offered to add, and each folder's default.",

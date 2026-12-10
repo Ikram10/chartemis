@@ -72,6 +72,13 @@ begin
     raise exception 'FAILED: save_weekly_review is open to anon, or closed to signed-in users';
   end if;
 
+  -- As anon: no execute right.
+  perform set_config('role', 'anon', true);
+  ok := false;
+  begin perform public.save_weekly_review(wk, '{"keep":"x","stop":null,"try":null,"watchRuleId":null}', 0); exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call save_weekly_review'; end if;
+  reset role;
+
   -- Signed out: refused.
   ok := false;
   begin perform public.save_weekly_review(wk, '{"keep":"x","stop":null,"try":null,"watchRuleId":null}', 0); exception when sqlstate '28000' then ok := true; end;
@@ -101,6 +108,7 @@ begin
   if not ok then raise exception 'FAILED: a stale rev was accepted'; end if;
   v := public.save_weekly_review(wk, jsonb_build_object('keep', null, 'stop', null, 'try', 'Wait for London.', 'watchRuleId', r_hard), 1);
   if v <> 2 or (select keep_line from public.weekly_reviews where week_start = wk) is not null
+    or (select updated_at < created_at from public.weekly_reviews where week_start = wk)
     or (select watch_rule_id from public.weekly_reviews where week_start = wk) <> r_hard then
     raise exception 'FAILED: the second save did not replace the review';
   end if;
@@ -118,6 +126,12 @@ begin
   msg := null;
   begin perform public.save_weekly_review(wk - 7, jsonb_build_object('keep', E'one\ntwo', 'stop', null, 'try', null, 'watchRuleId', null), 0); exception when check_violation then get stacked diagnostics msg = message_text; end;
   if msg is distinct from 'Keep is one line.' then raise exception 'FAILED: a line break: %', msg; end if;
+  msg := null;
+  begin perform public.save_weekly_review(wk - 7, jsonb_build_object('keep', null, 'stop', 'a' || chr(8232) || 'b', 'try', null, 'watchRuleId', null), 0); exception when check_violation then get stacked diagnostics msg = message_text; end;
+  if msg is distinct from 'Stop is one line.' then raise exception 'FAILED: a Unicode line separator: %', msg; end if;
+  msg := null;
+  begin perform public.save_weekly_review(wk - 7, jsonb_build_object('keep', chr(160) || chr(65279), 'stop', null, 'try', null, 'watchRuleId', null), 0); exception when check_violation then get stacked diagnostics msg = message_text; end;
+  if msg is distinct from 'Write a line or pick a rule to save the review.' then raise exception 'FAILED: a no-break space line was not read as none: %', msg; end if;
   msg := null;
   begin perform public.save_weekly_review(wk - 7, jsonb_build_object('keep', null, 'stop', null, 'try', repeat('x', 281), 'watchRuleId', null), 0); exception when check_violation then get stacked diagnostics msg = message_text; end;
   if msg is distinct from 'Try is at most 280 characters.' then raise exception 'FAILED: a long line: %', msg; end if;

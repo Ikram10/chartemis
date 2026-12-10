@@ -2,8 +2,8 @@
 
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
-import { NotebookFrame, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
-import { DayPane, OwnNotePane, RecapPane, TradeNotePane, type NoteActions, type SaveDayAction } from "@/components/notebook/note-panes";
+import { NotebookFrame, WEEKLY_FOLDER, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
+import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions, type SaveDayAction } from "@/components/notebook/note-panes";
 import { TemplatesManager, type TemplateActions } from "@/components/notebook/templates-manager";
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { AppShell } from "@/components/shell/app-shell";
@@ -84,6 +84,7 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
       view: { kind: "day", day: "2026-11-19" },
       pane: <DayPane entry={LAB_DAY_19} today="2026-11-19" trades={ofDay("2026-11-19")} templates={LAB_NOTEBOOK.templates} defaultTemplateId={day.defaultTemplateId} saveDay={saveDay} noSettings={false} breakevenR={LAB_NOTEBOOK.dayBreakevenR} />,
     },
+    weekly: { view: { kind: "folder", key: WEEKLY_FOLDER }, pane: <NoNoteOpen empty={false} folderName="Weekly reviews" /> },
     recap: { view: { kind: "recap", day: "2026-11-18" }, pane: <RecapPane entry={LAB_DAY_18} today="2026-11-19" trades={ofDay("2026-11-18")} breakevenR={LAB_NOTEBOOK.dayBreakevenR} /> },
   };
   const f = frame[view];

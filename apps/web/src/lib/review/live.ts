@@ -134,15 +134,15 @@ export interface RuleToWatch {
 }
 
 /**
- * The Today card's "Rule to watch": the rule picked in your latest review of an earlier week (still
- * an active rule), with one mark per trade graded on it this week. Null with none, or on a failed read
+ * The Today card's "Rule to watch": the rule picked in last week's review (still an active rule), with
+ * one mark per trade graded on it this week. Null with none, or on a failed read
  * (the card never fails for it).
  */
 export async function loadRuleToWatch(pathname: string, today: string): Promise<RuleToWatch | null> {
   try {
     const monday = mondayOf(today);
     const rows = await loadSavedRows();
-    const last = rows.find((r) => r.week_start < monday && r.watch_rule_id);
+    const last = rows.find((r) => r.week_start === addDays(monday, -7) && r.watch_rule_id);
     if (!last) return null;
     const rules = await loadReviewRules(pathname);
     const rule = rules.find((r) => r.id === last.watch_rule_id);

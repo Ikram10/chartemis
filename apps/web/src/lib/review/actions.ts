@@ -12,11 +12,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UNREADABLE = "That review couldn't be read. Reload the page.";
 type Result = { ok: true; saved: SavedReview } | { ok: false; message: string };
 
-/** 0035's own refusals (23514, messages we wrote) pass through; a stale rev says so; anything else is generic. */
+/** 0035's own refusals, word for word; nothing else from the database is shown. */
+const REFUSALS = new Set([
+  "A week starts on a Monday.",
+  "This week can be reviewed from its Friday.",
+  "Write a line or pick a rule to save the review.",
+  "Pick one of your active rules.",
+  ...["Keep", "Stop", "Try"].flatMap((f) => [`${f} is one line.`, `${f} is at most 280 characters.`]),
+]);
+
+/** A stale rev says so; 0035's own refusals pass through; anything else is generic. */
 function message(error: { code?: string; message?: string }): string {
   const m = (error.message ?? "").trim();
   if (error.code === "40001") return "This review was changed in another tab. Reload to see it, then save again.";
-  if (error.code === "23514" && m && m.length <= 200 && !/constraint|violates|relation/i.test(m)) return m;
+  if (error.code === "23514" && REFUSALS.has(m)) return m;
   if (error.code === "28000") return "Your session has ended. Sign in again, then try once more.";
   return GENERIC;
 }
@@ -41,7 +50,10 @@ export async function saveWeeklyReview(monday: unknown, rev: unknown, draft: unk
   const { data, error } = await supabase.rpc("save_weekly_review", { p_week: week, p_rev: rev, p: { keep: clean.keep || null, stop: clean.stop || null, try: clean.try || null, watchRuleId: clean.watchRuleId } });
   if (error || typeof data !== "number") return { ok: false, message: message(error ?? {}) };
   const saved = await loadTradingSettings("/review").catch(() => null);
+  // Every page that shows a review: the page, the Today card's rule (Dashboard and Today), the Notebook folder.
   revalidatePath("/review", "layout");
   revalidatePath("/");
+  revalidatePath("/today");
+  revalidatePath("/notebook", "layout");
   return { ok: true, saved: { ...clean, rev: data, savedLabel: savedLabel(new Date().toISOString(), saved?.settings?.timeZone ?? "UTC") } };
 }
