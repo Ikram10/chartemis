@@ -29,6 +29,7 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
     <div className="flex flex-col gap-2">
       {/* UI upgrade PR 3: what the list adds up to, with Export at its end (V1.1 P1-12, F13). */}
       <TradesTableBar
+        currencyOf={currencyOf}
         rows={trades}
         countLabel={capped && !scope ? `Showing your newest ${TRADES_PAGE}` : undefined}
         action={<ExportCsvButton rows={trades} timeZone={timeZone} currencyOf={currencyOf} />}

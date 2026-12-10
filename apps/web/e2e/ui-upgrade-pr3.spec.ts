@@ -36,6 +36,11 @@ test("Trades: the bar adds up the list, and J / K move between rows", async ({ p
   await expect(bar).toContainText("5 W · 3 BE · 4 L");
   await expect(bar).toContainText("11 of 12 graded");
   await expect(bar.getByRole("button", { name: /^Export CSV/ })).toBeVisible();
+  // In the $ view the bar follows the unit: money, as the table's Net column.
+  await page.getByRole("radiogroup", { name: "View mode" }).first().getByRole("radio", { name: "Account currency" }).click();
+  await expect(bar).toContainText("$");
+  await expect(bar).not.toContainText("+10.57R");
+  await page.getByRole("radiogroup", { name: "View mode" }).first().getByRole("radio", { name: "R multiple" }).click();
   await page.locator("body").click();
   await page.keyboard.press("j");
   await expect(page.locator("a[data-row-link]").first()).toBeFocused();
