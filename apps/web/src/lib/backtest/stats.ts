@@ -10,6 +10,7 @@
  *   under its last text (Q-D).
  * - Under 10 trades the page greys every figure (design-direction §4).
  */
+import { tagLabel } from "@/lib/tags/label";
 import { bucketBy, EXIT_REASONS, sequenceCurve, tagsIn, type AnalyticsTrade, type ExitReason, type SequencePoint } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
 import { dayTimeSections, gradeSections, repBucket, symbolSections, type BucketSection } from "@/lib/reports/buckets";
@@ -182,7 +183,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
   const notGraded = trades.filter((t) => !grades.has(t.id)).length;
   const setups = input.setups;
   const exitOf = input.exitReasonOf;
-  const setupOf = (t: AnalyticsTrade) => (setups ? tagsIn(t, setups.id).sort().join(" + ") || null : null);
+  const setupOf = (t: AnalyticsTrade) => (setups ? tagsIn(t, setups.id).sort().map((v) => tagLabel(v)).join(" + ") || null : null);
   // Left out when nothing in the set carries one (an imported session never names its exits, 0032).
   const showSetups = !!setups && following.some((t) => setupOf(t) !== null);
   const showExit = !!exitOf && following.some((t) => exitOf(t.id) !== null);

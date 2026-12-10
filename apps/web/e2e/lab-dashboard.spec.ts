@@ -170,12 +170,31 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
 test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
-  // One quiet line; letters with no trades are left out. The fixture month: 7 A+, 2 B, 2 rule breaks.
-  await expect(scores.locator('[data-letter="A+"]')).toHaveText(/^7 A\+/);
-  await expect(scores.locator('[data-letter="A"]')).toHaveCount(0);
-  await expect(scores.locator('[data-letter="X"]')).toContainText("2");
+  // One figure, % A or better, with the counts muted beneath (only letters with trades). The fixture month: 7 A+, 2 B, 2 rule breaks = 64%.
+  const mix = scores.locator("[data-grade-mix]");
+  await expect(mix).toHaveAttribute("aria-label", "Grades: 64% A or better, of 11; 7 A+, 2 B, 2 rule breaks");
+  await expect(mix.locator("[data-a-or-better]")).toHaveText("64%");
+  await expect(mix.locator('figcaption [data-letter="A"]')).toHaveCount(0);
+  await expect(mix.locator('figcaption [data-letter="X"]')).toHaveText(/2\s*✕$/);
   // The Grade filter keeps only the letters picked.
   await page.goto("/lab/app-shell/with-trades?grade=A%2B");
-  await expect(scores.locator('[data-letter="B"]')).toHaveCount(0);
-  await expect(scores.locator('[data-letter="A+"]')).toContainText("7");
+  await expect(mix).toHaveAttribute("aria-label", "Grades: 100% A or better, of 7; 7 A+");
+});
+
+test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-trades");
+  const edge = page.getByRole("heading", { name: "Your edge" });
+  const account = page.getByRole("heading", { name: "Your account today" });
+  await expect(edge).toBeVisible();
+  await expect(account).toBeVisible();
+  // The edge band leads; today's room and limits follow it.
+  const [e, a] = await Promise.all([edge.boundingBox(), account.boundingBox()]);
+  expect(e!.y).toBeLessThan(a!.y);
+  await expect(page.getByRole("region", { name: "Your account today" })).toContainText("Can still lose today");
+});
+
+test("before any trade neither band heading shows", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-account");
+  await expect(page.getByRole("heading", { name: "Your edge" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your account today" })).toBeHidden();
 });

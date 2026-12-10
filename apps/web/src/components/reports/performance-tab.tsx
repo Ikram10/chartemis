@@ -18,14 +18,18 @@ export function PerformanceTab() {
   const mode = useViewMode((s) => s.mode);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <section aria-labelledby="perf-net" className="flex flex-col gap-1">
+      {/* The net result leads in its own card, as the Dashboard's hero (Ikram, 10 Dec 2026). */}
+      <section aria-labelledby="perf-net" className="card-surface flex flex-wrap items-end gap-x-10 gap-y-2 p-5">
+        <div className="flex flex-col gap-1">
           <h2 id="perf-net" className="type-label text-muted-foreground">
             {netLabel("Net result")} · {reports.periodLabel}
           </h2>
           <AmountText amount={s.net} className="type-kpi-hero" />
-        </section>
-      </div>
+        </div>
+        <p className="type-label pb-2 tabular-nums text-muted-foreground">
+          {s.trades} {s.trades === 1 ? "trade" : "trades"} · {s.wins} W / {s.breakevens} BE / {s.losses} L
+        </p>
+      </section>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <MetricChart id="perf-chart-1" title="First chart" initial="cumulative" />
         <MetricChart id="perf-chart-2" title="Second chart" initial="net" />

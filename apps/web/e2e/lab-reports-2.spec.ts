@@ -80,7 +80,7 @@ test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix t
   await expect(rows).toHaveCount(2);
   await rows.last().getByRole("link").click();
   await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
-  await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("market chased");
+  await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("Market chased");
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("Computed from your trades");
 });
 

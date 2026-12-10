@@ -1,4 +1,5 @@
 import "server-only";
+import { tagLabel } from "@/lib/tags/label";
 import { unstable_rethrow } from "next/navigation";
 import { setRiskCapTag } from "@/lib/grading/actions";
 import { loadLibrary } from "@/lib/models/data";
@@ -24,7 +25,7 @@ async function read() {
       .map((t) => ({
         id: t.id,
         // Two Mistakes categories can hold the same word: the category tells them apart.
-        label: `${mistakes.length > 1 ? `${c.label}: ` : ""}${t.value}${t.models.length ? ` (${t.models.map((m) => names.get(m) ?? "a model").join(", ")} only)` : ""}`,
+        label: `${mistakes.length > 1 ? `${c.label}: ` : ""}${tagLabel(t.value)}${t.models.length ? ` (${t.models.map((m) => names.get(m) ?? "a model").join(", ")} only)` : ""}`,
       })),
   );
   return { options, current: data?.risk_cap_mistake_tag_id ?? null, hasSettings: data !== null, capOn: saved.settings?.risk.maxRiskPct != null };

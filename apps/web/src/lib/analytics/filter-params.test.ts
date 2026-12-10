@@ -12,11 +12,11 @@ const spec = buildFilterSpec(SRC);
 
 describe("filter params", () => {
   it("round-trips panel keys through the URL, keeping other params", () => {
-    const keys = ["symbol:EUR/USD", "side:Short", "tag:c1:market chased", "model:No model", "session:Outside every session", "r ≥ 1.5", "disc:Leave out discretionary"];
+    const keys = ["symbol:EUR/USD", "side:Short", "tag:c1:Market chased", "model:No model", "session:Outside every session", "r ≥ 1.5", "disc:Leave out discretionary"];
     const params = paramsFromKeys(keys, spec, new URLSearchParams("range=this-month&view=day"));
     expect(params.toString()).toBe("range=this-month&view=day&symbol=EUR%2FUSD&side=short&r_min=1.5&tag=t1&session=%7Enone&model=%7Enone&disc=exclude");
     expect(keysFromParams(params, spec).sort()).toEqual([...keys].sort());
-    expect(keys.map((k) => chipLabel(k, spec))).toEqual(["Symbol: EUR/USD", "Side: Short", "Mistakes: market chased", "Model: No model", "Session: Outside every session", "R-multiple ≥ 1.5 R", "Discretionary: Leave out discretionary"]);
+    expect(keys.map((k) => chipLabel(k, spec))).toEqual(["Symbol: EUR/USD", "Side: Short", "Mistakes: Market chased", "Model: No model", "Session: Outside every session", "R-multiple ≥ 1.5 R", "Discretionary: Leave out discretionary"]);
   });
 
   it("Insights (5E-ii): keys in the URL by insight key, chips by label, unknown keys dropped", () => {

@@ -6,7 +6,7 @@ import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 import { requireUser } from "@/lib/auth/user";
 import type { EquityEvent } from "@/lib/grading/equity";
-import { closedShare, progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
+import { closedShare, heatMapFrom, progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
@@ -312,7 +312,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     today: todayDay,
     summaries: ruleSummaries(rows, days, todayDay, averages),
     summary: progressSummary(days),
-    heatMap: progressHeatMap(days, from, today, from, "before the last 13 weeks"),
+    heatMap: progressHeatMap(days, heatMapFrom(from, first.data?.day ?? null, today), today, from, "before the last 13 weeks"),
     periodLabel: "last 13 weeks",
     editHref: "/progress/edit",
     footnote: "",

@@ -142,3 +142,13 @@ test("the Today card follows the KPI row on a phone", async ({ page }) => {
   const chart = await page.getByText("Cumulative", { exact: false }).first().boundingBox();
   expect(card!.y).toBeLessThan(chart!.y);
 });
+
+test("grading's bar names the tags still to pick and jumps to them (audit P2-10)", async ({ page }) => {
+  await page.goto("/lab/grade");
+  const chip = page.getByRole("button", { name: /^Tags 0\/\d/ });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  const focused = page.locator(":focus");
+  await expect(focused).toHaveAttribute("role", /radio|checkbox/);
+  await expect(focused).toBeInViewport();
+});

@@ -54,7 +54,7 @@ describe("the Stats tab on the lab backtest", () => {
     // Rule-following: #1–12 (13 and 14 discretionary, 15 ungraded). USD/CAD every fourth, New York every fifth, short every third.
     expect(of("symbol")).toEqual({ "EUR/USD": 9, "USD/CAD": 3 });
     expect(of("side")).toEqual({ Long: 8, Short: 4 });
-    expect(of("setups")).toEqual({ "slq london sweep asia": 6, "slq frankfurt sweep asia": 4, "slq ny sweep london": 2 });
+    expect(of("setups")).toEqual({ "SLQ London sweep Asia": 6, "SLQ Frankfurt sweep Asia": 4, "SLQ NY sweep London": 2 });
     // Full stops at stop, the 0.08R scratch typed, the −0.6R exit typed (not at entry: it lost more than costs).
     expect(of("exit")).toEqual({ "At target": 4, "At stop": 5, "Own exit price": 3 });
     // Every reason has a row, an empty one too: "At entry · 0" answers "no scratches".
@@ -64,7 +64,7 @@ describe("the Stats tab on the lab backtest", () => {
     const net = (id: string) => Object.fromEntries(v.sections.find((s) => s.id === id)!.buckets.filter((b) => b.trades).map((b) => [b.label, r2(b.net.r)]));
     expect(net("symbol")).toEqual({ "EUR/USD": 4.28, "USD/CAD": 0.85 });
     expect(net("session")).toEqual({ London: 6.1, "New York": -0.97 });
-    expect(net("setups")).toEqual({ "slq london sweep asia": 7.4, "slq frankfurt sweep asia": -1.3, "slq ny sweep london": -0.97 });
+    expect(net("setups")).toEqual({ "SLQ London sweep Asia": 7.4, "SLQ Frankfurt sweep Asia": -1.3, "SLQ NY sweep London": -0.97 });
     expect(net("side")).toEqual({ Long: 6.43, Short: -1.3 });
     expect(net("exit")).toEqual({ "At target": 9.5, "At stop": -5.25, "Own exit price": 0.88 });
     expect(r2(v.grid!.cells["EUR/USD"]!.London!.netR)).toBe(5.25);

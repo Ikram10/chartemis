@@ -379,7 +379,7 @@ const GRADE_AGAIN =
 /** A saved grade as one compact mark (audit P2-6): icon and a word, the full line in the tooltip and for screen readers. */
 function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
   // A letter (A+, A, B, ✕; Ikram 10 Dec 2026) once graded; "To grade" or "Not fully graded" before.
-  if (g.letter) return <LetterBadge letter={g.letter} discretionary={g.discretionary} size="sm" detail={g.text} />;
+  if (g.letter || g.discretionary) return <LetterBadge letter={g.letter ?? null} discretionary={g.discretionary} size="sm" detail={g.text} />;
   const icon = g.mark === "open" ? <Minus aria-hidden className="size-4 text-muted-foreground" /> : null;
   return (
     <span className={cn("inline-flex items-center gap-1.5", g.tone)} title={g.text}>

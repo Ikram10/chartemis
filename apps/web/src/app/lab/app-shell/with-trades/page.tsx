@@ -22,7 +22,6 @@ import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips } from "@/componen
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY, labKpisFor } from "@/lab/filter-data";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
-import { RuleCostCard } from "@/components/dashboard/rule-cost-card";
 import { costlyRules } from "@/lib/dashboard/rule-cost";
 import { LAB_MODELS_REPORT } from "@/lab/reports-figures";
 import { SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
@@ -74,14 +73,12 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
         }}
         progress={<LabProgress />}
         // V1.1 P1-12 (F11): the fixture month is November, the lab's "this month".
-        ruleCost={
-          <RuleCostCard
-            rules={costlyRules(LAB_MODELS_REPORT)}
-            period="November 2026"
-            modelHref={Object.fromEntries(LAB_MODELS_REPORT.map((m) => [m.id, `/lab/models/${SLUG_OF_TEMPLATE[m.id as keyof typeof SLUG_OF_TEMPLATE]}/rules`]))}
-            reportHref="/lab/app-shell/reports/models"
-          />
-        }
+        ruleCost={{
+          rules: costlyRules(LAB_MODELS_REPORT),
+          period: "November 2026",
+          modelHref: Object.fromEntries(LAB_MODELS_REPORT.map((m) => [m.id, `/lab/models/${SLUG_OF_TEMPLATE[m.id as keyof typeof SLUG_OF_TEMPLATE]}/rules`])),
+          reportHref: "/lab/app-shell/reports/models",
+        }}
         progressAside={<LabProgressAside />}
       />
     </Greyed>
