@@ -6,12 +6,11 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppDashboard, ChallengeGrid, DashboardNextStep } from "@/components/dashboard/app-dashboard";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
-import { TodayCard } from "@/components/dashboard/today-card";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { StepsProvider } from "@/components/steps-context";
 import { mixedStepsReason, PIP_STEPS, type PageSteps } from "@/lib/steps";
 import { AccountSelector } from "@/components/accounts/account-selector";
-import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
+import { SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
@@ -25,7 +24,6 @@ import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { costlyRules } from "@/lib/dashboard/rule-cost";
 import { LAB_MODELS_REPORT } from "@/lab/reports-figures";
 import { SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
-import { LabProgress, LabProgressAside } from "@/components/dashboard/dashboard";
 import { LAB_JOURNALED, labDashboardFor } from "@/lab/dashboard-figures";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { calendarMonth } from "@/lib/dashboard/figures";
@@ -64,14 +62,12 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
       <DashboardGrid
         figures={figures}
         startBalance={STARTING_BALANCE}
-        zoneLabel="UK"
         tradeHrefBase="/lab/app-shell/trade/"
         calendar={{
           month: calendarMonth(figures.daily, shown.year, shown.month, LAB_JOURNALED),
           ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
-        progress={<LabProgress />}
         // V1.1 P1-12 (F11): the fixture month is November, the lab's "this month".
         ruleCost={{
           rules: costlyRules(LAB_MODELS_REPORT),
@@ -79,7 +75,6 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
           modelHref: Object.fromEntries(LAB_MODELS_REPORT.map((m) => [m.id, `/lab/models/${SLUG_OF_TEMPLATE[m.id as keyof typeof SLUG_OF_TEMPLATE]}/rules`])),
           reportHref: "/lab/app-shell/reports/models",
         }}
-        progressAside={<LabProgressAside />}
       />
     </Greyed>
   );
@@ -154,13 +149,17 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
           gradeHref="/lab/grade"
           lastImport={{ text: "Last import 3 days ago", href: "/lab/import" }}
           room={(() => {
-            // The same room the Today card below leads with (audit P0-3).
+            // The Today card's hero (audit P0-3); the card itself is on Today (UI upgrade PR 2).
             const b = tightestBuffer(todayView({ now: LAB_NOW, settings: state.settings, accounts: [a], tradesToday: 1 }));
             return b ? { buffer: b, account: null } : null;
           })()}
+          limitsHref="/lab/app-shell/day"
+          session={(() => {
+            const v = todayView({ now: LAB_NOW, settings: state.settings, accounts: [a], tradesToday: 1 });
+            return { next: v.nextOpen, blocked: v.blocked };
+          })()}
         />
       }
-      todayBelow={<TodayCard settings={state.settings} accounts={[a]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} toGrade={{ count: LAB_LIST_ROWS.filter((t) => !t.graded).length, href: "/lab/grade" }} />}
       kpis={
         <Suspense fallback={<LiveKpis k={LAB_KPIS} />}>
           <LabSteps notice searchParams={searchParams}>

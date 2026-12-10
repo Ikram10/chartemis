@@ -1,3 +1,5 @@
+import { TimeScatters } from "@/components/reports/time-scatters";
+import { LAB_DASHBOARD } from "@/lab/dashboard-figures";
 import { parseRecapId } from "@/lib/reports/recaps";
 import { LAB_REVIEW_WEEKS, labReviewHref } from "@/lab/review-data";
 import { Suspense } from "react";
@@ -65,7 +67,10 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "models" ? (
             <ModelsReport models={LAB_MODELS_REPORT} />
           ) : tab === "day-time" ? (
-            <BucketReport sections={LAB_DAY_TIME} />
+            <div className="flex flex-col gap-6">
+              <BucketReport sections={LAB_DAY_TIME} />
+              <TimeScatters points={LAB_DASHBOARD.scatter} trades={LAB_DASHBOARD.trades} zoneLabel="UK" />
+            </div>
           ) : tab === "symbols" ? (
             <BucketReport sections={LAB_SYMBOLS} />
           ) : tab === "grades" ? (

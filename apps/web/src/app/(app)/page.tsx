@@ -38,11 +38,9 @@ import type { RuleCostProps } from "@/components/dashboard/rule-cost-card";
 import { costlyRules } from "@/lib/dashboard/rule-cost";
 import { liveModelsReport } from "@/lib/reports/live-figures";
 import { readLibrary } from "@/lib/models/data";
-import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
 import { monthFromParams, monthKey, monthNav } from "@/lib/dashboard/month-param";
-import { loadJournal } from "@/lib/journal/data";
 import type { Route } from "next";
 
 /**
@@ -71,14 +69,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
             <TodayStatus />
           </Suspense>
           <Suspense fallback={<div aria-hidden className="card-surface h-40" />}>
-            <Today place="top" />
+            <Today />
           </Suspense>
         </>
-      }
-      todayBelow={
-        <Suspense fallback={null}>
-          <Today place="below" />
-        </Suspense>
       }
       period="All time"
       controls={<FilterControls pathname="/" />}
@@ -172,7 +165,7 @@ function WidgetsSkeleton() {
 
 /**
  * Rows 2–5 of the Dashboard (Phase 5B-ii) on the trades the URL selects: one dataset read, the
- * ledgers for the opening balance, the Progress view for its card, and the calendar month's journal
+ * ledgers for the opening balance, and the calendar month's journal
  * days. Nothing before the first trade (the next-step card leads then).
  */
 async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
@@ -197,11 +190,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     unstable_rethrow(e);
     return null;
   });
-  const [journal, journaled, fills, library, costTrades] = await Promise.all([
-    loadJournal("/").catch((e: unknown) => {
-      unstable_rethrow(e);
-      return null;
-    }),
+  const [journaled, fills, library, costTrades] = await Promise.all([
     journaledDays(shown.year, shown.month).catch((e: unknown) => {
       unstable_rethrow(e);
       return new Set<string>();
@@ -214,7 +203,6 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     }),
     monthTrades,
   ]);
-  const progress = journal && journal.settings && journal.progress ? journal.progress : null;
   // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
   const bands = [...new Set(dataset.accounts.map((a) => a.breakevenR))];
   const ruleCost: RuleCostProps | undefined =
@@ -241,22 +229,13 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
         startBalance={startBalance}
         balanceNote={balanceNote}
         notes={notes}
-        zoneLabel={dataset.timeZone}
         tradeHrefBase="/trades/"
         calendar={{
           month: calendarMonth(figures.daily, shown.year, shown.month, journaled),
           ...(monthKey(shown) === today.slice(0, 7) ? { today: Number(today.slice(8, 10)) } : {}),
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
-        progressAside={<ProgressAside href="/progress" />}
         ruleCost={ruleCost}
-        progress={
-          progress ? (
-            <ProgressCardBody cells={progress.heatMap} today={progress.today.score} streak={progress.summary.streak} todayHref="/today" />
-          ) : (
-            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
-          )
-        }
       />
     </Greyed>
   );
@@ -292,13 +271,21 @@ async function TodayStatus() {
       unstable_rethrow(e);
       return fallback;
     });
-  const [views, lastImport, review] = await Promise.all([optional(challengeViews(), null), optional(loadLastImport(), null), loadReviewDue(day.today)]);
+  const [views, lastImport, review, calendar] = await Promise.all([
+    optional(challengeViews(), null),
+    optional(loadLastImport(), null),
+    loadReviewDue(day.today),
+    // Sessions your news rules block today, for the strip (UI upgrade PR 2); optional.
+    optional(loadWeekCalendar(day.settings, new Date()), null),
+  ]);
+  const blocks = calendar?.status === "ok" ? todayNewsLines(calendar.week, day.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : [];
   const view = views
     ? todayView({
         now: wallTime(new Date(), day.settings.timeZone),
         settings: day.settings,
         accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
         tradesToday: day.summary.trades,
+        blocks,
       })
     : null;
   const stop = view ? stopSignals(view) : [];
@@ -317,11 +304,13 @@ async function TodayStatus() {
       lastImport={reminder ? { text: reminder, href: "/import" } : null}
       room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
       review={review}
+      session={view && !closed ? { next: view.nextOpen, blocked: view.blocked } : null}
+      limitsHref="/today"
     />
   );
 }
 
-async function Today({ place }: { place: "top" | "below" }) {
+async function Today() {
   // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
   const [saved, views, { trades }, waiting, day, watch] = await Promise.all([
     loadTradingSettings("/"),
@@ -342,7 +331,8 @@ async function Today({ place }: { place: "top" | "below" }) {
       }),
   ]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
-  if (hasTrades !== (place === "below")) return null;
+  // Once trades exist the Today strip carries the room left and the card lives on Today (UI upgrade PR 2).
+  if (hasTrades) return null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
   // Today's releases under your news rules (4D-ii); optional, so a failed read shows no news section.
   const calendar = saved.settings ? await loadWeekCalendar(saved.settings, new Date()).catch(() => null) : null;

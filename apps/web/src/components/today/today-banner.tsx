@@ -23,6 +23,8 @@ export function TodayBanner({
   lastImport = null,
   room = null,
   review = null,
+  session = null,
+  limitsHref = null,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -40,6 +42,10 @@ export function TodayBanner({
   room?: { readonly buffer: KnownBuffer; readonly account: string | null } | null;
   /** From Friday, while this week has no review yet (audit P1-2): a link to it; null hides it. */
   review?: { readonly href: string } | null;
+  /** The next session to open, and any your news rules block today (UI upgrade PR 2: the Today strip). */
+  session?: { readonly next: string | null; readonly blocked: string | null } | null;
+  /** Every limit, on Today (the Today card left the Dashboard once trades exist, UI upgrade PR 2). */
+  limitsHref?: string | null;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -63,7 +69,20 @@ export function TodayBanner({
           </li>
         ))}
       </ol>
-      {room ? <BannerRoom room={room.buffer} account={room.account} /> : null}
+      {room ? (
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <BannerRoom room={room.buffer} account={room.account} />
+          {limitsHref ? (
+            <Link href={limitsHref as Route} className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              All limits
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {session?.blocked ? (
+<p className="type-label text-warn">{session.blocked}</p>
+      ) : null}
+      {session?.next ? <p className="type-label tabular-nums text-muted-foreground">{session.next}</p> : null}
       {/* The step the day is on, in the lab's words: the Dashboard's one primary action (V1.1 P0-3).
           Prepared with nothing to grade (graded, or a no-trade day, 3R-iv), Close is next. */}
       {done === 3 ? (
@@ -91,7 +110,7 @@ export function TodayBanner({
             </Link>
           ) : null}
           {lastImport ? (
-            <Link href={lastImport.href as Route} className="type-label ml-auto text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={lastImport.href as Route} className="type-label ml-auto text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               {lastImport.text} · Import
             </Link>
           ) : null}

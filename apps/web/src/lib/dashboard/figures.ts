@@ -306,6 +306,13 @@ export function healthView(
   };
 }
 
+/** Each trade with an R by its open time and its duration (Reports → Day & time; UI upgrade PR 2 moved it off the Dashboard). */
+export function scatterOf(trades: readonly AnalyticsTrade[]): DashScatterPoint[] {
+  return trades.flatMap((t): DashScatterPoint[] =>
+    t.r === null ? [] : [{ label: dayLabel(t.day), hour: t.opened.hour + t.opened.minute / 60, minutes: (t.closedAt.getTime() - t.openedAt.getTime()) / 60_000, r: t.r, money: t.net, pips: t.pips }],
+  );
+}
+
 export function dashboardFigures({ trades, graded, startBalance, openingBalance = startBalance, balanceAt, drawdownFrom = null, fills, breakevenR, timeZone }: DashboardInput): DashboardFigures {
   // Money figures need one currency: with none for %, there's none for the balance either (Q93).
   const opening = startBalance === null ? null : openingBalance;
@@ -353,9 +360,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     if (dd && dd.maxPct < 0) drawdown = { r: dd.max.r, money: dd.max.money, pct: dd.maxPct, from: labels.get(dd.from) ?? dd.from, trough: labels.get(dd.trough) ?? dd.trough };
   }
 
-  const scatter = trades.flatMap((t): DashScatterPoint[] =>
-    t.r === null ? [] : [{ label: dayLabel(t.day), hour: t.opened.hour + t.opened.minute / 60, minutes: (t.closedAt.getTime() - t.openedAt.getTime()) / 60_000, r: t.r, money: t.net, pips: t.pips }],
-  );
+  const scatter = scatterOf(trades);
 
   const recent = [...trades]
     .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : 1))

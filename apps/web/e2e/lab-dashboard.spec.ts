@@ -116,10 +116,13 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
-test("5B: the live twin draws rows 2–5 on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
+test("UI upgrade PR 2: the live twin draws its seven cards on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
   await openDashboard(page, "midnight", "/lab/app-shell/with-trades?side=long");
-  for (const name of ["Scores", "Progress tracker", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised", "Trade time performance", "Trade duration performance"])
+  for (const name of ["Cumulative net R", "Scores", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised"])
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  // The Progress card and the scatter plots left the Dashboard (the streak is in the top bar; the plots on Reports → Day & time).
+  for (const name of ["Progress tracker", "Trade time performance", "Trade duration performance"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^13 days discipline streak/ })).toHaveAttribute("href", "/lab/progress");
   // The app hides Open positions until they exist (Q123).
   await expect(page.getByRole("tab", { name: "Open positions" })).toHaveCount(0);
   await page.getByRole("link", { name: "Previous month" }).click();
@@ -139,13 +142,13 @@ for (const theme of THEMES) {
   });
 }
 
-test("5B-ii: four columns from 2200px (3xl), three at 1440; Recent trades shows 12 rows only there", async ({ page }) => {
+test("5B-ii: four columns from 2200px (3xl), three at 1440; Recent trades shows 6 rows", async ({ page }) => {
   const tracks = () => page.getByTestId("dashboard-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
   const recentRows = () => page.getByRole("region", { name: "Trades", exact: true }).locator("tbody tr:visible").count();
   await page.setViewportSize({ width: 2560, height: 1440 });
   await openDashboard(page);
   expect(await tracks()).toBe(4);
-  expect(await recentRows()).toBe(12);
+  expect(await recentRows()).toBe(6);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(tracks).toBe(3);
   await expect.poll(recentRows).toBe(6);
@@ -190,7 +193,12 @@ test("once trades exist the Dashboard has two labelled bands (audit P2-8)", asyn
   // The edge band leads; today's room and limits follow it.
   const [e, a] = await Promise.all([edge.boundingBox(), account.boundingBox()]);
   expect(e!.y).toBeLessThan(a!.y);
-  await expect(page.getByRole("region", { name: "Your account today" })).toContainText("Can still lose today");
+  // Today's room sits in the Today strip at the top (UI upgrade PR 2); the account band keeps the challenge cards.
+  const strip = page.getByRole("region", { name: "Today", exact: true });
+  await expect(strip).toContainText("Can still lose today");
+  await expect(strip.getByRole("link", { name: "All limits" })).toBeVisible();
+  const s = await strip.boundingBox();
+  expect(s!.y).toBeLessThan(e!.y);
 });
 
 test("before any trade neither band heading shows", async ({ page }) => {
