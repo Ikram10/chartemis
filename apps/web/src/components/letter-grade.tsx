@@ -1,4 +1,4 @@
-import { LETTER_LABELS, type LetterGrade } from "@chartemis/core";
+import { LETTER_LABELS, LETTER_ORDER, type LetterGrade } from "@chartemis/core";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,27 @@ export function LetterBadge({
       </span>
       {letter === "A+" ? <APlusLaurel size={size === "lg" ? 20 : 16} celebrateId={celebrateId} /> : null}
       {discretionary ? <span className="type-label text-muted-foreground" aria-hidden>Disc.</span> : null}
+    </span>
+  );
+}
+
+/**
+ * A set's graded trades by letter as one quiet line, "7 A+ · 2 B · 2 ✕" (Ikram, 10 Dec 2026):
+ * letters with no trades are left out, only ✕ takes a colour. "—" when nothing is graded.
+ */
+export function LetterCounts({ counts, label, className }: { counts: Readonly<Record<LetterGrade, number>>; label: string; className?: string }) {
+  const shown = LETTER_ORDER.filter((l) => counts[l] > 0);
+  if (!shown.length) return <span className={className}>—</span>;
+  return (
+    <span className={cn("tabular-nums", className)}>
+      <span className="sr-only">{label}: </span>
+      {shown.map((l, i) => (
+        <span key={l} data-letter={l}>
+          {i > 0 ? <span aria-hidden> · </span> : null}
+          {counts[l]} <span className={cn("font-semibold", l === "X" ? "text-crimson" : l === "B" ? "text-muted-foreground" : "text-foreground")}>{LETTER_LABELS[l].short}</span>
+          <span className="sr-only"> ({LETTER_LABELS[l].text})</span>
+        </span>
+      ))}
     </span>
   );
 }

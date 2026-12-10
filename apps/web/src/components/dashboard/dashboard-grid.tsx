@@ -15,7 +15,8 @@ import type { CalendarMonth, DashAmount, DashboardFigures, HealthAxisView } from
 import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { usePageSteps } from "@/components/steps-context";
-import { LETTER_LABELS, LETTER_ORDER } from "@chartemis/core";
+import { LETTER_ORDER } from "@chartemis/core";
+import { LetterCounts } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -208,16 +209,8 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </div>
             {/* Letters (Ikram, 10 Dec 2026): the period's graded trades by letter; nothing when none. */}
             {f.letters && LETTER_ORDER.some((l) => f.letters![l] > 0) ? (
-              <p className="type-label w-full tabular-nums text-muted-foreground">
-                {/* One quiet line (Ikram, 10 Dec 2026): letters with no trades are left out; only ✕ takes a colour. */}
-                <span className="sr-only">Grades in this period: </span>
-                {LETTER_ORDER.filter((l) => f.letters![l] > 0).map((l, i) => (
-                  <span key={l} data-letter={l}>
-                    {i > 0 ? <span aria-hidden> · </span> : null}
-                    {f.letters![l]} <span className={cn("font-semibold", l === "X" ? "text-crimson" : "text-foreground")}>{LETTER_LABELS[l].short}</span>
-                    <span className="sr-only"> ({LETTER_LABELS[l].text})</span>
-                  </span>
-                ))}
+              <p className="type-label w-full text-muted-foreground">
+                <LetterCounts counts={f.letters} label="Grades in this period" />
               </p>
             ) : null}
           </TabsContent>

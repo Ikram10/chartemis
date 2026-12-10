@@ -6,6 +6,8 @@
 import {
   bucketBy,
   CAP_BANDS,
+  LETTER_LABELS,
+  LETTER_ORDER,
   capBandOf,
   dayTimeBuckets,
   daysPastStop,
@@ -117,6 +119,27 @@ export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: n
 
 export function symbolSections(trades: readonly AnalyticsTrade[], breakevenR: number): BucketSection[] {
   return [{ id: "symbol", title: "Instruments", column: "Instrument", description: "Most traded first.", buckets: reps(symbolBuckets(trades, { breakevenR })) }];
+}
+
+/* ---------------------------------------------------------------------- Grades -------------------------------------------------------------------- */
+
+/** The letters in the order they're shown, best first (feature-parity "Letter grade"). */
+const GRADE_DEFS = LETTER_ORDER.map((l) => ({ key: l, label: l === "X" ? `${LETTER_LABELS[l].short} ${LETTER_LABELS[l].text}` : LETTER_LABELS[l].short, always: true }));
+
+/**
+ * One bucket per letter (A+, A, B, ✕), each shown even when empty, then the trades not graded
+ * yet. Each trade counts under its stored letter, so a past grade never moves (non-negotiable 3).
+ */
+export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: number, options: { readonly notGraded?: boolean } = {}): BucketSection[] {
+  return [
+    {
+      id: "grade",
+      title: "By grade",
+      column: "Grade",
+      description: "Each trade's saved grade. A discretionary trade counts under the letter its rules earned.",
+      buckets: reps(bucketBy(trades, GRADE_DEFS, (t) => t.letter ?? null, { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
+    },
+  ];
 }
 
 /* ----------------------------------------------------------------------- Risk --------------------------------------------------------------------- */

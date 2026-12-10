@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_SUMMARY } from "./fixtures";
 import { compareGroups, recaps, yearCalendar } from "./reports-data";
-import { LAB_CALENDAR, LAB_DAY_TIME, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
+import { LAB_CALENDAR, LAB_DAY_TIME, LAB_GRADES, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
 
 /**
  * The 5D builders on the fixture month reproduce the approved lab figures (Compare, Calendar,
@@ -92,5 +92,21 @@ describe("Bucket reports add up to the Derived line", () => {
     expect(LAB_RISK.adherence.checked).toBe(11);
     expect(LAB_RISK.adherence.unchecked).toBe(1);
     expect(LAB_RISK.adherence.daysPastStop!.past).toHaveLength(0);
+  });
+});
+
+describe("Grades report (Ikram, 10 Dec 2026)", () => {
+  it("one bucket per letter, best first, each shown even when empty, then trades not graded", () => {
+    const b = LAB_GRADES[0]!.buckets;
+    expect(b.map((x) => [x.label, x.trades])).toEqual([
+      ["A+", 7],
+      ["A", 0],
+      ["B", 2],
+      ["✕ Rule break", 2],
+      ["Not graded", 1],
+    ]);
+    // Every fixture trade counts once, so the buckets add up to the month (Derived line +10.57R).
+    expect(b.reduce((n, x) => n + x.trades, 0)).toBe(12);
+    expect(b.reduce((n, x) => n + (x.net.r ?? 0), 0)).toBeCloseTo(10.57, 2);
   });
 });

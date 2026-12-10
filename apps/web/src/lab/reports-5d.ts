@@ -9,7 +9,7 @@ import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComp
 import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
 import { LAB_INSIGHTS } from "./insights-data";
 import { gradedTrades, TEMPLATE_OF_FIXTURE } from "./next-models-data";
-import { dayTimeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "@/lib/reports/buckets";
+import { dayTimeSections, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "@/lib/reports/buckets";
 import { LAB_REPORTS } from "./reports-figures";
 import { LAB_SETTINGS } from "./trading-settings";
 import { LAB_JOURNALED } from "./dashboard-figures";
@@ -136,6 +136,7 @@ const inRecap = (r: Recap, dom: number) => dom >= r.from && dom <= r.to;
 
 export const LAB_DAY_TIME: readonly BucketSection[] = dayTimeSections(LAB_TRADES, 0.1);
 export const LAB_SYMBOLS: readonly BucketSection[] = symbolSections(LAB_TRADES, 0.1);
+export const LAB_GRADES: readonly BucketSection[] = gradeSections(LAB_TRADES, 0.1);
 
 /**
  * Risk on the fixture month: each trade's planned risk ÷ the balance before it, against the 1% cap of

@@ -12,6 +12,7 @@ const ROUTES = [
   "/lab/reports/recaps/monthly-2026-11-01",
   "/lab/reports/day-time",
   "/lab/reports/symbols",
+  "/lab/reports/grades",
   "/lab/reports/risk",
   "/lab/reports/wins-losses",
   "/lab/reports/psychology",
@@ -123,6 +124,15 @@ test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => 
   const rows = page.locator("section[aria-labelledby=symbol-title] tbody tr");
   await expect(rows.nth(0)).toContainText(/EUR\/USD(Low sample|\(low sample\))?8/);
   await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample|\(low sample\))?4/);
+});
+
+test("Grades: A+ (7), A (0), B (2), ✕ rule break (2), then not graded (1)", async ({ page }) => {
+  await open(page, "/lab/reports/grades");
+  const rows = page.locator("section[aria-labelledby=grade-title] tbody tr");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText(/^A\+(Low sample|\(low sample\))?7/);
+  await expect(rows.nth(3)).toContainText(/✕ Rule break(Low sample|\(low sample\))?2/);
+  await expect(rows.nth(4)).toContainText(/Not graded(Low sample|\(low sample\))?1/);
 });
 
 test("Risk: no trade above the cap and no day past the −2% stop on the fixture month", async ({ page }) => {

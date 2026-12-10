@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { Flag, Minus, Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
-import { LetterBadge } from "@/components/letter-grade";
+import { LetterBadge, LetterCounts } from "@/components/letter-grade";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
@@ -899,6 +899,9 @@ function FiguresTable({ view }: { view: CompareView }) {
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },
     { label: "Deepest fall (by trade number)", l: <SignedRText value={fallOf(live)} muted={sl} />, b: <SignedRText value={fallOf(backtest)} muted={sb} />, d: delta(fallOf(live), fallOf(backtest), formatR) },
     { label: "Discipline", l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
+    // Letters (Ikram, 10 Dec 2026): the quiet line per side, then the share graded A or better.
+    { label: "Grades", l: <LetterCounts counts={view.letters.live.counts} label="Live grades" />, b: <LetterCounts counts={view.letters.backtest.counts} label="Backtest grades" />, d: "—" },
+    { label: "A or better", l: pct(view.letters.live.aOrBetterPct), b: pct(view.letters.backtest.aOrBetterPct), d: delta(view.letters.live.aOrBetterPct, view.letters.backtest.aOrBetterPct, signedPts) },
   ];
   return (
     <section aria-labelledby="cmp-figures" className="card-surface flex flex-col gap-3 p-5">

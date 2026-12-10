@@ -54,7 +54,7 @@ export function labTradeOf(row: TradeRow): LabTrade {
     ...(() => {
       const g = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((x) => x.trade.day === t.day);
       const aPlus = g ? isAPlusSnapshot(g.snapshot) : false;
-      return { aPlus, letter: g ? letterOfSnapshot(g.snapshot, aPlus) : null };
+      return { aPlus, letter: g ? letterOfSnapshot(g.snapshot, aPlus, t.r === null) : null };
     })(),
     row,
   };

@@ -1,4 +1,5 @@
-import { adherenceDrift, cohorts, currentCohort, meanDiffRange, sequenceCurve, type Cohort, type DriftRow, type Range, type SequenceCurve } from "@chartemis/core";
+import { adherenceDrift, cohorts, currentCohort, LETTER_ORDER, meanDiffRange, sequenceCurve, type Cohort, type DriftRow, type LetterGrade, type Range, type SequenceCurve } from "@chartemis/core";
+import { letterOfSnapshot } from "@/lib/grading/view";
 import { figuresOf, RANGE_MIN_TRADES, type BacktestTrade, type BtFigures } from "./figures";
 import { gapBreakdown, type GapBreakdown } from "./gap";
 
@@ -55,6 +56,8 @@ export interface CompareView {
    */
   readonly firstN: { readonly n: number; readonly deltaR: number } | null;
   readonly drift: readonly DriftRow[];
+  /** Each side's trades by stored letter (Ikram, 10 Dec 2026), and how many have one. */
+  readonly letters: { readonly live: LetterTally; readonly backtest: LetterTally };
   /** Why live expectancy differs from the backtest's, step by step (audit P1-1); null with no R on a side. */
   readonly gap: GapBreakdown | null;
   /**
@@ -66,6 +69,25 @@ export interface CompareView {
   readonly modelOptions: readonly CompareOption[];
   readonly cohortOptions: readonly CompareOption[];
   readonly liveOptions: readonly CompareOption[];
+}
+
+export interface LetterTally {
+  readonly counts: Readonly<Record<LetterGrade, number>>;
+  /** Trades with a letter (graded, not open). */
+  readonly graded: number;
+  /** A+ or A, % of `graded`; null with none graded. */
+  readonly aOrBetterPct: number | null;
+}
+
+/** A side's letters from each trade's stored grade (non-negotiable 3); Q80 withholds A+ on a trade with no R. */
+export function letterTally(trades: readonly BacktestTrade[]): LetterTally {
+  const counts = Object.fromEntries(LETTER_ORDER.map((l) => [l, 0])) as Record<LetterGrade, number>;
+  for (const t of trades) {
+    const l = t.snapshot ? letterOfSnapshot(t.snapshot, !!t.aPlus, t.r === null) : null;
+    if (l) counts[l]++;
+  }
+  const graded = LETTER_ORDER.reduce((n, l) => n + counts[l], 0);
+  return { counts, graded, aOrBetterPct: graded ? ((counts["A+"] + counts.A) / graded) * 100 : null };
 }
 
 export interface CompareInput {
@@ -190,6 +212,7 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
     liveCurve: lCurve,
     firstN: firstN(lCurve, bCurve),
     drift,
+    letters: { live: letterTally(live), backtest: letterTally(backtest) },
     gapRange: gapRangeOf(live, backtest, frictionR),
     gap: gapBreakdown({ backtest, backtestRawR: figuresOf(backtest).expectancyR, liveR: liveFigures.expectancyR, frictionR, drift }),
     // Only trades with an R feed the figures, so only they count toward the sample.
