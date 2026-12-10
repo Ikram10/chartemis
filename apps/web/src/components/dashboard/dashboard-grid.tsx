@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { Route } from "next";
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
 import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";
-import { BalanceChart, DailyRBars, DrawdownChart, TradeDurationScatter, TradeTimeScatter, type DailyPoint } from "@/components/charts/series-charts";
+import { BalanceChart, DailyRBars, DrawdownChart, type DailyPoint } from "@/components/charts/series-charts";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
 import { isSmallSample } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
@@ -19,7 +21,7 @@ import { LETTER_ORDER } from "@chartemis/core";
 import { GradeMix } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
-import { ownRuleCostCard, RULE_COST_DEFINITION, RuleCostCard, RuleCostList, type RuleCostProps } from "./rule-cost-card";
+import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
 import { pairLabel } from "@/lib/format";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -98,18 +100,16 @@ export interface DashboardGridProps {
   readonly figures: DashboardFigures;
   /** The base balance (sum of the selected accounts'), for % and the balance line; null with mixed currencies. */
   readonly startBalance: number | null;
-  /** The Progress tracker card's content (the lab and the app read different journals). */
-  readonly progress: ReactNode;
-  readonly progressAside?: ReactNode;
-  /** Rules costing you most this month (V1.1 P1-12, F11): its own card from three rules, else a fold in Scores (P2-8); omit to leave it out. */
+  /** Rules costing you most this month (V1.1 P1-12, F11): the top three fold into Scores (UI upgrade PR 2); omit to leave it out. */
   readonly ruleCost?: RuleCostProps;
+  /** The Progress tracker card's content (the lab and the app read different journals); omit to leave the card out. */
+  readonly progress?: ReactNode;
+  readonly progressAside?: ReactNode;
   readonly calendar: { readonly month: CalendarMonth; readonly today?: number; readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route } };
   /** Links each recent trade to its page: this prefix plus the trade's id (a string, so a server page can pass it). */
   readonly tradeHrefBase?: string;
   /** The lab keeps its Open positions tab; the app hides it until open positions exist (Q123). */
   readonly openPositions?: boolean;
-  /** The user's zone, for the scatter's definition. */
-  readonly zoneLabel: string;
   /** Shown in place of the balance line when there is none (mixed currencies, an unread ledger, filters). */
   readonly balanceNote?: string | null;
   /** A line above the grid (a capped set, fills that couldn't be read). */
@@ -122,7 +122,7 @@ export interface DashboardGridProps {
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, progress, progressAside, ruleCost, calendar, tradeHrefBase, openPositions = false, zoneLabel, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, progressAside, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
@@ -150,8 +150,6 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
       }
     : null;
 
-  const scatter = f.scatter.map((p) => ({ label: p.label, hour: p.hour, minutes: p.minutes, r: p.r, value: value(p) ?? p.r }));
-  const scatterNote = f.withR < f.trades ? `${f.withR} of ${f.trades} trades have an R; the others aren't plotted.` : null;
 
   const calendarDays: Record<number, CalendarDay> = {};
   for (const [day, d] of Object.entries(calendar.month.days)) {
@@ -165,7 +163,6 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const healthGreyed = isSmallSample(h.withR);
   const d = f.discipline;
   const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
-  const ruleCard = ownRuleCostCard(ruleCost);
 
   return (
     // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
@@ -176,8 +173,13 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           {n}
         </p>
       ))}
+    {/* UI upgrade PR 2 (Ikram, 10 Dec 2026): seven cards. The cumulative curve leads, wide, with Scores beside it
+        (and the calendar too from 2200px); then the calendar and daily R; recent trades, drawdown and balance below. The Progress card left (its streak
+        goes to the top bar), the scatter plots moved to Reports → Day & time, rule cost folds into Scores. */}
     <div className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
-      {/* Row 2 */}
+      <DashboardCard id="cumulative" className="xl:col-span-2" title={`Cumulative ${unit.netName}`} definition="Running total of each trade's result, trade by trade, over the period shown.">
+        <CumulativeRChart data={cumulative} unit={unit} className="min-h-[320px] flex-1" />
+      </DashboardCard>
       <DashboardCard
         id="scores"
         title="Scores"
@@ -250,25 +252,16 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           </TabsContent>
         </Tabs>
         {/* Audit P2-8: with fewer than three costly rules, they sit here instead of a half-empty card. */}
-        {ruleCost && !ruleCard ? (
+        {ruleCost && ruleCost.rules.length ? (
           <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3">
             <p id="rule-cost-fold" className="type-label flex items-center gap-1.5 text-muted-foreground">
               Rules costing you most · {ruleCost.period}
               <InfoTip label="About rule cost" text={RULE_COST_DEFINITION} />
             </p>
-            <RuleCostList {...ruleCost} compact />
+            <RuleCostList {...ruleCost} rules={ruleCost.rules.slice(0, 3)} compact />
           </section>
         ) : null}
       </DashboardCard>
-
-      <DashboardCard id="progress" title="Progress tracker" definition="Each weekday's Progress Tracker score: rules met ÷ rules decided." aside={progressAside}>
-        {progress}
-      </DashboardCard>
-
-      <DashboardCard id="cumulative" title={`Cumulative ${unit.netName}`} definition="Running total of each trade's result, trade by trade, over the period shown.">
-        <CumulativeRChart data={cumulative} unit={unit} className="min-h-[300px] flex-1" />
-      </DashboardCard>
-
       {/* V1.1 P1-2: the calendar moves up, beside the cumulative curve: it is what traders look at most. One column, compact cells. */}
       <DashboardCard
         id="calendar"
@@ -285,14 +278,15 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
       >
         <MonthCalendar compact className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
-
-      {/* Row 3 */}
-      {ruleCost && ruleCard ? <RuleCostCard {...ruleCost} /> : null}
-      <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
+      <DashboardCard id="daily" className={progress ? undefined : "xl:col-span-2"} title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
-
-      <DashboardCard id="recent" className="3xl:row-span-2" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
+      {progress ? (
+        <DashboardCard id="progress" title="Progress tracker" definition="Each weekday's Progress Tracker score: rules met ÷ rules decided." aside={progressAside}>
+          {progress}
+        </DashboardCard>
+      ) : null}
+      <DashboardCard id="recent" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
         <Tabs defaultValue="recent" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="recent">Recent trades</TabsTrigger>
@@ -311,8 +305,8 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                 {f.recent.map((t, i) => {
                   const v = value(t);
                   return (
-                    // Six rows in a one-row card; twelve once Recent trades spans two rows (3xl).
-                    <TableRow key={t.id} className={i >= 6 ? "hidden 3xl:table-row" : undefined}>
+                    // Six rows: the card sits beside Daily R.
+                    <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
                       <TableCell className="tabular-nums">{t.closed}</TableCell>
                       <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
@@ -331,8 +325,21 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
           ) : null}
         </Tabs>
       </DashboardCard>
-
-      <DashboardCard id="balance" className="xl:col-span-2 3xl:col-span-2" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
+      <DashboardCard
+        id="drawdown"
+        title="Drawdown, realised"
+        definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
+        aside={
+          f.maxDrawdown ? (
+            <p className="type-label text-muted-foreground">
+              Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
+            </p>
+          ) : null
+        }
+      >
+        <DrawdownChart data={drawdown} unit={unit} />
+      </DashboardCard>
+      <DashboardCard id="balance" className="3xl:col-span-4" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
         {balance ? (
           <>
             <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
@@ -350,31 +357,6 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
           </p>
         )}
-      </DashboardCard>
-
-      <DashboardCard
-        id="drawdown"
-        title="Drawdown, realised"
-        definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
-        aside={
-          f.maxDrawdown ? (
-            <p className="type-label text-muted-foreground">
-              Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
-            </p>
-          ) : null
-        }
-      >
-        <DrawdownChart data={drawdown} unit={unit} />
-      </DashboardCard>
-
-      <DashboardCard id="trade-time" title="Trade time performance" definition={`Each trade's result by its open time (${zoneLabel}), in the unit shown.`}>
-        {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
-        <TradeTimeScatter data={scatter} unit={unit} />
-      </DashboardCard>
-
-      <DashboardCard id="trade-duration" className={ruleCard ? undefined : "xl:col-span-2"} title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
-        {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
-        <TradeDurationScatter data={scatter} unit={unit} />
       </DashboardCard>
     </div>
     </div>

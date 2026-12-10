@@ -330,7 +330,8 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       dailyStopPct: saved?.settings?.risk.dailyStopPct ?? null,
       ...(scores ? { dayScores: scores } : {}),
     });
-    body = { ...buckets, closeHref: "/today/close" };
+    // Day & time carries the two scatter plots (UI upgrade PR 2), in your zone.
+    body = buckets.tab === "day-time" && buckets.scatter ? { ...buckets, scatter: { ...buckets.scatter, zoneLabel: dataset.timeZone }, closeHref: "/today/close" } : { ...buckets, closeHref: "/today/close" };
   } else body = tab === "performance" ? { tab } : { tab: "overview" };
 
   return (

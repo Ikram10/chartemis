@@ -19,6 +19,7 @@ import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
 import type { SessionNow } from "./session-indicator";
 import { ShellSessionIndicator } from "./session-settings";
+import { StreakIndicator } from "./streak-indicator";
 
 /**
  * design-direction §2.1: hamburger, logo, then session moon phase, notifications, theme toggle
@@ -60,9 +61,11 @@ export function TopBar({
       <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
         {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
         <ShellSessionIndicator now={now} />
+        {/* The discipline streak, linking to Progress (UI upgrade PR 2). */}
+        <StreakIndicator />
         {/* Notifications aren't built: the app shows no bell until they work (3R-iv, no "Soon"). */}
         {variant === "app" ? null : (
-          <Button variant="ghost" size="icon" aria-label="Notifications, none unread">
+          <Button variant="ghost" size="icon" aria-label="Notifications, none unread" className="max-sm:hidden">
             <Bell aria-hidden strokeWidth={1.5} />
           </Button>
         )}

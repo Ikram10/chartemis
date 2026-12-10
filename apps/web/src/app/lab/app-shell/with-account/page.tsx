@@ -5,6 +5,7 @@ import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { LabGettingStarted } from "@/components/dashboard/lab-setup";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
+import { StreakProvider } from "@/components/shell/streak-indicator";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
@@ -21,6 +22,7 @@ export default function LabAppShellWithAccount() {
   // No sessions saved yet, so no session moon, as in the real app (C6).
   return (
     <SessionSettingsProvider settings={null}>
+      <StreakProvider streak={null}>
       <AppDashboard
         now={LAB_NOW}
         account={<AccountSelector accounts={options} value="all" />}
@@ -47,6 +49,7 @@ export default function LabAppShellWithAccount() {
         }
         nextStep={<DashboardNextStep activeAccounts={1} totalAccounts={1} accountsPath="/lab/app-shell/accounts" importPath="/lab/import" addTradePath="/lab/add-trade" guided />}
       />
+    </StreakProvider>
     </SessionSettingsProvider>
   );
 }

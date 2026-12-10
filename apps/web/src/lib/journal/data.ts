@@ -318,3 +318,21 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     footnote: "",
   };
 }
+
+/**
+ * The top bar's discipline streak (UI upgrade PR 2): the Progress view's, or null (signed out, no
+ * settings, or a failed read). Never throws or redirects: the page itself checks the user.
+ */
+export const loadShellStreak = cache(async (): Promise<{ current: number; best: number; mark: number | null; href: string } | null> => {
+  try {
+    const journal = await loadJournal("/progress");
+    if (!journal.settings || !journal.progress) return null;
+    const { current, best, mark } = journal.progress.summary.streak;
+    return { current, best, mark, href: "/progress" };
+  } catch (e) {
+    // Signed out: the page itself redirects, so the streak just stays hidden. Next's other signals go through.
+    const digest = e && typeof e === "object" && "digest" in e ? String((e as { digest: unknown }).digest) : "";
+    if (!digest.startsWith("NEXT_REDIRECT")) unstable_rethrow(e);
+    return null;
+  }
+});

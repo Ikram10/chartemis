@@ -136,9 +136,9 @@ test("the desktop rail is unchanged from md", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Collapse the sidebar|Expand the sidebar/ })).toBeVisible();
 });
 
-test("the Today card follows the KPI row on a phone", async ({ page }) => {
+test("the Today strip comes before the charts on a phone", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
-  const card = await page.locator("#today").boundingBox();
+  const card = await page.getByRole("region", { name: "Today", exact: true }).boundingBox();
   const chart = await page.getByText("Cumulative", { exact: false }).first().boundingBox();
   expect(card!.y).toBeLessThan(chart!.y);
 });

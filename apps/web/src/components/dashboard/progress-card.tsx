@@ -1,7 +1,5 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { InfoTip } from "@/components/info-tip";
-import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/discipline-streak";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -15,19 +13,17 @@ export function ProgressAside({ href }: { href: Route }) {
 }
 
 /**
- * The Progress tracker card (5B-ii): the last 13 weeks' day scores, today's score and the
- * discipline streak (audit P2-1), from the same Progress view as the Progress page (so the two never
- * disagree). The lab's Dashboard passes the fixture month's view.
+ * The Progress tracker card (5B-ii; slim since UI upgrade PR 2, Ikram 10 Dec 2026): the last 13 weeks'
+ * day scores and today's score, from the same Progress view as the Progress page (so the two never
+ * disagree). The discipline streak lives in the top bar, so the card doesn't repeat it.
  */
 export function ProgressCardBody({
   cells,
   today,
-  streak,
   todayHref,
 }: {
   cells: readonly HeatMapCell[];
   today: { readonly met: number; readonly decided: number; readonly open: number };
-  streak: { readonly current: number; readonly best: number; readonly mark: number | null };
   todayHref: Route;
 }) {
   return (
@@ -53,22 +49,9 @@ export function ProgressCardBody({
           <span className="block h-full rounded-full bg-moonlight" style={{ width: `${today.decided ? (today.met / today.decided) * 100 : 0}%` }} />
         </div>
       </div>
-      <div className="flex items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <p className="type-label flex items-center gap-1.5 text-muted-foreground">
-            Discipline streak
-            <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
-          </p>
-          <p className="flex flex-wrap items-baseline gap-2">
-            <span className="type-figure">{streak.current}</span>
-            <span className="type-label text-muted-foreground">{`${streak.current === 1 ? "day" : "days"} · best ${streak.best}`}</span>
-            <DisciplineMark mark={streak.mark} />
-          </p>
-        </div>
-        <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-          Today&apos;s rules
-        </Link>
-      </div>
+      <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm", className: "self-end" })}>
+        Today&apos;s rules
+      </Link>
     </>
   );
 }

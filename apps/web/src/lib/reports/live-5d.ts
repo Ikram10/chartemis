@@ -11,9 +11,9 @@
 import type { Insight } from "@chartemis/core";
 import { addDays, dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
 import type { Dataset, LiveTrade } from "@/lib/analytics/dataset";
+import { dayLabel, scatterOf, type DashScatterPoint } from "@/lib/dashboard/figures";
 import type { ParamsInput, SpecCategory } from "@/lib/analytics/filter-params";
 import { filterFromParams } from "@/lib/analytics/filter-params";
-import { dayLabel } from "@/lib/dashboard/figures";
 import { monthHref, shiftMonth, type MonthRef } from "@/lib/dashboard/month-param";
 import { disciplineOf } from "@/lib/grading/figures";
 import { dayTimeSections, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
@@ -237,7 +237,7 @@ function recapOf(
 /* ------------------------------------------------------------- Bucket reports ------------------------------------------------------------- */
 
 export type LiveBucketBody =
-  | { readonly tab: "day-time" | "symbols" | "grades"; readonly sections: readonly BucketSection[] }
+  | { readonly tab: "day-time" | "symbols" | "grades"; readonly sections: readonly BucketSection[]; readonly scatter?: { readonly points: readonly DashScatterPoint[]; readonly trades: number; readonly zoneLabel?: string } }
   | { readonly tab: "risk"; readonly risk: RiskView }
   | { readonly tab: "wins-losses"; readonly winsLosses: WinsLossesView }
   | { readonly tab: "psychology"; readonly psychology: PsychologyView };
@@ -259,7 +259,7 @@ export function liveBuckets(tab: LiveBucketBody["tab"], trades: readonly LiveTra
   const be = input.breakevenR;
   switch (tab) {
     case "day-time":
-      return { tab, sections: dayTimeSections(trades, be) };
+      return { tab, sections: dayTimeSections(trades, be), scatter: { points: scatterOf(trades), trades: trades.length } };
     case "symbols":
       return { tab, sections: symbolSections(trades, be) };
     case "grades":
