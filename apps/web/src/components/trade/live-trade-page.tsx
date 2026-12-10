@@ -454,7 +454,7 @@ const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
   trade.backtestSessionId && links.gradeInSession ? links.gradeInSession(trade.backtestSessionId, trade.id) : links.grade(trade.id);
 
 const RESULT_WORD = { win: "Win", loss: "Loss", breakeven: "Breakeven", missed: "Missed trade" } as const;
-const RESULT_EDGE = { win: "bg-laurel", loss: "bg-terracotta", breakeven: "bg-border", missed: "bg-border" } as const;
+const RESULT_EDGE = { win: "bg-laurel", loss: "bg-terracotta", breakeven: "bg-muted-foreground/40", missed: "bg-muted-foreground/40" } as const;
 
 /**
  * The result band (Ikram, 10 Dec 2026): the trade's net result in its own card, first under the title,
@@ -488,8 +488,8 @@ function ResultBand({
     </div>
   );
   return (
-    <section aria-labelledby="trade-net-label" data-trade-net className={cn("card-surface relative flex flex-wrap items-end gap-x-10 gap-y-4 overflow-hidden p-5 pl-7", removed && "opacity-50")}>
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", result ? RESULT_EDGE[result] : "bg-border")} />
+    <section aria-labelledby="trade-net-label" data-trade-net className={cn("card-surface relative flex flex-wrap items-baseline gap-x-10 gap-y-4 overflow-hidden p-5 pl-7", removed && "opacity-50")}>
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", result ? RESULT_EDGE[result] : "bg-muted-foreground/40")} />
       <div className="flex flex-col gap-1">
         <h2 id="trade-net-label" className="type-label text-muted-foreground">
           {hero?.label ?? "Net result"}
@@ -497,7 +497,7 @@ function ResultBand({
         </h2>
         <p className={cn("type-kpi-hero tabular-nums", hero ? hero.tone : "text-muted-foreground")}>{hero ? hero.text : "—"}</p>
       </div>
-      <dl className="flex flex-wrap items-end gap-x-10 gap-y-4">
+      <dl className="flex flex-wrap items-baseline gap-x-10 gap-y-4">
         {second ? figure(second.label, <span className={second.tone}>{second.text}</span>) : null}
         {planned ? figure("Planned", planned) : null}
         {held ? figure("Held", held) : null}
