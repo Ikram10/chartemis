@@ -65,7 +65,7 @@ export function TopBar({
         <StreakIndicator />
         {/* Notifications aren't built: the app shows no bell until they work (3R-iv, no "Soon"). */}
         {variant === "app" ? null : (
-          <Button variant="ghost" size="icon" aria-label="Notifications, none unread">
+          <Button variant="ghost" size="icon" aria-label="Notifications, none unread" className="max-sm:hidden">
             <Bell aria-hidden strokeWidth={1.5} />
           </Button>
         )}

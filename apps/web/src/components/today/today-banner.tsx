@@ -70,7 +70,7 @@ export function TodayBanner({
         ))}
       </ol>
       {room ? (
-        <div className="flex flex-wrap items-baseline gap-x-2">
+        <div role="group" aria-label="Room left today" className="flex flex-wrap items-baseline gap-x-2">
           <BannerRoom room={room.buffer} account={room.account} />
           {limitsHref ? (
             <Link href={limitsHref as Route} className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
@@ -79,10 +79,6 @@ export function TodayBanner({
           ) : null}
         </div>
       ) : null}
-      {session?.blocked ? (
-<p className="type-label text-warn">{session.blocked}</p>
-      ) : null}
-      {session?.next ? <p className="type-label tabular-nums text-muted-foreground">{session.next}</p> : null}
       {/* The step the day is on, in the lab's words: the Dashboard's one primary action (V1.1 P0-3).
           Prepared with nothing to grade (graded, or a no-trade day, 3R-iv), Close is next. */}
       {done === 3 ? (
@@ -94,8 +90,11 @@ export function TodayBanner({
           {!prepared ? "Start today" : ungraded > 0 ? `Grade ${ungraded === 1 ? "1 trade" : `${ungraded} trades`}` : "Close the day"}
         </Link>
       )}
-      {stop.length || lastImport || review ? (
+      {/* The session sits on the second row, so the step's button keeps its place on the first (ux-reviewer). */}
+      {stop.length || lastImport || review || session?.blocked || session?.next ? (
         <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2">
+          {session?.blocked ? <p className="type-label text-warn">{session.blocked}</p> : null}
+          {session?.next ? <p className="type-label tabular-nums text-muted-foreground">{session.next}</p> : null}
           {stop.length ? (
             <p role="status" className="type-label flex items-start gap-1.5 text-warn">
               <AlertTriangle aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />

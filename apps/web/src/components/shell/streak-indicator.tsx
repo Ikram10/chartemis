@@ -34,15 +34,15 @@ function Streak({ streak }: { streak: ShellStreak | null }) {
       href={streak.href as Route}
       aria-label={`${streak.current} ${days} discipline streak, best ${streak.best}${streak.mark ? `, ${streak.mark}-day mark` : ""}. Open Progress`}
       title={`Discipline streak · best ${streak.best}`}
-      className="type-label inline-flex h-8 items-center gap-1 rounded-md px-2 max-sm:hidden font-medium tabular-nums text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+      className="type-label inline-flex h-8 items-center gap-0.5 rounded-md px-1 sm:gap-1 sm:px-2 font-medium tabular-nums text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
     >
       {streak.mark ? (
-        <span aria-hidden className="inline-flex text-bronze">
+        <span aria-hidden className="inline-flex text-bronze max-sm:hidden">
           <LaurelGlyph size={14} />
         </span>
       ) : null}
       {streak.current}
-      <span className="font-normal text-muted-foreground">{` ${days}`}</span>
+      <span className="font-normal text-muted-foreground max-sm:hidden">{` ${days}`}</span>
     </Link>
   );
 }
