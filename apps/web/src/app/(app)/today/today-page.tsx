@@ -13,6 +13,7 @@ import { closeSummary } from "@/lib/journal/close-summary";
 import { loadJournal } from "@/lib/journal/data";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { loadDayPlanTemplate } from "@/lib/notebook/data";
+import { loadRuleToWatch } from "@/lib/review/live";
 
 const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progress: "/progress", trade: "/trades/" };
 
@@ -31,11 +32,13 @@ async function Loaded({ tab }: { tab: TodayTab }) {
   const path = tab === "prepare" ? "/today" : "/today/close";
   const data = await loadJournal(path);
   if (!data.settings) return <NeedsZone />;
-  const [[views, calendar], template, reviews] = await Promise.all([
+  const [[views, calendar], template, reviews, watch] = await Promise.all([
     tab === "prepare" ? Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : Promise.resolve([null, null] as const),
     tab === "prepare" ? loadDayPlanTemplate(path) : Promise.resolve(null),
     // Close's summary reads today's stored grades (audit P1-3); null when they couldn't be read.
     tab === "close" ? tryLoadReviews(data.summary.rows.map((t) => t.id)) : Promise.resolve(undefined),
+    // The rule picked in your latest weekly review (audit P1-2); null on a failed read.
+    tab === "prepare" ? loadRuleToWatch(path, data.today) : Promise.resolve(null),
   ]);
   return (
     <LiveToday
@@ -59,6 +62,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}
               tradesToday={data.summary.trades}
               blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
+              watch={watch}
             />
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">

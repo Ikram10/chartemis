@@ -89,6 +89,11 @@ export interface NotebookData {
   readonly days: readonly JournalDaySummary[];
   /** The London/NY FX templates you haven't added yet, offered in one click. */
   readonly offers: typeof NOTE_TEMPLATE_OFFERS;
+  /**
+   * Your weekly reviews (0035, audit P1-2), newest first: the "Weekly reviews" folder lists them and
+   * opens each on its own page (nothing copied into notes). Empty on a failed read.
+   */
+  readonly weeklyReviews: readonly { readonly week: string; readonly text: string; readonly href: string }[];
 }
 
 export type DayTrade = Pick<TradeListRow, "id" | "accountId" | "closedAt" | "r" | "rStatus" | "result" | "tradeType">;
@@ -148,7 +153,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     folders = await readFolders(supabase);
   }
   if (folders.error || !folders.data) throw new Error("Could not read your Notebook");
-  const [saved, templates, notes, days, trades, dayAccounts] = await Promise.all([
+  const [saved, templates, notes, days, trades, dayAccounts, weekly] = await Promise.all([
     loadTradingSettings(pathname),
     supabase.from("templates").select("id, name, kind, body, template_key, rev").order("name"),
     supabase
@@ -160,6 +165,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     supabase.from("daily_entries").select("day, plan, closed_at").order("day", { ascending: false }).limit(DAYS_READ),
     loadTrades(pathname),
     journalAccounts(),
+    supabase.from("weekly_reviews").select("week_start, keep_line, stop_line, try_line, watch_rule_id, updated_at").order("week_start", { ascending: false }).limit(260),
   ]);
   const timeZone = saved.settings?.timeZone ?? null;
   if (templates.error || notes.error || days.error || !templates.data || !notes.data || !days.data) throw new Error("Could not read your Notebook");
@@ -198,6 +204,12 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     currencies: Object.fromEntries(trades.accounts.map((a) => [a.id, a.currency])),
     days: days.data.map((d) => ({ day: d.day, hasPlan: !!d.plan?.trim(), closed: d.closed_at !== null })),
     offers: NOTE_TEMPLATE_OFFERS.filter((o) => !owned.has(o.key)),
+    // A review left with no line and no rule (its rule went with its model) is no review.
+    weeklyReviews: weekly.error || !weekly.data
+      ? []
+      : weekly.data
+          .filter((w) => w.keep_line || w.stop_line || w.try_line || w.watch_rule_id)
+          .map((w) => ({ week: w.week_start, text: [w.keep_line && `Keep: ${w.keep_line}`, w.stop_line && `Stop: ${w.stop_line}`, w.try_line && `Try: ${w.try_line}`].filter(Boolean).join(" · "), href: `/review/${w.week_start}` })),
   };
 });
 

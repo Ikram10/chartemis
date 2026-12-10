@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import { dayResult } from "@chartemis/core";
 import { formatR, roundTo } from "@/lib/format";
 import type { NotebookData, NoteFolder } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
+import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
 
@@ -53,6 +54,9 @@ export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDa
 export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
   `${t.symbol} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
 export const dayOf = (iso: string, timeZone: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+
+/** The Weekly reviews folder's key: not a stored folder, so no note can be moved into it. */
+export const WEEKLY_FOLDER = "weekly";
 
 /** Every list the tree can open, built from the data once. */
 function buildEntries(data: NotebookData): Record<string, Entry[]> {
@@ -110,6 +114,8 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
     [byKind("recap").id]: recapEntries,
   };
   for (const f of data.folders) if (f.kind === "free" || f.kind === "backtest" || f.kind === "custom") out[f.id] = own(f.id);
+  // Weekly reviews (audit P1-2): read from the reviews themselves; each opens its own page.
+  out[WEEKLY_FOLDER] = data.weeklyReviews.map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
   for (const k of Object.keys(out)) out[k]!.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
   return out;
 }
@@ -433,7 +439,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref }: { entri
           })}
         </ul>
       ) : (
-        <p className="type-label px-1 py-6 text-center text-muted-foreground">{q ? "No notes match." : folder === "trash" ? "The trash is empty." : "No notes here yet."}</p>
+        <p className="type-label px-1 py-6 text-center text-muted-foreground">{q ? "No notes match." : folder === "trash" ? "The trash is empty." : folder === WEEKLY_FOLDER ? "No weekly reviews yet. A week can be reviewed from its Friday." : "No notes here yet."}</p>
       )}
     </section>
   );
@@ -448,7 +454,9 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
   const items: TreeItem[] = [
     { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },
     { key: "favorites", label: "Favorites", Icon: Star, count: entries.favorites?.length ?? 0 },
-    ...[...builtIn, ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
+    ...builtIn.slice(0, 3).map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
+    { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0 },
+    ...[...builtIn.slice(3), ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
     { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
   ];
   const name = items.find((i) => i.key === folder)?.label ?? "Notes";

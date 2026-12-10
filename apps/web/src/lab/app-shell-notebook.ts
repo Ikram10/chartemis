@@ -78,6 +78,12 @@ export const LAB_NOTEBOOK: NotebookData = {
   currencies: { [FTMO_ACCOUNT.id]: FTMO_ACCOUNT.currency },
   days: [{ day: "2026-11-19", hasPlan: true, closed: false }, ...PAST_DAYS.map((d) => ({ day: iso(d), hasPlan: false, closed: true }))],
   offers: NOTE_TEMPLATE_LIBRARY.filter((t) => t.key === "full-review").map(({ key, name, kind, body }) => ({ key, name, kind, body })),
+  // The lab's two sample weekly reviews (lab/review-data.ts), opened on the lab review page.
+  weeklyReviews: ["2026-11-09", "2026-11-02"].map((week) => ({
+    week,
+    text: "Keep: Sample review: closing every trading day in the journal. · Stop: Sample review: taking an entry before the rule to watch is met. · Try: Sample review: checking the rule to watch before every entry.",
+    href: `/lab/review/${week}`,
+  })),
 };
 
 /** 19 Nov: the plan first saved at 07:12, the memo unfilled; open. 18 Nov: closed, nothing recorded. */

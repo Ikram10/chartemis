@@ -7,7 +7,7 @@ import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
 import { FileText } from "lucide-react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
-import { dayOf, NotebookFrame, type NotebookView } from "@/components/notebook/live-notebook";
+import { dayOf, NotebookFrame, WEEKLY_FOLDER, type NotebookView } from "@/components/notebook/live-notebook";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -68,9 +68,9 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
   const data = await loadNotebook(pathname);
   let pane: ReactNode;
   if (view.kind === "folder") {
-    const known = view.key === "all" || view.key === "favorites" || view.key === "trash" || data.folders.some((f) => f.id === view.key);
+    const known = view.key === "all" || view.key === "favorites" || view.key === "trash" || view.key === WEEKLY_FOLDER || data.folders.some((f) => f.id === view.key);
     if (!known) notFound();
-    const name = view.key === "all" ? "All notes" : view.key === "favorites" ? "Favorites" : view.key === "trash" ? "Trash" : data.folders.find((f) => f.id === view.key)!.name;
+    const name = view.key === "all" ? "All notes" : view.key === "favorites" ? "Favorites" : view.key === "trash" ? "Trash" : view.key === WEEKLY_FOLDER ? "Weekly reviews" : data.folders.find((f) => f.id === view.key)!.name;
     pane = <NoNoteOpen empty={false} folderName={name} />;
   } else if (view.kind === "note") {
     if (!isUuid(view.id)) notFound();

@@ -159,3 +159,20 @@ export async function loadRuleToWatch(pathname: string, today: string): Promise<
     return null;
   }
 }
+
+/**
+ * From Friday to Sunday, this week's review while it isn't saved yet (the Today banner's link). Null
+ * Monday to Thursday, once saved, or on a failed read.
+ */
+export async function loadReviewDue(today: string): Promise<{ readonly href: string } | null> {
+  const monday = latestReviewWeek(today);
+  if (monday !== mondayOf(today)) return null;
+  try {
+    const rows = await loadSavedRows();
+    const row = rows.find((r) => r.week_start === monday);
+    return row && (row.keep_line || row.stop_line || row.try_line || row.watch_rule_id) ? null : { href: reviewHref(monday) };
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
