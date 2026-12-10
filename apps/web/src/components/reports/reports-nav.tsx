@@ -48,6 +48,9 @@ const linkClass = (active: boolean, indent = false) =>
  * Edge · Review · Tools, in place of the tab row and its two menus, so every report is one click away
  * and the one you are on is named. Below `lg` the same links scroll in one row.
  */
+/** The groups opened this visit, so moving between reports doesn't fold them again. */
+let rememberedGroups: ReadonlySet<string> = new Set();
+
 export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "", exportPdf = false }: ReportsNavProps) {
   const q = query ? `?${query}` : "";
   const shows = (t: ReportsTab) => tabs.includes(t);
@@ -80,10 +83,11 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
 
   // UI upgrade PR 4 (Ikram, 10 Dec 2026): from `lg` only the group you are in stays open; the others
   // fold to their title, one click to open. Below `lg` every link stays in the one scrolling row.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  // Groups you opened stay open as you move between reports (kept for this visit, not stored).
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(rememberedGroups));
   return (
     <>
-      <nav aria-label="Reports" className="flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
+      <nav aria-label="Reports" className="relative flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
         <div className="flex gap-4 max-lg:flex-row lg:flex-col">
           {groups.map((g) => {
             const shown = g.entries.filter((e) => shows(e.tab));
@@ -113,6 +117,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                             const next = new Set(o);
                             if (next.has(g.title)) next.delete(g.title);
                             else next.add(g.title);
+                            rememberedGroups = next;
                             return next;
                           })
                         }
@@ -120,10 +125,15 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                       >
                         <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
                         {g.title}
-                        {open ? null : <span className="ml-auto tabular-nums">{shown.length}</span>}
+                        {open ? null : (
+                          <span className="ml-auto tabular-nums">
+                            <span aria-hidden>{shown.length}</span>
+                            <span className="sr-only">{`, ${shown.length} ${shown.length === 1 ? "report" : "reports"}`}</span>
+                          </span>
+                        )}
                       </button>
                       )}
-                      <GroupLinks id={`reports-nav-${g.title}`} open={open}>
+                      <GroupLinks id={`reports-nav-${g.title}`} label={g.title} open={open}>
 
                   {shown.map((e, i) => (
                     <li key={e.key}>
@@ -155,9 +165,9 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
 }
 
 /** A group's links: always shown in the row below `lg`; folded from `lg` unless open. */
-function GroupLinks({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+function GroupLinks({ id, label, open, children }: { id: string; label: string; open: boolean; children: ReactNode }) {
   return (
-    <ul id={id} className={cn("flex gap-0.5 max-lg:flex-row lg:flex-col", !open && "lg:hidden")}>
+    <ul id={id} aria-label={label} className={cn("flex gap-0.5 max-lg:flex-row lg:flex-col", !open && "lg:hidden")}>
       {children}
     </ul>
   );
@@ -166,7 +176,7 @@ function GroupLinks({ id, open, children }: { id: string; open: boolean; childre
 /** The Reports frame: the sub-nav on the left from `lg`, the report beside it. */
 export function ReportsLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-4">{nav}</div>
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>

@@ -106,36 +106,38 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
           30-day norm beside today, then the period score. */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <Card id="progress-streak" title="Discipline" className="md:col-span-2">
-            <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+            <dl className="flex flex-wrap items-end gap-x-12 gap-y-4">
               <div className="flex flex-col gap-1">
-                <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+                <dt className="type-label flex items-center gap-1.5 text-muted-foreground">
                   Streak
                   <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
-                </p>
+                </dt>
                 {/* The page's one hero: one streak (audit P2-1, Ikram 9 Dec 2026). */}
-                <p className="flex flex-wrap items-baseline gap-2">
+                <dd className="flex flex-wrap items-baseline gap-2">
                   <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
                   <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "day" : "days"}</span>
                   <DisciplineMark mark={summary.streak.mark} />
-                </p>
+                </dd>
               </div>
               <div className="flex flex-col gap-1">
-                <p className="type-label text-muted-foreground">Today</p>
-                <p className="type-kpi tabular-nums">
-                  {t.score.met}/{t.score.decided}
-                </p>
+                <dt className="type-label text-muted-foreground">Today</dt>
+                <dd className="type-kpi tabular-nums">
+                  <span aria-hidden>
+                    {t.score.met}/{t.score.decided}
+                  </span>
+                  <span className="sr-only">{`${t.score.met} of ${t.score.decided} rules met`}</span>
+                </dd>
+                <dd className="type-label max-w-56 text-muted-foreground tabular-nums">{todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}</dd>
               </div>
               <div className="flex flex-col gap-1">
-                <p className="type-label text-muted-foreground">Last 30 days</p>
-                <p className="flex items-center gap-3">
+                <dt className="type-label text-muted-foreground">30-day average</dt>
+                <dd className="flex items-end gap-3">
                   <span className="type-figure tabular-nums">{trend.average === null ? "—" : pct(trend.average)}</span>
-                  <ScoreSparkline points={trend.points} />
-                </p>
+                  <ScoreSparkline points={trend.points} className="mb-1" />
+                </dd>
+                <dd className="type-label text-muted-foreground tabular-nums">{trend.average === null ? "No scored days yet" : `Day score over ${days(trend.points.length)}`}</dd>
               </div>
-            </div>
-            <p className="type-label text-muted-foreground tabular-nums">
-              {todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}
-            </p>
+            </dl>
             <dl className="type-label flex flex-wrap gap-x-8 gap-y-2 border-t border-border pt-3 text-muted-foreground">
               <div className="flex items-baseline gap-1.5">
                 <dt>Best streak</dt>

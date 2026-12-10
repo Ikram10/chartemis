@@ -14,6 +14,8 @@ const ROUTES = [
   "/lab/app-shell/trade/19-nov",
   "/lab/grade",
   "/lab/progress",
+  "/lab/reports/overview",
+  "/lab/reports/tags/mistakes",
 ] as const;
 
 test.use({ viewport: { width: 375, height: 812 } });
