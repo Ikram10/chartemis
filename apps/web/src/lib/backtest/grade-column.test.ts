@@ -10,6 +10,12 @@ describe("the session list's Grade column shows the saved verdict (audit, 7 Dec 
   it("within the rules", () => expect(gradeText({ snapshot: snap("ok") } as never).text).toBe("4 of 5 sections · Within the rules"));
   it("rule break", () => expect(gradeText({ snapshot: snap("rule-break") } as never)).toMatchObject({ text: "4 of 5 sections · Rule break", tone: "text-crimson" }));
   it("not fully graded", () => expect(gradeText({ snapshot: snap("open") } as never).text).toBe("4 of 5 sections · Not fully graded"));
+  it("A+ (the review's saved flag)", () => expect(gradeText({ snapshot: snap("ok"), aPlus: true } as never)).toMatchObject({ text: "4 of 5 sections · Within the rules · A+", short: "A+", mark: "a-plus" }));
+  it("A+ is only read on a trade within the rules", () => expect(gradeText({ snapshot: snap("rule-break"), aPlus: true } as never).mark).toBe("rule-break"));
+  it("compact marks", () => {
+    expect(gradeText({ snapshot: snap("ok") } as never)).toMatchObject({ short: "Within", mark: "within" });
+    expect(gradeText({ snapshot: snap("rule-break") } as never)).toMatchObject({ short: "Rule break", mark: "rule-break" });
+  });
   it("discretionary", () => expect(gradeText({ snapshot: snap("discretionary", true) } as never).text).toBe("Discretionary"));
 });
 

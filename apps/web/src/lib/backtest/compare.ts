@@ -1,5 +1,5 @@
-import { adherenceDrift, cohorts, currentCohort, sequenceCurve, type Cohort, type DriftRow, type SequenceCurve } from "@chartemis/core";
-import { figuresOf, type BacktestTrade, type BtFigures } from "./figures";
+import { adherenceDrift, cohorts, currentCohort, meanDiffRange, sequenceCurve, type Cohort, type DriftRow, type Range, type SequenceCurve } from "@chartemis/core";
+import { figuresOf, RANGE_MIN_TRADES, type BacktestTrade, type BtFigures } from "./figures";
 import { gapBreakdown, type GapBreakdown } from "./gap";
 
 /**
@@ -57,6 +57,11 @@ export interface CompareView {
   readonly drift: readonly DriftRow[];
   /** Why live expectancy differs from the backtest's, step by step (audit P1-1); null with no R on a side. */
   readonly gap: GapBreakdown | null;
+  /**
+   * The likely range of live − backtest expectancy (audit P1-4; core `meanDiffRange`, 95%), backtest
+   * after friction; null under 10 trades with R on either side, as the Stats tab's ranges.
+   */
+  readonly gapRange: Range | null;
   readonly smallSample: boolean;
   readonly modelOptions: readonly CompareOption[];
   readonly cohortOptions: readonly CompareOption[];
@@ -185,6 +190,7 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
     liveCurve: lCurve,
     firstN: firstN(lCurve, bCurve),
     drift,
+    gapRange: gapRangeOf(live, backtest, frictionR),
     gap: gapBreakdown({ backtest, backtestRawR: figuresOf(backtest).expectancyR, liveR: liveFigures.expectancyR, frictionR, drift }),
     // Only trades with an R feed the figures, so only they count toward the sample.
     smallSample: bCurve.withR < COMPARE_MIN_TRADES || lCurve.withR < COMPARE_MIN_TRADES,
@@ -202,4 +208,11 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
 function firstN(live: SequenceCurve, backtest: SequenceCurve): { n: number; deltaR: number } | null {
   const n = Math.min(live.points.length, backtest.points.length);
   return n ? { n, deltaR: live.points[n - 1]!.cumR - backtest.points[n - 1]!.cumR } : null;
+}
+
+/** Live − backtest expectancy, likely range (audit P1-4): from RANGE_MIN_TRADES trades with R a side. */
+function gapRangeOf(live: readonly BacktestTrade[], backtest: readonly BacktestTrade[], frictionR: number): Range | null {
+  const l = live.flatMap((t) => (t.r === null ? [] : [t.r]));
+  const b = backtest.flatMap((t) => (t.r === null ? [] : [t.r - frictionR]));
+  return l.length < RANGE_MIN_TRADES || b.length < RANGE_MIN_TRADES ? null : meanDiffRange(l, b);
 }

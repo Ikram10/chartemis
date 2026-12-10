@@ -125,6 +125,8 @@ export interface DashboardFigures {
   readonly recent: readonly DashRecent[];
   readonly health: HealthView;
   readonly discipline: DisciplineView;
+  /** Trades in the period whose saved review is A+ (audit P2-4); counted from the stored flag, never worked out again. */
+  readonly aPlus?: number;
 }
 
 export interface DashboardInput {
@@ -370,6 +372,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     recent,
     health: healthView(trades, opening, breakevenR, fills, drawdownFrom),
     discipline: disciplineView(graded),
+    aPlus: trades.filter((t) => t.aPlus).length,
   };
 }
 

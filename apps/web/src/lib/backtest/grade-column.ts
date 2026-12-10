@@ -1,15 +1,22 @@
 import { EXIT_REASON_WORDS } from "./exit-words";
 import type { BacktestTrade } from "./figures";
 
-/** The stored grade in a few words (audit, Ikram 7 Dec 2026): the score and the saved verdict, never decided again. */
-export function gradeText(t: BacktestTrade): { text: string; tone?: string; toGrade?: boolean } {
+export type GradeMark = "to-grade" | "a-plus" | "within" | "rule-break" | "open" | "discretionary";
+
+/**
+ * The stored grade in a few words (audit, Ikram 7 Dec 2026): the score and the saved verdict, never
+ * decided again. `mark` and `short` are the session list's compact mark (audit P2-6); `text` is the
+ * full line, kept for screen readers and the tooltip. A+ is the review's saved flag (P2-4).
+ */
+export function gradeText(t: Pick<BacktestTrade, "snapshot" | "aPlus">): { text: string; short: string; mark: GradeMark; tone?: string; toGrade?: boolean } {
   const s = t.snapshot;
-  if (!s) return { text: "To grade", tone: "text-warn", toGrade: true };
-  if (s.discretionary) return { text: "Discretionary" };
+  if (!s) return { text: "To grade", short: "To grade", mark: "to-grade", tone: "text-warn", toGrade: true };
+  if (s.discretionary) return { text: "Discretionary", short: "Discretionary", mark: "discretionary" };
   const score = `${s.score.passed} of ${s.score.total} ${s.score.basis === "sections" ? "sections" : "rules"}`;
-  if (s.verdict === "rule-break") return { text: `${score} · Rule break`, tone: "text-crimson" };
-  if (s.verdict === "open") return { text: `${score} · Not fully graded`, tone: "text-muted-foreground" };
-  return { text: `${score} · Within the rules` };
+  if (s.verdict === "rule-break") return { text: `${score} · Rule break`, short: "Rule break", mark: "rule-break", tone: "text-crimson" };
+  if (s.verdict === "open") return { text: `${score} · Not fully graded`, short: "Not fully graded", mark: "open", tone: "text-muted-foreground" };
+  if (t.aPlus) return { text: `${score} · Within the rules · A+`, short: "A+", mark: "a-plus" };
+  return { text: `${score} · Within the rules`, short: "Within", mark: "within" };
 }
 
 /** The exit column: how the last exit happened; "typed" when you typed the price (0032), "not recorded" when it wasn't (imports, older trades). */

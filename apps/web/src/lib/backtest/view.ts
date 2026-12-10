@@ -298,4 +298,4 @@ export function newFormValues(data: BacktestData, today: string): SessionFormVal
 }
 
 /** A session's links: Add trade and Import into it, Edit, and its trades' pages. */
-export const sessionLinks = (sid: string) => ({ addTrade: `/add-trade?session=${sid}`, importCsv: `/import?session=${sid}`, edit: `/backtest/${sid}/edit`, tradeBase: "/trades" });
+export const sessionLinks = (sid: string) => ({ addTrade: `/add-trade?session=${sid}`, importCsv: `/import?session=${sid}`, edit: `/backtest/${sid}/edit`, tradeBase: "/trades", compareBase: "/backtest/compare" });
