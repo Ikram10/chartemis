@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LiveTradeTable, NoTrades } from "@/components/trades/live-trade-table";
 import { ExportCsvButton } from "@/components/trades/export-csv";
+import { TradesTableBar } from "@/components/trades/trades-table-bar";
 import { loadTrades, TRADES_PAGE } from "@/lib/trades/data";
 import { CappedScope, FiltersUnavailable, narrowedFor, TradesFrame } from "./periods-page";
 import { NoMatches } from "@/components/filters/filter-scope";
@@ -26,16 +27,12 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   const currencyOf = Object.fromEntries(accounts.map((a) => [a.id, a.currency]));
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* UI upgrade P0-8: the table's own line (count, then Export), not a lone button over a blank band. */}
-        <p className="type-label tabular-nums text-muted-foreground">
-          {capped && !scope ? `Showing your newest ${TRADES_PAGE} trades` : `${trades.length} ${trades.length === 1 ? "trade" : "trades"}`}
-        </p>
-        {/* V1.1 P1-12 (F13): the trades shown, with their grades, as a file. */}
-        <div className="ml-auto">
-          <ExportCsvButton rows={trades} timeZone={timeZone} currencyOf={currencyOf} />
-        </div>
-      </div>
+      {/* UI upgrade PR 3: what the list adds up to, with Export at its end (V1.1 P1-12, F13). */}
+      <TradesTableBar
+        rows={trades}
+        countLabel={capped && !scope ? `Showing your newest ${TRADES_PAGE}` : undefined}
+        action={<ExportCsvButton rows={trades} timeZone={timeZone} currencyOf={currencyOf} />}
+      />
       <CappedScope capped={capped} scope={scope} />
       <LiveTradeTable rows={trades} timeZone={timeZone} currencyOf={currencyOf} />
     </div>

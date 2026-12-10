@@ -423,6 +423,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // The needed picks still empty (P2-10's chip on a phone).
   const neededLeft = quickCategories.filter((c) => !c.tags.some((x) => v.tagIds.includes(x.id)));
   const [moreOpen, setMoreOpen] = useState(false);
+  // Sections opened again after they folded (UI upgrade PR 3): a section with every rule met folds to one line.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
   const commitStop = () => {
@@ -1016,6 +1018,12 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             const keyed = keyedRules(g.rules, v.outcome, draft.results);
             const isCurrent = gi === cur && keyed.length > 0;
             const blank = keyed.filter((r) => draft.results[r.id] === undefined).length;
+            // UI upgrade PR 3 (Ikram, 10 Dec 2026): once every rule is met, a section you aren't in folds to
+            // one line ("4 of 4 met"); Show rules opens it again. Info lines fold into the title's (i).
+            const allMet = keyed.length > 0 && keyed.every((r) => draft.results[r.id] === "met");
+            const folded = allMet && !isCurrent && !unfolded.has(g.id);
+            const infos = g.rules.filter((r) => r.kind === "info");
+            const tipInfos = infos.length < g.rules.length ? infos : [];
             return (
               <section
                 key={g.id}
@@ -1024,11 +1032,34 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 className={cn("card-surface flex scroll-mb-32 flex-col gap-1 p-4", isCurrent && "shadow-[inset_3px_0_0_var(--color-foreground)]")}
               >
                 <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                  <h2 id={`group-${g.id}`} className="type-card-title">{g.title}</h2>
+                  <h2 id={`group-${g.id}`} className="type-card-title flex items-center gap-1.5">
+                    {g.title}
+                    {tipInfos.length ? <InfoTip label={`About ${g.title}`} text={tipInfos.map((r) => r.text).join(" ")} /> : null}
+                    {folded ? <span className="type-label font-normal text-muted-foreground tabular-nums">· {keyed.length} of {keyed.length} met</span> : null}
+                  </h2>
                   <span className="flex items-center gap-2">
+                    {allMet && !isCurrent ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 font-normal"
+                        aria-expanded={!folded}
+                        aria-controls={`rules-${g.id}`}
+                        onClick={() =>
+                          setUnfolded((u) => {
+                            const next = new Set(u);
+                            if (next.has(g.id)) next.delete(g.id);
+                            else next.add(g.id);
+                            return next;
+                          })
+                        }
+                      >
+                        {folded ? "Show rules" : "Fold"}
+                      </Button>
+                    ) : null}
                     {/* The section's blank rules in one click (V1.1 P0-6); a rule already marked keeps its result. */}
                     {/* Stays in place once the section is done, so nothing moves under the pointer and focus stays put. */}
-                    {keyed.length > 0 ? (
+                    {keyed.length > 0 && !folded ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1048,8 +1079,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     <span className="type-label font-normal text-muted-foreground">{g.graded ? "Graded section" : "Not graded"}</span>
                   </span>
                 </div>
-                <ul className="flex flex-col divide-y divide-border">
+                <ul id={`rules-${g.id}`} hidden={folded} className="flex flex-col divide-y divide-border">
                   {g.rules.map((r) => {
+                    if (r.kind === "info" && tipInfos.includes(r)) return null;
                     const waits = v.outcome === null && r.kind !== "info" && r.appliesTo !== "always";
                     const appliesElsewhere = v.outcome !== null && r.kind !== "info" && r.appliesTo !== "always" && r.appliesTo !== v.outcome;
                     if (waits)

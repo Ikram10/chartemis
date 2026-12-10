@@ -25,7 +25,7 @@ for (const theme of THEMES) {
 
 test("real trade page: only built tabs show; the net, fills and running P&L are there", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/19-nov");
-  await expect(page.locator("section[aria-labelledby=trade-net]")).toContainText("+1.95R");
+  await expect(page.locator("[data-trade-net]")).toContainText("+1.95R");
   // On a wide screen the fills sit under the chart, with each close's gross.
   const fills = page.locator("section[aria-labelledby=trade-fills]").filter({ visible: true });
   await expect(fills).toContainText("1.08425");
@@ -51,15 +51,15 @@ test("real trade page: MAE / MFE saves, and a Q6 break can't be saved", async ({
   await form.getByLabel("MFE").fill("1.08190");
   await expect(form).toContainText("Saving ends Undo for the history.csv import.");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("section[aria-labelledby=trade-figures]")).toContainText("1.08460 / 1.08190");
+  await expect(page.locator("section[aria-labelledby=trade-result]")).toContainText("1.08460 / 1.08190");
 });
 
 test("real trade page, no R: money with the No stop reason; the stored MAE / MFE is flagged", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/12-oct");
-  const hero = page.locator("section[aria-labelledby=trade-net]");
+  const hero = page.locator("[data-trade-net]");
   await expect(hero).toContainText("$1,040.00");
   await expect(hero).toContainText("The stop equals the entry, so no R.");
-  await expect(page.locator("section[aria-labelledby=trade-figures]")).toContainText("Data quality");
+  await expect(page.locator("section[aria-labelledby=trade-result]")).toContainText("Data quality");
   await expect(page.getByRole("region", { name: "Running P&L" })).toContainText("Shown in money: no R without a usable stop.");
 });
 

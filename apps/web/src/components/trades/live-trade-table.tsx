@@ -68,11 +68,12 @@ export function LiveTradeTable({
           {rows.map((t) => {
             const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
             return (
-              <TableRow key={t.id} className="h-10">
+              <TableRow key={t.id} className="h-10 has-[a:focus-visible]:bg-muted/30">
                 <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="font-medium">
                   <Link
                     href={`/trades/${t.id}` as Route}
+                    data-row-link
                     className="rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
                   >
