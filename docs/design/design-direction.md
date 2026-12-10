@@ -206,7 +206,7 @@ Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading a
 
 **Design refresh Phase 3 (Ikram, 8 Dec 2026):** daily bars have 3px ends, a firmer zero line, and only the best and worst days carry their figure (one more grid step below when the worst day reaches the floor). Calendar days are tinted by size: laurel or terracotta at 16–40% (the month's biggest |R|, never under a 2R scale, sets the top), ink text with a sign, no outline; breakeven keeps its dotted outline; the week column keeps its sign colour.
 
-**UI upgrade PR 4 (Ikram, 10 Dec 2026):** the drawdown line is quieter than the hunt line (1.5px at 75%, half the area), so the curve that matters leads. Calendar days with no trades have no fill, only the hairline grid. Challenge cards list balance, target, floors and trading days as plain 20px figures, five across when wide; a floor that is clear carries no chip, only an exception (limit hit, needs open P&L) does.
+**UI upgrade PR 4 (Ikram, 10 Dec 2026):** the drawdown line is quieter than the hunt line (1.5px at 75%, half the area), so the curve that matters leads. Calendar days with no trades have no fill, only the hairline grid. Challenge cards list balance, target, floors and trading days as plain 20px figures, five across in the Dashboard strip (two across on the account page, under its hero); a floor that is clear carries no chip, only an exception (limit hit, needs open P&L) does.
 
 ### 5.5 Motion
 150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); skeletons shaped like the content. `prefers-reduced-motion` disables all of it.

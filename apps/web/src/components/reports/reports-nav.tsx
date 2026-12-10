@@ -97,11 +97,17 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                   return (
                     <>
                       <p className="type-micro px-2.5 text-muted-foreground lg:hidden max-lg:sr-only">{g.title}</p>
+                      {current ? (
+                        // The group you are in stays open: a plain heading, not a control that can't act.
+                        <p className="type-micro flex h-7 items-center gap-1 px-2.5 text-muted-foreground max-lg:hidden">
+                          <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 rotate-90" />
+                          {g.title}
+                        </p>
+                      ) : (
                       <button
                         type="button"
                         aria-expanded={open}
                         aria-controls={`reports-nav-${g.title}`}
-                        disabled={current}
                         onClick={() =>
                           setOpened((o) => {
                             const next = new Set(o);
@@ -110,12 +116,13 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                             return next;
                           })
                         }
-                        className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground max-lg:hidden"
+                        className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:hidden"
                       >
                         <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
                         {g.title}
                         {open ? null : <span className="ml-auto tabular-nums">{shown.length}</span>}
                       </button>
+                      )}
                       <GroupLinks id={`reports-nav-${g.title}`} open={open}>
 
                   {shown.map((e, i) => (

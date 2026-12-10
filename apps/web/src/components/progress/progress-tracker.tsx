@@ -135,7 +135,6 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
             </div>
             <p className="type-label text-muted-foreground tabular-nums">
               {todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}
-              {trend.average !== null ? ` · 30-day average ${pct(trend.average)} over ${days(trend.points.length)}` : ""}
             </p>
             <dl className="type-label flex flex-wrap gap-x-8 gap-y-2 border-t border-border pt-3 text-muted-foreground">
               <div className="flex items-baseline gap-1.5">
@@ -151,7 +150,7 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
               </div>
             </dl>
           </Card>
-          <Card id="progress-period" title={`Period score · ${view.periodLabel}`}>
+          <Card id="progress-period" title={`Period score · ${view.periodLabel}`} className="self-start">
             <p className="type-kpi">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
             <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>

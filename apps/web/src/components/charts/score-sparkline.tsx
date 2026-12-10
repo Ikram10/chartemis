@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 export function ScoreSparkline({ points, className }: { points: readonly ScorePoint[]; className?: string }) {
   if (points.length < 2) return null;
-  const w = 120;
+  const w = 160;
   const h = 28;
   const pad = 2;
   const x = (i: number) => pad + (i * (w - pad * 2)) / (points.length - 1);
