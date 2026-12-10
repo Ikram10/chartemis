@@ -6,10 +6,10 @@
  * - A+: the saved A+ (every section met, risk checked and within the cap, no data flag);
  * - A: every applicable section (or rule) met, short of A+;
  * - B: at or above the pass mark, not every section met.
- * A discretionary trade (Q101) keeps its "Discretionary" verdict; its letter shows how its rules
- * went (never A+), with a mark beside it on screen.
+ * A discretionary trade (Q101) is still graded (its rules and the risk cap are recorded) but has
+ * no letter (Ikram, 10 Dec 2026): a letter says a model was followed, and it wasn't. Screens show
+ * "Discretionary" in its place and count these trades apart.
  */
-import { meetsPassMark } from "./grade";
 
 export type LetterGrade = "A+" | "A" | "B" | "X";
 
@@ -25,12 +25,9 @@ export interface LetterInput {
   readonly overRiskCap: boolean;
 }
 
-export function letterGrade(g: LetterInput): LetterGrade {
+export function letterGrade(g: LetterInput): LetterGrade | null {
+  if (g.verdict === "discretionary") return null;
   if (g.verdict === "rule-break") return "X";
-  if (g.verdict === "discretionary") {
-    if (g.hardMiss || g.overRiskCap || !meetsPassMark(g, g.passMark)) return "X";
-    return g.total > 0 && g.passed === g.total ? "A" : "B";
-  }
   if (g.aPlus) return "A+";
   return g.total > 0 && g.passed === g.total ? "A" : "B";
 }

@@ -15,15 +15,10 @@ describe("letterGrade", () => {
     expect(letterGrade({ ...base, passed: 7, total: 7, passMark: null })).toBe("A");
     expect(letterGrade({ ...base, passed: 2, total: 7, passMark: null })).toBe("B");
   });
-  describe("discretionary", () => {
+  it("a discretionary trade has no letter, whatever its rules (Ikram, 10 Dec 2026)", () => {
     const d: LetterInput = { ...base, verdict: "discretionary" };
-    it("never A+", () => expect(letterGrade({ ...d, aPlus: true })).toBe("A"));
-    it("4/5 is B", () => expect(letterGrade({ ...d, passed: 4 })).toBe("B"));
-    it("below the pass mark, a hard miss or over the cap is ✕", () => {
-      expect(letterGrade({ ...d, passed: 3 })).toBe("X");
-      expect(letterGrade({ ...d, hardMiss: true })).toBe("X");
-      expect(letterGrade({ ...d, overRiskCap: true })).toBe("X");
-    });
+    expect(letterGrade({ ...d, aPlus: true })).toBeNull();
+    expect(letterGrade({ ...d, passed: 3, hardMiss: true, overRiskCap: true })).toBeNull();
   });
   it("a grade with nothing applicable is B: no evidence of a clean trade", () => {
     expect(letterGrade({ ...base, passed: 0, total: 0 })).toBe("B");

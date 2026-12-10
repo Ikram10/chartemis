@@ -124,11 +124,15 @@ export function symbolSections(trades: readonly AnalyticsTrade[], breakevenR: nu
 /* ---------------------------------------------------------------------- Grades -------------------------------------------------------------------- */
 
 /** The letters in the order they're shown, best first (feature-parity "Letter grade"). */
-const GRADE_DEFS = LETTER_ORDER.map((l) => ({ key: l, label: l === "X" ? `${LETTER_LABELS[l].short} ${LETTER_LABELS[l].text}` : LETTER_LABELS[l].short, always: true }));
+const GRADE_DEFS = [
+  ...LETTER_ORDER.map((l) => ({ key: l, label: l === "X" ? `${LETTER_LABELS[l].short} ${LETTER_LABELS[l].text}` : LETTER_LABELS[l].short, always: true })),
+  // Graded but no letter (Ikram, 10 Dec 2026): shown only when there are some.
+  { key: "discretionary", label: "Discretionary", always: false },
+];
 
 /**
- * One bucket per letter (A+, A, B, ✕), each shown even when empty, then the trades not graded
- * yet. Each trade counts under its stored letter, so a past grade never moves (non-negotiable 3).
+ * One bucket per letter (A+, A, B, ✕), each shown even when empty, then graded discretionary trades
+ * (no letter), then the trades not graded yet. Each trade counts under its stored letter, so a past grade never moves (non-negotiable 3).
  */
 export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: number, options: { readonly notGraded?: boolean } = {}): BucketSection[] {
   return [
@@ -136,8 +140,8 @@ export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: num
       id: "grade",
       title: "By grade",
       column: "Grade",
-      description: "Each trade's saved grade. A discretionary trade counts under the letter its rules earned.",
-      buckets: reps(bucketBy(trades, GRADE_DEFS, (t) => t.letter ?? null, { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
+      description: "Each trade's saved grade. Discretionary trades are graded but have no letter, so they sit apart.",
+      buckets: reps(bucketBy(trades, GRADE_DEFS, (t) => t.letter ?? (t.discretionary && t.graded ? "discretionary" : null), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
     },
   ];
 }

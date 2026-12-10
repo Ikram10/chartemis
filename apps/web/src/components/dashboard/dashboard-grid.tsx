@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { usePageSteps } from "@/components/steps-context";
 import { LETTER_ORDER } from "@chartemis/core";
-import { LetterCounts } from "@/components/letter-grade";
+import { GradeMix } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { ownRuleCostCard, RULE_COST_DEFINITION, RuleCostCard, RuleCostList, type RuleCostProps } from "./rule-cost-card";
@@ -205,16 +205,13 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
                 <p className={cn("type-kpi tabular-nums", d.score === null && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
                 <p className="type-label whitespace-nowrap text-muted-foreground">
                   {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
-                  {d.discretionary ? ` · ${d.discretionary} discretionary left out` : ""}
                 </p>
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>
-            {/* Letters (Ikram, 10 Dec 2026): the period's graded trades by letter; nothing when none. */}
-            {f.letters && LETTER_ORDER.some((l) => f.letters![l] > 0) ? (
-              <p className="type-label w-full text-muted-foreground">
-                <LetterCounts counts={f.letters} label="Grades in this period" />
-              </p>
+            {/* Grade mix (Ikram, 10 Dec 2026): the period's graded trades by letter, discretionary apart; nothing when none. */}
+            {f.letters && (LETTER_ORDER.some((l) => f.letters![l] > 0) || d.discretionary > 0) ? (
+              <GradeMix counts={f.letters} discretionary={d.discretionary} label="Grades" className="border-t border-border pt-3" />
             ) : null}
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">

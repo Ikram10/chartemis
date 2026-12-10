@@ -729,7 +729,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 {VERDICT_LABELS[v.verdict]}
               </span>
               {/* The letter it will save with (Ikram, 10 Dec 2026); the laurel comes with A+. */}
-              {v.letter ? <LetterBadge letter={v.letter} discretionary={v.verdict === "discretionary"} size="md" /> : null}
+              {/* A discretionary grade has no letter; the verdict beside it already says Discretionary. */}
+              {v.letter ? <LetterBadge letter={v.letter} size="md" /> : null}
             </span>
           </p>
           <p className="type-label text-muted-foreground tabular-nums">

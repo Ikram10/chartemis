@@ -30,7 +30,7 @@ describe("the session list's Grade column shows the saved verdict (audit, 7 Dec 
     expect(gradeText({ snapshot: snap("ok") } as never).letter).toBe("B");
     expect(gradeText({ snapshot: snap("rule-break", false, 5, true) } as never).letter).toBe("X");
     expect(gradeText({ snapshot: snap("open") } as never).letter).toBeUndefined();
-    expect(gradeText({ snapshot: snap("discretionary", true, 4, true) } as never)).toMatchObject({ letter: "X", discretionary: true });
+    expect(gradeText({ snapshot: snap("discretionary", true, 4, true) } as never)).toMatchObject({ letter: null, discretionary: true });
   });
   it("discretionary", () => expect(gradeText({ snapshot: snap("discretionary", true) } as never).text).toBe("Discretionary"));
 });

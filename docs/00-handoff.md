@@ -1880,6 +1880,8 @@
 - **P2-10:** on a phone, grading's bottom bar shows "Tags 0/2 · pick …" until the needed picks are made; it scrolls to and focuses the first one.
 - **Reviews:** ui-reviewer (no blockers; fixed: readable band headings, a compact rule-cost fold, 44px Tags button, ordinary words left out of the acronym list).
 
+- **Grades, clearer (Ikram, 10 Dec 2026):** the Scores card's letter line is a **grade mix**: one bar split by letter (A+ ink, A lighter, B muted, ✕ crimson) with every letter's count beneath in a fixed place, a letter with none faded. **Discretionary trades are graded but get no letter** (Ikram's choice): core `letterGrade` returns null; lists show a "Disc." tag, the grading panel its verdict; the mix says "+ N discretionary, not scored"; Reports → Grades has a Discretionary bucket. Letter lines read out and copy as one plain line (the hidden "(Grade A+)" text no longer comes along when copied).
+
 ## Next actions, in order
 0. **Weekly review PR 2** is built (above): 0035 to staging on Ikram's go-ahead, then his test, then merge and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
