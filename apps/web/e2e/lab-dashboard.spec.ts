@@ -166,3 +166,12 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { level: 3, name: "Gross ticks" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
+
+test("audit P2-4: the Scores card counts the period's A+ trades", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-trades");
+  const scores = page.getByRole("region", { name: "Scores" });
+  await expect(scores).toContainText("7 A+ in this period");
+  // A period with no A+ trade shows no line.
+  await page.goto("/lab/app-shell/with-trades?a_plus=no");
+  await expect(page.getByRole("region", { name: "Scores" })).not.toContainText("A+ in this period");
+});

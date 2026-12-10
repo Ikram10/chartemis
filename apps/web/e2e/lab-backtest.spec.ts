@@ -537,7 +537,7 @@ test("Audit P2-7: the row's preview and Exit at wait for prices", async ({ page 
   const r = row(page);
   await expect(r.getByRole("group", { name: "Exit at" })).toHaveCount(0);
   const preview = r.getByRole("group", { name: "Preview" });
-  await expect(preview).toContainText("Type the entry, stop and exit to see R, size, risk and costs.");
+  await expect(preview).toContainText("Type the times, entry, stop and exit to see R, size, risk and costs.");
   await expect(preview).not.toContainText("—");
   await fill(page, { open: "08:20", close: "10:05", entry: "1.08620", stop: "1.08580", exit: "1.08700" });
   await expect(preview).toContainText("R after costs");

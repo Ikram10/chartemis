@@ -927,14 +927,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {text("target", "Target (optional)", { mono: true, width: "w-28" })}
         {text("exit", `${shownRow.partials.length ? "Last exit" : "Exit"}${row.exitReason && row.exitReason !== "manual" ? ` · ${REASON_LABEL[row.exitReason]}` : ""}`, { mono: true, width: "w-28" })}
         {/* One click fills the exit at the target, the stop or the entry, and records why it closed (V1.2 P1; the T / L / E keys do the same). */}
-        {/* Audit P2-7: hidden, not disabled, until there is an entry; each button shows once its price is typed. */}
+        {/* Audit P2-7: hidden, not disabled, until there is an entry; each button shows in its place once its price is typed. */}
         {shownRow.entry.trim() ? (
         <div role="group" aria-label="Exit at" className="flex flex-col gap-1">
           <span className="type-label text-muted-foreground" aria-hidden>
             Exit at
           </span>
           <div className="flex gap-1">
-            {(["target", "stop", "entry"] as const).filter((src) => shownRow[src].trim()).map((src) => {
+            {(["target", "stop", "entry"] as const).map((src) => {
               const on = row.exitReason === SOURCE_REASON[src];
               return (
                 <button
@@ -945,7 +945,9 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   tabIndex={-1}
                   onClick={() => exitAt(src)}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring ",
+                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    // One fixed order: a button with no price yet keeps its place, unseen, so the others never move under the pointer (ux-reviewer).
+                    !shownRow[src].trim() && "invisible",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
                   )}
                 >
@@ -1166,7 +1168,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       {/* V1.1 P1-9: the preview is one quiet line under the row (a column beside it on a wide ticket), not a card of dashes. */}
       <div role="group" aria-label="Preview" className="flex flex-col gap-1 border-t border-border pt-3 @[1000px]/ticket:border-t-0 @[1000px]/ticket:border-l @[1000px]/ticket:pl-6 @[1000px]/ticket:pt-0">
         {/* Audit P2-7: no row of dashes. A figure shows once it has a number; with none yet, one line says what fills it. */}
-        {!d && !sizing ? <p className="type-label text-muted-foreground">Type the entry, stop and exit to see R, size, risk and costs.</p> : null}
+        {!d && !sizing ? <p className="type-label text-muted-foreground">Type the times, entry, stop and exit to see R, size, risk and costs.</p> : null}
         <dl className="flex flex-wrap items-start gap-x-8 gap-y-2 empty:hidden @[1000px]/ticket:grid @[1000px]/ticket:grid-cols-2 @[1000px]/ticket:gap-x-6 @[1000px]/ticket:gap-y-3">
           {d?.r ? <Fig label="R after costs"><RValue value={d.r} /></Fig> : null}
           {shownRow.partials.length && d?.exit != null ? (

@@ -6,6 +6,7 @@ import { STARTING_BALANCE, type FixtureTrade } from "./fixtures";
 import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { disciplineScore, labAmount, periodStats, statTradeOf, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
+import { gradedTrades, isAPlusSnapshot, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 
 /**
  * Reports lab data (design-direction §2.8) from the fixture month. Every formula is from
@@ -48,7 +49,11 @@ export function labTradeOf(row: TradeRow): LabTrade {
     graded: t.reviewed,
     ruleBreak: t.ruleBreak,
     hardRuleMissed: t.autoFail !== null,
-    aPlus: false,
+    // The fixture grade's A+ (Q17), as the trade list and trade pages read it (audit P2-4: the Scores card counts it).
+    aPlus: (() => {
+      const g = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((x) => x.trade.day === t.day);
+      return g ? isAPlusSnapshot(g.snapshot) : false;
+    })(),
     row,
   };
 }
