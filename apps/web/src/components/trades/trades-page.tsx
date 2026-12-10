@@ -1,3 +1,4 @@
+import { CalendarDays } from "lucide-react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -17,6 +18,8 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Trades"
+          icon={<CalendarDays />}
+          context={`1–19 Nov 2026 · ${days.length} trading days · ${tableRows().filter((r) => !r.fixture.reviewed).length} to grade`}
           filterCategories={FILTER_CATEGORIES}
           dateRange="Nov 2026"
           account="FTMO 100k · Challenge"

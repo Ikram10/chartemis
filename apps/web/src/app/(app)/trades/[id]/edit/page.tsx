@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ async function Form({ params }: { params: PageProps<"/trades/[id]/edit">["params
   const row = t.data;
   if (!row || row.archived_at) notFound();
   const back = `/trades/${id}`;
-  const header = <PageHeader title="Edit trade" soon dateRange="" account={null} viewMode={<UnitControl pathname={pathname} />} />;
+  const header = <PageHeader title="Edit trade" icon={<Pencil />} soon dateRange="" account={null} viewMode={<UnitControl pathname={pathname} />} />;
   const stop = (text: string) => (
     <>
       {header}

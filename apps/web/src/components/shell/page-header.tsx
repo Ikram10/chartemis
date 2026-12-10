@@ -6,6 +6,7 @@ import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { PageTitle } from "./page-title";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 import { useViewMode, type ViewMode } from "@/lib/view-mode";
@@ -16,6 +17,10 @@ export interface PageHeaderProps {
   /** A small line over the title. Pages no longer use one (3R-iv, ux-review U2: no "Tracking"). */
   readonly breadcrumb?: string;
   readonly title: string;
+  /** The page's own sidebar icon, as an element, in a tile beside the title (Ikram, 9 Dec 2026). */
+  readonly icon?: ReactNode;
+  /** One line of live context under the title, e.g. "Thu 19 Nov · 12 trades this month" (Ikram, 9 Dec 2026). */
+  readonly context?: ReactNode;
   readonly filterCategories?: readonly FilterCategory[];
   /** No Filters or Date range: nothing to filter before the first trade. */
   readonly soon?: boolean;
@@ -42,7 +47,7 @@ export interface PageHeaderProps {
  * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
  * as removable chips under the header.
  */
-export function PageHeader({ breadcrumb, title, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -69,9 +74,9 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           {breadcrumb ? <p className="type-label text-muted-foreground">{breadcrumb}</p> : null}
-          <h1 className={cn("type-page-title transition-[font-size] duration-(--duration-ui)", stuck && "md:text-lg")}>{title}</h1>
+          <PageTitle title={title} icon={icon} context={context} compact={stuck} />
           {/* On a printed page the controls are hidden, so the period they set is written out (5F). */}
           {period || dateRange ? <p className="type-label hidden text-muted-foreground print:block">{period || dateRange}</p> : null}
         </div>
@@ -173,3 +178,4 @@ export function PageHeader({ breadcrumb, title, filterCategories = [], soon = fa
     </div>
   );
 }
+

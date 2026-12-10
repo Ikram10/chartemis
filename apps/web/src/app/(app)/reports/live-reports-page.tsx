@@ -1,3 +1,6 @@
+import { ChartColumn } from "lucide-react";
+import { StreamedContext } from "@/components/shell/page-title";
+import { ReportsContext } from "@/components/shell/title-contexts";
 import "server-only";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -68,6 +71,14 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
+          icon={<ChartColumn />}
+          context={
+            ownSet(tab) || tab === "calendar" ? undefined : (
+              <StreamedContext>
+                <ReportsContext pathname={pathname} searchParams={searchParams} />
+              </StreamedContext>
+            )
+          }
           dateRange=""
           soon={ownSet(tab)}
           period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}

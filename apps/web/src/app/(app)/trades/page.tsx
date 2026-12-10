@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Trades" };
 
 export default function TradesPage({ searchParams }: PageProps<"/trades">) {
   return (
-    <TradesFrame view="table" pathname="/trades">
+    <TradesFrame view="table" searchParams={searchParams} pathname="/trades">
       <List searchParams={searchParams} />
     </TradesFrame>
   );

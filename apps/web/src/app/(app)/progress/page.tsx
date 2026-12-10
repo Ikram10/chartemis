@@ -1,3 +1,6 @@
+import { ChartLine } from "lucide-react";
+import { StreamedContext } from "@/components/shell/page-title";
+import { ProgressContext } from "@/components/shell/title-contexts";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProgressTracker } from "@/components/progress/progress-tracker";
@@ -10,7 +13,7 @@ export const metadata: Metadata = { title: "Progress Tracker" };
 /** Progress (4D-i): your journal and trades over the last 13 weeks, scored on read. */
 export default function ProgressRoute() {
   return (
-    <JournalFrame active="progress" title="Progress Tracker">
+    <JournalFrame active="progress" title="Progress Tracker" icon={<ChartLine />} context={<StreamedContext><ProgressContext pathname="/progress" /></StreamedContext>}>
       <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your progress</span></div>}>
         <Loaded />
       </Suspense>

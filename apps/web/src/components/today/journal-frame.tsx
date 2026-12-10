@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { PageTitle } from "@/components/shell/page-title";
 import type { NavId } from "@/components/shell/sidebar";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,12 +12,12 @@ import { ViewModeSwitch } from "@/components/view-mode-switch";
  * The frame of Today and Progress (4D-i): the app shell, the page title and the view-mode switch
  * (Progress shows % of balance, masked in privacy). The content streams in behind it.
  */
-export function JournalFrame({ active, title, collapsed, aside, children }: { active: NavId | null; title: string; collapsed?: boolean; aside?: ReactNode; children: ReactNode }) {
+export function JournalFrame({ active, title, icon, context, collapsed, aside, children }: { active: NavId | null; title: string; icon?: ReactNode; context?: ReactNode; collapsed?: boolean; aside?: ReactNode; children: ReactNode }) {
   return (
     <AppShell active={active} variant="app" collapsed={collapsed}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="type-page-title">{title}</h1>
+          <PageTitle title={title} icon={icon} context={context} />
           <div className="flex flex-wrap items-center gap-2">
             {aside}
             <ViewModeSwitch />

@@ -1,3 +1,5 @@
+import { StreamedContext } from "@/components/shell/page-title";
+import { DashboardContext } from "@/components/shell/title-contexts";
 import { wallTime } from "@chartemis/core";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
@@ -21,7 +23,7 @@ import { dismissGettingStarted } from "@/lib/onboarding/actions";
 import { loadSetupProgress } from "@/lib/onboarding/data";
 import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
-import { countToGrade } from "@/lib/grading/count";
+import { countToGradeOnce } from "@/lib/grading/count";
 import { kpiFigures } from "@/lib/trades/kpis";
 import { loadWeekCalendar } from "@/lib/calendar/data";
 import { todayNewsLines } from "@/lib/calendar/events";
@@ -81,6 +83,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       period="All time"
+      context={
+        <StreamedContext>
+          <DashboardContext searchParams={searchParams} />
+        </StreamedContext>
+      }
       controls={<FilterControls pathname="/" />}
       chips={<FilterChips pathname="/" />}
       kpis={
@@ -326,7 +333,7 @@ async function Today({ place }: { place: "top" | "below" }) {
     loadTradingSettings("/"),
     challengeViews(),
     accountTrades(),
-    data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
+    data().then(({ selection }) => countToGradeOnce(selection.accounts.map((a) => a.id))),
     // Today's trades for Trades per day (P0-7); optional, so a failed read shows no count.
     loadDayStatus("/").catch((e: unknown) => {
       unstable_rethrow(e);

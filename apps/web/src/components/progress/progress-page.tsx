@@ -1,3 +1,4 @@
+import { ChartLine } from "lucide-react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -11,9 +12,15 @@ export function ProgressPage({ edit = false }: { edit?: boolean }) {
   return (
     <AppShell active="progress" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Progress Tracker" filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account="FTMO 100k · Challenge" />
+        <PageHeader title="Progress Tracker" icon={<ChartLine />} context={progressContext()} filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account="FTMO 100k · Challenge" />
         {edit ? <ProgressRulesEditor rules={PROGRESS_RULES} backHref="/lab/progress" /> : <ProgressTracker view={labProgressView()} />}
       </div>
     </AppShell>
   );
+}
+
+/** The title's context line (page title trial, 9 Dec 2026): what the period covers. */
+function progressContext(): string {
+  const v = labProgressView();
+  return `${v.periodLabel} · ${v.summary.scoredDays} days scored · ${v.summaries.length} rules in force`;
 }

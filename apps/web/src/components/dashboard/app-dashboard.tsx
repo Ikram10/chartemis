@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutDashboard } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -122,6 +123,7 @@ export function AppDashboard({
   nextStep,
   controls,
   chips,
+  context,
 }: {
   /** The lab's fixed clock; the real page uses the live UK time. */
   now?: SessionNow;
@@ -149,11 +151,13 @@ export function AppDashboard({
   /** The live Filters and Date range (Phase 5A), and their chips. */
   controls?: ReactNode;
   chips?: ReactNode;
+  /** The title's context line (Ikram, 9 Dec 2026), streamed. */
+  context?: ReactNode;
 }) {
   return (
     <AppShell active="dashboard" variant="app" now={now}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
+        <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
         {gettingStarted}
         {today}
         {kpis ?? <EmptyKpis />}

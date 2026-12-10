@@ -1,10 +1,11 @@
+import { PageTitle } from "@/components/shell/page-title";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/app-shell";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, History } from "lucide-react";
 
 /**
  * The frame of the Backtesting pages (Phase 6B): the app shell, a back link on child pages, the title and "In R" (a
@@ -34,8 +35,7 @@ export function BacktestFrame({ title, active, collapsed, variant = "app", base 
                 <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" /> {backLabel}
               </Link>
             ) : null}
-            <h1 className="type-page-title">{title}</h1>
-            {unit ? <p className="type-label text-muted-foreground">In R · a backtest balance is notional</p> : null}
+            <PageTitle title={title} icon={<History />} context={unit ? "In R · a backtest balance is notional" : undefined} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {actions}

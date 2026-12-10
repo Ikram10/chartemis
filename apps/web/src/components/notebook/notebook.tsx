@@ -1,9 +1,10 @@
 "use client";
 
+import { PageTitle } from "@/components/shell/page-title";
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { sectionVerdict } from "@/lib/review/section-verdict";
 import { APlusLaurel } from "@/components/a-plus-laurel";
-import { ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -586,9 +587,7 @@ export function Notebook({ selection }: { selection: NotebookSelection }) {
 export function NotebookHeader() {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="type-page-title">Notebook</h1>
-      </div>
+      <PageTitle title="Notebook" icon={<NotebookPen />} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary">
           FTMO 100k · Challenge <ChevronDown aria-hidden strokeWidth={1.5} />
