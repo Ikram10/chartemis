@@ -8,6 +8,7 @@ import { huntLineEnd } from "@/components/charts/hunt-line-end";
 import { axisFor } from "@/components/charts/series-charts";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { roundTo } from "@/lib/format";
 import { grossStepsLabel, unitIn, type Unit, type ViewMode } from "@/lib/view-mode";
@@ -75,12 +76,12 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
   const items = metricsIn(pips).map((m) => ({ value: m.id, label: m.label }));
   return (
     <Select items={items} value={value} onValueChange={(v) => v && onChange(v as PerformanceMetric)}>
-      <SelectTrigger aria-label={label} className="h-8 w-52">
+      <SelectTrigger size="sm" aria-label={label} className="w-auto min-w-0 text-[13px] font-medium">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className="w-auto min-w-(--anchor-width)">
         {items.map((m) => (
-          <SelectItem key={m.value} value={m.value}>
+          <SelectItem key={m.value} value={m.value} className="text-[13px]">
             {m.label}
           </SelectItem>
         ))}
@@ -133,18 +134,14 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
             <Plus aria-hidden strokeWidth={1.5} /> Add metric
           </Button>
         )}
-        <Select items={GROUPINGS} value={grouping} onValueChange={(v) => v && setGrouping(v as Grouping)}>
-          <SelectTrigger aria-label={`${title}: group by`} className="ml-auto h-8 w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {GROUPINGS.map((g) => (
-              <SelectItem key={g.value} value={g.value}>
-                {g.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SegmentedControl<Grouping>
+          size="sm"
+          className="ml-auto"
+          options={GROUPINGS}
+          value={grouping}
+          onValueChange={setGrouping}
+          label={`${title}: group by`}
+        />
       </div>
       <div
         className="hunt-draw h-[280px]"

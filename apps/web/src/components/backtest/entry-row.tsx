@@ -1076,7 +1076,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <div className="flex w-full flex-wrap items-center gap-3">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           data-add-partial
           onClick={addPartial}
@@ -1095,7 +1095,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {shownRow.excursion ? null : (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           data-add-excursion
           onClick={addExcursion}

@@ -23,6 +23,8 @@ export interface SegmentedControlProps<T extends string> {
   /** Names the group for assistive technology. */
   readonly label: string;
   readonly className?: string;
+  /** "sm": a 28px control with 12px labels, for chart toolbars (Ikram, 10 Dec 2026). */
+  readonly size?: "default" | "sm";
 }
 
 /**
@@ -36,6 +38,7 @@ export function SegmentedControl<T extends string>({
   onValueChange,
   label,
   className,
+  size = "default",
 }: SegmentedControlProps<T>) {
   const group = useRef<HTMLDivElement>(null);
 
@@ -73,7 +76,7 @@ export function SegmentedControl<T extends string>({
       ref={group}
       role="radiogroup"
       aria-label={label}
-      className={cn("inline-flex h-8 items-center gap-0.5 rounded-md bg-raised p-0.5", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-md bg-raised p-0.5", size === "sm" ? "h-7" : "h-8", className)}
     >
       {options.map((option, index) => {
         const selected = option.value === value;
@@ -90,7 +93,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => !option.disabled && onValueChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={cn(
-              "inline-flex h-7 min-w-8 items-center justify-center rounded-sm px-2.5 text-sm outline-none transition-colors duration-(--duration-ui)",
+              "inline-flex items-center justify-center rounded-sm outline-none transition-colors duration-(--duration-ui)",
+              size === "sm" ? "h-6 min-w-7 px-2 text-xs" : "h-7 min-w-8 px-2.5 text-sm",
               "focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
               selected ? "segment-active" : option.disabled ? "cursor-not-allowed text-muted-foreground opacity-50" : "text-muted-foreground hover:text-foreground",
             )}
