@@ -179,3 +179,21 @@ test("Letter grades: the Scores card counts the period's trades by letter, and t
   await expect(scores.locator('[data-letter="B"]')).toHaveCount(0);
   await expect(scores.locator('[data-letter="A+"]')).toContainText("7");
 });
+
+test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-trades");
+  const edge = page.getByRole("heading", { name: "Your edge" });
+  const account = page.getByRole("heading", { name: "Your account today" });
+  await expect(edge).toBeVisible();
+  await expect(account).toBeVisible();
+  // The edge band leads; today's room and limits follow it.
+  const [e, a] = await Promise.all([edge.boundingBox(), account.boundingBox()]);
+  expect(e!.y).toBeLessThan(a!.y);
+  await expect(page.getByRole("region", { name: "Your account today" })).toContainText("Can still lose today");
+});
+
+test("before any trade neither band heading shows", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-account");
+  await expect(page.getByRole("heading", { name: "Your edge" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your account today" })).toBeHidden();
+});

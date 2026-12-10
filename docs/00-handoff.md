@@ -1872,6 +1872,14 @@
 - **Kept quiet (Ikram, 10 Dec 2026):** plain letters, only ✕ in crimson; the Scores card's one muted line. **PR #125 merged** (`0a83447`).
 - **Grade report and backtest letters (10 Dec 2026, on Ikram's "next"; no migration):** Reports → Grades (lab `/lab/reports/grades`, live `/reports/grades`); a "By grade" section on backtest Stats after Instruments; Compare's "Grades" and "A or better" rows. rules-auditor and ui-reviewer findings fixed (Q80 on `r_status` too, "Not graded" left off backtest Stats, B muted in the count line, a crimson ✕ in the Grades table). Left (minor): the chart axis and headline cards show "✕ Rule break" uncoloured; the Grades table's Lots column adds sizes across instruments (the V1.2 "Left" item); "A or better" isn't greyed under 10.
 
+## UI polish from the 9 Dec audit (10 Dec 2026; branch `claude/project-thread-0xzvyg`; no migration)
+- **Ikram chose (10 Dec):** P2-5, P2-8, P2-9 and P2-10 next. PR #126 (Grade report, backtest letters) merged first (`6e339eb`).
+- **P2-5:** tags read in sentence case (`lib/tags/label.ts`: trading acronyms in capitals, place names capitalised, a tag typed with any capital kept as typed), and the model's name dropped from the front where the model is shown (grading pills, the trade page's Strategy tags: "London sweep Asia"). The stored value is in the tooltip ("Tag: …"). Also tag reports, backtest Setups, Filters and the risk-cap tag. Display only: filters, saves and the URL keep the stored value or id.
+- **P2-8:** once trades exist the Dashboard has two labelled bands, **Your edge** (the charts) then **Your account today** (the Today card and the challenge cards), so the 29 Nov order stays; no headings before the first trade; on a phone the account band still comes first. Rules costing you most folds into the Scores card, one line a rule, when fewer than three rules cost R.
+- **P2-9:** the Progress heat map starts on the Monday of your first journal week (this week before any), up to the 13 weeks read (live only; the lab fixture is unchanged).
+- **P2-10:** on a phone, grading's bottom bar shows "Tags 0/2 · pick …" until the needed picks are made; it scrolls to and focuses the first one.
+- **Reviews:** ui-reviewer (no blockers; fixed: readable band headings, a compact rule-cost fold, 44px Tags button, ordinary words left out of the acronym list).
+
 ## Next actions, in order
 0. **Weekly review PR 2** is built (above): 0035 to staging on Ikram's go-ahead, then his test, then merge and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).

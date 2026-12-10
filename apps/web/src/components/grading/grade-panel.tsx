@@ -54,6 +54,7 @@ import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ScoreRing, scoreText } from "./score-ring";
 import { isTypingTarget } from "./keys";
+import { tagLabel } from "@/lib/tags/label";
 
 
 /** The lab timer's clock, read in handlers and effects only. */
@@ -230,12 +231,15 @@ function ChipGroup({
   auto,
   onToggle,
   groupRef,
+  model,
 }: {
   category: LibraryCategory;
   chosen: readonly string[];
   auto: ReadonlyMap<string, string>;
   onToggle: (pickedId: string) => void;
   groupRef: (el: HTMLDivElement | null) => void;
+  /** The trade's model name, so its prefix is dropped from its setups (P2-5). */
+  model?: string;
 }) {
   const id = useId();
   const move = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -253,7 +257,7 @@ function ChipGroup({
         {category.required ? " · needed" : ""}
         {category.pickOne ? " · pick one" : ""}
       </p>
-      <div ref={groupRef} role={category.pickOne ? "radiogroup" : "group"} aria-labelledby={id} onKeyDown={move} className="flex flex-wrap gap-1.5">
+      <div ref={groupRef} role={category.pickOne ? "radiogroup" : "group"} aria-labelledby={id} onKeyDown={move} className="flex scroll-mb-40 flex-wrap gap-1.5">
         {category.tags.map((t) => {
           const on = chosen.includes(t.id);
           const by = auto.get(t.id);
@@ -275,7 +279,7 @@ function ChipGroup({
               )}
             >
               {on ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
-              {t.value}
+              {tagLabel(t.value, model)}
               {by ? (
                 <span id={`${id}-${t.id}-by`} className="type-micro text-muted-foreground">
                   · {by === RISK_CAP_TAG_SOURCE ? "added: risk above the cap" : "added by a missed rule"}
@@ -421,6 +425,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // The rail's quick picks (V1.1, Ikram 5 Dec): the needed tag rows, always shown while grading so a
   // pick never moves the next row under the pointer. The same tags stay in the Tags card.
   const quickCategories = offered.filter((c) => c.required && c.kind !== "mistakes");
+  // The needed picks still empty (P2-10's chip on a phone).
+  const neededLeft = quickCategories.filter((c) => !c.tags.some((x) => v.tagIds.includes(x.id)));
   const [moreOpen, setMoreOpen] = useState(false);
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
@@ -470,7 +476,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const toggleTag = (category: LibraryCategory, pickedId: string) => {
     acted();
     const tag = category.tags.find((x) => x.id === pickedId);
-    if (tag) say(`${category.label}: ${tag.value}${draft.tagIds.includes(pickedId) && !(category.pickOne && category.required) ? " removed" : ""}.`);
+    if (tag) say(`${category.label}: ${tagLabel(tag.value, v.model?.name)}${draft.tagIds.includes(pickedId) && !(category.pickOne && category.required) ? " removed" : ""}.`);
     store().change(slug, (d) => {
       const has = d.tagIds.includes(pickedId);
       const others = category.pickOne ? d.tagIds.filter((x) => !category.tags.some((ct) => ct.id === x)) : d.tagIds.filter((x) => x !== pickedId);
@@ -762,6 +768,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               </h2>
               {quickCategories.map((c) => (
                 <ChipGroup
+                  model={v.model?.name}
                   key={c.id}
                   category={c}
                   chosen={v.tagIds}
@@ -1091,6 +1098,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               {mainCategories.map((c) => (
                 <div key={c.id} className={quickCategories.includes(c) ? "lg:hidden" : undefined}>
                   <ChipGroup
+                    model={v.model?.name}
                     category={c}
                     chosen={v.tagIds}
                     auto={auto}
@@ -1110,6 +1118,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   <div className="mt-3 flex flex-col gap-3">
                     {moreCategories.map((c) => (
                       <ChipGroup
+                        model={v.model?.name}
                         key={c.id}
                         category={c}
                         chosen={v.tagIds}
@@ -1176,6 +1185,23 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
 
       {/* Below lg the score bar stays at the bottom; from lg it sits in the left rail (V1.1 P0-6). */}
       <section aria-label="Score and verdict" className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-background/95 px-4 py-2 backdrop-blur sm:py-3 md:-mx-6 md:px-6 lg:hidden">
+        {/* Audit P2-10: on a phone the needed tag picks sit below every rule, so the bar says how many
+            are left and jumps there; gone once they are all picked. */}
+        {neededLeft.length ? (
+          <button
+            type="button"
+            onClick={() => {
+              const target = neededLeft[0]!;
+              const group = chipGroups.current.get(target.id);
+              group?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+              group?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+            }}
+            className="type-label mb-2 inline-flex h-11 items-center gap-1.5 rounded-sm px-2 chip-off outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"
+          >
+            Tags {quickCategories.length - neededLeft.length}/{quickCategories.length}
+            <span className="text-muted-foreground">· pick {neededLeft.map((c) => c.label).join(", ")}</span>
+          </button>
+        ) : null}
         {/* On a phone, one bar: the ring, the score and verdict on one line, Mark all and Save & next (V1.1 P0-8). */}
         <div className="flex items-center gap-3 sm:hidden">
           <ScoreRing score={v.score} verdict={v.verdict} className="size-10" />

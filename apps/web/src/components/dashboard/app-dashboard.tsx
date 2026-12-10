@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
@@ -161,14 +162,36 @@ export function AppDashboard({
             the Today card and the challenge cards come after them. Before any trade there are no
             charts, so the challenge cards sit under the KPI row as before. */}
         {/* On a phone the Today card comes straight after the KPI row, before the charts (V1.1 P0-8). */}
-        <div className="flex flex-col gap-6 empty:hidden max-md:order-2">{widgets}</div>
-        <div className="flex flex-col gap-6 empty:hidden max-md:order-1">{todayBelow}</div>
-        <div className="flex flex-col gap-6 empty:hidden max-md:order-2">{cards}</div>
+        {/* Audit P2-8 (Ikram, 10 Dec 2026): once trades exist the page has two labelled bands, the
+            period's edge first (rows 2–3 stay above the fold, 29 Nov) and today's room and limits
+            after. Before any trade there are no charts, so neither heading shows. */}
+        <div className="group/bands contents">
+          <Band id="band-edge" title="Your edge" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-2 [&:not(:has(>:not(h2)))]:hidden">
+            {widgets}
+          </Band>
+          <Band id="band-account" title="Your account today" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-1 [&:not(:has(>div:not(:empty)))]:hidden">
+            <div className="flex flex-col gap-6 empty:hidden">{todayBelow}</div>
+            <div className="flex flex-col gap-6 empty:hidden">{cards}</div>
+          </Band>
+        </div>
         <section aria-label="Next step" className="card-surface empty:hidden max-md:order-2">
           {nextStep}
         </section>
       </div>
     </AppShell>
+  );
+}
+
+/** A labelled band of the Dashboard: a hairline heading over its cards (audit P2-8). */
+function Band({ id, title, className, headingClassName, children }: { id: string; title: string; className?: string; headingClassName?: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className={cn("flex flex-col gap-4", className)}>
+      <h2 id={id} className={cn("type-body flex items-center gap-3 font-medium text-foreground", headingClassName)}>
+        {title}
+        <span aria-hidden className="h-px flex-1 bg-(--control-border)" />
+      </h2>
+      {children}
+    </section>
   );
 }
 

@@ -166,7 +166,7 @@ export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTr
           </h3>
           <div className="flex flex-wrap gap-2">
             {grade.tags.map((t) => (
-              <TagChip key={t.id} category={t.category} value={t.value} description={t.description ?? undefined} />
+              <TagChip key={t.id} category={t.category} value={t.value} model={grade.view?.modelName} description={t.description ?? undefined} />
             ))}
           </div>
           {grade.emotion ? <p className="type-label text-muted-foreground">Emotion: {grade.emotion}</p> : null}

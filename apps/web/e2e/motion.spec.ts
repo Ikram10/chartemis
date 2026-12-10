@@ -31,8 +31,8 @@ test("under reduced motion the Dashboard is still", async ({ page }) => {
 
 async function gradeClean(page: Page) {
   await page.getByRole("button", { name: /Mark all/ }).first().click();
-  await page.getByText("slq london sweep asia", { exact: true }).first().click();
-  await page.getByText("pro trend", { exact: true }).first().click();
+  await page.getByText("London sweep Asia", { exact: true }).first().click();
+  await page.getByText("Pro trend", { exact: true }).first().click();
   await page.getByRole("button", { name: /Save & next/ }).first().click();
 }
 

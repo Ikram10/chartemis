@@ -34,7 +34,7 @@ import { loadFills } from "@/lib/analytics/fills-read";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
-import { RuleCostCard } from "@/components/dashboard/rule-cost-card";
+import type { RuleCostProps } from "@/components/dashboard/rule-cost-card";
 import { costlyRules } from "@/lib/dashboard/rule-cost";
 import { liveModelsReport } from "@/lib/reports/live-figures";
 import { readLibrary } from "@/lib/models/data";
@@ -217,14 +217,15 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
   const progress = journal && journal.settings && journal.progress ? journal.progress : null;
   // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
   const bands = [...new Set(dataset.accounts.map((a) => a.breakevenR))];
-  const ruleCost = library && costTrades ? (
-    <RuleCostCard
-      rules={costlyRules(liveModelsReport(dataset, costTrades, library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1))}
-      period={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`))}
-      modelHref={Object.fromEntries(library.entries.map((e) => [e.model.id, `/models/${e.slug}/rules`]))}
-      reportHref={`/reports/models?${carriedQuery(paramsWithRange(params, { preset: "this-month" }))}`}
-    />
-  ) : null;
+  const ruleCost: RuleCostProps | undefined =
+    library && costTrades
+      ? {
+          rules: costlyRules(liveModelsReport(dataset, costTrades, library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1)),
+          period: new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`)),
+          modelHref: Object.fromEntries(library.entries.map((e) => [e.model.id, `/models/${e.slug}/rules`])),
+          reportHref: `/reports/models?${carriedQuery(paramsWithRange(params, { preset: "this-month" }))}`,
+        }
+      : undefined;
   const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
   const narrowed = filtered || range.preset !== "all";
   const notes = [

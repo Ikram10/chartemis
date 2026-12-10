@@ -18,6 +18,8 @@ import { usePageSteps } from "@/components/steps-context";
 import { LETTER_ORDER } from "@chartemis/core";
 import { LetterCounts } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
+import { InfoTip } from "@/components/info-tip";
+import { ownRuleCostCard, RULE_COST_DEFINITION, RuleCostCard, RuleCostList, type RuleCostProps } from "./rule-cost-card";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const MINUS = "−";
@@ -98,8 +100,8 @@ export interface DashboardGridProps {
   /** The Progress tracker card's content (the lab and the app read different journals). */
   readonly progress: ReactNode;
   readonly progressAside?: ReactNode;
-  /** Rules costing you most this month (V1.1 P1-12, F11); omit to leave the card out. */
-  readonly ruleCost?: ReactNode;
+  /** Rules costing you most this month (V1.1 P1-12, F11): its own card from three rules, else a fold in Scores (P2-8); omit to leave it out. */
+  readonly ruleCost?: RuleCostProps;
   readonly calendar: { readonly month: CalendarMonth; readonly today?: number; readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route } };
   /** Links each recent trade to its page: this prefix plus the trade's id (a string, so a server page can pass it). */
   readonly tradeHrefBase?: string;
@@ -162,11 +164,12 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
   const healthGreyed = isSmallSample(h.withR);
   const d = f.discipline;
   const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
+  const ruleCard = ownRuleCostCard(ruleCost);
 
   return (
     // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
     // two columns by three rows, so every row fills (ui-reviewer, 29 Nov).
-    <div className="flex flex-col gap-3">
+    <div data-dashboard-grid className="flex flex-col gap-3">
       {notes.map((n) => (
         <p key={n} className="type-label text-muted-foreground" role="status">
           {n}
@@ -248,6 +251,16 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
             </div>
           </TabsContent>
         </Tabs>
+        {/* Audit P2-8: with fewer than three costly rules, they sit here instead of a half-empty card. */}
+        {ruleCost && !ruleCard ? (
+          <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3">
+            <p id="rule-cost-fold" className="type-label flex items-center gap-1.5 text-muted-foreground">
+              Rules costing you most · {ruleCost.period}
+              <InfoTip label="About rule cost" text={RULE_COST_DEFINITION} />
+            </p>
+            <RuleCostList {...ruleCost} compact />
+          </section>
+        ) : null}
       </DashboardCard>
 
       <DashboardCard id="progress" title="Progress tracker" definition="Each weekday's Progress Tracker score: rules met ÷ rules decided." aside={progressAside}>
@@ -276,7 +289,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
       </DashboardCard>
 
       {/* Row 3 */}
-      {ruleCost}
+      {ruleCost && ruleCard ? <RuleCostCard {...ruleCost} /> : null}
       <DashboardCard id="daily" title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
@@ -361,7 +374,7 @@ export function DashboardGrid({ figures: f, startBalance, progress, progressAsid
         <TradeTimeScatter data={scatter} unit={unit} />
       </DashboardCard>
 
-      <DashboardCard id="trade-duration" className={ruleCost ? undefined : "xl:col-span-2"} title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
+      <DashboardCard id="trade-duration" className={ruleCard ? undefined : "xl:col-span-2"} title="Trade duration performance" definition="Each trade's result by how long it was open, in the unit shown.">
         {scatterNote ? <p className="type-micro text-muted-foreground">{scatterNote}</p> : null}
         <TradeDurationScatter data={scatter} unit={unit} />
       </DashboardCard>

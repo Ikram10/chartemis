@@ -11,6 +11,7 @@
  * - The realised drawdown is fill by fill (feature-parity "Drawdown", 29 Nov 2026), as the
  *   Dashboard and the Health score read it.
  */
+import { tagLabel } from "@/lib/tags/label";
 import {
   dailyDrawdowns,
   dayStats,
@@ -376,7 +377,7 @@ export interface TagReportSpec {
 
 export function tagReportFigures(trades: readonly AnalyticsTrade[], spec: TagReportSpec, breakevenR: number): RepTagReport {
   const r = tagReport(trades, spec.id, { breakevenR, mistakes: spec.mistakes, noneLabel: spec.noneLabel, valuesOf: spec.valuesOf });
-  const label = (v: string, none: boolean) => (none ? v : (spec.labelOf?.(v) ?? v));
+  const label = (v: string, none: boolean) => (none ? v : (spec.labelOf?.(v) ?? tagLabel(v)));
   return {
     id: spec.id,
     label: spec.label,

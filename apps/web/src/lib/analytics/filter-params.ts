@@ -6,6 +6,7 @@
  * reloaded and reached with Back. The spec built from the user's own data maps one to the other
  * (non-negotiable 1: no hard-coded list). Pure, shared by server pages and the client header.
  */
+import { tagLabel } from "@/lib/tags/label";
 import { addDays, DAY_INSIGHT_KEYS, INSIGHTS, LETTER_ORDER, TRADE_INSIGHT_KEYS, type LetterGrade, type TradeFilter } from "@chartemis/core";
 
 export interface SpecOption {
@@ -79,7 +80,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
       id: "tags",
       label: "Tags",
       groups: src.tagCategories.length
-        ? src.tagCategories.map((c) => ({ id: `tag:${c.id}`, label: c.label, param: "tag", options: c.tags.map((t) => ({ label: t.value, value: t.id })), note: "No tags in this category", single: c.pickOne }))
+        ? src.tagCategories.map((c) => ({ id: `tag:${c.id}`, label: c.label, param: "tag", options: c.tags.map((t) => ({ label: tagLabel(t.value), value: t.id })), note: "No tags in this category", single: c.pickOne }))
         : [{ id: "tag", label: "Tags", param: "tag", note: "No tags yet" }],
     },
     {

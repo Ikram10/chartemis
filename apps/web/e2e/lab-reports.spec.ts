@@ -59,17 +59,17 @@ test("Overview: R first, then $; privacy shows R but no money; gross only in $, 
 test("Tags (Setups): every figure shows its trade count and is marked low sample", async ({ page }) => {
   await open(page, "/lab/reports/tags/setups");
   const summary = page.locator("section[aria-labelledby=tag-summary]");
-  await expect(summary).toContainText("slq london sweep asia");
+  await expect(summary).toContainText("SLQ London sweep Asia");
   // One pill for the card (V1.1 P0-5), not one per row.
   await expect(summary.getByText("Low sample", { exact: true })).toHaveCount(1);
 });
 
 test("Tags (Mistakes): ranked by cost against the trades with no mistake; market chased first", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
-  await expect(page.getByRole("region", { name: "Costliest mistake" })).toContainText("market chased");
+  await expect(page.getByRole("region", { name: "Costliest mistake" })).toContainText("Market chased");
   await expect(page.getByRole("region", { name: "Clean trades" })).toContainText("6 trades");
   const firstRow = page.locator("section[aria-labelledby=tag-summary] tbody tr").first();
-  await expect(firstRow).toContainText("market chased");
+  await expect(firstRow).toContainText("Market chased");
 });
 
 test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }) => {
@@ -77,7 +77,7 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
   const cross = page.locator("section[aria-labelledby=tag-cross]");
   await cross.getByRole("radio", { name: "Trades" }).click();
   // 2 Nov is USD/CAD; 9 and 19 Nov are EUR/USD.
-  await expect(cross.getByRole("row", { name: /slq london sweep asia/ })).toHaveText(/slq london sweep asia\s*2\s*1/);
+  await expect(cross.getByRole("row", { name: /slq london sweep asia/i })).toHaveText(/slq london sweep asia\s*2\s*1/i);
 });
 
 test("the Reports sub-nav lists the tag reports (V1.1 P1-3)", async ({ page }) => {
@@ -89,7 +89,7 @@ test("the Reports sub-nav lists the tag reports (V1.1 P1-3)", async ({ page }) =
 test("Tags (Mistakes): a mistake that beat clean trades is never shown as a gain", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
   const summary = page.locator("section[aria-labelledby=tag-summary]");
-  await expect(summary.getByRole("row", { name: /entry can be refined/ })).toContainText("Outperformed clean trades");
+  await expect(summary.getByRole("row", { name: /entry can be refined/i })).toContainText("Outperformed clean trades");
   await expect(summary.locator(".text-laurel")).toHaveCount(0);
 });
 
@@ -116,7 +116,7 @@ test("Overview: drawdowns are realised, no Sharpe or Sortino rows (not in V1), s
 
 test("Mistakes: a mistake that outperformed carries the neutral note", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
-  const row = page.locator("section[aria-labelledby=tag-summary]").getByRole("row", { name: /entry can be refined/ });
+  const row = page.locator("section[aria-labelledby=tag-summary]").getByRole("row", { name: /entry can be refined/i });
   await expect(row).toContainText("Outperformed clean trades (n = 1)");
   // The sentence lives in the "About mistake cost" tip (V1.1 P0-5).
   await page.getByRole("button", { name: "About mistake cost" }).focus();

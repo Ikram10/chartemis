@@ -129,6 +129,19 @@ export function progressSummary(days: readonly ProgressDay[]): ProgressSummary {
   };
 }
 
+/**
+ * Where the heat map starts (audit P2-9, Ikram 10 Dec 2026): the Monday of the week you first saved
+ * a journal entry (this week until you have one), never before the period read. A new account sees
+ * a map that starts, not months of empty boxes; it grows week by week up to the period.
+ */
+export function heatMapFrom(from: string, journalStart: string | null, today: string): string {
+  const start = journalStart ?? today;
+  const d = new Date(`${start}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const monday = d.toISOString().slice(0, 10);
+  return monday > from ? monday : from;
+}
+
 /** The heat map from `from` to `to` ("YYYY-MM-DD"), valued by day score; a day before `start` or with nothing decided is empty. */
 export function progressHeatMap(days: readonly ProgressDay[], from: string, to: string, start: string, startLabel: string): HeatMapCell[] {
   const byDate = new Map(days.map((d) => [d.date, d]));
