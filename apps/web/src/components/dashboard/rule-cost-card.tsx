@@ -57,7 +57,7 @@ export function RuleCostList({ rules, modelHref, reportHref, compact = false }: 
               const meta = `${r.modelName}${r.retired ? " · no longer in the model" : ""} · missed ${r.missed} of ${r.applied}`;
               return (
                 <li key={`${r.modelId}:${r.ruleId}`} className="flex items-baseline justify-between gap-4 py-1.5 first:pt-0 last:pb-0" title={`${r.text} (${meta})`}>
-                  <span className={cn("type-label min-w-0 truncate", low ? "text-muted-foreground" : "text-foreground")}>
+                  <span className={cn("type-label relative min-w-0 truncate", low ? "text-muted-foreground" : "text-foreground")}>
                     {r.text}
                     <span className="sr-only">
                       {" "}
