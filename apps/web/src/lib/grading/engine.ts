@@ -14,6 +14,8 @@ import {
   cycleResult,
   gradeScore,
   isAPlusGrade,
+  letterGrade,
+  type LetterGrade,
   isBreakeven,
   isOverRiskCap,
   keyableRules,
@@ -307,6 +309,8 @@ export interface GradeView {
   readonly score: GradeScore | null;
   readonly verdict: Verdict;
   readonly aPlus: boolean;
+  /** The letter it would save with (A+, A, B, ✕; Ikram 10 Dec 2026); null until fully graded. */
+  readonly letter: LetterGrade | null;
   /** Mistakes tags the missed rules add, each with the rule that adds it. */
   readonly autoTags: readonly { readonly id: string; readonly rule: string }[];
   readonly tagIds: readonly string[];
@@ -363,6 +367,13 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
   const aPlus =
     // Q141: A+ needs the risk checked against a cap (one in force, and the risk % known).
     !!model && !!outcome && isAPlusGrade({ model, results: d.results, outcome, discretionary: d.discretionary, unresolvedDataFlag: dataFlag, overRiskCap: overCap, riskChecked: capPct !== null && riskPct !== null });
+  // Model a discretionary trade's letter on its own rules; a rule break is ✕ from its first hard miss.
+  const letter: LetterGrade | null =
+    verdict === "rule-break"
+      ? "X"
+      : verdict === "open" || !score || !outcome || !score.complete || score.total === 0
+        ? null
+        : letterGrade({ verdict, aPlus, passed: score.passed, total: score.total, passMark: scored?.passMark ?? null, hardMiss: score.hardMisses.length > 0, overRiskCap: overCap });
   const problems = [
     ...(!model && !d.discretionary ? ["Pick a model, or turn on Discretionary."] : []),
     // No R, no result to keep: never saved, with a model or without (CLAUDE.md non-negotiable 2).
@@ -370,7 +381,7 @@ export function gradeView(src: GradingSource, slug: string, d: GradeDraft): Grad
       ? saveProblems({ model, results: d.results, reasons: d.reasons, outcome, tagProblems: checkTags(src.library, model.id, tagIds) })
       : [...(outcome === null ? [NO_OUTCOME] : []), ...(d.discretionary ? checkTags(src.library, null, tagIds) : [])]),
   ];
-  return { trade, model, r, outcome, score, verdict, aPlus, autoTags, tagIds, problems, capPct, riskPct, overCap, capUnchecked, capTagOutOfScope, dataFlag };
+  return { trade, model, r, outcome, score, verdict, aPlus, letter, autoTags, tagIds, problems, capPct, riskPct, overCap, capUnchecked, capTagOutOfScope, dataFlag };
 }
 
 /** The rules keys 1–9 change in a group: only those graded now, the same list the numbers show. */

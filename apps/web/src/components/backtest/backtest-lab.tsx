@@ -6,10 +6,10 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, CircleX, Flag, Minus, Trash2, TriangleAlert } from "lucide-react";
+import { Flag, Minus, Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
-import { APlusLaurel } from "@/components/a-plus-laurel";
+import { LetterBadge } from "@/components/letter-grade";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
 import { pct, ratio, SignedRText } from "@/components/reports/stat-parts";
@@ -378,16 +378,9 @@ const GRADE_AGAIN =
 
 /** A saved grade as one compact mark (audit P2-6): icon and a word, the full line in the tooltip and for screen readers. */
 function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
-  const icon =
-    g.mark === "a-plus" ? (
-      <APlusLaurel size={16} />
-    ) : g.mark === "within" ? (
-      <Check aria-hidden className="size-4 text-muted-foreground" />
-    ) : g.mark === "rule-break" ? (
-      <CircleX aria-hidden className="size-4 text-crimson" />
-    ) : g.mark === "discretionary" || g.mark === "open" ? (
-      <Minus aria-hidden className="size-4 text-muted-foreground" />
-    ) : null;
+  // A letter (A+, A, B, ✕; Ikram 10 Dec 2026) once graded; "To grade" or "Not fully graded" before.
+  if (g.letter) return <LetterBadge letter={g.letter} discretionary={g.discretionary} size="sm" detail={g.text} />;
+  const icon = g.mark === "open" ? <Minus aria-hidden className="size-4 text-muted-foreground" /> : null;
   return (
     <span className={cn("inline-flex items-center gap-1.5", g.tone)} title={g.text}>
       {icon ? (

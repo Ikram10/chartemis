@@ -8,6 +8,7 @@
  */
 
 import type { StatAmount, StatTrade } from "../stats/period";
+import type { LetterGrade } from "../models/letter";
 
 export interface TagRef {
   /** The tag category's id (or key). */
@@ -43,6 +44,8 @@ export interface AnalyticsTrade extends StatTrade {
   readonly hardRuleMissed: boolean;
   /** The stored grade earned A+. */
   readonly aPlus: boolean;
+  /** The stored grade's letter (A+, A, B, ✕; Ikram 10 Dec 2026); null or absent when not graded. */
+  readonly letter?: LetterGrade | null;
   /** Insight keys on the trade, its own and its close day's (5E); absent when not computed. */
   readonly insights?: readonly string[];
 }

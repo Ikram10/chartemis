@@ -167,11 +167,14 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
 
-test("audit P2-4: the Scores card counts the period's A+ trades", async ({ page }) => {
+test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
-  const scores = page.getByRole("region", { name: "Scores" });
-  await expect(scores).toContainText("7 A+ in this period");
-  // A period with no A+ trade shows no line.
-  await page.goto("/lab/app-shell/with-trades?a_plus=no");
-  await expect(page.getByRole("region", { name: "Scores" })).not.toContainText("A+ in this period");
+  const grades = page.getByRole("region", { name: "Scores" }).getByRole("list", { name: "Grades in this period" });
+  await expect(grades.getByRole("listitem")).toHaveCount(4);
+  // The fixture month's seven A+ trades (audit P2-4).
+  await expect(grades.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Grade A+" }) })).toContainText("7");
+  // The Grade filter keeps only the letters picked.
+  await page.goto("/lab/app-shell/with-trades?grade=A%2B");
+  const only = page.getByRole("region", { name: "Scores" }).getByRole("list", { name: "Grades in this period" });
+  await expect(only.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Grade A" , exact: true }) })).toContainText("0");
 });

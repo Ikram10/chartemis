@@ -34,7 +34,7 @@ describe("rules-audit cases (4C-ii)", () => {
     const rules = { ...base, groups: base.groups.map((g) => ({ ...g, graded: false })), score: { basis: "rules" as const, passed: 1, total: 3 }, verdict: "rule-break" as const };
     const v = gradeView(rules, { verdict: "rule-break", aPlus: false });
     expect(v.grades).toEqual([]);
-    expect(v.stored).toEqual({ verdict: "rule-break", aPlus: false, basis: "rules", passed: 1, total: 3 });
+    expect(v.stored).toEqual({ verdict: "rule-break", aPlus: false, basis: "rules", passed: 1, total: 3, open: false });
     expect(ratingOf(v).stored.verdict).toBe("rule-break");
   });
 

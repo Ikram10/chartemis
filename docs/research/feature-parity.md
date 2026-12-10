@@ -92,6 +92,8 @@ Trade/Day replay, scenarios (V2) · automated backtesting (N/A) · backtest ledg
 ### 13. AI — V2. ### 14. Social (mentor spaces, groups) — V2.
 
 ## Metric definitions
+
+- **Letter grade (Ikram, 10 Dec 2026):** every graded trade, live or backtest, reads **A+, A, B or ✕**, worked out on read from what its grade stores (verdict, A+, sections or rules passed, the pass mark as graded, hard misses, risk against the cap), so every saved grade has one and none changes (non-negotiable 3; no migration). ✕ = a rule break (a hard rule missed, below the pass mark, or risk over the cap); A+ = the saved A+; A = every applicable section (or rule) met, short of A+; B = at or above the pass mark. A discretionary trade keeps its "Discretionary" verdict, shows the letter its rules earned (never A+) with "Disc." beside it, and stays out of Discipline (Q140). The bands follow each model's pass mark, with no band setting (Ikram's choice, 10 Dec 2026). Core `letterGrade`; a Grade filter (`grade=`) and the Dashboard Scores card's count per letter. Discipline is unchanged.
 R after commission and swap; breakeven = ±0.1R; closed trades on close day.
 
 - Planned R = initial target ÷ trade risk · Realized R = net P&L ÷ trade risk

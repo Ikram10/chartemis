@@ -1,7 +1,7 @@
-import { VERDICT_LABELS } from "@chartemis/core";
+import { letterGrade, VERDICT_LABELS } from "@chartemis/core";
+import { LetterBadge } from "@/components/letter-grade";
 import { sectionVerdict, type ShownVerdict } from "@/lib/review/section-verdict";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
-import { APlusLaurel } from "@/components/a-plus-laurel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +43,7 @@ export interface StarRatingProps {
    * A stored grade (4C-ii): its saved verdict, A+ and score, shown as saved rather than worked out
    * again from the sections (a model graded on rules has none). The data flag still withholds A+ (Q80).
    */
-  readonly stored?: { readonly verdict: ShownVerdict; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number };
+  readonly stored?: { readonly verdict: ShownVerdict; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number; readonly open?: boolean };
   /** The trade's id: its A+ laurel gives its one brief gold shimmer here (design-direction §6). Trade page only. */
   readonly celebrateId?: string;
   readonly className?: string;
@@ -84,21 +84,6 @@ function Verdict({ verdict, automaticFail, aPlus }: { verdict: ReviewVerdict; au
   );
 }
 
-/** In tables: a crimson icon after n/N when the verdict is a rule break; an automatic fail says so (Q18). */
-function CompactFlag({ verdict, automaticFail }: { verdict: ReviewVerdict; automaticFail: boolean }) {
-  if (verdict !== "rule-break") return null;
-  const Icon = automaticFail ? OctagonX : ShieldAlert;
-  const label = automaticFail ? `${VERDICT_LABELS["rule-break"]}: hard rule missed` : VERDICT_LABELS["rule-break"];
-  return (
-    <Tooltip>
-      <TooltipTrigger aria-label={label} className="rounded-sm text-crimson outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Icon aria-hidden strokeWidth={1.5} className="size-3.5" />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 export function StarRating({
   grades,
   passMark,
@@ -117,17 +102,24 @@ export function StarRating({
   if (stored && stored.basis === "rules") {
     const aPlus = stored.aPlus && !dataFlag;
     const text = `${stored.passed} of ${stored.total} rules followed`;
-    const laurel = aPlus ? <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} /> : null;
+    const badge = stored.open ? null : (
+      <LetterBadge
+        letter={letterGrade({ verdict: stored.verdict, aPlus, passed: stored.passed, total: stored.total, passMark, hardMiss: automaticFail, overRiskCap })}
+        discretionary={stored.verdict === "discretionary"}
+        detail={automaticFail ? "hard rule missed" : undefined}
+        size={variant === "compact" ? "sm" : "lg"}
+        celebrateId={celebrateId}
+      />
+    );
     return variant === "compact" ? (
       <span className={cn("type-label inline-flex items-center gap-1.5 tabular-nums", className)}>
-        {text}
-        {laurel}
-        <CompactFlag verdict={stored.verdict} automaticFail={automaticFail} />
+        {badge}
+        <span className="text-muted-foreground">{text}</span>
       </span>
     ) : (
-      <div className={cn("flex items-baseline justify-between gap-4", className)}>
-        <p className="type-card-title inline-flex items-center gap-1.5 tabular-nums">
-          {text} {laurel}
+      <div className={cn("flex items-center justify-between gap-4", className)}>
+        <p className="type-card-title inline-flex items-center gap-2.5 tabular-nums">
+          {badge} {text}
         </p>
         <Verdict verdict={stored.verdict} automaticFail={automaticFail} aPlus={aPlus} />
       </div>
@@ -154,13 +146,22 @@ export function StarRating({
   const verdict = stored ? stored.verdict : worked.verdict;
   const aPlus = stored ? stored.aPlus && !dataFlag : worked.aPlus;
   const name = (g: StarGrade) => (g.numeral ? `${g.numeral} · ${g.title}` : g.title);
-  const laurel = aPlus ? (
-    <APlusLaurel size={variant === "compact" ? 16 : 20} celebrateId={celebrateId} />
-  ) : null;
+  // A stored grade's letter uses its saved score, as the snapshot and dataset paths do.
+  const letter = letterGrade({ verdict, aPlus, passed: stored?.passed ?? passed, total: stored?.total ?? total, passMark, hardMiss: automaticFail, overRiskCap });
+  const badge = stored?.open ? null : (
+    <LetterBadge
+      letter={letter}
+      discretionary={verdict === "discretionary"}
+      detail={automaticFail ? "hard rule missed" : undefined}
+      size={variant === "compact" ? "sm" : "lg"}
+      celebrateId={celebrateId}
+    />
+  );
 
   if (variant === "compact") {
     return (
       <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
+        {badge}
         <span className="flex gap-0.5">
           {sections.map((grade) => {
             const ok = grade.passed;
@@ -184,18 +185,16 @@ export function StarRating({
             );
           })}
         </span>
-        <span className="tabular-nums">{summary}</span>
-        {laurel}
-        <CompactFlag verdict={verdict} automaticFail={automaticFail} />
+        <span className="tabular-nums text-muted-foreground">{summary}</span>
       </span>
     );
   }
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="type-card-title inline-flex items-center gap-1.5 tabular-nums">
-          {summary} {total === 5 ? "stars" : "sections"} {laurel}
+      <div className="flex items-center justify-between gap-4">
+        <p className="type-card-title inline-flex items-center gap-2.5 tabular-nums">
+          {badge} {summary} {total === 5 ? "stars" : "sections"}
         </p>
         <Verdict verdict={verdict} automaticFail={automaticFail} aPlus={aPlus} />
       </div>

@@ -13,6 +13,7 @@ import {
   snapshotOf,
   tagsForTrade,
   VERDICT_LABELS,
+  LETTER_LABELS,
   type Emotion,
   type GradeSnapshot,
   type LibraryCategory,
@@ -24,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { APlusLaurel } from "@/components/a-plus-laurel";
+import { LetterBadge } from "@/components/letter-grade";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
@@ -721,12 +722,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
                 {VERDICT_LABELS[v.verdict]}
               </span>
-              {v.aPlus ? (
-                <span className="inline-flex items-center gap-1">
-                  <APlusLaurel size={18} />
-                  <span className="type-label text-muted-foreground">A+</span>
-                </span>
-              ) : null}
+              {/* The letter it will save with (Ikram, 10 Dec 2026); the laurel comes with A+. */}
+              {v.letter ? <LetterBadge letter={v.letter} discretionary={v.verdict === "discretionary"} size="md" /> : null}
             </span>
           </p>
           <p className="type-label text-muted-foreground tabular-nums">
@@ -1189,7 +1186,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               {v.verdict === "open" ? null : (
                 <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
                   {VERDICT_LABELS[v.verdict]}
-                  {v.aPlus ? " · A+" : ""}
+                  {v.letter ? ` · ${LETTER_LABELS[v.letter].short}` : ""}
                 </span>
               )}
             </p>

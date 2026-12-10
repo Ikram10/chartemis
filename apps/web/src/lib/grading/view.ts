@@ -2,7 +2,7 @@
  * A stored grade as the screens draw it (4C-ii), from its snapshot only: never from the model as it
  * is now (CLAUDE.md non-negotiable 3). Pure, so it is tested and shared by every view.
  */
-import { isOverRiskCap, type GradeSnapshot, type RuleKind, type RuleResult } from "@chartemis/core";
+import { isOverRiskCap, letterGrade, type GradeSnapshot, type LetterGrade, type RuleKind, type RuleResult } from "@chartemis/core";
 import type { StarGrade } from "@/components/star-rating";
 import { sectionIn } from "./figures";
 
@@ -28,7 +28,7 @@ export interface GradeView {
   readonly hardRules: readonly ViewRule[];
   readonly modelName: string;
   /** As saved (non-negotiable 2: the screens never re-decide a stored verdict). */
-  readonly stored: { readonly verdict: "ok" | "rule-break" | "discretionary"; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number };
+  readonly stored: { readonly verdict: "ok" | "rule-break" | "discretionary"; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number; readonly open?: boolean };
 }
 
 const ruleOf = (r: GradeSnapshot["groups"][number]["rules"][number]): ViewRule => ({ id: r.id, text: r.text, kind: r.kind, result: r.result, reason: r.reason ?? null });
@@ -61,6 +61,8 @@ export function gradeView(s: GradeSnapshot, saved?: { readonly verdict: "ok" | "
       basis: s.score.basis,
       passed: s.score.passed,
       total: s.score.total,
+      // Not fully graded: no letter (as `letterOfSnapshot`).
+      open: s.verdict === "open",
     },
   };
 }
@@ -92,4 +94,22 @@ export function disciplineOfRatings(ratings: readonly (RatingView | null | undef
   const decided = rated.reduce((n, r) => n + r.grades.length, 0);
   const passed = rated.reduce((n, r) => n + r.grades.filter((g) => g.passed).length, 0);
   return { score: decided ? (passed / decided) * 100 : null, graded: rated.length };
+}
+
+/**
+ * A stored grade's letter (A+, A, B, ✕; Ikram 10 Dec 2026) from its snapshot and saved A+, or null
+ * while it is not fully graded. `dataFlag` (Q80) withholds A+, as every screen does. Never decided from the model as it is now (non-negotiable 3).
+ */
+export function letterOfSnapshot(s: GradeSnapshot, aPlus: boolean, dataFlag = false): LetterGrade | null {
+  if (s.verdict === "open") return null;
+  return letterGrade({
+    verdict: s.verdict,
+    // Q80: an unresolved No stop or Data quality flag withholds A+, as the star rating does.
+    aPlus: aPlus && !dataFlag,
+    passed: s.score.passed,
+    total: s.score.total,
+    passMark: s.model.passMark,
+    hardMiss: s.groups.some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed")),
+    overRiskCap: isOverRiskCap(s.riskPct, s.riskCapPct),
+  });
 }
