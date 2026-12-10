@@ -552,9 +552,10 @@ test("Audit P2-6 and P2-4: the session list shows compact marks, A+ with its lau
   await expect(list.getByTitle("A+").first()).toBeAttached();
   await expect(list.getByText(/sections · Within the rules$/).first()).toBeAttached();
   const again = list.getByRole("button", { name: "Grade again #1", exact: true });
-  await expect(again).toHaveCSS("opacity", "0");
+  await expect(again).toBeVisible();
+  await expect(again).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
   await again.focus();
-  await expect(again).toHaveCSS("opacity", "1");
+  await expect(again).not.toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
 });
 
 test("Audit P2-3: a sample milestone says what it means and links Compare", async ({ page }) => {
@@ -572,5 +573,5 @@ test("Audit P1-4: Compare gives the gap a likely range and says whether it could
   await settled(page);
   const hero = page.locator("section[aria-labelledby='cmp-gap']");
   await expect(hero).not.toContainText("differences may be noise");
-  await expect(hero.getByRole("note")).toHaveText(/likely range includes 0|whole likely range is (below|above) 0|too few to judge the gap/);
+  await expect(hero.getByRole("note")).toHaveText(/likely range includes 0|likely (trails|beats) the backtest|too few to judge the gap/);
 });

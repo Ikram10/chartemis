@@ -1856,6 +1856,15 @@
 - **0035 on staging (10 Dec 2026, Ikram's go-ahead; prod untouched):** only 0035 was pending. Applied through the Supabase connector (base64) with its history row (`0035 weekly_reviews`); the stored statement matches the file (md5); `save_weekly_review` is definer with `search_path=""`, signed-in execute only, anon none; `weekly_reviews` has RLS, one SELECT policy and no write grants. The security advisor lists 47 user functions (the 46 before plus `save_weekly_review`), `rls_auto_enable` and the leaked-password note. `weekly_rls.sql` on staging still to run (it deletes rows, so it runs from Ikram's CLI).
 - **In a cloud container:** the repo's Playwright pins a browser the container lacks; use an uncommitted config with `launchOptions: { executablePath: "/opt/pw-browsers/chromium" }` (add it to `.git/info/exclude`), and set `NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=placeholder` for build and e2e. Run vitest from the repo root.
 
+## Backtest polish from the 9 Dec audit (10 Dec 2026; branch `claude/project-thread-0xzvyg`; no migration)
+- **Ikram chose (10 Dec):** the backtest polish batch next (audit P2-3, P2-4, P2-6, P2-7, P1-4).
+- **P1-4:** Compare's gap hero shows the likely range of live − backtest expectancy (core `meanDiffRange`, proposed in feature-parity "Gap range on Compare") and a verdict in place of "differences may be noise"; each side's expectancy shows its own range.
+- **P2-6 and P2-4:** the session list's Grade column is one compact mark (✓ Within, the A+ laurel, ✕ Rule break, – Discretionary), the full line for screen readers and as a tooltip; Grade again at half strength until its row is hovered or focused (full where there is no hover). A+ comes from the review's saved flag (`BacktestTrade.aPlus`). The Dashboard's Scores card shows the period's A+ count.
+- **P2-3:** sample milestones at 30, 50 and 100 trades with R on the running strip, with Compare with live and one brass sweep (kept in this browser). Lab: `/lab/app-shell/backtest/mar/milestone` (a sample count; the session has 12).
+- **P2-7:** the workbench preview shows only figures that have a number (one line when none); Exit at buttons are hidden until their price is typed.
+- **Not done:** the screenshot thumbnail column (P2-6) needs signed links per row; left for later.
+- **Reviews:** ui-reviewer (major fixed: Grade again stays visible) and rules-auditor (no blockers; wording softened, the milestone counts trades with R, the gap range documented).
+
 ## Next actions, in order
 0. **Weekly review PR 2** is built (above): 0035 to staging on Ikram's go-ahead, then his test, then merge and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).

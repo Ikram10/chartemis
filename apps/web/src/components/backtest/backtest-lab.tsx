@@ -6,7 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, CircleX, Flag, Trash2, TriangleAlert } from "lucide-react";
+import { Check, CircleX, Flag, Minus, Trash2, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, rAxis, stepOf } from "@/components/charts/chart-theme";
 import { APlusLaurel } from "@/components/a-plus-laurel";
@@ -370,11 +370,11 @@ export function SessionPanes({ ticket, trades }: { ticket: ReactNode; trades: Re
 export type RemoveSessionTrade = (id: unknown, removed: unknown) => Promise<{ readonly ok: true; readonly id: string; readonly rev: number } | { readonly ok: false; readonly message: string }>;
 
 /**
- * "Grade again" only where you are (audit P2-6): shown on the row's hover or focus, so 20 rows don't
- * repeat it; still a tab stop, and always shown below md, where there is no hover.
+ * "Grade again" quiet until you are on its row (audit P2-6): muted text, its underline only on the row's
+ * hover or focus, so 20 rows don't shout it. Always visible (AA), and underlined where there is no hover.
  */
 const GRADE_AGAIN =
-  "type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-visible:opacity-100";
+  "type-label rounded-sm text-muted-foreground underline decoration-transparent underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-hover:decoration-current group-focus-within:decoration-current [@media(hover:none)]:decoration-current";
 
 /** A saved grade as one compact mark (audit P2-6): icon and a word, the full line in the tooltip and for screen readers. */
 function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
@@ -385,6 +385,8 @@ function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
       <Check aria-hidden className="size-4 text-muted-foreground" />
     ) : g.mark === "rule-break" ? (
       <CircleX aria-hidden className="size-4 text-crimson" />
+    ) : g.mark === "discretionary" || g.mark === "open" ? (
+      <Minus aria-hidden className="size-4 text-muted-foreground" />
     ) : null;
   return (
     <span className={cn("inline-flex items-center gap-1.5", g.tone)} title={g.text}>
@@ -714,7 +716,8 @@ export function RunningStrip({
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const small = isSmallSample(f.trades);
-  const milestone = sampleMilestone(milestoneTrades ?? f.trades);
+  // Trades with R, as Compare counts them (rules-auditor).
+  const milestone = sampleMilestone(milestoneTrades ?? f.withR);
   const sweepRef = useMilestoneSweep(session.id, milestone?.at ?? null);
   return (
     <section ref={sweepRef} aria-label="This session so far" className="card-surface relative flex flex-col gap-3 overflow-hidden p-5">
@@ -1188,10 +1191,11 @@ const GAP_RANGE_TIP = "If you kept trading these rules, the true difference betw
  * Audit P1-4: a judgement on the gap in place of "may be noise". A range that crosses 0 can't tell live
  * from backtest yet; one wholly below or above 0 says the gap is real at this sample.
  */
-export function gapVerdict(range: { readonly lo: number; readonly hi: number } | null): string {
+export function gapVerdict(range: { readonly lo: number; readonly hi: number } | null, smallSample = false): string {
   if (!range) return "Fewer than 10 trades with R on a side: too few to judge the gap yet.";
   if (range.lo <= 0 && range.hi >= 0) return "The likely range includes 0, so this gap could still be noise. More trades will narrow it.";
-  return range.hi < 0 ? "The whole likely range is below 0: live really does trail the backtest." : "The whole likely range is above 0: live really does beat the backtest.";
+  const side = range.hi < 0 ? "Live likely trails the backtest: the whole range is below 0" : "Live likely beats the backtest: the whole range is above 0";
+  return smallSample ? `${side}, though from fewer than 30 trades a side.` : `${side}.`;
 }
 
 function GapHero({ view }: { view: CompareView }) {
@@ -1206,7 +1210,7 @@ function GapHero({ view }: { view: CompareView }) {
         </h2>
         <span className={cn("type-kpi-hero tabular-nums", small && "text-muted-foreground")}>{gap === null ? "—" : formatR(gap)}</span>
         {view.gapRange ? (
-          <p className="type-label inline-flex items-center gap-1 tabular-nums text-foreground">
+          <p className="type-body inline-flex items-center gap-1 font-medium tabular-nums text-foreground">
             {`likely ${rangeR(view.gapRange.lo)} to ${rangeR(view.gapRange.hi)}`}
             <InfoTip label="About the likely range" text={GAP_RANGE_TIP} />
           </p>
@@ -1228,7 +1232,7 @@ function GapHero({ view }: { view: CompareView }) {
       </dl>
       {gap !== null ? (
         <p className="type-label flex basis-full flex-wrap items-center gap-2 text-muted-foreground" role="note">
-          {gapVerdict(view.gapRange)}
+          {gapVerdict(view.gapRange, view.smallSample)}
           {small ? <LowSamplePill text="Figures from fewer than 10 trades are greyed." /> : null}
         </p>
       ) : null}

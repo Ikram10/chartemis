@@ -1,6 +1,6 @@
 /**
  * Sample milestones in a backtest session (audit P2-3): the counts at which a strategy's figures start
- * to be evidence. Counted over the session's rule-following graded trades, as the sample goal is.
+ * to be evidence. Counted over the session's rule-following graded trades with an R, as Compare counts them.
  */
 export const SAMPLE_MILESTONES = [30, 50, 100] as const;
 export type SampleMilestone = (typeof SAMPLE_MILESTONES)[number];
