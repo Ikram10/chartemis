@@ -136,7 +136,7 @@ Grid of strategy cards (name, colour, win rate, net P&L, PF, trades). Detail pag
 ### 2.10 Progress Tracker (seen)
 Year heat map top; today's rules grouped Prepare / Trade / Reflect with check states; follow-rate per rule; streak and perfect days.
 
-*UI upgrade PR 4 (Ikram, 10 Dec 2026):* one **Discipline** card leads: the streak as the hero, today's score, and **Last 30 days** (the average day score over the 30 days before today, with a sparkline of those days; days with nothing decided are left out). Best streak and perfect days sit small beneath. The heat map starts at your journal start. Rule conditions carry an (i) tip, never a dotted underline. The Dashboard's Progress card shows the same 30-day average under today's score. No coaching line.
+*UI upgrade PR 4 (Ikram, 10 Dec 2026):* one **Discipline** card leads: the streak as the hero, today's score, and the **30-day average** (the average day score over the 30 days before today, with a sparkline of those days; days with nothing decided are left out). Best streak and perfect days sit small beneath. The heat map starts at your journal start. Rule conditions carry an (i) tip, never a dotted underline. The Dashboard's Progress card shows the same 30-day average under today's score. No coaching line.
 
 ### 2.11 Settings (seen)
 Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
