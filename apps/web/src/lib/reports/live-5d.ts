@@ -9,7 +9,7 @@
  *   day's (Q163 applied).
  */
 import type { Insight } from "@chartemis/core";
-import { dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
+import { addDays, dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
 import type { Dataset, LiveTrade } from "@/lib/analytics/dataset";
 import type { ParamsInput, SpecCategory } from "@/lib/analytics/filter-params";
 import { filterFromParams } from "@/lib/analytics/filter-params";
@@ -146,6 +146,41 @@ export function liveRecap(trades: readonly LiveTrade[], id: string, input: LiveR
   const summary = liveRecapList(trades, input).find((r) => r.id === id);
   const period = dueRecaps(trades, input.today).find((p) => recapId(p.kind, p.from) === id);
   if (!summary || !period || !isDayKey(period.from)) return null;
+  return recapOf(trades, period, summary, input);
+}
+
+/**
+ * A Mon–Fri week's recap figures for the weekly review, whether or not its recap is due yet (a week
+ * is reviewed from its Friday, its recap is due the Monday after) and whatever its trade count (the
+ * recap list needs 4). Null on a week with no trades.
+ */
+export function liveWeekRecap(trades: readonly LiveTrade[], monday: string, input: LiveRecapInput & { readonly backHref: string }): RepRecap | null {
+  if (!isDayKey(monday)) return null;
+  const period = { kind: "weekly" as const, from: monday, to: addDays(monday, 4), due: addDays(monday, 7) };
+  const count = trades.filter((t) => t.day >= period.from && t.day <= period.to && isWeekday(t.day)).length;
+  if (!count) return null;
+  const id = recapId("weekly", monday);
+  const summary: RepRecapSummary = {
+    id,
+    kind: "weekly",
+    label: `Week of ${dayLabel(monday)}`,
+    created: `${weekdayShort(period.due)} ${short(period.due)}`,
+    rangeLabel: span(period.from, period.to),
+    trades: count,
+    accountLabel: input.accountLabel,
+    sample: false,
+    viewed: input.viewed.has(id),
+    href: `${input.hrefBase}${id}`,
+  };
+  return recapOf(trades, period, summary, input);
+}
+
+function recapOf(
+  trades: readonly LiveTrade[],
+  period: { readonly kind: "weekly" | "monthly"; readonly from: string; readonly to: string },
+  summary: RepRecapSummary,
+  input: LiveRecapInput & { readonly backHref: string },
+): RepRecap {
   const inPeriod = trades.filter((t) => t.day >= period.from && t.day <= period.to && (period.kind === "monthly" || isWeekday(t.day)));
   const mistakes = categoryOf(input.library, "mistakes");
   const setups = categoryOf(input.library, "setups");

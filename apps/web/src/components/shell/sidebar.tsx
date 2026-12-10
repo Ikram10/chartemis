@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, History, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, History, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ShellVariant } from "./app-shell";
 
-export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "backtest" | "accounts" | "progress" | "help";
+export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "backtest" | "accounts" | "progress" | "review" | "help";
 
 interface NavItem {
   readonly id: NavId;
@@ -44,11 +44,13 @@ const APP_HREFS: Partial<Record<NavId, Route>> = {
   strategies: "/models",
   accounts: "/settings/accounts",
   progress: "/progress" as Route,
+  review: "/review" as Route,
   backtest: "/backtest" as Route,
 };
 
 const SECONDARY: readonly NavItem[] = [
   { id: "progress", label: "Progress Tracker", icon: ChartLine, href: "/lab/progress" },
+  { id: "review", label: "Weekly review", icon: CalendarCheck, href: "/lab/review" as Route },
   { id: "backtest", label: "Backtesting", icon: History, href: "/lab/backtest" as Route },
 ];
 
