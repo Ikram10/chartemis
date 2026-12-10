@@ -10,7 +10,7 @@ import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_LIST_ROWS } from "./app-shell-trades-list";
 import { FIXTURE_TRADES } from "./fixtures";
 
-export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates"] as const;
+export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates", "weekly"] as const;
 export type LabNotebookView = (typeof LAB_NOTEBOOK_VIEWS)[number];
 
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
@@ -78,6 +78,12 @@ export const LAB_NOTEBOOK: NotebookData = {
   currencies: { [FTMO_ACCOUNT.id]: FTMO_ACCOUNT.currency },
   days: [{ day: "2026-11-19", hasPlan: true, closed: false }, ...PAST_DAYS.map((d) => ({ day: iso(d), hasPlan: false, closed: true }))],
   offers: NOTE_TEMPLATE_LIBRARY.filter((t) => t.key === "full-review").map(({ key, name, kind, body }) => ({ key, name, kind, body })),
+  // The lab's two sample weekly reviews (lab/review-data.ts), opened on the lab review page.
+  weeklyReviews: ["2026-11-09", "2026-11-02"].map((week) => ({
+    week,
+    text: "Keep: Sample review: closing every trading day in the journal. · Stop: Sample review: taking an entry before the rule to watch is met. · Try: Sample review: checking the rule to watch before every entry.",
+    href: `/lab/review/${week}`,
+  })),
 };
 
 /** 19 Nov: the plan first saved at 07:12, the memo unfilled; open. 18 Nov: closed, nothing recorded. */

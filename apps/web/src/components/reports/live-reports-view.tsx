@@ -11,7 +11,7 @@ import type { CalendarView } from "@/lib/reports/calendar";
 import type { CompareGroupId, RepCompareSide } from "@/lib/reports/compare";
 import type { RepTagReport } from "@/lib/reports/figures";
 import type { LiveBucketBody } from "@/lib/reports/live-5d";
-import type { RepRecap, RepRecapSummary } from "@/lib/reports/recaps";
+import { parseRecapId, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "./bucket-report";
 import { CalendarTab } from "./calendar-tab";
 import { CompareTab } from "./compare-tab";
@@ -108,7 +108,7 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
           ) : body.tab === "recap" ? (
             <>
               {body.markViewed ? <MarkRecapViewed id={body.recap.id} /> : null}
-              <RecapView recap={body.recap} />
+              <RecapView recap={body.recap} reviewHref={weeklyReviewHref(body.recap.id)} />
             </>
           ) : body.tab === "what-if" ? (
             <WhatIfReport view={body.view} />
@@ -152,4 +152,10 @@ export function ReportsEmpty({ importHref, addAccountHref, hasAccount }: { impor
       }
     />
   );
+}
+
+/** A weekly recap's week to review (audit P1-2); null on a monthly recap. */
+function weeklyReviewHref(id: string): string | null {
+  const p = parseRecapId(id);
+  return p?.kind === "weekly" ? `/review/${p.from}` : null;
 }

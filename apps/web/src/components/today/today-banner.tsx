@@ -22,6 +22,7 @@ export function TodayBanner({
   stop = [],
   lastImport = null,
   room = null,
+  review = null,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -37,6 +38,8 @@ export function TodayBanner({
   lastImport?: { readonly text: string; readonly href: string } | null;
   /** The Today card's hero, the least room left today (audit P0-3), with the account named when there are several; null hides it. */
   room?: { readonly buffer: KnownBuffer; readonly account: string | null } | null;
+  /** From Friday, while this week has no review yet (audit P1-2): a link to it; null hides it. */
+  review?: { readonly href: string } | null;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -72,7 +75,7 @@ export function TodayBanner({
           {!prepared ? "Start today" : ungraded > 0 ? `Grade ${ungraded === 1 ? "1 trade" : `${ungraded} trades`}` : "Close the day"}
         </Link>
       )}
-      {stop.length || lastImport ? (
+      {stop.length || lastImport || review ? (
         <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2">
           {stop.length ? (
             <p role="status" className="type-label flex items-start gap-1.5 text-warn">
@@ -81,6 +84,11 @@ export function TodayBanner({
                 <span className="font-medium">Consider stopping for today.</span> {stop.join(" ")}
               </span>
             </p>
+          ) : null}
+          {review ? (
+            <Link href={review.href as Route} className="type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Review this week <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
+            </Link>
           ) : null}
           {lastImport ? (
             <Link href={lastImport.href as Route} className="type-label ml-auto text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">

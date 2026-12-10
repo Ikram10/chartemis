@@ -10,6 +10,7 @@ import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
 import { loadDayStatus } from "@/lib/journal/data";
+import { loadReviewDue, loadRuleToWatch } from "@/lib/review/live";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
 import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
@@ -290,7 +291,7 @@ async function TodayStatus() {
       unstable_rethrow(e);
       return fallback;
     });
-  const [views, lastImport] = await Promise.all([optional(challengeViews(), null), optional(loadLastImport(), null)]);
+  const [views, lastImport, review] = await Promise.all([optional(challengeViews(), null), optional(loadLastImport(), null), loadReviewDue(day.today)]);
   const view = views
     ? todayView({
         now: wallTime(new Date(), day.settings.timeZone),
@@ -314,13 +315,14 @@ async function TodayStatus() {
       stop={closed ? [] : stop}
       lastImport={reminder ? { text: reminder, href: "/import" } : null}
       room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
+      review={review}
     />
   );
 }
 
 async function Today({ place }: { place: "top" | "below" }) {
   // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
-  const [saved, views, { trades }, waiting, day] = await Promise.all([
+  const [saved, views, { trades }, waiting, day, watch] = await Promise.all([
     loadTradingSettings("/"),
     challengeViews(),
     accountTrades(),
@@ -330,6 +332,13 @@ async function Today({ place }: { place: "top" | "below" }) {
       unstable_rethrow(e);
       return null;
     }),
+    // The rule picked in last week's review (audit P1-2), read alongside; optional, so a failed read shows no line.
+    loadDayStatus("/")
+      .then((d) => (d.settings ? loadRuleToWatch("/", d.today) : null))
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
+        return null;
+      }),
   ]);
   const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   if (hasTrades !== (place === "below")) return null;
@@ -346,6 +355,7 @@ async function Today({ place }: { place: "top" | "below" }) {
       toGrade={waiting ? { count: waiting, href: "/grade" } : null}
       news={news}
       tradesToday={day?.settings ? day.summary.trades : null}
+      watch={watch}
     />
   );
 }

@@ -45,7 +45,7 @@ test("real Week view: each week's net as fixtures.md, Mon–Fri tiles, view tabs
   await expect(weeks.nth(0)).toContainText("+3.78R");
   await expect(weeks.nth(1)).toContainText("+3.03R");
   await expect(weeks.nth(2)).toContainText("+3.76R");
-  await expect(page.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Week", exact: true })).toHaveAttribute("aria-current", "page");
   // In $ mode the net is money; in privacy it reads R.
   await page.getByRole("radio", { name: "Account currency" }).click();
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("$10,554.45");

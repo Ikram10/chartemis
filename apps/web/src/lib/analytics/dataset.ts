@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { GradedItem } from "@/lib/grading/figures";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 import { inScope, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
-export { LIVE_SCOPE, type DatasetScope } from "./dataset-scope";
+export { JOURNAL_SCOPE, LIVE_SCOPE, type DatasetScope } from "./dataset-scope";
 
 /**
  * The analytics dataset (Phase 5A, docs/phases/phase-5.md "Approach"): one read per request of the

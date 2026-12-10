@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inScope, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
+import { inScope, JOURNAL_SCOPE, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
 
 const BT_TYPE = "type-backtest";
 const types = new Set([BT_TYPE]);
@@ -38,6 +38,18 @@ describe("scopeAccounts", () => {
   });
 });
 
+describe("the journal scope (the weekly review)", () => {
+  it("every active live account, whatever the header selects (Q145, Q152)", () => {
+    const archived = { id: "live-3", typeId: "type-eval", status: "archived" };
+    const mine = [{ ...live1, status: "active" }, { ...live2, status: "active" }, archived, { ...bt1, status: "active" }];
+    expect(scopeAccounts([], mine, types, JOURNAL_SCOPE).map((a) => a.id)).toEqual(["live-1", "live-2"]);
+  });
+  it("never reads a backtest trade", () => {
+    const ids = new Set(["live-1", "live-2"]);
+    expect(rows.filter((r) => inScope(r, ids, JOURNAL_SCOPE)).map((r) => r.id)).toEqual(["t-live-1", "t-live-2"]);
+  });
+});
+
 describe("the separation of live and backtest", () => {
   it("no backtest trade enters a live dataset, whatever is selected", () => {
     for (const selected of [all, [live1], [bt1, bt2], [live2, bt1]]) for (const id of read(selected, LIVE_SCOPE)) expect(BT_IDS.has(id)).toBe(false);
@@ -57,7 +69,7 @@ describe("the separation of live and backtest", () => {
 
 describe("scopeKey", () => {
   it("round-trips, so each scope has its own cached read", () => {
-    for (const s of [LIVE_SCOPE, { kind: "backtest" }, { kind: "backtest", session: "s-a" }] as const) expect(scopeFromKey(scopeKey(s))).toEqual(s);
+    for (const s of [LIVE_SCOPE, JOURNAL_SCOPE, { kind: "backtest" }, { kind: "backtest", session: "s-a" }] as const) expect(scopeFromKey(scopeKey(s))).toEqual(s);
     expect(new Set([scopeKey(LIVE_SCOPE), scopeKey({ kind: "backtest" }), scopeKey({ kind: "backtest", session: "s-a" })]).size).toBe(3);
   });
 });

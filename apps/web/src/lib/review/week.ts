@@ -234,7 +234,7 @@ export function reviewProblems(d: ReviewDraft, ruleIds: ReadonlySet<string>): Pa
   for (const f of REVIEW_FIELDS) {
     const v = d[f.id];
     if (LINE_BREAK.test(v)) out[f.id] = `${f.label} is one line.`;
-    else if (v.trim().length > REVIEW_LINE_MAX) out[f.id] = `${f.label} is at most ${REVIEW_LINE_MAX} characters.`;
+    else if ([...v.trim()].length > REVIEW_LINE_MAX) out[f.id] = `${f.label} is at most ${REVIEW_LINE_MAX} characters.`;
   }
   if (d.watchRuleId !== null && !ruleIds.has(d.watchRuleId)) out.watch = "Pick one of your active rules.";
   return out;

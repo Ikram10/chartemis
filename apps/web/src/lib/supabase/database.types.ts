@@ -1736,6 +1736,46 @@ export type Database = {
           },
         ]
       }
+      weekly_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          keep_line: string | null
+          rev: number
+          stop_line: string | null
+          try_line: string | null
+          updated_at: string
+          user_id: string
+          watch_rule_id: string | null
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          keep_line?: string | null
+          rev?: number
+          stop_line?: string | null
+          try_line?: string | null
+          updated_at?: string
+          user_id?: string
+          watch_rule_id?: string | null
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          keep_line?: string | null
+          rev?: number
+          stop_line?: string | null
+          try_line?: string | null
+          updated_at?: string
+          user_id?: string
+          watch_rule_id?: string | null
+          week_start?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1968,6 +2008,10 @@ export type Database = {
       save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
+        Returns: number
+      }
+      save_weekly_review: {
+        Args: { p: Json; p_rev: number; p_week: string }
         Returns: number
       }
       seed_account_types: {
