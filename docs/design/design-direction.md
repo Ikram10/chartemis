@@ -71,6 +71,8 @@ The queue of trades to grade is a **left rail** beside the grading panel from 12
 ### 2.4 Trade page (seen — the most important screen)
 Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
 
+*UI upgrade PR 3 (Ikram, 10 Dec 2026):* under the header a **result band**, its own card: "Net result · Win / Loss / Breakeven" (or "· No R"), the net as the page's hero (40px), then the other unit, Planned, Held and the grade at the right, with a thin left edge in laurel, terracotta or muted. The Stats tab no longer repeats the net; it opens on Result, Risk and Timing cards. A grade section already all met when first seen folds to one line.
+
 **Left column, four tabs: Stats · Strategy · Executions · Attachments.**
 - **Stats:** Net P&L large, then Side, Account, Size traded in the instrument's unit (lots, contracts, shares), Gross pips / ticks / points, Pip / tick value (V1.2, 6 Dec 2026; TradeZella: "Return per pip"; renamed by Ikram, 23 Nov 2026, Q73), Commissions & fees, Total swap, Net ROI, Gross P&L, Strategy link, a score bar, Price MAE/MFE, Running P&L sparkline, 5-star **Trade rating**. Below: **Profit target** and **Stop loss** (entered as a price with a quantity), Initial target, Trade risk, Planned R, Realized R, Average entry and exit, Entry and Exit time.
 - **Tag categories** under the stats, each a multi-select with "Manage tags": Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes. Chartemis adds **Model** as a first-class field above them (it is a tag category in the taxonomy but not yet created in TradeZella). On SLQ trades, Trend, Point of Interest and Premium/Discount are hidden, and Setups also offers `pro trend` / `counter trend` (pick one) and `pd swept` (playbook §8, 18 Nov 2026).
@@ -109,7 +111,8 @@ Three columns: folders (All notes, Favorites, Trade Notes, Daily Journal, Sessio
 ### 2.8 Reports (seen)
 Tabs: **Performance · Overview · Reports ▾ · Compare · Calendar · Recaps & Insights.**
 - **Performance:** two charts with a metric picker, "+ Add metric" and a grouping control (Day), then Summary / Days / Trades tabs of KPIs.
-- **Overview:** long two-column stats table with a gross/net switch.
+- **Overview:** long two-column stats table with a gross/net switch. *UI upgrade PR 4 (Ikram, 10 Dec 2026):* the rows sit under four headings, **Result, Trades, Days, Risk**; how a figure is worked out lives in its (i) tip, not in the row; "Average realized R" is dropped (the same figure as expectancy).
+- **Left nav (PR 4):** from 1024px only the group holding the current report is open; the others fold to their title and count, one click to open. Below 1024px every link stays in one row.
 - **Reports ▾ → Tags:** one tab per tag category (Trend, Setups, Execution Window, News, Point of Interest, Premium/Discount, Session, Mistakes). Each tab: four headline cards (best performing, least performing, most active, best win rate), two charts with metric pickers, a Summary table (Win %, Net P&L, Trade count, Avg daily volume, Avg win, Avg loss) and a **Cross analysis** grid of tag against symbol with Win rate / P&L / Trades toggles.
 - **Compare:** two filter groups (Symbol, Tags, Side, Trade P&L, start/end date) and **Generate report**. *Chartemis (5D, 30 Nov 2026):* each group takes the whole Filters panel and its own date range, kept in the URL; the header's filters don't apply there.
 - **Calendar:** year view, month view with a P&L per week, an overall win-rate card and a statistics table.
@@ -132,6 +135,8 @@ Grid of strategy cards (name, colour, win rate, net P&L, PF, trades). Detail pag
 
 ### 2.10 Progress Tracker (seen)
 Year heat map top; today's rules grouped Prepare / Trade / Reflect with check states; follow-rate per rule; streak and perfect days.
+
+*UI upgrade PR 4 (Ikram, 10 Dec 2026):* one **Discipline** card leads: the streak as the hero, today's score, and the **30-day average** (the average day score over the 30 days before today, with a sparkline of those days; days with nothing decided are left out). Best streak and perfect days sit small beneath. The heat map starts at your journal start. Rule conditions carry an (i) tip, never a dotted underline. The Dashboard's Progress card shows the same 30-day average under today's score. No coaching line.
 
 ### 2.11 Settings (seen)
 Left rail (icon-only when collapsed): Profile, Notifications, Accounts, Trading, Rules & Fees, Notebook, Content, Logs, Connections. Page content is a centred column about 700px wide.
@@ -200,6 +205,8 @@ Radius by role (design refresh Phase 2, 7 Dec 2026): **16 panels** (cards, dialo
 Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading area, 4px rounded bar ends with 2px gaps, grid at 6% opacity, crosshair + tooltip on every chart. Trade chart (V2) shows clear execution markers.
 
 **Design refresh Phase 3 (Ikram, 8 Dec 2026):** daily bars have 3px ends, a firmer zero line, and only the best and worst days carry their figure (one more grid step below when the worst day reaches the floor). Calendar days are tinted by size: laurel or terracotta at 16–40% (the month's biggest |R|, never under a 2R scale, sets the top), ink text with a sign, no outline; breakeven keeps its dotted outline; the week column keeps its sign colour.
+
+**UI upgrade PR 4 (Ikram, 10 Dec 2026):** the drawdown line is quieter than the hunt line (1.5px at 75%, half the area), so the curve that matters leads. Calendar days with no trades have no fill, only the hairline grid. Challenge cards list balance, target, floors and trading days as plain 20px figures, five across in the Dashboard strip (two across on the account page, under its hero); a floor that is clear carries no chip, only an exception (limit hit, needs open P&L) does.
 
 ### 5.5 Motion
 150 ms ease-out for UI; no count-up on figures (a number that moves on its own reads wrong at first glance; V1.1 P0-4, 4 Dec 2026); skeletons shaped like the content. `prefers-reduced-motion` disables all of it.

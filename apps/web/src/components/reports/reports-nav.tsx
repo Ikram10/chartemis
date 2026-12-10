@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { ExportPdfButton, PrintSlogan } from "./export-pdf";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,9 @@ const linkClass = (active: boolean, indent = false) =>
  * Edge · Review · Tools, in place of the tab row and its two menus, so every report is one click away
  * and the one you are on is named. Below `lg` the same links scroll in one row.
  */
+/** The groups opened this visit, so moving between reports doesn't fold them again. */
+let rememberedGroups: ReadonlySet<string> = new Set();
+
 export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "", exportPdf = false }: ReportsNavProps) {
   const q = query ? `?${query}` : "";
   const shows = (t: ReportsTab) => tabs.includes(t);
@@ -77,9 +81,13 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     { title: "Tools", entries: TOOL_TABS.map((b) => entry(b.id, b.label)) },
   ];
 
+  // UI upgrade PR 4 (Ikram, 10 Dec 2026): from `lg` only the group you are in stays open; the others
+  // fold to their title, one click to open. Below `lg` every link stays in the one scrolling row.
+  // Groups you opened stay open as you move between reports (kept for this visit, not stored).
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(rememberedGroups));
   return (
     <>
-      <nav aria-label="Reports" className="flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
+      <nav aria-label="Reports" className="relative flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
         <div className="flex gap-4 max-lg:flex-row lg:flex-col">
           {groups.map((g) => {
             const shown = g.entries.filter((e) => shows(e.tab));
@@ -87,8 +95,46 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
             const tagsHere = shown.some((e) => e.tab === "tags");
             return (
               <div key={g.title} className="flex shrink-0 gap-1 max-lg:flex-row max-lg:items-center lg:flex-col">
-                <p className="type-micro px-2.5 text-muted-foreground max-lg:sr-only">{g.title}</p>
-                <ul className="flex gap-0.5 max-lg:flex-row lg:flex-col">
+                {(() => {
+                  const current = shown.some((e) => e.active);
+                  const open = current || opened.has(g.title);
+                  return (
+                    <>
+                      <p className="type-micro px-2.5 text-muted-foreground lg:hidden max-lg:sr-only">{g.title}</p>
+                      {current ? (
+                        // The group you are in stays open: a plain heading, not a control that can't act.
+                        <p className="type-micro flex h-7 items-center gap-1 px-2.5 text-muted-foreground max-lg:hidden">
+                          <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 rotate-90" />
+                          {g.title}
+                        </p>
+                      ) : (
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={`reports-nav-${g.title}`}
+                        onClick={() =>
+                          setOpened((o) => {
+                            const next = new Set(o);
+                            if (next.has(g.title)) next.delete(g.title);
+                            else next.add(g.title);
+                            rememberedGroups = next;
+                            return next;
+                          })
+                        }
+                        className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:hidden"
+                      >
+                        <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
+                        {g.title}
+                        {open ? null : (
+                          <span className="ml-auto tabular-nums">
+                            <span aria-hidden>{shown.length}</span>
+                            <span className="sr-only">{`, ${shown.length} ${shown.length === 1 ? "report" : "reports"}`}</span>
+                          </span>
+                        )}
+                      </button>
+                      )}
+                      <GroupLinks id={`reports-nav-${g.title}`} label={g.title} open={open}>
+
                   {shown.map((e, i) => (
                     <li key={e.key}>
                       {/* "Tags" heads the tag reports, so each one reads as part of it. */}
@@ -99,7 +145,10 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                       </Link>
                     </li>
                   ))}
-                </ul>
+                      </GroupLinks>
+                    </>
+                  );
+                })()}
               </div>
             );
           })}
@@ -115,10 +164,19 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   );
 }
 
+/** A group's links: always shown in the row below `lg`; folded from `lg` unless open. */
+function GroupLinks({ id, label, open, children }: { id: string; label: string; open: boolean; children: ReactNode }) {
+  return (
+    <ul id={id} aria-label={label} className={cn("flex gap-0.5 max-lg:flex-row lg:flex-col", !open && "lg:hidden")}>
+      {children}
+    </ul>
+  );
+}
+
 /** The Reports frame: the sub-nav on the left from `lg`, the report beside it. */
 export function ReportsLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-4">{nav}</div>
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>

@@ -48,7 +48,10 @@ test("Custom stats: after a loss lists the five trades, linked", async ({ page }
 
 test("Tools: the three tools are reachable from the Reports sub-nav", async ({ page }) => {
   await open(page, "/lab/reports/performance");
-  await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Pivot grid" }).click();
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  // Other groups fold until opened (UI upgrade PR 4).
+  await nav.getByRole("button", { name: /^Tools/ }).click();
+  await nav.getByRole("link", { name: "Pivot grid" }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/pivot/);
 });
 

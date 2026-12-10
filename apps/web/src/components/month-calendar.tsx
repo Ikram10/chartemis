@@ -53,7 +53,8 @@ const CELL = {
   win: "",
   loss: "",
   breakeven: "outline-1 -outline-offset-1 outline-dotted outline-muted-foreground/60",
-  empty: "bg-raised/50",
+  // A day with no trades has no fill (UI upgrade PR 4), so only traded days read as data.
+  empty: "",
 } as const;
 
 const TINT_COLOUR = { win: "var(--color-laurel)", loss: "var(--color-terracotta)" } as const;

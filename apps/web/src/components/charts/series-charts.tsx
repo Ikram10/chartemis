@@ -265,7 +265,7 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={colors.loss} stopOpacity={0} />
-                <stop offset="100%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity} />
+                <stop offset="100%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity * 0.5} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
@@ -286,8 +286,11 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
             <Area
               type="step"
               dataKey="drawdown"
+              // Quieter than the hunt line (UI upgrade PR 4): a thinner, softer line and a fainter fill,
+              // so the drawdown reads as context beside the cumulative curve, not a second hero.
               stroke={colors.loss}
-              strokeWidth={chartTheme.line.strokeWidth}
+              strokeOpacity={0.75}
+              strokeWidth={1.5}
               fill={`url(#${gradientId})`}
               dot={false}
               activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}

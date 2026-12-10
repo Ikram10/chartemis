@@ -175,5 +175,6 @@ test("Mood & psychology sample: labelled as sample values", async ({ page }) => 
 test("the Reports sub-nav lists the five bucket reports", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
+  await nav.getByRole("button", { name: /^Edge/ }).click();
   for (const name of ["Day & time", "Symbols", "Risk", "Wins vs losses", "Mood & psychology"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
 });

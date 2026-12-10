@@ -27,7 +27,7 @@ for (const theme of THEMES) {
 
 test("today shows 4 of 4 decided with two open (journal late, Q72; Day closed open until the day ends)", async ({ page }) => {
   await open(page, "/lab/progress");
-  const todayCard = page.locator("section[aria-labelledby=progress-today]");
+  const todayCard = page.locator("section[aria-labelledby=progress-streak]");
   await expect(todayCard).toContainText("4/4");
   await expect(todayCard).toContainText("4 met of 4 decided");
   await expect(todayCard).toContainText("2 open");

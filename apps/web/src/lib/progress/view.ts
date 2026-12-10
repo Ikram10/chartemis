@@ -163,3 +163,31 @@ export function closedShare(days: readonly ProgressDay[]): RuleSummary["average"
   if (!checks.length) return { kind: "text", text: "No days to close yet" };
   return { kind: "text", text: `${checks.filter((c) => c.outcome === "met").length} of ${checks.length} days closed` };
 }
+
+/** One past day's score on the 30-day trend line (UI upgrade PR 4). */
+export interface ScorePoint {
+  readonly date: string;
+  readonly label: string;
+  /** Rules met ÷ decided, 0–1. */
+  readonly score: number;
+}
+
+/**
+ * Your norm (UI upgrade PR 4, Ikram 10 Dec 2026, the Whoop part): the day scores of the last `span`
+ * calendar days before today that had something decided, oldest first, and their average. Today is
+ * left out, so an open day never moves the norm it is compared with. Days with nothing decided are skipped.
+ */
+export function scoreTrend(days: readonly ProgressDay[], today: ProgressDay, span = 30): { points: ScorePoint[]; average: number | null } {
+  const end = Date.parse(`${today.date}T00:00:00Z`);
+  const start = end - span * 86_400_000;
+  const points = days
+    .filter((d) => !d.isToday && d.score.score !== null)
+    .filter((d) => {
+      const t = Date.parse(`${d.date}T00:00:00Z`);
+      return t >= start && t < end;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => ({ date: d.date, label: d.label, score: d.score.score! }));
+  const average = points.length ? points.reduce((s, p) => s + p.score, 0) / points.length : null;
+  return { points, average };
+}

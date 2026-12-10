@@ -82,7 +82,11 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
 
 test("the Reports sub-nav lists the tag reports (V1.1 P1-3)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
-  await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Mistakes", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  // Other groups fold until opened (UI upgrade PR 4).
+  await expect(nav.getByRole("button", { name: /^Edge/ })).toHaveAttribute("aria-expanded", "false");
+  await nav.getByRole("button", { name: /^Edge/ }).click();
+  await nav.getByRole("link", { name: "Mistakes", exact: true }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
 });
 

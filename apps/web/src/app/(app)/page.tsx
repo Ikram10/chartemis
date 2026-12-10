@@ -11,6 +11,7 @@ import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
 import { loadDayStatus, loadJournal } from "@/lib/journal/data";
 import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
+import { scoreTrend } from "@/lib/progress/view";
 import { loadReviewDue, loadRuleToWatch } from "@/lib/review/live";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
@@ -245,7 +246,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
         progressAside={<ProgressAside href="/progress" />}
         progress={
           journal && journal.settings && journal.progress ? (
-            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" />
+            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
           ) : (
             <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
           )
