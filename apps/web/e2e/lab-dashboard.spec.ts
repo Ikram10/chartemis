@@ -116,12 +116,12 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
-test("UI upgrade PR 2: the live twin draws its seven cards on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
+test("UI upgrade PR 2: the live twin draws its eight cards on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
   await openDashboard(page, "midnight", "/lab/app-shell/with-trades?side=long");
-  for (const name of ["Cumulative net R", "Scores", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised"])
+  for (const name of ["Cumulative net R", "Scores", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised", "Progress tracker"])
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
-  // The Progress card and the scatter plots left the Dashboard (the streak is in the top bar; the plots on Reports → Day & time).
-  for (const name of ["Progress tracker", "Trade time performance", "Trade duration performance"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
+  // The scatter plots left the Dashboard (Reports → Day & time); the Progress card is back, slim (Ikram, 10 Dec 2026).
+  for (const name of ["Trade time performance", "Trade duration performance"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^13 days discipline streak/ })).toHaveAttribute("href", "/lab/progress");
   // The app hides Open positions until they exist (Q123).
   await expect(page.getByRole("tab", { name: "Open positions" })).toHaveCount(0);

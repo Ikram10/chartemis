@@ -9,7 +9,8 @@ import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnava
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
-import { loadDayStatus } from "@/lib/journal/data";
+import { loadDayStatus, loadJournal } from "@/lib/journal/data";
+import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
 import { loadReviewDue, loadRuleToWatch } from "@/lib/review/live";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
@@ -190,7 +191,12 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     unstable_rethrow(e);
     return null;
   });
-  const [journaled, fills, library, costTrades] = await Promise.all([
+  // The Progress card is optional: a failed read shows a line in its place.
+  const [journal, journaled, fills, library, costTrades] = await Promise.all([
+    loadJournal("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
     journaledDays(shown.year, shown.month).catch((e: unknown) => {
       unstable_rethrow(e);
       return new Set<string>();
@@ -236,6 +242,14 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
         ruleCost={ruleCost}
+        progressAside={<ProgressAside href="/progress" />}
+        progress={
+          journal && journal.settings && journal.progress ? (
+            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" />
+          ) : (
+            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+          )
+        }
       />
     </Greyed>
   );

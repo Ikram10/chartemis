@@ -11,7 +11,10 @@ import { STARTING_BALANCE } from "@/lab/fixtures";
 import { TODAY_STAGES, TODAY_UNGRADED, type TodayStage } from "@/lab/start-my-day-data";
 import { FIXTURE_TODAY } from "@/lab/system-data";
 import { cn } from "@/lib/utils";
+import { progressHeatMap } from "@/lab/dashboard-data";
+import { today as todayProgress } from "@/lab/progress-data";
 import { DashboardGrid } from "./dashboard-grid";
+import { ProgressAside, ProgressCardBody } from "./progress-card";
 import { KpiRow } from "./kpi-row";
 
 const CURRENT_STEP_HREF: Readonly<Record<TodayStage["id"], Route>> = {
@@ -71,7 +74,14 @@ export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "he
         startBalance={STARTING_BALANCE}
         openPositions
         calendar={{ month: calendarMonth(LAB_DASHBOARD.daily, 2026, 11, LAB_JOURNALED), today: FIXTURE_TODAY }}
+        progress={<LabProgress />}
+        progressAside={<ProgressAside href="/lab/progress" />}
       />
     </>
   );
+}
+
+/** The Progress tracker card on the fixture month: the heat map and today's score (the streak is in the top bar). */
+export function LabProgress({ todayHref = "/lab/start-my-day/plan" as Route }: { todayHref?: Route }) {
+  return <ProgressCardBody cells={progressHeatMap()} today={todayProgress().score} todayHref={todayHref} />;
 }

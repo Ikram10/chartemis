@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { Route } from "next";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -100,6 +102,9 @@ export interface DashboardGridProps {
   readonly startBalance: number | null;
   /** Rules costing you most this month (V1.1 P1-12, F11): the top three fold into Scores (UI upgrade PR 2); omit to leave it out. */
   readonly ruleCost?: RuleCostProps;
+  /** The Progress tracker card's content (the lab and the app read different journals); omit to leave the card out. */
+  readonly progress?: ReactNode;
+  readonly progressAside?: ReactNode;
   readonly calendar: { readonly month: CalendarMonth; readonly today?: number; readonly nav?: { readonly prev: Route; readonly next: Route; readonly current: Route } };
   /** Links each recent trade to its page: this prefix plus the trade's id (a string, so a server page can pass it). */
   readonly tradeHrefBase?: string;
@@ -117,7 +122,7 @@ export interface DashboardGridProps {
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
-export function DashboardGrid({ figures: f, startBalance, ruleCost, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
+export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, progressAside, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
@@ -273,9 +278,14 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, calendar, tr
       >
         <MonthCalendar compact className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
       </DashboardCard>
-      <DashboardCard id="daily" className="xl:col-span-2" title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
+      <DashboardCard id="daily" className={progress ? undefined : "xl:col-span-2"} title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
         <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
       </DashboardCard>
+      {progress ? (
+        <DashboardCard id="progress" title="Progress tracker" definition="Each weekday's Progress Tracker score: rules met ÷ rules decided." aside={progressAside}>
+          {progress}
+        </DashboardCard>
+      ) : null}
       <DashboardCard id="recent" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
         <Tabs defaultValue="recent" className="flex flex-col gap-3">
           <TabsList>
