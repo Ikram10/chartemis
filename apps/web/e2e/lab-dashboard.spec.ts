@@ -170,14 +170,15 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
 test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
-  // A split bar with every letter's count in a fixed place; read out (and copied) as one line. The fixture month: 7 A+, 2 B, 2 rule breaks.
+  // One figure, % A or better, with the counts muted beneath (only letters with trades). The fixture month: 7 A+, 2 B, 2 rule breaks = 64%.
   const mix = scores.locator("[data-grade-mix]");
-  await expect(mix).toHaveAttribute("aria-label", "Grades: 7 A+, 2 B, 2 rule breaks");
-  await expect(mix.locator('figcaption [data-letter="A"]')).toHaveText(/^A\s*0$/);
-  await expect(mix.locator('figcaption [data-letter="X"]')).toHaveText(/2$/);
+  await expect(mix).toHaveAttribute("aria-label", "Grades: 64% A or better, of 11; 7 A+, 2 B, 2 rule breaks");
+  await expect(mix.locator("[data-a-or-better]")).toHaveText("64%");
+  await expect(mix.locator('figcaption [data-letter="A"]')).toHaveCount(0);
+  await expect(mix.locator('figcaption [data-letter="X"]')).toHaveText(/2\s*✕$/);
   // The Grade filter keeps only the letters picked.
   await page.goto("/lab/app-shell/with-trades?grade=A%2B");
-  await expect(mix).toHaveAttribute("aria-label", "Grades: 7 A+");
+  await expect(mix).toHaveAttribute("aria-label", "Grades: 100% A or better, of 7; 7 A+");
 });
 
 test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {

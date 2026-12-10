@@ -169,7 +169,7 @@ export function AppDashboard({
           <Band id="band-edge" title="Your edge" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-2 [&:not(:has(>:not(h2)))]:hidden">
             {widgets}
           </Band>
-          <Band id="band-account" title="Your account today" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-1 [&:not(:has(>div:not(:empty)))]:hidden">
+          <Band id="band-account" title="Your account today" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-1 md:group-has-[[data-dashboard-grid]]/bands:mt-6 [&:not(:has(>div:not(:empty)))]:hidden">
             <div className="flex flex-col gap-6 empty:hidden">{todayBelow}</div>
             <div className="flex flex-col gap-6 empty:hidden">{cards}</div>
           </Band>
@@ -182,13 +182,12 @@ export function AppDashboard({
   );
 }
 
-/** A labelled band of the Dashboard: a hairline heading over its cards (audit P2-8). */
+/** A labelled band of the Dashboard: a quiet muted label over its cards, no rule (audit P2-8; quieter, Ikram 10 Dec 2026). */
 function Band({ id, title, className, headingClassName, children }: { id: string; title: string; className?: string; headingClassName?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className={cn("flex flex-col gap-4", className)}>
-      <h2 id={id} className={cn("type-body flex items-center gap-3 font-medium text-foreground", headingClassName)}>
+    <section aria-labelledby={id} className={cn("flex flex-col gap-2", className)}>
+      <h2 id={id} className={cn("type-label font-normal text-muted-foreground", headingClassName)}>
         {title}
-        <span aria-hidden className="h-px flex-1 bg-(--control-border)" />
       </h2>
       {children}
     </section>

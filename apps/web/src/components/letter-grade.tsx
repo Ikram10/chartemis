@@ -85,39 +85,44 @@ export function LetterCounts({ counts, label, className }: { counts: Readonly<Re
   );
 }
 
-const MIX_FILL: Record<LetterGrade, string> = {
-  "A+": "bg-foreground",
-  A: "bg-foreground/55",
-  B: "bg-muted-foreground/40",
-  X: "bg-crimson",
-};
+/** The share of scored trades graded A or better (A+ counts), rounded; null with none scored. */
+export function aOrBetterPct(counts: Readonly<Record<LetterGrade, number>>): number | null {
+  const total = LETTER_ORDER.reduce((n, l) => n + counts[l], 0);
+  return total ? Math.round(((counts["A+"] + counts.A) / total) * 100) : null;
+}
 
 /**
- * The period's grade mix on the Scores card (Ikram, 10 Dec 2026): one bar split by letter, built like
- * the W/BE/L split, with every letter's count beneath in a fixed place (a letter with none is faded,
- * so nothing moves between periods). Discretionary trades have no letter and are counted apart.
+ * The period's grades on the Scores card (Ikram, 10 Dec 2026): one figure, the share graded A or better,
+ * with the counts small and muted beneath (only letters with trades; ✕ keeps its crimson). No bar.
+ * Discretionary trades have no letter and are counted apart.
  */
 export function GradeMix({ counts, discretionary = 0, label, className }: { counts: Readonly<Record<LetterGrade, number>>; discretionary?: number; label: string; className?: string }) {
   const total = LETTER_ORDER.reduce((n, l) => n + counts[l], 0);
   const shown = LETTER_ORDER.filter((l) => counts[l] > 0);
-  const spoken = `${label}: ${total ? countsText(counts, shown) : "none"}${discretionary ? `; ${discretionary} discretionary, no letter` : ""}`;
+  const pct = aOrBetterPct(counts);
+  const spoken = `${label}: ${pct === null ? "none scored" : `${pct}% A or better, of ${total}; ${countsText(counts, shown)}`}${discretionary ? `; ${discretionary} discretionary, no letter` : ""}`;
   return (
-    <figure role="img" aria-label={spoken} className={cn("flex w-full flex-col gap-2", className)} data-grade-mix>
+    <figure role="img" aria-label={spoken} className={cn("flex w-full flex-col gap-1", className)} data-grade-mix>
       <div className="flex items-baseline justify-between gap-3" aria-hidden>
         <span className="type-label text-muted-foreground">{label}</span>
         {discretionary ? <span className="type-micro text-muted-foreground">+ {discretionary} discretionary, not scored</span> : null}
       </div>
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-[3px] bg-raised" aria-hidden>
-        {total > 0 ? shown.map((l) => <span key={l} className={MIX_FILL[l]} style={{ flexGrow: counts[l], flexBasis: 0, minWidth: 3 }} />) : null}
+      <div className="flex items-baseline gap-2" aria-hidden>
+        <span className="type-section-title tabular-nums text-foreground" data-a-or-better>
+          {pct === null ? "—" : `${pct}%`}
+        </span>
+        <span className="type-label text-muted-foreground">A or better{total ? ` · of ${total}` : ""}</span>
       </div>
-      <figcaption className="grid grid-cols-4" aria-hidden>
-        {LETTER_ORDER.map((l) => (
-          <span key={l} data-letter={l} className={cn("flex items-baseline gap-1.5 tabular-nums", counts[l] === 0 && "opacity-40")}>
-            <span className={cn("type-label font-semibold", TONE[l])}>{LETTER_LABELS[l].short}</span>
-            <span className="type-label text-foreground">{counts[l]}</span>
-          </span>
-        ))}
-      </figcaption>
+      {shown.length ? (
+        <figcaption className="type-micro tabular-nums text-muted-foreground" aria-hidden>
+          {shown.map((l, i) => (
+            <span key={l} data-letter={l}>
+              {i > 0 ? " · " : null}
+              {counts[l]} <span className={l === "X" ? TONE.X : undefined}>{LETTER_LABELS[l].short}</span>
+            </span>
+          ))}
+        </figcaption>
+      ) : null}
     </figure>
   );
 }
