@@ -12,10 +12,10 @@ import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/dis
 import { isSmallSample } from "@/components/sample-size";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { MASK, useViewMode } from "@/lib/view-mode";
-import { STAGES, type ProgressCheckRow, type ProgressDay, type ProgressView, type RuleSummary } from "@/lib/progress/view";
+import { scoreTrend, STAGES, type ProgressCheckRow, type ProgressDay, type ProgressView, type RuleSummary } from "@/lib/progress/view";
+import { ScoreSparkline } from "@/components/charts/score-sparkline";
 
 /** Each outcome has an icon and a word; colour is never the only cue. A missed habit is a warning (ochre); crimson stays for rule breaks, laurel and terracotta for trade results. */
 const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; tone: string }> = {
@@ -98,29 +98,56 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export function ProgressTracker({ view }: { view: ProgressView }) {
   const { summary, today: t, summaries: rules } = view;
   const counts = journalCounts(view.days);
+  const trend = scoreTrend(view.days, t);
   return (
     <div className="flex flex-col gap-6">
       {/* V1.1 P1-2: one KPI strip, then today's rules beside the heat map, then the rules table. */}
+      {/* UI upgrade PR 4 (Ikram, 10 Dec 2026): the streak and today's score in one card, with your
+          30-day norm beside today, then the period score. */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <Card id="progress-streak" title="Discipline streak">
-            {/* The page's one hero: one streak (audit P2-1, Ikram 9 Dec 2026), merging the perfect-day and journaling streaks. */}
-            <p className="flex flex-wrap items-baseline gap-2">
-              <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
-              <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "day" : "days"}</span>
-              <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
-              <DisciplineMark mark={summary.streak.mark} />
-            </p>
-            <dl className="type-label grid grid-cols-2 gap-2 text-muted-foreground">
-              <div>
-                <dt>Best streak</dt>
-                <dd className="type-body font-semibold text-foreground tabular-nums">{days(summary.streak.best)}</dd>
+          <Card id="progress-streak" title="Discipline" className="md:col-span-2">
+            <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+              <div className="flex flex-col gap-1">
+                <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+                  Streak
+                  <InfoTip label="About the discipline streak" text={DISCIPLINE_STREAK_TIP} />
+                </p>
+                {/* The page's one hero: one streak (audit P2-1, Ikram 9 Dec 2026). */}
+                <p className="flex flex-wrap items-baseline gap-2">
+                  <span className="type-kpi-hero tabular-nums">{summary.streak.current}</span>
+                  <span className="type-body text-muted-foreground">{summary.streak.current === 1 ? "day" : "days"}</span>
+                  <DisciplineMark mark={summary.streak.mark} />
+                </p>
               </div>
-              <div>
+              <div className="flex flex-col gap-1">
+                <p className="type-label text-muted-foreground">Today</p>
+                <p className="type-kpi tabular-nums">
+                  {t.score.met}/{t.score.decided}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1">
+                <p className="type-label text-muted-foreground">Last 30 days</p>
+                <p className="flex items-center gap-3">
+                  <span className="type-figure tabular-nums">{trend.average === null ? "—" : pct(trend.average)}</span>
+                  <ScoreSparkline points={trend.points} />
+                </p>
+              </div>
+            </div>
+            <p className="type-label text-muted-foreground tabular-nums">
+              {todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}
+              {trend.average !== null ? ` · 30-day average ${pct(trend.average)} over ${days(trend.points.length)}` : ""}
+            </p>
+            <dl className="type-label flex flex-wrap gap-x-8 gap-y-2 border-t border-border pt-3 text-muted-foreground">
+              <div className="flex items-baseline gap-1.5">
+                <dt>Best streak</dt>
+                <dd className="font-semibold text-foreground tabular-nums">{days(summary.streak.best)}</dd>
+              </div>
+              <div className="flex items-baseline gap-1.5">
                 <dt className="flex items-center gap-1.5">
                   Perfect days
                   <InfoTip label="About perfect days" text="A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped." />
                 </dt>
-                <dd className="type-body font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${summary.scoredDays}`}</dd>
+                <dd className="font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${summary.scoredDays}`}</dd>
               </div>
             </dl>
           </Card>
@@ -128,13 +155,6 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
             <p className="type-kpi">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
             <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>
-          </Card>
-          <Card id="progress-today" title="Today's progress">
-            <p className="type-kpi">
-              {t.score.met}/{t.score.decided}
-            </p>
-            <ScoreBar value={t.score.score === null ? null : Math.round(t.score.score * 100)} label="Today's progress" ticks={false} />
-            <p className="type-label text-muted-foreground">{todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}</p>
           </Card>
       </div>
 
@@ -219,15 +239,13 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
                   <TableCell className="font-medium">{r.rule.title}</TableCell>
                   <TableCell>{STAGES.find((s) => s.id === r.rule.stage)!.label}</TableCell>
                   <TableCell>
-                    <Tooltip>
-                      <TooltipTrigger className="rounded-sm text-left underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        {r.rule.condition}
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        Source: {r.rule.src}
-                        {r.rule.id === "journal-by" ? ` · On time ${counts.onTime} · late ${counts.late}` : ""}
-                      </TooltipContent>
-                    </Tooltip>
+                    <span className="inline-flex items-center gap-1.5">
+                      {r.rule.condition}
+                      <InfoTip
+                        label={`About ${r.rule.title}`}
+                        text={`Source: ${r.rule.src}${r.rule.id === "journal-by" ? ` · On time ${counts.onTime} · late ${counts.late}` : ""}`}
+                      />
+                    </span>
                   </TableCell>
                   <TableCell>
                     {r.today ? <Outcome outcome={r.today.outcome} late={r.today.late} due={r.today.due} /> : <span className="type-label text-muted-foreground">Off</span>}

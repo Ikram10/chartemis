@@ -20,6 +20,8 @@ function StateChip({ state, asksOpen = false }: { state: FloorState; asksOpen?: 
     "limit-above-base": { text: "Limit above the base balance", className: "chip-warn" },
   };
   const s = styles[state];
+  // Clear is the usual state, so it carries no chip: only an exception is marked (quiet UI, PR 4).
+  if (state === "clear") return <span className="sr-only">Clear</span>;
   return <span className={cn("type-label inline-flex h-6 items-center rounded-sm px-2 font-medium", s.className)}>{s.text}</span>;
 }
 
@@ -81,7 +83,7 @@ export function ChallengeCard({
   const label = name || "Account";
 
   return (
-    <section aria-labelledby={headingId} className="card-surface flex flex-col gap-4 p-5">
+    <section aria-labelledby={headingId} className="card-surface @container flex flex-col gap-4 p-5">
       {showHeader ? (
         <header className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex flex-col gap-0.5">
@@ -103,10 +105,10 @@ export function ChallengeCard({
           {label}: firm limits
         </h2>
       )}
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2", hideToday && "@3xl:grid-cols-3 @5xl:grid-cols-5")}>
         {/* Only where your Risk per trade is known (on or off), so the line can say what R is, or why there is none (D3). */}
         {hideToday ? null : showToday && today ? (
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <div className="flex flex-col gap-1.5 @md:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
             <dd className="flex flex-col gap-1">
               {none ? (
@@ -146,18 +148,18 @@ export function ChallengeCard({
             </dd>
           </div>
         ) : riskPct !== undefined && [daily?.state, maxLoss?.state].includes("needs-equity") ? (
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <div className="flex flex-col gap-1.5 @md:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
             <dd className="type-body text-muted-foreground">
               {view.openAsks.length ? "Needs your open P&L: enter it on the Today card." : "Needs live equity (open-position prices), not tracked yet."}
             </dd>
           </div>
         ) : null}
-        <div className={cn("flex flex-col gap-1.5 sm:col-span-2", !hideToday && (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>
+        <div className={cn("flex flex-col gap-1.5", !hideToday && "@md:col-span-2", !hideToday && (showToday || riskPct !== undefined) && "border-t border-border pt-3")}>
           <dt className="type-label text-muted-foreground">Balance now</dt>
-          <dd className="type-body flex flex-wrap items-baseline gap-x-2 font-medium tabular-nums">
-            {money(view.balance)}
-            <span className="type-label font-normal text-muted-foreground">{noTrades ? "No trades yet: the base balance." : "% limits are of the base balance."}</span>
+          <dd className="flex flex-col gap-1.5 tabular-nums">
+            <span className="type-figure">{money(view.balance)}</span>
+            <span className="type-label text-muted-foreground">{noTrades ? "No trades yet: the base balance." : "% limits are of the base balance."}</span>
           </dd>
           {view.open ? (
             <dd className="type-label tabular-nums text-muted-foreground">
@@ -166,10 +168,10 @@ export function ChallengeCard({
           ) : null}
         </div>
         {target ? (
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-col gap-1.5">
             <dt className="type-label text-muted-foreground">Profit target</dt>
             <dd className="flex flex-col gap-1.5">
-              <span className="type-body font-medium tabular-nums">{money(target.balance)}</span>
+              <span className="type-figure tabular-nums">{money(target.balance)}</span>
               <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-raised ring-1 ring-[var(--control-border)] ring-inset">
                 {hidden ? null : <span className={cn("block h-full rounded-full", target.reached ? "bg-laurel" : "bg-moonlight")} style={{ width: `${Math.min(100, Math.max(0, target.progress * 100))}%` }} />}
               </span>
@@ -180,11 +182,11 @@ export function ChallengeCard({
           </div>
         ) : null}
         {daily ? (
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-col gap-1.5">
             <dt className="type-label text-muted-foreground">Daily loss floor</dt>
             <dd className="flex flex-col gap-1.5">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="type-body font-medium tabular-nums">{daily.floor === null ? "—" : money(daily.floor)}</span>
+                <span className="type-figure tabular-nums">{daily.floor === null ? "—" : money(daily.floor)}</span>
                 <StateChip state={daily.state} asksOpen={view.openAsks.length > 0} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
@@ -196,11 +198,11 @@ export function ChallengeCard({
           </div>
         ) : null}
         {maxLoss ? (
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-col gap-1.5">
             <dt className="type-label text-muted-foreground">Max loss floor</dt>
             <dd className="flex flex-col gap-1.5">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="type-body font-medium tabular-nums">{maxLoss.floor === null ? "—" : money(maxLoss.floor)}</span>
+                <span className="type-figure tabular-nums">{maxLoss.floor === null ? "—" : money(maxLoss.floor)}</span>
                 <StateChip state={maxLoss.state} asksOpen={view.openAsks.length > 0} />
               </span>
               <span className="type-label text-muted-foreground tabular-nums">
@@ -211,10 +213,10 @@ export function ChallengeCard({
           </div>
         ) : null}
         {tradingDays ? (
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-col gap-1.5">
             <dt className="type-label text-muted-foreground">Trading days</dt>
             <dd className="flex flex-col gap-1.5">
-              <span className="type-body font-medium tabular-nums">
+              <span className="type-figure tabular-nums">
                 {tradingDays.done} {tradingDays.done === 1 ? "day" : "days"} · minimum {tradingDays.minimum}
               </span>
               <span className="type-label text-muted-foreground">{tradingDays.met ? "Minimum met" : `${tradingDays.minimum - tradingDays.done} more to go`}</span>

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { ExportPdfButton, PrintSlogan } from "./export-pdf";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,9 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     { title: "Tools", entries: TOOL_TABS.map((b) => entry(b.id, b.label)) },
   ];
 
+  // UI upgrade PR 4 (Ikram, 10 Dec 2026): from `lg` only the group you are in stays open; the others
+  // fold to their title, one click to open. Below `lg` every link stays in the one scrolling row.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   return (
     <>
       <nav aria-label="Reports" className="flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
@@ -87,8 +91,33 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
             const tagsHere = shown.some((e) => e.tab === "tags");
             return (
               <div key={g.title} className="flex shrink-0 gap-1 max-lg:flex-row max-lg:items-center lg:flex-col">
-                <p className="type-micro px-2.5 text-muted-foreground max-lg:sr-only">{g.title}</p>
-                <ul className="flex gap-0.5 max-lg:flex-row lg:flex-col">
+                {(() => {
+                  const current = shown.some((e) => e.active);
+                  const open = current || opened.has(g.title);
+                  return (
+                    <>
+                      <p className="type-micro px-2.5 text-muted-foreground lg:hidden max-lg:sr-only">{g.title}</p>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={`reports-nav-${g.title}`}
+                        disabled={current}
+                        onClick={() =>
+                          setOpened((o) => {
+                            const next = new Set(o);
+                            if (next.has(g.title)) next.delete(g.title);
+                            else next.add(g.title);
+                            return next;
+                          })
+                        }
+                        className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground max-lg:hidden"
+                      >
+                        <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
+                        {g.title}
+                        {open ? null : <span className="ml-auto tabular-nums">{shown.length}</span>}
+                      </button>
+                      <GroupLinks id={`reports-nav-${g.title}`} open={open}>
+
                   {shown.map((e, i) => (
                     <li key={e.key}>
                       {/* "Tags" heads the tag reports, so each one reads as part of it. */}
@@ -99,7 +128,10 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                       </Link>
                     </li>
                   ))}
-                </ul>
+                      </GroupLinks>
+                    </>
+                  );
+                })()}
               </div>
             );
           })}
@@ -112,6 +144,15 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
       </nav>
       {exportPdf ? <PrintSlogan /> : null}
     </>
+  );
+}
+
+/** A group's links: always shown in the row below `lg`; folded from `lg` unless open. */
+function GroupLinks({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  return (
+    <ul id={id} className={cn("flex gap-0.5 max-lg:flex-row lg:flex-col", !open && "lg:hidden")}>
+      {children}
+    </ul>
   );
 }
 

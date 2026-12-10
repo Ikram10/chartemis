@@ -234,13 +234,22 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const netLabel = useNetLabel();
   const net = gross ? "(net)" : undefined;
   return (
-      <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
-        <dl>
+    // UI upgrade PR 4 (Ikram, 10 Dec 2026): the table in four labelled groups, Result · Trades · Days ·
+    // Risk, so a figure is found by what it is about; qualifiers sit in each row's (i).
+    <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
+      <div className="flex flex-col gap-6">
+        <StatGroup title="Result">
           <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
             <AmountText amount={total} />
           </Row>
-          <Row label="Average daily volume">
-            {size.reason ? <span className="text-muted-foreground">—<span className="type-label ml-1.5">{size.reason}</span></span> : d.avgDailyVolume === null ? "—" : <><span className="font-mono">{lots(d.avgDailyVolume)}</span> {size.units}</>}
+          <Row label={gross ? "Average trade, gross" : "Average trade"}>
+            {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
+          </Row>
+          <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`} hint="The same figure as the average realized R: net R ÷ closed trades with an R.">
+            <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
+          </Row>
+          <Row label="Profit factor" note="(R, breakevens left out)">
+            <PlainText>{ratio(s.profitFactor)}</PlainText>
           </Row>
           <Row label="Average winning trade" note={net}>
             {s.avgWin ? <AmountText amount={s.avgWin} /> : "—"}
@@ -248,6 +257,13 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           <Row label="Average losing trade" note={net}>
             {s.avgLoss ? <AmountText amount={s.avgLoss} /> : "—"}
           </Row>
+          <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={s.largestWin.amount} /> : "—"}</Row>
+          <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={s.largestLoss.amount} /> : "—"}</Row>
+          {/* Money adds up only within one currency (Q93): with mixed currencies these read "—". */}
+          <Row label="Total commissions and fees">{oneCurrency ? money(s.commission) : "—"}</Row>
+          <Row label="Total swap" note="(charges shown positive)">{oneCurrency ? money(s.swap) : "—"}</Row>
+        </StatGroup>
+        <StatGroup title="Trades">
           <Row label="Total trades">{s.trades}</Row>
           <Row label="Winning trades">{s.wins}</Row>
           <Row label="Losing trades">{s.losses}</Row>
@@ -256,25 +272,19 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           </Row>
           <Row label="Max wins in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveWins}</Row>
           <Row label="Max losses in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveLosses}</Row>
-          {/* Money adds up only within one currency (Q93): with mixed currencies these read "—". */}
-          <Row label="Total commissions and fees">{oneCurrency ? money(s.commission) : "—"}</Row>
-          <Row label="Total swap" note="(charges shown positive)">{oneCurrency ? money(s.swap) : "—"}</Row>
-          <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={s.largestWin.amount} /> : "—"}</Row>
-          <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={s.largestLoss.amount} /> : "—"}</Row>
           <Row label="Average hold, all trades">{duration(s.avgHold.all)}</Row>
           <Row label="Average hold, winners">{duration(s.avgHold.winners)}</Row>
           <Row label="Average hold, losers">{duration(s.avgHold.losers)}</Row>
           <Row label="Average hold, breakeven (±0.1R)" hint="Scratch trades are breakeven trades: net within ±0.1R.">
             {duration(s.avgHold.breakevens)}
           </Row>
-          <Row label={gross ? "Average trade, gross" : "Average trade"}>
-            {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
+          <Row label="Average daily volume">
+            {size.reason ? <span className="text-muted-foreground">—<span className="type-label ml-1.5">{size.reason}</span></span> : d.avgDailyVolume === null ? "—" : <><span className="font-mono">{lots(d.avgDailyVolume)}</span> {size.units}</>}
           </Row>
-          <Row label="Profit factor" note="(R, breakevens left out)">
-            <PlainText>{ratio(s.profitFactor)}</PlainText>
-          </Row>
-        </dl>
-        <dl>
+        </StatGroup>
+      </div>
+      <div className="flex flex-col gap-6">
+        <StatGroup title="Days">
           <Row label="Trading days">{d.tradingDays}</Row>
           <Row label="Winning days">{d.winningDays}</Row>
           <Row label="Losing days">{d.losingDays}</Row>
@@ -297,14 +307,10 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           <Row label="Largest losing day" note={net}>
             {d.worstDay ? <AmountText amount={d.worstDay.net} /> : "—"}
           </Row>
+        </StatGroup>
+        <StatGroup title="Risk">
           <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
             <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
-          </Row>
-          <Row label="Average realized R" note={`(net, of ${s.expectancyTrades})`}>
-            <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
-          </Row>
-          <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`}>
-            <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
           </Row>
           {dd ? (
             <>
@@ -351,7 +357,21 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
               </Row>
             </>
           ) : null}
-        </dl>
+        </StatGroup>
       </div>
+    </div>
+  );
+}
+
+/** One labelled group of the stats table (UI upgrade PR 4). */
+function StatGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = `stats-${title.toLowerCase()}`;
+  return (
+    <section aria-labelledby={id} className="flex flex-col">
+      <h3 id={id} className="type-label border-b border-border pb-1.5 font-medium text-foreground">
+        {title}
+      </h3>
+      <dl>{children}</dl>
+    </section>
   );
 }

@@ -39,6 +39,8 @@ test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ 
   await open(page, "/lab/app-shell/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
   await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
+  // Only the current group is open (UI upgrade PR 4); open the others first.
+  for (const group of ["Review", "Tools"]) await nav.getByRole("button", { name: new RegExp(`^${group}`) }).click();
   await expect(nav.getByRole("link", { name: "Compare" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Calendar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Recaps/ })).toBeVisible();
@@ -58,7 +60,9 @@ test("Overview through the live builders: the fixture month, drawdown fill by fi
 test("the URL's filters narrow the figures, say so, and carry across tabs and tag categories", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/tags/mistakes?side=short");
   await expect(page.getByRole("status").filter({ hasText: /^Filtered: \d+ trades? · All time/ })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/lab/app-shell/reports/overview?side=short");
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  await nav.getByRole("button", { name: /^Summary/ }).click();
+  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/lab/app-shell/reports/overview?side=short");
   await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Session" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/session?side=short");
 });
 

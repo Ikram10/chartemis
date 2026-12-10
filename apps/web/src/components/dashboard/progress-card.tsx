@@ -21,10 +21,13 @@ export function ProgressCardBody({
   cells,
   today,
   todayHref,
+  norm = null,
 }: {
   cells: readonly HeatMapCell[];
   today: { readonly met: number; readonly decided: number; readonly open: number };
   todayHref: Route;
+  /** Your 30-day average day score, 0–1 (UI upgrade PR 4): today against your norm. */
+  norm?: number | null;
 }) {
   return (
     <>
@@ -48,6 +51,7 @@ export function ProgressCardBody({
         >
           <span className="block h-full rounded-full bg-moonlight" style={{ width: `${today.decided ? (today.met / today.decided) * 100 : 0}%` }} />
         </div>
+        {norm !== null ? <p className="type-label text-muted-foreground tabular-nums">30-day average {Math.round(norm * 100)}%</p> : null}
       </div>
       <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm", className: "self-end" })}>
         Today&apos;s rules
