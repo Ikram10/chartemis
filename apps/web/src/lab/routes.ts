@@ -270,6 +270,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "One bucket per instrument, most traded first (5D).",
   },
   {
+    path: "/lab/reports/grades" as Route,
+    title: "Reports: Grades",
+    description: "Figures by saved letter grade (A+, A, B, ✕), then trades not graded yet.",
+  },
+  {
     path: "/lab/reports/risk" as Route,
     title: "Reports: Risk",
     description: "Your risk rules (above the cap, days past the daily stop), R-multiple bands and quartile bands of size and risk % (5D).",

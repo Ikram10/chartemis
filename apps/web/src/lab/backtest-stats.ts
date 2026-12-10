@@ -6,6 +6,7 @@
  */
 import { cohorts, currentCohort, dateKeyIn, ruleHash, executionWindowAt, sessionAt, TRADING_TEMPLATE_LONDON_NY, wallTime, type AnalyticsTrade } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
+import { letterOfSnapshot } from "@/lib/grading/view";
 import { backtestStats, type BtStatsInput, type BtStatsView } from "@/lib/backtest/stats";
 import { BACKTEST_TRADES, CURRENT_RULE_IDS, type BtTrade } from "./backtest-data";
 import { GRADING_LIBRARY } from "./grading-lab";
@@ -55,8 +56,9 @@ export function analyticsOf(t: BtTrade): AnalyticsTrade & { readonly exitReason:
     graded: s !== null,
     ruleBreak: s?.verdict === "rule-break",
     hardRuleMissed: s?.groups.some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed")) ?? false,
-    // A+ is stored on the review row, not the snapshot; the Stats tab doesn't read it.
-    aPlus: false,
+    // A+ is stored on the review row (the sample's saved flag), and the letter from it (Q80 on no R).
+    aPlus: !!t.aPlus,
+    letter: s ? letterOfSnapshot(s, !!t.aPlus, t.r === null) : null,
   };
 }
 

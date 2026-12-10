@@ -89,7 +89,7 @@ export const LAB_TAG_DESCRIPTIONS: Readonly<Record<string, string>> = Object.fro
  * same live builders as `/reports` (`liveBalances`, `liveReportsFigures`, `liveTagReport`,
  * `liveModelsReport`). The fixture's own balances stand in for the ledger. Nothing is read.
  */
-export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "risk" | "wins-losses" | "psychology" | "what-if" | "pivot" | "custom-stats" | "compare" | "calendar" | "recaps";
+export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "grades" | "risk" | "wins-losses" | "psychology" | "what-if" | "pivot" | "custom-stats" | "compare" | "calendar" | "recaps";
 
 /** The fixture categories as the live page reads its library: only Mistakes and Setups are looked up by kind. */
 const LAB_LIBRARY = [
@@ -174,7 +174,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
           : { tab, view: customStatsView(trades, params, balances.breakevenR, (t) => `/lab/app-shell/trade/${slugOf(rowOf(t).fixture.day)}`) };
     return { trades: trades.length, scope, value, body } as const;
   }
-  if (tab === "day-time" || tab === "symbols" || tab === "risk" || tab === "wins-losses" || tab === "psychology") {
+  if (tab === "day-time" || tab === "symbols" || tab === "grades" || tab === "risk" || tab === "wins-losses" || tab === "psychology") {
     const body: LiveReportsBody = {
       ...liveBuckets(tab, trades, {
         breakevenR: balances.breakevenR,

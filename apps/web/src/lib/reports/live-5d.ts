@@ -16,7 +16,7 @@ import { filterFromParams } from "@/lib/analytics/filter-params";
 import { dayLabel } from "@/lib/dashboard/figures";
 import { monthHref, shiftMonth, type MonthRef } from "@/lib/dashboard/month-param";
 import { disciplineOf } from "@/lib/grading/figures";
-import { dayTimeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
+import { dayTimeSections, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
 import { calendarView, type CalendarView } from "./calendar";
 import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComparison, type CompareGroupId, type RepCompareSide } from "./compare";
 import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapLine, type RepRecapSummary } from "./recaps";
@@ -237,7 +237,7 @@ function recapOf(
 /* ------------------------------------------------------------- Bucket reports ------------------------------------------------------------- */
 
 export type LiveBucketBody =
-  | { readonly tab: "day-time" | "symbols"; readonly sections: readonly BucketSection[] }
+  | { readonly tab: "day-time" | "symbols" | "grades"; readonly sections: readonly BucketSection[] }
   | { readonly tab: "risk"; readonly risk: RiskView }
   | { readonly tab: "wins-losses"; readonly winsLosses: WinsLossesView }
   | { readonly tab: "psychology"; readonly psychology: PsychologyView };
@@ -262,6 +262,8 @@ export function liveBuckets(tab: LiveBucketBody["tab"], trades: readonly LiveTra
       return { tab, sections: dayTimeSections(trades, be) };
     case "symbols":
       return { tab, sections: symbolSections(trades, be) };
+    case "grades":
+      return { tab, sections: gradeSections(trades, be) };
     case "risk":
       return {
         tab,

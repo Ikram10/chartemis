@@ -2,7 +2,7 @@
  * The Reports tabs (design-direction §2.8) as plain data, so server and client code share them (a
  * value read from a "use client" module on the server is only a reference, 3R-0a B1).
  */
-export type BucketTab = "day-time" | "symbols" | "risk" | "wins-losses" | "psychology";
+export type BucketTab = "day-time" | "symbols" | "grades" | "risk" | "wins-losses" | "psychology";
 export type ToolTab = "what-if" | "pivot" | "custom-stats";
 export type ReportsTab = "performance" | "overview" | "tags" | "models" | BucketTab | ToolTab | "compare" | "calendar" | "recaps";
 
@@ -10,6 +10,7 @@ export type ReportsTab = "performance" | "overview" | "tags" | "models" | Bucket
 export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: string }[] = [
   { id: "day-time", label: "Day & time" },
   { id: "symbols", label: "Symbols" },
+  { id: "grades", label: "Grades" },
   { id: "risk", label: "Risk" },
   { id: "wins-losses", label: "Wins vs losses" },
   { id: "psychology", label: "Mood & psychology" },

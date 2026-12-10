@@ -97,3 +97,25 @@ describe("Live vs Backtest, shared builder (6C-ii)", () => {
 it("the lab routes' rule-set hash is version 1's (lab/routes.ts hard-codes it)", () => {
   expect(HASH_V1).toBe("77be7c77f7714bd3");
 });
+
+describe("letters per side (Ikram, 10 Dec 2026)", () => {
+  it("counts each side's stored letters, and A or better over the graded", () => {
+    const v = compareView(LAB_COMPARE_INPUT, {});
+    for (const side of [v.letters.live, v.letters.backtest]) {
+      const sum = Object.values(side.counts).reduce((n, c) => n + c, 0);
+      expect(sum).toBe(side.graded);
+      expect(side.aOrBetterPct === null ? side.graded : side.aOrBetterPct).toBe(side.graded ? ((side.counts["A+"] + side.counts.A) / side.graded) * 100 : 0);
+    }
+    expect(v.letters.backtest.graded).toBeGreaterThan(0);
+  });
+  it("withholds A+ on a trade with no R (Q80), so it counts as an A", async () => {
+    const { letterTally } = await import("./compare");
+    const t = LAB_COMPARE_INPUT.backtest.find((x) => x.aPlus && x.snapshot);
+    expect(t).toBeDefined();
+    const withR = letterTally([t!]);
+    const noR = letterTally([{ ...t!, r: null }]);
+    expect(withR.counts["A+"]).toBe(1);
+    expect(noR.counts["A+"]).toBe(0);
+    expect(noR.counts.A).toBe(1);
+  });
+});

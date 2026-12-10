@@ -15,7 +15,7 @@ import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { TAG_CATEGORIES } from "./reports-data";
-import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
+import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_GRADES, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/components/reports/bucket-report";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
@@ -68,6 +68,8 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
             <BucketReport sections={LAB_DAY_TIME} />
           ) : tab === "symbols" ? (
             <BucketReport sections={LAB_SYMBOLS} />
+          ) : tab === "grades" ? (
+            <BucketReport sections={LAB_GRADES} />
           ) : tab === "risk" ? (
             <RiskReport view={LAB_RISK} />
           ) : tab === "wins-losses" ? (
