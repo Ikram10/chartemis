@@ -72,6 +72,16 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
         if (link) {
           e.preventDefault();
           link.click();
+          return;
+        }
+        // A list of trades (UI upgrade PR 3): J and K move between its rows; Enter opens one.
+        const rows = [...document.querySelectorAll<HTMLAnchorElement>("a[data-row-link]")].filter((a) => a.offsetParent !== null);
+        if (rows.length) {
+          e.preventDefault();
+          const at = rows.indexOf(document.activeElement as HTMLAnchorElement);
+          const next = rows[at < 0 ? (k === "j" ? 0 : rows.length - 1) : Math.min(Math.max(at + (k === "j" ? 1 : -1), 0), rows.length - 1)];
+          next?.focus({ preventScroll: true });
+          next?.scrollIntoView({ block: "nearest" });
         }
         return;
       }

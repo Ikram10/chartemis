@@ -1076,6 +1076,12 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 375,
   },
   {
+    path: "/lab/app-shell/trade/19-nov?w=375" as Route,
+    title: "Live trade page at 375px",
+    description: "The live trade page on a phone (UI upgrade PR 3): the header's net result and grade, then Result, Risk and Timing.",
+    width: 375,
+  },
+  {
     path: "/lab/grade?w=375" as Route,
     title: "Grade at 375px",
     description: "The grading panel on a phone, with the one-line score bar at the bottom.",

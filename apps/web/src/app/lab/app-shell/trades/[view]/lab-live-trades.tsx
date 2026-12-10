@@ -8,6 +8,7 @@ import { LivePeriodsView, LiveViewTabs } from "@/components/trades/live-periods"
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { ExportCsvButton } from "@/components/trades/export-csv";
 import { LiveTradeTable } from "@/components/trades/live-trade-table";
+import { TradesTableBar } from "@/components/trades/trades-table-bar";
 import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
@@ -27,11 +28,7 @@ export function LabLiveTrades({ view, mixed = false }: { view: "day" | "week" | 
         <PageHeader title="Trades" soon dateRange="" account={<AccountSelector accounts={options} value="all" />} viewMode={<ViewModeSwitch currency="USD" />} actions={<LiveViewTabs view={view} hrefs={HREFS} />} />
         {view === "table" ? (
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="type-label tabular-nums text-muted-foreground">{LAB_LIST_ROWS.length} trades</p>
-              <span className="ml-auto" />
-              <ExportCsvButton rows={LAB_LIST_ROWS} timeZone={TZ} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} />
-            </div>
+            <TradesTableBar rows={LAB_LIST_ROWS} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} action={<ExportCsvButton rows={LAB_LIST_ROWS} timeZone={TZ} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} />} />
             <LiveTradeTable rows={LAB_LIST_ROWS} timeZone={TZ} currencyOf={{ [FTMO_ACCOUNT.id]: "USD" }} />
           </div>
         ) : (

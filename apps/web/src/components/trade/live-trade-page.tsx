@@ -10,7 +10,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { TradeRemovedContext } from "./trade-removed";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { NoStopFlag } from "@/components/flags";
-import { ResultBadge } from "@/components/result-badge";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -208,7 +207,49 @@ export function LiveTradeBody({
   return (
     <div className="flex flex-col gap-5">
       <TradeRemovedContext value={setRemoved}>
-        <Header trade={trade} viewMode={viewMode} links={links} insights={insights} manage={manage} removed={removed} />
+        <Header
+          trade={trade}
+          viewMode={viewMode}
+          links={links}
+          insights={insights}
+          manage={manage}
+          removed={removed}
+        />
+        <ResultBand
+          hero={hero}
+          result={missed ? "missed" : result}
+          second={
+            missed || trade.net === null
+              ? null
+              : (mode === "r" || mode === "privacy") && hasR
+                ? { label: "Net P&L", text: mode === "privacy" ? MASK : money(trade.net), tone: mode === "privacy" ? "" : resultTone }
+                : hasR
+                  ? { label: "Realised R", text: formatR(trade.r!), tone: resultTone }
+                  : null
+          }
+          planned={trade.plannedR === null ? null : formatR(trade.plannedR)}
+          held={missed ? null : trade.held}
+          note={missed ? `Not taken. Planned entry ${price(trade.entry)}.` : !hasR ? noRReason(trade) : null}
+          rating={missed ? null : trade.grade?.view ? (
+                  <StarRating
+                    grades={trade.grade.view.grades}
+                    passMark={trade.grade.view.passMark}
+                    sectionCount={trade.grade.view.sectionCount}
+                    automaticFail={trade.grade.view.automaticFail}
+                    discretionary={trade.grade.view.discretionary}
+                    overRiskCap={trade.grade.view.overRiskCap}
+                    dataFlag={gradeDataFlag(trade)}
+                    stored={trade.grade.view.stored}
+                  />
+                ) : trade.grade ? (
+                  <span className="type-label">Discretionary</span>
+                ) : trade.gradeUnread ? (
+                  <span className="type-label text-muted-foreground">Grade couldn&apos;t be read</span>
+                ) : (
+                  <span className="type-label text-muted-foreground">Not graded</span>
+                )}
+          removed={removed}
+        />
       </TradeRemovedContext>
       {/* A removed trade stays on screen until Restore or leaving, dimmed so it doesn't read as live (ui-reviewer). */}
       <div inert={removed || undefined} className={cn("grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]", removed && "opacity-50")}>
@@ -225,73 +266,43 @@ export function LiveTradeBody({
             {attachments && !wide ? <TabsTrigger value="attachments">Attachments</TabsTrigger> : null}
           </TabsList>
           <TabsContent value="stats">
+            {/* UI upgrade PR 3 (Ikram, 10 Dec 2026): the net result and the grade sit in the header; the
+                figures fall into three short groups, Result · Risk · Timing, in place of one long list. */}
             <div className="flex flex-col gap-5">
-              <section aria-labelledby="trade-net" className="card-surface flex flex-col gap-1 p-5">
-                <h2 id="trade-net" className="type-label text-muted-foreground">
-                  {hero?.label ?? (missed ? "Missed trade" : "Net result")}
-                </h2>
-                {hero ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <p className={cn("type-kpi-hero tabular-nums", hero.tone)}>{hero.text}</p>
-                    {result === "breakeven" && (mode === "r" || mode === "privacy") ? <ResultBadge r={trade.r!} breakevenR={trade.breakevenR} showR={false} fullLabel /> : null}
-                  </div>
-                ) : missed ? (
-                  <p className="type-body text-muted-foreground">Not taken. Planned entry {price(trade.entry)}.</p>
-                ) : (
-                  <p className="type-kpi-hero tabular-nums">—</p>
-                )}
-                {!hasR && !missed ? <p className="type-label text-muted-foreground">{noRReason(trade)}</p> : null}
-              </section>
+              {missed ? null : (
+                <section aria-labelledby="trade-result" className="card-surface flex flex-col gap-3 p-5">
+                  <h2 id="trade-result" className="type-card-title">
+                    Result
+                  </h2>
+                  <dl className="flex flex-col">
+                    <Row label="Gross P&L">{trade.gross === null ? "—" : <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>}</Row>
+                    <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
+                    <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
+                    <Row label={`Gross ${words.steps}`}>{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
+                    {trade.exit !== null ? (
+                      <Row label="Average exit">
+                        <Mono>{price(trade.exit)}</Mono>
+                        {trade.exitReason && trade.exitReason !== "manual" ? <span className="text-muted-foreground">{` · last exit ${EXIT_REASON_WORDS[trade.exitReason]}`}</span> : null}
+                      </Row>
+                    ) : null}
+                    <ExcursionRowLive
+                      key={trade.id}
+                      trade={trade}
+                      entries={entries}
+                      exits={exits}
+                      onSave={trade.accountActive ? save : undefined}
+                      onReload={() => router.refresh()}
+                    />
+                  </dl>
+                </section>
+              )}
 
-              <section aria-labelledby="trade-figures" className="card-surface flex flex-col gap-4 p-5">
-                <h2 id="trade-figures" className="sr-only">
-                  Trade figures
+              <section aria-labelledby="trade-risk" className="card-surface flex flex-col gap-3 p-5">
+                <h2 id="trade-risk" className="type-card-title">
+                  Risk
                 </h2>
+                {/* Plain rows: stop and target can't be edited here yet, so nothing looks like an input. */}
                 <dl className="flex flex-col">
-                  <Row label="Side">
-                    <span>{sideLabel(trade.direction)}</span>
-                  </Row>
-                  <Row label="Account">
-                    {trade.accountName}
-                    {trade.accountActive ? null : <span className="type-label ml-1.5 text-muted-foreground">· Archived</span>}
-                  </Row>
-                  <Row label="Model">
-                    {trade.modelName ?? <span className="text-muted-foreground">{trade.source === "ctrader" ? "Not set yet" : "No model"}</span>}
-                    {trade.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
-                  </Row>
-                  {missed ? null : (
-                    <Row label="Rating">
-                      {trade.grade?.view ? (
-                        <StarRating
-                          grades={trade.grade.view.grades}
-                          passMark={trade.grade.view.passMark}
-                          sectionCount={trade.grade.view.sectionCount}
-                          automaticFail={trade.grade.view.automaticFail}
-                          discretionary={trade.grade.view.discretionary}
-                          overRiskCap={trade.grade.view.overRiskCap}
-                          dataFlag={gradeDataFlag(trade)}
-                          stored={trade.grade.view.stored}
-                        />
-                      ) : trade.grade ? (
-                        <span>Discretionary</span>
-                      ) : trade.gradeUnread ? (
-                        <span className="text-muted-foreground">Couldn&apos;t be read</span>
-                      ) : (
-                        <span className="flex items-center gap-3">
-                          <span className="text-muted-foreground">Not graded</span>
-                          <Link href={gradeHref(trade, links) as Route} className="type-label rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            Grade
-                          </Link>
-                        </span>
-                      )}
-                    </Row>
-                  )}
-                  {trade.source === "ctrader" ? (
-                    <Row label="Source">
-                      cTrader import
-                      {trade.closeImports > 1 ? <span className="type-label ml-1.5 text-muted-foreground">· closes from {trade.closeImports} imports</span> : null}
-                    </Row>
-                  ) : null}
                   {missed ? null : (
                     <>
                       <Row label={`${words.Units} traded`}>
@@ -302,37 +313,19 @@ export function LiveTradeBody({
                           </span>
                         )}
                       </Row>
-                      <Row label={`Gross ${words.steps}`}>{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
                       <Row label={`${words.Step} value`}>{trade.pipValuePerLot === null || trade.lots === null ? <span className="text-muted-foreground">Not known</span> : money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
-                      <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
-                      <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
-                      <Row label="Gross P&L">{trade.gross === null ? "—" : <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>}</Row>
-                      <ExcursionRowLive
-                        key={trade.id}
-                        trade={trade}
-                        entries={entries}
-                        exits={exits}
-                        onSave={trade.accountActive ? save : undefined}
-                        onReload={() => router.refresh()}
-                      />
                     </>
                   )}
-                </dl>
-              </section>
-
-              <section aria-labelledby="trade-levels" className="card-surface flex flex-col gap-4 p-5">
-                <h2 id="trade-levels" className="type-card-title">
-                  Stop, target and R
-                </h2>
-                {/* Plain rows: stop and target can't be edited here yet, so nothing looks like an input. */}
-                <dl className="flex flex-col">
-                  <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>
+                  <Row label={missed ? "Planned entry" : "Average entry"}>
+                    <Mono>{price(trade.entry)}</Mono>
+                  </Row>
                   <Row label="Stop loss">
                     <span className="flex flex-wrap items-center gap-2">
                       {trade.stop === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.stop)}</Mono>}
                       {stopFlag}
                     </span>
                   </Row>
+                  <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>
                   <Row label="Trade risk">{trade.risk === null ? <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span> : money(-trade.risk)}</Row>
                   <Row label="Planned R">
                     {trade.plannedR === null ? (
@@ -341,18 +334,14 @@ export function LiveTradeBody({
                       formatR(trade.plannedR)
                     )}
                   </Row>
-                  <Row label="Realized R (net)">
-                    {hasR ? <span className={cn("font-medium", TONE[result!])}>{formatR(trade.r!)}</span> : <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span>}
-                  </Row>
-                  <Row label={missed ? "Planned entry" : "Average entry"}>
-                    <Mono>{price(trade.entry)}</Mono>
-                  </Row>
-                  {trade.exit !== null ? (
-                    <Row label="Average exit">
-                      <Mono>{price(trade.exit)}</Mono>
-                      {trade.exitReason && trade.exitReason !== "manual" ? <span className="text-muted-foreground">{` · last exit ${EXIT_REASON_WORDS[trade.exitReason]}`}</span> : null}
-                    </Row>
-                  ) : null}
+                </dl>
+              </section>
+
+              <section aria-labelledby="trade-timing" className="card-surface flex flex-col gap-3 p-5">
+                <h2 id="trade-timing" className="type-card-title">
+                  Timing
+                </h2>
+                <dl className="flex flex-col">
                   <Row label={missed ? "Planned time" : "Entry time"}>{trade.openTime}</Row>
                   {trade.closeTime ? <Row label="Exit time">{trade.closeTime}</Row> : null}
                   {trade.held ? <Row label="Held">{trade.held}</Row> : null}
@@ -464,6 +453,66 @@ function ExcursionRowLive({
 const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
   trade.backtestSessionId && links.gradeInSession ? links.gradeInSession(trade.backtestSessionId, trade.id) : links.grade(trade.id);
 
+const RESULT_WORD = { win: "Win", loss: "Loss", breakeven: "Breakeven", missed: "Missed trade" } as const;
+const RESULT_EDGE = { win: "bg-laurel", loss: "bg-terracotta", breakeven: "bg-muted-foreground/40", missed: "bg-muted-foreground/40" } as const;
+
+/**
+ * The result band (Ikram, 10 Dec 2026): the trade's net result in its own card, first under the title,
+ * at the screen's hero size, labelled and with its outcome word, so it never reads as part of the title.
+ * Beside it, quieter: the other unit (money under R, R under money), planned R, time held and the grade.
+ * A thin edge on the left carries the outcome; win and loss are decided on R, so no R keeps it neutral (Q78).
+ */
+function ResultBand({
+  hero,
+  result,
+  second,
+  planned,
+  held,
+  note,
+  rating,
+  removed,
+}: {
+  hero: { text: string; tone: string; label: string } | null;
+  result: "win" | "loss" | "breakeven" | "missed" | null;
+  second: { label: string; text: string; tone: string } | null;
+  planned: string | null;
+  held: string | null;
+  note: string | null;
+  rating: ReactNode;
+  removed: boolean;
+}) {
+  const figure = (label: string, value: ReactNode) => (
+    <div className="flex flex-col gap-1">
+      <dt className="type-label text-muted-foreground">{label}</dt>
+      <dd className="type-figure tabular-nums">{value}</dd>
+    </div>
+  );
+  return (
+    <section aria-labelledby="trade-net-label" data-trade-net className={cn("card-surface relative flex flex-wrap items-baseline gap-x-10 gap-y-4 overflow-hidden p-5 pl-7", removed && "opacity-50")}>
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", result ? RESULT_EDGE[result] : "bg-muted-foreground/40")} />
+      <div className="flex flex-col gap-1">
+        <h2 id="trade-net-label" className="type-label text-muted-foreground">
+          {hero?.label ?? "Net result"}
+          {result ? <span className="text-foreground"> · {RESULT_WORD[result]}</span> : hero ? <span> · No R</span> : null}
+        </h2>
+        <p className={cn("type-kpi-hero tabular-nums", hero ? hero.tone : "text-muted-foreground")}>{hero ? hero.text : "—"}</p>
+      </div>
+      <dl className="flex flex-wrap items-baseline gap-x-10 gap-y-4">
+        {second ? figure(second.label, <span className={second.tone}>{second.text}</span>) : null}
+        {planned ? figure("Planned", planned) : null}
+        {held ? figure("Held", held) : null}
+      </dl>
+      {rating ? (
+        <div className="flex flex-col gap-1 sm:ml-auto">
+          <span className="type-label text-muted-foreground">Grade</span>
+          <span className="flex min-h-8 items-center">{rating}</span>
+        </div>
+      ) : null}
+      {note ? <p className="type-label basis-full text-muted-foreground">{note}</p> : null}
+    </section>
+  );
+}
+
 function Header({ trade, viewMode, links, insights, manage, removed = false }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; manage?: ReactNode; removed?: boolean }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
@@ -482,18 +531,16 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
       </Button>
     );
   return (
+    <div className="flex flex-col gap-1.5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <nav aria-label="Trade navigation" className="flex gap-1">
           {/* A session's trade steps within its session only (V1.2 P0-1), and says so. */}
           {nav(trade.prevId, trade.backtestSessionId ? "Older in this session" : "Older trade", ChevronLeft, "older")}
           {nav(trade.nextId, trade.backtestSessionId ? "Newer in this session" : "Newer trade", ChevronRight, "newer")}
         </nav>
         <h1 className="type-section-title">{pairLabel(trade.symbol)}</h1>
-        <p className="type-label text-muted-foreground">
-          {trade.dateLabel}
-          {trade.tradeType === "missed" ? " · Missed" : ""}
-        </p>
+        <span className="type-label rounded-sm bg-raised px-1.5 py-0.5">{sideLabel(trade.direction)}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* A backtest trade isn't in Trades (V1.2 P0-1): its way back is its session. */}
@@ -511,6 +558,18 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
         {removed ? null : insights}
         {viewMode}
       </div>
+    </div>
+      {/* Where the trade sits: its day, account, model and source, in one quiet line (UI upgrade PR 3). */}
+      <p className="type-label text-muted-foreground">
+        {trade.dateLabel}
+        {trade.tradeType === "missed" ? " · Missed" : ""}
+        {` · ${trade.accountName}`}
+        {trade.accountActive ? "" : " (archived)"}
+        {" · "}
+        {trade.modelName ?? (trade.source === "ctrader" ? "Model not set yet" : "No model")}
+        {trade.discretionary ? " · Discretionary" : ""}
+        {trade.source === "ctrader" ? ` · cTrader import${trade.closeImports > 1 ? `, closes from ${trade.closeImports} imports` : ""}` : ""}
+      </p>
     </div>
   );
 }

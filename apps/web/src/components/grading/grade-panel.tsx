@@ -423,6 +423,20 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // The needed picks still empty (P2-10's chip on a phone).
   const neededLeft = quickCategories.filter((c) => !c.tags.some((x) => v.tagIds.includes(x.id)));
   const [moreOpen, setMoreOpen] = useState(false);
+  // UI upgrade PR 3: a section with every rule met folds to one line. Only a section that was already
+  // all met when it first showed folds by itself (re-grading); one you work through stays open, so it
+  // never folds under the pointer or takes focus with it. Fold / Show rules set it either way.
+  const [foldSet, setFoldSet] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [worked, setWorked] = useState<ReadonlySet<string>>(() => new Set());
+  // Kept up while rendering (React's "adjust state on render" pattern), so a section is marked worked
+  // before the render that would fold it.
+  const workedNow = groups
+    .filter((g) => {
+      const k = keyedRules(g.rules, v.outcome, draft.results);
+      return k.length > 0 && !k.every((r) => draft.results[r.id] === "met") && !worked.has(g.id);
+    })
+    .map((g) => g.id);
+  if (workedNow.length) setWorked(new Set([...worked, ...workedNow]));
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
   const commitStop = () => {
@@ -1016,19 +1030,43 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             const keyed = keyedRules(g.rules, v.outcome, draft.results);
             const isCurrent = gi === cur && keyed.length > 0;
             const blank = keyed.filter((r) => draft.results[r.id] === undefined).length;
+            // UI upgrade PR 3 (Ikram, 10 Dec 2026): once every rule is met, a section you aren't in folds to
+            // one line ("4 of 4 met"); Show rules opens it again. Info lines fold into the title's (i).
+            const allMet = keyed.length > 0 && keyed.every((r) => draft.results[r.id] === "met");
+            const folded = allMet && !isCurrent && (foldSet.get(g.id) ?? !worked.has(g.id));
+            const infos = g.rules.filter((r) => r.kind === "info");
+            const tipInfos = infos.length < g.rules.length ? infos : [];
             return (
               <section
                 key={g.id}
                 aria-labelledby={`group-${g.id}`}
-                onFocus={() => keyed.length && setCurrent(gi)}
+                // Focus on the section's own Fold / Show rules doesn't make it the current section.
+                onFocus={(e) => keyed.length && !(e.target as HTMLElement).closest("[data-fold]") && setCurrent(gi)}
                 className={cn("card-surface flex scroll-mb-32 flex-col gap-1 p-4", isCurrent && "shadow-[inset_3px_0_0_var(--color-foreground)]")}
               >
                 <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                  <h2 id={`group-${g.id}`} className="type-card-title">{g.title}</h2>
+                  <h2 id={`group-${g.id}`} className="type-card-title flex items-center gap-1.5">
+                    {g.title}
+                    {tipInfos.length ? <InfoTip label={`About ${g.title}`} text={tipInfos.map((r) => r.text).join(" ")} /> : null}
+                    {folded ? <span className="type-label font-normal text-muted-foreground tabular-nums">· {keyed.length} of {keyed.length} met</span> : null}
+                  </h2>
                   <span className="flex items-center gap-2">
+                    {allMet && !isCurrent ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 font-normal"
+                        data-fold
+                        aria-expanded={!folded}
+                        aria-controls={`rules-${g.id}`}
+                        onClick={() => setFoldSet((m) => new Map(m).set(g.id, !folded))}
+                      >
+                        {folded ? "Show rules" : "Fold"}
+                      </Button>
+                    ) : null}
                     {/* The section's blank rules in one click (V1.1 P0-6); a rule already marked keeps its result. */}
                     {/* Stays in place once the section is done, so nothing moves under the pointer and focus stays put. */}
-                    {keyed.length > 0 ? (
+                    {keyed.length > 0 && !folded ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1048,8 +1086,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     <span className="type-label font-normal text-muted-foreground">{g.graded ? "Graded section" : "Not graded"}</span>
                   </span>
                 </div>
-                <ul className="flex flex-col divide-y divide-border">
+                <ul id={`rules-${g.id}`} hidden={folded} className="flex flex-col divide-y divide-border">
                   {g.rules.map((r) => {
+                    if (r.kind === "info" && tipInfos.includes(r)) return null;
                     const waits = v.outcome === null && r.kind !== "info" && r.appliesTo !== "always";
                     const appliesElsewhere = v.outcome !== null && r.kind !== "info" && r.appliesTo !== "always" && r.appliesTo !== v.outcome;
                     if (waits)
