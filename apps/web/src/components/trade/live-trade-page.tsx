@@ -10,7 +10,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { TradeRemovedContext } from "./trade-removed";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { NoStopFlag } from "@/components/flags";
-import { ResultBadge } from "@/components/result-badge";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -215,13 +214,23 @@ export function LiveTradeBody({
           insights={insights}
           manage={manage}
           removed={removed}
-          summary={
-            <TradeSummary
-              hero={hero}
-              breakeven={result === "breakeven" && (mode === "r" || mode === "privacy") ? <ResultBadge r={trade.r!} breakevenR={trade.breakevenR} showR={false} fullLabel /> : null}
-              note={missed ? `Not taken. Planned entry ${price(trade.entry)}.` : !hasR ? noRReason(trade) : null}
-              rating={
-                missed ? null : trade.grade?.view ? (
+        />
+        <ResultBand
+          hero={hero}
+          result={missed ? "missed" : result}
+          second={
+            missed || trade.net === null
+              ? null
+              : (mode === "r" || mode === "privacy") && hasR
+                ? { label: "Net P&L", text: mode === "privacy" ? MASK : money(trade.net), tone: mode === "privacy" ? "" : resultTone }
+                : hasR
+                  ? { label: "Realised R", text: formatR(trade.r!), tone: resultTone }
+                  : null
+          }
+          planned={trade.plannedR === null ? null : formatR(trade.plannedR)}
+          held={missed ? null : trade.held}
+          note={missed ? `Not taken. Planned entry ${price(trade.entry)}.` : !hasR ? noRReason(trade) : null}
+          rating={missed ? null : trade.grade?.view ? (
                   <StarRating
                     grades={trade.grade.view.grades}
                     passMark={trade.grade.view.passMark}
@@ -238,10 +247,8 @@ export function LiveTradeBody({
                   <span className="type-label text-muted-foreground">Grade couldn&apos;t be read</span>
                 ) : (
                   <span className="type-label text-muted-foreground">Not graded</span>
-                )
-              }
-            />
-          }
+                )}
+          removed={removed}
         />
       </TradeRemovedContext>
       {/* A removed trade stays on screen until Restore or leaving, dimmed so it doesn't read as live (ui-reviewer). */}
@@ -268,14 +275,6 @@ export function LiveTradeBody({
                     Result
                   </h2>
                   <dl className="flex flex-col">
-                    {/* The header's hero already says one of these, so the card carries the other. */}
-                    {(mode === "r" || mode === "privacy") && hasR ? (
-                      <Row label="Net P&L">{mode === "privacy" ? MASK : <span className={TONE[result!]}>{trade.net === null ? "—" : money(trade.net)}</span>}</Row>
-                    ) : (
-                      <Row label="Realized R (net)">
-                        {hasR ? <span className={cn("font-medium", TONE[result!])}>{formatR(trade.r!)}</span> : <span className="text-muted-foreground">No R</span>}
-                      </Row>
-                    )}
                     <Row label="Gross P&L">{trade.gross === null ? "—" : <span className={mode === "privacy" ? undefined : signTone(trade.gross)}>{money(trade.gross)}</span>}</Row>
                     <Row label="Commissions">{money(trade.commission, { signed: false })}</Row>
                     <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
@@ -454,27 +453,67 @@ function ExcursionRowLive({
 const gradeHref = (trade: LiveTrade, links: LiveTradeLinks) =>
   trade.backtestSessionId && links.gradeInSession ? links.gradeInSession(trade.backtestSessionId, trade.id) : links.grade(trade.id);
 
+const RESULT_WORD = { win: "Win", loss: "Loss", breakeven: "Breakeven", missed: "Missed trade" } as const;
+const RESULT_EDGE = { win: "bg-laurel", loss: "bg-terracotta", breakeven: "bg-border", missed: "bg-border" } as const;
+
 /**
- * The header's summary (UI upgrade PR 3, Ikram 10 Dec 2026): the net result as the screen's one hero
- * figure, then the grade, so both stay in view whatever tab is open.
+ * The result band (Ikram, 10 Dec 2026): the trade's net result in its own card, first under the title,
+ * at the screen's hero size, labelled and with its outcome word, so it never reads as part of the title.
+ * Beside it, quieter: the other unit (money under R, R under money), planned R, time held and the grade.
+ * A thin edge on the left carries the outcome; win and loss are decided on R, so no R keeps it neutral (Q78).
  */
-function TradeSummary({ hero, breakeven, note, rating }: { hero: { text: string; tone: string; label: string } | null; breakeven: ReactNode; note: string | null; rating: ReactNode }) {
-  return (
-    <div className="contents" data-trade-net>
-      {hero ? (
-        <p className="flex items-baseline gap-2">
-          <span className="sr-only">{hero.label}: </span>
-          <span className={cn("type-kpi tabular-nums", hero.tone)}>{hero.text}</span>
-          {breakeven}
-        </p>
-      ) : null}
-      {rating ? <span className="flex items-center">{rating}</span> : null}
-      {note ? <p className="type-label basis-full text-muted-foreground">{note}</p> : null}
+function ResultBand({
+  hero,
+  result,
+  second,
+  planned,
+  held,
+  note,
+  rating,
+  removed,
+}: {
+  hero: { text: string; tone: string; label: string } | null;
+  result: "win" | "loss" | "breakeven" | "missed" | null;
+  second: { label: string; text: string; tone: string } | null;
+  planned: string | null;
+  held: string | null;
+  note: string | null;
+  rating: ReactNode;
+  removed: boolean;
+}) {
+  const figure = (label: string, value: ReactNode) => (
+    <div className="flex flex-col gap-1">
+      <dt className="type-label text-muted-foreground">{label}</dt>
+      <dd className="type-figure tabular-nums">{value}</dd>
     </div>
+  );
+  return (
+    <section aria-labelledby="trade-net-label" data-trade-net className={cn("card-surface relative flex flex-wrap items-end gap-x-10 gap-y-4 overflow-hidden p-5 pl-7", removed && "opacity-50")}>
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", result ? RESULT_EDGE[result] : "bg-border")} />
+      <div className="flex flex-col gap-1">
+        <h2 id="trade-net-label" className="type-label text-muted-foreground">
+          {hero?.label ?? "Net result"}
+          {result ? <span className="text-foreground"> · {RESULT_WORD[result]}</span> : hero ? <span> · No R</span> : null}
+        </h2>
+        <p className={cn("type-kpi-hero tabular-nums", hero ? hero.tone : "text-muted-foreground")}>{hero ? hero.text : "—"}</p>
+      </div>
+      <dl className="flex flex-wrap items-end gap-x-10 gap-y-4">
+        {second ? figure(second.label, <span className={second.tone}>{second.text}</span>) : null}
+        {planned ? figure("Planned", planned) : null}
+        {held ? figure("Held", held) : null}
+      </dl>
+      {rating ? (
+        <div className="flex flex-col gap-1 sm:ml-auto">
+          <span className="type-label text-muted-foreground">Grade</span>
+          <span className="flex min-h-8 items-center">{rating}</span>
+        </div>
+      ) : null}
+      {note ? <p className="type-label basis-full text-muted-foreground">{note}</p> : null}
+    </section>
   );
 }
 
-function Header({ trade, viewMode, links, insights, manage, removed = false, summary }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; manage?: ReactNode; removed?: boolean; summary?: ReactNode }) {
+function Header({ trade, viewMode, links, insights, manage, removed = false }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; manage?: ReactNode; removed?: boolean }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
     id ? (
@@ -502,7 +541,6 @@ function Header({ trade, viewMode, links, insights, manage, removed = false, sum
         </nav>
         <h1 className="type-section-title">{pairLabel(trade.symbol)}</h1>
         <span className="type-label rounded-sm bg-raised px-1.5 py-0.5">{sideLabel(trade.direction)}</span>
-        {summary}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* A backtest trade isn't in Trades (V1.2 P0-1): its way back is its session. */}

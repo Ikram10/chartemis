@@ -25,6 +25,8 @@ test("Trade page: the header carries the side, the net result and the grade; Sta
   const header = page.locator("[data-trade-net]");
   await expect(header).toContainText("+1.95R");
   await expect(header).toContainText("Not graded");
+  // The result band: labelled, with its outcome word and the money beside R.
+  await expect(page.getByRole("region", { name: /^Net result · Win/ })).toContainText("+$1,950.00");
   for (const name of ["Result", "Risk", "Timing"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
   await expect(page.getByText(/FTMO 100k · Challenge · SLQ · cTrader import/)).toBeVisible();
 });
