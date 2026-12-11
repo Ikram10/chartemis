@@ -3,11 +3,13 @@
 import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { offerSetup, SETUP_COVERS, type SetupStep } from "@/lib/onboarding/steps";
 import { cn } from "@/lib/utils";
+
+const UNDO_MS = 5000;
 
 /**
  * Getting started (3R-iv, ux-review §4.6 O1): the setup steps in order, each ticked from your saved
@@ -26,17 +28,74 @@ export function GettingStarted({
   onDismiss: () => Promise<unknown> | void;
 }) {
   const [dismissed, setDismissed] = useState(false);
+  const [committed, setCommitted] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDismissRef = useRef(false);
+  const onDismissRef = useRef(onDismiss);
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearTimer();
+      // If the user dismissed and navigated away before Undo expired, still persist the dismissal.
+      if (pendingDismissRef.current) {
+        pendingDismissRef.current = false;
+        void onDismissRef.current();
+      }
+    };
+  }, []);
+
+  const commitDismiss = () => {
+    clearTimer();
+    if (!pendingDismissRef.current) return;
+    pendingDismissRef.current = false;
+    start(async () => {
+      try {
+        await onDismissRef.current();
+        setFailed(false);
+        setCommitted(true);
+      } catch (e) {
+        if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
+        setDismissed(false);
+        setFailed(true);
+      }
+    });
+  };
+
+  const handleDismiss = () => {
+    clearTimer();
+    setFailed(false);
+    setDismissed(true);
+    pendingDismissRef.current = true;
+    timerRef.current = setTimeout(commitDismiss, UNDO_MS);
+  };
+
+  const handleUndo = () => {
+    clearTimer();
+    pendingDismissRef.current = false;
+    setDismissed(false);
+  };
+
   const done = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
   const setupFirst = offerSetup(steps);
-  if (!next) return null;
+  if (!next || committed) return null;
   if (dismissed)
     return (
       <p role="status" className="type-label flex items-center gap-2 text-muted-foreground">
         Getting started hidden.
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setDismissed(false)}>
+        <Button variant="link" size="sm" className="h-auto p-0" disabled={pending} onClick={handleUndo}>
           Undo
         </Button>
       </p>
@@ -57,24 +116,7 @@ export function GettingStarted({
           <p className="type-label tabular-nums text-muted-foreground">
             {done} of {steps.length} done
           </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                // Hidden only once it is remembered; a sign-in redirect still navigates away.
-                try {
-                  await onDismiss();
-                  setFailed(false);
-                  setDismissed(true);
-                } catch (e) {
-                  if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
-                  setFailed(true);
-                }
-              })
-            }
-          >
+          <Button variant="ghost" size="sm" disabled={pending} onClick={handleDismiss}>
             Dismiss
           </Button>
         </div>

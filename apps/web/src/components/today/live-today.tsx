@@ -87,38 +87,94 @@ export function LiveToday({
   const router = useRouter();
   const [rev, setRev] = useState(entry.rev);
   const [plan, setPlan] = useState(entry.plan ?? "");
-  // The plan as last saved: typing that isn't saved yet is kept in this browser for the day and
-  // guarded on leave, so a refresh never loses the morning's work (ux-reviewer; as grading drafts, Q137).
-  const savedPlan = useRef(entry.plan ?? "");
-  const draftKey = `chartemis.plan-draft.${day}`;
-  useEffect(() => {
-    try {
-      const draft = window.localStorage.getItem(draftKey);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
-      if (draft !== null && draft !== savedPlan.current) setPlan(draft);
-    } catch {}
-  }, [draftKey]);
-  useEffect(() => {
-    try {
-      if (plan === savedPlan.current) window.localStorage.removeItem(draftKey);
-      else window.localStorage.setItem(draftKey, plan);
-    } catch {}
-    if (plan === savedPlan.current) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [plan, draftKey]);
   const [mood, setMood] = useState<number | null>(entry.mood);
   const [sleep, setSleep] = useState<number | null>(entry.sleep);
   const [confidence, setConfidence] = useState<number | null>(entry.confidence);
   const [note, setNote] = useState(entry.note ?? "");
   const [tomorrow, setTomorrow] = useState(entry.tomorrow ?? "");
+  const closed = entry.closedAt !== null;
+
+  // Draft recovery & leave guards are scoped strictly to the active tab (P0-7):
+  // Prepare never leaks into Close, and Close gets its own draft recovery & beforeunload guard.
+  const savedPlan = useRef(entry.plan ?? "");
+  const savedClose = useRef({
+    mood: entry.mood,
+    sleep: entry.sleep,
+    confidence: entry.confidence,
+    note: entry.note ?? "",
+    tomorrow: entry.tomorrow ?? "",
+  });
+  const planDraftKey = `chartemis.plan-draft.${day}`;
+  const closeDraftKey = `chartemis.close-draft.${day}`;
+
+  // Prepare draft: restore after hydration only on Prepare when not closed.
+  useEffect(() => {
+    if (tab !== "prepare" || closed) return;
+    try {
+      const draft = window.localStorage.getItem(planDraftKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
+      if (draft !== null && draft !== savedPlan.current) setPlan(draft);
+    } catch {}
+  }, [tab, closed, planDraftKey]);
+
+  // Prepare draft: persist and guard beforeunload only on Prepare.
+  useEffect(() => {
+    if (tab !== "prepare" || closed) return;
+    const dirty = plan !== savedPlan.current;
+    try {
+      if (!dirty) window.localStorage.removeItem(planDraftKey);
+      else window.localStorage.setItem(planDraftKey, plan);
+    } catch {}
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [tab, closed, plan, planDraftKey]);
+
+  // Close draft: restore after hydration only on Close when not closed.
+  useEffect(() => {
+    if (tab !== "close" || closed) return;
+    try {
+      const raw = window.localStorage.getItem(closeDraftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<{
+        mood: number | null;
+        sleep: number | null;
+        confidence: number | null;
+        note: string;
+        tomorrow: string;
+      }>;
+      if (parsed && typeof parsed === "object") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
+        if (parsed.mood === null || typeof parsed.mood === "number") setMood(parsed.mood);
+        if (parsed.sleep === null || typeof parsed.sleep === "number") setSleep(parsed.sleep);
+        if (parsed.confidence === null || typeof parsed.confidence === "number") setConfidence(parsed.confidence);
+        if (typeof parsed.note === "string") setNote(parsed.note);
+        if (typeof parsed.tomorrow === "string") setTomorrow(parsed.tomorrow);
+      }
+    } catch {}
+  }, [tab, closed, closeDraftKey]);
+
+  // Close draft: persist and guard beforeunload only on Close.
+  useEffect(() => {
+    if (tab !== "close" || closed) return;
+    const s = savedClose.current;
+    const dirty = mood !== s.mood || sleep !== s.sleep || confidence !== s.confidence || note !== s.note || tomorrow !== s.tomorrow;
+    try {
+      if (!dirty) window.localStorage.removeItem(closeDraftKey);
+      else window.localStorage.setItem(closeDraftKey, JSON.stringify({ mood, sleep, confidence, note, tomorrow }));
+    } catch {}
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [tab, closed, mood, sleep, confidence, note, tomorrow, closeDraftKey]);
+
   const [status, setStatus] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   // Closing a day with all three steps done: one brass sweep across the stepper (design refresh Phase 4).
   const [swept, setSwept] = useState(0);
-  const closed = entry.closedAt !== null;
   // Close day and Reopen share one place: when one turns into the other, focus follows it.
   const closeButton = useRef<HTMLButtonElement>(null);
   const reopenButton = useRef<HTMLButtonElement>(null);
@@ -139,17 +195,48 @@ export function LiveToday({
   ];
   const current = stages.find((s) => !s.done)?.id ?? null;
 
+  /** Build the payload for the active tab without leaking the other tab's unsaved draft. */
+  const savePayload = () =>
+    tab === "prepare"
+      ? {
+          plan: plan.trim() ? plan : null,
+          mood: savedClose.current.mood,
+          sleep: savedClose.current.sleep,
+          confidence: savedClose.current.confidence,
+          note: savedClose.current.note.trim() ? savedClose.current.note : null,
+          tomorrow: savedClose.current.tomorrow.trim() ? savedClose.current.tomorrow.trim() : null,
+        }
+      : {
+          plan: savedPlan.current.trim() ? savedPlan.current : null,
+          mood,
+          sleep,
+          confidence,
+          note: note.trim() ? note : null,
+          tomorrow: tomorrow.trim() ? tomorrow.trim() : null,
+        };
+
+  const markSaved = () => {
+    if (tab === "prepare") {
+      savedPlan.current = plan;
+      try {
+        window.localStorage.removeItem(planDraftKey);
+      } catch {}
+    } else {
+      savedClose.current = { mood, sleep, confidence, note, tomorrow };
+      try {
+        window.localStorage.removeItem(closeDraftKey);
+      } catch {}
+    }
+  };
+
   const save = async () => {
     if (busy) return;
     setBusy(true);
     setStatus("Saving…");
-    const res = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null, tomorrow: tomorrow.trim() ? tomorrow.trim() : null });
+    const res = await actions.saveEntry(day, rev, savePayload());
     setBusy(false);
     if (res.ok) {
-      savedPlan.current = plan;
-      try {
-        window.localStorage.removeItem(draftKey);
-      } catch {}
+      markSaved();
       setRev(res.rev);
       setStatus("Saved.");
       setConflict(false);
@@ -165,14 +252,15 @@ export function LiveToday({
     setStatus(to ? "Closing the day…" : "Reopening…");
     let current = rev;
     if (to) {
-      // What you typed is saved first, so closing never drops it.
-      const saved = await actions.saveEntry(day, rev, { plan: plan.trim() ? plan : null, mood, sleep, confidence, note: note.trim() ? note : null, tomorrow: tomorrow.trim() ? tomorrow.trim() : null });
+      // What you typed on Close is saved first, so closing never drops it (and never submits an abandoned Prepare draft).
+      const saved = await actions.saveEntry(day, rev, savePayload());
       if (!saved.ok) {
         setBusy(false);
         setStatus(saved.message);
         setConflict(!!saved.conflict);
         return;
       }
+      markSaved();
       current = saved.rev;
       setRev(saved.rev);
     }
