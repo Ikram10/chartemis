@@ -13,8 +13,9 @@ import { AmountText, pct, ratio, SignedRText } from "@/components/reports/stat-p
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { RulesEditor } from "./rules-editor";
-import { NEXT_MODEL_TAB_LABEL, NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
+import { LIVE_MODEL_TABS, NEXT_MODEL_TAB_LABEL, NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
 import { NextModelIcon, passMarkLabel, plural } from "./shared";
+import { roundTo } from "@/lib/format";
 import { useFigures, useModels, useModelsBackend, type ModelEntry, type SaveStatus } from "./store";
 
 
@@ -151,7 +152,7 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
       </header>
 
       <nav aria-label={`${model.name} sections`} className="flex flex-wrap gap-x-6 border-b border-border">
-        {NEXT_MODEL_TABS.map((t) => (
+        {(local ? NEXT_MODEL_TABS : LIVE_MODEL_TABS).map((t) => (
           <Link
             key={t}
             href={(t === "overview" ? base : `${base}/${t}`) as Route}
@@ -172,11 +173,10 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
         <Overview entry={entry} />
       ) : tab === "trades" ? (
         <Trades entry={entry} />
+      ) : tab === "missed" ? (
+        <Missed entry={entry} />
       ) : (
-        <EmptyState
-          title={tab === "missed" ? "No missed trades" : "No notes yet"}
-          description={tab === "missed" ? "Missed trades you log against this model show here (Phase 4)." : "Notes you write about this model show here (Phase 4)."}
-        />
+        <EmptyState title="No notes yet" description="Notes you write about this model show here." />
       )}
     </div>
   );
@@ -275,6 +275,52 @@ function Trades({ entry }: { entry: ModelEntry }) {
         </tbody>
       </table>
       {figures.sampleNote ? <p className="type-label text-muted-foreground">Trades not reviewed yet (19 Nov) are left out until they are graded.</p> : null}
+    </section>
+  );
+}
+
+const priceText = (v: number | null) => (v === null ? "—" : roundTo(v, 5).toString());
+
+function Missed({ entry }: { entry: ModelEntry }) {
+  const figures = useFigures();
+  const missed = figures.missed(entry);
+  if (!missed.length) return <EmptyState title="No missed trades" description="Missed trades you log against this model show here." />;
+  return (
+    <section aria-labelledby="model-missed" className="card-surface flex flex-col gap-3 p-5">
+      <h2 id="model-missed" className="type-card-title">
+        Missed trades{" "}
+        <span className="type-label font-normal text-muted-foreground">· {plural(missed.length, "setup")} logged, kept out of figures</span>
+      </h2>
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="border-b border-border text-left type-label text-muted-foreground">
+            <th className="py-2 font-medium">Day</th>
+            <th className="py-2 font-medium">Pair</th>
+            <th className="py-2 font-medium">Side</th>
+            <th className="py-2 text-right font-medium">Entry</th>
+            <th className="py-2 text-right font-medium">Stop</th>
+            <th className="py-2 text-right font-medium">Target</th>
+            <th className="py-2 text-right font-medium">Planned R</th>
+          </tr>
+        </thead>
+        <tbody>
+          {missed.map((trade) => (
+            <tr key={trade.key} className="border-b border-border last:border-b-0">
+              <td className="py-2">
+                <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
+                  {trade.day}
+                </Link>
+              </td>
+              <td className="py-2">{trade.pair}</td>
+              <td className="py-2">{trade.direction}</td>
+              <td className="py-2 text-right font-mono tabular-nums">{priceText(trade.entry)}</td>
+              <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.stop)}</td>
+              <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.target)}</td>
+              <td className="py-2 text-right tabular-nums text-muted-foreground">{trade.plannedR === null ? "—" : `${roundTo(trade.plannedR, 2).toFixed(2)}R`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

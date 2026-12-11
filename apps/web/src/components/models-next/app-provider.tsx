@@ -24,10 +24,11 @@ function figuresOf(data: Readonly<Record<string, ModelFiguresData>>): ModelFigur
   return {
     sampleNote: null,
     rOnly: true,
-    model: (e) => (data[e.model.id] ? { stats: data[e.model.id]!.stats, discipline: data[e.model.id]!.discipline } : null),
+    model: (e) => (data[e.model.id]?.stats ? { stats: data[e.model.id]!.stats!, discipline: data[e.model.id]!.discipline } : null),
     rules: (e) => new Map(data[e.model.id]?.rules ?? []),
     section: (e, groupId) => data[e.model.id]?.sections[groupId] ?? { passed: 0, decided: 0 },
     trades: (e) => data[e.model.id]?.trades ?? [],
+    missed: (e) => data[e.model.id]?.missed ?? [],
   };
 }
 
