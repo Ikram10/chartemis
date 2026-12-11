@@ -66,7 +66,7 @@ export function EmptyStat({ label, definition, why, detail }: { label: string; d
     <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:grid-cols-1 max-sm:p-4">
       <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
-        <InfoTip label={`What is ${label}?`} text={definition} />
+        <InfoTip label={`What is ${label}?`} text={definition} inPage={false} />
       </header>
       <p className="type-kpi col-start-1 row-start-2 tabular-nums text-muted-foreground max-sm:text-2xl">
         —<span className="sr-only"> {why}</span>

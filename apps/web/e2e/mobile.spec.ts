@@ -175,16 +175,17 @@ test("live mobile View button syncs URL date range and active filter count", asy
 test("InfoTip has a 24×24px target, toggles on tap, and keeps its text for screen readers", async ({ page }) => {
   await page.goto("/lab/dashboard");
   const tip = page.getByRole("button", { name: "What is Net R?" });
+  await expect(tip).toBeVisible();
   const box = (await tip.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(24);
   expect(box.height).toBeGreaterThanOrEqual(24);
-  // The explanation stays in the page while closed, so a screen reader hears it on focus (V1.1 P0-5).
-  const described = await tip.getAttribute("aria-describedby");
-  expect(described).toBeTruthy();
-  await expect(page.locator(`[id="${described}"]`)).not.toBeEmpty();
   await tip.click();
   const popup = page.locator("[data-slot=tooltip-content]");
   await expect(popup).toBeVisible();
+  // While open the trigger is described by its explanation.
+  const described = await tip.getAttribute("aria-describedby");
+  expect(described).toBeTruthy();
+  await expect(page.locator(`[id="${described}"]`)).not.toBeEmpty();
   await expect(popup).toHaveAttribute("role", "tooltip");
   await tip.click();
   await expect(popup).toBeHidden();

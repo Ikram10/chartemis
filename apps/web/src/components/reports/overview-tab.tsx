@@ -52,7 +52,7 @@ function Row({ label, children, note, hint }: { label: string; children: ReactNo
       <dt className="flex items-center gap-1 text-[13px] text-muted-foreground">
         {label}
         {inline ? <span className="type-label ml-0.5">{inline}</span> : null}
-        {tip ? <InfoTip label={`About ${label}`} text={tip} contentClassName="max-w-64" /> : null}
+        {tip ? <InfoTip label={`About ${label}`} text={tip} contentClassName="max-w-64" inPage={false} /> : null}
         {tipNote ? <span className="sr-only">({tipNote})</span> : null}
       </dt>
       <dd className="text-[13px] font-medium tabular-nums">{children}</dd>

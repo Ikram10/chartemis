@@ -130,7 +130,7 @@ export function Figure({ label, definition, children, href }: { label: string; d
     <div className="flex flex-col gap-1">
       <dt className="type-label flex items-center gap-1 text-muted-foreground">
         {label}
-        {definition ? <InfoTip label={`About ${label}`} text={definition} contentClassName="max-w-64" /> : null}
+        {definition ? <InfoTip label={`About ${label}`} text={definition} contentClassName="max-w-64" inPage={false} /> : null}
       </dt>
       <dd className="text-base font-semibold">
         {href ? (
