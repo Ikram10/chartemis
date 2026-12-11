@@ -56,8 +56,18 @@ export const TRADING_TEMPLATE_LONDON_NY: TradingSettings = {
     { id: "3 - 4pm", label: "3 - 4pm", sessionId: "newYork", start: hm(15), end: hm(16) },
   ],
   news: {
-    releases: [],
-    cancelPendingMinutesBefore: null,
+    releases: [
+      { key: "us-cpi", mode: "session", minutes: null },
+      { key: "us-nfp", mode: "session", minutes: null },
+      { key: "us-fomc", mode: "session", minutes: null },
+      { key: "us-retail-sales", mode: "window", minutes: 15 },
+      { key: "us-pce", mode: "window", minutes: 15 },
+      { key: "fomc-minutes-speeches", mode: "warn", minutes: null },
+      { key: "ecb-boc-rates", mode: "warn", minutes: null },
+      { key: "eu-ca-cpi", mode: "warn", minutes: null },
+      { key: "eu-ca-jobs", mode: "warn", minutes: null },
+    ],
+    cancelPendingMinutesBefore: 15,
     // A blocking release in the London Lull or after the New York close blocks New York that day.
     lateRelease: { fromSessionId: "lull", blocksSessionId: "newYork" },
   },
