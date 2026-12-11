@@ -68,6 +68,8 @@ export interface GradeTrade {
   readonly swap: number;
   readonly lots: number;
   readonly pipSize: number;
+  /** Display decimals for prices; defaults to `priceDigitsOf(pipSize)` when omitted. */
+  readonly priceDigits?: number;
   /** Money per pip per lot at entry; null when unknown (another currency, Q115): no stop can be typed then. */
   readonly pipValuePerLot: number | null;
   readonly rResult: RResult;

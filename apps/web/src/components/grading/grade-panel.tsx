@@ -49,6 +49,7 @@ import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
 import { formatR, rangeLabel } from "@/lib/format";
+import { formatPrice, priceDigitsOf } from "@/components/trade/price-format";
 import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -865,18 +866,18 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 [
                   ["R", v.r.kind === "ok" ? <RValue key="r" value={v.r} /> : "—"],
                   ["Net", <span key="n" className={netTone}>{money(t.net, { signed: true })}</span>],
-                  ["Entry", <span key="e" className="font-mono">{t.entry.toFixed(5)}</span>],
+                  ["Entry", <span key="e" className="font-mono">{formatPrice(t.entry, t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>],
                   [
                     "Stop",
                     t.stopField !== null && t.rResult.kind === "ok" ? (
-                      <span key="s" className="font-mono">{t.stopField.toFixed(5)}</span>
+                      <span key="s" className="font-mono">{formatPrice(t.stopField, t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>
                     ) : stopSet ? (
-                      <span key="s" className="font-mono">{Number(draft.stopText).toFixed(5)}</span>
+                      <span key="s" className="font-mono">{formatPrice(Number(draft.stopText), t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>
                     ) : (
                       "—"
                     ),
                   ],
-                  ["Target", t.targetField === null ? "—" : <span key="tg" className="font-mono">{t.targetField.toFixed(5)}</span>],
+                  ["Target", t.targetField === null ? "—" : <span key="tg" className="font-mono">{formatPrice(t.targetField, t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>],
                   ["Time", `${t.openTime.slice(0, 5)}–${t.closeTime.slice(0, 5)}`],
                   ["Session", t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : "—"],
                   ["Window", t.window ? rangeLabel(t.window) : "—"],

@@ -382,7 +382,7 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
   const [editing, setEditing] = useState(!v.saved);
   const [draft, setDraft] = useState<ReviewDraft>(() => draftOf(v));
   const [touched, setTouched] = useState<Partial<Record<string, boolean>>>({});
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ readonly text: string; readonly warn?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   // The first save of a week is an earned moment: one brass sweep (design-direction §5.5).
   const [swept, setSwept] = useState(0);
@@ -398,7 +398,7 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
   useLeaveGuard(dirty, { message: "Your review isn't saved. Leave without saving?", allow: (href) => href.startsWith("#") });
   // "Review saved." is announced once, then cleared.
   useEffect(() => {
-    if (status !== "Review saved.") return;
+    if (status?.text !== "Review saved.") return;
     const t = setTimeout(() => setStatus(null), 4000);
     return () => clearTimeout(t);
   }, [status]);
@@ -408,7 +408,7 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
     setTouched({ keep: true, stop: true, try: true, watch: true });
     if (hasProblem || busy) return;
     if (isEmptyDraft(draft)) {
-      setStatus("⚠ Write a line or pick a rule to save the review.");
+      setStatus({ text: "Write a line or pick a rule to save the review.", warn: true });
       firstField.current?.focus();
       return;
     }
@@ -418,14 +418,14 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
     const res = onSave ? await onSave(v.monday, saved?.rev ?? 0, clean) : { ok: true as const, saved: { ...clean, savedLabel: "just now (lab: nothing is stored)", rev: (saved?.rev ?? 0) + 1 } };
     setBusy(false);
     if (!res.ok) {
-      setStatus(`⚠ ${res.message}`);
+      setStatus({ text: res.message, warn: true });
       return;
     }
     setSaved(res.saved);
     setDraft(clean);
     setEditing(false);
     if (first) setSwept((s) => s + 1);
-    setStatus("Review saved.");
+    setStatus({ text: "Review saved." });
     // Focus follows the page: the Edit button that replaces the form.
     requestAnimationFrame(() => editButton.current?.focus());
   }
@@ -584,8 +584,8 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
         </div>
       ) : null}
       {/* One live region for both states, always on the page, so a save is announced (ux-reviewer). */}
-      <p role="status" className={cn("type-label", status?.startsWith("⚠") ? "text-warn" : "text-muted-foreground")}>
-        {status}
+      <p role="status" className={cn("type-label", status?.warn ? "text-warn" : "text-muted-foreground")}>
+        {status?.text}
       </p>
     </section>
   );

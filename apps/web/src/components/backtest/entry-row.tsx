@@ -874,7 +874,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           }}
           className={cn(
             "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
+            row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
           )}
         >
           Next day
@@ -911,7 +911,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   data-dir={dir}
                   className={cn(
                     "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
+                    on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
                   )}
                 >
                   {dir === "long" ? "Long" : "Short"}
@@ -948,7 +948,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                     "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     // One fixed order: a button with no price yet keeps its place, unseen, so the others never move under the pointer (ux-reviewer).
                     !shownRow[src].trim() && "invisible",
-                    on ? "bg-raised font-medium text-foreground ring-1 ring-control-border" : "text-muted-foreground ring-1 ring-control-border hover:text-foreground",
+                    on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
                   )}
                 >
                   {src === "target" ? "Target" : src === "stop" ? "Stop" : "Entry"}

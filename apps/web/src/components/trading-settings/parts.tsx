@@ -203,7 +203,17 @@ export function NumberInput({
 const two = (n: number) => String(n).padStart(2, "0");
 export const clockText = (minutes: number) => `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
 
-/** A time of day, as minutes from midnight. It commits as soon as both parts are filled, and on Enter. */
+/** Parse a 24-hour "HH:MM" (or "H:MM") clock string into minutes from midnight, or null if invalid. */
+function parseClock(text: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+/** A 24-hour time of day (HH:MM), as minutes from midnight. Commits when valid HH:MM is typed, on Enter, or on blur. */
 export function TimeInput({
   id,
   value,
@@ -221,31 +231,44 @@ export function TimeInput({
   describedBy?: string;
   disabled?: boolean;
 }) {
-  const commit = (text: string) => {
-    const m = /^(\d{2}):(\d{2})$/.exec(text);
-    if (!m) return;
-    const v = Number(m[1]) * 60 + Number(m[2]);
+  const [text, setText] = useState(() => clockText(value));
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setText(clockText(value));
+  }
+  const commit = (raw: string, normalize: boolean) => {
+    const v = parseClock(raw);
+    if (v === null) {
+      if (normalize) setText(clockText(value));
+      return;
+    }
+    if (normalize) setText(clockText(v));
     if (v !== value) onCommit(v);
   };
   return (
     <Input
       id={id}
-      type="time"
+      type="text"
+      inputMode="numeric"
+      placeholder="HH:MM"
+      maxLength={5}
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       disabled={disabled}
-      key={value}
-      defaultValue={clockText(value)}
-      onChange={(e) => commit(e.target.value)}
+      value={text}
+      onChange={(e) => {
+        const next = e.target.value;
+        setText(next);
+        if (/^\d{2}:\d{2}$/.test(next)) commit(next, false);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
-        if (e.key === "Escape") (e.target as HTMLInputElement).value = clockText(value);
+        if (e.key === "Enter") commit(text, true);
+        if (e.key === "Escape") setText(clockText(value));
       }}
-      onBlur={(e) => {
-        if (!/^(\d{2}):(\d{2})$/.test(e.target.value)) e.target.value = clockText(value);
-      }}
-      className="h-8 w-28 tabular-nums"
+      onBlur={() => commit(text, true)}
+      className="h-8 w-20 font-mono tabular-nums"
     />
   );
 }
