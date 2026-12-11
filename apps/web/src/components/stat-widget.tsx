@@ -20,6 +20,8 @@ export interface StatWidgetProps {
   readonly format: StatFormat | ((value: number) => string);
   /** Plain-language definition shown from the (i) button. */
   readonly definition: string;
+  /** Optional secondary figure directly beneath the numeral (e.g. Net $ / % inside the Net R hero card). */
+  readonly secondary?: ReactNode;
   /** Small line under the numeral, e.g. "12 trades". */
   readonly detail?: ReactNode;
   /** Small chart at the right of the card (win split, profit beam, two-bar), about 96×56. */
@@ -43,6 +45,7 @@ export function StatWidget({
   value,
   format,
   definition,
+  secondary,
   detail,
   visual,
   signed = false,
@@ -71,7 +74,10 @@ export function StatWidget({
       </header>
       {/* The visual has a fixed box centred on the card, so the win split, profit beam and two-bar line up. On a phone it sits under the figure (V1.1 P0-8). */}
       <div className={cn("col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden", !hero && "max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-4 max-sm:h-16 max-sm:justify-start @max-[240px]:col-start-1 @max-[240px]:row-span-1 @max-[240px]:row-start-3 @max-[240px]:h-14 @max-[240px]:justify-start")}>{visual}</div>
-      <p className={cn(hero ? "type-kpi-hero" : "type-kpi max-sm:text-2xl", "col-start-1 row-start-2", tone)}>{formatValue(value)}</p>
+      <div className="col-start-1 row-start-2 flex flex-col gap-0.5">
+        <p className={cn(hero ? "type-kpi-hero" : "type-kpi max-sm:text-2xl", tone)}>{formatValue(value)}</p>
+        {secondary ? <p className="type-label font-medium tabular-nums text-muted-foreground">{secondary}</p> : null}
+      </div>
       {/* One detail line is always reserved, so every card in a row is the same height. */}
       <p className="type-label col-start-1 row-start-3 @max-[240px]:row-start-4 min-h-[18px] whitespace-nowrap text-muted-foreground max-sm:whitespace-normal">{detail}</p>
       </div>

@@ -1,10 +1,28 @@
-import { AlertTriangle, ArrowRight, Check, Circle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, Check, Circle, Eye } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { RuleMarks } from "@/components/review/rule-marks";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { NewsLine } from "@/lib/calendar/events";
 import type { KnownBuffer } from "@/lib/today/today";
 import { BannerRoom } from "./banner-room";
+
+export interface BannerRuleToWatch {
+  readonly text: string;
+  readonly model: string;
+  readonly line: string;
+  readonly marks?: readonly ("met" | "missed")[];
+  readonly href: string;
+}
+
+export interface BannerNextNews {
+  readonly times: string;
+  readonly name: string;
+  readonly text: string;
+  readonly tone: NewsLine["tone"];
+  readonly href: string;
+}
 
 
 /**
@@ -25,6 +43,8 @@ export function TodayBanner({
   review = null,
   session = null,
   limitsHref = null,
+  watch = null,
+  nextNews = null,
 }: {
   prepared: boolean;
   graded: boolean;
@@ -46,6 +66,10 @@ export function TodayBanner({
   session?: { readonly next: string | null; readonly blocked: string | null } | null;
   /** Every limit, on Today (the Today card left the Dashboard once trades exist, UI upgrade PR 2). */
   limitsHref?: string | null;
+  /** Rule to watch from last week's review (P1-2), surfaced on the Dashboard banner once TodayCard moves to Today. */
+  watch?: BannerRuleToWatch | null;
+  /** Next upcoming news release today under your news rules (P1-2), linking to Today's calendar. */
+  nextNews?: BannerNextNews | null;
 }) {
   const steps = [
     { label: "Prepare", done: prepared },
@@ -53,7 +77,9 @@ export function TodayBanner({
     { label: "Close", done: closed },
   ];
   const done = steps.filter((s) => s.done).length;
-  const current = steps.findIndex((s) => !s.done);
+  // P1-2: once prepared with 0 ungraded trades (including 0-trade days), advance the active indicator
+  // directly to Close so the stepper matches the "Close the day" CTA.
+  const current = !prepared ? 0 : ungraded > 0 ? 1 : !closed ? 2 : -1;
   return (
     <section aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
@@ -90,11 +116,40 @@ export function TodayBanner({
           {!prepared ? "Start today" : ungraded > 0 ? `Grade ${ungraded === 1 ? "1 trade" : `${ungraded} trades`}` : "Close the day"}
         </Link>
       )}
-      {/* The session sits on the second row, so the step's button keeps its place on the first (ux-reviewer). */}
-      {stop.length || lastImport || review || session?.blocked || session?.next ? (
-        <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2">
+      {/* The session, rule to watch and next news sit on the second row, so the step's button keeps its place on the first. */}
+      {stop.length || lastImport || review || session?.blocked || session?.next || watch || nextNews ? (
+        <div className="flex basis-full flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-border pt-2">
           {session?.blocked ? <p className="type-label text-warn">{session.blocked}</p> : null}
           {session?.next ? <p className="type-label tabular-nums text-muted-foreground">{session.next}</p> : null}
+          {nextNews ? (
+            <Link
+              href={nextNews.href as Route}
+              className="type-label inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <CalendarClock aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="text-muted-foreground">Next news</span>
+              <span className="font-medium text-foreground">
+                {nextNews.times} {nextNews.name}
+              </span>
+              {nextNews.text ? (
+                <span className={nextNews.tone === "rule" ? "text-warn" : nextNews.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>
+                  · {nextNews.text}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
+          {watch ? (
+            <div className="type-label inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <Link
+                href={watch.href as Route}
+                className="inline-flex items-center gap-1.5 rounded-sm font-medium text-foreground underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Eye aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
+                <span>Rule to watch: {watch.text}</span>
+              </Link>
+              {watch.marks?.length ? <RuleMarks marks={watch.marks} /> : null}
+            </div>
+          ) : null}
           {stop.length ? (
             <p role="status" className="type-label flex items-start gap-1.5 text-warn">
               <AlertTriangle aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />

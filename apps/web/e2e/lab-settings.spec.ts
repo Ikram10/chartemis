@@ -100,6 +100,7 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   await open(page, "/lab/app-shell");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
+  await expect(nav.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/today");
   await expect(nav.getByRole("link", { name: "Trading accounts" })).toHaveAttribute("href", "/settings/accounts");
   // 3R-iv (ux-review U1): unbuilt screens and controls are hidden until they work. Trades and Add trade are live from 4B-i.
   await expect(nav.getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
@@ -110,11 +111,11 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   await expect(nav.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports/performance");
   await expect(nav.getByRole("link", { name: "Backtesting" })).toHaveAttribute("href", "/backtest");
   await expect(nav.getByRole("link", { name: "Weekly review" })).toHaveAttribute("href", "/review");
-  await expect(nav.getByRole("link")).toHaveCount(11);
+  await expect(nav.getByRole("link")).toHaveCount(12);
   await expect(page.getByRole("main")).not.toContainText("Soon");
   await expect(nav).not.toContainText("Soon");
   await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);
-  for (const kpi of ["Net R", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
+  for (const kpi of ["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
 
   await open(page, "/lab/app-shell/accounts");
   await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();

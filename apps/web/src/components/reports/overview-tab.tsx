@@ -280,6 +280,9 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
       <div className="flex flex-col gap-6">
         <StatGroup title="Days">
           <Row label="Trading days">{d.tradingDays}</Row>
+          <Row label="Day win %" hint="Winning days ÷ trading days with a result in R. A day inside the breakeven band is not a win.">
+            <PlainText>{d.dayWinRatePct === null ? "—" : `${Math.round(d.dayWinRatePct)}%`}</PlainText>
+          </Row>
           <Row label="Winning days">{d.winningDays}</Row>
           <Row label="Losing days">{d.losingDays}</Row>
           <Row label="Breakeven days">{d.breakevenDays}</Row>

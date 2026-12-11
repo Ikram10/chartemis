@@ -19,7 +19,7 @@ import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewM
 import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
 import { LETTER_ORDER } from "@chartemis/core";
-import { GradeMix } from "@/components/letter-grade";
+import { GradeMix, LetterBadge } from "@/components/letter-grade";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
@@ -276,6 +276,12 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
             <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
             {" · "}
             <span className="tabular-nums">{calendar.month.tradingDays} days</span>
+            {calendar.month.dayWinPct !== null ? (
+              <>
+                {" · "}
+                <span className="tabular-nums">{Math.round(calendar.month.dayWinPct)}% day win</span>
+              </>
+            ) : null}
           </p>
         }
       >
@@ -289,45 +295,66 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           {progress}
         </DashboardCard>
       ) : null}
-      <DashboardCard id="recent" title="Trades" definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}>
-        <Tabs defaultValue="recent" className="flex flex-col gap-3">
-          <TabsList>
-            <TabsTrigger value="recent">Recent trades</TabsTrigger>
-            {openPositions ? <TabsTrigger value="open">Open positions</TabsTrigger> : null}
-          </TabsList>
-          <TabsContent value="recent">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Close</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead className="text-right">{recentShownMode}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {f.recent.map((t, i) => {
-                  const v = value(t);
-                  return (
-                    // Six rows: the card sits beside Daily R.
-                    <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
-                      <TableCell className="tabular-nums">{t.closed}</TableCell>
-                      <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
-                      <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
-                        {v === null ? "—" : unit.full(v)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TabsContent>
-          {openPositions ? (
-            <TabsContent value="open">
-              <EmptyState title="No open positions" description="Positions appear here while a trade is live." />
-            </TabsContent>
-          ) : null}
-        </Tabs>
-      </DashboardCard>
+      {(() => {
+        const recentTable = (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Close</TableHead>
+                <TableHead>Symbol</TableHead>
+                <TableHead>Grade</TableHead>
+                <TableHead className="text-right">{recentShownMode}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {f.recent.map((t, i) => {
+                const v = value(t);
+                return (
+                  // Six rows: the card sits beside Drawdown and Balance.
+                  <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
+                    <TableCell className="tabular-nums">{t.closed}</TableCell>
+                    <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
+                    <TableCell>
+                      {t.graded ? (
+                        <LetterBadge letter={t.letter} discretionary={t.discretionary} size="sm" />
+                      ) : (
+                        <span className="type-label text-muted-foreground">
+                          —<span className="sr-only"> Not graded</span>
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
+                      {v === null ? "—" : unit.full(v)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        );
+        return (
+          <DashboardCard
+            id="recent"
+            title={openPositions ? "Trades" : "Recent trades"}
+            definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}
+          >
+            {openPositions ? (
+              <Tabs defaultValue="recent" className="flex flex-col gap-3">
+                <TabsList>
+                  <TabsTrigger value="recent">Recent trades</TabsTrigger>
+                  <TabsTrigger value="open">Open positions</TabsTrigger>
+                </TabsList>
+                <TabsContent value="recent">{recentTable}</TabsContent>
+                <TabsContent value="open">
+                  <EmptyState title="No open positions" description="Positions appear here while a trade is live." />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              recentTable
+            )}
+          </DashboardCard>
+        );
+      })()}
       <DashboardCard
         id="drawdown"
         title="Drawdown, realised"

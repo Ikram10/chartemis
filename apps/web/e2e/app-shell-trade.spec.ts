@@ -23,13 +23,17 @@ for (const theme of THEMES) {
   }
 }
 
-test("real trade page: only built tabs show; the net, fills and running P&L are there", async ({ page }) => {
+test("real trade page: 2-fill trades default right pane to Screenshots & notes; Running P&L lives in its tab", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/19-nov");
   await expect(page.locator("[data-trade-net]")).toContainText("+1.95R");
-  // On a wide screen the fills sit under the chart, with each close's gross.
+  // On a wide screen the fills sit under the right pane, with each close's gross.
   const fills = page.locator("section[aria-labelledby=trade-fills]").filter({ visible: true });
   await expect(fills).toContainText("1.08425");
   await expect(fills).toContainText("+$2,000.00");
+  // Decision D3 (P1-3): 2-fill trades default to Screenshots & notes; Running P&L is one click away.
+  await expect(page.getByRole("region", { name: "Trade screenshots" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Trade note" })).toBeVisible();
+  await page.getByRole("tab", { name: "Running P&L" }).click();
   await expect(page.getByRole("region", { name: "Running P&L" })).toContainText("close +1.95R");
   await expect(page.getByRole("link", { name: "Older trade" })).toHaveAttribute("href", "/lab/app-shell/trade/18-nov");
   await expect(page.getByRole("button", { name: "No newer trade" })).toBeDisabled();
@@ -60,6 +64,7 @@ test("real trade page, no R: money with the No stop reason; the stored MAE / MFE
   await expect(hero).toContainText("$1,040.00");
   await expect(hero).toContainText("The stop equals the entry, so no R.");
   await expect(page.locator("section[aria-labelledby=trade-result]")).toContainText("Data quality");
+  await page.getByRole("tab", { name: "Running P&L" }).click();
   await expect(page.getByRole("region", { name: "Running P&L" })).toContainText("Shown in money: no R without a usable stop.");
 });
 
@@ -70,28 +75,42 @@ test("real trade page: below the wide breakpoint the fills are a tab", async ({ 
   await expect(page.getByRole("tabpanel", { name: "Executions" })).toContainText("1.08225");
 });
 
-test("4E-i: the trade's note sits beside Running P&L, with Stats still in view", async ({ page }) => {
+test("4E-i / D3: Screenshots and Notes share the default right pane with Stats still in view", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/16-nov/notes");
-  await expect(page.getByRole("tabpanel", { name: "Notes" })).toContainText("Sample note");
+  await expect(page.getByRole("region", { name: "Trade note" })).toContainText("Sample note");
+  await expect(page.getByRole("region", { name: "Trade screenshots" })).toBeVisible();
   await expect(page.getByRole("tabpanel", { name: "Stats" })).toBeVisible();
   await page.getByRole("textbox", { name: "Trade note" }).click();
   await page.keyboard.type(" Typed.");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 });
 
-test("4C-ii: a graded trade's Strategy tab reads its stored grade; an ungraded one offers Grade", async ({ page }) => {
+test("4C-ii / C4: a graded trade's Strategy tab renders one unified GradeSummaryCard with inline hard rules", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/16-nov");
   await page.getByRole("tab", { name: "Strategy" }).click();
   const grade = page.locator("section[aria-labelledby=trade-rubric]");
   await expect(grade).toContainText("4/5 stars");
   await expect(grade).toContainText("Rule break");
   await expect(grade.getByRole("link", { name: "Grade again" })).toBeVisible();
-  await expect(page.locator("section[aria-labelledby=trade-hard-rules]")).toContainText("Missed");
+  // Unified single Grade card: hard rules render inline with no separate #trade-sections or #trade-hard-rules cards.
+  await expect(grade).toContainText("Missed");
+  await expect(page.locator("section[aria-labelledby=trade-hard-rules]")).toHaveCount(0);
+  await expect(page.locator("section[aria-labelledby=trade-sections]")).toHaveCount(0);
 
   await open(page, "/lab/app-shell/trade/19-nov");
   await page.getByRole("tab", { name: "Strategy" }).click();
   await expect(page.locator("section[aria-labelledby=trade-rubric]")).toContainText("Not graded yet");
   await expect(page.locator("section[aria-labelledby=trade-rubric]").getByRole("link", { name: "Grade", exact: true })).toBeVisible();
+});
+
+test("P1-4 / C4: Notebook trade note shows slim 1-row expandable Grade bar above the editor and Templates in folder nav", async ({ page }) => {
+  await open(page, "/lab/app-shell/notebook/trade");
+  await expect(page.getByRole("textbox", { name: "Trade note" })).toBeVisible();
+  const showRules = page.getByText("Show rules");
+  await expect(showRules).toBeVisible();
+  await showRules.click();
+  await expect(page.getByRole("link", { name: "Grade again" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Notebook folders" }).first().getByRole("link", { name: "Templates" })).toBeAttached();
 });
 
 test("remove a trade asks first, then offers Restore (audit P0-1)", async ({ page }) => {

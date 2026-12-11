@@ -36,6 +36,8 @@ describe("Dashboard figures on 10 hand-worked trades", () => {
     // Profit factor's caption: +7.00R won, 3.15R lost.
     expect(k.grossWinR).toBeCloseTo(7, 10);
     expect(k.grossLossR).toBeCloseTo(3.15, 10);
+    // Expectancy = sum(net R) ÷ trades with R = 3.82 ÷ 9 = 0.4244R (breakevens included, No stop left out).
+    expect(k.expectancyR).toBeCloseTo(3.82 / 9, 10);
     // Win rate 4 of 9 = 44.44%. Profit factor 7.00 ÷ 3.15 = 2.2222.
     expect(k.winRatePct).toBeCloseTo((4 / 9) * 100, 10);
     expect(k.profitFactor).toBeCloseTo(7 / 3.15, 10);
@@ -74,7 +76,7 @@ describe("Dashboard figures on 10 hand-worked trades", () => {
     expect(mixed).toMatchObject({ netMoney: null, netPct: null, currency: null, trades: 11, withR: 10 });
     expect(mixed.grossPips).toBeCloseTo(51.2, 10);
     const noR = kpiFigures([{ currency: "USD", breakevenR: 0.1, startBalance: 100_000, trades: [{ r: null, net: 300, day: "2026-11-04", pips: 3 }] }]);
-    expect(noR).toMatchObject({ netR: null, winRatePct: null, profitFactor: null, dayWinPct: null, avgWinR: null, avgLossR: null, netMoney: 300 });
+    expect(noR).toMatchObject({ netR: null, expectancyR: null, winRatePct: null, profitFactor: null, dayWinPct: null, avgWinR: null, avgLossR: null, netMoney: 300 });
   });
 
   it("each trade's result uses its own account's breakeven threshold", () => {

@@ -66,7 +66,7 @@ function Shell({ active, title, collapsed, children }: { active: NavId | null; t
 
 /* ---------------------------------------------------------------- Dashboard ---------------------------------------------------------------- */
 
-const KPIS = ["Net result", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"] as const;
+const KPIS = ["Net result", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
 
 function EmptyDashboard() {
   return (

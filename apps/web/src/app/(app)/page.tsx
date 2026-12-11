@@ -9,9 +9,7 @@ import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnava
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
-import { loadDayStatus, loadJournal } from "@/lib/journal/data";
-import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
-import { scoreTrend } from "@/lib/progress/view";
+import { loadDayStatus } from "@/lib/journal/data";
 import { loadReviewDue, loadRuleToWatch } from "@/lib/review/live";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
@@ -26,7 +24,7 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { countToGrade } from "@/lib/grading/count";
 import { kpiFigures } from "@/lib/trades/kpis";
 import { loadWeekCalendar } from "@/lib/calendar/data";
-import { todayNewsLines } from "@/lib/calendar/events";
+import { nextNewsToday, todayNewsLines } from "@/lib/calendar/events";
 import { accountTradesFor, challengeViewsFor } from "@/lib/dashboard/views";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { filterWithInsights, scopedTrades } from "@/lib/analytics/scope";
@@ -66,14 +64,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       today={
-        <>
-          <Suspense fallback={null}>
-            <TodayStatus />
-          </Suspense>
-          <Suspense fallback={<div aria-hidden className="card-surface h-40" />}>
-            <Today />
-          </Suspense>
-        </>
+        <Suspense fallback={<div aria-hidden className="card-surface h-14" />}>
+          <DashboardToday />
+        </Suspense>
       }
       period="All time"
       controls={<FilterControls pathname="/" />}
@@ -153,12 +146,20 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 
 
-/** Rows 2–5's placeholder: shaped like the grid, so the page doesn't jump when it streams in. */
+/** The 7-card DashboardGrid placeholder (P1-2): matches exact tracks so the page never jumps on stream-in. */
 function WidgetsSkeleton() {
   return (
-    <div aria-busy className="grid grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
+    <div aria-busy className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
       <span className="sr-only">Loading your charts and scores</span>
-      {["h-[360px]", "h-[360px]", "h-[360px]", "h-[400px]", "h-[400px] 3xl:row-span-2", "h-[400px]", "h-[900px] xl:col-span-2 xl:row-span-3", "h-[280px]", "h-[280px]", "h-[280px]"].map((c, i) => (
+      {[
+        "h-[380px] xl:col-span-2",
+        "h-[380px]",
+        "h-[360px]",
+        "h-[360px] xl:col-span-2",
+        "h-[320px]",
+        "h-[320px]",
+        "h-[320px] 3xl:col-span-4",
+      ].map((c, i) => (
         <div key={i} aria-hidden className={`card-surface ${c}`} />
       ))}
     </div>
@@ -192,12 +193,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     unstable_rethrow(e);
     return null;
   });
-  // The Progress card is optional: a failed read shows a line in its place.
-  const [journal, journaled, fills, library, costTrades] = await Promise.all([
-    loadJournal("/").catch((e: unknown) => {
-      unstable_rethrow(e);
-      return null;
-    }),
+  const [journaled, fills, library, costTrades] = await Promise.all([
     journaledDays(shown.year, shown.month).catch((e: unknown) => {
       unstable_rethrow(e);
       return new Set<string>();
@@ -243,14 +239,6 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
         ruleCost={ruleCost}
-        progressAside={<ProgressAside href="/progress" />}
-        progress={
-          journal && journal.settings && journal.progress ? (
-            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
-          ) : (
-            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
-          )
-        }
       />
     </Greyed>
   );
@@ -262,95 +250,84 @@ async function Setup() {
 }
 
 /**
- * The Today card leads the page before the first trade (3R-iv); once trades are in, the KPI row
- * leads and the card follows it (design-direction §2.2). Both slots share one fetch.
+ * Single Today Suspense boundary (P1-2): once trades exist, renders only the slim TodayBanner
+ * (with Rule to watch and Next news event) without running the dead TodayCard queries or flashing
+ * a 160px skeleton. Before any trade exists, renders the full TodayCard for onboarding.
  */
-/** The Today banner (4D-i): where you are in Prepare → Grade → Close. A light read; a failed one shows nothing. */
-async function TodayStatus() {
-  // design-direction §2.2: the slim banner once trades exist (before then Getting started and the Today card lead).
+async function DashboardToday() {
   const { trades } = await accountTrades();
-  if (![...trades.values()].some((t) => t.trades.length > 0)) return null;
-  let day: Awaited<ReturnType<typeof loadDayStatus>>;
-  try {
-    day = await loadDayStatus("/");
-  } catch (e) {
-    unstable_rethrow(e);
-    return null;
-  }
-  if (!day.settings) return null;
-  const closed = day.entry.closedAt !== null;
-  // V1.1 P1-12: the stop-trading signal (F8) from the same view the Today card reads, and the import
-  // reminder (F9). Both optional: a failed read shows neither.
+  const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
   const optional = <T,>(p: Promise<T>, fallback: T) =>
     p.catch((e: unknown) => {
       unstable_rethrow(e);
       return fallback;
     });
-  const [views, lastImport, review, calendar] = await Promise.all([
-    optional(challengeViews(), null),
-    optional(loadLastImport(), null),
-    loadReviewDue(day.today),
-    // Sessions your news rules block today, for the strip (UI upgrade PR 2); optional.
-    optional(loadWeekCalendar(day.settings, new Date()), null),
-  ]);
-  const blocks = calendar?.status === "ok" ? todayNewsLines(calendar.week, day.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : [];
-  const view = views
-    ? todayView({
-        now: wallTime(new Date(), day.settings.timeZone),
-        settings: day.settings,
-        accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
-        tradesToday: day.summary.trades,
-        blocks,
-      })
-    : null;
-  const stop = view ? stopSignals(view) : [];
-  // The Today card's hero, kept in view now the card sits below the charts (audit P0-3).
-  const tightest = view ? tightestBuffer(view) : null;
-  const reminder = importReminder(lastImport, new Date());
-  return (
-    <TodayBanner
-      prepared={day.entry.planFirstSavedAt !== null}
-      graded={day.summary.ungraded === 0 && (day.summary.trades > 0 || closed)}
-      closed={closed}
-      ungraded={day.summary.ungraded}
-      href="/today"
-      gradeHref="/grade"
-      stop={closed ? [] : stop}
-      lastImport={reminder ? { text: reminder, href: "/import" } : null}
-      room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
-      review={review}
-      session={view && !closed ? { next: view.nextOpen, blocked: view.blocked } : null}
-      limitsHref="/today"
-    />
-  );
-}
 
-async function Today() {
-  // Trades waiting to be graded on the selected accounts (4C-ii), read alongside; optional, so a failed count shows nothing.
-  const [saved, views, { trades }, waiting, day, watch] = await Promise.all([
-    loadTradingSettings("/"),
-    challengeViews(),
-    accountTrades(),
-    data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
-    // Today's trades for Trades per day (P0-7); optional, so a failed read shows no count.
-    loadDayStatus("/").catch((e: unknown) => {
+  if (hasTrades) {
+    let day: Awaited<ReturnType<typeof loadDayStatus>>;
+    try {
+      day = await loadDayStatus("/");
+    } catch (e) {
       unstable_rethrow(e);
       return null;
-    }),
-    // The rule picked in last week's review (audit P1-2), read alongside; optional, so a failed read shows no line.
-    loadDayStatus("/")
-      .then((d) => (d.settings ? loadRuleToWatch("/", d.today) : null))
-      .catch((e: unknown) => {
-        unstable_rethrow(e);
-        return null;
-      }),
+    }
+    if (!day.settings) return null;
+    const closed = day.entry.closedAt !== null;
+    const now = new Date();
+    const [views, lastImport, review, calendar, watch] = await Promise.all([
+      optional(challengeViews(), null),
+      optional(loadLastImport(), null),
+      loadReviewDue(day.today),
+      optional(loadWeekCalendar(day.settings, now), null),
+      optional(loadRuleToWatch("/", day.today), null),
+    ]);
+    const newsLines = calendar?.status === "ok" ? todayNewsLines(calendar.week, day.settings.sessions) : [];
+    const blocks = newsLines.flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : []));
+    const clock = wallTime(now, day.settings.timeZone);
+    const upcomingNews = nextNewsToday(newsLines, clock);
+    const view = views
+      ? todayView({
+          now: clock,
+          settings: day.settings,
+          accounts: views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view })),
+          tradesToday: day.summary.trades,
+          blocks,
+        })
+      : null;
+    const stop = view ? stopSignals(view) : [];
+    const tightest = view ? tightestBuffer(view) : null;
+    const reminder = importReminder(lastImport, now);
+    return (
+      <TodayBanner
+        prepared={day.entry.planFirstSavedAt !== null}
+        graded={day.summary.ungraded === 0 && (day.summary.trades > 0 || closed)}
+        closed={closed}
+        ungraded={day.summary.ungraded}
+        href="/today"
+        gradeHref="/grade"
+        stop={closed ? [] : stop}
+        lastImport={reminder ? { text: reminder, href: "/import" } : null}
+        room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
+        review={review}
+        session={view && !closed ? { next: view.nextOpen, blocked: view.blocked } : null}
+        limitsHref="/today"
+        watch={closed ? null : watch}
+        nextNews={!closed && upcomingNews ? { times: upcomingNews.times, name: upcomingNews.name, text: upcomingNews.text, tone: upcomingNews.tone, href: "/today" } : null}
+      />
+    );
+  }
+
+  const [saved, views, waiting, day] = await Promise.all([
+    loadTradingSettings("/"),
+    challengeViews(),
+    data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
+    optional(loadDayStatus("/"), null),
   ]);
-  const hasTrades = [...trades.values()].some((t) => t.trades.length > 0);
-  // Once trades exist the Today strip carries the room left and the card lives on Today (UI upgrade PR 2).
-  if (hasTrades) return null;
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;
-  // Today's releases under your news rules (4D-ii); optional, so a failed read shows no news section.
-  const calendar = saved.settings ? await loadWeekCalendar(saved.settings, new Date()).catch(() => null) : null;
+  const [calendar, watch] = await Promise.all([
+    saved.settings ? optional(loadWeekCalendar(saved.settings, new Date()), null) : Promise.resolve(null),
+    day?.settings ? optional(loadRuleToWatch("/", day.today), null) : Promise.resolve(null),
+  ]);
   const news = saved.settings && calendar?.status === "ok" ? { lines: todayNewsLines(calendar.week, saved.settings.sessions), href: "/today" } : null;
   return (
     <TodayCard
@@ -390,6 +367,9 @@ async function Cards() {
           view={view}
           noTrades={noTrades}
           hideToday
+          accountId={account.id}
+          timeZone={saved.settings?.timeZone}
+          openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}
         />
       ))}
     </ChallengeGrid>

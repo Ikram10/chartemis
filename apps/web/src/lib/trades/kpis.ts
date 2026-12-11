@@ -10,7 +10,7 @@
  * - % is net money ÷ the accounts' summed base balance (the Dashboard's starting balance), so it
  *   needs one currency too; pips are gross and add up across every trade.
  */
-import { DEFAULT_BREAKEVEN_R, dayResult, resultCounts, type StatTrade } from "@chartemis/core";
+import { DEFAULT_BREAKEVEN_R, dayResult, expectancyR, resultCounts, type StatTrade } from "@chartemis/core";
 import type { KpiFigures } from "@/components/dashboard/live-kpis";
 import type { Currency } from "@/lib/accounts/model";
 
@@ -50,6 +50,7 @@ export function kpiFigures(accounts: readonly KpiAccount[]): KpiFigures {
     profitFactor: c.profitFactor,
     grossWinR: c.wonR,
     grossLossR: c.lostR,
+    expectancyR: expectancyR(rows.map((t) => t.r)).value,
     dayWinPct: days.length ? (days.filter((d) => d === "win").length / days.length) * 100 : null,
     days: days.length,
     dayWins: days.filter((d) => d === "win").length,

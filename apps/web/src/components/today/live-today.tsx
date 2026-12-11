@@ -193,7 +193,8 @@ export function LiveToday({
     { id: "grade", label: "Grade", done: graded, at: null, href: links.grade },
     { id: "close", label: "Close", done: closed, at: entry.closedAt ? clockIn(entry.closedAt, timeZone) : null, href: links.close },
   ];
-  const current = stages.find((s) => !s.done)?.id ?? null;
+  // P1-2: when prepared with 0 ungraded trades (including 0-trade days), advance the stepper to Close.
+  const current = !prepared ? "prepare" : summary.ungraded > 0 ? "grade" : !closed ? "close" : null;
 
   /** Build the payload for the active tab without leaking the other tab's unsaved draft. */
   const savePayload = () =>

@@ -1,11 +1,15 @@
 "use client";
 
 import { ChevronRight, NotebookPen, Plus } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useId, useState } from "react";
 import type { Insight } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
+import { StarRating } from "@/components/star-rating";
 import { Button } from "@/components/ui/button";
+import { pairLabel, rangeLabel, sideLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
 import { inMode, type TradingDay } from "@/lab/trades-data";
@@ -62,10 +66,43 @@ export function DayCard({ day, defaultOpen = false, insights = [] }: { day: Trad
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-center">
-        <figure className="flex flex-col gap-1">
-          <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
-          <figcaption className="type-micro text-muted-foreground">From the fills · minute path needs price data</figcaption>
-        </figure>
+        {day.rows.length === 1 ? (
+          (() => {
+            const row = day.rows[0]!;
+            const page = row.page;
+            const mistakes = page.tags.filter((t) => t.category === "Mistakes");
+            return (
+              <div aria-label="Execution summary" className="flex flex-col justify-center gap-2.5 rounded-lg bg-raised/60 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StarRating grades={page.grades} passMark={page.passMark} automaticFail={Boolean(page.autoFail)} />
+                  <Link
+                    href={`/lab/trade/${page.slug}` as Route}
+                    className="type-body font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {pairLabel(page.pair)}
+                  </Link>
+                  <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">{sideLabel(page.direction)}</span>
+                  <span className="type-label ml-auto tabular-nums text-muted-foreground">{page.openTime.slice(0, 5)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-foreground">{page.model}</span>
+                  {page.setup ? <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">{page.setup}</span> : null}
+                  {page.window ? <span className="type-label rounded-sm bg-surface px-2 py-0.5 tabular-nums text-muted-foreground">{rangeLabel(page.window)}</span> : null}
+                  {mistakes.map((m) => (
+                    <span key={m.value} className="type-label rounded-sm bg-crimson/15 px-2 py-0.5 text-crimson">
+                      {m.value}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          <figure className="flex flex-col gap-1">
+            <RunningPnlChart points={curve} unit={unit} className="h-[140px]" />
+            <figcaption className="type-micro text-muted-foreground">From the fills · minute path needs price data</figcaption>
+          </figure>
+        )}
         <StatsGrid stats={day.stats} />
       </div>
 

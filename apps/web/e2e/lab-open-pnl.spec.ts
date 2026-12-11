@@ -50,5 +50,8 @@ test("after: the room comes from balance + open P&L, and a trailed high that was
   await expect(after.getByText("4.1R · $4,200 left")).toBeVisible();
   await expect(after.getByText("Up to 8.7R · $8,800 left")).toBeVisible();
   await expect(page.getByText("Equity $99,200.00, with the open P&L you typed (−$1,200.00).")).toBeVisible();
-  await expect(page.getByText("Needs your open P&L: enter it on the Today card.")).toBeVisible();
+  // P1-2: equity-limit ChallengeCards mount Enter open P&L directly instead of stranding users on the Today card.
+  await expect(page.getByText("Needs your open P&L to measure equity limits.")).toBeVisible();
+  const secondCard = page.getByRole("region", { name: "Second prop 100k" });
+  await expect(secondCard.getByRole("button", { name: "Enter open P&L" })).toBeVisible();
 });

@@ -8,10 +8,8 @@ import { TemplatesManager, type TemplateActions } from "@/components/notebook/te
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { AppShell } from "@/components/shell/app-shell";
 import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
-import { LiveStrategyTab } from "@/components/trade/live-strategy";
+import { GradeSummaryBar } from "@/components/trade/grade-summary";
 import { labLiveTrade } from "@/lab/app-shell-trade";
-import { Button } from "@/components/ui/button";
-import { FileText } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_DAY_18, LAB_DAY_19, LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK, LAB_TRADE_16, LAB_TRADE_19, type LabNotebookView } from "@/lab/app-shell-notebook";
@@ -35,17 +33,15 @@ const ofDay = (d: string) => LAB_NOTEBOOK.trades.filter((t) => t.closedAt?.start
 
 export function LabNotebook({ view }: { view: LabNotebookView }) {
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
-  const header = (title: string) => <PageHeader title={title} soon dateRange="" account={title === "Templates" ? null : <AccountSelector accounts={options} value="all" />} viewMode={title === "Templates" ? null : <ViewModeSwitch currency="USD" />}
-      actions={
-        title === "Templates" ? undefined : (
-          <div className="flex justify-end">
-            <Button variant="secondary">
-              <FileText aria-hidden strokeWidth={1.5} /> Templates
-            </Button>
-          </div>
-        )
-      }
-    />;
+  const header = (title: string) => (
+    <PageHeader
+      title={title}
+      soon
+      dateRange=""
+      account={title === "Templates" ? null : <AccountSelector accounts={options} value="all" />}
+      viewMode={title === "Templates" ? null : <ViewModeSwitch currency="USD" />}
+    />
+  );
   if (view === "templates") {
     return (
       <AppShell active="notebook" variant="app" now={LAB_NOW}>
@@ -69,7 +65,7 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
           templates={LAB_NOTEBOOK.templates}
           defaultTemplateId={trade.defaultTemplateId}
           actions={NOTE_ACTIONS}
-          grade={<LiveStrategyTab trade={labLiveTrade("16-nov")!} gradeHref="/lab/grade" modelHref="/lab/models/slq" />}
+          grade={<GradeSummaryBar trade={labLiveTrade("16-nov")!} gradeHref="/lab/grade" modelHref="/lab/models/slq" />}
         />
       ),
     },
@@ -93,7 +89,7 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
       <AppShell active="notebook" variant="app" now={LAB_NOW}>
         <div className="flex flex-col gap-6">
           {header("Notebook")}
-          <NotebookFrame data={LAB_NOTEBOOK} view={f.view} actions={FOLDER_ACTIONS}>
+          <NotebookFrame data={LAB_NOTEBOOK} view={f.view} actions={FOLDER_ACTIONS} templatesHref="/lab/app-shell/notebook/templates">
             {f.pane}
           </NotebookFrame>
         </div>

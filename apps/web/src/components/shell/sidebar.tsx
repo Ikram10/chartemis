@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, History, LayoutDashboard, NotebookPen, Plus, Target, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, CalendarDays, ChartColumn, ChartLine, CircleHelp, ClipboardCheck, History, LayoutDashboard, NotebookPen, Plus, Settings, Sun, Target, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ShellVariant } from "./app-shell";
 
-export type NavId = "dashboard" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "backtest" | "accounts" | "progress" | "review" | "help";
+export type NavId = "dashboard" | "today" | "trades" | "grade" | "notebook" | "reports" | "strategies" | "backtest" | "accounts" | "progress" | "review" | "help";
 
 interface NavItem {
   readonly id: NavId;
@@ -16,20 +16,24 @@ interface NavItem {
   readonly icon: LucideIcon;
   /** Lab route, once that screen exists. */
   readonly href?: Route;
+  /** Opens inside the Settings frame (switches sidebar context). */
+  readonly settingsCue?: boolean;
 }
 
 /**
- * design-direction §2.1, with Ikram's 18 Nov ruling (handoff Q10): Start My Day is a button under
- * the page header, Settings is in the avatar menu, and Resources is not in V1.
+ * design-direction §2.1 + Decision D1 (P1-2): Today sits at the top of the main sidebar beside
+ * Dashboard so Prepare → Grade → Close is 1 click from every screen. Settings stays in the avatar
+ * menu, and Trading accounts carries a clear Settings cue because it enters the Settings frame.
  */
 const MAIN: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
+  { id: "today", label: "Today", icon: Sun, href: "/lab/app-shell/day" as Route },
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
   { id: "grade", label: "Grade", icon: ClipboardCheck, href: "/lab/grade" },
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
   { id: "reports", label: "Reports", icon: ChartColumn, href: "/lab/reports/performance" },
   { id: "strategies", label: "Models", icon: Target, href: "/lab/models" },
-  { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts" },
+  { id: "accounts", label: "Trading accounts", icon: Wallet, href: "/lab/settings/accounts", settingsCue: true },
 ];
 /**
  * Real screens built so far. The app's sidebar lists only these (3R-iv, ux-review U1: unbuilt items
@@ -37,6 +41,7 @@ const MAIN: readonly NavItem[] = [
  */
 const APP_HREFS: Partial<Record<NavId, Route>> = {
   dashboard: "/",
+  today: "/today" as Route,
   trades: "/trades" as Route,
   grade: "/grade" as Route,
   notebook: "/notebook" as Route,
@@ -65,8 +70,14 @@ function NavLink({ item, active, collapsed, variant }: { item: NavItem; active: 
   const body = (
     <>
       <Icon aria-hidden strokeWidth={1.5} className={cn("size-[18px] shrink-0", !href && collapsed && "opacity-60")} />
-      <span className={cn(collapsed && "sr-only")}>{item.label}</span>
-      {!href && !collapsed ? <span className="type-micro ml-auto text-muted-foreground">Soon</span> : null}
+      <span className={cn("truncate", collapsed && "sr-only")}>{item.label}</span>
+      {!href && !collapsed ? <span className="type-micro ml-auto shrink-0 text-muted-foreground">Soon</span> : null}
+      {href && item.settingsCue && !collapsed ? (
+        <span aria-hidden title="Opens in Settings" className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-muted-foreground">
+          <Settings strokeWidth={1.5} className="size-3.5" />
+          <ArrowUpRight strokeWidth={1.5} className="size-3" />
+        </span>
+      ) : null}
     </>
   );
   // Screens not yet built in the lab are shown, but cannot be followed.
@@ -83,7 +94,7 @@ function NavLink({ item, active, collapsed, variant }: { item: NavItem; active: 
   return (
     <Tooltip>
       <TooltipTrigger render={element} />
-      <TooltipContent side="right">{href ? item.label : `${item.label} (coming soon)`}</TooltipContent>
+      <TooltipContent side="right">{href ? (item.settingsCue ? `${item.label} · Settings` : item.label) : `${item.label} (coming soon)`}</TooltipContent>
     </Tooltip>
   );
 }
