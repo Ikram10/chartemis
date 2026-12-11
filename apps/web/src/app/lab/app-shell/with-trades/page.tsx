@@ -26,6 +26,8 @@ import { LAB_MODELS_REPORT } from "@/lab/reports-figures";
 import { SLUG_OF_TEMPLATE } from "@/lab/next-models-data";
 import { LAB_JOURNALED, labDashboardFor } from "@/lab/dashboard-figures";
 import { STARTING_BALANCE } from "@/lab/fixtures";
+import { LabProgress } from "@/components/dashboard/dashboard";
+import { ProgressAside } from "@/components/dashboard/progress-card";
 import { labRuleToWatch } from "@/lab/review-data";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { monthFromParams, monthNav } from "@/lib/dashboard/month-param";
@@ -64,6 +66,8 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
         figures={figures}
         startBalance={STARTING_BALANCE}
         tradeHrefBase="/lab/app-shell/trade/"
+        progress={<LabProgress todayHref="/lab/app-shell/day" />}
+        progressAside={<ProgressAside href="/lab/progress" />}
         calendar={{
           month: calendarMonth(figures.daily, shown.year, shown.month, LAB_JOURNALED),
           ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),

@@ -85,7 +85,7 @@ export function KpiRow() {
         label="Expectancy"
         value={expectancyR}
         format={ratioUnit.full}
-        result={resultOf(expectancyR)}
+        result={Math.round(expectancyR * 100) === 0 ? undefined : expectancyR > 0 ? "win" : "loss"}
         definition={KPI_DEFS.expectancy}
         detail={`per trade · ${FIXTURE_SUMMARY.trades} trades`}
       />

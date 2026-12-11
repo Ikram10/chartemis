@@ -15,7 +15,7 @@ import { progressHeatMap } from "@/lab/dashboard-data";
 import { PROGRESS_DAYS, today as todayProgress } from "@/lab/progress-data";
 import { scoreTrend } from "@/lib/progress/view";
 import { DashboardGrid } from "./dashboard-grid";
-import { ProgressCardBody } from "./progress-card";
+import { ProgressAside, ProgressCardBody } from "./progress-card";
 import { KpiRow } from "./kpi-row";
 
 const CURRENT_STEP_HREF: Readonly<Record<TodayStage["id"], Route>> = {
@@ -75,6 +75,8 @@ export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "he
         startBalance={STARTING_BALANCE}
         openPositions
         calendar={{ month: calendarMonth(LAB_DASHBOARD.daily, 2026, 11, LAB_JOURNALED), today: FIXTURE_TODAY }}
+        progress={<LabProgress />}
+        progressAside={<ProgressAside href="/lab/progress" />}
       />
     </>
   );

@@ -9,7 +9,9 @@ import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnava
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
-import { loadDayStatus } from "@/lib/journal/data";
+import { loadDayStatus, loadJournal } from "@/lib/journal/data";
+import { ProgressAside, ProgressCardBody } from "@/components/dashboard/progress-card";
+import { scoreTrend } from "@/lib/progress/view";
 import { loadReviewDue, loadRuleToWatch } from "@/lib/review/live";
 import { loadLastImport } from "@/lib/imports/last";
 import { importReminder } from "@/lib/imports/reminder";
@@ -146,7 +148,7 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 
 
-/** The 7-card DashboardGrid placeholder (P1-2): matches exact tracks so the page never jumps on stream-in. */
+/** The 8-card DashboardGrid placeholder (P1-2): matches exact tracks so the page never jumps on stream-in. */
 function WidgetsSkeleton() {
   return (
     <div aria-busy className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
@@ -155,7 +157,8 @@ function WidgetsSkeleton() {
         "h-[380px] xl:col-span-2",
         "h-[380px]",
         "h-[360px]",
-        "h-[360px] xl:col-span-2",
+        "h-[360px]",
+        "h-[360px]",
         "h-[320px]",
         "h-[320px]",
         "h-[320px] 3xl:col-span-4",
@@ -193,7 +196,12 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     unstable_rethrow(e);
     return null;
   });
-  const [journaled, fills, library, costTrades] = await Promise.all([
+  // The Progress card is optional: a failed read shows a line in its place.
+  const [journal, journaled, fills, library, costTrades] = await Promise.all([
+    loadJournal("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
     journaledDays(shown.year, shown.month).catch((e: unknown) => {
       unstable_rethrow(e);
       return new Set<string>();
@@ -239,6 +247,14 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
           nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
         }}
         ruleCost={ruleCost}
+        progressAside={<ProgressAside href="/progress" />}
+        progress={
+          journal && journal.settings && journal.progress ? (
+            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
+          ) : (
+            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+          )
+        }
       />
     </Greyed>
   );
