@@ -125,6 +125,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
           saveDay={saveDailyEntry}
           noSettings={!data.timeZone}
           breakevenR={data.dayBreakevenR}
+          timeZone={data.timeZone}
         />
       );
     }

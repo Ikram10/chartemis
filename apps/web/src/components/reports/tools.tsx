@@ -134,6 +134,7 @@ export function WhatIfReport({ view }: { view: WhatIfView }) {
   const set = useSetParams(["target", "skip", "disc_skip", "cutoff"]);
   const id = useId();
   const [target, setTarget] = useState(view.controls.targetR === null ? "" : String(view.controls.targetR));
+  const [targetError, setTargetError] = useState<string | null>(null);
   const [cutoff, setCutoff] = useState(view.controls.cutoff ?? "");
   // A checkbox or the cut-off applies only itself: a typed target waits for Apply (ui-reviewer).
   const applied = view.controls.targetR === null ? "" : String(view.controls.targetR);
@@ -154,16 +155,44 @@ export function WhatIfReport({ view }: { view: WhatIfView }) {
       <Controls label="What-If controls">
         <Labelled label="Target (R, before costs)" htmlFor={`${id}-target`}>
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-1"
             onSubmit={(e) => {
               e.preventDefault();
-              apply({ target });
+              const raw = target.trim();
+              if (raw !== "") {
+                const n = Number(raw);
+                if (!Number.isFinite(n) || n <= 0) {
+                  setTargetError("Enter a positive R target, e.g. 2.");
+                  return;
+                }
+              }
+              setTargetError(null);
+              apply({ target: raw });
             }}
           >
-            <Input id={`${id}-target`} inputMode="decimal" placeholder="e.g. 2" value={target} onChange={(e) => setTarget(e.target.value)} className="h-9 w-24" />
-            <Button type="submit" variant="secondary">
-              Apply
-            </Button>
+            <div className="flex gap-2">
+              <Input
+                id={`${id}-target`}
+                inputMode="decimal"
+                placeholder="e.g. 2"
+                value={target}
+                aria-invalid={targetError ? true : undefined}
+                aria-describedby={targetError ? `${id}-target-error` : undefined}
+                onChange={(e) => {
+                  setTarget(e.target.value);
+                  if (targetError) setTargetError(null);
+                }}
+                className="h-9 w-24"
+              />
+              <Button type="submit" variant="secondary">
+                Apply
+              </Button>
+            </div>
+            {targetError ? (
+              <p id={`${id}-target-error`} role="alert" className="type-label text-warn">
+                {targetError}
+              </p>
+            ) : null}
           </form>
         </Labelled>
         <Labelled label="No new trades from (your time)" htmlFor={`${id}-cutoff`}>
@@ -323,8 +352,8 @@ export function PivotReport({ view }: { view: PivotView }) {
   return (
     <div className="flex flex-col gap-6">
       <Controls label="Pivot grid controls">
-        <Picker label="Rows" value={view.rows} items={view.dimensions} onChange={(v) => apply({ rows: v })} />
-        <Picker label="Columns" value={view.cols} items={view.dimensions} onChange={(v) => apply({ cols: v })} />
+        <Picker label="Rows" value={view.rows} items={view.dimensions} onChange={(v) => apply(v === view.cols ? { rows: v, cols: view.rows } : { rows: v })} />
+        <Picker label="Columns" value={view.cols} items={view.dimensions} onChange={(v) => apply(v === view.rows ? { cols: v, rows: view.cols } : { cols: v })} />
         <Picker label="Figure" value={view.metric} items={view.metrics} onChange={(v) => apply({ metric: v })} />
       </Controls>
       <section aria-labelledby="pivot-grid" className="card-surface flex flex-col gap-3 p-5">

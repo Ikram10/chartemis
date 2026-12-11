@@ -1,3 +1,4 @@
+import { wallTime } from "@chartemis/core";
 import { Suspense } from "react";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
@@ -40,6 +41,19 @@ async function Loaded({ tab }: { tab: TodayTab }) {
     // The rule picked in your latest weekly review (audit P1-2); null on a failed read.
     tab === "prepare" ? loadRuleToWatch(path, data.today) : Promise.resolve(null),
   ]);
+  const tradeGrades = reviews
+    ? Object.fromEntries(
+        [...reviews.entries()].map(([id, r]) => [
+          id,
+          {
+            letter: r.discretionary ? null : r.aPlus ? ("A+" as const) : r.verdict === "rule-break" ? ("X" as const) : ("A" as const),
+            score: r.score ? { passed: r.score.passed, total: r.score.total } : null,
+            discretionary: r.discretionary,
+            model: r.snapshot?.model.name ?? null,
+          },
+        ]),
+      )
+    : undefined;
   return (
     <LiveToday
       tab={tab}
@@ -47,16 +61,18 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       entry={data.entry}
       summary={data.summary}
       close={reviews === undefined ? undefined : reviews === null ? null : closeSummary(data.summary.rows, reviews, data.entry.plan)}
+      tradeGrades={tradeGrades}
       carried={tab === "prepare" ? data.carried : null}
       journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
       timeZone={data.settings.timeZone}
       template={template}
-      screenshots={tab === "prepare" ? <AppAttachmentGallery owner={{ kind: "day", id: data.today }} label="Screenshots" className="mt-2" /> : undefined}
+      screenshots={tab === "prepare" ? <AppAttachmentGallery owner={{ kind: "day", id: data.today }} label="Screenshots" columns={3} className="mt-2" /> : undefined}
       todayCard={
         views ? (
           <>
             <TodayCard
               settings={data.settings}
+              initialNow={wallTime(new Date(data.now), data.settings.timeZone)}
               accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
               links={{ accounts: "/settings/accounts" }}
               openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}

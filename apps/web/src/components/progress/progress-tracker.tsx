@@ -172,10 +172,24 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
                       {inStage.map((rule) => {
                         const check = t.checks.find((c) => c.rule === rule.id);
                         if (!check) return null;
+                        const href =
+                          check.outcome === "open"
+                            ? rule.id === "journal-by"
+                              ? "/today"
+                              : rule.id === "day-closed"
+                                ? "/today/close"
+                                : null
+                            : null;
                         return (
                           <li key={rule.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
                             <span className="flex flex-col">
-                              <span className="type-body">{rule.title}</span>
+                              {href ? (
+                                <Link href={href as Route} className="type-body rounded-sm underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+                                  {rule.title}
+                                </Link>
+                              ) : (
+                                <span className="type-body">{rule.title}</span>
+                              )}
                               <CheckValue check={check} />
                             </span>
                             <Outcome outcome={check.outcome} late={check.late} due={check.due} />

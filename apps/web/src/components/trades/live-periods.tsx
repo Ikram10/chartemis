@@ -3,12 +3,13 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight } from "lucide-react";
-import { createContext, Suspense, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { createContext, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { instrumentWords, type Insight, type Instrument } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
@@ -336,13 +337,29 @@ const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
 const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeven: "decoration-dotted" } as const;
 
 /**
- * The month of the newest trading day, Monday first. Traded days are underlined by result and jump
- * to their day card. Paging between months comes with the date range (Phase 5).
+ * The month of the newest trading day, Monday first, with Previous/Next month navigation (P2-5).
+ * Traded days are underlined by result and jump to their day card.
  */
 export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; dayHref: string }) {
   const mode = useMode();
-  if (!days.length) return null;
-  const month = days[0]!.key.slice(0, 7);
+  const months = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const d of days) {
+      const m = d.key.slice(0, 7);
+      if (!seen.has(m)) {
+        seen.add(m);
+        out.push(m);
+      }
+    }
+    return out;
+  }, [days]);
+  const [selected, setSelected] = useState<string | null>(null);
+  if (!months.length) return null;
+  const idx = selected && months.includes(selected) ? months.indexOf(selected) : 0;
+  const month = months[idx]!;
+  const hasPrev = idx < months.length - 1;
+  const hasNext = idx > 0;
   const [y, m] = month.split("-").map(Number) as [number, number];
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -353,9 +370,31 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
   const title = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
   return (
     <section aria-labelledby="mini-calendar" className="card-surface flex flex-col gap-3 p-4">
-      <h2 id="mini-calendar" className="type-card-title text-center">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={!hasPrev}
+          aria-label="Previous month"
+          onClick={() => hasPrev && setSelected(months[idx + 1]!)}
+        >
+          <ChevronLeft aria-hidden strokeWidth={1.5} />
+        </Button>
+        <h2 id="mini-calendar" className="type-card-title text-center">
+          {title}
+        </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={!hasNext}
+          aria-label="Next month"
+          onClick={() => hasNext && setSelected(months[idx - 1]!)}
+        >
+          <ChevronRight aria-hidden strokeWidth={1.5} />
+        </Button>
+      </div>
       <table className="w-full table-fixed text-center">
         <caption className="sr-only">{title}, traded days link to their trades</caption>
         <thead>
@@ -404,7 +443,9 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
           ))}
         </tbody>
       </table>
-      <p className="type-micro text-muted-foreground">Earlier months: scroll the cards, or use Table.</p>
+      {months.length > 1 ? (
+        <p className="type-micro text-center text-muted-foreground">Use arrows to browse months, or switch to Table.</p>
+      ) : null}
     </section>
   );
 }

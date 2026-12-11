@@ -3,7 +3,7 @@
 import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, quickExcursionCheck, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
-import { ChevronRight, HelpCircle, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
+import { HelpCircle, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -886,16 +886,16 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {/* F14: one step to the next market day, weekends skipped; the date stays as picked otherwise. */}
         <Button
           type="button"
-          variant="ghost"
-          size="icon"
-          className="-ml-2 self-end"
+          variant="outline"
+          size="sm"
+          className="h-9 self-end px-2.5 tabular-nums"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
-          aria-label="Next market day"
+          aria-label="Next market day (+1d)"
           aria-keyshortcuts="D"
           title="Next market day (weekends skipped)"
         >
-          <ChevronRight aria-hidden strokeWidth={1.5} />
+          +1d
         </Button>
         {text("open", `Open (${zoneName(zone)}${chartZone ? ", chart" : ""})`, { width: "w-36", placeholder: "HH:MM" })}
         {text("close", "Close", { width: "w-24", placeholder: "HH:MM" })}

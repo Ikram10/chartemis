@@ -382,7 +382,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
             ) : null}
             {/* One R range for every bucket chart on the tab, so bars compare across sections (V1.2 P2-c). */}
             <SharedBucketRange sections={shown}>
-            <div className="grid items-start gap-6 min-[2200px]:grid-cols-2 [&>*]:min-w-0">
+            <div className="grid items-start gap-6 3xl:grid-cols-2 [&>*]:min-w-0">
               {shown.flatMap((s, i) => {
                 const card = <BucketReport key={s.id} sections={[s]} headline={null} compact />;
                 // The grid follows the two sections it crosses (or the first shown after them).

@@ -355,6 +355,7 @@ async function DashboardToday() {
   return (
     <TodayCard
       settings={saved.settings}
+      initialNow={saved.settings ? wallTime(new Date(), saved.settings.timeZone) : undefined}
       accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
       links={{ accounts: "/settings/accounts" }}
       openActions={{ save: saveOpenPnl, clear: clearOpenPnl }}

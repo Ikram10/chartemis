@@ -255,7 +255,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
       <p className="type-label text-muted-foreground">
         Discretionary trades are left out of a model&rsquo;s figures. A rule&rsquo;s figures use the trades graded on it, as graded. Execution is graded separately from outcome.
       </p>
-      <div className="grid gap-6 min-[2200px]:grid-cols-2">
+      <div className="grid gap-6 3xl:grid-cols-2">
         {models.map((m) => (
           <ModelCard key={m.id} m={m} />
         ))}

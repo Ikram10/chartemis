@@ -23,11 +23,11 @@ function subscribe(listener: () => void) {
 }
 const currentMinute = () => Math.floor(Date.now() / 60_000);
 
-/** The live wall clock in a zone, a minute at a time; null until the browser knows the time. */
-function useWallClock(zone: string, fixed?: SessionNow): SessionNow | null {
+/** The live wall clock in a zone, a minute at a time; falls back to server `initialNow` during SSR. */
+function useWallClock(zone: string, fixed?: SessionNow, initialNow?: SessionNow): SessionNow | null {
   const minute = useSyncExternalStore(subscribe, currentMinute, () => null);
   if (fixed) return fixed;
-  return minute === null ? null : wallTime(new Date(minute * 60_000), zone);
+  return minute === null ? (initialNow ?? null) : wallTime(new Date(minute * 60_000), zone);
 }
 
 const LIMIT_LABEL = { daily: "Daily loss", max: "Max loss", own: "Your daily stop" } as const;
@@ -72,6 +72,7 @@ export function TodayCard({
   settings,
   accounts,
   now,
+  initialNow,
   links,
   toGrade = null,
   news = null,
@@ -87,6 +88,8 @@ export function TodayCard({
   accounts: readonly TodayAccount[];
   /** The lab's fixed clock; the app follows the live time in your zone. */
   now?: SessionNow;
+  /** Server-rendered initial wall clock to eliminate SSR skeleton flash before client hydration (P1-10). */
+  initialNow?: SessionNow;
   /** Where accounts live ("/settings/accounts" or the lab's). A string, so a server page can pass it. */
   links: { readonly accounts: string };
   /** Closed live trades waiting to be graded, and where the queue is (4C-ii); none = nothing shown. */
@@ -109,7 +112,7 @@ export function TodayCard({
   watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | null;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const clock = useWallClock(zone, now);
+  const clock = useWallClock(zone, now, initialNow);
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
   // Whether there is anything to show doesn't depend on the time (only the next session does, and

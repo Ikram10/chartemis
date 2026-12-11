@@ -1,10 +1,12 @@
 "use client";
 
+import type { LetterGrade } from "@chartemis/core";
 import { Check, Circle, Flag, RotateCcw } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GradeMark } from "@/components/grade-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +25,13 @@ export type TodayTab = "prepare" | "close";
 export interface TodayActions {
   readonly saveEntry: (day: string, rev: number, input: { plan: string | null; mood: number | null; sleep: number | null; confidence: number | null; note: string | null; tomorrow?: string | null }) => Promise<JournalResult>;
   readonly setClosed: (day: string, closed: boolean, rev: number) => Promise<JournalResult>;
+}
+
+export interface CloseTradeGrade {
+  readonly letter: LetterGrade | null;
+  readonly score?: { readonly passed: number; readonly total: number } | null;
+  readonly discretionary?: boolean;
+  readonly model?: string | null;
 }
 
 export interface TodayLinks {
@@ -56,6 +65,7 @@ export function LiveToday({
   entry,
   summary,
   close: closeView,
+  tradeGrades,
   carried,
   journal,
   timeZone,
@@ -71,6 +81,8 @@ export function LiveToday({
   summary: TodaySummary;
   /** What the day meant (audit P1-3), from today's stored grades; null when they couldn't be read. Close only. */
   close?: CloseSummary | null;
+  /** Per-trade grade & model badge info for Close trade rows (P2-4). */
+  tradeGrades?: Readonly<Record<string, CloseTradeGrade>>;
   /** The last journal day's line for tomorrow, shown on Prepare (audit P1-3). */
   carried?: CarriedLine | null;
   /** Today's Journal by check, when the rule is on. */
@@ -424,17 +436,27 @@ export function LiveToday({
                 Your trades
               </h2>
               <ul className="flex flex-col">
-                {summary.rows.map((t) => (
-                  <li key={t.id} className="flex min-h-10 items-center justify-between gap-3 border-t border-border py-2">
-                    <Link href={`${links.trade}${t.id}` as Route} className={cn(FOCUS, "type-body underline-offset-4 hover:underline")}>
-                      {clockIn(t.openedAt, timeZone)} · {pairLabel(t.symbol)} · {t.direction === "long" ? "Long" : "Short"}
-                    </Link>
-                    <span className="flex items-center gap-3">
-                      <span className={cn("tabular-nums", t.r === null ? "text-muted-foreground" : t.r > 0 ? "text-laurel" : t.r < 0 ? "text-terracotta" : "")}>{t.r === null ? "No R" : formatR(t.r)}</span>
-                      <span className="type-label text-muted-foreground">{t.graded ? "Graded" : t.toGrade ? "To grade" : "Open"}</span>
-                    </span>
-                  </li>
-                ))}
+                {summary.rows.map((t) => {
+                  const g = tradeGrades?.[t.id];
+                  return (
+                    <li key={t.id} className="flex min-h-10 flex-wrap items-center justify-between gap-3 border-t border-border py-2">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Link href={`${links.trade}${t.id}` as Route} className={cn(FOCUS, "type-body underline-offset-4 hover:underline")}>
+                          {clockIn(t.openedAt, timeZone)} · {pairLabel(t.symbol)} · {t.direction === "long" ? "Long" : "Short"}
+                        </Link>
+                        {g?.model ? <span className="type-label text-muted-foreground">· {g.model}</span> : null}
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <span className={cn("tabular-nums", t.r === null ? "text-muted-foreground" : t.r > 0 ? "text-laurel" : t.r < 0 ? "text-terracotta" : "")}>{t.r === null ? "No R" : formatR(t.r)}</span>
+                        {g ? (
+                          <GradeMark letter={g.letter} score={g.score} discretionary={g.discretionary} size="sm" />
+                        ) : (
+                          <span className="type-label text-muted-foreground">{t.graded ? "Graded" : t.toGrade ? "To grade" : "Open"}</span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ) : null}

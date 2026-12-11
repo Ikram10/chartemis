@@ -42,6 +42,7 @@ function Streak({ streak }: { streak: ShellStreak | null }) {
         </span>
       ) : null}
       {streak.current}
+      <span className="font-normal text-muted-foreground sm:hidden">d</span>
       <span className="font-normal text-muted-foreground max-sm:hidden">{` ${days}`}</span>
     </Link>
   );

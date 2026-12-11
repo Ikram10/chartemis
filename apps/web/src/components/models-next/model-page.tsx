@@ -3,7 +3,7 @@
 import { activeGroups, activeRules, VERDICT_LABELS } from "@chartemis/core";
 import { MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { APlusLaurel } from "@/components/a-plus-laurel";
+import { GradeMark } from "@/components/grade-mark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Route } from "next";
 import Link from "next/link";
@@ -263,10 +263,13 @@ function Trades({ entry }: { entry: ModelEntry }) {
                   <SignedRText value={trade.r} />
                 </td>
                 <td className="py-2 text-right tabular-nums">
-                  <span className="inline-flex items-center gap-1">
-                    {trade.aPlus ? <APlusLaurel size={16} /> : null}
-                    {trade.passed} of {trade.total}
-                  </span>
+                  <GradeMark
+                    letter={trade.aPlus ? "A+" : verdict === "rule-break" ? "X" : verdict === "ok" ? "A" : null}
+                    score={{ passed: trade.passed, total: trade.total }}
+                    discretionary={verdict === "discretionary"}
+                    size="sm"
+                    className="justify-end"
+                  />
                 </td>
                 <td className={cn("py-2 pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{VERDICT_LABELS[verdict]}</td>
               </tr>

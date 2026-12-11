@@ -58,6 +58,8 @@ export interface JournalDaySummary {
   readonly day: string;
   readonly hasPlan: boolean;
   readonly closed: boolean;
+  readonly planPreview?: string;
+  readonly recapPreview?: string;
 }
 
 export interface NotebookData {
@@ -162,7 +164,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
       .order("updated_at", { ascending: false })
       .order("id")
       .limit(NOTES_READ + 1),
-    supabase.from("daily_entries").select("day, plan, closed_at").order("day", { ascending: false }).limit(DAYS_READ),
+    supabase.from("daily_entries").select("day, plan, note, tomorrow, closed_at").order("day", { ascending: false }).limit(DAYS_READ),
     loadTrades(pathname),
     journalAccounts(),
     supabase.from("weekly_reviews").select("week_start, keep_line, stop_line, try_line, watch_rule_id, updated_at").order("week_start", { ascending: false }).limit(260),
@@ -202,7 +204,13 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
       return bands.size === 1 ? [...bands][0]! : DEFAULT_BREAKEVEN_R;
     })(),
     currencies: Object.fromEntries(trades.accounts.map((a) => [a.id, a.currency])),
-    days: days.data.map((d) => ({ day: d.day, hasPlan: !!d.plan?.trim(), closed: d.closed_at !== null })),
+    days: days.data.map((d) => ({
+      day: d.day,
+      hasPlan: !!d.plan?.trim(),
+      closed: d.closed_at !== null,
+      planPreview: d.plan?.replace(/\s+/g, " ").trim().slice(0, 200) ?? "",
+      recapPreview: [d.note, d.tomorrow].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim().slice(0, 200),
+    })),
     offers: NOTE_TEMPLATE_OFFERS.filter((o) => !owned.has(o.key)),
     // A review left with no line and no rule (its rule went with its model) is no review.
     weeklyReviews: weekly.error || !weekly.data
@@ -323,6 +331,7 @@ export interface JournalDayFull {
   readonly sleep: number | null;
   readonly confidence: number | null;
   readonly note: string | null;
+  readonly tomorrow: string | null;
   readonly closedAt: string | null;
   readonly rev: number;
 }
@@ -331,9 +340,9 @@ export interface JournalDayFull {
 export async function loadJournalDay(day: string): Promise<JournalDayFull> {
   await requireUser("/notebook");
   const supabase = await createClient();
-  const { data, error } = await supabase.from("daily_entries").select("day, plan, plan_first_saved_at, mood, sleep, confidence, note, closed_at, rev").eq("day", day).maybeSingle();
+  const { data, error } = await supabase.from("daily_entries").select("day, plan, plan_first_saved_at, mood, sleep, confidence, note, tomorrow, closed_at, rev").eq("day", day).maybeSingle();
   if (error) throw new Error("Could not read your journal");
   return data
-    ? { day, plan: data.plan, planFirstSavedAt: data.plan_first_saved_at, mood: data.mood, sleep: data.sleep, confidence: data.confidence, note: data.note, closedAt: data.closed_at, rev: data.rev }
-    : { day, plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, closedAt: null, rev: 0 };
+    ? { day, plan: data.plan, planFirstSavedAt: data.plan_first_saved_at, mood: data.mood, sleep: data.sleep, confidence: data.confidence, note: data.note, tomorrow: data.tomorrow, closedAt: data.closed_at, rev: data.rev }
+    : { day, plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: null, rev: 0 };
 }
