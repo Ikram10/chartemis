@@ -1904,6 +1904,12 @@
 - **Its P1-11:** Settings, Progress edit and Today → Close show only the **Privacy** eye in place of the full unit switch (`PrivacyToggle`). It doesn't touch Add trade (blurred inputs there, see the #133 entry).
 - Claude's review: CI green, no conflicts, no bugs found.
 
+## Gemini responsive and accessibility floor (11 Dec 2026; PR #138, `7e7df1d`; no migration)
+- **Its P0-6, mobile (375px) and tablet (1024px):** no sideways scroll on Filters, Settings → Instruments and News, the Models rules editor, the Notebook (list then note below `lg`, two columns at `lg`, three from `xl`), Grade, Trades Week and the weekly review; the folded mobile **View** button shows the URL's dates and filter count; only the title and toolbar stay sticky.
+- **Its P1-9, accessibility:** `InfoTip` has a 24px target and pins open on tap; the six hand-built (i) tooltips use it. Touch targets reach 40px on a phone (mood pills, Grade controls, filter chips, View). The top bar is inert while the menu drawer is open.
+- **Claude's fix before merge:** an (i) tip keeps its explanation in the page for screen readers (V1.1 P0-5), as before; only stat cards and Overview rows, whose label text sits in the figure, describe the button while the tip is open. The mobile InfoTip test waits for the tip before measuring it.
+- The two unit tests that fail on Windows (`controls.test.ts` calls `grep`, `backtest-sql.test.ts` checks LF line endings) pass on Linux CI.
+
 ## Next actions, in order
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
