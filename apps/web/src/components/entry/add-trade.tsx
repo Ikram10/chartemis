@@ -93,6 +93,8 @@ function parseNum(v: string): number | null {
 }
 const numText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 const priceInput = "h-9 font-mono tabular-nums";
+/** Privacy mode (Ikram, 11 Dec 2026): size and cost inputs are blurred at rest and clear while focused, so a screen share hides them while typing stays checkable. */
+const privateInput = "blur-sm focus:blur-none";
 /** A fill row: its typed clock, "next day", and raw numeric drafts beside the parsed values (V1.1 P1-5, P0-1). */
 type Row = Fill & {
   readonly key: number;
@@ -295,6 +297,7 @@ export function AddTrade({
     addRef.current?.focus();
   };
   const money = (v: number) => (mode === "privacy" ? MASK : usd(v, { signed: false }));
+  const veil = mode === "privacy" ? privateInput : undefined;
   const signed = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
   const stopInvalid = !form.noStop && d.stopCheck !== null && !d.stopCheck.ok && d.stopCheck.reason !== "no-stop";
   const save = async () => {
@@ -536,7 +539,7 @@ export function AddTrade({
                             type="text"
                             aria-required
                             inputMode="decimal"
-                            className={priceInput}
+                            className={cn(priceInput, veil)}
                             value={f.lotsText}
                             onChange={(e) => {
                               const lotsText = e.target.value;
@@ -549,7 +552,7 @@ export function AddTrade({
                             aria-label={`Fill ${i + 1} commission`}
                             type="text"
                             inputMode="decimal"
-                            className="h-9 tabular-nums"
+                            className={cn("h-9 tabular-nums", veil)}
                             value={f.commissionText}
                             onChange={(e) => {
                               const commissionText = e.target.value;
@@ -562,7 +565,7 @@ export function AddTrade({
                             aria-label={`Fill ${i + 1} fee`}
                             type="text"
                             inputMode="decimal"
-                            className="h-9 tabular-nums"
+                            className={cn("h-9 tabular-nums", veil)}
                             value={f.feeText}
                             onChange={(e) => {
                               const feeText = e.target.value;
@@ -576,7 +579,7 @@ export function AddTrade({
                             title="A charge positive, a credit negative"
                             type="text"
                             inputMode="decimal"
-                            className="h-9 tabular-nums"
+                            className={cn("h-9 tabular-nums", veil)}
                             value={f.swapText}
                             onChange={(e) => {
                               const swapText = e.target.value;
