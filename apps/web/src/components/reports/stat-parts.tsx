@@ -1,10 +1,9 @@
 "use client";
 
-import { Info } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { InfoTip } from "@/components/info-tip";
 import { resultOf } from "@/components/result-badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { StepName } from "@chartemis/core";
 import { usePageCurrency } from "@/components/currency-context";
@@ -131,14 +130,7 @@ export function Figure({ label, definition, children, href }: { label: string; d
     <div className="flex flex-col gap-1">
       <dt className="type-label flex items-center gap-1 text-muted-foreground">
         {label}
-        {definition ? (
-          <Tooltip>
-            <TooltipTrigger aria-label={`About ${label}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{definition}</TooltipContent>
-          </Tooltip>
-        ) : null}
+        {definition ? <InfoTip label={`About ${label}`} text={definition} contentClassName="max-w-64" inPage={false} /> : null}
       </dt>
       <dd className="text-base font-semibold">
         {href ? (

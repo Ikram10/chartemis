@@ -122,7 +122,7 @@ function RuleRow({
             </span>
           ) : null}
         </div>
-        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5 max-sm:ml-8">
+        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5">
           {options.map((o) => {
             const look = resultLook(o, result === o, rule.kind === "hard" ? "hard" : "check", discretionary);
             const Icon = look.icon === "check" ? Check : look.icon === "x" ? X : look.icon === "minus" ? Minus : null;
@@ -134,7 +134,7 @@ function RuleRow({
                 aria-checked={result === o}
                 onClick={() => onSet(o)}
                 className={cn(
-                  "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
                   look.className,
                 )}
               >
@@ -205,7 +205,7 @@ function EmotionPicks({ chosen, onPick, groupRef }: { chosen: Emotion | null; on
             aria-checked={chosen === em}
             onClick={() => onPick(em)}
             className={cn(
-              "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
               chosen === em ? "chip-on" : "chip-off",
             )}
           >
@@ -266,7 +266,7 @@ function ChipGroup({
               onClick={() => !by && onToggle(t.id)}
               aria-describedby={by ? `${id}-${t.id}-by` : undefined}
               className={cn(
-                "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
                 on
                   ? category.kind === "mistakes"
                     ? "chip-warn font-medium"
@@ -847,7 +847,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       <div
         className={
           src.screenshots || src.attachments
-            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,46rem)]"
+            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(24rem,1fr)_minmax(0,46rem)]"
             : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,56rem)]"
         }
       >
@@ -860,8 +860,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </section>
           {needsStop ? null : quickPicks}
           {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
-          <section aria-label="The trade" className="card-surface flex flex-col gap-3 p-4">
-            <dl className="grid grid-cols-3 gap-x-4 gap-y-2 tabular-nums">
+          <section aria-label="The trade" className="card-surface @container flex flex-col gap-3 p-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums @[21rem]:grid-cols-3">
               {(
                 [
                   ["R", v.r.kind === "ok" ? <RValue key="r" value={v.r} /> : "—"],
@@ -973,7 +973,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                         backToPanel();
                       }}
                       className={cn(
-                        "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10",
                         draft.modelId === m.id ? "chip-on" : "chip-off",
                       )}
                     >
@@ -1198,7 +1198,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                         backToPanel();
                       }}
                       className={cn(
-                        "type-label h-7 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "type-label h-7 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
                         draft.emotion === em ? "chip-on" : "chip-off",
                       )}
                     >
@@ -1237,13 +1237,28 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             <span className="text-muted-foreground">· pick {neededLeft.map((c) => c.label).join(", ")}</span>
           </button>
         ) : null}
-        {/* On a phone, one bar: the ring, the score and verdict on one line, Mark all and Save & next (V1.1 P0-8). */}
+        {/* Full-width mobile status / 409 conflict strip above the action row so errors and Reload are never crushed. */}
+        {serverError ? (
+          <div role="alert" className="mb-2 flex items-center justify-between gap-2 sm:hidden">
+            <p className="type-label text-warn">{serverError.message}</p>
+            {serverError.conflict ? (
+              <Button variant="outline" size="sm" className="shrink-0 max-sm:min-h-10" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            ) : null}
+          </div>
+        ) : (problem && v.problems.includes(problem)) || v.problems.length ? (
+          <p role={problem && v.problems.includes(problem) ? "alert" : undefined} className="type-label mb-2 text-warn sm:hidden">
+            {problem && v.problems.includes(problem) ? problem : v.problems[0]}
+          </p>
+        ) : null}
+        {/* On a phone, one bar: the ring, the score and verdict, Mark all and Save & next (V1.1 P0-8). */}
         <div className="flex items-center gap-3 sm:hidden">
           <ScoreRing score={v.score} verdict={v.verdict} className="size-10" />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="line-clamp-2 text-sm font-semibold tabular-nums">
               {v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}{" "}
-              {/* Until every rule is marked the problem line below says what is left, so no "open" verdict here. */}
+              {/* Until every rule is marked the problem line above says what is left, so no "open" verdict here. */}
               {v.verdict === "open" ? null : (
                 <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
                   {VERDICT_LABELS[v.verdict]}
@@ -1251,24 +1266,19 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 </span>
               )}
             </p>
-            {serverError || (problem && v.problems.includes(problem)) || v.problems.length ? (
-              <p role={serverError ? "alert" : undefined} className="type-label line-clamp-2 text-warn">
-                {serverError?.message ?? (problem && v.problems.includes(problem) ? problem : v.problems[0])}
-              </p>
-            ) : null}
           </div>
           {/* Named, never a bare tick beside Save: it marks every blank rule met. */}
           <Button
             variant="outline"
             size="lg"
-            className="shrink-0 px-3 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
+            className="shrink-0 px-3 aria-disabled:cursor-default aria-disabled:text-muted-foreground max-sm:min-h-10"
             aria-label={restBlank ? `All met (${restBlank} left)` : "All marked"}
             aria-disabled={restBlank === 0 ? true : undefined}
             onClick={(e) => markRest(e.timeStamp)}
           >
             {restBlank ? "All met" : "Marked"}
           </Button>
-          <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0" disabled={saving} aria-busy={saving || undefined}>
+          <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0 max-sm:min-h-10" disabled={saving} aria-busy={saving || undefined}>
             {saving ? "Saving…" : saveLabel}
           </Button>
         </div>

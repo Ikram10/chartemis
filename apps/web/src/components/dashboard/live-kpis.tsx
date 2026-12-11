@@ -1,10 +1,9 @@
 "use client";
 
-import { Info } from "lucide-react";
 import { useMemo } from "react";
 import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
+import { InfoTip } from "@/components/info-tip";
 import { StatWidget } from "@/components/stat-widget";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatR } from "@/lib/format";
 import { formatMoney, grossStepsLabel, unitFor, unitIn, useShownMode, type ViewMode } from "@/lib/view-mode";
@@ -67,15 +66,7 @@ export function EmptyStat({ label, definition, why, detail }: { label: string; d
     <section aria-label={label} className="card-surface grid min-h-[116px] grid-cols-[1fr_auto] content-start gap-x-4 gap-y-2 p-5 max-sm:grid-cols-1 max-sm:p-4">
       <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
-        <Tooltip>
-          <TooltipTrigger
-            aria-label={`What is ${label}?`}
-            className="rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipContent>{definition}</TooltipContent>
-        </Tooltip>
+        <InfoTip label={`What is ${label}?`} text={definition} inPage={false} />
       </header>
       <p className="type-kpi col-start-1 row-start-2 tabular-nums text-muted-foreground max-sm:text-2xl">
         —<span className="sr-only"> {why}</span>

@@ -1,6 +1,9 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Logo } from "@/components/glyphs/logo-mark";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SessionNow } from "./session-indicator";
 import { CommandPalette } from "./command-palette";
@@ -89,15 +92,16 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
   useEffect(() => {
     if (!open) return;
     const button = menuButton.current;
-    drawerRef.current?.querySelector<HTMLElement>("a[href], button")?.focus();
+    (drawerRef.current?.querySelector<HTMLElement>("a[href]") ?? drawerRef.current?.querySelector<HTMLElement>("button"))?.focus();
     // The page behind doesn't scroll while the drawer is open.
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") return setDrawer(false);
       if (event.key !== "Tab") return;
-      // Tab stays in the drawer and its menu button.
-      const stops = [button, ...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])].filter((el): el is HTMLElement => !!el);
+      // Tab stays strictly inside the modal drawer (TopBar and main are inert).
+      const stops = [...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])];
+      if (!stops.length) return;
       const at = stops.indexOf(document.activeElement as HTMLElement);
       const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1;
       event.preventDefault();
@@ -126,7 +130,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
   return (
     <div className="flex min-h-screen flex-col">
       <div className="contents print:hidden">
-        <TopBar ref={menuButton} now={now} variant={variant} collapsed={collapsed} narrow={narrow} drawerOpen={open} onToggleSidebar={toggle} />
+        <TopBar ref={menuButton} now={now} variant={variant} collapsed={collapsed} narrow={narrow} drawerOpen={open} inert={open} onToggleSidebar={toggle} />
       </div>
       <div className="flex flex-1">
         <div
@@ -140,13 +144,21 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
             if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
           }}
           className={cn(
-            "flex print:hidden max-md:fixed max-md:top-14 max-md:bottom-0 max-md:left-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
+            "flex print:hidden max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:flex-col max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
             !open && "max-md:hidden",
           )}
         >
+          {open ? (
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-3 md:hidden">
+              <Logo size={24} />
+              <Button variant="ghost" size="icon" aria-label="Close the menu" onClick={() => setDrawer(false)}>
+                <X aria-hidden strokeWidth={1.5} />
+              </Button>
+            </div>
+          ) : null}
           {nav ? nav(shown) : <Sidebar active={active} collapsed={shown} variant={variant} />}
         </div>
-        {open ? <div aria-hidden className="fixed inset-x-0 top-14 bottom-0 z-40 bg-background/70 md:hidden print:hidden" onClick={() => setDrawer(false)} /> : null}
+        {open ? <div aria-hidden className="fixed inset-0 z-40 bg-background/70 md:hidden print:hidden" onClick={() => setDrawer(false)} /> : null}
         <main inert={open} className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
           {children}
         </main>

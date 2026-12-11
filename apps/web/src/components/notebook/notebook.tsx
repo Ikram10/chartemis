@@ -4,7 +4,7 @@ import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { sectionVerdict } from "@/lib/review/section-verdict";
 import { LetterBadge } from "@/components/letter-grade";
 import { letterGrade } from "@chartemis/core";
-import { ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -74,7 +74,7 @@ const TREE: readonly FolderItem[] = [
 ];
 
 /** Folders as an ARIA tree: one tab stop, arrows move, Enter or Space opens the folder. */
-function FolderTree({ value, onChange, counts }: { value: FolderView; onChange: (v: FolderView) => void; counts: Record<string, number> }) {
+function FolderTree({ value, onChange, counts, className }: { value: FolderView; onChange: (v: FolderView) => void; counts: Record<string, number>; className?: string }) {
   const [focus, setFocus] = useState(() => Math.max(0, TREE.findIndex((f) => f.id === value)));
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const [adding, setAdding] = useState(false);
@@ -128,7 +128,7 @@ function FolderTree({ value, onChange, counts }: { value: FolderView; onChange: 
     </div>
   );
   return (
-    <nav aria-label="Notebook folders" className="card-surface flex flex-col gap-1 self-start p-3">
+    <nav aria-label="Notebook folders" className={cn("card-surface flex flex-col gap-1 self-start p-3", className)}>
       <div role="tree" aria-label="Folders" className="flex flex-col gap-1">
         {TREE.slice(0, -1).map(item)}
         <div role="none" className="my-1 border-t border-border" />
@@ -190,7 +190,7 @@ function StarsSummary({ trade }: { trade: TradePageData }) {
   );
 }
 
-function NoteList({ folder, selectedId }: { folder: FolderView; selectedId: string | null }) {
+function NoteList({ folder, selectedId, className }: { folder: FolderView; selectedId: string | null; className?: string }) {
   const mode = useViewMode((s) => s.mode);
   const [query, setQuery] = useState("");
   const searchId = useId();
@@ -204,7 +204,7 @@ function NoteList({ folder, selectedId }: { folder: FolderView; selectedId: stri
   }, [folder, selectedId]);
   const name = TREE.find((f) => f.id === folder)?.label ?? "Notes";
   return (
-    <section aria-labelledby={`${searchId}-title`} className="card-surface flex min-h-0 flex-col gap-3 self-start p-3 lg:sticky lg:top-4">
+    <section aria-labelledby={`${searchId}-title`} className={cn("card-surface flex min-h-0 flex-col gap-3 self-start p-3 xl:sticky xl:top-4", className)}>
       <h2 id={`${searchId}-title`} className="type-card-title px-1">
         {name}
       </h2>
@@ -542,29 +542,63 @@ export function Notebook({ selection }: { selection: NotebookSelection }) {
   const [folder, setFolder] = useState<FolderView>(initialFolder);
   const [favorites, setFavorites] = useState<ReadonlySet<string>>(new Set());
   const [trashed, setTrashed] = useState<ReadonlySet<string>>(new Set());
-  const liveCounts = { ...counts, favorites: favorites.size, trash: trashed.size };
+  const [browsingMobile, setBrowsingMobile] = useState(!selected);
+  const liveCounts: Record<string, number> = { ...counts, favorites: favorites.size, trash: trashed.size };
+  const folderName = TREE.find((f) => f.id === folder)?.label ?? "Notes";
+  const showingNoteMobile = Boolean(selected) && !browsingMobile;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)]">
-      <FolderTree value={folder} onChange={setFolder} counts={liveCounts} />
-      <NoteList folder={folder} selectedId={selected?.id ?? null} />
-      <article aria-labelledby="note-title" className="card-surface flex min-w-0 flex-col gap-5 p-5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)]">
+      <nav aria-label="Notebook folders" className="card-surface hidden flex-wrap items-center gap-1 p-2 lg:col-span-2 lg:flex xl:hidden">
+        {TREE.map((f) => {
+          const active = f.id === folder;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFolder(f.id)}
+              className={cn(
+                "type-label inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+              )}
+            >
+              <f.Icon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
+              <span>{f.label}</span>
+              <span className="tabular-nums text-muted-foreground">{liveCounts[f.id] ?? 0}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <FolderTree value={folder} onChange={setFolder} counts={liveCounts} className={cn("lg:max-xl:hidden", showingNoteMobile && "max-lg:hidden")} />
+      <NoteList folder={folder} selectedId={selected?.id ?? null} className={cn(showingNoteMobile && "max-lg:hidden")} />
+      <article aria-labelledby="note-title" className={cn("card-surface flex min-w-0 flex-col gap-5 p-5", !showingNoteMobile && "max-lg:hidden")}>
         {selected ? (
-          <NoteEditor
-            note={selected}
-            favorite={favorites.has(selected.id)}
-            onFavorite={() =>
-              setFavorites((f) => {
-                const next = new Set(f);
-                if (next.has(selected.id)) next.delete(selected.id);
-                else next.add(selected.id);
-                return next;
-              })
-            }
-            onTrash={() => setTrashed((t) => new Set(t).add(selected.id))}
-            trashed={trashed.has(selected.id)}
-            templatesOpen={selection.kind === "note" && (selection.templates ?? false)}
-          />
+          <>
+            <button
+              type="button"
+              onClick={() => setBrowsingMobile(true)}
+              className="type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
+              Back to {folderName}
+            </button>
+            <NoteEditor
+              note={selected}
+              favorite={favorites.has(selected.id)}
+              onFavorite={() =>
+                setFavorites((f) => {
+                  const next = new Set(f);
+                  if (next.has(selected.id)) next.delete(selected.id);
+                  else next.add(selected.id);
+                  return next;
+                })
+              }
+              onTrash={() => setTrashed((t) => new Set(t).add(selected.id))}
+              trashed={trashed.has(selected.id)}
+              templatesOpen={selection.kind === "note" && (selection.templates ?? false)}
+            />
+          </>
         ) : (
           <>
             <h2 id="note-title" className="sr-only">

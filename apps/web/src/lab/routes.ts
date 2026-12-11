@@ -1105,4 +1105,65 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The plan, the Today card and the week's event calendar on a phone.",
     width: 375,
   },
+  // PR 3 (Responsive & Accessibility Floor): 375px mobile & 1024px tablet verification captures.
+  {
+    path: "/lab/dashboard?filters=open&w=375" as Route,
+    title: "Dashboard, Filters open at 375px",
+    description: "The Filters panel stacked into horizontal category tabs and 1-column options on a phone.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/instruments?w=375" as Route,
+    title: "Settings, Instruments at 375px",
+    description: "Instruments card-stacked below xl with inline labels and no horizontal overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/news?w=375" as Route,
+    title: "Settings, News at 375px",
+    description: "News release rows wrapping cleanly on a phone.",
+    width: 375,
+  },
+  {
+    path: "/lab/models/slq/rules?w=375" as Route,
+    title: "SLQ rules editor at 375px",
+    description: "Rules editor stacked cleanly below xl with no horizontal overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?w=375" as Route,
+    title: "Notebook, trade note at 375px",
+    description: "Master-detail mobile view showing Back to Trade Notes and the note immediately above the fold.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/trades/week?w=375" as Route,
+    title: "Trades, Week at 375px",
+    description: "Week cards with 2-column mobile day tiles and no sideways squeeze.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/instruments?w=1024" as Route,
+    title: "Settings, Instruments at 1024px",
+    description: "Instruments card-stacked on a tablet viewport with no overflow.",
+    width: 1024,
+  },
+  {
+    path: "/lab/models/slq/rules?w=1024" as Route,
+    title: "SLQ rules editor at 1024px",
+    description: "Rules editor stacked cleanly on a 1024px tablet viewport.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?w=1024" as Route,
+    title: "Notebook, trade note at 1024px",
+    description: "2-column tablet layout with compact folder bar and generous editor width.",
+    width: 1024,
+  },
+  {
+    path: "/lab/grade?w=1024" as Route,
+    title: "Grade at 1024px",
+    description: "Grade panel on a 1024px tablet with a widened left rail and non-colliding prices.",
+    width: 1024,
+  },
 ];

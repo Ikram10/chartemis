@@ -27,7 +27,7 @@ export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpe
         ) : (
           <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
             {/* The hero and calendar come first, so below the wide breakpoint they sit on top (as the live view). */}
-            <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
+            <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
               <MonthHero stats={periodStats(tableRows().map((r) => r.fixture))} />
               <MiniCalendar days={days} />
             </aside>

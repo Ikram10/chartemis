@@ -57,7 +57,7 @@ export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; def
         </p>
       </header>
 
-      <ol className="grid grid-cols-5 gap-2" aria-label={`${week.label}, Monday to Friday`}>
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label={`${week.label}, Monday to Friday`}>
         {week.days.map((d) => (
           <li
             key={d.dayOfMonth}

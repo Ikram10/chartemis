@@ -177,7 +177,7 @@ function GroupLinks({ id, label, open, children }: { id: string; label: string; 
 export function ReportsLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <div className="lg:sticky lg:top-4">{nav}</div>
+      <div className="lg:sticky lg:top-20">{nav}</div>
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>
   );

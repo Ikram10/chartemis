@@ -23,6 +23,7 @@ import {
 import { AlertTriangle, Archive, ChevronDown, GripVertical, Info, Lock, MoreVertical, PenLine, Plus, RotateCcw, Settings2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { focusSoon } from "@/components/editing/editing";
+import { InfoTip } from "@/components/info-tip";
 import { SMALL_SAMPLE } from "@/components/sample-size";
 import { Pick } from "@/components/settings/form-parts";
 import { signedR } from "@/components/reports/stat-parts";
@@ -44,14 +45,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { passMarkLabel } from "./shared";
 import { uid, useFigures, useModels, useModelsBackend, type ModelEntry, type RuleFigure, type SaveStatus } from "./store";
 
 const ruleInputId = (id: string) => `rule-${id}`;
-/** One grid for the column headers and every rule row, so the columns line up down the page. */
-const ROW_GRID = "grid grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] items-start gap-x-3";
+/** One grid for the column headers and every rule row from `xl`, stacking cleanly below `xl`. */
+const ROW_GRID = "xl:grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] xl:gap-x-3";
 
 /** What a template rule carries beyond the model shape (src, the quote it restates). */
 type SourcedRule = ModelRule & { readonly src?: string; readonly quote?: string; readonly reworded?: true };
@@ -262,8 +262,9 @@ function RuleRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
+        "grid grid-cols-[1.75rem_minmax(0,1fr)_2rem] items-start gap-x-2 gap-y-1.5 py-2.5 xl:gap-y-0 xl:py-1.5",
         ROW_GRID,
-        "group/row border-b border-border py-1.5 last:border-b-0",
+        "group/row border-b border-border last:border-b-0",
         isDragging && "relative z-10 rounded-md bg-raised",
         failed && "border-l-2 border-l-ochre pl-1",
       )}
@@ -282,17 +283,12 @@ function RuleRow({
           }
           listeners?.onKeyDown?.(e);
         }}
-        className="mt-0.5 inline-flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-40 outline-none group-hover/row:opacity-100 hover:bg-raised focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+        className="col-start-1 row-start-1 mt-0.5 inline-flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-40 outline-none group-hover/row:opacity-100 hover:bg-raised focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <GripVertical aria-hidden strokeWidth={1.5} className="size-4" />
       </button>
 
-      <KindChip
-        rule={rule}
-        onChange={(kind) => edit({ op: "rule.update", id: rule.id, fields: kind === "info" ? { kind, mistakeTagId: null } : { kind } }, `Kind set to ${RULE_KIND_LABELS[kind]}.`)}
-      />
-
-      <div className="flex min-w-0 flex-col">
+      <div className="col-start-2 row-start-1 flex min-w-0 flex-col xl:col-start-3">
         <div className="flex items-start gap-1">
           <InlineText
             id={ruleInputId(rule.id)}
@@ -305,18 +301,13 @@ function RuleRow({
             className="min-w-0 flex-1 text-[14px]"
           />
           {rule.src ? (
-            <Tooltip>
-              <TooltipTrigger
-                aria-label={`Source: ${plainSrc(rule.src)}${rule.reworded ? ". Reworded" : ""}`}
-                className="mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-60 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {rule.reworded ? <PenLine aria-hidden strokeWidth={1.5} className="size-3.5" /> : <Info aria-hidden strokeWidth={1.5} className="size-3.5" />}
-              </TooltipTrigger>
-              <TooltipContent className="max-w-sm">
-                {plainSrc(rule.src)}
-                {rule.reworded && rule.quote ? ` · reworded from "${rule.quote}"` : ""}
-              </TooltipContent>
-            </Tooltip>
+            <InfoTip
+              label={`Source: ${plainSrc(rule.src)}${rule.reworded ? ". Reworded" : ""}`}
+              text={`${plainSrc(rule.src)}${rule.reworded && rule.quote ? ` · reworded from "${rule.quote}"` : ""}`}
+              icon={rule.reworded ? <PenLine aria-hidden strokeWidth={1.5} className="size-3.5" /> : undefined}
+              className="mt-1 m-0 opacity-60 group-hover/row:opacity-100 focus-visible:opacity-100"
+              contentClassName="max-w-sm"
+            />
           ) : null}
         </div>
         {detailOpen ? (
@@ -342,23 +333,45 @@ function RuleRow({
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-[13px] text-muted-foreground">
-        {rule.appliesTo !== "always" ? <span>{APPLIES_TO_LABELS[rule.appliesTo]} only</span> : null}
-        {rule.autoCheck && rule.kind !== "info" ? <span className="text-moonlight">Checked for you: {AUTO_CHECK_SHORT[rule.autoCheck]}</span> : null}
-        {tag ? (
-          <span className={cn("truncate", tag.archived && "text-warn")}>
-            → {tag.value}
-            {tag.archived ? " (archived)" : ""}
+      <div className="col-span-2 col-start-2 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:contents">
+        <div className="xl:col-start-2 xl:row-start-1">
+          <KindChip
+            rule={rule}
+            onChange={(kind) => edit({ op: "rule.update", id: rule.id, fields: kind === "info" ? { kind, mistakeTagId: null } : { kind } }, `Kind set to ${RULE_KIND_LABELS[kind]}.`)}
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-muted-foreground xl:col-start-4 xl:row-start-1 xl:pt-1">
+          {rule.appliesTo !== "always" ? <span>{APPLIES_TO_LABELS[rule.appliesTo]} only</span> : null}
+          {rule.autoCheck && rule.kind !== "info" ? <span className="text-moonlight">Checked for you: {AUTO_CHECK_SHORT[rule.autoCheck]}</span> : null}
+          {tag ? (
+            <span className={cn("truncate", tag.archived && "text-warn")}>
+              → {tag.value}
+              {tag.archived ? " (archived)" : ""}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-baseline gap-1 xl:col-start-5 xl:row-start-1 xl:block xl:pt-1 xl:text-right">
+          <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+            Kept
           </span>
-        ) : null}
+          <KeptCell stats={stats} kind={rule.kind} />
+        </div>
+        <div className="flex items-baseline gap-1 xl:col-start-6 xl:row-start-1 xl:block xl:pt-1 xl:text-right">
+          {rule.kind === "info" ? null : (
+            <>
+              <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                Cost
+              </span>
+              <CostCell stats={stats} />
+            </>
+          )}
+        </div>
       </div>
 
-      <div className="pt-1 text-right">
-        <KeptCell stats={stats} kind={rule.kind} />
-      </div>
-      <div className="pt-1 text-right">{rule.kind === "info" ? null : <CostCell stats={stats} />}</div>
-
-      <DropdownMenu>
+      <div className="col-start-3 row-start-1 xl:col-start-7">
+        <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`"${rule.text}" actions`}
           className="mt-0.5 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
@@ -462,6 +475,7 @@ function RuleRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
     </li>
   );
 }
@@ -514,7 +528,7 @@ function GroupCard({
 
   return (
     <section aria-labelledby={titleId} className="card-surface flex flex-col px-4 pb-2 pt-3">
-      <div className="flex items-center gap-3 border-b border-border pb-2">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border pb-2">
         <div className="flex min-w-0 flex-1 flex-col">
           {numeral ? <span className="pl-1.5 type-label text-muted-foreground">Section {numeral}</span> : null}
           <h3 id={titleId} className="sr-only">
@@ -775,7 +789,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
               </Button>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="type-label text-muted-foreground">
               Pass mark {passMarkLabel(model.passMark, graded.length)}
               {figures.sampleNote ? ` · ${figures.sampleNote}` : ""}
@@ -790,7 +804,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
             </Button>
           </div>
         </div>
-        <div className={cn(ROW_GRID, "px-4 type-label text-muted-foreground")} aria-hidden>
+        <div className={cn("hidden items-start xl:grid", ROW_GRID, "px-4 type-label text-muted-foreground")} aria-hidden>
           <span />
           <span>Kind</span>
           <span>Rule</span>

@@ -78,7 +78,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
-                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
                       "xl:flex xl:h-auto xl:w-full xl:flex-wrap xl:gap-x-1 xl:gap-y-0.5 xl:px-2.5 xl:py-1.5 xl:whitespace-normal",
                       slug === current ? "chip-on" : "chip-off",
                     )}

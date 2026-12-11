@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -139,7 +139,7 @@ interface TreeItem {
   readonly count: number;
 }
 
-function FolderTree({ items, value, actions }: { items: readonly TreeItem[]; value: string; actions: FolderActions }) {
+function FolderTree({ items, value, actions, className }: { items: readonly TreeItem[]; value: string; actions: FolderActions; className?: string }) {
   const router = useRouter();
   const [focus, setFocus] = useState(() => Math.max(0, items.findIndex((f) => f.key === value)));
   const refs = useRef<(HTMLDivElement | null)[]>([]);
@@ -190,7 +190,7 @@ function FolderTree({ items, value, actions }: { items: readonly TreeItem[]; val
   );
   const last = items.length - 1;
   return (
-    <nav aria-label="Notebook folders" className="card-surface flex flex-col gap-1 self-start p-3">
+    <nav aria-label="Notebook folders" className={cn("card-surface flex flex-col gap-1 self-start p-3", className)}>
       <div role="tree" aria-label="Folders" className="flex flex-col gap-1">
         {items.slice(0, last).map(item)}
         <div role="none" className="my-1 border-t border-border" />
@@ -380,7 +380,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
   );
 }
 
-function NoteList({ entries, name, folder, data, actions, currentHref }: { entries: readonly Entry[]; name: string; folder: string; data: NotebookData; actions: FolderActions; currentHref: string | null }) {
+function NoteList({ entries, name, folder, data, actions, currentHref, className }: { entries: readonly Entry[]; name: string; folder: string; data: NotebookData; actions: FolderActions; currentHref: string | null; className?: string }) {
   const [query, setQuery] = useState("");
   const searchId = useId();
   const q = query.trim().toLowerCase();
@@ -391,7 +391,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref }: { entri
   }, [folder, currentHref]);
   const tradeFolder = data.folders.find((f) => f.kind === "trade")?.id;
   return (
-    <section aria-labelledby={`${searchId}-title`} className="card-surface flex min-h-0 flex-col gap-3 self-start p-3 lg:sticky lg:top-4">
+    <section aria-labelledby={`${searchId}-title`} className={cn("card-surface flex min-h-0 flex-col gap-3 self-start p-3 xl:sticky xl:top-20", className)}>
       <span id={`${searchId}-title`} className="sr-only">
         {name}
       </span>
@@ -410,7 +410,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref }: { entri
         {data.notesCapped && (folder === "all" || folder === "favorites") ? " · your newest 500 notes" : ""}
       </p>
       {shown.length ? (
-        <ul ref={listRef} role="list" aria-label={`${name} notes`} className="flex max-h-[calc(100dvh-14rem)] flex-col gap-0.5 overflow-y-auto pb-2">
+        <ul ref={listRef} role="list" aria-label={`${name} notes`} className="flex max-h-[calc(100dvh-16rem)] flex-col gap-0.5 overflow-y-auto pb-2">
           {shown.map((e) => {
             const current = e.href === currentHref;
             return (
@@ -460,11 +460,44 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
     { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
   ];
   const name = items.find((i) => i.key === folder)?.label ?? "Notes";
+  const hasOpenNote = view.kind !== "folder";
+  const folderHref = (folder === "all" ? "/notebook" : `/notebook/folder/${folder}`) as Route;
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
-      <FolderTree key={folder} items={items} value={folder} actions={actions} />
-      <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} />
-      <article aria-labelledby="note-title" className="card-surface flex min-w-0 flex-col gap-5 p-5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
+      {/* Between lg and xl (1024–1279px) folders sit in a compact bar so the note list and TipTap editor get two full columns. */}
+      <nav aria-label="Notebook folders" className="card-surface hidden flex-wrap items-center gap-1 p-2 lg:col-span-2 lg:flex xl:hidden">
+        {items.map((f) => {
+          const href = (f.key === "all" ? "/notebook" : `/notebook/folder/${f.key}`) as Route;
+          const active = f.key === folder;
+          return (
+            <Link
+              key={f.key}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "type-label inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+              )}
+            >
+              <f.Icon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
+              <span>{f.label}</span>
+              <span className="tabular-nums text-muted-foreground">{f.count}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <FolderTree key={folder} items={items} value={folder} actions={actions} className={cn("lg:max-xl:hidden", hasOpenNote && "max-lg:hidden")} />
+      <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} className={cn(hasOpenNote && "max-lg:hidden")} />
+      <article aria-labelledby="note-title" className={cn("card-surface flex min-w-0 flex-col gap-5 p-5", !hasOpenNote && "max-lg:hidden")}>
+        {hasOpenNote ? (
+          <Link
+            href={folderHref}
+            className="type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          >
+            <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
+            Back to {name}
+          </Link>
+        ) : null}
         {children}
       </article>
     </div>

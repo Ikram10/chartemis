@@ -9,13 +9,21 @@ const ROUTES = [
   "/lab/app-shell/with-trades",
   "/lab/app-shell/today",
   "/lab/trades/day",
+  "/lab/trades/week",
   "/lab/app-shell/trades/day",
+  "/lab/app-shell/trades/week",
   "/lab/trade/19-nov",
   "/lab/app-shell/trade/19-nov",
   "/lab/grade",
   "/lab/progress",
   "/lab/reports/overview",
   "/lab/reports/tags/mistakes",
+  "/lab/settings/instruments",
+  "/lab/settings/news",
+  "/lab/models/slq/rules",
+  "/lab/app-shell/notebook/trade",
+  "/lab/review/2026-11-09/new",
+  "/lab/app-shell/day/close",
 ] as const;
 
 test.use({ viewport: { width: 375, height: 812 } });
@@ -83,10 +91,12 @@ test("the menu is a drawer below md", async ({ page }) => {
   await open.click();
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await expect(drawer).toBeVisible();
+  await expect(page.locator("header").first()).toHaveAttribute("inert", "");
   await expect(drawer.getByRole("link", { name: "Add trade" })).toBeFocused();
   await expect(drawer.getByRole("link", { name: "Trades" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
+  await expect(page.locator("header").first()).not.toHaveAttribute("inert", "");
   await expect(open).toBeFocused();
 
   // Tab stays inside the drawer and its button; the backdrop closes it and focus comes back.
@@ -153,4 +163,67 @@ test("grading's bar names the tags still to pick and jumps to them (audit P2-10)
   const focused = page.locator(":focus");
   await expect(focused).toHaveAttribute("role", /radio|checkbox/);
   await expect(focused).toBeInViewport();
+});
+
+test("live mobile View button syncs URL date range and active filter count", async ({ page }) => {
+  await page.goto("/lab/app-shell/with-trades?symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13");
+  const view = page.getByRole("button", { name: /^View · / });
+  await expect(view).toContainText("2 filters");
+  await expect(view).not.toContainText("All time");
+});
+
+test("InfoTip has a 24×24px target, toggles on tap, and keeps its text for screen readers", async ({ page }) => {
+  await page.goto("/lab/dashboard");
+  const tip = page.getByRole("button", { name: "What is Net R?" });
+  await expect(tip).toBeVisible();
+  const box = (await tip.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(24);
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  await tip.click();
+  const popup = page.locator("[data-slot=tooltip-content]");
+  await expect(popup).toBeVisible();
+  // While open the trigger is described by its explanation.
+  const described = await tip.getAttribute("aria-describedby");
+  expect(described).toBeTruthy();
+  await expect(page.locator(`[id="${described}"]`)).not.toBeEmpty();
+  await expect(popup).toHaveAttribute("role", "tooltip");
+  await tip.click();
+  await expect(popup).toBeHidden();
+});
+
+test("mobile touch targets reach 40px on ScalePills and Grade rule controls", async ({ page }) => {
+  await page.goto("/lab/app-shell/day/close");
+  const pill = page.getByRole("radiogroup", { name: "Mood" }).getByRole("radio", { name: "7" });
+  const pillBox = (await pill.boundingBox())!;
+  expect(pillBox.height).toBeGreaterThanOrEqual(40);
+  expect(pillBox.width).toBeGreaterThanOrEqual(40);
+
+  await page.goto("/lab/grade");
+  const met = page.getByRole("radio", { name: "Met" }).first();
+  const metBox = (await met.boundingBox())!;
+  expect(metBox.height).toBeGreaterThanOrEqual(40);
+});
+
+test("Notebook uses master-detail below lg on 375px", async ({ page }) => {
+  await page.goto("/lab/app-shell/notebook/trade");
+  await expect(page.getByRole("link", { name: /Back to Trade Notes/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Notebook folders" })).toBeHidden();
+});
+
+test("1024px tablet layouts have no horizontal overflow and generous Notebook/Grade columns", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  for (const route of ["/lab/settings/instruments", "/lab/settings/news", "/lab/models/slq/rules", "/lab/app-shell/notebook/trade", "/lab/grade"]) {
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    const { scroll, limit } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, limit: document.documentElement.clientWidth }));
+    expect(scroll, `${route} overflows 1024px`).toBeLessThanOrEqual(limit);
+  }
+
+  await page.goto("/lab/app-shell/notebook/trade");
+  const article = (await page.locator("article").boundingBox())!;
+  expect(article.width).toBeGreaterThanOrEqual(400);
+
+  await page.goto("/lab/grade");
+  const rail = (await page.getByRole("region", { name: "Score and verdict" }).filter({ visible: true }).boundingBox())!;
+  expect(rail.width).toBeGreaterThanOrEqual(340);
 });

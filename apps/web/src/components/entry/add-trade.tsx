@@ -720,7 +720,7 @@ export function AddTrade({
           ) : null}
         </section>
 
-        <section aria-labelledby={`${id}-preview`} className="card-surface flex flex-col gap-4 p-5 @[70rem]:sticky @[70rem]:top-4">
+        <section aria-labelledby={`${id}-preview`} className="card-surface flex flex-col gap-4 p-5 @[70rem]:sticky @[70rem]:top-20">
           <h2 id={`${id}-preview`} className="type-card-title">
             Preview
           </h2>
