@@ -5,13 +5,13 @@ import { AppShell } from "@/components/shell/app-shell";
 import type { NavId } from "@/components/shell/sidebar";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { PrivacyToggle, ViewModeSwitch } from "@/components/view-mode-switch";
 
 /**
- * The frame of Today and Progress (4D-i): the app shell, the page title and the view-mode switch
- * (Progress shows % of balance, masked in privacy). The content streams in behind it.
+ * The frame of Today and Progress (4D-i): the app shell, the page title and either the full
+ * view-mode switch or standalone privacy toggle (Decision C8). The content streams in behind it.
  */
-export function JournalFrame({ active, title, collapsed, aside, children }: { active: NavId | null; title: string; collapsed?: boolean; aside?: ReactNode; children: ReactNode }) {
+export function JournalFrame({ active, title, collapsed, privacyOnly = false, aside, children }: { active: NavId | null; title: string; collapsed?: boolean; privacyOnly?: boolean; aside?: ReactNode; children: ReactNode }) {
   return (
     <AppShell active={active} variant="app" collapsed={collapsed}>
       <div className="flex flex-col gap-6">
@@ -19,7 +19,7 @@ export function JournalFrame({ active, title, collapsed, aside, children }: { ac
           <h1 className="type-page-title">{title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             {aside}
-            <ViewModeSwitch />
+            {privacyOnly ? <PrivacyToggle /> : <ViewModeSwitch />}
           </div>
         </div>
         {children}
