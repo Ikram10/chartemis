@@ -131,7 +131,7 @@ export const SETUP_TEMPLATES: readonly SetupTemplate[] = [
     key: "us-indices-futures",
     label: "US Indices / Futures setup",
     description:
-      "Sets up New York RTH sessions and windows, MES/MNQ/ES/NQ futures with CME tick specs, US macro news windows, and a 1% risk / −2% daily stop starter. Bring your own model rules.",
+      "Sets up New York RTH sessions and execution windows, and MES, MNQ, ES and NQ with their CME tick specs. No risk, news or model rules: you set your own.",
     models: [],
   },
 ];

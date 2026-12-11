@@ -56,18 +56,8 @@ export const TRADING_TEMPLATE_LONDON_NY: TradingSettings = {
     { id: "3 - 4pm", label: "3 - 4pm", sessionId: "newYork", start: hm(15), end: hm(16) },
   ],
   news: {
-    releases: [
-      { key: "us-cpi", mode: "session", minutes: null },
-      { key: "us-nfp", mode: "session", minutes: null },
-      { key: "us-fomc", mode: "session", minutes: null },
-      { key: "us-retail-sales", mode: "window", minutes: 15 },
-      { key: "us-pce", mode: "window", minutes: 15 },
-      { key: "fomc-minutes-speeches", mode: "warn", minutes: null },
-      { key: "ecb-boc-rates", mode: "warn", minutes: null },
-      { key: "eu-ca-cpi", mode: "warn", minutes: null },
-      { key: "eu-ca-jobs", mode: "warn", minutes: null },
-    ],
-    cancelPendingMinutesBefore: 15,
+    releases: [],
+    cancelPendingMinutesBefore: null,
     // A blocking release in the London Lull or after the New York close blocks New York that day.
     lateRelease: { fromSessionId: "lull", blocksSessionId: "newYork" },
   },
@@ -102,17 +92,17 @@ export const templateInstrument = (symbol: string): Instrument => {
 };
 
 /**
- * Commercial US Indices / Futures starter settings (P1-7 / Challenge C7): standard New York RTH
- * clock, execution windows, CME E-mini/Micro contract specifications, US macro news windows, and a
- * neutral 1% / -2% risk starter. Ships no strategy/model rules (CLAUDE.md non-negotiable 1).
+ * US Indices / Futures starter (P1-7 / Challenge C7): the New York RTH clock, its execution windows and
+ * CME contract specifications only. It carries no risk or news rule (Ikram, 11 Dec 2026; CLAUDE.md
+ * non-negotiable 1: a template never invents a trading rule), so the trader sets their own.
  */
 export const TRADING_TEMPLATE_US_INDICES: TradingSettings = {
   timeZone: "America/New_York",
   anchorZone: null,
   risk: {
-    maxRiskPct: 1,
+    maxRiskPct: null,
     discretionRiskPct: null,
-    dailyStopPct: -2,
+    dailyStopPct: null,
     maxTradesPerDay: null,
     maxOpenRiskPct: null,
     drawdown: null,
@@ -130,14 +120,8 @@ export const TRADING_TEMPLATE_US_INDICES: TradingSettings = {
     { id: "afternoon", label: "13:30 - 16:00", sessionId: "nyRth", start: hm(13, 30), end: hm(16) },
   ],
   news: {
-    releases: [
-      { key: "us-cpi", mode: "window", minutes: 15 },
-      { key: "us-nfp", mode: "window", minutes: 15 },
-      { key: "us-fomc", mode: "window", minutes: 15 },
-      { key: "us-retail-sales", mode: "warn", minutes: null },
-      { key: "us-pce", mode: "warn", minutes: null },
-    ],
-    cancelPendingMinutesBefore: 15,
+    releases: [],
+    cancelPendingMinutesBefore: null,
     lateRelease: null,
   },
 };

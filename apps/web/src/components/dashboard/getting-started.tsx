@@ -30,7 +30,7 @@ const STARTERS: readonly StarterOption[] = [
   {
     key: "us-indices-futures",
     title: "US Indices / Futures",
-    summary: "New York RTH sessions & windows, MES/MNQ/ES/NQ CME tick specs, US news windows, 1% / −2% risk starter.",
+    summary: "New York RTH sessions and windows, MES, MNQ, ES and NQ with CME tick specs. You set your own risk and news rules.",
     cta: "Use US Indices / Futures",
   },
   {

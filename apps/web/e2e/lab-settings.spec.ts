@@ -115,7 +115,9 @@ test("the signed-in shell shows only built screens, with no Soon, and archiving 
   await expect(page.getByRole("main")).not.toContainText("Soon");
   await expect(nav).not.toContainText("Soon");
   await expect(page.getByRole("button", { name: /Add trade|Filters|Start my day/ })).toHaveCount(0);
-  for (const kpi of ["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toContainText("no data yet");
+  // P1-7 / C7: while Getting started shows, it owns the screen and the five empty KPI cards are hidden.
+  await expect(page.locator("section[aria-labelledby=getting-started]")).toBeVisible();
+  for (const kpi of ["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"]) await expect(page.getByRole("region", { name: kpi })).toHaveCount(0);
 
   await open(page, "/lab/app-shell/accounts");
   await page.getByRole("button", { name: "Archive FTMO 100k · Challenge" }).click();

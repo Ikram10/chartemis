@@ -71,6 +71,12 @@ describe("setupPayload", () => {
     expect(instrumentIssues(INSTRUMENTS_TEMPLATE_US_INDICES)).toEqual([]);
     expect(setup.trading.settings.timeZone).toBe("America/New_York");
     expect(setup.trading.settings.risk).toEqual(TRADING_TEMPLATE_US_INDICES.risk);
+    // Ikram, 11 Dec 2026: specs and sessions only, no risk or news rule (non-negotiable 1).
+    const { orderType, stopNeverWidened, ...numeric } = TRADING_TEMPLATE_US_INDICES.risk;
+    expect(Object.values(numeric).every((v) => v === null)).toBe(true);
+    expect([orderType, stopNeverWidened]).toEqual(["any", false]);
+    expect(TRADING_TEMPLATE_US_INDICES.news.releases).toEqual([]);
+    expect(TRADING_TEMPLATE_US_INDICES.news.cancelPendingMinutesBefore).toBeNull();
     expect(setup.trading.instruments.map((i) => i.symbol)).toEqual(["MES", "MNQ", "ES", "NQ"]);
   });
 });
