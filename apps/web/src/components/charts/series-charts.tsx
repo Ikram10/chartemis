@@ -110,6 +110,9 @@ export function DailyRBars({
   // A day without trades keeps its slot on the axis but draws no bar.
   const points = data.map((p) => ({ ...p, plotted: p.trades === 0 || p.missing ? null : (p.value ?? p.r) }));
   const { best, worst } = extremes(points);
+  const byDay = new Map(points.map((p) => [p.day, p]));
+  const bestDay = best === null ? null : points[best]!.day;
+  const worstDay = worst === null ? null : points[worst]!.day;
   const yAxis = roomBelow(
     axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted]))),
     worst === null ? null : points[worst]!.plotted,
@@ -156,8 +159,16 @@ export function DailyRBars({
               <Cell key={p.day} fill={TONE[p.result ?? resultOf(p.r)]} />
             ))}
             <LabelList
-              dataKey="plotted"
-              content={(props) => <ExtremeLabel {...(props as ExtremeLabelProps)} best={best} worst={worst} unit={unit} />}
+              dataKey="day"
+              content={(props) => (
+                <ExtremeLabel
+                  {...(props as ExtremeLabelProps)}
+                  bestDay={bestDay}
+                  worstDay={worstDay}
+                  byDay={byDay}
+                  unit={unit}
+                />
+              )}
             />
           </Bar>
           {/* Drawn after the bars, so the zero line sits on top of their roots. */}
@@ -200,23 +211,29 @@ interface ExtremeLabelProps {
   readonly y?: number | string;
   readonly width?: number | string;
   readonly height?: number | string;
-  readonly index?: number;
   readonly value?: number | string | null;
-  readonly best: number | null;
-  readonly worst: number | null;
+  readonly bestDay: string | null;
+  readonly worstDay: string | null;
+  readonly byDay: ReadonlyMap<string, { readonly plotted: number | null }>;
   readonly unit: Unit;
 }
 
-/** The best day's figure above its bar and the worst day's below it; every other bar is unlabelled. */
-function ExtremeLabel({ x, y, width, height, index, value, best, worst, unit }: ExtremeLabelProps) {
-  if (index === undefined || (index !== best && index !== worst) || typeof value !== "number") return null;
+/**
+ * The best day's figure above its bar and the worst day's below it; every other bar is unlabelled.
+ * Matched by `day` key (from LabelList `dataKey="day"`), never by Recharts's callback `index`,
+ * because Recharts omits null bars when numbering `index` (P0-2).
+ */
+export function ExtremeLabel({ x, y, width, height, value, bestDay, worstDay, byDay, unit }: ExtremeLabelProps) {
+  if (typeof value !== "string" || (value !== bestDay && value !== worstDay)) return null;
+  const plotted = byDay.get(value)?.plotted;
+  if (typeof plotted !== "number") return null;
   const left = Number(x);
   const top = Number(y);
   const h = Number(height);
   const w = Number(width);
   const upper = Math.min(top, top + h);
   const lower = Math.max(top, top + h);
-  const isBest = index === best;
+  const isBest = value === bestDay;
   return (
     <text
       x={left + w / 2}
@@ -225,7 +242,7 @@ function ExtremeLabel({ x, y, width, height, index, value, best, worst, unit }: 
       fill={isBest ? colors.win : colors.loss}
       className="text-[11px] font-semibold tabular-nums"
     >
-      {unit.full(value)}
+      {unit.full(plotted)}
     </text>
   );
 }
