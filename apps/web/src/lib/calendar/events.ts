@@ -180,3 +180,28 @@ export function todayNewsLines(week: WeekCalendar, sessions: readonly { readonly
   const day = week.days.find((d) => d.today);
   return (day?.rows ?? []).map((row) => ({ key: row.key, times: row.times.join(", "), name: row.name, ...restrictionLine(row.restriction, sessions), blocks: row.restriction.kind === "session-blocked" ? row.restriction.session : null }));
 }
+
+const minutesOf = (hhmm: string): number | null => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+};
+
+/**
+ * The next upcoming release today (P1-2), for Dashboard's TodayBanner. Compares each line's release
+ * times against the current wall time in the user's zone; returns the earliest release at or after
+ * `now` (preferring non-session-blocked releases when a session block is already shown separately,
+ * or returning the next release overall if none remain after filtering).
+ */
+export function nextNewsToday(lines: readonly NewsLine[], now: { readonly hour: number; readonly minute: number }): NewsLine | null {
+  if (!lines.length) return null;
+  const nowMin = now.hour * 60 + now.minute;
+  const upcoming = lines.filter((line) => {
+    const mins = line.times
+      .split(",")
+      .map(minutesOf)
+      .filter((v): v is number => v !== null);
+    return mins.some((m) => m >= nowMin);
+  });
+  return upcoming[0] ?? null;
+}

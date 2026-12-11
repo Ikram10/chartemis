@@ -6,6 +6,7 @@ import { TRADE_ROWS } from "@/lab/trades-data";
 import { balanceAtStep, ledgerSteps } from "@chartemis/core";
 import { realisedTradeOf as appFills } from "@/lib/analytics/fills";
 import { liveDashboardFigures } from "./live-figures";
+import { calendarMonth } from "./figures";
 
 const rows = TRADE_ROWS.map(labTradeOf).sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
 const trades: LiveTrade[] = rows.map((t) => ({ ...t, accountId: "a" }));
@@ -37,6 +38,13 @@ describe("the live Dashboard's figures (5B-ii)", () => {
     expect(Math.round(f.discipline.score!)).toBe(91);
     expect(startBalance).toBe(100_000);
     expect(balanceNote).toBeNull();
+    // P1-3: Recent trades carry stored letter grades directly from the analytics dataset.
+    expect(f.recent.length).toBeGreaterThan(0);
+    expect(f.recent.some((r) => r.graded && r.letter !== null)).toBe(true);
+    // P1-5 / D2: Calendar month carries Day win % (5 winning days of 12 = 41.67%).
+    const nov = calendarMonth(f.daily, 2026, 11);
+    expect(nov.tradingDays).toBe(12);
+    expect(nov.dayWinPct).toBeCloseTo((5 / 12) * 100, 10);
   });
 
   it("without fills each trade counts whole at its close (−1.11%)", () => {

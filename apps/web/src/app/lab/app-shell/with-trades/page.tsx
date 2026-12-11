@@ -28,6 +28,7 @@ import { LAB_JOURNALED, labDashboardFor } from "@/lab/dashboard-figures";
 import { STARTING_BALANCE } from "@/lab/fixtures";
 import { LabProgress } from "@/components/dashboard/dashboard";
 import { ProgressAside } from "@/components/dashboard/progress-card";
+import { labRuleToWatch } from "@/lab/review-data";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { monthFromParams, monthNav } from "@/lib/dashboard/month-param";
 import { dateRangeFromParams } from "@/lib/analytics/filter-params";
@@ -162,6 +163,8 @@ export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/
             const v = todayView({ now: LAB_NOW, settings: state.settings, accounts: [a], tradesToday: 1 });
             return { next: v.nextOpen, blocked: v.blocked };
           })()}
+          watch={labRuleToWatch()}
+          nextNews={{ times: "13:30", name: "Core PCE", text: "No new entries 13:15–13:45", tone: "rule", href: "/lab/app-shell/day" }}
         />
       }
       kpis={

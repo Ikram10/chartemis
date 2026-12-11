@@ -68,6 +68,10 @@ export interface DashRecent extends DashTradePoint {
   readonly symbol: string;
   /** "5 Nov 09:42", the close in the user's zone. */
   readonly closed: string;
+  /** Stored letter grade (P1-3): A+, A, B, ✕, or null if ungraded / discretionary without letter. */
+  readonly letter: LetterGrade | null;
+  readonly discretionary: boolean;
+  readonly graded: boolean;
 }
 
 export interface HealthAxisView {
@@ -105,6 +109,8 @@ export interface CalendarMonth {
   /** Journaled days with no trades also show their mark. */
   readonly net: DashAmount;
   readonly tradingDays: number;
+  /** Winning days ÷ trading days with a result in R (Decision D2 / P1-5); null if no days with R. */
+  readonly dayWinPct: number | null;
 }
 
 export interface DashboardFigures {
@@ -366,7 +372,16 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : 1))
     // 12, so the two-row card at 3xl fills; below 3xl the grid shows the first 6.
     .slice(0, 12)
-    .map((t): DashRecent => ({ ...point(t), symbol: t.symbol, closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}` }));
+    .map(
+      (t): DashRecent => ({
+        ...point(t),
+        symbol: t.symbol,
+        closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}`,
+        letter: t.letter ?? null,
+        discretionary: Boolean(t.discretionary),
+        graded: Boolean(t.graded),
+      }),
+    );
 
   return {
     trades: trades.length,
@@ -394,12 +409,18 @@ export function calendarMonth(daily: readonly DashDay[], year: number, month: nu
   let money = 0;
   let pips = 0;
   let tradingDays = 0;
+  let dayWins = 0;
+  let daysWithResult = 0;
   for (const d of daily) {
     if (!d.key.startsWith(prefix)) continue;
     days[Number(d.key.slice(8, 10))] = { r: d.r, money: d.money, pips: d.pips, trades: d.trades, journaled: journaled.has(d.key) };
     if (d.r !== null) {
       r += d.r;
       anyR = true;
+    }
+    if (d.result !== null) {
+      daysWithResult++;
+      if (d.result === "win") dayWins++;
     }
     money += d.money;
     pips += d.pips;
@@ -410,5 +431,6 @@ export function calendarMonth(daily: readonly DashDay[], year: number, month: nu
     const n = Number(key.slice(8, 10));
     days[n] ??= { r: null, money: 0, pips: 0, trades: 0, journaled: true };
   }
-  return { year, month, days, net: { r: anyR ? r : null, money, pips }, tradingDays };
+  const dayWinPct = daysWithResult > 0 ? (dayWins / daysWithResult) * 100 : null;
+  return { year, month, days, net: { r: anyR ? r : null, money, pips }, tradingDays, dayWinPct };
 }

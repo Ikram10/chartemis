@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useId } from "react";
 import { usePrivacy } from "@/components/settings/form-parts";
+import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";
 import { rLeftText, type ChallengeView, type FloorState } from "@/lib/accounts/challenge";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,10 @@ export function ChallengeCard({
   riskHref,
   riskNotSet = false,
   hideToday = false,
+  accountId,
+  timeZone,
+  openActions,
+  openNowMs,
 }: {
   name: string;
   subtitle: string;
@@ -67,6 +72,14 @@ export function ChallengeCard({
    * the target bar, trading days and the firm's day.
    */
   hideToday?: boolean;
+  /** Account id for entering open P&L directly on equity-limit cards (P1-2). */
+  accountId?: string;
+  /** User's wall-clock timezone for formatting the open P&L timestamp; falls back to the firm reset zone. */
+  timeZone?: string;
+  /** Server actions to save/clear open P&L; omit in the lab so nothing persists. */
+  openActions?: OpenPnlActions;
+  /** Fixed timestamp in the lab so entry age stays stable in captures. */
+  openNowMs?: number;
 }) {
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
@@ -81,6 +94,19 @@ export function ChallengeCard({
   const showToday = today && riskPct !== undefined;
   const none = today ? today.money <= 0 : false;
   const label = name || "Account";
+  const openControl =
+    accountId && view.openAsks.length > 0 ? (
+      <OpenPnl
+        accountId={accountId}
+        accountName={label}
+        currency={currency}
+        zone={timeZone ?? daily?.resetZone ?? "UTC"}
+        asks={view.openAsks}
+        entry={view.open?.entry ?? null}
+        actions={openActions}
+        nowMs={openNowMs}
+      />
+    ) : null;
 
   return (
     <section aria-labelledby={headingId} className="card-surface @container flex flex-col gap-4 p-5">
@@ -151,7 +177,7 @@ export function ChallengeCard({
           <div className="flex flex-col gap-1.5 @md:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
             <dd className="type-body text-muted-foreground">
-              {view.openAsks.length ? "Needs your open P&L: enter it on the Today card." : "Needs live equity (open-position prices), not tracked yet."}
+              {view.openAsks.length ? "Needs your open P&L to measure equity limits." : "Needs live equity (open-position prices), not tracked yet."}
             </dd>
           </div>
         ) : null}
@@ -224,6 +250,7 @@ export function ChallengeCard({
           </div>
         ) : null}
       </dl>
+      {openControl ? <div className="border-t border-border pt-3">{openControl}</div> : null}
     </section>
   );
 }

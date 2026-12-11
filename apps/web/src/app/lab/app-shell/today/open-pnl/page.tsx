@@ -54,8 +54,26 @@ export default function LabTodayOpenPnl() {
         <div className="flex flex-col gap-6">
           <TodayCard settings={LAB_SETTINGS} accounts={[AFTER, BEFORE]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} limitsOpen openNowMs={LAB_INSTANT.getTime()} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <ChallengeCard name={BEFORE.name} subtitle="Sample firm · Evaluation · USD" currency="USD" view={BEFORE.view} sample />
-            <ChallengeCard name={PROP.name} subtitle="Sample firm · Evaluation · USD" currency="USD" view={AFTER.view} sample />
+            <ChallengeCard
+              name={BEFORE.name}
+              subtitle="Sample firm · Evaluation · USD"
+              currency="USD"
+              view={BEFORE.view}
+              accountId={BEFORE.id}
+              timeZone={LAB_SETTINGS.timeZone}
+              openNowMs={LAB_INSTANT.getTime()}
+              sample
+            />
+            <ChallengeCard
+              name={PROP.name}
+              subtitle="Sample firm · Evaluation · USD"
+              currency="USD"
+              view={AFTER.view}
+              accountId={AFTER.id}
+              timeZone={LAB_SETTINGS.timeZone}
+              openNowMs={LAB_INSTANT.getTime()}
+              sample
+            />
           </div>
         </div>
       }

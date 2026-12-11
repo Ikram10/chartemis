@@ -292,7 +292,14 @@ export function AttachmentGallery({
       </p>
 
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent showCloseButton={false} className="flex max-h-[92dvh] flex-col gap-3 sm:max-w-[min(92vw,1400px)]">
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[92dvh] flex-col gap-3 sm:max-w-[min(92vw,1400px)]"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") step(-1);
+            if (e.key === "ArrowRight") step(1);
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               Screenshot {openAt + 1} of {count}
@@ -303,12 +310,7 @@ export function AttachmentGallery({
             // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, never optimised
             <img src={open.url} alt={`Screenshot ${openAt + 1}, added ${dateOf(open.createdAt)}`} onError={onImageError} className="min-h-0 w-full flex-1 object-contain" />
           ) : null}
-          <DialogFooter
-            onKeyDown={(e) => {
-              if (e.key === "ArrowLeft") step(-1);
-              if (e.key === "ArrowRight") step(1);
-            }}
-          >
+          <DialogFooter>
             <Button variant="secondary" size="icon" disabled={openAt <= 0} onClick={() => step(-1)} aria-label="Previous screenshot">
               <ChevronLeft aria-hidden strokeWidth={1.5} />
             </Button>

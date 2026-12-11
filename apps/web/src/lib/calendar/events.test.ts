@@ -1,7 +1,7 @@
 import { CALENDAR_PARSERS, TRADING_TEMPLATE_LONDON_NY as T, type CalendarSourceId } from "@chartemis/core";
 import { BEA_ICS, BLS_ICS_SYNTHETIC, BOC_ICS, CENSUS_HTML, ECB_HTML, FED_JSON, STATCAN_HTML } from "@chartemis/core/calendar/samples";
 import { describe, expect, it } from "vitest";
-import { dayBounds, releaseName, todayNewsLines, tradingWeek, weekCalendar } from "./events";
+import { dayBounds, nextNewsToday, releaseName, todayNewsLines, tradingWeek, weekCalendar } from "./events";
 
 const SAMPLES: [CalendarSourceId, string][] = [
   ["bls", BLS_ICS_SYNTHETIC],
@@ -54,6 +54,16 @@ describe("the Today card's news lines", () => {
       ["14:45", "BoC rate decision", "Not a rule", "warning"],
       ["19:00, 19:30", "FOMC", expect.stringMatching(/^No trading the .+ session · cancel limits and close open positions by \d\d:\d\d$/), "rule"],
     ]);
+  });
+
+  it("picks the next upcoming release today based on wall-clock time", () => {
+    const week = weekCalendar(ALL, T, new Date("2026-12-09T08:00:00Z"));
+    const lines = todayNewsLines(week, T.sessions);
+    expect(nextNewsToday(lines, { hour: 10, minute: 0 })?.name).toBe("BoC rate decision");
+    expect(nextNewsToday(lines, { hour: 15, minute: 0 })?.name).toBe("FOMC");
+    expect(nextNewsToday(lines, { hour: 19, minute: 15 })?.name).toBe("FOMC");
+    expect(nextNewsToday(lines, { hour: 20, minute: 0 })).toBeNull();
+    expect(nextNewsToday([], { hour: 10, minute: 0 })).toBeNull();
   });
 });
 

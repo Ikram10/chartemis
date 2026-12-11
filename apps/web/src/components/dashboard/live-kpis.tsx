@@ -30,6 +30,8 @@ export interface KpiFigures {
   /** The wins' summed net R and the losses' (positive), for the profit factor's ring. */
   readonly grossWinR: number;
   readonly grossLossR: number;
+  /** Average net R per closed trade with R (Decision D2 / P1-5; sum(net R) ÷ closed trades with R). */
+  readonly expectancyR: number | null;
   readonly dayWinPct: number | null;
   readonly days: number;
   readonly dayWins: number;
@@ -46,11 +48,11 @@ export const KPI_DEFS = {
   net: "Net of commission, fees and swap. R adds up trades with an R; a trade with no stop counts in money only.",
   winRate: "Wins over trades with a result. A trade inside the account's breakeven band (±0.1R by default) is not a win.",
   profitFactor: "Net R of the wins ÷ net R of the losses, from unrounded R. Breakevens are left out.",
-  dayWin: "Winning days over days with a result; a day's result is its summed net R. Trades with no R are left out.",
+  expectancy: "Average net R per closed trade (sum of net R ÷ trades with R), after commission, fees and swap. Breakevens are included; trades with no stop are left out.",
   avg: "Average winning trade ÷ average losing trade, in R after costs.",
 } as const;
 
-export const KPI_LABELS = ["Net R", "Trade win %", "Profit factor", "Day win %", "Avg win / avg loss"] as const;
+export const KPI_LABELS = ["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
 
 const NET_LABEL: Record<ViewMode, string> = {
   r: "Net R",
@@ -93,7 +95,7 @@ const GRID = KPI_GRID;
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {
-  const defs = [KPI_DEFS.net, KPI_DEFS.winRate, KPI_DEFS.profitFactor, KPI_DEFS.dayWin, KPI_DEFS.avg];
+  const defs = [KPI_DEFS.net, KPI_DEFS.winRate, KPI_DEFS.profitFactor, KPI_DEFS.expectancy, KPI_DEFS.avg];
   return (
     <div className={GRID}>
       {KPI_LABELS.map((label, i) => (
@@ -136,6 +138,26 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
   const netDetail = [plural(k.trades, "trade"), mode !== "currency" && mode !== "percent" && mode !== "pips" && k.withR < k.trades ? `${k.withR} with R` : null]
     .filter(Boolean)
     .join(" · ");
+  // Decision D2 (P1-5): secondary Net $ / % readout inside the Net R hero card; strictly omitted in privacy mode.
+  const netSecondary = (() => {
+    if (mode === "privacy") return undefined;
+    if (mode === "r") {
+      const parts = [money && k.netMoney !== null ? money(k.netMoney) : null, k.netPct !== null ? pct.full(k.netPct) : null].filter(Boolean);
+      return parts.length ? parts.join(" · ") : undefined;
+    }
+    if (mode === "currency") {
+      const parts = [k.netR !== null ? r.full(k.netR) : null, k.netPct !== null ? pct.full(k.netPct) : null].filter(Boolean);
+      return parts.length ? parts.join(" · ") : undefined;
+    }
+    if (mode === "percent") {
+      const parts = [k.netR !== null ? r.full(k.netR) : null, money && k.netMoney !== null ? money(k.netMoney) : null].filter(Boolean);
+      return parts.length ? parts.join(" · ") : undefined;
+    }
+    if (mode === "pips") {
+      return k.netR !== null ? r.full(k.netR) : undefined;
+    }
+    return undefined;
+  })();
   const ratio = k.avgWinR !== null && k.avgLossR !== null && k.avgLossR !== 0 ? k.avgWinR / Math.abs(k.avgLossR) : null;
 
   return (
@@ -150,6 +172,7 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           hero
           result={resultBySign(net.value, net.digits)}
           definition={mode === "pips" ? `Sum of every trade's price move, in ${step ?? "pip"}s, before costs. Not net: R and money include commission, fees and swap.` : KPI_DEFS.net}
+          secondary={netSecondary}
           detail={netDetail}
         />
       )}
@@ -177,10 +200,17 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           visual={<ProfitBeam grossProfit={k.grossWinR} grossLoss={k.grossLossR} label={`Wins ${r.full(k.grossWinR)}, losses ${r.full(-k.grossLossR)}`} />}
         />
       )}
-      {k.dayWinPct === null ? (
-        <EmptyStat label="Day win %" definition={KPI_DEFS.dayWin} why="no days with R" />
+      {k.expectancyR === null ? (
+        <EmptyStat label="Expectancy" definition={KPI_DEFS.expectancy} why="no trades with R" />
       ) : (
-        <DayWin k={k} />
+        <StatWidget
+          label="Expectancy"
+          value={k.expectancyR}
+          format={r.full}
+          result={resultBySign(k.expectancyR, 2)}
+          definition={KPI_DEFS.expectancy}
+          detail={ofR ?? `per trade · ${plural(k.withR, "trade")}`}
+        />
       )}
       {ratio === null ? (
         <EmptyStat
@@ -200,19 +230,5 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       )}
     </div>
-  );
-}
-
-function DayWin({ k }: { k: KpiFigures }) {
-  const days = `${k.days} ${k.days === 1 ? "day" : "days"}`;
-  return (
-    <StatWidget
-      label="Day win %"
-      value={Math.round(k.dayWinPct!)}
-      format="percent"
-      definition={`${KPI_DEFS.dayWin} Breakeven within ±${k.dayBreakevenR}R.`}
-      detail={k.withR === k.trades ? days : `of ${days} with R`}
-      visual={<WinSplit wins={k.dayWins} breakevens={k.dayBreakevens} losses={k.dayLosses} unit="days" />}
-    />
   );
 }

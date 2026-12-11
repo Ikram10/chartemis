@@ -1,18 +1,15 @@
 import "server-only";
 import type { Route } from "next";
-import Link from "next/link";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
-import { LiveStrategyTab } from "@/components/trade/live-strategy";
+import { GradeSummaryBar } from "@/components/trade/grade-summary";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
-import { FileText } from "lucide-react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { dayOf, NotebookFrame, WEEKLY_FOLDER, type NotebookView } from "@/components/notebook/live-notebook";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/states";
-import { buttonVariants } from "@/components/ui/button";
 import { saveDailyEntry } from "@/lib/journal/actions";
 import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadJournalDay, loadNote, loadNotebook, loadTradeNoteRow, type NotebookData } from "@/lib/notebook/data";
@@ -34,13 +31,6 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
           dateRange=""
           account={<AccountControl pathname={pathname} />}
           viewMode={<UnitControl pathname={pathname} />}
-          actions={
-            <div className="flex justify-end">
-              <Link href={"/notebook/templates" as Route} className={buttonVariants({ variant: "secondary" })}>
-                <FileText aria-hidden strokeWidth={1.5} /> Templates
-              </Link>
-            </div>
-          }
         />
         <Suspense fallback={<NotebookSkeleton />}>{children}</Suspense>
       </div>
@@ -103,7 +93,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
       pane = (
         <TradeNotePane
           key={trade.id}
-          grade={live && live.tradeType !== "missed" ? <LiveStrategyTab trade={live} gradeHref={live.backtestSessionId ? `/backtest/${live.backtestSessionId}/grade/${live.id}` : `/grade/${live.id}`} modelHref={live.modelSlug ? `/models/${live.modelSlug}` : null} /> : undefined}
+          grade={live && live.tradeType !== "missed" ? <GradeSummaryBar trade={live} gradeHref={live.backtestSessionId ? `/backtest/${live.backtestSessionId}/grade/${live.id}` : `/grade/${live.id}`} modelHref={live.modelSlug ? `/models/${live.modelSlug}` : null} /> : undefined}
           trade={trade}
           currency={data.currencies[trade.accountId] ?? "USD"}
           timeZone={data.timeZone}

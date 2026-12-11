@@ -139,7 +139,19 @@ interface TreeItem {
   readonly count: number;
 }
 
-function FolderTree({ items, value, actions, className }: { items: readonly TreeItem[]; value: string; actions: FolderActions; className?: string }) {
+function FolderTree({
+  items,
+  value,
+  actions,
+  templatesHref,
+  className,
+}: {
+  items: readonly TreeItem[];
+  value: string;
+  actions: FolderActions;
+  templatesHref: string;
+  className?: string;
+}) {
   const router = useRouter();
   const [focus, setFocus] = useState(() => Math.max(0, items.findIndex((f) => f.key === value)));
   const refs = useRef<(HTMLDivElement | null)[]>([]);
@@ -245,6 +257,12 @@ function FolderTree({ items, value, actions, className }: { items: readonly Tree
           <FolderPlus aria-hidden strokeWidth={1.5} className="size-4" /> Add folder
         </button>
       )}
+      <Link
+        href={templatesHref as Route}
+        className="type-body flex h-9 items-center gap-2.5 rounded-md px-2.5 text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <FileText aria-hidden strokeWidth={1.5} className="size-4" /> Templates
+      </Link>
     </nav>
   );
 }
@@ -445,7 +463,19 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
   );
 }
 
-export function NotebookFrame({ data, view, actions, children }: { data: NotebookData; view: NotebookView; actions: FolderActions; children: ReactNode }) {
+export function NotebookFrame({
+  data,
+  view,
+  actions,
+  templatesHref = "/notebook/templates",
+  children,
+}: {
+  data: NotebookData;
+  view: NotebookView;
+  actions: FolderActions;
+  templatesHref?: string;
+  children: ReactNode;
+}) {
   const entries = useMemo(() => buildEntries(data), [data]);
   const folder = folderKeyOf(view, data);
   const current = view.kind === "folder" ? null : view.kind === "note" ? (data.notes.find((n) => n.id === view.id)?.tradeId ? `/notebook/trade/${data.notes.find((n) => n.id === view.id)!.tradeId}` : `/notebook/note/${view.id}`) : `/notebook/${view.kind}/${view.kind === "trade" ? view.id : view.day}`;
@@ -485,8 +515,15 @@ export function NotebookFrame({ data, view, actions, children }: { data: Noteboo
             </Link>
           );
         })}
+        <Link
+          href={templatesHref as Route}
+          className="type-label ml-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground outline-none hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <FileText aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
+          <span>Templates</span>
+        </Link>
       </nav>
-      <FolderTree key={folder} items={items} value={folder} actions={actions} className={cn("lg:max-xl:hidden", hasOpenNote && "max-lg:hidden")} />
+      <FolderTree key={folder} items={items} value={folder} actions={actions} templatesHref={templatesHref} className={cn("lg:max-xl:hidden", hasOpenNote && "max-lg:hidden")} />
       <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} className={cn(hasOpenNote && "max-lg:hidden")} />
       <article aria-labelledby="note-title" className={cn("card-surface flex min-w-0 flex-col gap-5 p-5", !hasOpenNote && "max-lg:hidden")}>
         {hasOpenNote ? (

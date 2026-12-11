@@ -4,10 +4,9 @@ import { useMemo } from "react";
 import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
 import { resultOf } from "@/components/result-badge";
 import { StatWidget } from "@/components/stat-widget";
-import { KPI_GRID } from "@/components/dashboard/live-kpis";
+import { KPI_DEFS, KPI_GRID } from "@/components/dashboard/live-kpis";
 import { averagesIn, grossIn, netIn } from "@/lab/dashboard-data";
 import { avgWinLossRatio, FIXTURE_SUMMARY } from "@/lab/fixtures";
-import { dayResults } from "@/lab/system-data";
 import { unitFor, useViewMode, type ViewMode } from "@/lib/view-mode";
 
 const NET_LABEL: Record<ViewMode, string> = {
@@ -26,13 +25,24 @@ const NET_LABEL: Record<ViewMode, string> = {
 export function KpiRow() {
   const mode = useViewMode((s) => s.mode);
   const unit = useMemo(() => unitFor(mode), [mode]);
-  const days = dayResults();
   // Ratios stay in R in every mode, so their ring and bar are sized in R too.
   const ratioUnit = useMemo(() => unitFor("r"), []);
+  const usdUnit = useMemo(() => unitFor("currency"), []);
+  const pctUnit = useMemo(() => unitFor("percent"), []);
   const grossR = grossIn("r");
   const avgR = averagesIn("r");
   const avg = averagesIn(mode);
-  const dayCount = days.wins + days.breakevens + days.losses;
+  const expectancyR = netIn("r") / FIXTURE_SUMMARY.trades;
+  const netSecondary =
+    mode === "privacy"
+      ? undefined
+      : mode === "r"
+        ? `${usdUnit.full(netIn("currency"))} · ${pctUnit.full(netIn("percent"))}`
+        : mode === "currency"
+          ? `${ratioUnit.full(netIn("r"))} · ${pctUnit.full(netIn("percent"))}`
+          : mode === "percent"
+            ? `${ratioUnit.full(netIn("r"))} · ${usdUnit.full(netIn("currency"))}`
+            : ratioUnit.full(netIn("r"));
 
   return (
     <div className={KPI_GRID}>
@@ -47,6 +57,7 @@ export function KpiRow() {
             ? "Sum of the price move of every live trade, in pips, before costs. Not net: R and $ include commission and swap."
             : "Sum of every live trade's result, after commission and swap."
         }
+        secondary={netSecondary}
         detail={`${FIXTURE_SUMMARY.trades} trades`}
       />
       <StatWidget
@@ -71,12 +82,12 @@ export function KpiRow() {
         }
       />
       <StatWidget
-        label="Day win %"
-        value={Math.round((days.wins / dayCount) * 100)}
-        format="percent"
-        definition="Winning days ÷ days with a trade."
-        detail={`${dayCount} days`}
-        visual={<WinSplit wins={days.wins} breakevens={days.breakevens} losses={days.losses} unit="days" />}
+        label="Expectancy"
+        value={expectancyR}
+        format={ratioUnit.full}
+        result={Math.round(expectancyR * 100) === 0 ? undefined : expectancyR > 0 ? "win" : "loss"}
+        definition={KPI_DEFS.expectancy}
+        detail={`per trade · ${FIXTURE_SUMMARY.trades} trades`}
       />
       <StatWidget
         label="Avg win / avg loss"

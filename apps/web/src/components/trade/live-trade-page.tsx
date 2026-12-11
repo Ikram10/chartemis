@@ -94,7 +94,7 @@ export function LiveTradePage({
   saveExcursion: SaveAction;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
-  defaultTab?: "stats" | "strategy" | "notes" | "attachments";
+  defaultTab?: "stats" | "strategy" | "notes" | "attachments" | "running";
   notes?: ReactNode;
   attachments?: ReactNode;
   insights?: ReactNode;
@@ -152,8 +152,8 @@ export function LiveTradeBody({
   links?: LiveTradeLinks;
   /** Edit and Remove (app only, audit P0-1); none on a backtest or sample trade. */
   manage?: ReactNode;
-  /** The tab it opens on (the lab captures Strategy). */
-  defaultTab?: "stats" | "strategy" | "notes" | "attachments";
+  /** The tab it opens on (the lab captures Strategy, Notes, Attachments, or Running P&L). */
+  defaultTab?: "stats" | "strategy" | "notes" | "attachments" | "running";
   /** The trade's note editor (4E-i); no tab without it. */
   notes?: ReactNode;
   /** The trade's screenshots (4E-ii); no tab without it. */
@@ -173,19 +173,29 @@ export function LiveTradeBody({
   const money = (v: number, options?: { signed?: boolean }) => (mode === "privacy" ? MASK : formatMoney(v, symbol, options));
   const price = (p: number) => formatPrice(p, trade.priceDigits);
   const missed = trade.tradeType === "missed";
-  // From `xl` the screenshots move to the right pane (P1-2).
+  // From `xl` the executions table sits in the right pane under Screenshots & notes.
   const wide = useMediaQuery(XL);
-  type LeftTab = "stats" | "strategy" | "executions" | "attachments";
-  const [tab, setTab] = useState<LeftTab>(() => (defaultTab === "notes" ? "stats" : defaultTab));
+  type LeftTab = "stats" | "strategy" | "executions";
+  const [tab, setTab] = useState<LeftTab>(() => (defaultTab === "strategy" ? "strategy" : "stats"));
   // Controlled fallback across the `xl` breakpoint (P0-7): resizing never remounts Tabs or wipes unsaved edits.
   const activeTab: LeftTab =
-    wide && (tab === "attachments" || tab === "executions")
+    wide && tab === "executions"
       ? "stats"
-      : tab === "attachments" && !attachments
+      : tab === "executions" && !trade.fills.length
         ? "stats"
-        : tab === "executions" && !trade.fills.length
-          ? "stats"
-          : tab;
+        : tab;
+  // Decision D3 (P1-3): default right pane to Screenshots + Notes; auto-show Running P&L first only
+  // when fills.length > 2 (multi-partial trades) or when explicitly requested via defaultTab.
+  const hasReviewPane = Boolean(attachments || notes);
+  const reviewTabLabel = attachments && notes ? "Screenshots & notes" : attachments ? "Screenshots" : "Notes";
+  const initialRightTab: "review" | "running" =
+    !hasReviewPane
+      ? "running"
+      : defaultTab === "notes" || defaultTab === "attachments"
+        ? "review"
+        : defaultTab === "running" || trade.fills.length > 2
+          ? "running"
+          : "review";
   const hasR = trade.rStatus === "ok" && trade.r !== null;
   const result = hasR ? (Math.abs(trade.r!) <= trade.breakevenR ? "breakeven" : trade.r! > 0 ? "win" : "loss") : null;
   // Win and loss are decided on R: a trade with no R keeps a neutral net in every mode (Q78).
@@ -268,13 +278,12 @@ export function LiveTradeBody({
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>
-            {/* On wide screens the fills sit under the chart instead (ui-reviewer, 27 Nov). */}
+            {/* On wide screens the fills sit under the right pane instead (ui-reviewer, 27 Nov). */}
             {trade.fills.length ? (
               <TabsTrigger value="executions" className="xl:hidden">
                 Executions
               </TabsTrigger>
             ) : null}
-            {attachments && !wide ? <TabsTrigger value="attachments">Attachments</TabsTrigger> : null}
           </TabsList>
           <TabsContent value="stats">
             {/* UI upgrade PR 3 (Ikram, 10 Dec 2026): the net result and the grade sit in the header; the
@@ -366,11 +375,6 @@ export function LiveTradeBody({
               <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
             </TabsContent>
           )}
-          {missed || !attachments || wide ? null : (
-            <TabsContent value="attachments">
-              <div className="card-surface flex flex-col gap-3 p-5">{attachments}</div>
-            </TabsContent>
-          )}
           {trade.fills.length ? (
             <TabsContent value="executions" className="xl:hidden">
               <Executions trade={trade} money={money} price={price} />
@@ -379,21 +383,29 @@ export function LiveTradeBody({
         </Tabs>
         {missed ? null : (
           <div className="flex flex-col gap-6 xl:sticky xl:top-4">
-            {notes ? (
-              // design-direction §2.4: Notes sits in the right pane beside Running P&L, so Stats stays in view.
-              <Tabs defaultValue={defaultTab === "notes" ? "notes" : "running"} className="gap-4">
+            {hasReviewPane ? (
+              // Decision D3 (P1-3): lead with Screenshots (click-to-zoom lightbox) + Notes; Running P&L moves
+              // to a secondary tab and auto-selects first only when fills.length > 2 (multi-partial trades).
+              <Tabs defaultValue={initialRightTab} className="gap-4">
                 <TabsList>
-                  <TabsTrigger value="running">Running P&L</TabsTrigger>
-                  <TabsTrigger value="notes">Notes</TabsTrigger>
+                  <TabsTrigger value="review">{reviewTabLabel}</TabsTrigger>
+                  <TabsTrigger value="running">Running P&amp;L</TabsTrigger>
                 </TabsList>
+                <TabsContent value="review" className="flex flex-col gap-5">
+                  {attachments ? (
+                    <section aria-label="Trade screenshots" className="card-surface flex flex-col gap-3 p-5">
+                      {attachments}
+                    </section>
+                  ) : null}
+                  {notes ? (
+                    <section aria-label="Trade note" className="card-surface flex flex-col gap-3 p-5">
+                      {notes}
+                    </section>
+                  ) : null}
+                </TabsContent>
                 <TabsContent value="running">
                   <section aria-label="Running P&L" className="card-surface p-5">
                     <RunningPane trade={trade} mode={mode} symbol={symbol} />
-                  </section>
-                </TabsContent>
-                <TabsContent value="notes">
-                  <section aria-label="Trade note" className="card-surface flex flex-col gap-3 p-5">
-                    {notes}
                   </section>
                 </TabsContent>
               </Tabs>
@@ -405,13 +417,6 @@ export function LiveTradeBody({
             <div className="hidden xl:block">
               <Executions trade={trade} money={money} price={price} />
             </div>
-            {/* V1.1 P1-2: on wide screens the screenshots sit under the fills, so the right pane is never
-                a placeholder and the left keeps Stats and Strategy. Rendered once (the uploader listens for paste). */}
-            {attachments && wide ? (
-              <section aria-label="Trade screenshots" className="card-surface flex flex-col gap-3 p-5">
-                {attachments}
-              </section>
-            ) : null}
           </div>
         )}
       </div>

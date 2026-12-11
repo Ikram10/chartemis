@@ -53,6 +53,7 @@ test("the view-mode switch changes every amount: R → $ → % → pips → priv
   await expect(netKpi(page)).toContainText("+10.57R");
   await expect(page.getByRole("main")).not.toContainText("$10,554.45");
   await expect(page.getByRole("main")).not.toContainText("110,554");
+  await expect(netKpi(page)).not.toContainText("+10.55%");
 });
 
 test("?filters=open shows the Filters panel; a pick shows as a count and a removable chip", async ({ page }) => {
@@ -116,15 +117,26 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
-test("UI upgrade PR 2: the live twin draws its eight cards on the fixture month, and the calendar's month links keep the filters", async ({ page }) => {
+test("PR 4: the live twin draws its eight cards, Expectancy KPI, Net R secondary readout, Recent trades Grade column, Calendar day win %, and TodayBanner signals", async ({ page }) => {
   await openDashboard(page, "midnight", "/lab/app-shell/with-trades?side=long");
-  for (const name of ["Cumulative net R", "Scores", "Daily net R", "Trades", "Account balance", "Calendar", "Drawdown, realised", "Progress tracker"])
+  for (const name of ["Cumulative net R", "Scores", "Daily net R", "Recent trades", "Account balance", "Calendar", "Drawdown, realised", "Progress tracker"])
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
-  // The scatter plots left the Dashboard (Reports → Day & time); the Progress card is back, slim (Ikram, 10 Dec 2026).
-  for (const name of ["Trade time performance", "Trade duration performance"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
+  // The scatter plots are in Reports → Day & time; the slim Progress card stays (Ikram, 10 and 11 Dec 2026).
+  for (const name of ["Trade time performance", "Trade duration performance"])
+    await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^13 days discipline streak/ })).toHaveAttribute("href", "/lab/progress");
-  // The app hides Open positions until they exist (Q123).
+  // P1-3: Recent trades drops the dead 1-tab underline and adds a compact Grade column.
   await expect(page.getByRole("tab", { name: "Open positions" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Recent trades" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recent trades", exact: true }).getByRole("columnheader", { name: "Grade" })).toBeVisible();
+  // P1-5 / D2: Expectancy replaces Day win % in Row 1; Day win % sits in Calendar header; Net R shows $ / % secondary readout.
+  await expect(page.getByRole("heading", { level: 3, name: "Expectancy" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Day win %" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Calendar" })).toContainText(/day win/);
+  // P1-2: TodayBanner surfaces Rule to watch and Next news event.
+  const today = page.getByRole("region", { name: "Today", exact: true });
+  await expect(today).toContainText("Rule to watch:");
+  await expect(today).toContainText("Core PCE");
   await page.getByRole("link", { name: "Previous month" }).click();
   await expect(page).toHaveURL(/side=long&month=2026-10/);
   await expect(page.getByRole("region", { name: "Calendar" })).toContainText("October 2026");
