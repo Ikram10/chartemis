@@ -32,9 +32,6 @@ test("real Day view: 12 day cards newest first, net over all time, the newest is
   await expect(page.locator("section[aria-labelledby=period-net]")).toContainText("+10.57R");
   await expect(cards.first().getByRole("button", { name: /19 Nov/ })).toHaveAttribute("aria-expanded", "true");
   await expect(cards.first().getByRole("table")).toContainText("EUR/USD");
-  // Decision D3 (P1-3): 1-trade days show compact execution summary pills instead of a 2-point straight sparkline.
-  await expect(cards.first().locator("[aria-label='Execution summary']")).toBeVisible();
-  await expect(cards.first().getByText("First entry, then the day's result at each close")).toHaveCount(0);
   // A calendar day jumps to its card.
   await page.getByRole("link", { name: /Tue, 17 Nov 2026: win/ }).click();
   await expect(page).toHaveURL(/#day-2026-11-17$/);

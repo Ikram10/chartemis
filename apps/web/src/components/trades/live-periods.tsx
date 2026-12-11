@@ -11,14 +11,12 @@ import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
-import { formatR, pairLabel, rangeLabel, roundTo, sideLabel } from "@/lib/format";
+import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
-import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import { listWords } from "@/lib/steps";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
-import { RatingCell } from "./rating-cell";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { disciplineOfRatings } from "@/lib/grading/view";
 
@@ -179,39 +177,6 @@ interface TableProps {
   readonly currencyOf: Readonly<Record<string, string>>;
 }
 
-/** Compact execution summary pills replacing a 2-point straight sparkline on 1-trade days (P1-3, D3). */
-function SingleTradeSummary({ trade, timeZone }: { trade: TradeListRow; timeZone: string }) {
-  const openedTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(trade.openedAt));
-  return (
-    <div aria-label="Execution summary" className="flex flex-col justify-center gap-2.5 rounded-lg bg-raised/60 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <RatingCell t={trade} />
-        <Link
-          href={`/trades/${trade.id}` as Route}
-          className="type-body font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {pairLabel(trade.symbol)}
-        </Link>
-        <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">{sideLabel(trade.direction)}</span>
-        <span className="type-label ml-auto tabular-nums text-muted-foreground">{openedTime}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {trade.discretionary ? (
-          <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">
-            {trade.modelName ? `${trade.modelName} · Discretionary` : "Discretionary"}
-          </span>
-        ) : trade.modelName ? (
-          <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-foreground">{trade.modelName}</span>
-        ) : (
-          <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">No model</span>
-        )}
-        {trade.window ? <span className="type-label rounded-sm bg-surface px-2 py-0.5 tabular-nums text-muted-foreground">{rangeLabel(trade.window)}</span> : null}
-        {trade.tradeType === "missed" ? <span className="type-label rounded-sm bg-surface px-2 py-0.5 text-muted-foreground">Missed</span> : null}
-      </div>
-    </div>
-  );
-}
-
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
 export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: { day: LiveDay; defaultOpen?: boolean; table: TableProps; insights?: readonly Insight[] }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -255,20 +220,16 @@ export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: 
         </div>
       </header>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,520px)_minmax(0,1fr)] lg:items-center">
-        {day.rows.length === 1 ? (
-          <SingleTradeSummary trade={day.rows[0]!} timeZone={table.timeZone} />
-        ) : (
-          <figure className="flex flex-col gap-1">
-            {noPct ? (
-              <div className="type-label flex h-[140px] items-center text-muted-foreground">No % with accounts in different currencies</div>
-            ) : curve.length > 1 ? (
-              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[140px]" />
-            ) : (
-              <div className="type-label flex h-[140px] items-center text-muted-foreground">No closed trades</div>
-            )}
-            <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
-          </figure>
-        )}
+        <figure className="flex flex-col gap-1">
+          {noPct ? (
+            <div className="type-label flex h-[140px] items-center text-muted-foreground">No % with accounts in different currencies</div>
+          ) : curve.length > 1 ? (
+            <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[140px]" />
+          ) : (
+            <div className="type-label flex h-[140px] items-center text-muted-foreground">No closed trades</div>
+          )}
+          <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
+        </figure>
         <PeriodStatsGrid f={day.figures} />
       </div>
       <div id={`${id}-trades`} hidden={!open}>
