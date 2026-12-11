@@ -2,7 +2,7 @@
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { sectionVerdict } from "@/lib/review/section-verdict";
-import { LetterBadge } from "@/components/letter-grade";
+import { GradeMark } from "@/components/grade-mark";
 import { letterGrade } from "@chartemis/core";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
@@ -172,7 +172,7 @@ function FolderTree({ value, onChange, counts, className }: { value: FolderView;
 
 // ---------- Note list ----------
 
-/** The letter and score as text inside a list link: no nested buttons (the detail is on the note itself). */
+/** The sections kept as text inside a list link: no nested buttons (the detail is on the note itself). */
 function StarsSummary({ trade }: { trade: TradePageData }) {
   if (!trade.grades) return <span className="type-label text-muted-foreground">Not graded</span>;
   const passed = trade.grades.filter((g) => g.passed).length;
@@ -182,8 +182,8 @@ function StarsSummary({ trade }: { trade: TradePageData }) {
   const letter = letterGrade({ verdict, aPlus, passed, total, passMark: trade.passMark, hardMiss: automaticFail, overRiskCap: false });
   return (
     <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
-      <LetterBadge letter={letter} discretionary={verdict === "discretionary"} detail={automaticFail ? "hard rule missed" : undefined} size="sm" />
-      <span className="tabular-nums">{passed}/{total}</span>
+      <GradeMark letter={letter} discretionary={verdict === "discretionary"} detail={automaticFail ? "hard rule missed" : undefined} size="sm" />
+      <span className={cn("font-semibold tabular-nums", letter === "X" ? "text-crimson" : "text-foreground")}>{passed}/{total}</span>
       {/* Q18: an automatic fail is a rule break; the ✕ says so, the words say why. */}
       {automaticFail ? <span>· Hard rule missed</span> : null}
     </span>

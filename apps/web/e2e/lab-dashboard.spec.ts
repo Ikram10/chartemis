@@ -182,18 +182,20 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
 
-test("Letter grades: the Scores card counts the period's trades by letter, and the Grade filter narrows them", async ({ page }) => {
+test("Process vs outcome: the Scores card shows % within the rules and a 2×2 with net R, and the filter narrows it", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
-  // One figure, % A or better, with the counts muted beneath (only letters with trades). The fixture month: 7 A+, 2 B, 2 rule breaks = 64%.
-  const mix = scores.locator("[data-grade-mix]");
-  await expect(mix).toHaveAttribute("aria-label", "Grades: 64% A or better, of 11; 7 A+, 2 B, 2 rule breaks");
-  await expect(mix.locator("[data-a-or-better]")).toHaveText("64%");
-  await expect(mix.locator('figcaption [data-letter="A"]')).toHaveCount(0);
-  await expect(mix.locator('figcaption [data-letter="X"]')).toHaveText(/2\s*✕$/);
-  // The Grade filter keeps only the letters picked.
-  await page.goto("/lab/app-shell/with-trades?grade=A%2B");
-  await expect(mix).toHaveAttribute("aria-label", "Grades: 100% A or better, of 7; 7 A+");
+  // The fixture month: 9 of 11 graded kept their rules = 82%; 4 earned wins, 2 good losses, 0 lucky wins, 2 earned losses, 3 breakevens.
+  const mix = scores.locator("[data-process-mix]");
+  await expect(mix.locator("[data-within]")).toHaveText("82%");
+  await expect(mix).toHaveAttribute(
+    "aria-label",
+    "Process vs outcome: 82% within the rules, of 11; Earned win 4, +13.00R; Good loss 2, −2.11R; Lucky win 0; Earned loss 2, −2.11R; 3 breakeven",
+  );
+  await expect(mix.locator('[data-outcome="lucky-win"] svg')).toHaveCount(0);
+  // The filter keeps only the results picked.
+  await page.goto("/lab/app-shell/with-trades?outcome=earned-win");
+  await expect(mix).toHaveAttribute("aria-label", "Process vs outcome: 100% within the rules, of 4; Earned win 4, +13.00R; Good loss 0; Lucky win 0; Earned loss 0");
 });
 
 test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {

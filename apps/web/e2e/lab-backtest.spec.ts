@@ -556,13 +556,13 @@ test("Audit P2-7: the row's preview and Exit at wait for prices", async ({ page 
   await expect(preview).not.toContainText("Type the entry");
 });
 
-test("Letter grades: the session list shows A+, A, B or ✕, and Grade again on hover or focus", async ({ page }) => {
+test("Rules kept: the session list shows 5/5 with ✕ or the A+ laurel, and Grade again on hover or focus", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
-  // Each graded trade shows its letter; the full line stays for screen readers and as the tooltip.
-  await expect(list.getByRole("img", { name: /^Grade A\+: .*sections · Within the rules · A\+$/ }).first()).toBeAttached();
+  // Each graded trade shows the sections kept (Ikram, 11 Dec 2026); the full line stays for screen readers and as the tooltip.
+  await expect(list.getByRole("img", { name: /^\d+\/\d+ kept, Within the rules, A\+, .*sections · Within the rules · A\+$/ }).first()).toBeAttached();
   await expect(list.getByTitle("A+").first()).toBeAttached();
-  await expect(list.locator("[data-letter]").first()).toBeVisible();
+  await expect(list.locator("[data-mark]").first()).toBeVisible();
   const again = list.getByRole("button", { name: "Grade again #1", exact: true });
   await expect(again).toBeVisible();
   await expect(again).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");

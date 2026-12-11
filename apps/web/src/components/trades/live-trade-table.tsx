@@ -150,7 +150,7 @@ export function LiveTradeTable({
             <SortHeader label="Side" column="side" sort={sort} onSort={onSort} className={ph} />
             <SortHeader label="Model" column="model" sort={sort} onSort={onSort} className={ph} />
             <TableHead className={cn("type-micro text-muted-foreground", ph)}>Window</TableHead>
-            <SortHeader label="Rating" column="rating" sort={sort} onSort={onSort} />
+            <SortHeader label="Rules kept" column="rating" sort={sort} onSort={onSort} />
             <SortHeader label={netHeader} column="net" sort={sort} onSort={onSort} align="right" className={ph} />
             <SortHeader label="Net R" column="r" sort={sort} onSort={onSort} align="right" />
           </TableRow>

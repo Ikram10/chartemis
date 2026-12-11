@@ -6,8 +6,11 @@
 import {
   bucketBy,
   CAP_BANDS,
-  LETTER_LABELS,
-  LETTER_ORDER,
+  keptRules,
+  processOutcome,
+  PROCESS_OUTCOME_LABELS,
+  PROCESS_OUTCOME_ORDER,
+  tradeResult,
   capBandOf,
   dayTimeBuckets,
   daysPastStop,
@@ -123,25 +126,32 @@ export function symbolSections(trades: readonly AnalyticsTrade[], breakevenR: nu
 
 /* ---------------------------------------------------------------------- Grades -------------------------------------------------------------------- */
 
-/** The letters in the order they're shown, best first (feature-parity "Letter grade"). */
-const GRADE_DEFS = [
-  ...LETTER_ORDER.map((l) => ({ key: l, label: l === "X" ? `${LETTER_LABELS[l].short} ${LETTER_LABELS[l].text}` : LETTER_LABELS[l].short, always: true })),
-  // Graded but no letter (Ikram, 10 Dec 2026): shown only when there are some.
+/**
+ * Process vs outcome (Ikram, 11 Dec 2026), best first: kept-rules results, then rule breaks; the
+ * breakeven rows only when some trade is there. Then graded trades with no result to judge
+ * (discretionary, or no R), then the trades not graded yet.
+ */
+const OUTCOME_DEFS = [
+  ...PROCESS_OUTCOME_ORDER.map((o) => ({ key: o, label: PROCESS_OUTCOME_LABELS[o].label, always: !o.endsWith("breakeven") })),
   { key: "discretionary", label: "Discretionary", always: false },
+  { key: "no-r", label: "Graded, no R", always: false },
 ];
 
-/**
- * One bucket per letter (A+, A, B, ✕), each shown even when empty, then graded discretionary trades
- * (no letter), then the trades not graded yet. Each trade counts under its stored letter, so a past grade never moves (non-negotiable 3).
- */
+/** Each trade's process-vs-outcome result, from its stored grade and its result (non-negotiable 3: a past grade never moves). */
+export function outcomeKey(t: AnalyticsTrade, breakevenR: number): string | null {
+  if (!t.graded) return null;
+  if (t.discretionary) return "discretionary";
+  return processOutcome(keptRules(t.letter ?? null), tradeResult(t.r, t.breakevenR ?? breakevenR)) ?? "no-r";
+}
+
 export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: number, options: { readonly notGraded?: boolean } = {}): BucketSection[] {
   return [
     {
       id: "grade",
-      title: "By grade",
-      column: "Grade",
-      description: "Each trade's saved grade. Discretionary trades are graded but have no letter, so they sit apart.",
-      buckets: reps(bucketBy(trades, GRADE_DEFS, (t) => t.letter ?? (t.discretionary && t.graded ? "discretionary" : null), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
+      title: "Process vs outcome",
+      column: "Result",
+      description: "Did the trade keep your rules, and did it win? A lucky win is profit your rules didn't earn. Discretionary trades sit apart.",
+      buckets: reps(bucketBy(trades, OUTCOME_DEFS, (t) => outcomeKey(t, breakevenR), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
     },
   ];
 }

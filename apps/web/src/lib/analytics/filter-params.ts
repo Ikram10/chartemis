@@ -7,7 +7,7 @@
  * (non-negotiable 1: no hard-coded list). Pure, shared by server pages and the client header.
  */
 import { tagLabel } from "@/lib/tags/label";
-import { addDays, DAY_INSIGHT_KEYS, INSIGHTS, LETTER_ORDER, TRADE_INSIGHT_KEYS, type LetterGrade, type TradeFilter } from "@chartemis/core";
+import { addDays, DAY_INSIGHT_KEYS, INSIGHTS, PROCESS_OUTCOME_LABELS, PROCESS_OUTCOME_ORDER, TRADE_INSIGHT_KEYS, type ProcessOutcome, type TradeFilter } from "@chartemis/core";
 
 export interface SpecOption {
   readonly label: string;
@@ -102,7 +102,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("rule_break", "Rule break", { options: yesNo("Rule break", "No rule break"), single: true }),
         g("hard_miss", "Hard rule missed", { options: yesNo("Hard rule missed", "No hard rule missed"), single: true }),
         g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
-        g("grade", "Grade", { options: LETTER_ORDER.map((l) => ({ label: l === "X" ? "✕ Rule break" : l, value: l })) }),
+        g("outcome", "Process vs outcome", { options: PROCESS_OUTCOME_ORDER.map((o) => ({ label: PROCESS_OUTCOME_LABELS[o].label, value: o })) }),
       ],
     },
     {
@@ -118,7 +118,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "grade", "insight"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "insight"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -255,7 +255,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     ruleBreak: flag(list("rule_break")),
     hardRuleMissed: flag(list("hard_miss")),
     aPlus: flag(list("a_plus")),
-    letters: list("grade").filter((l): l is LetterGrade => (LETTER_ORDER as readonly string[]).includes(l)),
+    outcomes: list("outcome").filter((o): o is ProcessOutcome => (PROCESS_OUTCOME_ORDER as readonly string[]).includes(o)),
     insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
   };
 }

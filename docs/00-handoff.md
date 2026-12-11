@@ -1910,6 +1910,10 @@
 - **Claude's fix before merge:** an (i) tip keeps its explanation in the page for screen readers (V1.1 P0-5), as before; only stat cards and Overview rows, whose label text sits in the figure, describe the button while the tip is open. The mobile InfoTip test waits for the tip before measuring it.
 - The two unit tests that fail on Windows (`controls.test.ts` calls `grep`, `backtest-sql.test.ts` checks LF line endings) pass on Linux CI.
 
+## Rules kept and process vs outcome (11 Dec 2026; branch `claude/project-thread-0xzvyg`; no migration)
+- **Decided (Ikram, 11 Dec 2026):** letters (A+, A, B, ✕) leave the UI. A graded trade shows the **rules kept** ("4/5" sections or "9/10" rules), a crimson ✕ on a rule break and the A+ laurel, and a **process-vs-outcome** result worked out on read: Earned win, Good loss, Lucky win, Earned loss, or kept / broke rules at breakeven. Discretionary trades sit apart. Saved grades don't change (non-negotiable 3). Not decided: Entry / Management / Exit ratings (offered for later).
+- **Built:** core `models/process-outcome.ts` (`processOutcome`, `keptRules`, `processTally`); `GradeMark`, `OutcomeChip` and `ProcessMix` (`components/grade-mark.tsx`, was `letter-grade.tsx`); the Dashboard Scores card (% within the rules, a 2×2 with net R); the trade page's outcome chip; Reports → Process vs outcome (path unchanged, `/reports/grades`); backtest Stats' section and Compare's Within the rules and Lucky wins rows; the `outcome=` filter (replaces `grade=`). Definition in feature-parity "Process vs outcome".
+
 ## Next actions, in order
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).

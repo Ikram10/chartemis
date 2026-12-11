@@ -39,20 +39,20 @@ export function filterTradeRows(rows: readonly TradeListRow[], query: string): T
   });
 }
 
-/** Numeric rank for Rating sorting: A+ > A > B > Discretionary > Rule break > Not graded. */
+/**
+ * Numeric rank for the Rules kept column: within the rules (more rules kept first, A+ above a full
+ * score) > Discretionary > Rule break (more kept first) > Not graded. It reads the saved verdict and
+ * A+ only (non-negotiable 2: the screens never re-decide a stored verdict); A+ waits for usable
+ * data (Q80).
+ */
 export function ratingRank(t: TradeListRow): number | null {
   if (t.tradeType !== "live") return null;
   if (t.rating) {
-    const passed = t.rating.grades.filter((g) => g.passed).length;
-    const total = t.rating.sectionCount;
+    const { verdict, aPlus, passed, total } = t.rating.stored;
     const ratio = total > 0 ? passed / total : 0;
-    const failedPassMark = t.rating.passMark !== null && total > 0 && ratio < t.rating.passMark;
-    if (t.rating.automaticFail || t.rating.overRiskCap || failedPassMark) {
-      return 100 + passed;
-    }
-    if (t.rating.discretionary) return 200;
-    const aPlus = total > 0 && passed === total && !t.rating.dataFlag ? 10 : 0;
-    return 300 + Math.round(ratio * 100) + aPlus;
+    if (verdict === "rule-break") return 100 + Math.round(ratio * 100) / 100;
+    if (verdict === "discretionary") return 200;
+    return 300 + Math.round(ratio * 100) + (aPlus && !t.rating.dataFlag ? 10 : 0);
   }
   if (t.graded) return 200;
   return 0;

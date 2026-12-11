@@ -1,4 +1,4 @@
-import { adherenceDrift, cohorts, currentCohort, LETTER_ORDER, meanDiffRange, sequenceCurve, type Cohort, type DriftRow, type LetterGrade, type Range, type SequenceCurve } from "@chartemis/core";
+import { adherenceDrift, cohorts, currentCohort, meanDiffRange, processTally, sequenceCurve, type Cohort, type DriftRow, type ProcessCell, type ProcessOutcome, type Range, type SequenceCurve } from "@chartemis/core";
 import { letterOfSnapshot } from "@/lib/grading/view";
 import { figuresOf, RANGE_MIN_TRADES, type BacktestTrade, type BtFigures } from "./figures";
 import { gapBreakdown, type GapBreakdown } from "./gap";
@@ -56,8 +56,8 @@ export interface CompareView {
    */
   readonly firstN: { readonly n: number; readonly deltaR: number } | null;
   readonly drift: readonly DriftRow[];
-  /** Each side's trades by stored letter (Ikram, 10 Dec 2026), and how many have one. */
-  readonly letters: { readonly live: LetterTally; readonly backtest: LetterTally };
+  /** Each side's graded trades as process vs outcome (Ikram, 11 Dec 2026). */
+  readonly process: { readonly live: ProcessSide; readonly backtest: ProcessSide };
   /** Why live expectancy differs from the backtest's, step by step (audit P1-1); null with no R on a side. */
   readonly gap: GapBreakdown | null;
   /**
@@ -71,23 +71,25 @@ export interface CompareView {
   readonly liveOptions: readonly CompareOption[];
 }
 
-export interface LetterTally {
-  readonly counts: Readonly<Record<LetterGrade, number>>;
-  /** Trades with a letter (graded, not open). */
+export interface ProcessSide {
+  readonly cells: Readonly<Record<ProcessOutcome, ProcessCell>>;
+  /** Graded trades with R, not discretionary. */
   readonly graded: number;
-  /** A+ or A, % of `graded`; null with none graded. */
-  readonly aOrBetterPct: number | null;
+  /** Kept their rules, % of `graded`; null with none graded. */
+  readonly withinPct: number | null;
+  /** Broke a rule and won, % of `graded` (profit the rules didn't earn); null with none graded. */
+  readonly luckyPct: number | null;
 }
 
-/** A side's letters from each trade's stored grade (non-negotiable 3); Q80 withholds A+ on a trade with no R. */
-export function letterTally(trades: readonly BacktestTrade[]): LetterTally {
-  const counts = Object.fromEntries(LETTER_ORDER.map((l) => [l, 0])) as Record<LetterGrade, number>;
-  for (const t of trades) {
-    const l = t.snapshot ? letterOfSnapshot(t.snapshot, !!t.aPlus, t.r === null) : null;
-    if (l) counts[l]++;
-  }
-  const graded = LETTER_ORDER.reduce((n, l) => n + counts[l], 0);
-  return { counts, graded, aOrBetterPct: graded ? ((counts["A+"] + counts.A) / graded) * 100 : null };
+/** A side's process vs outcome from each trade's stored grade (non-negotiable 3) and its result. */
+export function processSide(trades: readonly BacktestTrade[]): ProcessSide {
+  const { cells } = processTally(
+    trades.map((t) => ({ letter: t.snapshot && !t.snapshot.discretionary ? letterOfSnapshot(t.snapshot, !!t.aPlus, t.r === null) : null, r: t.r, breakevenR: t.breakevenR })),
+    0.1,
+  );
+  const graded = Object.values(cells).reduce((n, c) => n + c.trades, 0);
+  const kept = cells["earned-win"].trades + cells["good-loss"].trades + cells["kept-breakeven"].trades;
+  return { cells, graded, withinPct: graded ? (kept / graded) * 100 : null, luckyPct: graded ? (cells["lucky-win"].trades / graded) * 100 : null };
 }
 
 export interface CompareInput {
@@ -212,7 +214,7 @@ export function compareView(input: CompareInput, params: CompareParams): Compare
     liveCurve: lCurve,
     firstN: firstN(lCurve, bCurve),
     drift,
-    letters: { live: letterTally(live), backtest: letterTally(backtest) },
+    process: { live: processSide(live), backtest: processSide(backtest) },
     gapRange: gapRangeOf(live, backtest, frictionR),
     gap: gapBreakdown({ backtest, backtestRawR: figuresOf(backtest).expectancyR, liveR: liveFigures.expectancyR, frictionR, drift }),
     // Only trades with an R feed the figures, so only they count toward the sample.

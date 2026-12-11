@@ -25,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { LetterBadge } from "@/components/letter-grade";
+import { GradeMark } from "@/components/grade-mark";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
@@ -791,9 +791,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
                 {VERDICT_LABELS[v.verdict]}
               </span>
-              {/* The letter it will save with (Ikram, 10 Dec 2026); the laurel comes with A+. */}
-              {/* A discretionary grade has no letter; the verdict beside it already says Discretionary. */}
-              {v.letter ? <LetterBadge letter={v.letter} size="md" /> : null}
+              {/* A textbook trade earns the laurel (Ikram, 11 Dec 2026: no letters); the verdict already says a rule break. */}
+              {v.letter === "A+" ? <GradeMark letter="A+" size="md" /> : null}
             </span>
           </p>
           <p className="type-label text-muted-foreground tabular-nums">

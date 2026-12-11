@@ -26,7 +26,7 @@ export const TRADE_COLUMNS = [
   { id: "window", label: "Window" },
   { id: "net", label: "Net" },
   { id: "r", label: "R" },
-  { id: "stars", label: "Stars" },
+  { id: "stars", label: "Rules kept" },
   { id: "tags", label: "Tags" },
   { id: "reviewed", label: "Reviewed" },
 ] as const;

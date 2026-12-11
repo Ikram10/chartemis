@@ -58,7 +58,7 @@ describe("LiveTradeTable helpers (P1-5)", () => {
     expect(sortTradeRows(rows, { column: "net", direction: "asc" }, "pips", balances).map((r) => r.id)).toEqual(["b", "a", "c"]);
   });
 
-  it("ranks ratings: A+ > B > Discretionary > Rule break > Not graded", () => {
+  it("ranks rules kept on the saved verdict: A+ > within the rules > Rule break > Not graded", () => {
     const aPlus = row({
       id: "1",
       graded: true,
@@ -88,6 +88,11 @@ describe("LiveTradeTable helpers (P1-5)", () => {
       },
     });
     const ungraded = row({ id: "3", graded: false, rating: null });
+    const within = row({ id: "4", graded: true, rating: { ...aPlus.rating!, stored: { ...aPlus.rating!.stored, aPlus: false, passed: 4, total: 5 } } });
+    const flagged = row({ id: "5", graded: true, rating: { ...aPlus.rating!, dataFlag: true } });
+    expect(ratingRank(aPlus)!).toBeGreaterThan(ratingRank(within)!);
+    expect(ratingRank(aPlus)!).toBeGreaterThan(ratingRank(flagged)!);
+    expect(ratingRank(within)!).toBeGreaterThan(ratingRank(ruleBreak)!);
     expect(ratingRank(aPlus)!).toBeGreaterThan(ratingRank(ruleBreak)!);
     expect(ratingRank(ruleBreak)!).toBeGreaterThan(ratingRank(ungraded)!);
   });
