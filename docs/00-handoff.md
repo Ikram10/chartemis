@@ -1,4 +1,4 @@
-# Handoff — where Chartemis stands (25 Nov 2026)
+# Handoff — where Chartemis stands (11 Dec 2026)
 
 ## Done (in claude.ai, before Claude Code)
 - Name, brand and slogans; design tokens (both themes, WCAG AA checked).
@@ -1882,8 +1882,24 @@
 
 - **Grades, clearer (Ikram, 10 Dec 2026):** the Scores card shows one figure, **% A or better** (A+ and A over the scored trades, e.g. 64% of 11), with the counts small and muted beneath (letters with trades only, ✕ crimson); no bar. The Dashboard's band labels ("Your edge", "Your account today") are quiet muted labels with no rule, and more space between the bands. **Discretionary trades are graded but get no letter** (Ikram's choice): core `letterGrade` returns null; lists show a "Disc." tag, the grading panel its verdict; the mix says "+ N discretionary, not scored"; Reports → Grades has a Discretionary bucket. Letter lines read out and copy as one plain line (the hidden "(Grade A+)" text no longer comes along when copied).
 
+## Weekly review live (10 Dec 2026)
+- **PR #123 merged** (`567c4e0`). **0035 on staging and prod (10 Dec 2026)**, applied through the Supabase connector with its history row; `save_weekly_review` matches the file (md5); the security advisor lists 47 user functions (the 46 before plus `save_weekly_review`), `rls_auto_enable` and the leaked-password note. `weekly_rls.sql` on staging and prod still to run (CLI on Ikram's machine).
+
+## UI upgrade (10 Dec 2026; PRs #128–#131 merged; no migration)
+- **#128 one consistent system:** one rating mark in tables and lists (letter + score, "B 4/5", sections in its tooltip; stars only on the trade page's grade card); plain labels (EUR/USD, Long/Short, 7–8am); four figure sizes (hero 40, KPI 28, figure 20, table 13); chart grid 4% Midnight, 6% Marble.
+- **#129 Dashboard:** one Today strip at the top once trades exist (the Today card lives on Today); cards under the KPI row (cumulative R with Scores, calendar, daily R, recent trades, drawdown, balance); the scatter plots moved to Reports → Day & time; the discipline streak a small link in the top bar. Ikram kept the Progress card (design-direction §2.2).
+- **#130 Grade, Trade page, Trades:** an all-met section folds to one line; the trade page's net result in its own card with Result, Risk and Timing cards; a summary bar over the Trades table.
+- **#131 Reports, Progress:** Overview grouped under Result, Trades, Days, Risk ("Average realized R" dropped, the same as expectancy); the Reports nav folds other groups; one Discipline card on Progress with the 30-day average; quieter drawdown line, empty calendar days unfilled, challenge figures at 20px.
+- **Not done:** today's discipline on the Today strip.
+
+## Gemini P0 bug sweep (11 Dec 2026; PR #133, `218377e`; no migration)
+- **Workflow (Ikram, 11 Dec 2026):** Gemini (Antigravity, local) owns design: it audits, proposes, builds; Claude reviews logic and data; Ikram merges. Gemini's audit is `docs/design-audit-gemini.md` (PR #132, open), with its **own P0 numbers**, not the 9 Dec audit's.
+- **Built (its P0-1, P0-2, P0-5, P0-7):** Add trade and Edit trade keep each typed number as text, so "1.0", "-" and "." never jump or read NaN, and Save goes through the router; daily R bars label the best and worst day by day, not by Recharts's index (a no-trade day had shifted them; test added); the backtest row's toggles use `ring-input`; Settings time fields are 24-hour HH:MM text inputs; Grade shows prices with the instrument's decimals; the weekly review's warning no longer doubles its ⚠; Getting started's Dismiss waits for the 5 s Undo; Day / Week / Table keep the URL's filters; Today's Prepare and Close keep separate browser drafts and leave guards; the trade page keeps its tab across the `xl` breakpoint.
+- **Changed, to confirm (Ikram):** in privacy mode Add trade's size, commission, fee and swap inputs are no longer masked as password fields; only readouts are masked (Q49).
+- Claude's review: CI green, no conflicts, no bugs found.
+
 ## Next actions, in order
-0. **Weekly review PR 2** is built (above): 0035 to staging on Ikram's go-ahead, then his test, then merge and prod.
+0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod. Decide whether Add trade's inputs should be masked again in privacy mode (PR #133).
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.
