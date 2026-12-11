@@ -41,6 +41,12 @@ export interface TradeListRow {
   readonly rating?: RatingView | null;
   /** Graded (a discretionary trade with no model is graded but has no rating). */
   readonly graded?: boolean;
+  /** First setup tag value on the stored grade (P1-5 quick search & display). */
+  readonly setupTag?: string | null;
+  /** All tag values on the stored grade (P1-5 quick search). */
+  readonly tagValues?: readonly string[];
+  /** Plain-text title + body snippet from the trade's note, if written (P1-5 quick search). */
+  readonly noteText?: string | null;
 }
 
 /** Why a trade has no usable stop, for the No stop flag; one helper for the table and the trade page. */

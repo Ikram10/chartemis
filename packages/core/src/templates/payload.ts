@@ -9,7 +9,14 @@ import type { AppliesTo, RuleKind } from "../models/types";
 import type { TagCategoryKind } from "../models/tags";
 import { MODEL_TEMPLATES, modelTemplate, type ModelTemplateKey } from "./models";
 import { TAG_LIBRARY_TEMPLATE } from "./tags";
-import { INSTRUMENTS_TEMPLATE_LONDON_NY, TRADING_TEMPLATE_KEY, TRADING_TEMPLATE_LONDON_NY } from "./trading";
+import {
+  INSTRUMENTS_TEMPLATE_LONDON_NY,
+  INSTRUMENTS_TEMPLATE_US_INDICES,
+  TRADING_TEMPLATE_KEY,
+  TRADING_TEMPLATE_LONDON_NY,
+  TRADING_TEMPLATE_US_INDICES,
+  TRADING_TEMPLATE_US_INDICES_KEY,
+} from "./trading";
 import { instrumentPayload, settingsPayload, type InstrumentPayload, type SettingsPayload } from "../settings/payload";
 
 export interface PayloadTag {
@@ -102,7 +109,7 @@ export function templatePayload(key: ModelTemplateKey): TemplatePayload {
   };
 }
 
-export type SetupKey = "london-ny-fx";
+export type SetupKey = "london-ny-fx" | "us-indices-futures";
 
 export interface SetupTemplate {
   readonly key: SetupKey;
@@ -111,7 +118,7 @@ export interface SetupTemplate {
   readonly models: readonly ModelTemplateKey[];
 }
 
-/** Ready-made setups: several models and their tags in one step (Ikram, 25 Nov: offered to everyone). */
+/** Ready-made setups (3R-i-c; P1-7 / Challenge C7 commercial presets). */
 export const SETUP_TEMPLATES: readonly SetupTemplate[] = [
   {
     key: "london-ny-fx",
@@ -119,6 +126,13 @@ export const SETUP_TEMPLATES: readonly SetupTemplate[] = [
     description:
       "Adds SLQ, Traditional SMC and SMC 2.0 with their tags, plus risk rules, sessions and execution windows on UK time (anchored to New York), news rules, and EUR/USD and USD/CAD. If you have already saved risk, session or news settings, they are kept; an instrument you already have is not added twice.",
     models: MODEL_TEMPLATES.map((m) => m.key),
+  },
+  {
+    key: "us-indices-futures",
+    label: "US Indices / Futures setup",
+    description:
+      "Sets up New York RTH sessions and windows, MES/MNQ/ES/NQ futures with CME tick specs, US macro news windows, and a 1% risk / −2% daily stop starter. Bring your own model rules.",
+    models: [],
   },
 ];
 
@@ -132,13 +146,21 @@ export interface SetupPayload {
 export function setupPayload(key: SetupKey): SetupPayload {
   const setup = SETUP_TEMPLATES.find((s) => s.key === key);
   if (!setup) throw new RangeError(`No setup ${key}`);
+  const trading =
+    key === "us-indices-futures"
+      ? {
+          templateKey: TRADING_TEMPLATE_US_INDICES_KEY,
+          settings: settingsPayload(TRADING_TEMPLATE_US_INDICES),
+          instruments: INSTRUMENTS_TEMPLATE_US_INDICES.map(instrumentPayload),
+        }
+      : {
+          templateKey: TRADING_TEMPLATE_KEY,
+          settings: settingsPayload(TRADING_TEMPLATE_LONDON_NY),
+          instruments: INSTRUMENTS_TEMPLATE_LONDON_NY.map(instrumentPayload),
+        };
   return {
     key,
     models: setup.models.map(templatePayload),
-    trading: {
-      templateKey: TRADING_TEMPLATE_KEY,
-      settings: settingsPayload(TRADING_TEMPLATE_LONDON_NY),
-      instruments: INSTRUMENTS_TEMPLATE_LONDON_NY.map(instrumentPayload),
-    },
+    trading,
   };
 }

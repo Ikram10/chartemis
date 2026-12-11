@@ -129,6 +129,7 @@ export function Issues({ id, messages }: { id: string; messages: readonly string
  * While the typed value differs, the save line says "Editing…" so it never claims "saved".
  */
 export function NumberInput({
+  id,
   value,
   onCommit,
   label,
@@ -142,6 +143,7 @@ export function NumberInput({
   suffix,
   onClear,
 }: {
+  id?: string;
   value: number | null;
   onCommit: (v: number) => void;
   /** Called when the field is emptied; without it an empty field goes back to its value. */
@@ -176,6 +178,7 @@ export function NumberInput({
   return (
     <span className="inline-flex items-center gap-1">
       <Input
+        id={id}
         type="number"
         inputMode="decimal"
         aria-label={label}

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MODEL_TEMPLATES } from "./models";
 import { setupPayload, SETUP_TEMPLATES, templatePayload } from "./payload";
 import { TAG_LIBRARY_TEMPLATE } from "./tags";
-import { INSTRUMENTS_TEMPLATE_LONDON_NY, TRADING_TEMPLATE_LONDON_NY } from "./trading";
-import { settingsIssues } from "../settings/problems";
+import { INSTRUMENTS_TEMPLATE_LONDON_NY, INSTRUMENTS_TEMPLATE_US_INDICES, TRADING_TEMPLATE_LONDON_NY, TRADING_TEMPLATE_US_INDICES } from "./trading";
+import { instrumentIssues, settingsIssues } from "../settings/problems";
 
 describe("templatePayload", () => {
   it("keeps every active group and rule of the template, in order", () => {
@@ -61,5 +61,16 @@ describe("setupPayload", () => {
     expect(trading.settings.news).toEqual(TRADING_TEMPLATE_LONDON_NY.news);
     expect(trading.instruments.map((i) => i.symbol)).toEqual(INSTRUMENTS_TEMPLATE_LONDON_NY.map((i) => i.symbol));
     expect(SETUP_TEMPLATES[0]!.description).not.toMatch(/later update/);
+  });
+
+  it("US Indices / Futures brings valid CME futures specs & NY RTH sessions with zero invented models (P1-7 / C7)", () => {
+    const setup = setupPayload("us-indices-futures");
+    expect(setup.models).toEqual([]);
+    expect(setup.trading.templateKey).toBe("us-indices-futures");
+    expect(settingsIssues(setup.trading.settings)).toEqual([]);
+    expect(instrumentIssues(INSTRUMENTS_TEMPLATE_US_INDICES)).toEqual([]);
+    expect(setup.trading.settings.timeZone).toBe("America/New_York");
+    expect(setup.trading.settings.risk).toEqual(TRADING_TEMPLATE_US_INDICES.risk);
+    expect(setup.trading.instruments.map((i) => i.symbol)).toEqual(["MES", "MNQ", "ES", "NQ"]);
   });
 });

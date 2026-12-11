@@ -5,6 +5,7 @@
  * queue: what is left to grade, what is done this session, and Practice. From 1280px the queue is a
  * left rail beside the panel (Ikram, 7 Dec 2026); below it, a row of chips above the panel.
  */
+import { isBreakeven } from "@chartemis/core";
 import { ArrowLeft, Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { formatR, pairLabel } from "@/lib/format";
 import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
 import { savedJustNow } from "@/lib/grading/moment";
 import { cn } from "@/lib/utils";
@@ -52,7 +54,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   }
   return (
     <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
-      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:items-start">
+      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:items-start">
         <nav
           aria-label="Trades to grade"
           className="flex flex-wrap items-center gap-2 xl:sticky xl:top-[calc(var(--sticky-top,0px)+1rem)] xl:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-3"
@@ -62,31 +64,53 @@ export function GradeFrame({ current, children }: { current?: string; children: 
           </span>
           <ol
             ref={list}
-            className={cn(
-              "flex gap-1.5 xl:min-h-0 xl:flex-1 xl:flex-col xl:flex-nowrap xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0",
-              src.persist ? "min-w-0 flex-1 flex-nowrap overflow-x-auto pb-1" : "flex-wrap",
-            )}
+            className="flex min-w-0 max-w-full flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-1 xl:min-h-0 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
           >
             {queue.map((slug) => {
               const t = src.trades[slug];
               if (!t) return null;
               const done = saved[slug];
               const stop = !done && stopNeeded(t, drafts[slug]);
+              const r = t.rResult.kind === "ok" ? t.rResult.r : null;
+              const rTone =
+                r === null
+                  ? "text-muted-foreground"
+                  : isBreakeven(r, t.breakevenR)
+                    ? "text-muted-foreground"
+                    : r > 0
+                      ? "text-laurel"
+                      : "text-terracotta";
+              const pair = pairLabel(t.pair);
+              const when = `${t.dateLabel}${t.openTime ? ` · ${t.openTime}` : ""}`;
               return (
-                <li key={slug}>
+                <li key={slug} className="shrink-0 xl:shrink">
                   <Link
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
                     className={cn(
-                      "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 whitespace-nowrap tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
-                      "xl:flex xl:h-auto xl:w-full xl:flex-wrap xl:gap-x-1 xl:gap-y-0.5 xl:px-2.5 xl:py-1.5 xl:whitespace-normal",
+                      "type-label flex h-auto min-h-8 flex-col items-stretch gap-0.5 rounded-sm px-2.5 py-1.5 tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
+                      "xl:w-full xl:py-2",
                       slug === current ? "chip-on" : "chip-off",
                     )}
                   >
-                    {done ? <Check aria-hidden strokeWidth={2} className={cn("size-3", savedJustNow(slug) && "tick-in")} /> : null}
-                    {t.chipLabel}
-                    {stop ? <span className="text-warn xl:basis-full">Stop needed</span> : null}
-                    {done?.seconds != null ? <span className="text-muted-foreground"> · {done.seconds} s</span> : null}
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                        {done ? <Check aria-hidden strokeWidth={2} className={cn("size-3 shrink-0", savedJustNow(slug) && "tick-in")} /> : null}
+                        <span className="truncate">{pair}</span>
+                        <span className="font-normal text-muted-foreground">· {t.direction}</span>
+                      </span>
+                      {r !== null ? (
+                        <span className={cn("shrink-0 font-medium", rTone)}>{formatR(r)}</span>
+                      ) : stop ? (
+                        <span className="shrink-0 text-warn">Stop needed</span>
+                      ) : (
+                        <span className="shrink-0 text-muted-foreground">—</span>
+                      )}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {when}
+                      {done?.seconds != null ? ` · ${done.seconds} s` : ""}
+                    </span>
                     <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
                   </Link>
                 </li>

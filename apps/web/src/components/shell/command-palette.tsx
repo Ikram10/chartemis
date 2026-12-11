@@ -2,25 +2,28 @@
 
 import { Search } from "lucide-react";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CHORD_KEYS, commandsFor, matchCommands, SINGLE_KEYS, shortcutAllowed, type Command, type CommandVariant } from "@/lib/shortcuts/commands";
 import { cn } from "@/lib/utils";
+import { KeyCaps } from "./shortcut-sheet";
 
-/** Marks a page that uses plain letters itself (the grading panel), so the shell's shortcuts pause. */
+/** Marks a page that uses plain letters itself (the grading panel, backtest workbench), so shell shortcuts pause. */
 export const LOCAL_KEYS_ATTR = "data-local-keys";
 
 /** How long G waits for its second key. */
 const CHORD_MS = 1200;
 
 /**
- * The command palette and the global shortcuts (V1.1 P1-6): Ctrl+K (⌘K) opens a search over every
- * screen and action; N adds a trade, I imports, G then a letter goes to a screen, J / K open the
- * older / newer trade on a trade page, and ? opens the palette with the keys listed beside each item.
+ * The command palette and the global shortcuts (V1.1 P1-6, P1-1 / Decision D4):
+ * Ctrl+K (⌘K) opens a search over every screen and action with shortcut key hints inside the
+ * palette; N adds a trade, I imports, G then a letter goes to a screen, J / K step older / newer
+ * trades or table rows, and ? opens the palette showing all shortcuts.
  */
 export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -29,11 +32,26 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const listId = useId();
   const chord = useRef<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const focusHeadingAfterNav = useRef(false);
 
   const go = (c: Command) => {
     setOpen(false);
+    focusHeadingAfterNav.current = true;
     router.push(c.href as Route);
   };
+
+  // After palette/shortcut navigation lands on a new route, move focus to the destination <h1> (P1-1).
+  useEffect(() => {
+    if (!focusHeadingAfterNav.current) return;
+    focusHeadingAfterNav.current = false;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
+      if (!target) return;
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -97,7 +115,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
       window.removeEventListener("keydown", onKey);
       if (chord.current !== null) window.clearTimeout(chord.current);
     };
-    // `go` only closes over the router and the setter.
+    // `go` only closes over router, ref, and setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, router]);
 
@@ -167,7 +185,8 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
                     onClick={() => go(c)}
                     className={cn("type-body flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2", i === index ? "bg-raised text-foreground" : "text-muted-foreground")}
                   >
-                    <span>{c.label}</span>
+                    <span className="truncate">{c.label}</span>
+                    {c.keys ? <KeyCaps keys={c.keys} /> : null}
                   </li>
                 ))}
               </ul>
@@ -175,6 +194,18 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
           ))}
           {!shown.length ? <li className="type-body px-2 py-3 text-muted-foreground">Nothing matches “{query}”.</li> : null}
         </ul>
+        <div className="type-micro flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <KeyCaps keys="↑ ↓" /> move
+            <span aria-hidden>·</span>
+            <KeyCaps keys="Enter" /> open
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <KeyCaps keys="J K" /> next/prev trade
+            <span aria-hidden>·</span>
+            <KeyCaps keys="?" /> shortcuts
+          </span>
+        </div>
       </DialogContent>
     </Dialog>
   );

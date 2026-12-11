@@ -123,7 +123,6 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
         <h2 id={id} className="type-card-title">
           {title}
         </h2>
-        {lines.some((g) => isSmallSample(g.trades)) ? <LowSamplePill text="Lines with fewer than 10 trades have their rates greyed." /> : null}
       </div>
       <Table className="text-[13px]">
         <TableHeader>
@@ -164,6 +163,11 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
 export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /** A weekly recap's week to review (audit P1-2); null hides the button. */ reviewHref?: string | null }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
+  const anyLowSample =
+    small ||
+    (r.fixFirst.kind === "cost" && isSmallSample(r.fixFirst.trades)) ||
+    r.byModel.some((g) => isSmallSample(g.trades)) ||
+    r.bySetup.some((g) => isSmallSample(g.trades));
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -221,9 +225,10 @@ export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /*
             <span className="tabular-nums">{r.ruleBreaks.trades.length}</span>
           </Figure>
         </dl>
-        {small ? (
-          <div>
-            <LowSamplePill text="Fewer than 10 trades: rates and averages are greyed." />
+        {anyLowSample ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <LowSamplePill text="Figures from fewer than 10 trades are greyed." />
+            <span className="type-label text-muted-foreground">Figures from fewer than 10 trades are greyed.</span>
           </div>
         ) : null}
       </section>
@@ -233,7 +238,6 @@ export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /*
           <h2 id="fix-first" className="type-card-title inline-flex items-center gap-2">
             <Target aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" /> Fix this first
           </h2>
-          {r.fixFirst.kind === "cost" && isSmallSample(r.fixFirst.trades) ? <LowSamplePill text="Fewer than 10 mistake trades, so the cost is greyed." /> : null}
         </div>
         {r.fixFirst.kind === "cost" ? (
           <div className="flex flex-col gap-1.5">

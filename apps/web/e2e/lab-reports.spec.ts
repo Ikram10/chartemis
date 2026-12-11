@@ -39,16 +39,18 @@ test("Performance: the metric picker changes the chart; Summary shows PF 3.54 an
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
-test("Overview: R first, then $; privacy shows R but no money; gross only in $, % and pips", async ({ page }) => {
+test("Overview: R first hides Net/Gross and duplicate Average trade; $ restores both; privacy keeps R (P1-6)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
   const stats = page.locator("section[aria-labelledby=your-stats]");
   await expect(stats).toContainText("+10.57R");
   await expect(stats).toContainText("−1.18R");
-  await expect(page.getByRole("combobox", { name: "Results showing" })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Results showing" })).toHaveCount(0);
+  await expect(stats.locator("dt", { hasText: /^Average trade$/ })).toHaveCount(0);
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();
   await expect(stats).toContainText("+$10,554.45");
   await expect(page.getByRole("combobox", { name: "Results showing" })).toBeEnabled();
+  await expect(stats.locator("dt", { hasText: /^Average trade$/ })).toHaveCount(1);
   await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.getByRole("main")).not.toContainText("10,554.45");
   await expect(page.getByRole("main")).not.toContainText("682.40");
@@ -80,13 +82,16 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
   await expect(cross.getByRole("row", { name: /slq london sweep asia/i })).toHaveText(/slq london sweep asia\s*2\s*1/i);
 });
 
-test("the Reports sub-nav lists the tag reports (V1.1 P1-3)", async ({ page }) => {
+test("the Reports sub-nav collapses tag categories into one Tags entry with in-page category pills (P1-6 / D5)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
   const nav = page.getByRole("navigation", { name: "Reports" });
   // Other groups fold until opened (UI upgrade PR 4).
   await expect(nav.getByRole("button", { name: /^Edge/ })).toHaveAttribute("aria-expanded", "false");
   await nav.getByRole("button", { name: /^Edge/ }).click();
-  await nav.getByRole("link", { name: "Mistakes", exact: true }).click();
+  await expect(nav.locator("#reports-nav-Edge li")).toHaveCount(8);
+  await nav.getByRole("link", { name: "Tags", exact: true }).click();
+  await expect(page).toHaveURL(/\/lab\/reports\/tags\//);
+  await page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Mistakes", exact: true }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
 });
 

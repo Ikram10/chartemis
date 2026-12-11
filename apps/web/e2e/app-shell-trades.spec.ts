@@ -60,5 +60,5 @@ test("4C-ii: week cards carry the Discipline score from stored grades; the table
   await expect(page.getByRole("img", { name: "Discipline score, 16 – 20 Nov 2026: 93 out of 100" })).toBeVisible();
   await expect(page.getByText("of 3 graded trades")).toBeVisible();
   await page.goto("/lab/app-shell/trades/day");
-  await expect(page.getByText("Not graded").first()).toBeAttached();
+  await expect(page.getByRole("link", { name: "Grade" }).first()).toBeAttached();
 });

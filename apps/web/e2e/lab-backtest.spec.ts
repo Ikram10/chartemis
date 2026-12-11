@@ -110,14 +110,26 @@ test("V1.2 P1: T, L and E set the exit and its reason; typing the exit makes it 
   await expect(r.getByLabel("Exit", { exact: true })).toHaveValue("1.08650");
 });
 
-test("V1.2 P1: Tab goes from Close straight to Entry (Next day and Side are keys)", async ({ page }) => {
+test("P1-1 / D4: Tab reaches Next day and Side radiogroup before Entry, and ? opens local shortcut sheet", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const r = row(page);
   await expect(r.getByLabel(/^Open/)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(r.getByLabel("Close", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(r.getByRole("button", { name: "Next day" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(r.getByRole("radio", { name: "Long" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
+  // Local ? shortcut sheet works from header button without adding <kbd> to the entry row itself.
+  await expect(r.locator("kbd")).toHaveCount(0);
+  await r.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  const dialog = page.getByRole("dialog", { name: "Backtest entry shortcuts" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.locator("kbd").count()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("V1.2 P1: a short price completes from the last entry; a partial exit line checks its share", async ({ page }) => {

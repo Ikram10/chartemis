@@ -28,6 +28,7 @@ export default function LabAppShellWithAccount() {
         account={<AccountSelector accounts={options} value="all" />}
         viewMode={<ViewModeSwitch currency="USD" />}
         gettingStarted={<LabGettingStarted steps={state.steps} />}
+        kpis={null}
         today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={0} />}
         cards={
           <ChallengeGrid>

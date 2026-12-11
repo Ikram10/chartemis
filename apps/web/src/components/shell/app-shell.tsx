@@ -48,14 +48,20 @@ function subscribe(listener: () => void) {
 
 /** Below Tailwind's `md` (768px) the sidebar is a drawer (V1.1 P0-8, the mobile floor). */
 const NARROW = "(max-width: 767.98px)";
+/** Tablet / small laptop band (1024–1279px) where Reports auto-collapses the main rail (P1-6 / D5). */
+const COMPACT_DESKTOP = "(min-width: 1024px) and (max-width: 1279.98px)";
 
 const noop = () => () => {};
 
-function subscribeNarrow(listener: () => void) {
-  const query = window.matchMedia(NARROW);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
+function subscribeMedia(queryText: string) {
+  return (listener: () => void) => {
+    const query = window.matchMedia(queryText);
+    query.addEventListener("change", listener);
+    return () => query.removeEventListener("change", listener);
+  };
 }
+const subscribeNarrow = subscribeMedia(NARROW);
+const subscribeCompactDesktop = subscribeMedia(COMPACT_DESKTOP);
 
 export interface AppShellProps {
   /** The current nav item; null on screens outside the nav (Start My Day). */
@@ -65,6 +71,8 @@ export interface AppShellProps {
   readonly variant?: ShellVariant;
   /** Forces the rail state on load (the lab's collapsed screen). Otherwise the last choice is used. */
   readonly collapsed?: boolean;
+  /** Auto-collapse the main rail at 1024–1279px (e.g. Reports with a sub-nav, P1-6 / D5) until toggled. */
+  readonly collapseAtLg?: boolean;
   /** Replaces the main sidebar (the Settings menu, design-direction §2.11). */
   readonly nav?: (collapsed: boolean) => ReactNode;
   readonly children: ReactNode;
@@ -74,11 +82,18 @@ export interface AppShellProps {
  * TradeZella's shell (design-direction §2.1) in the Chartemis skin: top bar, sidebar that
  * collapses to an icon rail, and the page on the background gradient.
  */
-export function AppShell({ active, now, variant = "lab", collapsed: forced, nav, children }: AppShellProps) {
+export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, children }: AppShellProps) {
   const remembered = useSyncExternalStore(subscribe, readCollapsed, () => false);
+  const compactDesktop = useSyncExternalStore(
+    subscribeCompactDesktop,
+    () => window.matchMedia(COMPACT_DESKTOP).matches,
+    () => false,
+  );
   // The forced state holds until the first toggle; from then on the remembered state rules.
   const [override, setOverride] = useState(forced);
-  const collapsed = override ?? remembered;
+  const [userToggled, setUserToggled] = useState(false);
+  const autoCollapsed = collapseAtLg && compactDesktop && !userToggled;
+  const collapsed = override ?? (autoCollapsed ? true : remembered);
 
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
@@ -123,6 +138,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, nav,
     }
     writeCollapsed(!collapsed);
     setOverride(undefined);
+    setUserToggled(true);
   }
 
   // In the drawer the menu is always full width, with its labels.

@@ -20,7 +20,7 @@ import {
   type ModelRule,
   type RuleResult,
 } from "@chartemis/core";
-import { Check, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
+import { Check, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,7 +54,8 @@ import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ScoreRing, scoreText } from "./score-ring";
-import { isTypingTarget } from "./keys";
+import { ShortcutSheet } from "@/components/shell/shortcut-sheet";
+import { GRADE_KEYS, isTypingTarget } from "./keys";
 import { tagLabel } from "@/lib/tags/label";
 
 
@@ -110,7 +111,12 @@ function RuleRow({
             {rule.text}
           </p>
           {rule.autoCheck ? (
-            <span className="type-label text-moonlight">Checked for you: {AUTO_CHECK_LABELS[rule.autoCheck].toLowerCase()}. Change it if it&apos;s wrong.</span>
+            <span
+              title={`Auto-checked (${AUTO_CHECK_LABELS[rule.autoCheck].toLowerCase()}) — change it if it's wrong.`}
+              className="type-micro inline-flex w-fit items-center rounded-sm border border-[var(--control-border)] bg-raised px-1.5 py-0.5 text-moonlight"
+            >
+              Auto-checked · editable
+            </span>
           ) : null}
           {rule.kind === "hard" ? (
             <span className="flex flex-wrap items-center gap-2">
@@ -122,16 +128,35 @@ function RuleRow({
             </span>
           ) : null}
         </div>
-        <div role="radiogroup" aria-labelledby={`${id}-text`} className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5">
-          {options.map((o) => {
-            const look = resultLook(o, result === o, rule.kind === "hard" ? "hard" : "check", discretionary);
+        <div
+          role="radiogroup"
+          aria-labelledby={`${id}-text`}
+          className="flex shrink-0 gap-0.5 rounded-md bg-raised p-0.5"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
+            const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            if (i < 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const nextIndex = (i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
+            const nextOption = options[nextIndex];
+            if (nextOption) onSet(nextOption);
+            buttons[nextIndex]?.focus();
+          }}
+        >
+          {options.map((o, idx) => {
+            const checked = result === o;
+            const tabbable = checked || (result === undefined && idx === 0);
+            const look = resultLook(o, checked, rule.kind === "hard" ? "hard" : "check", discretionary);
             const Icon = look.icon === "check" ? Check : look.icon === "x" ? X : look.icon === "minus" ? Minus : null;
             return (
               <button
                 key={o}
                 type="button"
                 role="radio"
-                aria-checked={result === o}
+                aria-checked={checked}
+                tabIndex={tabbable ? 0 : -1}
                 onClick={() => onSet(o)}
                 className={cn(
                   "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
@@ -194,25 +219,30 @@ function EmotionPicks({ chosen, onPick, groupRef }: { chosen: Emotion | null; on
           buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
         }}
       >
-        {(["positive", "negative"] as const).map((side) => (
+        {(["positive", "negative"] as const).map((side, sideIdx) => (
           <div key={side} className="flex flex-wrap items-center gap-1.5">
             <span className="type-micro w-16 text-muted-foreground">{side === "positive" ? "Positive" : "Negative"}</span>
-            {RULES.emotions.value[side].map((em: Emotion) => (
+            {RULES.emotions.value[side].map((em: Emotion, emIdx: number) => {
+              const checked = chosen === em;
+              const tabbable = checked || (chosen === null && sideIdx === 0 && emIdx === 0);
+              return (
           <button
             key={em}
             type="button"
             role="radio"
-            aria-checked={chosen === em}
+            aria-checked={checked}
+            tabIndex={tabbable ? 0 : -1}
             onClick={() => onPick(em)}
             className={cn(
               "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
-              chosen === em ? "chip-on" : "chip-off",
+              checked ? "chip-on" : "chip-off",
             )}
           >
-            {chosen === em ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
+            {checked ? <Check aria-hidden strokeWidth={2.5} className="size-3" /> : null}
             {em}
           </button>
-            ))}
+              );
+            })}
           </div>
         ))}
       </div>
@@ -254,8 +284,9 @@ function ChipGroup({
         {category.pickOne ? " · pick one" : ""}
       </p>
       <div ref={groupRef} role={category.pickOne ? "radiogroup" : "group"} aria-labelledby={id} onKeyDown={move} className="flex scroll-mb-40 flex-wrap gap-1.5">
-        {category.tags.map((t) => {
+        {category.tags.map((t, idx) => {
           const on = chosen.includes(t.id);
+          const hasAnyPicked = category.tags.some((x) => chosen.includes(x.id));
           const by = auto.get(t.id);
           return (
             <button
@@ -263,6 +294,7 @@ function ChipGroup({
               type="button"
               role={category.pickOne ? "radio" : "checkbox"}
               aria-checked={on}
+              tabIndex={category.pickOne ? (on || (!hasAnyPicked && idx === 0) ? 0 : -1) : undefined}
               onClick={() => !by && onToggle(t.id)}
               aria-describedby={by ? `${id}-${t.id}-by` : undefined}
               className={cn(
@@ -427,6 +459,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // UI upgrade PR 3: a section with every rule met folds to one line. Only a section that was already
   // all met when it first showed folds by itself (re-grading); one you work through stays open, so it
   // never folds under the pointer or takes focus with it. Fold / Show rules set it either way.
+  const [keysOpen, setKeysOpen] = useState(false);
   const [foldSet, setFoldSet] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [worked, setWorked] = useState<ReadonlySet<string>>(() => new Set());
   // Kept up while rendering (React's "adjust state on render" pattern), so a section is marked worked
@@ -595,9 +628,10 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     document.getElementById(`group-${currentId}`)?.closest("section")?.scrollIntoView({ block: "nearest" });
   }, [currentId]);
 
-  // The keyboard path (GRADE_KEYS): rules by group, all met, tags, emotion, discretionary, save.
+  // The keyboard path (GRADE_KEYS): rules by group, all met, tags, emotion, discretionary, save, and ? shortcut sheet.
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    onKeyRef.current = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         if (isTypingTarget(e.target)) return;
         e.preventDefault();
@@ -605,6 +639,12 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setKeysOpen((open) => !open);
+        return;
+      }
+      if (keysOpen) return;
       const inside = root.current?.contains(e.target as Node) || e.target === document.body;
       if (!inside) return;
       // Caps Lock and Shift don't change a shortcut.
@@ -667,9 +707,13 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       if (k === "e") return (e.preventDefault(), (shown(quickEmotion.current) ?? emotionGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
       if (k === "Enter") return (e.preventDefault(), saveAndNext());
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   });
+
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyRef.current(e);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   // Only once the result is known: nothing is assumed for a trade with no R.
   const snapshotNow =
@@ -705,9 +749,10 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           ) : null}
         </div>
       ) : null}
-      {/* Always mounted at a fixed width, so Save never slides under the pointer after a mark. */}
+      {/* Always mounted at a fixed width, so Save never slides under the pointer after a mark.
+          P1-8: elevate "Mark all N met" while rules remain blank, and promote "Save & next" once all rules are marked. */}
       <Button
-        variant="outline"
+        variant={restBlank > 0 ? "default" : "outline"}
         size={rail ? "default" : "lg"}
         className="w-40 shrink-0 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
         aria-disabled={restBlank === 0 ? true : undefined}
@@ -716,7 +761,15 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       >
         <Check aria-hidden strokeWidth={1.5} className="size-4" /> {restBlank ? `Mark all ${restBlank} met` : "All marked"}
       </Button>
-      <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" aria-keyshortcuts="Enter" className={rail ? "flex-1" : undefined} disabled={saving} aria-busy={saving || undefined}>
+      <Button
+        variant={restBlank > 0 ? "secondary" : "default"}
+        onClick={(e) => saveAndNext(e.timeStamp)}
+        size="lg"
+        aria-keyshortcuts="Enter"
+        className={rail ? "flex-1" : undefined}
+        disabled={saving}
+        aria-busy={saving || undefined}
+      >
         {saving ? (
           "Saving…"
         ) : (
@@ -840,6 +893,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
           </Button>
+          <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts" onClick={() => setKeysOpen(true)}>
+            <HelpCircle aria-hidden strokeWidth={1.5} className="size-4" />
+          </Button>
         </div>
       </div>
 
@@ -959,12 +1015,16 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
                   }}
                 >
-                  {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m) => (
+                  {(t.lockedModelId ? src.models.filter((m) => m.id === t.lockedModelId) : src.models).map((m, idx, arr) => {
+                    const checked = draft.modelId === m.id;
+                    const anyChecked = arr.some((x) => draft.modelId === x.id);
+                    return (
                     <button
                       key={m.id}
                       type="button"
                       role="radio"
-                      aria-checked={draft.modelId === m.id}
+                      aria-checked={checked}
+                      tabIndex={checked || (!anyChecked && idx === 0) ? 0 : -1}
                       onClick={() => {
                         if (draft.modelId === m.id) return backToPanel();
                         const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
@@ -974,12 +1034,13 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                       }}
                       className={cn(
                         "type-label h-8 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10",
-                        draft.modelId === m.id ? "chip-on" : "chip-off",
+                        checked ? "chip-on" : "chip-off",
                       )}
                     >
                       {m.name}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
                 {/* How the model was chosen is in the (i), beside the chips it explains (V1.1 P0-5); outside the radiogroup, so arrows and screen readers keep to the chips. */}
                 <InfoTip
@@ -1183,15 +1244,19 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               e.preventDefault();
               buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
             }}>
-              {(["positive", "negative"] as const).map((side) => (
+              {(["positive", "negative"] as const).map((side, sideIdx) => (
                 <div key={side} className="flex flex-wrap items-center gap-1.5">
                   <span className="type-micro w-16 text-muted-foreground">{side === "positive" ? "Positive" : "Negative"}</span>
-                  {RULES.emotions.value[side].map((em: Emotion) => (
+                  {RULES.emotions.value[side].map((em: Emotion, emIdx: number) => {
+                    const checked = draft.emotion === em;
+                    const tabbable = checked || (draft.emotion === null && sideIdx === 0 && emIdx === 0);
+                    return (
                     <button
                       key={em}
                       type="button"
                       role="radio"
-                      aria-checked={draft.emotion === em}
+                      aria-checked={checked}
+                      tabIndex={tabbable ? 0 : -1}
                       onClick={() => {
                         acted();
                         store().change(slug, (d) => ({ ...d, emotion: d.emotion === em ? null : em }));
@@ -1199,12 +1264,13 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                       }}
                       className={cn(
                         "type-label h-7 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
-                        draft.emotion === em ? "chip-on" : "chip-off",
+                        checked ? "chip-on" : "chip-off",
                       )}
                     >
                       {em}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               ))}
             </div>
@@ -1269,7 +1335,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </div>
           {/* Named, never a bare tick beside Save: it marks every blank rule met. */}
           <Button
-            variant="outline"
+            variant={restBlank > 0 ? "default" : "outline"}
             size="lg"
             className="shrink-0 px-3 aria-disabled:cursor-default aria-disabled:text-muted-foreground max-sm:min-h-10"
             aria-label={restBlank ? `All met (${restBlank} left)` : "All marked"}
@@ -1278,12 +1344,20 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           >
             {restBlank ? "All met" : "Marked"}
           </Button>
-          <Button onClick={(e) => saveAndNext(e.timeStamp)} size="lg" className="shrink-0 max-sm:min-h-10" disabled={saving} aria-busy={saving || undefined}>
+          <Button
+            variant={restBlank > 0 ? "secondary" : "default"}
+            onClick={(e) => saveAndNext(e.timeStamp)}
+            size="lg"
+            className="shrink-0 max-sm:min-h-10"
+            disabled={saving}
+            aria-busy={saving || undefined}
+          >
             {saving ? "Saving…" : saveLabel}
           </Button>
         </div>
         <div className="hidden sm:block">{scoreBlock(false)}</div>
       </section>
+      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Grading shortcuts" items={GRADE_KEYS} />
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

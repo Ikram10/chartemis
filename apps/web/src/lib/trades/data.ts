@@ -102,32 +102,88 @@ export async function loadTradesByIds(ids: readonly string[]): Promise<TradeList
   return rows;
 }
 
-/** At most this many trades on one page until the table pages (4B-iii). */
+/** Kept as a legacy constant for callers; live reads now page up to `MAX_TRADES_READ` (20,000, matching analytics). */
 export const TRADES_PAGE = 500;
+/** Safety ceiling matching `lib/analytics/dataset.ts` (`MAX_TRADES`). */
+export const MAX_TRADES_READ = 20_000;
+const QUERY_PAGE = 1000;
+const ID_CHUNK = 100;
 
-/** One more than a page is read, so "more than 500" can be told from exactly 500. */
+/** Fault-tolerant read of trade note text for quick search (P1-5): empty map on failure, never blocks the table. */
+async function tryLoadTradeNotes(tradeIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const out = new Map<string, string>();
+  if (!tradeIds.length) return out;
+  try {
+    const supabase = await createClient();
+    const chunks: string[][] = [];
+    for (let i = 0; i < tradeIds.length; i += ID_CHUNK) chunks.push(tradeIds.slice(i, i + ID_CHUNK));
+    const parts = await Promise.all(
+      chunks.map((ids) =>
+        supabase.from("notes").select("trade_id, title, search_text").in("trade_id", ids).is("trashed_at", null).limit(ID_CHUNK * 2),
+      ),
+    );
+    for (const part of parts) {
+      if (part.error || !part.data) continue;
+      for (const n of part.data) {
+        if (!n.trade_id) continue;
+        const text = `${n.title ?? ""} ${n.search_text ?? ""}`.trim();
+        if (text) out.set(n.trade_id, text);
+      }
+    }
+  } catch {
+    // Search still works over symbol, model, window and tags.
+  }
+  return out;
+}
+
+/** All selected accounts' trades, paged past PostgREST's 1,000-row cap up to `MAX_TRADES_READ + 1`. */
 async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]> {
   if (!accountIds.length) return [];
   const supabase = await createClient();
-  const trades = await supabase.from("trades").select("*").in("account_id", [...accountIds]).is("archived_at", null).order("opened_at", { ascending: false }).limit(TRADES_PAGE + 1);
-  if (trades.error || !trades.data) throw new Error("Could not read your trades");
-  // Only the models these trades use (archived ones included: a trade keeps its model).
-  const ids = [...new Set(trades.data.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
-  const models = ids.length ? await supabase.from("models").select("id, name").in("id", ids) : { data: [], error: null };
-  if (models.error || !models.data) throw new Error("Could not read your trades");
-  const names = new Map(models.data.map((m) => [m.id, m.name]));
-  // The stored grades of the live trades listed (4C-ii): only each one's rating reaches the page.
-  // Grades are one column: if they can't be read, the list still shows, its ratings left unread (undefined).
-  const live = trades.data.filter((t) => t.trade_type === "live");
-  const reviews = await tryLoadReviews(live.map((t) => t.id));
+  const tradeRows: Parameters<typeof tradeFromRow>[0][] = [];
+  for (let from = 0; from <= MAX_TRADES_READ; from += QUERY_PAGE) {
+    const to = Math.min(from + QUERY_PAGE - 1, MAX_TRADES_READ);
+    const page = await supabase
+      .from("trades")
+      .select("*")
+      .in("account_id", [...accountIds])
+      .is("archived_at", null)
+      .order("opened_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to);
+    if (page.error || !page.data) throw new Error("Could not read your trades");
+    tradeRows.push(...page.data);
+    if (page.data.length < to - from + 1) break;
+  }
+  // Only the models these trades use (archived ones included: a trade keeps its model), chunked safely.
+  const ids = [...new Set(tradeRows.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += ID_CHUNK) {
+    const models = await supabase.from("models").select("id, name").in("id", ids.slice(i, i + ID_CHUNK));
+    if (models.error || !models.data) throw new Error("Could not read your trades");
+    for (const m of models.data) names.set(m.id, m.name);
+  }
+  // The stored grades and note snippets of the trades listed (4C-ii, P1-5): if either fails, the list still shows.
+  const live = tradeRows.filter((t) => t.trade_type === "live");
+  const [reviews, notes] = await Promise.all([tryLoadReviews(live.map((t) => t.id)), tryLoadTradeNotes(tradeRows.map((t) => t.id))]);
   // Q80: the laurel waits for a usable R and an MAE / MFE that keeps Q6, as on the trade page.
   const broken = reviews ? await excursionBreaks(live.filter((t) => reviews.has(t.id))).catch(() => null) : null;
-  return trades.data.map((row) => {
+  return tradeRows.map((row) => {
     const base = tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null);
-    if (!reviews) return base;
+    const noteText = notes.get(row.id) ?? null;
+    if (!reviews) return noteText ? { ...base, noteText } : base;
     const review = reviews.get(row.id);
     const dataFlag = row.r_status !== "ok" || row.r === null || broken === null || broken.has(row.id);
-    return { ...base, graded: !!review, rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag) : null };
+    const setupTag = review?.tags.find((tg) => tg.category.toLowerCase() === "setups")?.value ?? null;
+    const tagValues = review?.tags.length ? review.tags.map((tg) => tg.value) : undefined;
+    return {
+      ...base,
+      graded: !!review,
+      rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag) : null,
+      setupTag,
+      tagValues,
+      noteText,
+    };
   });
 }
 
@@ -138,6 +194,6 @@ export const loadTrades = cache(async (pathname: string) => {
   const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
   const saved = await loadTradingSettings(pathname);
   // Each trade's size unit and price step (V1.2 P0-2), so a mix is never summed.
-  const trades = withSpecs(data.slice(0, TRADES_PAGE), saved.instruments);
-  return { trades, capped: data.length > TRADES_PAGE, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
+  const trades = withSpecs(data.slice(0, MAX_TRADES_READ), saved.instruments);
+  return { trades, capped: data.length > MAX_TRADES_READ, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
 });

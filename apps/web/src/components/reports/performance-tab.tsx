@@ -1,6 +1,6 @@
 "use client";
 
-import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { usePageSize } from "@/components/steps-context";
 import { useLots, useViewMode } from "@/lib/view-mode";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -109,6 +109,11 @@ export function PerformanceTab() {
             </dl>
           </TabsContent>
           <TabsContent value="trades" className="pt-4">
+            {isSmallSample(s.longs) || isSmallSample(s.shorts) ? (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <LowSamplePill text="Long or short win rates from fewer than 10 trades are greyed." />
+              </div>
+            ) : null}
             <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure label="Trades">
                 <span className="tabular-nums">{s.trades}</span>
@@ -123,12 +128,12 @@ export function PerformanceTab() {
                 <span className="tabular-nums">{duration(s.longestHoldMin)}</span>
               </Figure>
               <Figure label="Longs win %">
-                <SampleSized trades={s.longs} pill>
+                <SampleSized trades={s.longs}>
                   <PlainText>{pct(s.longWinRatePct)}</PlainText>
                 </SampleSized>
               </Figure>
               <Figure label="Shorts win %">
-                <SampleSized trades={s.shorts} pill>
+                <SampleSized trades={s.shorts}>
                   <PlainText>{pct(s.shortWinRatePct)}</PlainText>
                 </SampleSized>
               </Figure>

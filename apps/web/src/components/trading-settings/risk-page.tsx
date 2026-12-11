@@ -5,15 +5,15 @@ import { LayoutTemplate } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { SummaryBalance } from "@/lib/settings/risk-summary";
+import { focusSoon } from "@/components/editing/editing";
 import { NumberInput, RuleRow, SaveBar } from "./parts";
 import { RiskSummary } from "./risk-summary";
 import { issueFor, useIssues, useSettings } from "./store";
 
-const NO_TEMPLATE = "Start from a template to set this rule.";
-
 /**
- * Risk (3R-ii-a): your risk rules, each a sentence you can turn off. Off means the app doesn't apply
- * it. A rule turned on starts from the template's value; nothing here holds a rule of its own.
+ * Risk (3R-ii-a, P1-7 / C7): your risk rules, each a sentence you can turn on or off independently
+ * of any template. Turning a rule on starts from the template's value when available, else a
+ * sensible market-neutral default, and focuses its input so you can type your own figure right away.
  */
 export function RiskSettingsPage({ balances = null, children }: { balances?: readonly SummaryBalance[] | null; children?: ReactNode } = {}) {
   const risk = useSettings((s) => s.settings.risk);
@@ -24,12 +24,40 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
   const t = template?.settings.risk ?? null;
   const set = (patch: Partial<RiskSettings>, label: string) => change("risk", (s) => ({ ...s, risk: { ...s.risk, ...patch } }), label);
   const pct = (n: number | null) => (n === null ? null : Math.abs(n));
-  /** The switch for a numeric rule: on starts from the template's value; with none, it can't start. */
-  const toggle = <K extends "maxRiskPct" | "discretionRiskPct" | "dailyStopPct" | "maxTradesPerDay" | "maxOpenRiskPct" | "drawdown">(key: K, name: string) => ({
+
+  const starterFor = <K extends "maxRiskPct" | "discretionRiskPct" | "dailyStopPct" | "maxTradesPerDay" | "maxOpenRiskPct" | "drawdown">(key: K): RiskSettings[K] => {
+    const fromTemplate = t?.[key] ?? null;
+    if (fromTemplate !== null) return fromTemplate;
+    switch (key) {
+      case "maxRiskPct":
+        return 1 as RiskSettings[K];
+      case "discretionRiskPct":
+        return Math.min(0.5, risk.maxRiskPct ?? 0.5) as RiskSettings[K];
+      case "dailyStopPct":
+        return -2 as RiskSettings[K];
+      case "maxTradesPerDay":
+        return 3 as RiskSettings[K];
+      case "maxOpenRiskPct":
+        return (risk.maxRiskPct ?? 1) as RiskSettings[K];
+      case "drawdown": {
+        const base = risk.maxRiskPct ?? 1;
+        const reduced = Math.max(0.01, Math.round((base / 2) * 100) / 100);
+        return { triggerPct: -5, reducedRiskPct: reduced < base ? reduced : Math.max(0.01, base - 0.1), restoreFraction: 0.5 } as RiskSettings[K];
+      }
+    }
+  };
+
+  /** Every numeric switch works with or without a template and focuses its input when turned on. */
+  const toggle = <K extends "maxRiskPct" | "discretionRiskPct" | "dailyStopPct" | "maxTradesPerDay" | "maxOpenRiskPct" | "drawdown">(key: K, name: string, inputId: string) => ({
     on: risk[key] !== null,
-    disabled: !t || t[key] === null,
-    hint: risk[key] === null && (!t || t[key] === null) ? NO_TEMPLATE : undefined,
-    onToggle: (next: boolean) => set({ [key]: next ? t?.[key] : null } as Partial<RiskSettings>, `${name} ${next ? "on" : "off"}.`),
+    onToggle: (next: boolean) => {
+      if (next && key === "drawdown" && risk.maxRiskPct === null) {
+        set({ maxRiskPct: t?.maxRiskPct ?? 1, drawdown: starterFor("drawdown") }, `${name} on.`);
+      } else {
+        set({ [key]: next ? starterFor(key) : null } as Partial<RiskSettings>, `${name} ${next ? "on" : "off"}.`);
+      }
+      if (next) focusSoon(inputId);
+    },
   });
   const nothingOn = Object.values(risk).every((v) => v === null || v === "any" || v === false);
   const dd = risk.drawdown;
@@ -56,9 +84,10 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
           Per trade
         </h2>
         <ul>
-          <RuleRow id="max-risk" title="Risk per trade" issues={field("risk.maxRiskPct")} {...toggle("maxRiskPct", "Risk per trade")}>
+          <RuleRow id="max-risk" title="Risk per trade" issues={field("risk.maxRiskPct")} {...toggle("maxRiskPct", "Risk per trade", "max-risk-input")}>
             Risk at most
             <NumberInput
+              id="max-risk-input"
               label="Risk per trade, %"
               value={risk.maxRiskPct}
               disabled={risk.maxRiskPct === null}
@@ -69,9 +98,10 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
             />
             of the balance on each trade.
           </RuleRow>
-          <RuleRow id="discretion-risk" title="Discretionary trades" issues={field("risk.discretionRiskPct")} {...toggle("discretionRiskPct", "Discretionary cap")}>
+          <RuleRow id="discretion-risk" title="Discretionary trades" issues={field("risk.discretionRiskPct")} {...toggle("discretionRiskPct", "Discretionary cap", "discretion-risk-input")}>
             Risk at most
             <NumberInput
+              id="discretion-risk-input"
               label="Discretionary risk, %"
               value={risk.discretionRiskPct}
               disabled={risk.discretionRiskPct === null}
@@ -96,9 +126,10 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
           Per day and open risk
         </h2>
         <ul>
-          <RuleRow id="daily-stop" title="Daily stop" issues={field("risk.dailyStopPct")} {...toggle("dailyStopPct", "Daily stop")}>
+          <RuleRow id="daily-stop" title="Daily stop" issues={field("risk.dailyStopPct")} {...toggle("dailyStopPct", "Daily stop", "daily-stop-input")}>
             Stop trading for the day at a realised loss of
             <NumberInput
+              id="daily-stop-input"
               label="Daily stop, % loss"
               value={pct(risk.dailyStopPct)}
               disabled={risk.dailyStopPct === null}
@@ -109,9 +140,10 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
             />
             of the day&apos;s starting balance.
           </RuleRow>
-          <RuleRow id="trades-per-day" title="Trades per day" issues={field("risk.maxTradesPerDay")} {...toggle("maxTradesPerDay", "Trades per day")}>
+          <RuleRow id="trades-per-day" title="Trades per day" issues={field("risk.maxTradesPerDay")} {...toggle("maxTradesPerDay", "Trades per day", "trades-per-day-input")}>
             Take at most
             <NumberInput
+              id="trades-per-day-input"
               label="Trades per day"
               step={1}
               min={1}
@@ -123,9 +155,10 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
             />
             trades a day.
           </RuleRow>
-          <RuleRow id="open-risk" title="Open risk" issues={field("risk.maxOpenRiskPct")} {...toggle("maxOpenRiskPct", "Open risk")}>
+          <RuleRow id="open-risk" title="Open risk" issues={field("risk.maxOpenRiskPct")} {...toggle("maxOpenRiskPct", "Open risk", "open-risk-input")}>
             Keep the risk of all open positions together at most
             <NumberInput
+              id="open-risk-input"
               label="Open risk, %"
               value={risk.maxOpenRiskPct}
               disabled={risk.maxOpenRiskPct === null}
@@ -147,11 +180,12 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
             id="drawdown"
             title="Drawdown rule"
             issues={[...field("risk.drawdown"), ...field("risk.drawdown.trigger"), ...field("risk.drawdown.reduced"), ...field("risk.drawdown.restore")]}
-            {...toggle("drawdown", "Drawdown rule")}
+            {...toggle("drawdown", "Drawdown rule", "drawdown-trigger-input")}
           >
             <span className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1">
               At a drawdown of
               <NumberInput
+                id="drawdown-trigger-input"
                 label="Drawdown that cuts risk, %"
                 value={dd ? Math.abs(dd.triggerPct) : null}
                 disabled={!dd}
