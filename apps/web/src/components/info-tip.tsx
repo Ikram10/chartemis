@@ -46,11 +46,15 @@ export function InfoTip({
 
   return (
     <Tooltip open={open} onOpenChange={handleOpenChange}>
+      {/* The tooltip renders in a portal only while open, so the text is also kept in the page for
+          screen readers (V1.1 P0-5 ux-review): the (i) is how its explanation is heard. */}
+      <span id={id} className="sr-only">
+        {text}
+      </span>
       <TooltipTrigger
         closeOnClick={false}
         aria-label={label}
-        aria-expanded={open}
-        aria-describedby={open ? id : undefined}
+        aria-describedby={id}
         onClick={handleClick}
         className={cn(
           "inline-flex size-6 -m-[5px] shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -59,7 +63,7 @@ export function InfoTip({
       >
         {icon ?? <Info aria-hidden strokeWidth={1.5} className="size-3.5" />}
       </TooltipTrigger>
-      <TooltipContent id={id} role="tooltip" className={cn("max-w-72", contentClassName)}>
+      <TooltipContent role="tooltip" className={cn("max-w-72", contentClassName)}>
         {text}
       </TooltipContent>
     </Tooltip>

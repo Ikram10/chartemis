@@ -172,14 +172,16 @@ test("live mobile View button syncs URL date range and active filter count", asy
   await expect(view).not.toContainText("All time");
 });
 
-test("InfoTip has a 24×24px target, toggles on tap, and has no duplicate sr-only sibling", async ({ page }) => {
+test("InfoTip has a 24×24px target, toggles on tap, and keeps its text for screen readers", async ({ page }) => {
   await page.goto("/lab/dashboard");
   const tip = page.getByRole("button", { name: "What is Net R?" });
   const box = (await tip.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(24);
   expect(box.height).toBeGreaterThanOrEqual(24);
-  // No inline sr-only duplicate sibling next to the trigger.
-  expect(await tip.evaluate((el) => el.previousElementSibling?.classList.contains("sr-only") ?? false)).toBe(false);
+  // The explanation stays in the page while closed, so a screen reader hears it on focus (V1.1 P0-5).
+  const described = await tip.getAttribute("aria-describedby");
+  expect(described).toBeTruthy();
+  await expect(page.locator(`[id="${described}"]`)).not.toBeEmpty();
   await tip.click();
   const popup = page.locator("[data-slot=tooltip-content]");
   await expect(popup).toBeVisible();
