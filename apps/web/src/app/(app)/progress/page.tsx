@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Progress Tracker" };
 /** Progress (4D-i): your journal and trades over the last 13 weeks, scored on read. */
 export default function ProgressRoute() {
   return (
-    <JournalFrame active="progress" title="Progress Tracker">
+    <JournalFrame active="progress" title="Progress Tracker" privacyOnly>
       <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your progress</span></div>}>
         <Loaded />
       </Suspense>

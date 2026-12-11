@@ -120,7 +120,7 @@ export function ProgressRulesEditor({ rules, backHref, save }: { rules: readonly
         </TableBody>
       </Table>
       <p className="type-label text-muted-foreground">
-        Max loss per day uses your daily stop (Settings → Risk); turning a rule off leaves past days&apos; results as they were scored.
+        Max loss per day uses your daily stop (Settings → Risk). Changes re-score the last 13 weeks; saved trade grades stay locked.
       </p>
     </section>
   );

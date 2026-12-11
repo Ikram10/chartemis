@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { AppShell, type ShellVariant } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { PrivacyToggle } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";
 
 export type SettingsId =
@@ -161,8 +161,8 @@ export function SettingsFrame({
           </div>
           <div className="flex items-center gap-3">
             {actions}
-            {/* Privacy hides balances and amounts here too (Q49). */}
-            {hideViewMode ? null : <ViewModeSwitch />}
+            {/* Privacy hides balances and amounts here too (Q49, Decision C8). */}
+            {hideViewMode ? null : <PrivacyToggle />}
           </div>
         </header>
         {children}

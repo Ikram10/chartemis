@@ -20,7 +20,7 @@ const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progr
 /** Today (4D-i): Prepare and Close on your own day; Grade is the queue. The frame draws at once. */
 export function TodayRoute({ tab }: { tab: TodayTab }) {
   return (
-    <JournalFrame active={null} title="Today" collapsed>
+    <JournalFrame active={null} title="Today" collapsed privacyOnly={tab === "close"}>
       <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your day</span></div>}>
         <Loaded tab={tab} />
       </Suspense>

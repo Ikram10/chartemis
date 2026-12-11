@@ -15,7 +15,7 @@ import { LabDay } from "./lab-day";
 export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: "graded" }) {
   const state = SETUP_STATES.setUp;
   return (
-    <JournalFrame active={null} title="Today" collapsed>
+    <JournalFrame active={null} title="Today" collapsed privacyOnly={tab === "close"}>
       <LabDay
         tab={tab}
         variant={variant}

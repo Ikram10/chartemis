@@ -2,6 +2,7 @@ import { activeRules, modelProblems, TAG_LIBRARY_TEMPLATE } from "@chartemis/cor
 import type { StoreApi } from "zustand";
 import { beforeEach, describe, expect, it } from "vitest";
 import { rulesLinkedTo, type ModelsState } from "@/components/models-next/store";
+import { isLiveModelTab, isNextModelTab, LIVE_MODEL_TABS } from "@/components/models-next/tabs";
 import { disciplineOf, gradedTrades, MISSED_BY_DAY, ruleStats, sectionRate } from "./next-models-data";
 import { newLabModelsStore } from "./next-models-lab";
 
@@ -132,5 +133,14 @@ describe("Undo and empty new rules in the lab store", () => {
     edit("slq", { op: "rule.archive", id: "slq.s4.limit-order" }, 'Archived "Limit order."');
     undoLast("slq");
     expect(state().announcement).toBe('Undone: Archived "Limit order."');
+  });
+});
+
+describe("live model tabs (P0-4)", () => {
+  it("keeps missed trades and hides unbuilt notes in live production", () => {
+    expect(LIVE_MODEL_TABS).toEqual(["overview", "rules", "trades", "missed"]);
+    expect(isLiveModelTab("missed")).toBe(true);
+    expect(isLiveModelTab("notes")).toBe(false);
+    expect(isNextModelTab("notes")).toBe(true);
   });
 });

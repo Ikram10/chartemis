@@ -1,10 +1,12 @@
 import { Suspense, type ReactNode } from "react";
+import { CurrencyProvider } from "@/components/currency-context";
 import { StepsProvider } from "@/components/steps-context";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { SelectorSkeleton } from "@/components/accounts/skeletons";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { selectAccounts } from "@/lib/accounts/actions";
 import { loadSelection } from "@/lib/accounts/data";
+import type { Currency } from "@/lib/accounts/model";
 import { loadForUser } from "@/lib/auth/user";
 import { loadDataset } from "@/lib/analytics/dataset";
 import { mixedStepsReason, pageSteps, type PageSteps } from "@/lib/steps";
@@ -37,11 +39,20 @@ async function stepsFor(pathname: string): Promise<PageSteps | undefined> {
   }
 }
 
-/** Hands the page's price steps to the figures inside (V1.2 P2-a), from the same dataset read as the switch. */
+/** The selected accounts' currency (cached per request); null if selection can't be read. */
+async function currencyFor(pathname: string): Promise<Currency | "mixed" | null> {
+  try {
+    return (await selection(pathname)).selection.currency;
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+/** Hands the page's price steps and account currency to the figures inside (V1.2 P2-a, P0-3). */
 export async function WithSteps({ pathname, children, notice = false }: { pathname: string; children: ReactNode; /** Says above the figures why the pips view is off (the switch's reason is on hover only). */ notice?: boolean }) {
-  const steps = await stepsFor(pathname);
-  if (!steps) return children;
-  return (
+  const [steps, currency] = await Promise.all([stepsFor(pathname), currencyFor(pathname)]);
+  const inner = steps ? (
     <StepsProvider value={steps}>
       {notice && steps.step === null ? (
         <p className="type-label mb-2 text-muted-foreground" role="note">
@@ -50,7 +61,10 @@ export async function WithSteps({ pathname, children, notice = false }: { pathna
       ) : null}
       {children}
     </StepsProvider>
+  ) : (
+    children
   );
+  return <CurrencyProvider value={currency}>{inner}</CurrencyProvider>;
 }
 
 async function UnitSwitch({ pathname, withSteps }: { pathname: string; withSteps: boolean }) {

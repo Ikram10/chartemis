@@ -30,13 +30,43 @@ export interface ViewModeSwitchProps {
 }
 
 /**
+ * Standalone privacy toggle (Decision C8 / P1-11): hides money and size on screens that do not
+ * have multi-unit figures (Settings, Progress, Today Close).
+ */
+export function PrivacyToggle({ value, onValueChange }: { readonly value?: ViewMode; readonly onValueChange?: (mode: ViewMode) => void }) {
+  const stored = useViewMode((s) => s.mode);
+  const togglePrivacy = useViewMode((s) => s.togglePrivacy);
+  const privacy = (value ?? stored) === "privacy";
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-pressed={privacy}
+            aria-label="Privacy: hide money and size"
+            onClick={() => {
+              if (value === undefined) togglePrivacy();
+              onValueChange?.(privacy ? useViewMode.getState().lastUnit : "privacy");
+            }}
+          />
+        }
+      >
+        {privacy ? <EyeOff aria-hidden strokeWidth={1.5} /> : <Eye aria-hidden strokeWidth={1.5} />}
+      </TooltipTrigger>
+      <TooltipContent>{privacy ? "Privacy on: money and size hidden" : "Hide money and size"}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
  * Sits beside Filters, Date range and the account selector in the page header. Uncontrolled, it
  * drives the shared view-mode store, so every number on the page follows it.
  */
 export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], steps }: ViewModeSwitchProps) {
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
-  const togglePrivacy = useViewMode((s) => s.togglePrivacy);
   const mixed = currency === "mixed";
   const pipsOff = steps?.step === null;
   const mode = value ?? shownMode(stored, mixed, pipsOff);
@@ -84,25 +114,7 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
         }}
       />
       <span aria-hidden className="toolbar-divider" />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={privacy}
-              aria-label="Privacy: hide money and size"
-              onClick={() => {
-                if (value === undefined) togglePrivacy();
-                onValueChange?.(privacy ? useViewMode.getState().lastUnit : "privacy");
-              }}
-            />
-          }
-        >
-          {privacy ? <EyeOff aria-hidden strokeWidth={1.5} /> : <Eye aria-hidden strokeWidth={1.5} />}
-        </TooltipTrigger>
-        <TooltipContent>{privacy ? "Privacy on: money and size hidden" : "Hide money and size"}</TooltipContent>
-      </Tooltip>
+      <PrivacyToggle value={value} onValueChange={onValueChange} />
     </span>
   );
 }

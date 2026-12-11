@@ -24,30 +24,61 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
   const accountIds = selection.accounts.map((a) => a.id);
   if (!accountIds.length) return {};
   const supabase = await createClient();
-  const rows = await readAll((f, t) =>
-    supabase
-      .from("trades")
-      .select("id, account_id, model_id, symbol, direction, opened_at, closed_at, net, r, r_status, result, pips, mae, mfe")
-      .in("account_id", accountIds)
-      .is("archived_at", null)
-      .eq("trade_type", "live")
-      .not("closed_at", "is", null)
-      .not("model_id", "is", null)
-      // Discretionary trades are shown apart from the model's rule-following ones by default (Q101).
-      .eq("discretionary", false)
-      .order("closed_at")
-      .order("id")
-      .range(f, t),
-  );
-  if (!rows) throw new Error("Could not read your trades");
+  const [rows, missedRows] = await Promise.all([
+    readAll((f, t) =>
+      supabase
+        .from("trades")
+        .select("id, account_id, model_id, symbol, direction, opened_at, closed_at, net, r, r_status, result, pips, mae, mfe")
+        .in("account_id", accountIds)
+        .is("archived_at", null)
+        .eq("trade_type", "live")
+        .not("closed_at", "is", null)
+        .not("model_id", "is", null)
+        // Discretionary trades are shown apart from the model's rule-following ones by default (Q101).
+        .eq("discretionary", false)
+        .order("closed_at")
+        .order("id")
+        .range(f, t),
+    ),
+    readAll((f, t) =>
+      supabase
+        .from("trades")
+        .select("id, model_id, symbol, direction, opened_at, entry, stop, target, planned_r")
+        .in("account_id", accountIds)
+        .is("archived_at", null)
+        .eq("trade_type", "missed")
+        .not("model_id", "is", null)
+        .order("opened_at", { ascending: false })
+        .order("id")
+        .range(f, t),
+    ),
+  ]);
+  if (!rows || !missedRows) throw new Error("Could not read your trades");
   const reviews = await loadReviews(rows.map((r) => r.id));
   const broken = await excursionBreaks(rows.filter((r) => reviews.has(r.id)));
   const dayLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone });
+  const pairOf = (symbol: string) => (symbol.length === 6 ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol);
 
   const byModel = new Map<string, typeof rows>();
   for (const r of rows) byModel.set(r.model_id!, [...(byModel.get(r.model_id!) ?? []), r]);
+  const missedByModel = new Map<string, typeof missedRows>();
+  for (const r of missedRows) missedByModel.set(r.model_id!, [...(missedByModel.get(r.model_id!) ?? []), r]);
+
+  const modelIds = new Set([...byModel.keys(), ...missedByModel.keys()]);
   const out: Record<string, ModelFiguresData> = {};
-  for (const [modelId, trades] of byModel) {
+  for (const modelId of modelIds) {
+    const trades = byModel.get(modelId) ?? [];
+    const missed = (missedByModel.get(modelId) ?? []).slice(0, MODEL_TRADES_SHOWN).map((t) => ({
+      key: t.id,
+      day: dayLabel.format(new Date(t.opened_at)),
+      href: `/trades/${t.id}`,
+      pair: pairOf(t.symbol),
+      direction: t.direction === "short" ? "Short" : "Long",
+      entry: t.entry,
+      stop: t.stop,
+      target: t.target,
+      plannedR: t.planned_r,
+    }));
     // Each trade's result is the stored one, decided on its own account's band (as the trade table).
     const withR = trades.filter((t) => t.r !== null && t.result !== null);
     const sumR = (want: string) => withR.filter((t) => t.result === want).reduce((n, t) => n + t.r!, 0);
@@ -60,15 +91,17 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
     });
     const sectionIds = [...new Set(graded.flatMap((g) => g.snapshot.groups.filter((x) => x.graded).map((x) => x.id)))];
     out[modelId] = {
-      stats: {
-        trades: trades.length,
-        net: { r: withR.reduce((n, t) => n + t.r!, 0), usd: 0, pips: trades.reduce((n, t) => n + (t.pips ?? 0), 0) },
-        winRatePct: withR.length ? (wins / withR.length) * 100 : null,
-        profitFactor: lost === 0 ? null : sumR("win") / lost,
-        wins,
-        breakevens: withR.filter((t) => t.result === "breakeven").length,
-        losses: withR.filter((t) => t.result === "loss").length,
-      },
+      stats: trades.length
+        ? {
+            trades: trades.length,
+            net: { r: withR.reduce((n, t) => n + t.r!, 0), usd: 0, pips: trades.reduce((n, t) => n + (t.pips ?? 0), 0) },
+            winRatePct: withR.length ? (wins / withR.length) * 100 : null,
+            profitFactor: lost === 0 ? null : sumR("win") / lost,
+            wins,
+            breakevens: withR.filter((t) => t.result === "breakeven").length,
+            losses: withR.filter((t) => t.result === "loss").length,
+          }
+        : null,
       discipline: disciplineOf(graded),
       rules: [...ruleStats(graded)].map(([id, f]) => [id, f] as const),
       sections: Object.fromEntries(sectionIds.map((id) => [id, sectionRate(graded, id)])),
@@ -79,7 +112,7 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
           key: t.id,
           day: dayLabel.format(new Date(t.closed_at!)),
           href: `/trades/${t.id}`,
-          pair: t.symbol.length === 6 ? `${t.symbol.slice(0, 3)}/${t.symbol.slice(3)}` : t.symbol,
+          pair: pairOf(t.symbol),
           direction: t.direction === "short" ? "Short" : "Long",
           // No R as graded is "—", never 0R (non-negotiable 2).
           r: snapshot.r,
@@ -89,6 +122,7 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
           // Q80: as the trade page, no laurel while a data flag is unresolved.
           aPlus: review.aPlus && t.r_status === "ok" && !broken.has(t.id),
         })),
+      missed,
     };
   }
   return out;
@@ -106,4 +140,4 @@ export async function tryLoadModelFigures(timeZone: string): Promise<Readonly<Re
 
 /** The list draws only each model's headline figures: its trades stay on the server. */
 export const listFigures = (all: Readonly<Record<string, ModelFiguresData>>): Readonly<Record<string, ModelFiguresData>> =>
-  Object.fromEntries(Object.entries(all).map(([id, f]) => [id, { ...f, trades: [] }]));
+  Object.fromEntries(Object.entries(all).map(([id, f]) => [id, { ...f, trades: [], missed: [] }]));

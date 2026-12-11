@@ -75,8 +75,8 @@ function LowSample({ trades }: { trades: number }) {
 
 /** Horizontal bars, one per bucket; coloured by the sign shown (Q76), greyed under ~10 trades with a loss outline kept. */
 function BucketChart({ title, buckets, metric, labelOf }: { title: string; buckets: readonly RepBucket[]; metric: Metric; labelOf: (b: RepBucket, i: number) => string }) {
-  const { mode, base, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, base, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   // A bucket with no figure in the metric (no trades, or no R) has no bar, never a 0 bar that reads as a result.
   const data = buckets.map((b, i) => {
     const raw = metric === "net" ? (b.trades ? shownValue(b.net, mode, base) : null) : metric === "winRate" ? b.winRatePct : metric === "avgR" ? b.avgR : b.trades;

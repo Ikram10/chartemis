@@ -82,4 +82,5 @@ export const LAB_FIGURES: ModelFigures = {
       verdict: snapshot.verdict,
       aPlus: isAPlusSnapshot(snapshot),
     })),
+  missed: () => [],
 };

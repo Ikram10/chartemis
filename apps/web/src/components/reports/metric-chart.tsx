@@ -96,10 +96,10 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
  * the cumulative result is the brass hunt line of §5.4, period results are win/loss bars.
  */
 export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
-  const { mode, base, step } = useShownAmountMode();
+  const { mode, base, step, currency } = useShownAmountMode();
   const { figures } = useReports();
   const pips = mode === "pips" ? grossStepsLabel(step) : null;
-  const unit = unitIn(mode, step);
+  const unit = unitIn(mode, step, { currency });
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");

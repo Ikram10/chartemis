@@ -153,8 +153,8 @@ function Row({ label, a, b, diff: d, smallA, smallB }: { label: string; a: React
 }
 
 function CompareChart({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
-  const { mode, base, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, base, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   // Both groups on the same days: each side's running total at the end of each day either traded.
   const keys = [...new Set([...a.cumulative, ...b.cumulative].map((p) => p.key))].sort();
   const labelOf = new Map([...a.cumulative, ...b.cumulative].map((p) => [p.key, p.label]));

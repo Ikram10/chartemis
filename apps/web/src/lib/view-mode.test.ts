@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd, MASK, MONEY_HIDDEN, sumAmounts, unitFor, valueIn, type Amount, useViewMode } from "./view-mode";
+import { formatUsd, MASK, MONEY_HIDDEN, sumAmounts, unitFor, unitIn, valueIn, type Amount, useViewMode } from "./view-mode";
 
 const ctx = { startingBalance: 100_000 };
 const win: Amount = { r: 1.95, usd: 1950, pips: 20 };
@@ -61,6 +61,22 @@ describe("view modes", () => {
     expect(unitFor("currency").tick(4000)).toBe("$4k");
     expect(unitFor("currency").tick(-500)).toBe("−$500");
     expect(unitFor("r").tick(-2)).toBe("−2R");
+  });
+
+  it("formats GBP and EUR accounts with their real currency symbol (P0-3)", () => {
+    const gbp = unitFor("currency", { currency: "GBP" });
+    expect(gbp.name).toBe("£");
+    expect(gbp.netName).toBe("net £");
+    expect(gbp.full(1_950)).toBe("+£1,950.00");
+    expect(gbp.full(-1_062.5)).toBe("−£1,062.50");
+    expect(gbp.tick(4_000)).toBe("£4k");
+    expect(gbp.tick(-500)).toBe("−£500");
+
+    const eur = unitIn("currency", "pip", { signed: false, currency: "EUR" });
+    expect(eur.name).toBe("€");
+    expect(eur.netName).toBe("net €");
+    expect(eur.full(110_554.45)).toBe("€110,554.45");
+    expect(eur.tick(2_500)).toBe("€2.5k");
   });
 });
 

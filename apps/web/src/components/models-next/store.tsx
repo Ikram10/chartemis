@@ -90,6 +90,7 @@ export interface ModelFigures {
   rules(entry: ModelEntry): ReadonlyMap<string, RuleFigure>;
   section(entry: ModelEntry, groupId: string): { readonly passed: number; readonly decided: number };
   trades(entry: ModelEntry): readonly TradeFigure[];
+  missed(entry: ModelEntry): readonly MissedTradeFigure[];
 }
 export interface FigureStats {
   readonly trades: number;
@@ -126,12 +127,25 @@ export interface TradeFigure {
   readonly aPlus: boolean;
 }
 
+export interface MissedTradeFigure {
+  readonly key: string;
+  readonly day: string;
+  readonly href: string;
+  readonly pair: string;
+  readonly direction: string;
+  readonly entry: number | null;
+  readonly stop: number | null;
+  readonly target: number | null;
+  readonly plannedR: number | null;
+}
+
 export const NO_FIGURES: ModelFigures = {
   sampleNote: null,
   model: () => null,
   rules: () => new Map(),
   section: () => ({ passed: 0, decided: 0 }),
   trades: () => [],
+  missed: () => [],
 };
 
 /** Where Undo and the save status live: one per model, plus the tag library. */

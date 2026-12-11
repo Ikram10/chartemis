@@ -27,8 +27,8 @@ const TINT = {
 const WORD = { win: "win", loss: "loss", breakeven: "breakeven" } as const;
 
 function DayCell({ cell, month, gross }: { cell: RepCalendarCell; month: string; gross: boolean }) {
-  const { mode, base, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, base, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   const amount = gross ? cell.gross : cell.net;
   const v = amount ? shownValue(amount, mode, base) : null;
   // No trades, or no figure in the unit shown (a day with no R, in R): the day stays plain.
@@ -147,8 +147,8 @@ const SHOWING = [
  * cover the month shown.
  */
 export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLabel: string }) {
-  const { mode, base, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, base, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   const { figures } = useReports();
   const s = figures.stats;
   const [showing, setShowing] = useState<"net" | "gross">("net");

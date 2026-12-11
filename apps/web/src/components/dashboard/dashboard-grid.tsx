@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CalendarMonth, DashAmount, DashboardFigures, HealthAxisView } from "@/lib/dashboard/figures";
 import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
+import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
 import { LETTER_ORDER } from "@chartemis/core";
 import { GradeMix } from "@/components/letter-grade";
@@ -127,9 +128,11 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
   const { step } = usePageSteps();
-  const shown: ViewMode = ((mode === "currency" || mode === "percent") && startBalance === null) || (mode === "pips" && step === null) ? "r" : mode;
-  const unit = useMemo(() => unitIn(shown, step), [shown, step]);
-  const balanceUnit = useMemo(() => (mode === "privacy" ? MONEY_HIDDEN : unitFor(mode === "percent" ? "percent" : "currency", { signed: false })), [mode]);
+  const currency = usePageCurrency();
+  const noCurrency = startBalance === null || currency === "mixed";
+  const shown: ViewMode = ((mode === "currency" || mode === "percent") && noCurrency) || (mode === "pips" && step === null) ? "r" : mode;
+  const unit = useMemo(() => unitIn(shown, step, { currency }), [shown, step, currency]);
+  const balanceUnit = useMemo(() => (mode === "privacy" ? MONEY_HIDDEN : unitFor(mode === "percent" ? "percent" : "currency", { signed: false, currency })), [mode, currency]);
   const value = (a: DashAmount) => amountIn(a, shown, startBalance);
 
   const cumulative = useMemo(() => cumulativeOf(f.series, shown, startBalance), [f.series, shown, startBalance]);
