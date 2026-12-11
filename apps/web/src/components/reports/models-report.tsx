@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
-import { isSmallSample, SampleSized } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import type { ModelReportLine, RuleReportLine } from "@/lib/reports/models";
@@ -94,7 +94,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
             <h2 id={`model-${m.id}`} className="type-card-title">
               {m.name}
             </h2>
-            <SampleSized trades={m.trades} pill>
+            <SampleSized trades={m.trades}>
               <AmountText amount={m.net} className="type-kpi" muted={small} />
             </SampleSized>
           </div>
@@ -211,13 +211,23 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
   const costly = rules.filter((r) => r.costR !== null && shownSign(r.costR) < 0).sort((a, b) => a.costR! - b.costR!)[0];
   const mostMissed = [...rules].sort((a, b) => b.missed - a.missed)[0];
   const best = models.filter((m) => m.expectancyR !== null).sort((a, b) => b.expectancyR! - a.expectancyR!)[0];
+  const hasLowSample =
+    models.some((m) => isSmallSample(m.trades) || isSmallSample(m.graded)) ||
+    (costly ? isSmallSample(costly.applied) : false) ||
+    (best ? isSmallSample(best.withR) : false);
   return (
     <div className="flex flex-col gap-6">
+      {hasLowSample ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <LowSamplePill text="Models or rules with fewer than 10 trades have their figures greyed." />
+          <span className="type-label text-muted-foreground">Figures from fewer than 10 trades are greyed.</span>
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Headline label="Costliest rule" name={costly ? costly.text : null} hero>
           {costly ? (
             <>
-              <SampleSized trades={costly.applied} pill>
+              <SampleSized trades={costly.applied}>
                 <RuleCost rule={costly} className="type-kpi-hero" />
               </SampleSized>
               <span className="type-label text-muted-foreground">{costly.model}</span>
@@ -233,7 +243,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
         </Headline>
         <Headline label="Best expectancy" name={best ? best.name : null}>
           {best ? (
-            <SampleSized trades={best.withR} pill>
+            <SampleSized trades={best.withR}>
               <SignedRText value={best.expectancyR} bySign muted={isSmallSample(best.withR)} className="text-base font-semibold" />
             </SampleSized>
           ) : null}

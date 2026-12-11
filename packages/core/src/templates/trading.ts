@@ -9,6 +9,7 @@ import type { Instrument, TradingSettings } from "../settings/types";
 const hm = (h: number, m = 0) => h * 60 + m;
 
 export const TRADING_TEMPLATE_KEY = "london-ny-fx" as const;
+export const TRADING_TEMPLATE_US_INDICES_KEY = "us-indices-futures" as const;
 
 /** Where each value comes from. */
 export const TRADING_TEMPLATE_SOURCES = {
@@ -99,3 +100,46 @@ export const templateInstrument = (symbol: string): Instrument => {
   if (!i) throw new RangeError(`No template instrument for ${symbol}`);
   return i;
 };
+
+/**
+ * US Indices / Futures starter (P1-7 / Challenge C7): the New York RTH clock, its execution windows and
+ * CME contract specifications only. It carries no risk or news rule (Ikram, 11 Dec 2026; CLAUDE.md
+ * non-negotiable 1: a template never invents a trading rule), so the trader sets their own.
+ */
+export const TRADING_TEMPLATE_US_INDICES: TradingSettings = {
+  timeZone: "America/New_York",
+  anchorZone: null,
+  risk: {
+    maxRiskPct: null,
+    discretionRiskPct: null,
+    dailyStopPct: null,
+    maxTradesPerDay: null,
+    maxOpenRiskPct: null,
+    drawdown: null,
+    orderType: "any",
+    stopNeverWidened: false,
+  },
+  sessions: [
+    { id: "preMarket", label: "Pre-market", start: hm(4), end: hm(9, 30), entriesAllowed: false },
+    { id: "nyRth", label: "New York RTH", start: hm(9, 30), end: hm(16), entriesAllowed: true },
+    { id: "afterHours", label: "After hours", start: hm(16), end: hm(17), entriesAllowed: false },
+  ],
+  executionWindows: [
+    { id: "ny-open", label: "9:30 - 11:00", sessionId: "nyRth", start: hm(9, 30), end: hm(11) },
+    { id: "midday", label: "11:00 - 13:30", sessionId: "nyRth", start: hm(11), end: hm(13, 30) },
+    { id: "afternoon", label: "13:30 - 16:00", sessionId: "nyRth", start: hm(13, 30), end: hm(16) },
+  ],
+  news: {
+    releases: [],
+    cancelPendingMinutesBefore: null,
+    lateRelease: null,
+  },
+};
+
+/** Official CME Group E-mini and Micro E-mini index futures tick sizes and tick values (USD). */
+export const INSTRUMENTS_TEMPLATE_US_INDICES: readonly Instrument[] = [
+  { id: "MES", symbol: "MES", label: "Micro E-mini S&P 500 (MES)", assetClass: "future", pipSize: 0.25, pipValue: { kind: "fixed", amount: 1.25, currency: "USD" }, unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 },
+  { id: "MNQ", symbol: "MNQ", label: "Micro E-mini Nasdaq-100 (MNQ)", assetClass: "future", pipSize: 0.25, pipValue: { kind: "fixed", amount: 0.5, currency: "USD" }, unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 },
+  { id: "ES", symbol: "ES", label: "E-mini S&P 500 (ES)", assetClass: "future", pipSize: 0.25, pipValue: { kind: "fixed", amount: 12.5, currency: "USD" }, unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 },
+  { id: "NQ", symbol: "NQ", label: "E-mini Nasdaq-100 (NQ)", assetClass: "future", pipSize: 0.25, pipValue: { kind: "fixed", amount: 5, currency: "USD" }, unit: "contract", stepName: "tick", sizeStep: 1, minSize: 1 },
+];

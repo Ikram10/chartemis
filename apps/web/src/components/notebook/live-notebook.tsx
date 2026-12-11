@@ -424,7 +424,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
       <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
         {shown.length} {shown.length === 1 ? "note" : "notes"}
         {q ? ` match “${query.trim()}”` : ""}
-        {folder === tradeFolder && data.tradesCapped ? " · your newest 500 trades" : ""}
+        {folder === tradeFolder && data.tradesCapped ? " · your newest 20,000 trades" : ""}
         {data.notesCapped && (folder === "all" || folder === "favorites") ? " · your newest 500 notes" : ""}
       </p>
       {shown.length ? (
@@ -445,7 +445,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
                   </span>
                   {e.trade ? (
                     <span className="flex items-center gap-2">
-                      {e.sub ? <span className="type-label text-muted-foreground">{e.sub}</span> : <RatingCell t={e.trade} />}
+                      {e.sub ? <span className="type-label text-muted-foreground">{e.sub}</span> : <RatingCell t={e.trade} linkUngraded={false} />}
                     </span>
                   ) : e.sub ? (
                     <span className="type-label text-muted-foreground">{e.sub}</span>

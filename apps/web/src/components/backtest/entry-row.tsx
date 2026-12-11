@@ -3,11 +3,13 @@
 import { attachmentFileProblem, deriveEntry, instrumentSpec, MAX_PARTIALS, PIP_VALUE_DEFAULT_CURRENCY, instrumentWords, isOverRiskCap, parseWallTime, quickEntryForm, quickExcursionCheck, type CurrencyRates, type ExitReason, type Instrument, type QuickEntryRow, type TradingSettings } from "@chartemis/core";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
-import { ChevronRight, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
+import { ChevronRight, HelpCircle, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { isTypingTarget } from "@/components/grading/keys";
 import { RValue } from "@/components/r-value";
+import { ShortcutSheet } from "@/components/shell/shortcut-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -38,6 +40,20 @@ import { completePrice, readPrice, typoChecks, usualStopDistance } from "./price
  * Esc clears the row (its date, side and pair stay), with Restore; it never saves (Q191, Ikram 8 Dec
  * 2026: Esc cancels everywhere else in the app).
  */
+
+export const BACKTEST_KEYS: readonly (readonly [string, string])[] = [
+  ["B", "Long"],
+  ["S", "Short"],
+  ["N", "Close on next day"],
+  ["D", "Next market day (weekends skipped)"],
+  ["T", "Exit at target"],
+  ["L", "Exit at stop"],
+  ["E", "Exit at entry"],
+  ["Enter", "Save and grade"],
+  ["Shift+Enter", "Save, grade later"],
+  ["Esc", "Clear row (or remove partial / MAE line)"],
+  ["?", "Show or hide these keys"],
+];
 
 export type QuickSaveResult = { readonly ok: true; readonly id: string; readonly rev: number; readonly note?: string } | { readonly ok: false; readonly message: string };
 
@@ -702,6 +718,19 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     </div>
   );
 
+  const [keysOpen, setKeysOpen] = useState(false);
+
+  useEffect(() => {
+    const onWindowKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key !== "?") return;
+      if (isTypingTarget(e.target)) return;
+      e.preventDefault();
+      setKeysOpen((open) => !open);
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => window.removeEventListener("keydown", onWindowKey);
+  }, []);
+
   return (
     // Plain letters are this row's (B, S, N): the shell's shortcuts pause on the page, so a slipped focus never leaves a half-typed trade.
     <section
@@ -719,11 +748,23 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         if (takeShot([...e.dataTransfer.files])) e.preventDefault();
       }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="type-card-title">
           Next trade{instrument ? ` · ${instrument.label}` : ""}
         </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Keyboard shortcuts"
+          aria-keyshortcuts="?"
+          title="Keyboard shortcuts"
+          onClick={() => setKeysOpen(true)}
+        >
+          <HelpCircle aria-hidden strokeWidth={1.5} className="size-4" />
+        </Button>
       </div>
+      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Backtest entry shortcuts" items={BACKTEST_KEYS} />
       {zoneHref ? (
         <p className="type-label -mt-2 text-muted-foreground">
           {`Times as your chart shows them, in ${zoneName(zone)}${chartZone ? "" : " (your own zone)"}. `}
@@ -850,7 +891,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           className="-ml-2 self-end"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
-          tabIndex={-1}
           aria-label="Next market day"
           aria-keyshortcuts="D"
           title="Next market day (weekends skipped)"
@@ -864,7 +904,6 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           aria-pressed={row.nextDay}
           aria-keyshortcuts="N"
           onClick={toggleNextDay}
-          tabIndex={-1}
           onKeyDown={(e) => {
             // Enter saves, as everywhere in the row; Space toggles.
             if (e.key === "Enter") {
@@ -893,8 +932,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   role="radio"
                   aria-checked={on}
                   aria-keyshortcuts={dir === "long" ? "B" : "S"}
-                  // B and S set the side, so Tab goes from Close straight to Entry (V1.2 P1).
-                  tabIndex={-1}
+                  // Standard WAI-ARIA roving tabIndex so keyboard-only users can Tab to Side and switch with arrows (P1-1 / D4).
+                  tabIndex={on ? 0 : -1}
                   onClick={() => setSide(dir)}
                   onKeyDown={(e) => {
                     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -942,7 +981,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   type="button"
                   aria-pressed={on}
                   aria-keyshortcuts={src === "target" ? "T" : src === "stop" ? "L" : "E"}
-                  tabIndex={-1}
+                  tabIndex={!shownRow[src].trim() ? -1 : undefined}
                   onClick={() => exitAt(src)}
                   className={cn(
                     "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",

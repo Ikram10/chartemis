@@ -3,6 +3,7 @@
 import { groupReleases, NEWS_CATALOGUE, newsRestriction, wallTime, zonedWallTimeToUtc, type NewsMode, type NewsReleaseSetting, type TradingSettings } from "@chartemis/core";
 import { Pick } from "@/components/settings/form-parts";
 import { Switch } from "@/components/ui/switch";
+import { focusSoon } from "@/components/editing/editing";
 import { Issues, NumberInput, SaveBar } from "./parts";
 import { issueFor, useIssues, useSettings } from "./store";
 
@@ -123,7 +124,7 @@ export function NewsSettingsPage() {
                           rule &&
                           setRelease(
                             entry.key,
-                            { mode, minutes: mode === "window" ? (rule.minutes ?? template?.releases.find((r) => r.mode === "window")?.minutes ?? null) : null },
+                            { mode, minutes: mode === "window" ? (rule.minutes ?? template?.releases.find((r) => r.mode === "window")?.minutes ?? 15) : null },
                             `${entry.label}: ${MODES.find((m) => m.value === mode)!.label.toLowerCase()}.`,
                           )
                         }
@@ -163,13 +164,16 @@ export function NewsSettingsPage() {
           <Switch
             id="cancel-lead"
             checked={news.cancelPendingMinutesBefore !== null}
-            disabled={news.cancelPendingMinutesBefore === null && templateLead === null}
-            onCheckedChange={(on) => set((n) => ({ ...n, cancelPendingMinutesBefore: on ? templateLead : null }), on ? "Cancel limits before releases on." : "Cancel limits rule off.")}
+            onCheckedChange={(on) => {
+              set((n) => ({ ...n, cancelPendingMinutesBefore: on ? (templateLead ?? 15) : null }), on ? "Cancel limits before releases on." : "Cancel limits rule off.");
+              if (on) focusSoon("cancel-lead-input");
+            }}
           />
           <label htmlFor="cancel-lead" className="type-body">
             Cancel unfilled limit orders
           </label>
           <NumberInput
+            id="cancel-lead-input"
             label="Minutes before a release you block"
             step={1}
             min={0}

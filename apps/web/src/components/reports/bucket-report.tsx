@@ -69,10 +69,6 @@ function useBucketLabel(section: BucketSection) {
   };
 }
 
-function LowSample({ trades }: { trades: number }) {
-  return <LowSamplePill text={`${plural(trades)}: fewer than 10, so the figures are greyed.`} />;
-}
-
 /** Horizontal bars, one per bucket; coloured by the sign shown (Q76), greyed under ~10 trades with a loss outline kept. */
 function BucketChart({ title, buckets, metric, labelOf }: { title: string; buckets: readonly RepBucket[]; metric: Metric; labelOf: (b: RepBucket, i: number) => string }) {
   const { mode, base, step, currency } = useShownAmountMode();
@@ -199,7 +195,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
 }
 
 /** `compact`: chart beside the table from 1440px, not 1536 (the backtest Stats page, V1.2 P1). */
-function Section({ section, compact = false }: { section: BucketSection; compact?: boolean }) {
+function Section({ section, compact = false, showLowSample = false }: { section: BucketSection; compact?: boolean; showLowSample?: boolean }) {
   const netLabel = useNetLabel();
   const [variant, setVariant] = useState(section.variants?.[0]?.id ?? "");
   const [metric, setMetric] = useState<Metric>("net");
@@ -221,7 +217,7 @@ function Section({ section, compact = false }: { section: BucketSection; compact
             <h2 id={`${section.id}-title`} className="type-card-title">
               {section.title}
             </h2>
-            {traded.some((b) => isSmallSample(b.trades)) ? (
+            {showLowSample && traded.some((b) => isSmallSample(b.trades)) ? (
               <LowSamplePill
                 text={`${traded.filter((b) => isSmallSample(b.trades)).length} of ${traded.length} ${traded.length === 1 ? "bucket has" : "buckets have"} fewer than 10 trades; their figures are greyed.`}
               />
@@ -270,7 +266,6 @@ function HeadlineCard({ label, bucket, name, hero = false, countShown = false, c
       <div className={cn(hero ? "type-kpi-hero" : "type-kpi")}>{children}</div>
       <p className="type-label flex items-center gap-2 text-muted-foreground">
         {countShown ? null : plural(bucket.trades)}
-        {small ? <LowSample trades={bucket.trades} /> : null}
       </p>
     </section>
   );
@@ -314,8 +309,16 @@ function Headline({ section }: { section: BucketSection }) {
 /** A report made of bucket cards (Day & Time, Symbols, Risk, Mood & psychology), headed by its first card's ranking. */
 export function BucketReport({ sections, intro, headline = sections[0]?.id, compact = false }: { sections: readonly BucketSection[]; intro?: ReactNode; headline?: string | null; compact?: boolean }) {
   const lead = sections.find((s) => s.id === headline);
+  const shownSections = sections.filter((s) => !(s.hideIfSingle && s.buckets.filter((b) => b.trades > 0).length < 2));
+  const hasLowSample = shownSections.some((s) => s.buckets.some((b) => b.trades > 0 && isSmallSample(b.trades)));
   return (
     <div className="flex flex-col gap-6">
+      {hasLowSample ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <LowSamplePill text="Buckets with fewer than 10 trades have their figures greyed." />
+          <span className="type-label text-muted-foreground">Figures from fewer than 10 trades are greyed.</span>
+        </div>
+      ) : null}
       {lead ? <Headline section={lead} /> : null}
       {intro}
       {sections.map((s) => (
@@ -456,7 +459,6 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
           <p className={cn("type-kpi-hero tabular-nums", smallRatio && "text-muted-foreground")}>{ratioR === null ? "—" : ratio(ratioR)}</p>
           <p className="type-label flex items-center gap-2 text-muted-foreground">
             {plural(view.win.trades)} won · {plural(view.loss.trades)} lost
-            {smallRatio && ratioR !== null ? <LowSample trades={Math.min(view.win.trades, view.loss.trades)} /> : null}
           </p>
         </section>
         {SIDES.map((s) => {
@@ -468,7 +470,6 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
               <div className="type-kpi">{side.net ? <AmountText amount={side.net} muted={small} /> : <span className="text-muted-foreground">—</span>}</div>
               <p className="type-label flex items-center gap-2 text-muted-foreground">
                 {plural(side.trades)}
-                {side.trades && small ? <LowSample trades={side.trades} /> : null}
               </p>
             </section>
           );

@@ -80,22 +80,23 @@ export function OverviewTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="type-micro text-muted-foreground">Results showing</p>
-        <Select items={SHOWING} value={gross ? "gross" : "net"} onValueChange={(v) => v && setShowing(v as "net" | "gross")} disabled={!grossAllowed}>
-          <SelectTrigger aria-label="Results showing" className="h-8 w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SHOWING.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {!grossAllowed ? <InfoTip label="Why only net" text="R is always net of costs; gross is shown in $, % and pips." /> : null}
-      </div>
+      {grossAllowed ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="type-micro text-muted-foreground">Results showing</p>
+          <Select items={SHOWING} value={gross ? "gross" : "net"} onValueChange={(v) => v && setShowing(v as "net" | "gross")}>
+            <SelectTrigger aria-label="Results showing" className="h-8 w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SHOWING.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
 
       <section aria-labelledby="your-stats" className="card-surface flex flex-col gap-5 p-5">
         <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
@@ -236,9 +237,11 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
             <AmountText amount={total} />
           </Row>
-          <Row label={gross ? "Average trade, gross" : "Average trade"}>
-            {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
-          </Row>
+          {gross || (mode !== "r" && mode !== "privacy") ? (
+            <Row label={gross ? "Average trade, gross" : "Average trade"}>
+              {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
+            </Row>
+          ) : null}
           <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`} hint="The same figure as the average realized R: net R ÷ closed trades with an R.">
             <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
           </Row>

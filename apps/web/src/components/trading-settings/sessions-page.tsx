@@ -136,6 +136,12 @@ export function SessionsSettingsPage() {
       .filter(Boolean),
   );
   const templateAnchor = template?.settings.anchorZone ?? null;
+  const fallbackAnchor =
+    (templateAnchor && templateAnchor !== settings.timeZone && anchorable.some((z) => z.value === templateAnchor) ? templateAnchor : null) ??
+    (settings.timeZone !== "America/New_York" && anchorable.some((z) => z.value === "America/New_York") ? "America/New_York" : null) ??
+    (settings.timeZone !== "Europe/London" && anchorable.some((z) => z.value === "Europe/London") ? "Europe/London" : null) ??
+    anchorable.find((z) => z.value !== settings.timeZone)?.value ??
+    null;
 
   const updateSession = (id: string, patch: Partial<SessionSetting>, label: string) =>
     set((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }), label);
@@ -205,8 +211,11 @@ export function SessionsSettingsPage() {
               <Switch
                 id="anchor"
                 checked={settings.anchorZone !== null}
-                disabled={settings.anchorZone === null && !templateAnchor}
-                onCheckedChange={(on) => set((s) => ({ ...s, anchorZone: on ? templateAnchor : null }), on ? "Following another zone's clock." : "Plain times in your zone.")}
+                disabled={settings.anchorZone === null && !fallbackAnchor}
+                onCheckedChange={(on) => {
+                  set((s) => ({ ...s, anchorZone: on ? fallbackAnchor : null }), on ? "Following another zone's clock." : "Plain times in your zone.");
+                  if (on) focusSoon("anchor-zone");
+                }}
               />
               <label htmlFor="anchor" className="type-label text-muted-foreground">
                 Follow another zone&apos;s clock

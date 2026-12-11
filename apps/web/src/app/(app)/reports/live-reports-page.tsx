@@ -64,7 +64,7 @@ async function categoriesFor(pathname: string) {
 export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab; category?: string; searchParams: Promise<ParamsInput> }) {
   const pathname = reportsPath(tab, category);
   return (
-    <AppShell active="reports" variant="app">
+    <AppShell active="reports" variant="app" collapseAtLg>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
@@ -109,7 +109,7 @@ async function Nav({ tab, category, pathname, searchParams }: { tab: LiveTab; ca
 /** The whole page's placeholder, for a page that must read before it can draw its frame (a tag report checks its category). */
 export function ReportsPageSkeleton({ tab }: { tab: LiveTab }) {
   return (
-    <AppShell active="reports" variant="app">
+    <AppShell active="reports" variant="app" collapseAtLg>
       <div className="flex flex-col gap-6">
         <div aria-hidden className="h-16" />
         <BodySkeleton tab={tab} />

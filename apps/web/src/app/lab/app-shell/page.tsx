@@ -17,6 +17,7 @@ export default function LabAppShell() {
         account={null}
         viewMode={<ViewModeSwitch />}
         gettingStarted={<LabGettingStarted steps={SETUP_STATES.dayOne.steps} />}
+        kpis={null}
         nextStep={<DashboardNextStep activeAccounts={0} totalAccounts={0} accountsPath="/lab/settings/accounts" guided />}
       />
     </StreakProvider>

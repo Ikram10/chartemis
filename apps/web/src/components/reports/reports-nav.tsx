@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { ExportPdfButton, PrintSlogan } from "./export-pdf";
-import { cn } from "@/lib/utils";
-
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BUCKET_TABS, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
+import { cn } from "@/lib/utils";
+import { ExportPdfButton, PrintSlogan } from "./export-pdf";
 
 export type { BucketTab, ReportsTab, ToolTab } from "@/lib/reports/tabs";
 
@@ -15,7 +17,7 @@ export interface ReportsNavProps {
   readonly category?: string;
   /** "/lab/reports" or "/reports". */
   readonly basePath: string;
-  /** The tag reports, listed under Edge. */
+  /** The tag categories (in-page pills live inside TagReport; nav uses one "Tags" entry, P1-6 / D5). */
   readonly categories: readonly { readonly id: string; readonly label: string }[];
   /** Tabs shown; the live app hides the ones not built yet (3R-iv). */
   readonly tabs?: readonly ReportsTab[];
@@ -31,145 +33,175 @@ interface Entry {
   readonly key: string;
   readonly tab: ReportsTab;
   readonly path: string;
-  readonly label: ReactNode;
+  readonly label: string;
   readonly active: boolean;
-  readonly indent?: boolean;
 }
 
-const linkClass = (active: boolean, indent = false) =>
+const linkClass = (active: boolean) =>
   cn(
     "type-body flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-    indent && "lg:pl-5",
     active ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
   );
 
-/**
- * Reports navigation (V1.1 P1-3, v1-trader-review §4): one left sub-nav in four groups, Summary ·
- * Edge · Review · Tools, in place of the tab row and its two menus, so every report is one click away
- * and the one you are on is named. Below `lg` the same links scroll in one row.
- */
 /** The groups opened this visit, so moving between reports doesn't fold them again. */
 let rememberedGroups: ReadonlySet<string> = new Set();
 
+/**
+ * Reports navigation (V1.1 P1-3; P1-6 / Decision D5):
+ * - Four groups on `lg+`: Summary · Edge (8 items, with one "Tags" entry whose categories sit as
+ *   in-page pills inside TagReport) · Review · Tools.
+ * - Below `lg`: a compact `"Report: [Name] ▾"` selector with Export PDF beside it.
+ */
 export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "", exportPdf = false }: ReportsNavProps) {
+  const router = useRouter();
   const q = query ? `?${query}` : "";
   const shows = (t: ReportsTab) => tabs.includes(t);
-  const entry = (t: ReportsTab, label: ReactNode, path: string = t): Entry => ({ key: path, tab: t, path, label, active: tab === t && t !== "tags" });
+  const entry = (t: ReportsTab, label: string, path: string = t): Entry => ({
+    key: path,
+    tab: t,
+    path,
+    label,
+    active: tab === t,
+  });
+
+  const firstCategory = categories[0]?.id;
+  const tagsPath = firstCategory ? `tags/${firstCategory}` : "tags";
 
   const groups: { title: string; entries: Entry[] }[] = [
-    { title: "Summary", entries: [entry("performance", "Performance"), entry("overview", "Overview"), entry("calendar", "Calendar")] },
+    {
+      title: "Summary",
+      entries: [entry("performance", "Performance"), entry("overview", "Overview"), entry("calendar", "Calendar")],
+    },
     {
       title: "Edge",
       entries: [
         entry("models", "Models and rules"),
-        ...categories.map((c) => ({ key: `tags/${c.id}`, tab: "tags" as const, path: `tags/${c.id}`, label: c.label, active: tab === "tags" && category === c.id, indent: true })),
+        { key: "tags", tab: "tags", path: tagsPath, label: "Tags", active: tab === "tags" },
         ...BUCKET_TABS.map((b) => entry(b.id, b.label)),
       ],
     },
     {
       title: "Review",
-      entries: [
-        entry(
-          "recaps",
-          <>
-            Recaps &amp; Insights
-          </>,
-        ),
-        entry("compare", "Compare"),
-      ],
+      entries: [entry("recaps", "Recaps & Insights"), entry("compare", "Compare")],
     },
-    { title: "Tools", entries: TOOL_TABS.map((b) => entry(b.id, b.label)) },
+    {
+      title: "Tools",
+      entries: TOOL_TABS.map((b) => entry(b.id, b.label)),
+    },
   ];
 
-  // UI upgrade PR 4 (Ikram, 10 Dec 2026): from `lg` only the group you are in stays open; the others
-  // fold to their title, one click to open. Below `lg` every link stays in the one scrolling row.
-  // Groups you opened stay open as you move between reports (kept for this visit, not stored).
+  const visibleGroups = groups
+    .map((g) => ({ title: g.title, entries: g.entries.filter((e) => shows(e.tab)) }))
+    .filter((g) => g.entries.length > 0);
+
+  const flatEntries = visibleGroups.flatMap((g) => g.entries);
+  const currentEntry = flatEntries.find((e) => e.active) ?? flatEntries[0];
+  const activeCategoryLabel = tab === "tags" && category ? categories.find((c) => c.id === category)?.label : undefined;
+  const mobileLabel = activeCategoryLabel ? `Tags · ${activeCategoryLabel}` : (currentEntry?.label ?? "Reports");
+  const selectItems = flatEntries.map((e) => ({
+    value: e.path,
+    label: e.active && activeCategoryLabel ? `Report: Tags · ${activeCategoryLabel}` : `Report: ${e.label}`,
+  }));
+
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(rememberedGroups));
+
   return (
     <>
-      <nav aria-label="Reports" className="relative flex flex-col gap-3 print:hidden max-lg:-mx-1 max-lg:overflow-x-auto max-lg:pb-1">
-        <div className="flex gap-4 max-lg:flex-row lg:flex-col">
-          {groups.map((g) => {
-            const shown = g.entries.filter((e) => shows(e.tab));
-            if (!shown.length) return null;
-            const tagsHere = shown.some((e) => e.tab === "tags");
-            return (
-              <div key={g.title} className="flex shrink-0 gap-1 max-lg:flex-row max-lg:items-center lg:flex-col">
-                {(() => {
-                  const current = shown.some((e) => e.active);
-                  const open = current || opened.has(g.title);
-                  return (
-                    <>
-                      <p className="type-micro px-2.5 text-muted-foreground lg:hidden max-lg:sr-only">{g.title}</p>
-                      {current ? (
-                        // The group you are in stays open: a plain heading, not a control that can't act.
-                        <p className="type-micro flex h-7 items-center gap-1 px-2.5 text-muted-foreground max-lg:hidden">
-                          <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 rotate-90" />
-                          {g.title}
-                        </p>
-                      ) : (
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        aria-controls={`reports-nav-${g.title}`}
-                        onClick={() =>
-                          setOpened((o) => {
-                            const next = new Set(o);
-                            if (next.has(g.title)) next.delete(g.title);
-                            else next.add(g.title);
-                            rememberedGroups = next;
-                            return next;
-                          })
-                        }
-                        className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:hidden"
-                      >
-                        <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
-                        {g.title}
-                        {open ? null : (
-                          <span className="ml-auto tabular-nums">
-                            <span aria-hidden>{shown.length}</span>
-                            <span className="sr-only">{`, ${shown.length} ${shown.length === 1 ? "report" : "reports"}`}</span>
-                          </span>
-                        )}
-                      </button>
-                      )}
-                      <GroupLinks id={`reports-nav-${g.title}`} label={g.title} open={open}>
+      <nav aria-label="Reports" className="relative flex flex-col gap-3 print:hidden">
+        {/* Mobile & tablet (<lg): clean selector + Export PDF instead of an overflowing 20-link strip. */}
+        <div className="flex flex-wrap items-center gap-2 lg:hidden">
+          <div className="min-w-0 flex-1">
+            <Select
+              items={selectItems}
+              value={currentEntry?.path ?? ""}
+              onValueChange={(nextPath) => {
+                if (!nextPath) return;
+                router.push(`${basePath}/${nextPath}${q}` as Route);
+              }}
+            >
+              <SelectTrigger aria-label={`Report: ${mobileLabel}`} className="h-10 w-full justify-between">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {visibleGroups.map((g) => (
+                  <SelectGroup key={g.title}>
+                    <SelectLabel>{g.title}</SelectLabel>
+                    {g.entries.map((e) => (
+                      <SelectItem key={e.key} value={e.path}>
+                        {e.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {exportPdf ? (
+            <div className="shrink-0">
+              <ExportPdfButton />
+            </div>
+          ) : null}
+        </div>
 
-                  {shown.map((e, i) => (
+        {/* Desktop (lg+): four collapsible groups in the left rail. */}
+        <div className="hidden flex-col gap-4 lg:flex">
+          {visibleGroups.map((g) => {
+            const current = g.entries.some((e) => e.active);
+            const open = current || opened.has(g.title);
+            return (
+              <div key={g.title} className="flex flex-col gap-1">
+                {current ? (
+                  <p className="type-micro flex h-7 items-center gap-1 px-2.5 text-muted-foreground">
+                    <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 rotate-90" />
+                    {g.title}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`reports-nav-${g.title}`}
+                    onClick={() =>
+                      setOpened((o) => {
+                        const next = new Set(o);
+                        if (next.has(g.title)) next.delete(g.title);
+                        else next.add(g.title);
+                        rememberedGroups = next;
+                        return next;
+                      })
+                    }
+                    className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
+                    {g.title}
+                    {open ? null : (
+                      <span className="ml-auto tabular-nums">
+                        <span aria-hidden>{g.entries.length}</span>
+                        <span className="sr-only">{`, ${g.entries.length} ${g.entries.length === 1 ? "report" : "reports"}`}</span>
+                      </span>
+                    )}
+                  </button>
+                )}
+                <ul id={`reports-nav-${g.title}`} aria-label={g.title} className={cn("flex flex-col gap-0.5", !open && "hidden")}>
+                  {g.entries.map((e) => (
                     <li key={e.key}>
-                      {/* "Tags" heads the tag reports, so each one reads as part of it. */}
-                      {tagsHere && e.tab === "tags" && shown[i - 1]?.tab !== "tags" ? <p className="type-micro px-2.5 pt-1 pb-0.5 text-muted-foreground max-lg:hidden">Tags</p> : null}
-                      <Link href={`${basePath}/${e.path}${q}`} aria-current={e.active ? "page" : undefined} className={linkClass(e.active, e.indent)}>
-                        {e.tab === "tags" ? <span className="lg:hidden">Tags: </span> : null}
+                      <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={linkClass(e.active)}>
                         {e.label}
                       </Link>
                     </li>
                   ))}
-                      </GroupLinks>
-                    </>
-                  );
-                })()}
+                </ul>
               </div>
             );
           })}
         </div>
         {exportPdf ? (
-          <div className="px-1 max-lg:hidden">
+          <div className="hidden px-1 lg:block">
             <ExportPdfButton />
           </div>
         ) : null}
       </nav>
       {exportPdf ? <PrintSlogan /> : null}
     </>
-  );
-}
-
-/** A group's links: always shown in the row below `lg`; folded from `lg` unless open. */
-function GroupLinks({ id, label, open, children }: { id: string; label: string; open: boolean; children: ReactNode }) {
-  return (
-    <ul id={id} aria-label={label} className={cn("flex gap-0.5 max-lg:flex-row lg:flex-col", !open && "lg:hidden")}>
-      {children}
-    </ul>
   );
 }
 

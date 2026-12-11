@@ -19,7 +19,7 @@ import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
-import { dismissGettingStarted } from "@/lib/onboarding/actions";
+import { applyOnboardingSetup, dismissGettingStarted } from "@/lib/onboarding/actions";
 import { loadSetupProgress } from "@/lib/onboarding/data";
 import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
@@ -74,7 +74,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       controls={<FilterControls pathname="/" />}
       chips={<FilterChips pathname="/" />}
       kpis={
-        <Suspense fallback={<EmptyKpis />}>
+        <Suspense fallback={null}>
           <WithSteps notice pathname="/">
             <Kpis searchParams={searchParams} />
           </WithSteps>
@@ -126,7 +126,12 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
     return <FiguresUnavailable />;
   }
   const { dataset, trades, filtered, range } = scoped;
-  if (!dataset.trades.length) return <EmptyKpis />;
+  if (!dataset.trades.length) {
+    // P1-7 / C7: hide the 5 empty "—" KPI boxes while Getting started is active so onboarding owns the screen.
+    const progress = await loadSetupProgress("/");
+    if (progress && showGettingStarted(progress.steps, progress.dismissed)) return null;
+    return <EmptyKpis />;
+  }
   if (!trades.length) return <NoMatches />;
   const accounts = dataset.accounts.map((a) => ({ currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance, trades: trades.filter((t) => t.accountId === a.id) }));
   const narrowed = filtered || range.preset !== "all";
@@ -262,7 +267,9 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
 
 async function Setup() {
   const progress = await loadSetupProgress("/");
-  return progress && showGettingStarted(progress.steps, progress.dismissed) ? <GettingStarted steps={progress.steps} setupHref="/models" onDismiss={dismissGettingStarted} /> : null;
+  return progress && showGettingStarted(progress.steps, progress.dismissed) ? (
+    <GettingStarted steps={progress.steps} setupHref="/models" onDismiss={dismissGettingStarted} onApplySetup={applyOnboardingSetup} />
+  ) : null;
 }
 
 /**

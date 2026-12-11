@@ -67,8 +67,8 @@ export function SampleSized({ trades, threshold = SMALL_SAMPLE, children, classN
           className,
         )}
       >
-        {/* Greyed by colour, not opacity, so the text keeps its contrast; marked in words too. */}
-        <span className="text-muted-foreground underline decoration-dotted underline-offset-4 **:text-muted-foreground">
+        {/* Greyed by colour, not opacity, so the text keeps its contrast; no dotted underline on hero/KPI numerals (P1-6). */}
+        <span className="text-muted-foreground **:text-muted-foreground">
           {children}
         </span>
         {count}

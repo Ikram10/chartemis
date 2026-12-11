@@ -157,7 +157,7 @@ export function AppDashboard({
         <PageHeader title="Dashboard" soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
         {gettingStarted}
         {today}
-        {kpis ?? <EmptyKpis />}
+        {kpis === undefined ? <EmptyKpis /> : kpis}
         {/* Once trades exist the charts follow the KPI row (Ikram, 29 Nov 2026: row 2 above the fold);
             the Today card and the challenge cards come after them. Before any trade there are no
             charts, so the challenge cards sit under the KPI row as before. */}

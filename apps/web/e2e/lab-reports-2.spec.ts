@@ -91,10 +91,10 @@ test("Recap privacy: R shows, money does not", async ({ page }) => {
   await expect(page.getByRole("main")).not.toContainText(/\$\d/);
 });
 
-test("Recap: Fix this first is greyed with its sample sizes; rule breaks give their reason", async ({ page }) => {
+test("Recap: Fix this first is greyed with its sample sizes; one Low sample pill on screen; rule breaks give their reason", async ({ page }) => {
   await open(page, "/lab/reports/recaps/monthly-2026-11-01");
+  await expect(page.getByText("Low sample", { exact: true })).toHaveCount(1);
   const fix = page.locator("section[aria-labelledby=fix-first]");
-  await expect(fix).toContainText("Low sample");
   await expect(fix).toContainText("n = 1 mistake trade, baseline n = 6 clean trades");
   const breaks = page.locator("section[aria-labelledby=rule-breaks]");
   await expect(breaks).toContainText("Hard rule missed: DXY swept and closed back inside on M15, before entry.");
@@ -115,8 +115,8 @@ test("Day & time: Monday to Friday always; the time card switches bucket size", 
   const time = page.locator("section[aria-labelledby=time-title]");
   await time.getByRole("radio", { name: "15 minutes" }).click();
   await expect(time.getByRole("radio", { name: "15 minutes" })).toHaveAttribute("aria-checked", "true");
-  // Every bucket is under 10 trades on the fixture month, so each is marked low sample.
-  await expect(weekday.getByText("Low sample").first()).toBeVisible();
+  // Capped to one Low sample pill per screen (P1-6).
+  await expect(page.getByText("Low sample", { exact: true })).toHaveCount(1);
 });
 
 test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => {

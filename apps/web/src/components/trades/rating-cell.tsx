@@ -1,11 +1,23 @@
+import type { Route } from "next";
+import Link from "next/link";
 import { StarRating } from "@/components/star-rating";
 import type { TradeListRow } from "@/lib/trades/mapping";
 
 /**
  * A trade's stored grade in a table or day card (4C-ii): the compact stars, the A+ laurel and the
  * rule-break flags, as in the approved lab table. The laurel waits for a usable stop (Q80).
+ * Ungraded live rows offer a direct `Grade` link (P1-5).
  */
-export function RatingCell({ t }: { t: Pick<TradeListRow, "tradeType" | "rating" | "graded" | "rStatus"> }) {
+export function RatingCell({
+  t,
+  gradeBasePath = "/grade",
+  linkUngraded = true,
+}: {
+  t: Pick<TradeListRow, "id" | "tradeType" | "rating" | "graded" | "rStatus">;
+  gradeBasePath?: string;
+  /** Set false when rendered inside an interactive row `<Link>` or `<button>` (e.g. Notebook trade list). */
+  linkUngraded?: boolean;
+}) {
   if (t.tradeType !== "live") return <span className="text-muted-foreground">—</span>;
   if (t.rating)
     return (
@@ -21,5 +33,13 @@ export function RatingCell({ t }: { t: Pick<TradeListRow, "tradeType" | "rating"
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;
-  return <span className="type-label text-muted-foreground">Not graded</span>;
+  if (!linkUngraded) return <span className="type-label text-muted-foreground">Not graded</span>;
+  return (
+    <Link
+      href={`${gradeBasePath}/${t.id}` as Route}
+      className="type-label inline-flex items-center rounded-sm font-medium text-muted-foreground underline-offset-4 transition-colors duration-(--duration-ui) hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      Grade
+    </Link>
+  );
 }

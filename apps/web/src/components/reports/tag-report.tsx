@@ -58,9 +58,9 @@ function Headline({ label, row, ties, children, hero = false }: { label: string;
         {tie ? <span className="type-label ml-2 font-normal text-muted-foreground">· {tie}</span> : null}
       </p>
       {children ? (
-        <SampleSized trades={row.trades} pill>{children}</SampleSized>
+        <SampleSized trades={row.trades}>{children}</SampleSized>
       ) : (
-        <SampleSized trades={row.trades} pill>
+        <SampleSized trades={row.trades}>
           <span className="sr-only">{plural(row.trades)}</span>
         </SampleSized>
       )}

@@ -32,7 +32,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
   // Compare and Recaps choose their own trades: no header filters there, as on /reports.
   const own = tab === "compare" || tab === "recaps";
   return (
-    <AppShell active="reports" variant="app" now={LAB_NOW}>
+    <AppShell active="reports" variant="app" now={LAB_NOW} collapseAtLg>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"

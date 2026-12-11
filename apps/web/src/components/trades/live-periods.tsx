@@ -175,6 +175,7 @@ function Disclosure({ ref, open, onToggle, controls, children }: { ref?: React.R
 interface TableProps {
   readonly timeZone: string;
   readonly currencyOf: Readonly<Record<string, string>>;
+  readonly startBalanceOf?: Readonly<Record<string, number>>;
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
@@ -233,7 +234,7 @@ export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: 
         <PeriodStatsGrid f={day.figures} />
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} opened="time" bare />
+        <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="time" bare />
       </div>
     </article>
   );
@@ -324,7 +325,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
         </div>
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} opened="day-time" bare />
+        <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="day-time" bare />
       </div>
     </article>
   );
@@ -422,7 +423,7 @@ export function AllTimeHero({ f, capped, scope }: { f: PeriodFigures; capped: bo
       <p className="type-label text-muted-foreground tabular-nums">
         {plural(f.trades, "trade")} · {f.wins} W · {f.breakevens} BE · {f.losses} L{f.withR < f.trades ? ` · ${f.withR} with R` : ""}
       </p>
-      {capped ? <p className="type-label text-muted-foreground">Your newest 500 trades, whole weeks only. Older trades are in the Table view.</p> : null}
+      {capped ? <p className="type-label text-muted-foreground">Your newest 20,000 trades, whole weeks only.</p> : null}
     </section>
   );
 }

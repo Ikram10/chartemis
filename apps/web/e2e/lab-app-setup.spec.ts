@@ -22,12 +22,17 @@ for (const theme of THEMES)
       expect(results.violations).toEqual([]);
     });
 
-test("day one: Getting started leads at 0 of 5 with the London/NY FX setup first, and no Today card or Soon", async ({ page }) => {
+test("day one: Getting started offers 3 market-neutral starter setups, hides empty KPIs, and supports Dismiss/Undo (P1-7 / C7)", async ({ page }) => {
   await open(page, "/lab/app-shell");
   const card = page.locator("section[aria-labelledby=getting-started]");
   await expect(card).toContainText("0 of 5 done");
-  await expect(card.getByRole("listitem")).toHaveCount(5);
-  await expect(card.getByRole("link", { name: "Use the London/NY FX setup" })).toHaveAttribute("href", "/lab/models");
+  await expect(card.getByRole("list", { name: "Starter setups" }).getByRole("listitem")).toHaveCount(3);
+  await expect(card.locator("ol > li")).toHaveCount(5);
+  await expect(card.getByRole("link", { name: "Use London/NY FX" })).toHaveAttribute("href", "/lab/models");
+  await expect(card.getByRole("link", { name: "Use US Indices / Futures" })).toHaveAttribute("href", "/lab/models");
+  await expect(card.getByRole("link", { name: "Start blank" })).toHaveAttribute("href", "/lab/settings/sessions");
+  // Empty KPI boxes stay hidden while Getting started owns the screen.
+  await expect(page.getByRole("region", { name: "Key figures" })).toHaveCount(0);
   // Each step opens the page that completes it.
   await expect(card.getByRole("link", { name: "Set up your time zone and sessions" })).toHaveAttribute("href", "/lab/settings/sessions");
   await expect(card.getByRole("link", { name: "Set up your instruments" })).toHaveAttribute("href", "/lab/settings/instruments");

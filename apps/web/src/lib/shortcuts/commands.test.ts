@@ -22,6 +22,37 @@ describe("commands", () => {
     expect(matchCommands(list, "zzz")).toEqual([]);
   });
 
+  it("registers all core live routes including Weekly review (G W), Tags, bucket reports, tools, and Backtest sub-routes (P1-1)", () => {
+    const hrefs = new Set(commandsFor("app").map((c) => c.href));
+    for (const expected of [
+      "/review",
+      "/today/close",
+      "/trades/day",
+      "/trades/week",
+      "/models/new",
+      "/notebook/templates",
+      "/progress/edit",
+      "/reports/tags",
+      "/reports/day-time",
+      "/reports/symbols",
+      "/reports/grades",
+      "/reports/risk",
+      "/reports/wins-losses",
+      "/reports/psychology",
+      "/reports/compare",
+      "/reports/what-if",
+      "/reports/pivot",
+      "/reports/custom-stats",
+      "/backtest/new",
+      "/backtest/compare",
+      "/backtest/stats",
+      "/settings/accounts/add",
+    ]) {
+      expect(hrefs.has(expected), `missing ${expected}`).toBe(true);
+    }
+    expect(CHORD_KEYS.w).toBe("review");
+  });
+
   it("pauses letter shortcuts in fields, with modifiers and on pages with their own keys", () => {
     expect(shortcutAllowed(plain, null, false)).toBe(true);
     expect(shortcutAllowed({ ...plain, ctrlKey: true }, null, false)).toBe(false);

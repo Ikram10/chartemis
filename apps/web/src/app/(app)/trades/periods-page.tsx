@@ -7,13 +7,13 @@ import { dateKeyIn, type Insight } from "@chartemis/core";
 import { loadDataset } from "@/lib/analytics/dataset";
 import { insightsByDay } from "@/lib/insights/build";
 import { loadInsights } from "@/lib/insights/live";
-import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
+import { AccountControl, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { LivePeriodsView, LiveViewTabs, type LiveTradesView } from "@/components/trades/live-periods";
 import { NoTrades } from "@/components/trades/live-trade-table";
 import { buttonVariants } from "@/components/ui/button";
-import { loadTrades, TRADES_PAGE } from "@/lib/trades/data";
+import { loadTrades, MAX_TRADES_READ } from "@/lib/trades/data";
 import { NoMatches } from "@/components/filters/filter-scope";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { dayKeyOf, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
@@ -36,7 +36,7 @@ export function TradesFrame({ view, pathname, children }: { view: LiveTradesView
           controls={<FilterControls pathname={pathname} />}
           chips={<FilterChips pathname={pathname} />}
           account={<AccountControl pathname={pathname} />}
-          viewMode={<UnitControl pathname={pathname} />}
+          viewMode={<UnitControl pathname={pathname} withSteps />}
           actions={
             <div className="flex flex-wrap gap-2">
               <LiveViewTabs view={view} hrefs={TRADES_VIEWS} />
@@ -49,7 +49,11 @@ export function TradesFrame({ view, pathname, children }: { view: LiveTradesView
             </div>
           }
         />
-        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>{children}</Suspense>
+        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+          <WithSteps notice pathname={pathname}>
+            {children}
+          </WithSteps>
+        </Suspense>
       </div>
     </AppShell>
   );
@@ -79,12 +83,12 @@ export async function narrowedFor(pathname: string, rows: readonly TradeListRow[
   }
 }
 
-/** Past the 500-trade cap, filters only see the newest 500 (ui-reviewer, 29 Nov): said where it applies. */
+/** Past the safety cap, filters only see the newest 20,000 trades: said where it applies. */
 export function CappedScope({ capped, scope }: { capped: boolean; scope: Narrowed["scope"] }) {
   if (!scope) return null;
   return (
     <p className="type-label text-muted-foreground" role="status">
-      {capped ? `Filtered within your newest ${TRADES_PAGE} trades: ` : "Filtered: "}
+      {capped ? `Filtered within your newest ${MAX_TRADES_READ.toLocaleString("en-GB")} trades: ` : "Filtered: "}
       {scope.label}
     </p>
   );
@@ -119,9 +123,13 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
       weeks={view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : []}
       total={periodFigures(trades, periodAccounts)}
       capped={capped}
-      scope={scope ? `${capped ? "newest 500 · " : ""}${scope.label}` : undefined}
+      scope={scope ? `${capped ? `newest ${MAX_TRADES_READ.toLocaleString("en-GB")} · ` : ""}${scope.label}` : undefined}
       today={dateKeyIn(new Date(), timeZone)}
-      table={{ timeZone, currencyOf: Object.fromEntries(accounts.map((a) => [a.id, a.currency])) }}
+      table={{
+        timeZone,
+        currencyOf: Object.fromEntries(accounts.map((a) => [a.id, a.currency])),
+        startBalanceOf: Object.fromEntries(accounts.map((a) => [a.id, a.baseBalance])),
+      }}
       dayHref={TRADES_VIEWS.day}
       insights={insights}
     />
