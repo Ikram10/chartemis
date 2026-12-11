@@ -1898,6 +1898,12 @@
 - **Changed, to confirm (Ikram):** in privacy mode Add trade's size, commission, fee and swap inputs are no longer masked as password fields; only readouts are masked (Q49).
 - Claude's review: CI green, no conflicts, no bugs found.
 
+## Gemini currency and placeholders (11 Dec 2026; PR #135, `4f7dc37`; no migration)
+- **Its P0-3:** money on the Dashboard and Reports shows the selected accounts' currency symbol (£, €), not always $ (`CurrencyProvider` from the header's selection); mixed currencies read in R (Q93).
+- **Its P0-4:** a model's **Missed trades** tab is live (missed trades logged on the model: day, pair, side, entry, stop, target, planned R; the newest 100, kept out of figures); the model **Notes** tab is hidden in the app until model notes exist (`/models/<slug>/notes` is not found); the Progress rules editor says changes re-score the last 13 weeks while saved grades stay locked (Q143).
+- **Its P1-11:** Settings, Progress edit and Today → Close show only the **Privacy** eye in place of the full unit switch (`PrivacyToggle`). It doesn't touch Add trade, so the PR #133 question on masking Add trade's inputs stays open.
+- Claude's review: CI green, no conflicts, no bugs found.
+
 ## Next actions, in order
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod. Decide whether Add trade's inputs should be masked again in privacy mode (PR #133).
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
