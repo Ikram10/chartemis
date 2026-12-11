@@ -1,5 +1,5 @@
 import { letterGrade, VERDICT_LABELS } from "@chartemis/core";
-import { LetterBadge } from "@/components/letter-grade";
+import { GradeMark } from "@/components/grade-mark";
 import { sectionVerdict, type ShownVerdict } from "@/lib/review/section-verdict";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -102,7 +102,7 @@ export function StarRating({
     const aPlus = stored.aPlus && !dataFlag;
     const text = `${stored.passed} of ${stored.total} rules followed`;
     const badge = stored.open ? null : (
-      <LetterBadge
+      <GradeMark
         letter={letterGrade({ verdict: stored.verdict, aPlus, passed: stored.passed, total: stored.total, passMark, hardMiss: automaticFail, overRiskCap })}
         discretionary={stored.verdict === "discretionary"}
         detail={automaticFail ? "hard rule missed" : undefined}
@@ -141,7 +141,7 @@ export function StarRating({
   // A stored grade's letter uses its saved score, as the snapshot and dataset paths do.
   const letter = letterGrade({ verdict, aPlus, passed: stored?.passed ?? passed, total: stored?.total ?? total, passMark, hardMiss: automaticFail, overRiskCap });
   const badge = stored?.open ? null : (
-    <LetterBadge
+    <GradeMark
       letter={letter}
       discretionary={verdict === "discretionary"}
       detail={automaticFail ? "hard rule missed" : undefined}
@@ -151,8 +151,8 @@ export function StarRating({
   );
 
   if (variant === "compact") {
-    // One rating mark in tables and lists (UI upgrade P0-2, Ikram 10 Dec 2026): the letter and the
-    // score, no stars. The sections and their reasons are one tooltip on the score.
+    // One rating mark in tables and lists (Ikram, 11 Dec 2026): the sections kept ("4/5"), a crimson ✕
+    // on a rule break and the A+ laurel, no letters or stars. The sections and their reasons are one tooltip.
     const failed = sections.filter((g) => !g.passed);
     const spoken = `${summary} ${total === 5 ? "stars" : "sections"}${failed.length ? `; failed: ${failed.map((g) => g.title).join(", ")}` : ", all passed"}`;
     return (
@@ -161,7 +161,7 @@ export function StarRating({
         <Tooltip>
           <TooltipTrigger
             aria-label={spoken}
-            className="rounded-sm tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn("rounded-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", letter === "X" ? "text-crimson" : verdict === "discretionary" ? "text-muted-foreground" : "text-foreground")}
           >
             {summary}
           </TooltipTrigger>

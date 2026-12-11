@@ -25,7 +25,7 @@ import {
   type TradeResult,
 } from "@chartemis/core";
 import type { GradeSnapshot } from "@chartemis/core";
-import { LETTER_ORDER, type LetterGrade } from "@chartemis/core";
+import { processTally, type LetterGrade, type ProcessCell, type ProcessOutcome } from "@chartemis/core";
 import { disciplineOf, sectionIn } from "@/lib/grading/figures";
 
 /** What Discipline reads of a stored grade: whether it was discretionary, its model and its sections as graded. */
@@ -68,8 +68,10 @@ export interface DashRecent extends DashTradePoint {
   readonly symbol: string;
   /** "5 Nov 09:42", the close in the user's zone. */
   readonly closed: string;
-  /** Stored letter grade (P1-3): A+, A, B, ✕, or null if ungraded / discretionary without letter. */
+  /** Stored grade class: within the rules (A+ with the laurel) or ✕ a rule break; null if ungraded or discretionary. */
   readonly letter: LetterGrade | null;
+  /** Rules kept as graded ("9/10" or "5/5" sections), from the stored snapshot. */
+  readonly score: { readonly passed: number; readonly total: number } | null;
   readonly discretionary: boolean;
   readonly graded: boolean;
 }
@@ -134,8 +136,8 @@ export interface DashboardFigures {
   readonly discipline: DisciplineView;
   /** Trades in the period whose saved review is A+ (audit P2-4); counted from the stored flag, never worked out again. */
   readonly aPlus?: number;
-  /** Graded trades by letter (A+, A, B, ✕; Ikram 10 Dec 2026), discretionary ones included with their letter. */
-  readonly letters?: Readonly<Record<LetterGrade, number>>;
+  /** Graded trades by process vs outcome (Ikram, 11 Dec 2026), each with its net R; discretionary trades counted apart. */
+  readonly process?: { readonly cells: Readonly<Record<ProcessOutcome, ProcessCell>>; readonly discretionary: number };
 }
 
 export interface DashboardInput {
@@ -378,6 +380,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
         symbol: t.symbol,
         closed: `${dayLabel(t.day)} ${clockIn(t.closedAt, timeZone)}`,
         letter: t.letter ?? null,
+        score: t.score ?? null,
         discretionary: Boolean(t.discretionary),
         graded: Boolean(t.graded),
       }),
@@ -396,7 +399,7 @@ export function dashboardFigures({ trades, graded, startBalance, openingBalance 
     health: healthView(trades, opening, breakevenR, fills, drawdownFrom),
     discipline: disciplineView(graded),
     aPlus: trades.filter((t) => t.aPlus).length,
-    letters: Object.fromEntries(LETTER_ORDER.map((l) => [l, trades.filter((t) => t.letter === l).length])) as Record<LetterGrade, number>,
+    process: processTally(trades, breakevenR),
   };
 }
 

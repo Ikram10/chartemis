@@ -173,14 +173,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell>
                 <span className="flex items-center gap-2">
                   <span className={cn((b.none || !b.trades) && "text-muted-foreground")}>
-                    {/* Only the ✕ of a rule break takes a colour (letter grades, Ikram 10 Dec 2026). */}
-                    {section.id === "grade" && b.key === "X" ? (
-                      <>
-                        <span className="font-semibold text-crimson">✕</span> Rule break
-                      </>
-                    ) : (
-                      labelOf(b, i)
-                    )}
+                    {labelOf(b, i)}
                   </span>
                   {/* The greying is visual; a screen reader hears it with the row (V1.2 P2-c). */}
                   {small && b.trades ? <span className="sr-only">(low sample)</span> : null}

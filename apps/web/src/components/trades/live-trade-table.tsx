@@ -59,7 +59,7 @@ export function LiveTradeTable({
             <TableHead className={cn("type-micro text-muted-foreground", ph)}>Side</TableHead>
             <TableHead className={cn("type-micro text-muted-foreground", ph)}>Model</TableHead>
             <TableHead className={cn("type-micro text-muted-foreground", ph)}>Window</TableHead>
-            <TableHead className="type-micro text-muted-foreground">Rating</TableHead>
+            <TableHead className="type-micro text-muted-foreground">Rules kept</TableHead>
             <TableHead className={cn("type-micro text-right text-muted-foreground", ph)}>Net</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
           </TableRow>

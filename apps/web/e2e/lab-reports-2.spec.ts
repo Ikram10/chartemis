@@ -126,13 +126,14 @@ test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => 
   await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample|\(low sample\))?4/);
 });
 
-test("Grades: A+ (7), A (0), B (2), ✕ rule break (2), then not graded (1)", async ({ page }) => {
+test("Process vs outcome: earned win (4), good loss (2), lucky win (0), earned loss (2), kept rules breakeven (3), not graded (1)", async ({ page }) => {
   await open(page, "/lab/reports/grades");
   const rows = page.locator("section[aria-labelledby=grade-title] tbody tr");
-  await expect(rows).toHaveCount(5);
-  await expect(rows.nth(0)).toContainText(/^A\+(Low sample|\(low sample\))?7/);
-  await expect(rows.nth(3)).toContainText(/✕ Rule break(Low sample|\(low sample\))?2/);
-  await expect(rows.nth(4)).toContainText(/Not graded(Low sample|\(low sample\))?1/);
+  await expect(rows).toHaveCount(6);
+  await expect(rows.nth(0)).toContainText(/^Earned win(Low sample|\(low sample\))?4/);
+  await expect(rows.nth(2)).toContainText(/^Lucky win(Low sample|\(low sample\))?0/);
+  await expect(rows.nth(3)).toContainText(/^Earned loss(Low sample|\(low sample\))?2/);
+  await expect(rows.nth(5)).toContainText(/Not graded(Low sample|\(low sample\))?1/);
 });
 
 test("Risk: no trade above the cap and no day past the −2% stop on the fixture month", async ({ page }) => {

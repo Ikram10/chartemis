@@ -9,3 +9,4 @@ export * from "./grade-input";
 export * from "./suggest";
 export * from "./review";
 export * from "./letter";
+export * from "./process-outcome";

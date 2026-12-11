@@ -2,10 +2,10 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { checkExcursionFills, letterGrade } from "@chartemis/core";
+import { checkExcursionFills, keptRules, letterGrade, processOutcome, tradeResult } from "@chartemis/core";
 import { AlertTriangle, ChevronDown, Lock } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
-import { LetterBadge } from "@/components/letter-grade";
+import { GradeMark, OutcomeChip } from "@/components/grade-mark";
 import { TagChip } from "@/components/tag-chip";
 import type { GradeView, ViewRule } from "@/lib/grading/view";
 import type { LiveTrade } from "@/lib/trades/trade-page";
@@ -219,6 +219,8 @@ export function GradeSummaryCard({ trade, gradeHref }: { trade: LiveTrade; grade
 
   const view = grade.view;
   const meta = view ? summarizeGrade(view, gradeDataFlag(trade)) : null;
+  const outcome =
+    meta && !meta.open && meta.verdict !== "discretionary" ? processOutcome(keptRules(meta.letter), tradeResult(trade.r, trade.breakevenR)) : null;
 
   return (
     <section aria-labelledby="trade-rubric" className="card-surface flex flex-col gap-4 p-5">
@@ -247,7 +249,7 @@ export function GradeSummaryCard({ trade, gradeHref }: { trade: LiveTrade; grade
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               {meta.open ? null : (
-                <LetterBadge
+                <GradeMark
                   letter={meta.letter}
                   discretionary={meta.verdict === "discretionary"}
                   detail={view.automaticFail ? "hard rule missed" : undefined}
@@ -256,7 +258,11 @@ export function GradeSummaryCard({ trade, gradeHref }: { trade: LiveTrade; grade
               )}
               <span className="type-card-title tabular-nums">{meta.scoreText}</span>
             </div>
-            <VerdictBadge verdict={meta.verdict} automaticFail={view.automaticFail} overRiskCap={view.overRiskCap} />
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Process vs outcome (Ikram, 11 Dec 2026): the result read beside the rules kept, never blended in. */}
+              {outcome ? <OutcomeChip outcome={outcome} /> : null}
+              <VerdictBadge verdict={meta.verdict} automaticFail={view.automaticFail} overRiskCap={view.overRiskCap} />
+            </div>
           </div>
           <RuleSections view={view} />
         </>
@@ -299,7 +305,7 @@ export function GradeSummaryBar({ trade, gradeHref, modelHref }: { trade: LiveTr
         {view && meta ? (
           <>
             {meta.open ? null : (
-              <LetterBadge
+              <GradeMark
                 letter={meta.letter}
                 discretionary={meta.verdict === "discretionary"}
                 detail={view.automaticFail ? "hard rule missed" : undefined}
