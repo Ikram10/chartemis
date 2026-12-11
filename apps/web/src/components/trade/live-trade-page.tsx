@@ -175,6 +175,17 @@ export function LiveTradeBody({
   const missed = trade.tradeType === "missed";
   // From `xl` the screenshots move to the right pane (P1-2).
   const wide = useMediaQuery(XL);
+  type LeftTab = "stats" | "strategy" | "executions" | "attachments";
+  const [tab, setTab] = useState<LeftTab>(() => (defaultTab === "notes" ? "stats" : defaultTab));
+  // Controlled fallback across the `xl` breakpoint (P0-7): resizing never remounts Tabs or wipes unsaved edits.
+  const activeTab: LeftTab =
+    wide && (tab === "attachments" || tab === "executions")
+      ? "stats"
+      : tab === "attachments" && !attachments
+        ? "stats"
+        : tab === "executions" && !trade.fills.length
+          ? "stats"
+          : tab;
   const hasR = trade.rStatus === "ok" && trade.r !== null;
   const result = hasR ? (Math.abs(trade.r!) <= trade.breakevenR ? "breakeven" : trade.r! > 0 ? "win" : "loss") : null;
   // Win and loss are decided on R: a trade with no R keeps a neutral net in every mode (Q78).
@@ -253,7 +264,7 @@ export function LiveTradeBody({
       </TradeRemovedContext>
       {/* A removed trade stays on screen until Restore or leaving, dimmed so it doesn't read as live (ui-reviewer). */}
       <div inert={removed || undefined} className={cn("grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]", removed && "opacity-50")}>
-        <Tabs key={wide ? "wide" : "narrow"} defaultValue={defaultTab === "notes" || (defaultTab === "attachments" && wide) ? "stats" : defaultTab} className="gap-4">
+        <Tabs value={activeTab} onValueChange={(v) => setTab(v as LeftTab)} className="gap-4">
           <TabsList className={missed ? "hidden" : undefined}>
             <TabsTrigger value="stats">Stats</TabsTrigger>
             <TabsTrigger value="strategy">Strategy</TabsTrigger>

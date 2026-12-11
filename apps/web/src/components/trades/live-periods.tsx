@@ -2,8 +2,9 @@
 
 import type { Route } from "next";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { instrumentWords, type Insight, type Instrument } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
@@ -428,8 +429,15 @@ export function AllTimeHero({ f, capped, scope }: { f: PeriodFigures; capped: bo
 
 export type LiveTradesView = "day" | "week" | "table";
 
-/** Day · Week · Table on the real Trades pages: each view is its own page, so these are links. */
-export function LiveViewTabs({ view, hrefs }: { view: LiveTradesView; hrefs: Readonly<Record<LiveTradesView, string>> }) {
+function LiveViewTabsNav({
+  view,
+  hrefs,
+  query,
+}: {
+  view: LiveTradesView;
+  hrefs: Readonly<Record<LiveTradesView, string>>;
+  query: string;
+}) {
   const views: readonly { id: LiveTradesView; label: string }[] = [
     { id: "day", label: "Day" },
     { id: "week", label: "Week" },
@@ -437,20 +445,37 @@ export function LiveViewTabs({ view, hrefs }: { view: LiveTradesView; hrefs: Rea
   ];
   return (
     <nav aria-label="Trades view" className="inline-flex h-8 items-center gap-0.5 self-start rounded-md bg-raised p-0.5">
-      {views.map((v) => (
-        <Link
-          key={v.id}
-          href={hrefs[v.id] as Route}
-          aria-current={v.id === view ? "page" : undefined}
-          className={cn(
-            "inline-flex h-7 items-center rounded-sm px-3 text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-            v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {v.label}
-        </Link>
-      ))}
+      {views.map((v) => {
+        const href = (query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route;
+        return (
+          <Link
+            key={v.id}
+            href={href}
+            aria-current={v.id === view ? "page" : undefined}
+            className={cn(
+              "inline-flex h-7 items-center rounded-sm px-3 text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
+              v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {v.label}
+          </Link>
+        );
+      })}
     </nav>
+  );
+}
+
+function LiveViewTabsWithParams({ view, hrefs }: { view: LiveTradesView; hrefs: Readonly<Record<LiveTradesView, string>> }) {
+  const searchParams = useSearchParams();
+  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} />;
+}
+
+/** Day · Week · Table on the real Trades pages: each view is its own page, preserving active URL filters. */
+export function LiveViewTabs({ view, hrefs }: { view: LiveTradesView; hrefs: Readonly<Record<LiveTradesView, string>> }) {
+  return (
+    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" />}>
+      <LiveViewTabsWithParams view={view} hrefs={hrefs} />
+    </Suspense>
   );
 }
 

@@ -4,6 +4,7 @@ import { positionSize, type StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, Copy, Plus, Trash2, Upload } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { resultOf } from "@/components/result-badge";
@@ -83,11 +84,26 @@ function Pick<T extends string>({
   );
 }
 
-/** A typed number, or null when empty (half-typed values are kept out by the form model). */
-const num = (v: string) => (v.trim() === "" ? null : Number(v));
+/** Parse a typed numeric string into a finite number, or null when empty / half-typed (e.g. "-", "."). */
+function parseNum(v: string): number | null {
+  const s = v.trim();
+  if (s === "" || s === "-" || s === "." || s === "-.") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+const numText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 const priceInput = "h-9 font-mono tabular-nums";
-/** A fill row: its typed clock and "next day" beside the composed wall time (V1.1 P1-5). */
-type Row = Fill & { readonly key: number; readonly clock: string; readonly nextDay: boolean };
+/** A fill row: its typed clock, "next day", and raw numeric drafts beside the parsed values (V1.1 P1-5, P0-1). */
+type Row = Fill & {
+  readonly key: number;
+  readonly clock: string;
+  readonly nextDay: boolean;
+  readonly priceText: string;
+  readonly lotsText: string;
+  readonly commissionText: string;
+  readonly feeText: string;
+  readonly swapText: string;
+};
 
 /**
  * Add trade (design-direction §2.5, `222a3bbd`): the executions table, plus Chartemis's stop,
@@ -120,23 +136,41 @@ export function AddTrade({
   onSave?: (form: TradeForm) => Promise<SaveTradeResult>;
 }) {
   const id = useId();
+  const router = useRouter();
   const mode = useViewMode((s) => s.mode);
   const nextKey = useRef(initial.fills.length);
   // The date is typed once (V1.1 P1-5): the first fill's, when the form starts filled.
-  const [date, setDate] = useState(() => splitTime(initial.fills.find((f) => f.time)?.time ?? "").date || startDate || "");
+  const firstFillDate = splitTime(initial.fills.find((f) => f.time)?.time ?? "").date;
+  const [date, setDate] = useState(() => firstFillDate || startDate || "");
   const [rows, setRows] = useState<Row[]>(() =>
     initial.fills.map((f, i) => {
       const t = splitTime(f.time);
-      return { ...f, key: i, clock: t.clock, nextDay: t.date !== "" && t.date !== splitTime(initial.fills.find((x) => x.time)?.time ?? "").date };
+      return {
+        ...f,
+        key: i,
+        clock: t.clock,
+        nextDay: t.date !== "" && t.date !== firstFillDate,
+        priceText: numText(f.price),
+        lotsText: numText(f.lots),
+        commissionText: String(f.commission),
+        feeText: String(f.fee),
+        swapText: String(f.swap ?? 0),
+      };
     }),
   );
   const [form, setForm] = useState<Omit<TradeForm, "fills">>(initial);
+  const [plannedEntryText, setPlannedEntryText] = useState(() => numText(initial.planned.entry));
+  const [stopText, setStopText] = useState(() => numText(initial.stop));
+  const [targetText, setTargetText] = useState(() => numText(initial.target));
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<number | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const full: TradeForm = { ...form, fills: rows.map(({ key: _key, clock: _clock, nextDay: _next, ...f }) => f) };
+  const full: TradeForm = {
+    ...form,
+    fills: rows.map(({ time, side, price, lots, commission, fee, swap }) => ({ time, side, price, lots, commission, fee, swap })),
+  };
   const d = deriveTradeForm(full, context);
   // A blank date leaves every fill without a time: say "Date", not "An entry fill" (ux-review V1.2 PR 2).
   const missing = !form.missed && !date && rows.some((r) => r.clock) ? ["Date", ...d.missing.filter((m) => m !== "An entry fill" && m !== "An exit fill")] : d.missing;
@@ -187,14 +221,47 @@ export function AddTrade({
     if (!last) return;
     const exit = last.side === "Buy" ? "Sell" : "Buy";
     set({ ...(last.accountId ? { accountId: last.accountId, backtestSessionId: null } : {}), pair: last.pair, model: last.model, setup: null, discretionary: last.discretionary, missed: false });
-    setRows((rs) => rs.map((r, i) => ({ ...r, side: i === 0 ? last.side : exit, lots: last.lots, commission: i === rs.length - 1 ? last.commission : 0, fee: 0 })));
+    setRows((rs) =>
+      rs.map((r, i) => {
+        const commission = i === rs.length - 1 ? last.commission : 0;
+        return {
+          ...r,
+          side: i === 0 ? last.side : exit,
+          lots: last.lots,
+          lotsText: numText(last.lots),
+          commission,
+          commissionText: String(commission),
+          fee: 0,
+          feeText: "0",
+        };
+      }),
+    );
     const commission = last.commission ? ` and ${mode === "privacy" ? "its" : usd(last.commission, { signed: false })} commission` : "";
     setDupNote(`Copied ${last.label}: account, pair, model, side, size${commission}. Add this trade's times and prices.`);
     requestAnimationFrame(() => document.getElementById(`${id}-details`)?.closest("section")?.querySelector<HTMLInputElement>('input[aria-label^="Fill 1 time"]')?.focus());
   };
   const addFill = () => {
     const key = nextKey.current++;
-    setRows((rs) => [...rs, { time: "", clock: "", nextDay: false, side: rs[0]?.side === "Buy" ? "Sell" : "Buy", price: null, lots: null, commission: 0, fee: 0, swap: 0, key }]);
+    setRows((rs) => [
+      ...rs,
+      {
+        time: "",
+        clock: "",
+        nextDay: false,
+        side: rs[0]?.side === "Buy" ? "Sell" : "Buy",
+        price: null,
+        priceText: "",
+        lots: null,
+        lotsText: "",
+        commission: 0,
+        commissionText: "0",
+        fee: 0,
+        feeText: "0",
+        swap: 0,
+        swapText: "0",
+        key,
+      },
+    ]);
     setFocusKey(key);
   };
   /**
@@ -212,7 +279,13 @@ export function AddTrade({
     if (!costs) return;
     setSaved(false);
     setError(null);
-    setRows((rs) => rs.map((r, n) => ({ ...r, commission: costs.fills[n]?.commission ?? r.commission, fee: costs.fills[n]?.fee ?? r.fee })));
+    setRows((rs) =>
+      rs.map((r, n) => {
+        const commission = costs.fills[n]?.commission ?? r.commission;
+        const fee = costs.fills[n]?.fee ?? r.fee;
+        return { ...r, commission, commissionText: String(commission), fee, feeText: String(fee) };
+      }),
+    );
     setAppliedFor(costsKey);
     const total = costs.fills.reduce((t, f) => t + f.commission + f.fee, 0);
     setCostsNote(`Applied ${usd(total, { signed: false })} on the exit fills.`);
@@ -224,14 +297,16 @@ export function AddTrade({
   const money = (v: number) => (mode === "privacy" ? MASK : usd(v, { signed: false }));
   const signed = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
   const stopInvalid = !form.noStop && d.stopCheck !== null && !d.stopCheck.ok && d.stopCheck.reason !== "no-stop";
-  const hidden = mode === "privacy" ? "password" : "text";
   const save = async () => {
     if (!onSave) return setSaved(true);
     setSaving(true);
     setError(null);
     try {
       const result = await onSave(full);
-      if (result.ok) return window.location.assign(result.href);
+      if (result.ok) {
+        router.push(result.href as Route);
+        return;
+      }
       setError(result.message);
     } catch {
       // A network failure or a server error: the same trade id makes a retry safe.
@@ -360,7 +435,19 @@ export function AddTrade({
                 <Pick id={`${id}-pside`} value={form.planned.side} items={["Buy", "Sell"] as const} onChange={(side) => set({ planned: { ...form.planned, side } })} placeholder="Side" required />
               </Field>
               <Field id={`${id}-pentry`} label="Planned entry" required>
-                <Input id={`${id}-pentry`} aria-required inputMode="decimal" className={priceInput} value={form.planned.entry ?? ""} onChange={(e) => set({ planned: { ...form.planned, entry: num(e.target.value) } })} />
+                <Input
+                  id={`${id}-pentry`}
+                  type="text"
+                  aria-required
+                  inputMode="decimal"
+                  className={priceInput}
+                  value={plannedEntryText}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    setPlannedEntryText(text);
+                    set({ planned: { ...form.planned, entry: parseNum(text) } });
+                  }}
+                />
               </Field>
             </div>
           ) : (
@@ -430,26 +517,71 @@ export function AddTrade({
                           <Pick label={`Fill ${i + 1} side`} value={f.side} items={["Buy", "Sell"] as const} onChange={(side) => setFill(f.key, { side })} placeholder="Side" />
                         </TableCell>
                         <TableCell className="min-w-24">
-                          <Input aria-label={`Fill ${i + 1} price`} aria-required inputMode="decimal" className={priceInput} value={f.price ?? ""} onChange={(e) => setFill(f.key, { price: num(e.target.value) })} />
+                          <Input
+                            aria-label={`Fill ${i + 1} price`}
+                            type="text"
+                            aria-required
+                            inputMode="decimal"
+                            className={priceInput}
+                            value={f.priceText}
+                            onChange={(e) => {
+                              const priceText = e.target.value;
+                              setFill(f.key, { priceText, price: parseNum(priceText) });
+                            }}
+                          />
                         </TableCell>
                         <TableCell className="min-w-16">
-                          <Input aria-label={`Fill ${i + 1} ${words.units}`} aria-required inputMode="decimal" type={hidden} className={priceInput} value={f.lots ?? ""} onChange={(e) => setFill(f.key, { lots: num(e.target.value) })} />
+                          <Input
+                            aria-label={`Fill ${i + 1} ${words.units}`}
+                            type="text"
+                            aria-required
+                            inputMode="decimal"
+                            className={priceInput}
+                            value={f.lotsText}
+                            onChange={(e) => {
+                              const lotsText = e.target.value;
+                              setFill(f.key, { lotsText, lots: parseNum(lotsText) });
+                            }}
+                          />
                         </TableCell>
                         <TableCell className="min-w-16">
-                          <Input aria-label={`Fill ${i + 1} commission`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.commission} onChange={(e) => setFill(f.key, { commission: num(e.target.value) ?? 0 })} />
+                          <Input
+                            aria-label={`Fill ${i + 1} commission`}
+                            type="text"
+                            inputMode="decimal"
+                            className="h-9 tabular-nums"
+                            value={f.commissionText}
+                            onChange={(e) => {
+                              const commissionText = e.target.value;
+                              setFill(f.key, { commissionText, commission: parseNum(commissionText) ?? 0 });
+                            }}
+                          />
                         </TableCell>
                         <TableCell className="min-w-16">
-                          <Input aria-label={`Fill ${i + 1} fee`} inputMode="decimal" type={hidden} className="h-9 tabular-nums" value={f.fee} onChange={(e) => setFill(f.key, { fee: num(e.target.value) ?? 0 })} />
+                          <Input
+                            aria-label={`Fill ${i + 1} fee`}
+                            type="text"
+                            inputMode="decimal"
+                            className="h-9 tabular-nums"
+                            value={f.feeText}
+                            onChange={(e) => {
+                              const feeText = e.target.value;
+                              setFill(f.key, { feeText, fee: parseNum(feeText) ?? 0 });
+                            }}
+                          />
                         </TableCell>
                         <TableCell className="min-w-16">
                           <Input
                             aria-label={`Fill ${i + 1} swap (a charge positive, a credit negative)`}
                             title="A charge positive, a credit negative"
+                            type="text"
                             inputMode="decimal"
-                            type={hidden}
                             className="h-9 tabular-nums"
-                            value={f.swap ?? 0}
-                            onChange={(e) => setFill(f.key, { swap: num(e.target.value) ?? 0 })}
+                            value={f.swapText}
+                            onChange={(e) => {
+                              const swapText = e.target.value;
+                              setFill(f.key, { swapText, swap: parseNum(swapText) ?? 0 });
+                            }}
                           />
                         </TableCell>
                         <TableCell>
@@ -517,18 +649,34 @@ export function AddTrade({
             >
               <Input
                 id={`${id}-stop`}
+                type="text"
                 inputMode="decimal"
                 aria-required={!form.noStop || undefined}
                 aria-invalid={stopInvalid || undefined}
                 aria-describedby={stopInvalid ? `${id}-stop-error` : undefined}
                 className={priceInput}
-                value={form.noStop ? "" : (form.stop ?? "")}
-                onChange={(e) => set({ stop: num(e.target.value) })}
+                value={form.noStop ? "" : stopText}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setStopText(text);
+                  set({ stop: parseNum(text) });
+                }}
                 disabled={form.noStop}
               />
             </Field>
             <Field id={`${id}-target`} label="Target">
-              <Input id={`${id}-target`} inputMode="decimal" className={priceInput} value={form.target ?? ""} onChange={(e) => set({ target: num(e.target.value) })} />
+              <Input
+                id={`${id}-target`}
+                type="text"
+                inputMode="decimal"
+                className={priceInput}
+                value={targetText}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setTargetText(text);
+                  set({ target: parseNum(text) });
+                }}
+              />
             </Field>
             <div className="flex flex-col gap-1.5">
               <span aria-hidden className="type-label invisible">
@@ -639,7 +787,7 @@ export function AddTrade({
                 // The entry fills take the lots; a single exit closes them all.
                 const opening = rows[0]?.side;
                 const exits = rows.filter((r) => r.side !== opening);
-                setRows((rs) => rs.map((r) => (r.side === opening || exits.length === 1 ? { ...r, lots } : r)));
+                setRows((rs) => rs.map((r) => (r.side === opening || exits.length === 1 ? { ...r, lots, lotsText: numText(lots) } : r)));
               }}
             />
           )}
