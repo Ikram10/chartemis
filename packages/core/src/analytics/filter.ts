@@ -9,7 +9,7 @@ import type { Direction } from "../trade/stop";
 import { DEFAULT_BREAKEVEN_R } from "../trade/r";
 import { tradeResult, type TradeResult } from "../stats/result";
 import { tagsIn, type AnalyticsTrade } from "./trade";
-import type { LetterGrade } from "../models/letter";
+import { keptRules, processOutcome, type ProcessOutcome } from "../models/process-outcome";
 
 export interface NumberRange {
   readonly min?: number;
@@ -44,8 +44,8 @@ export interface TradeFilter {
   readonly ruleBreak?: boolean;
   readonly hardRuleMissed?: boolean;
   readonly aPlus?: boolean;
-  /** Letter grades (A+, A, B, X); a trade with no letter never matches. */
-  readonly letters?: readonly LetterGrade[];
+  /** Process vs outcome (Ikram, 11 Dec 2026); a trade with none never matches. */
+  readonly outcomes?: readonly ProcessOutcome[];
   /** 0 = Monday … 6 = Sunday, of the open time. */
   readonly weekdays?: readonly number[];
   /** Open hour, 0–23. */
@@ -89,7 +89,10 @@ export function matchesFilter(t: AnalyticsTrade, f: TradeFilter, breakevenR: num
   if (f.ruleBreak !== undefined && t.ruleBreak !== f.ruleBreak) return false;
   if (f.hardRuleMissed !== undefined && t.hardRuleMissed !== f.hardRuleMissed) return false;
   if (f.aPlus !== undefined && t.aPlus !== f.aPlus) return false;
-  if (f.letters?.length && (!t.letter || !f.letters.includes(t.letter))) return false;
+  if (f.outcomes?.length) {
+    const o = processOutcome(keptRules(t.letter ?? null), tradeResult(t.r, t.breakevenR ?? breakevenR));
+    if (o === null || !f.outcomes.includes(o)) return false;
+  }
   if (!listed(f.weekdays, t.opened.weekday)) return false;
   if (!listed(f.hours, t.opened.hour)) return false;
   if (!listed(f.sessions, t.session)) return false;

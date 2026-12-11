@@ -44,8 +44,10 @@ export interface AnalyticsTrade extends StatTrade {
   readonly hardRuleMissed: boolean;
   /** The stored grade earned A+. */
   readonly aPlus: boolean;
-  /** The stored grade's letter (A+, A, B, ✕; Ikram 10 Dec 2026); null or absent when not graded. */
+  /** The stored grade's class (A+, A, B, ✕ = rule break): no longer shown as a letter (Ikram, 11 Dec 2026), it gives the process-vs-outcome result. Null or absent when not graded. */
   readonly letter?: LetterGrade | null;
+  /** The stored score: sections (or rules) kept of those that applied; absent or null when not graded. */
+  readonly score?: { readonly passed: number; readonly total: number } | null;
   /** Insight keys on the trade, its own and its close day's (5E); absent when not computed. */
   readonly insights?: readonly string[];
 }

@@ -98,24 +98,23 @@ it("the lab routes' rule-set hash is version 1's (lab/routes.ts hard-codes it)",
   expect(HASH_V1).toBe("77be7c77f7714bd3");
 });
 
-describe("letters per side (Ikram, 10 Dec 2026)", () => {
-  it("counts each side's stored letters, and A or better over the graded", () => {
+describe("process vs outcome per side (Ikram, 11 Dec 2026)", () => {
+  it("counts each side's graded trades by result, within the rules over the graded", () => {
     const v = compareView(LAB_COMPARE_INPUT, {});
-    for (const side of [v.letters.live, v.letters.backtest]) {
-      const sum = Object.values(side.counts).reduce((n, c) => n + c, 0);
+    for (const side of [v.process.live, v.process.backtest]) {
+      const sum = Object.values(side.cells).reduce((n, c) => n + c.trades, 0);
       expect(sum).toBe(side.graded);
-      expect(side.aOrBetterPct === null ? side.graded : side.aOrBetterPct).toBe(side.graded ? ((side.counts["A+"] + side.counts.A) / side.graded) * 100 : 0);
+      const kept = side.cells["earned-win"].trades + side.cells["good-loss"].trades + side.cells["kept-breakeven"].trades;
+      expect(side.withinPct).toBe(side.graded ? (kept / side.graded) * 100 : null);
     }
-    expect(v.letters.backtest.graded).toBeGreaterThan(0);
+    expect(v.process.backtest.graded).toBeGreaterThan(0);
   });
-  it("withholds A+ on a trade with no R (Q80), so it counts as an A", async () => {
-    const { letterTally } = await import("./compare");
-    const t = LAB_COMPARE_INPUT.backtest.find((x) => x.aPlus && x.snapshot);
+  it("leaves out a trade with no R, and a rule break that won is a lucky win", async () => {
+    const { processSide } = await import("./compare");
+    const t = LAB_COMPARE_INPUT.backtest.find((x) => x.snapshot && !x.snapshot.discretionary && x.snapshot.verdict !== "open");
     expect(t).toBeDefined();
-    const withR = letterTally([t!]);
-    const noR = letterTally([{ ...t!, r: null }]);
-    expect(withR.counts["A+"]).toBe(1);
-    expect(noR.counts["A+"]).toBe(0);
-    expect(noR.counts.A).toBe(1);
+    expect(processSide([{ ...t!, r: null }]).graded).toBe(0);
+    const broke = { ...t!, r: 2, aPlus: false, snapshot: { ...t!.snapshot!, verdict: "rule-break" as const } };
+    expect(processSide([broke]).cells["lucky-win"]).toEqual({ trades: 1, netR: 2 });
   });
 });

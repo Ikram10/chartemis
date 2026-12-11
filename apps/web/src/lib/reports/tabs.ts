@@ -10,7 +10,7 @@ export type ReportsTab = "performance" | "overview" | "tags" | "models" | Bucket
 export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: string }[] = [
   { id: "day-time", label: "Day & time" },
   { id: "symbols", label: "Symbols" },
-  { id: "grades", label: "Grades" },
+  { id: "grades", label: "Process vs outcome" },
   { id: "risk", label: "Risk" },
   { id: "wins-losses", label: "Wins vs losses" },
   { id: "psychology", label: "Mood & psychology" },

@@ -18,8 +18,7 @@ import { cn } from "@/lib/utils";
 import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
-import { LETTER_ORDER } from "@chartemis/core";
-import { GradeMix, LetterBadge } from "@/components/letter-grade";
+import { ProcessMix, GradeMark } from "@/components/grade-mark";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
@@ -215,9 +214,9 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>
-            {/* Grade mix (Ikram, 10 Dec 2026): the period's graded trades by letter, discretionary apart; nothing when none. */}
-            {f.letters && (LETTER_ORDER.some((l) => f.letters![l] > 0) || d.discretionary > 0) ? (
-              <GradeMix counts={f.letters} discretionary={d.discretionary} label="Grades" className="border-t border-border pt-3" />
+            {/* Process vs outcome (Ikram, 11 Dec 2026): % within the rules, then kept / broke rules by win / loss; nothing when none. */}
+            {f.process && (Object.values(f.process.cells).some((c) => c.trades > 0) || f.process.discretionary > 0) ? (
+              <ProcessMix cells={f.process.cells} discretionary={f.process.discretionary} className="border-t border-border pt-3" />
             ) : null}
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
@@ -316,7 +315,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
                     <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
                     <TableCell>
                       {t.graded ? (
-                        <LetterBadge letter={t.letter} discretionary={t.discretionary} size="sm" />
+                        <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" />
                       ) : (
                         <span className="type-label text-muted-foreground">
                           —<span className="sr-only"> Not graded</span>

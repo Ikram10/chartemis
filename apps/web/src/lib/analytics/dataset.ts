@@ -260,6 +260,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         aPlus: review?.a_plus ?? false,
         // Q80: a trade with no usable R withholds A+, as the trade table reads it (a typed MAE/MFE that breaks Q6 is refused on save, Q128).
         letter: letterOfReview(review, t.r === null || t.r_status !== "ok"),
+        score: scoreOfReview(review),
       };
     });
   const grades = new Map<string, GradedItem>();
@@ -302,6 +303,13 @@ const cachedDataset = cache(async (pathname: string, key: string): Promise<Datas
 
 /** The dataset for this request and scope (one read, however many parts of the page use it); live by default. */
 export const loadDataset = (pathname: string, scope: DatasetScope = LIVE_SCOPE): Promise<Dataset> => cachedDataset(pathname, scopeKey(scope));
+
+/** A stored grade's score (sections or rules kept of those that applied), or null when it can't be read. */
+function scoreOfReview(review: { schema: unknown; score: unknown } | undefined): { passed: number; total: number } | null {
+  if (!review || review.schema !== 1) return null;
+  const sc = review.score as { passed?: unknown; total?: unknown } | null;
+  return sc && typeof sc === "object" && Number.isInteger(sc.passed) && Number.isInteger(sc.total) ? { passed: sc.passed as number, total: sc.total as number } : null;
+}
 
 /**
  * A stored grade's letter (A+, A, B, ✕; Ikram 10 Dec 2026) from the review row's saved verdict, A+,

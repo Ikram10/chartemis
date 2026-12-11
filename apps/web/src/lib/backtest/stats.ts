@@ -190,7 +190,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
   // Where the edge lives first (instrument, session, then the grid between them and setup), then the slicing.
   const sections: BucketSection[] = [
     ...symbolSections(following, breakevenR),
-    // By saved letter (Ikram, 10 Dec 2026): does A+ execution pay more than a B? Every trade here is graded.
+    // Process vs outcome (Ikram, 11 Dec 2026): what keeping your rules earned, and the wins they didn't. Every trade here is graded.
     ...gradeSections(following, breakevenR, { notGraded: false }),
     labelSection(following, "session", "Sessions", "Session", "By the session each trade opened in, from your settings.", (t) => t.session, input.sessionLabels ?? [], "No session", breakevenR),
     // A trade with several setups tags sits in one bucket named by all of them, so no trade counts twice.
