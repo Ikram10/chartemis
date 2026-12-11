@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { StepName } from "@chartemis/core";
 import { usePageSteps } from "@/components/steps-context";
+import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { roundTo } from "./format";
 
 /**
@@ -106,10 +107,10 @@ const plain = (value: number, digits: number, suffix: string, signed: boolean) =
 /** Decimals that keep each tick distinct at a 1-2-5 step: 1 → 0, 0.5 → 1, 0.05 → 2. */
 const tickDecimals = (step = 1) => Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
 
-const compactUsd = (value: number) => {
+const compactMoney = (value: number, symbol: string) => {
   const sign = value < 0 ? MINUS : "";
   const abs = Math.abs(value);
-  return abs >= 1000 ? `${sign}$${roundTo(abs / 1000, 1)}k` : `${sign}$${roundTo(abs, 0)}`;
+  return abs >= 1000 ? `${sign}${symbol}${roundTo(abs / 1000, 1)}k` : `${sign}${symbol}${roundTo(abs, 0)}`;
 };
 
 /** The pips mode's formatters in an instrument's own step words ("gross ticks", "+20.0 ticks"; V1.2 P0-2). */
@@ -119,7 +120,7 @@ export function stepsUnit(steps: string, { signed = true }: { signed?: boolean }
 }
 
 /** `unitFor`, with the pips mode in the page's own step words (V1.2 P2-a): "gross ticks". */
-export function unitIn(mode: ViewMode, step: StepName | null, opts: { signed?: boolean } = {}): Unit {
+export function unitIn(mode: ViewMode, step: StepName | null, opts: { signed?: boolean; currency?: Currency | "mixed" | null } = {}): Unit {
   return mode === "pips" && step && step !== "pip" ? stepsUnit(`${step}s`, opts) : unitFor(mode, opts);
 }
 
@@ -127,10 +128,12 @@ export function unitIn(mode: ViewMode, step: StepName | null, opts: { signed?: b
 export const grossStepsLabel = (step: StepName | null) => `Gross ${step ?? "pip"}s`;
 
 /** The formatter set for a view mode. `signed` is off for levels such as an account balance. */
-export function unitFor(mode: ViewMode, { signed = true }: { signed?: boolean } = {}): Unit {
+export function unitFor(mode: ViewMode, { signed = true, currency }: { signed?: boolean; currency?: Currency | "mixed" | null } = {}): Unit {
   switch (mode) {
-    case "currency":
-      return { mode, name: "$", netName: "net $", masked: false, full: (v) => formatUsd(v, { signed }), tick: compactUsd };
+    case "currency": {
+      const symbol = currency && currency !== "mixed" ? CURRENCY_SYMBOL[currency] : "$";
+      return { mode, name: symbol, netName: `net ${symbol}`, masked: false, full: (v) => formatMoney(v, symbol, { signed }), tick: (v) => compactMoney(v, symbol) };
+    }
     case "percent":
       return {
         mode,

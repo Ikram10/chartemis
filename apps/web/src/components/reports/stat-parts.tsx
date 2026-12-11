@@ -7,7 +7,9 @@ import { resultOf } from "@/components/result-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { StepName } from "@chartemis/core";
+import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
+import type { Currency } from "@/lib/accounts/model";
 import { unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
 import { roundTo, shownSign } from "@/lib/format";
 import { useReportsBase, useROnly } from "./reports-context";
@@ -38,21 +40,22 @@ export function shownValue(a: ShownAmount, mode: ViewMode, startBalance: number 
 }
 
 /** The mode amounts read in: money and % need one currency (Q93), so with no base they read in R. */
-export function useShownAmountMode(rOnly = false, startBalance?: number | null): { mode: ViewMode; base: number | null; step: StepName | null } {
+export function useShownAmountMode(rOnly = false, startBalance?: number | null): { mode: ViewMode; base: number | null; step: StepName | null; currency: Currency | "mixed" | null } {
   const raw = useViewMode((s) => s.mode);
   // Pips, ticks and points are never added together (V1.2 P2-a): with a mix the pips view reads in R.
   const { step } = usePageSteps();
+  const currency = usePageCurrency();
   const stored = raw === "pips" && step === null ? "r" : raw;
   const ctx = useReportsBase();
   const onlyR = useROnly();
   const base = startBalance !== undefined ? startBalance : ctx.startBalance;
   // A backtest page (ROnly): R, or privacy (which shows R too); never money, % or pips.
-  if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null, step };
-  // Under a Reports provider a null base means mixed currencies: no money at all (Q93). Elsewhere
+  if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null, step, currency };
+  // Under a Reports provider a null base or mixed currencies means no money at all (Q93). Elsewhere
   // (the Models pages) money shows as it is, and only % needs a base.
-  const noMoney = rOnly || (base === null && (startBalance !== undefined || ctx.present));
+  const noMoney = rOnly || currency === "mixed" || (base === null && (startBalance !== undefined || ctx.present));
   const noPercent = noMoney || base === null;
-  return { mode: (noMoney && stored === "currency") || (noPercent && stored === "percent") ? "r" : stored, base, step };
+  return { mode: (noMoney && stored === "currency") || (noPercent && stored === "percent") ? "r" : stored, base, step, currency };
 }
 const SIGN_TONES = { "1": "text-laurel", "-1": "text-terracotta", "0": "text-muted-foreground" } as const;
 
@@ -77,8 +80,8 @@ export function AmountText({
   /** The base for %; by default the Reports provider's (none = money and % read in R). */
   startBalance?: number | null;
 }) {
-  const { mode, base, step } = useShownAmountMode(rOnly, startBalance);
-  const unit = unitIn(mode, step, { signed });
+  const { mode, base, step, currency } = useShownAmountMode(rOnly, startBalance);
+  const unit = unitIn(mode, step, { signed, currency });
   const v = shownValue(amount, mode, base);
   // No trade in it has an R: never shown as 0R (non-negotiable 2).
   if (v === null) return <span className={cn("type-label font-normal text-muted-foreground", className)}>— no trades with R</span>;

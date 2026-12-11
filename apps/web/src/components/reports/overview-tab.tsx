@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
 import { usePageSize } from "@/components/steps-context";
-import { formatUsd, MASK, grossStepsLabel, unitIn, useLots, type ViewMode } from "@/lib/view-mode";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
+import { formatMoney, MASK, grossStepsLabel, unitIn, useLots, type ViewMode } from "@/lib/view-mode";
 import type { ReportsFigures } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
 import { AmountText, duration, pct, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
@@ -73,9 +74,9 @@ function Row({ label, children, note, hint }: { label: string; children: ReactNo
  * Net / Gross: gross is before costs, so it exists in $ and pips only; R is always net.
  */
 export function OverviewTab() {
-  const { mode, base, step } = useShownAmountMode();
+  const { mode, base, step, currency } = useShownAmountMode();
   const { figures: f, periodLabel } = useReports();
-  const unit = unitIn(mode, step);
+  const unit = unitIn(mode, step, { currency });
   const [showing, setShowing] = useState<"net" | "gross">("net");
   const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
@@ -215,9 +216,10 @@ function DecisionStrip() {
  * Calendar tab. `gross` switches the rows the Net/Gross switch changes; the others say "(net)".
  */
 export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
-  const { mode } = useShownAmountMode();
+  const { mode, currency } = useShownAmountMode();
   const { figures: f, startBalance } = useReports();
-  const oneCurrency = startBalance !== null;
+  const oneCurrency = startBalance !== null && currency !== "mixed";
+  const symbol = currency && currency !== "mixed" ? CURRENCY_SYMBOL[currency] : "$";
   // Privacy hides % of balance as well as money (Q49).
   const hidePct = mode === "privacy";
   const s = f.stats;
@@ -227,7 +229,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   // Sizes in the page's own unit; never added across lots, contracts and shares (V1.2 P2-a).
   const size = usePageSize();
   const lots = useLots(size.format);
-  const money = (v: number) => (mode === "privacy" ? MASK : formatUsd(v, { signed: false }));
+  const money = (v: number) => (mode === "privacy" ? MASK : formatMoney(v, symbol, { signed: false }));
   const total: ShownAmount = gross ? s.gross : s.net;
   // Gross R averages over the trades with an R; money and pips over every trade (Phase 5A, the 4A note).
   const avgTrade: ShownAmount | null = gross ? { r: s.withR && s.gross.r !== null ? s.gross.r / s.withR : null, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;

@@ -104,8 +104,8 @@ type TagMetric = "net" | "cost" | "winRate" | "trades" | "avgWin" | "avgLoss";
  * names read in full. Bars of tags under ~10 trades are drawn muted and say so in the tooltip.
  */
 function TagMetricChart({ id, title, rows, initial, mistakes }: { id: string; title: string; rows: readonly TagRowStats[]; initial: TagMetric; mistakes: boolean }) {
-  const { mode, base, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, base, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   const netLabel = useNetLabel();
   const [metric, setMetric] = useState<TagMetric>(initial);
   const items: { value: TagMetric; label: string }[] = [
@@ -250,8 +250,8 @@ export function TagReport({
   /** The URL's filters and date range, carried to the other categories. */
   query?: string;
 }) {
-  const { mode, step } = useShownAmountMode();
-  const unit = unitIn(mode, step);
+  const { mode, step, currency } = useShownAmountMode();
+  const unit = unitIn(mode, step, { currency });
   const netLabel = useNetLabel();
   const size = usePageSize();
   const lots = useLots(size.format);
