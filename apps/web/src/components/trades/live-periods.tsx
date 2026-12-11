@@ -284,7 +284,7 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
           Net <Net f={week.figures} className="text-base font-semibold" />
         </p>
       </header>
-      <ol className={cn("grid gap-2", week.days.length > 5 ? "grid-cols-3 sm:grid-cols-6 lg:grid-cols-7" : "grid-cols-5")} aria-label={`${week.label}, by day`}>
+      <ol className={cn("grid gap-2", week.days.length > 5 ? "grid-cols-2 sm:grid-cols-6 lg:grid-cols-7" : "grid-cols-2 sm:grid-cols-5")} aria-label={`${week.label}, by day`}>
         {week.days.map((d) => {
           const n = d.figures ? netOf(d.figures, mode, true) : null;
           return (
@@ -509,7 +509,7 @@ export function LivePeriodsView({
     <Mixed.Provider value={total.currency === null}>
       {/* The hero and calendar come first, so below the wide breakpoint they sit on top and keyboard users reach them first. */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
+        <aside className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
           <AllTimeHero f={total} capped={capped} scope={scope} />
           <LiveMiniCalendar days={days} dayHref={dayHref} />
         </aside>

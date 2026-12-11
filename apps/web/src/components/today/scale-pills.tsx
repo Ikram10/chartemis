@@ -57,7 +57,7 @@ export function ScalePills({ label, hint, value, onChange, disabled }: { label: 
               }}
               onKeyDown={(e) => onKey(e, n)}
               className={cn(
-                "type-label inline-flex size-8 items-center justify-center rounded-md border tabular-nums transition-colors",
+                "type-label inline-flex size-8 items-center justify-center rounded-md border tabular-nums transition-colors max-sm:min-h-10 max-sm:min-w-10",
                 "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring",
                 "disabled:cursor-not-allowed disabled:opacity-60",
                 on ? "border-foreground bg-foreground text-background" : "border-(--control-border) bg-surface text-muted-foreground hover:text-foreground",

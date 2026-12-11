@@ -1,12 +1,12 @@
 "use client";
 
-import { Archive, ArchiveRestore, Info, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
+import { InfoTip } from "@/components/info-tip";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ActionResult, AddTypeResult } from "@/lib/accounts/actions";
 import { callAction } from "@/lib/accounts/call-action";
 import type { AccountTypeOption } from "@/lib/accounts/model";
@@ -238,12 +238,11 @@ export function AccountTypes({
 /** What marking a type as backtest does. */
 function BacktestInfo() {
   return (
-    <Tooltip>
-      <TooltipTrigger aria-label="About backtest types" className="rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">Accounts of a backtest type hold backtest trades. Their results are kept apart from your live statistics.</TooltipContent>
-    </Tooltip>
+    <InfoTip
+      label="About backtest types"
+      text="Accounts of a backtest type hold backtest trades. Their results are kept apart from your live statistics."
+      contentClassName="max-w-64"
+    />
   );
 }
 

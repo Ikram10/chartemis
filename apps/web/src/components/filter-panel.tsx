@@ -94,7 +94,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const target = event.key === "Home" ? 0 : event.key === "End" ? categories.length - 1 : null;
-    const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
     if (delta === 0 && target === null) return;
     event.preventDefault();
     const next = categories[target ?? (index + delta + categories.length) % categories.length]!;
@@ -103,8 +103,8 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
   }
 
   return (
-    <div className={cn("grid grid-cols-[180px_1fr] overflow-hidden rounded-lg bg-popover shadow-pop", className)}>
-      <div role="tablist" aria-orientation="vertical" aria-label="Filter categories" className="flex flex-col gap-0.5 bg-surface p-2">
+    <div className={cn("grid grid-cols-1 overflow-hidden rounded-lg bg-popover shadow-pop sm:grid-cols-[180px_1fr]", className)}>
+      <div role="tablist" aria-label="Filter categories" className="flex gap-1 overflow-x-auto border-b border-border bg-surface p-2 [scrollbar-width:thin] sm:flex-col sm:gap-0.5 sm:overflow-visible sm:border-b-0">
         {categories.map((category, index) => {
           const isActive = category.id === current.id;
           const count = countIn(category);
@@ -120,7 +120,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
               onClick={() => setActive(category.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
-                "type-body flex h-9 items-center justify-between rounded-md px-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+                "type-body flex h-9 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid max-sm:min-h-10",
                 isActive ? "bg-raised text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -135,7 +135,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
         role="tabpanel"
         aria-labelledby={`filter-tab-${current.id}`}
         tabIndex={0}
-        className="grid max-h-[360px] grid-cols-2 content-start gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+        className="grid max-h-[55dvh] grid-cols-1 content-start gap-x-8 gap-y-5 overflow-y-auto p-4 outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid sm:max-h-[360px] sm:grid-cols-2 sm:p-5"
       >
         {current.groups.map((group) => (
           <fieldset key={group.label} className="flex flex-col gap-2">
@@ -144,7 +144,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
               <p className="type-label text-muted-foreground">{group.note}</p>
             ) : null}
             {group.range ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {(["min", "max"] as const).map((bound) => (
                   <Input
                     key={bound}
@@ -153,7 +153,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
                     placeholder={bound === "min" ? "From" : "To"}
                     value={boundOf(selected, keyOf(group), bound)}
                     onChange={(event) => setBound(keyOf(group), bound, event.target.value)}
-                    className="h-8 w-24"
+                    className="h-8 w-24 min-w-0 max-sm:h-10 max-sm:flex-1"
                   />
                 ))}
                 {group.range.unit ? <span className="type-label text-muted-foreground">{group.range.unit}</span> : null}
@@ -162,7 +162,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
             {(group.options ?? []).map((option) => {
               const key = `${keyOf(group)}:${option}`;
               return (
-                <label key={key} className="type-body flex items-center gap-2">
+                <label key={key} className="type-body flex items-center gap-2 max-sm:min-h-10">
                   <Checkbox checked={selected.includes(key)} onCheckedChange={(checked) => pick(group, option, checked)} />
                   {option}
                 </label>
@@ -171,7 +171,7 @@ export function FilterPanel({ categories, defaultSelected = [], selection, onClo
           </fieldset>
         ))}
       </div>
-      <div className="col-span-2 flex h-14 items-center justify-between border-t border-border bg-surface px-3">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3 py-2 sm:col-span-2">
         <Button variant="ghost" onClick={clear}>
           Reset all
         </Button>

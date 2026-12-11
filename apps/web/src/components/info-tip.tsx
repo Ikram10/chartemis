@@ -1,28 +1,67 @@
+"use client";
+
 import { Info } from "lucide-react";
-import { useId } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 /**
  * The (i) button with a plain-language explanation behind it (ux-review U3): explanations live
- * here, not as paragraphs on the page. Keyboard reachable; the label names what it explains.
+ * here, not as paragraphs on the page. Keyboard reachable, 24×24px minimum touch target, and
+ * supports hover, focus, and tap/click disclosure with a single screen-reader announcement.
  */
-export function InfoTip({ label, text }: { label: string; text: string }) {
-  // The tooltip renders in a portal only while open, so the text is also kept in the page for
-  // screen readers (V1.1 P0-5 ux-review): the (i) is how its explanation is heard.
+export function InfoTip({
+  label,
+  text,
+  icon,
+  className,
+  contentClassName,
+}: {
+  label: string;
+  text: string;
+  icon?: ReactNode;
+  className?: string;
+  contentClassName?: string;
+}) {
   const id = useId();
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+
+  const handleOpenChange = (next: boolean, details: { reason?: string }) => {
+    // Keep the tip open after a tap/click even if the pointer leaves the trigger.
+    if (!next && pinned && details.reason === "trigger-hover") return;
+    setOpen(next);
+    if (!next) setPinned(false);
+  };
+
+  const handleClick = () => {
+    if (pinned) {
+      setPinned(false);
+      setOpen(false);
+    } else {
+      setPinned(true);
+      setOpen(true);
+    }
+  };
+
   return (
-    <Tooltip>
-      <span id={id} className="sr-only">
-        {text}
-      </span>
+    <Tooltip open={open} onOpenChange={handleOpenChange}>
       <TooltipTrigger
+        closeOnClick={false}
         aria-label={label}
-        aria-describedby={id}
-        className="inline-flex shrink-0 rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onClick={handleClick}
+        className={cn(
+          "inline-flex size-6 -m-[5px] shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          className,
+        )}
       >
-        <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
+        {icon ?? <Info aria-hidden strokeWidth={1.5} className="size-3.5" />}
       </TooltipTrigger>
-      <TooltipContent className="max-w-72">{text}</TooltipContent>
+      <TooltipContent id={id} role="tooltip" className={cn("max-w-72", contentClassName)}>
+        {text}
+      </TooltipContent>
     </Tooltip>
   );
 }

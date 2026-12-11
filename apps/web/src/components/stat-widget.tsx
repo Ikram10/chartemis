@@ -1,8 +1,7 @@
 "use client";
 
-import { Info } from "lucide-react";
 import type { ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoTip } from "@/components/info-tip";
 import { formatPercent, formatR, formatRatio } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -68,15 +67,7 @@ export function StatWidget({
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-4 gap-y-2", !hero && "max-sm:grid-cols-1 @max-[240px]:grid-cols-1")}>
       <header className="col-span-full flex items-center gap-1.5">
         <h3 className="type-label whitespace-nowrap text-muted-foreground">{label}</h3>
-        <Tooltip>
-          <TooltipTrigger
-            aria-label={`What is ${label}?`}
-            className="rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Info aria-hidden strokeWidth={1.5} className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipContent>{definition}</TooltipContent>
-        </Tooltip>
+        <InfoTip label={`What is ${label}?`} text={definition} />
       </header>
       {/* The visual has a fixed box centred on the card, so the win split, profit beam and two-bar line up. On a phone it sits under the figure (V1.1 P0-8). */}
       <div className={cn("col-start-2 row-span-2 row-start-2 flex h-[76px] w-24 items-center justify-center self-center empty:hidden", !hero && "max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-4 max-sm:h-16 max-sm:justify-start @max-[240px]:col-start-1 @max-[240px]:row-span-1 @max-[240px]:row-start-3 @max-[240px]:h-14 @max-[240px]:justify-start")}>{visual}</div>

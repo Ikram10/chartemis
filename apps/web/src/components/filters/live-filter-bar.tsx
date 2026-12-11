@@ -5,6 +5,7 @@ import { CalendarDays, Check, ChevronDown, SlidersHorizontal, X } from "lucide-r
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FilterPanel, type FilterCategory, type FilterSelection } from "@/components/filter-panel";
+import { useReportHeaderSummary } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -105,6 +106,7 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
   const [from, setFrom] = useState(range.from ?? "");
   const [to, setTo] = useState(range.to ?? "");
   const count = keys.length;
+  useReportHeaderSummary(noRange ? undefined : range.label, count);
 
   const openFilters = (open: boolean) => {
     if (open) draft.reset(keys);
@@ -211,9 +213,9 @@ export function LiveFilterChips({ spec }: { readonly spec: readonly SpecCategory
         const label = chipLabel(key, spec);
         return (
           <li key={key}>
-            <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5">
+            <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
               {label}
-              <Button variant="ghost" size="icon-xs" data-chip={key} aria-label={`Remove filter ${label}`} onClick={() => remove(i)}>
+              <Button variant="ghost" size="icon-xs" className="max-sm:size-9" data-chip={key} aria-label={`Remove filter ${label}`} onClick={() => remove(i)}>
                 <X aria-hidden strokeWidth={1.5} />
               </Button>
             </span>

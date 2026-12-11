@@ -144,7 +144,7 @@ function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: P
     </div>
   );
   return (
-    <div id={`instrument-spec-${r.id}`} role="group" aria-label={`${r.symbol} contract and costs`} className="grid grid-cols-2 gap-3 rounded-md bg-raised p-3 md:grid-cols-4">
+    <div id={`instrument-spec-${r.id}`} role="group" aria-label={`${r.symbol} contract and costs`} className="grid grid-cols-1 gap-3 rounded-md bg-raised p-3 sm:grid-cols-2 lg:grid-cols-4">
       {cell(
         "unit",
         "Unit",
@@ -260,7 +260,8 @@ function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: P
   );
 }
 
-const GRID = "grid grid-cols-[7rem_minmax(8rem,1fr)_7rem_6.5rem_minmax(14rem,1.2fr)_6.5rem] items-center gap-2";
+const HEADER_GRID = "hidden xl:grid xl:grid-cols-[7rem_minmax(8rem,1fr)_7rem_6.5rem_minmax(14rem,1.2fr)_6.5rem] xl:items-center xl:gap-2";
+const ROW_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[7rem_minmax(8rem,1fr)_7rem_6.5rem_minmax(14rem,1.2fr)_6.5rem] xl:items-center xl:gap-2";
 
 /**
  * Instruments (3R-ii-a; V1.2 P0-2 to P0-4): what you trade, each with its step size and value, its
@@ -345,7 +346,7 @@ export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean
         <Issues id="instruments-issues" messages={issueFor(issues, "instruments")} />
         {active.length ? (
           <div role="table" aria-label="Your instruments" className="flex flex-col">
-            <div role="row" className={`${GRID} border-b border-border pb-2 type-label text-muted-foreground`}>
+            <div role="row" className={`${HEADER_GRID} border-b border-border pb-2 type-label text-muted-foreground`}>
               <span role="columnheader">Symbol</span>
               <span role="columnheader">Name</span>
               <span role="columnheader">Asset class</span>
@@ -371,9 +372,12 @@ export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean
               const all = [...field(r.id, "symbol"), ...field(r.id, "label"), ...field(r.id, "assetClass"), ...field(r.id, "pipSize"), ...field(r.id, "pipValue"), ...SPEC_PARTS.flatMap((p) => field(r.id, p))];
               const isOpen = open.has(r.id) || specInvalid;
               return (
-                <div role="rowgroup" key={r.id} className="flex flex-col gap-1 border-b border-border py-2 last:border-b-0">
-                  <div role="row" className={GRID}>
-                    <span role="cell">
+                <div role="rowgroup" key={r.id} className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0 xl:gap-1 xl:py-2">
+                  <div role="row" className={ROW_GRID}>
+                    <span role="cell" className="flex flex-col gap-1">
+                      <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                        Symbol
+                      </span>
                       <TextCell
                         id={`instrument-symbol-${r.id}`}
                         value={r.symbol}
@@ -384,10 +388,16 @@ export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean
                         onCommit={(v) => update(r.id, { symbol: v.toUpperCase() }, `Symbol ${v.toUpperCase()}.`)}
                       />
                     </span>
-                    <span role="cell">
+                    <span role="cell" className="flex flex-col gap-1 sm:col-span-2 xl:col-span-1">
+                      <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                        Name
+                      </span>
                       <TextCell value={r.label} label={`Name: ${r.label}`} invalid={field(r.id, "label").length > 0} onCommit={(v) => update(r.id, { label: v }, `Renamed to ${v}.`)} />
                     </span>
-                    <span role="cell">
+                    <span role="cell" className="flex flex-col gap-1">
+                      <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                        Asset class
+                      </span>
                       <Pick
                         id={`class-${r.id}`}
                         label={`${r.symbol}: asset class`}
@@ -401,40 +411,48 @@ export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean
                         }}
                       />
                     </span>
-                    <span role="cell">
+                    <span role="cell" className="flex flex-col gap-1">
+                      <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                        Step size
+                      </span>
                       <NumberInput
                         label={`${r.symbol}: ${spec.stepName} size`}
                         step="any"
-          min={0}
+                        min={0}
                         value={r.pipSize}
                         invalid={field(r.id, "pipSize").length > 0}
                         describedBy={`instrument-${r.id}-issues`}
-                        className="w-24 font-mono"
+                        className="w-full font-mono xl:w-24"
                         onCommit={(v) => update(r.id, { pipSize: v }, `${r.symbol} ${spec.stepName} size ${v}.`)}
                       />
                     </span>
-                    <span role="cell" className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1">
-                        <Pick
-                          id={`pip-rule-${r.id}`}
-                          label={`${r.symbol}: ${spec.stepName} value rule`}
-                          value={r.pipValue.kind}
-                          options={PIP_RULES}
-                          onChange={(kind) => update(r.id, { pipValue: { ...r.pipValue, kind } }, `${r.symbol}: ${PIP_RULES.find((p) => p.value === kind)!.label.toLowerCase()}.`)}
+                    <span role="cell" className="col-span-2 flex flex-col gap-1 xl:col-span-1">
+                      <span aria-hidden className="type-micro text-muted-foreground xl:hidden">
+                        Value per step, per unit
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                        <span className="min-w-32 flex-1">
+                          <Pick
+                            id={`pip-rule-${r.id}`}
+                            label={`${r.symbol}: ${spec.stepName} value rule`}
+                            value={r.pipValue.kind}
+                            options={PIP_RULES}
+                            onChange={(kind) => update(r.id, { pipValue: { ...r.pipValue, kind } }, `${r.symbol}: ${PIP_RULES.find((p) => p.value === kind)!.label.toLowerCase()}.`)}
+                          />
+                        </span>
+                        <NumberInput
+                          label={`${r.symbol}: ${spec.stepName} value per ${spec.unit}, ${currency}`}
+                          step="any"
+                          min={0}
+                          value={r.pipValue.amount}
+                          invalid={field(r.id, "pipValue").length > 0}
+                          describedBy={`instrument-${r.id}-issues`}
+                          className="w-24 shrink-0 font-mono"
+                          onCommit={(v) => update(r.id, { pipValue: { ...r.pipValue, amount: v } }, `${r.symbol} ${spec.stepName} value ${v}.`)}
                         />
                       </span>
-                      <NumberInput
-                        label={`${r.symbol}: ${spec.stepName} value per ${spec.unit}, ${currency}`}
-                        step="any"
-          min={0}
-                        value={r.pipValue.amount}
-                        invalid={field(r.id, "pipValue").length > 0}
-                        describedBy={`instrument-${r.id}-issues`}
-                        className="w-24 font-mono"
-                        onCommit={(v) => update(r.id, { pipValue: { ...r.pipValue, amount: v } }, `${r.symbol} ${spec.stepName} value ${v}.`)}
-                      />
                     </span>
-                    <span role="cell" className="flex items-center justify-end gap-1">
+                    <span role="cell" className="col-span-2 flex items-center justify-end gap-1 sm:col-span-3 xl:col-span-1">
                       <Button variant="ghost" size="icon-sm" aria-label={`Move ${r.symbol} up`} disabled={i === 0} onClick={() => move(r.id, -1)}>
                         <ArrowUp aria-hidden strokeWidth={1.5} />
                       </Button>

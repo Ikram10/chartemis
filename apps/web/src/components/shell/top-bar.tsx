@@ -32,6 +32,7 @@ export function TopBar({
   collapsed,
   narrow = false,
   drawerOpen = false,
+  inert = false,
   onToggleSidebar,
 }: {
   ref?: Ref<HTMLButtonElement>;
@@ -41,16 +42,17 @@ export function TopBar({
   /** Below `md` the button opens the menu as a drawer (V1.1 P0-8). */
   narrow?: boolean;
   drawerOpen?: boolean;
+  inert?: boolean;
   onToggleSidebar: () => void;
 }) {
   const colourBlind = useColourBlindPnl();
   return (
-    <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
+    <header inert={inert || undefined} aria-hidden={inert || undefined} className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
       <Button
         ref={ref}
         variant="ghost"
         size="icon"
-        aria-label={narrow ? (drawerOpen ? "Close the menu" : "Open the menu") : collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+        aria-label={narrow ? "Open the menu" : collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
         aria-expanded={narrow ? drawerOpen : !collapsed}
         aria-controls={narrow ? "app-menu" : undefined}
         onClick={onToggleSidebar}

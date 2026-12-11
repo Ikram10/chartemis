@@ -47,7 +47,7 @@ const linkCls = "type-label rounded-sm text-foreground underline underline-offse
 function DayStrip({ days }: { days: readonly ReviewDayTile[] }) {
   const maxAbs = Math.max(CALENDAR_SCALE_FLOOR_R, ...days.map((d) => Math.abs(d.r ?? 0)));
   return (
-    <ol aria-label="Monday to Friday" className="grid grid-cols-5 gap-2">
+    <ol aria-label="Monday to Friday" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {days.map((d) => {
         const tinted = d.r !== null && (d.result === "win" || d.result === "loss");
         const colour = d.result === "win" ? "var(--color-laurel)" : "var(--color-terracotta)";
@@ -76,7 +76,7 @@ function DayStrip({ days }: { days: readonly ReviewDayTile[] }) {
             <div aria-hidden className="flex flex-col gap-0.5">
               <span className={cn("text-[13px] font-semibold tabular-nums sm:text-sm", d.r === null ? "text-muted-foreground" : "text-foreground")}>{d.r === null ? "—" : signedR(d.r)}</span>
               {/* Ink on a tinted day, as the calendar (4.5:1 up to the strongest tint). */}
-              <span className={cn("type-micro max-sm:hidden", tinted ? "text-foreground" : "text-muted-foreground")}>{d.trades ? plural(d.trades, "trade") : "No trades"}</span>
+              <span className={cn("type-micro", tinted ? "text-foreground" : "text-muted-foreground")}>{d.trades ? plural(d.trades, "trade") : "No trades"}</span>
             </div>
             <div aria-hidden className={cn("flex h-3.5 items-center gap-1.5", tinted ? "text-foreground" : "text-muted-foreground")}>
               {d.journaled ? <NotebookPen strokeWidth={1.5} className="size-3.5" /> : null}
@@ -605,7 +605,7 @@ function WeekPicker({ v }: { v: RepWeekReview }) {
               aria-label={`Week of ${w.label}, ${w.reviewed ? "reviewed" : "not reviewed"}`}
               title={`Week of ${w.label} · ${w.reviewed ? "reviewed" : "not reviewed"}`}
               className={cn(
-                "type-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "type-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:min-h-10",
                 w.current ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-raised",
               )}
             >

@@ -99,50 +99,54 @@ export function NewsSettingsPage() {
             const own = issueFor(issues, `news:${entry.key}`);
             return (
               <li key={entry.key} className="flex flex-col gap-1.5 border-b border-border py-3 last:border-b-0">
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id={`news-${entry.key}`}
-                    checked={!!rule}
-                    onCheckedChange={(on) => setRelease(entry.key, on ? startRule(entry.key) : null, on ? `${entry.label} on.` : `${entry.label}: no rule.`)}
-                  />
-                  <label htmlFor={`news-${entry.key}`} className="flex w-72 shrink-0 flex-col">
-                    <span className="type-body">{entry.label}</span>
-                    <span className="type-label text-muted-foreground">{entry.currencies.join(", ")}</span>
-                  </label>
-                  <span className="w-56">
-                    <Pick
-                      id={`news-mode-${entry.key}`}
-                      label={`${entry.label}: rule`}
-                      value={rule?.mode ?? ""}
-                      options={MODES}
-                      disabled={!rule}
-                      onChange={(mode) =>
-                        rule &&
-                        setRelease(
-                          entry.key,
-                          { mode, minutes: mode === "window" ? (rule.minutes ?? template?.releases.find((r) => r.mode === "window")?.minutes ?? null) : null },
-                          `${entry.label}: ${MODES.find((m) => m.value === mode)!.label.toLowerCase()}.`,
-                        )
-                      }
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Switch
+                      id={`news-${entry.key}`}
+                      checked={!!rule}
+                      onCheckedChange={(on) => setRelease(entry.key, on ? startRule(entry.key) : null, on ? `${entry.label} on.` : `${entry.label}: no rule.`)}
                     />
-                  </span>
-                  {rule?.mode === "window" ? (
-                    <span className="flex items-center gap-1">
-                      <span aria-hidden className="type-body text-muted-foreground">
-                        ±
-                      </span>
-                      <NumberInput
-                        label={`${entry.label}: minutes either side`}
-                        step={1}
-                        min={1}
-                        value={rule.minutes}
-                        invalid={own.length > 0}
-                        describedBy={`news-${entry.key}-issues`}
-                        onCommit={(v) => setRelease(entry.key, { minutes: v }, `${entry.label}: ±${v} min.`)}
-                        suffix="min"
+                    <label htmlFor={`news-${entry.key}`} className="flex min-w-0 flex-1 flex-col sm:min-w-44 lg:w-64 lg:flex-none">
+                      <span className="type-body">{entry.label}</span>
+                      <span className="type-label text-muted-foreground">{entry.currencies.join(", ")}</span>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pl-11 sm:pl-0">
+                    <span className="min-w-0 flex-1 sm:w-52 sm:flex-none">
+                      <Pick
+                        id={`news-mode-${entry.key}`}
+                        label={`${entry.label}: rule`}
+                        value={rule?.mode ?? ""}
+                        options={MODES}
+                        disabled={!rule}
+                        onChange={(mode) =>
+                          rule &&
+                          setRelease(
+                            entry.key,
+                            { mode, minutes: mode === "window" ? (rule.minutes ?? template?.releases.find((r) => r.mode === "window")?.minutes ?? null) : null },
+                            `${entry.label}: ${MODES.find((m) => m.value === mode)!.label.toLowerCase()}.`,
+                          )
+                        }
                       />
                     </span>
-                  ) : null}
+                    {rule?.mode === "window" ? (
+                      <span className="flex items-center gap-1">
+                        <span aria-hidden className="type-body text-muted-foreground">
+                          ±
+                        </span>
+                        <NumberInput
+                          label={`${entry.label}: minutes either side`}
+                          step={1}
+                          min={1}
+                          value={rule.minutes}
+                          invalid={own.length > 0}
+                          describedBy={`news-${entry.key}-issues`}
+                          onCommit={(v) => setRelease(entry.key, { minutes: v }, `${entry.label}: ±${v} min.`)}
+                          suffix="min"
+                        />
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
                 <Issues id={`news-${entry.key}-issues`} messages={own} />
               </li>
@@ -177,7 +181,7 @@ export function NewsSettingsPage() {
             suffix="min before a release you block or keep entries away from"
           />
         </div>
-        <p className="type-label -mt-1 pl-12 text-muted-foreground">Or at the blocked session&apos;s start, if that is earlier. Warnings never cancel anything.</p>
+        <p className="type-label -mt-1 text-muted-foreground sm:pl-12">Or at the blocked session&apos;s start, if that is earlier. Warnings never cancel anything.</p>
         <Issues id="cancel-issues" messages={issueFor(issues, "news.cancel")} />
         <div className="flex flex-col gap-2">
           <span className="flex flex-wrap items-center gap-2">
@@ -212,7 +216,7 @@ export function NewsSettingsPage() {
               />
             </span>
           </span>
-          <p className="type-label max-w-[70ch] pl-12 text-muted-foreground">
+          <p className="type-label max-w-[70ch] text-muted-foreground sm:pl-12">
             For a release after your main session has closed, or in a quiet spell before the next one. Otherwise a blocking release blocks the session it falls in, when that session allows
             entries. {sessionOptions.length ? "" : "Add your sessions first, under Sessions & windows."}
           </p>

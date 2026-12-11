@@ -49,7 +49,7 @@ export function RichTextToolbar({ className, disabled = false }: { className?: s
     <div
       role="toolbar"
       aria-label="Text formatting"
-      className={cn("flex h-10 items-center gap-1 rounded-md bg-raised px-1.5", className)}
+      className={cn("flex min-h-10 flex-wrap items-center gap-1 rounded-md bg-raised px-1.5 py-1.5", className)}
     >
       {GROUPS.map((group, index) => (
         <div key={index} className="flex items-center gap-1">

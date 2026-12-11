@@ -65,7 +65,7 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
             : STATUS_TEXT[status];
 
   return (
-    <div className="sticky top-14 z-20 -mx-1 flex flex-nowrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+    <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-background/95 px-1 py-2 backdrop-blur">
       <div className="flex min-w-0 items-center gap-2">
         <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 type-label text-muted-foreground">
           {failing ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" /> : null}
