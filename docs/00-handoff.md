@@ -1895,17 +1895,17 @@
 ## Gemini P0 bug sweep (11 Dec 2026; PR #133, `218377e`; no migration)
 - **Workflow (Ikram, 11 Dec 2026):** Gemini (Antigravity, local) owns design: it audits, proposes, builds; Claude reviews logic and data; Ikram merges. Gemini's audit is `docs/design-audit-gemini.md` (PR #132, open), with its **own P0 numbers**, not the 9 Dec audit's.
 - **Built (its P0-1, P0-2, P0-5, P0-7):** Add trade and Edit trade keep each typed number as text, so "1.0", "-" and "." never jump or read NaN, and Save goes through the router; daily R bars label the best and worst day by day, not by Recharts's index (a no-trade day had shifted them; test added); the backtest row's toggles use `ring-input`; Settings time fields are 24-hour HH:MM text inputs; Grade shows prices with the instrument's decimals; the weekly review's warning no longer doubles its ⚠; Getting started's Dismiss waits for the 5 s Undo; Day / Week / Table keep the URL's filters; Today's Prepare and Close keep separate browser drafts and leave guards; the trade page keeps its tab across the `xl` breakpoint.
-- **Changed, to confirm (Ikram):** in privacy mode Add trade's size, commission, fee and swap inputs are no longer masked as password fields; only readouts are masked (Q49).
+- **Privacy on Add trade (Ikram, 11 Dec 2026):** the size, commission, fee and swap inputs are no longer password fields; in privacy mode they are blurred at rest and clear while focused (Add trade and Edit trade), and readouts stay masked (Q49).
 - Claude's review: CI green, no conflicts, no bugs found.
 
 ## Gemini currency and placeholders (11 Dec 2026; PR #135, `4f7dc37`; no migration)
 - **Its P0-3:** money on the Dashboard and Reports shows the selected accounts' currency symbol (£, €), not always $ (`CurrencyProvider` from the header's selection); mixed currencies read in R (Q93).
 - **Its P0-4:** a model's **Missed trades** tab is live (missed trades logged on the model: day, pair, side, entry, stop, target, planned R; the newest 100, kept out of figures); the model **Notes** tab is hidden in the app until model notes exist (`/models/<slug>/notes` is not found); the Progress rules editor says changes re-score the last 13 weeks while saved grades stay locked (Q143).
-- **Its P1-11:** Settings, Progress edit and Today → Close show only the **Privacy** eye in place of the full unit switch (`PrivacyToggle`). It doesn't touch Add trade, so the PR #133 question on masking Add trade's inputs stays open.
+- **Its P1-11:** Settings, Progress edit and Today → Close show only the **Privacy** eye in place of the full unit switch (`PrivacyToggle`). It doesn't touch Add trade (blurred inputs there, see the #133 entry).
 - Claude's review: CI green, no conflicts, no bugs found.
 
 ## Next actions, in order
-0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod. Decide whether Add trade's inputs should be masked again in privacy mode (PR #133).
+0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
 1. **V1.2 and its P2 polish are live** (8 Dec). Q191 and Q192 are built (PR to follow: Esc clears the row with Restore, Shift+Enter saves to grade later; Remove on a session's trades). Q190, Q199 and Q200 are live (9 Dec, PR #116, 0034 on prod; its three SQL checks on prod still to run). Still open: whether Duplicate model copies auto-checks. Next: the TradingView import (needs a real export's header row).
 2. **Calendar setup (Ikram):** on prod and staging, set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"); add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel (Production, and Preview for staging); run the job once and check each source's report (BLS especially). Then check the role's timeouts through the pooler.
 3. Ikram's look at Today and Progress on the live app.

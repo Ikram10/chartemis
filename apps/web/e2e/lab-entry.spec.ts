@@ -102,3 +102,15 @@ test("an invalid field is ochre at rest and shows the focus ring when focused", 
   await field.focus();
   await expect.poll(border).not.toBe(rest);
 });
+
+test("Add trade in privacy: size and cost inputs are blurred at rest and clear while focused", async ({ page }) => {
+  await open(page, "/lab/add-trade/filled");
+  await page.getByRole("button", { name: /Privacy/ }).click();
+  const commission = page.getByRole("textbox", { name: "Fill 1 commission" });
+  await expect(commission).toHaveClass(/blur-sm/);
+  await expect(commission).toHaveCSS("filter", /blur/);
+  await commission.focus();
+  await expect(commission).toHaveCSS("filter", "none");
+  // Prices are not size or money, so they stay clear.
+  await expect(page.getByRole("textbox", { name: "Fill 1 price" })).not.toHaveClass(/blur-sm/);
+});
