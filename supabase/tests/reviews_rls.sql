@@ -178,8 +178,43 @@ begin
     if not ok then raise exception 'FAILED: a review without % was not a bad payload', tc.k; end if;
   end loop;
 
+  -- 0038: a grading draft on the server, with its rev; a stale rev is refused; a saved grade ends it.
+  if (select count(*) from pg_class c join pg_namespace ns on ns.oid = c.relnamespace where ns.nspname = 'public' and c.relname = 'grading_drafts' and c.relrowsecurity) <> 1
+    or has_table_privilege('authenticated', 'public.grading_drafts', 'insert') or has_table_privilege('authenticated', 'public.grading_drafts', 'update')
+    or has_table_privilege('authenticated', 'public.grading_drafts', 'delete') or has_table_privilege('anon', 'public.grading_drafts', 'select')
+    or has_function_privilege('anon', 'public.save_grading_draft(uuid, jsonb, integer)', 'execute')
+    or has_function_privilege('authenticated', 'public.grading_draft_done()', 'execute') then
+    raise exception 'FAILED: grading_drafts is open to direct writes or anon';
+  end if;
+  if public.save_grading_draft(t1, '{"modelId": "x"}', 0) <> 1 then raise exception 'FAILED: a new draft did not start at rev 1'; end if;
+  ok := false;
+  begin
+    perform public.save_grading_draft(t1, '{"modelId": "y"}', 0);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a second device overwrote the draft from rev 0'; end if;
+  v := public.save_grading_draft(t1, '{"modelId": "y"}', 1);
+  if v <> 2 or (select body ->> 'modelId' from public.grading_drafts where trade_id = t1) <> 'y' then
+    raise exception 'FAILED: the draft did not save on its rev';
+  end if;
+  v := (select rev from public.trades where id = t1);
+  ok := false;
+  begin
+    perform public.save_grading_draft(t1, '[1]', 2);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a draft that is not an object was saved'; end if;
+  ok := false;
+  begin
+    perform public.save_grading_draft(gen_random_uuid(), '{}', 0);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: a draft was saved on a trade that is not yours'; end if;
+  perform public.delete_grading_draft(t1);
+  if exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: Discard left the draft'; end if;
+  perform public.delete_grading_draft(t1);
+  if public.save_grading_draft(t1, '{"modelId": "z"}', 0) <> 1 then raise exception 'FAILED: a draft could not start again after Discard'; end if;
+
   -- A good save: the review, its results and tags; the trade takes the model (Q133) and a new rev.
   v := public.save_review(review, v);
+  if exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: a saved grade left its draft'; end if;
   if (select verdict || '/' || a_plus || '/' || emotion || '/' || seconds || '/' || score_passed || '/' || score_total from public.trade_reviews where trade_id = t1) <> 'ok/true/Calm/21/1/1'
     or (select count(*) from public.trade_rule_results where trade_id = t1) <> 2
     or (select count(*) from public.trade_tags where trade_id = t1) <> 1
@@ -327,6 +362,19 @@ begin
 
   -- User B sees none of A's grades and can't write them.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'postgres', true);
+  insert into public.grading_drafts (user_id, trade_id, body) values (a, t1, '{}') on conflict do nothing;
+  perform set_config('role', 'authenticated', true);
+  if exists (select 1 from public.grading_drafts) then raise exception 'FAILED: B could read A''s grading draft'; end if;
+  ok := false;
+  begin
+    perform public.save_grading_draft(t1, '{}', 1);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B could write A''s grading draft'; end if;
+  perform public.delete_grading_draft(t1);
+  perform set_config('role', 'postgres', true);
+  if not exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: B could delete A''s grading draft'; end if;
+  perform set_config('role', 'authenticated', true);
   if exists (select 1 from public.trade_reviews) or exists (select 1 from public.trade_rule_results) or exists (select 1 from public.trade_tags) then
     raise exception 'FAILED: B can read A''s grades';
   end if;
@@ -347,6 +395,11 @@ begin
   if not ok then raise exception 'FAILED: anon could call save_review'; end if;
   ok := false;
   begin
+    perform public.save_grading_draft(t1, '{}', 0);
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call save_grading_draft'; end if;
+  ok := false;
+  begin
     select count(*) into n from public.trade_reviews;
   exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAILED: anon could read reviews'; end if;
@@ -355,7 +408,8 @@ begin
   perform set_config('role', 'postgres', true);
   delete from auth.users where id in (a, b);
   if exists (select 1 from public.trade_reviews where user_id in (a, b)) or exists (select 1 from public.trade_tags where user_id in (a, b))
-    or exists (select 1 from public.trade_rule_results where user_id in (a, b)) then
+    or exists (select 1 from public.trade_rule_results where user_id in (a, b))
+    or exists (select 1 from public.grading_drafts where user_id in (a, b)) then
     raise exception 'FAILED: grades survived their user';
   end if;
 

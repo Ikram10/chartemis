@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { saveReview } from "@/lib/grading/actions";
 import type { LiveGradingData } from "@/lib/grading/data";
 import { createGrading, type GradingSource } from "@/lib/grading/engine";
 import { GradingProvider } from "./grading-context";
+import { useDraftSync } from "./use-draft-sync";
 
 /**
  * The real /grade on your own trades: the source from the server, the save through `saveReview`,
- * and drafts kept in this browser until saved (Q137). A pasted screenshot is saved with the trade at once (4E-ii).
+ * and drafts kept in this browser and on the server until saved (Q137, 0038). A pasted screenshot is saved with the trade at once (4E-ii).
  */
 /** `back`: a backtest session's workbench, where Save returns (Phase 6B-ii), with its own way home. */
 export function LiveGradingProvider({ data, back, children }: { data: LiveGradingData; back?: { readonly href: string; readonly label: string }; children: ReactNode }) {
@@ -37,9 +38,7 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
     };
     return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades", ...(back ? {} : { closeHref: "/today/close" }) };
   });
-  // Drafts kept in this browser come back once the page has hydrated (Q137).
-  useEffect(() => {
-    void value.useGrading.persist?.rehydrate();
-  }, [value]);
+  // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
+  useDraftSync(value.useGrading, data.serverDrafts);
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }

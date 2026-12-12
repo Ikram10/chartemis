@@ -45,6 +45,7 @@ import type { ReactNode } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { roundTo } from "@/lib/format";
+import { reconcile, type DraftConflict, type ServerDraft } from "./server-drafts";
 
 /** One trade as the panel grades it. */
 export interface GradeTrade {
@@ -416,7 +417,19 @@ export interface GradingState {
   /** Each trade's rev after a save this session (the source keeps the rev it was read with). */
   readonly revs: Readonly<Record<string, number>>;
   readonly sample: boolean;
+  /** The server rev each draft was last synced at (0038; 0 = not on the server yet). Kept in this browser. */
+  readonly draftRevs: Readonly<Record<string, number>>;
+  /** Drafts another device changed since this one synced: the panel asks which to keep. */
+  readonly conflicts: Readonly<Record<string, DraftConflict>>;
   draft(slug: string): GradeDraft;
+  /** Brings this browser's drafts in step with the server's, once on opening (Q137). */
+  syncFromServer(server: Readonly<Record<string, ServerDraft>>): void;
+  setDraftRev(slug: string, rev: number): void;
+  setConflict(slug: string, conflict: DraftConflict): void;
+  /** Takes the other device's draft (none when it was finished or discarded there). */
+  useTheirs(slug: string): void;
+  /** Keeps this one: the next sync writes it over the other device's. */
+  keepMine(slug: string): void;
   open(slug: string, now: number): void;
   change(slug: string, recipe: (d: GradeDraft) => GradeDraft): void;
   cycle(slug: string, rule: ModelRule): void;
@@ -441,7 +454,7 @@ export type GradingStore = UseBoundStore<StoreApi<GradingState>> & { readonly pe
 
 /** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
 export function createGrading(src: GradingSource, opts: { readonly persistKey?: string } = {}): GradingStore {
-  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {}, revs: {} };
+  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {}, revs: {}, draftRevs: {}, conflicts: {} };
   const tagValue = tagValueIn(src.library);
   const sampleDraft = (slug: string): GradeDraft => {
     const d = newDraft(src, slug);
@@ -456,6 +469,47 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
     ...initial,
     draft(slug) {
       return get().drafts[slug] ?? newDraft(src, slug, get().saved);
+    },
+    syncFromServer(server) {
+      set((s) => {
+        const r = reconcile(s.drafts, s.draftRevs, server, new Set(Object.keys(src.trades)));
+        return { drafts: r.drafts, draftRevs: r.revs, conflicts: r.conflicts };
+      });
+    },
+    setDraftRev(slug, rev) {
+      set((s) => ({ draftRevs: { ...s.draftRevs, [slug]: rev } }));
+    },
+    setConflict(slug, conflict) {
+      set((s) => ({ conflicts: { ...s.conflicts, [slug]: conflict } }));
+    },
+    useTheirs(slug) {
+      const c = get().conflicts[slug];
+      if (!c) return;
+      set((s) => {
+        const drafts = { ...s.drafts };
+        const draftRevs = { ...s.draftRevs };
+        const undo = { ...s.undo };
+        const conflicts = { ...s.conflicts };
+        delete conflicts[slug];
+        delete undo[slug];
+        if (c.theirs) {
+          drafts[slug] = c.theirs;
+          draftRevs[slug] = c.rev;
+        } else {
+          delete drafts[slug];
+          delete draftRevs[slug];
+        }
+        return { drafts, draftRevs, undo, conflicts };
+      });
+    },
+    keepMine(slug) {
+      const c = get().conflicts[slug];
+      if (!c) return;
+      set((s) => {
+        const conflicts = { ...s.conflicts };
+        delete conflicts[slug];
+        return { conflicts, draftRevs: { ...s.draftRevs, [slug]: c.rev } };
+      });
     },
     open(slug, now) {
       if (get().opened[slug] === undefined) set((s) => ({ opened: { ...s.opened, [slug]: now } }));
@@ -504,19 +558,27 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       set((s) => {
         const revs = rev === undefined ? s.revs : { ...s.revs, [slug]: rev };
         if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade }, revs };
-        // In the app the draft is kept in the browser until saved; once saved it goes.
+        // In the app the draft is kept until saved; once saved it goes (on the server too: 0038's trigger).
         const drafts = { ...s.drafts };
+        const draftRevs = { ...s.draftRevs };
+        const conflicts = { ...s.conflicts };
         delete drafts[slug];
-        return { saved: { ...s.saved, [slug]: grade }, drafts, revs };
+        delete draftRevs[slug];
+        delete conflicts[slug];
+        return { saved: { ...s.saved, [slug]: grade }, drafts, revs, draftRevs, conflicts };
       });
     },
     discard(slug) {
       set((s) => {
         const drafts = { ...s.drafts };
         const undo = { ...s.undo };
+        const draftRevs = { ...s.draftRevs };
+        const conflicts = { ...s.conflicts };
         delete drafts[slug];
         delete undo[slug];
-        return { drafts, undo };
+        delete draftRevs[slug];
+        delete conflicts[slug];
+        return { drafts, undo, draftRevs, conflicts };
       });
     },
     save(slug, now) {
@@ -550,10 +612,12 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ drafts: s.drafts }) as unknown as GradingState,
+      partialize: (s) => ({ drafts: s.drafts, draftRevs: s.draftRevs }) as unknown as GradingState,
       merge: (persisted, current) => {
-        const kept = Object.fromEntries(Object.entries((persisted as { drafts?: Record<string, GradeDraft> } | undefined)?.drafts ?? {}).filter(([slug]) => slug in src.trades));
-        return { ...current, drafts: kept };
+        const p = persisted as { drafts?: Record<string, GradeDraft>; draftRevs?: Record<string, number> } | undefined;
+        const kept = Object.fromEntries(Object.entries(p?.drafts ?? {}).filter(([slug]) => slug in src.trades));
+        const revs = Object.fromEntries(Object.entries(p?.draftRevs ?? {}).filter(([slug, rev]) => slug in src.trades && Number.isInteger(rev) && rev >= 0));
+        return { ...current, drafts: kept, draftRevs: revs };
       },
     }),
   );
