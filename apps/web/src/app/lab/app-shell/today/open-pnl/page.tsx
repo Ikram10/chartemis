@@ -44,10 +44,11 @@ const DEEP = at({ ...PROP, id: "lab-prop-equity-deep" }, { ...ENTRY, pnl: -4_000
 const STALE = at({ ...PROP, id: "lab-prop-equity-stale" }, { ...ENTRY, pnl: -4_000, at: new Date(LAB_INSTANT.getTime() - 45 * 60_000).toISOString() });
 
 /** The Dashboard's Today banner on one account: the room "up to" and "as of" the typed open P&L (Codex review W1). */
-function Banner({ account }: { account: TodayAccount }) {
+function Banner({ account, label }: { account: TodayAccount; label: string }) {
   const b = tightestBuffer(todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [account], tradesToday: 1 }));
   return (
     <TodayBanner
+      label={label}
       prepared
       graded={false}
       closed={false}
@@ -72,8 +73,8 @@ export default function LabTodayOpenPnl() {
       viewMode={<ViewModeSwitch currency="USD" />}
       today={
         <div className="flex flex-col gap-6">
-          <Banner account={DEEP} />
-          <Banner account={STALE} />
+          <Banner account={DEEP} label="Today, open P&L just typed" />
+          <Banner account={STALE} label="Today, open P&L 45 minutes old" />
           <TodayCard settings={LAB_SETTINGS} accounts={[AFTER, BEFORE]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} limitsOpen openNowMs={LAB_INSTANT.getTime()} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ChallengeCard
