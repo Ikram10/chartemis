@@ -40,6 +40,12 @@ export function BannerRoom({ room, account, timeZone, nowMs }: { room: KnownBuff
   // The client's minute, after hydration only, so the server and first paint agree.
   const liveMinute = useSyncExternalStore(subscribe, minuteNow, () => null);
   const asOf = openAsOf(room, nowMs === undefined ? liveMinute : Math.floor(nowMs / 60_000), timeZone);
+  const freshness = asOf ? (
+    <span className="tabular-nums">
+      · open P&amp;L as of {asOf.time}
+      {asOf.age !== null ? <span className="text-warn ml-1.5 inline-flex items-center">{asOf.age} min old: update it on Today</span> : null}
+    </span>
+  ) : null;
   // A floor that trails a high that wasn't typed may sit lower than the firm's: the room is a ceiling (P0-5).
   const upTo = room.limits[room.binding]?.estimate ?? false;
   const hidden = usePrivacy();
@@ -49,7 +55,7 @@ export function BannerRoom({ room, account, timeZone, nowMs }: { room: KnownBuff
       <p className="type-label flex items-start gap-1.5 font-medium">
         <OctagonAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0 text-crimson" />
         <span>
-          Nothing left today{on}: {BINDING_WORDS[room.binding]} is hit
+          Nothing left today{on}: {BINDING_WORDS[room.binding]} is hit{freshness && " "}{freshness}
         </span>
       </p>
     );
@@ -64,12 +70,7 @@ export function BannerRoom({ room, account, timeZone, nowMs }: { room: KnownBuff
       <span className="type-body font-semibold tabular-nums text-foreground">{leadR ? r : money}</span>
       {r !== null ? <span className="tabular-nums">· {leadR ? money : r}</span> : null}
       <span>before {BINDING_WORDS[room.binding]}</span>
-      {asOf ? (
-        <span className="tabular-nums">
-          · open P&amp;L as of {asOf.time}
-          {asOf.age !== null ? <span className="text-warn ml-1.5 inline-flex items-center">{asOf.age} min old: update it on Today</span> : null}
-        </span>
-      ) : null}
+      {freshness}
     </p>
   );
 }

@@ -48,6 +48,7 @@ export function executionBiasView(trades: readonly BiasTrade[], breakevenR: numb
       stars,
       label,
       trades: own.length,
+      tradesWithR: withR.length,
       winRatePct: withR.length ? (withR.filter((t) => resultOf(t) === "win").length / withR.length) * 100 : null,
       netR,
       expectancyR: netR === null ? null : netR / withR.length,
