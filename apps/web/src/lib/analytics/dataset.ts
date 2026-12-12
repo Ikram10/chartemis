@@ -201,7 +201,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
   // Only the loaded trades' grades and tags (server-code-reviewer, 29 Nov). Of a grade's snapshot only
   // the rule groups and R as graded are read (non-negotiable 3).
   const [reviews, tagRows] = await Promise.all([
-    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, graded_at, emotion, schema:snapshot->schema, groups:snapshot->groups, r:snapshot->r, risk_pct:snapshot->riskPct, risk_cap:snapshot->riskCapPct, score:snapshot->score, pass_mark:snapshot->model->passMark").in("trade_id", chunk).order("trade_id").range(f, t)),
+    byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, verdict, a_plus, discretionary, model_id, graded_at, emotion, execution_stars, schema:snapshot->schema, groups:snapshot->groups, r:snapshot->r, risk_pct:snapshot->riskPct, risk_cap:snapshot->riskCapPct, score:snapshot->score, pass_mark:snapshot->model->passMark").in("trade_id", chunk).order("trade_id").range(f, t)),
     byTradeIds(tradeIds, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)),
   ]);
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
@@ -261,6 +261,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         // Q80: a trade with no usable R withholds A+, as the trade table reads it (a typed MAE/MFE that breaks Q6 is refused on save, Q128).
         letter: letterOfReview(review, t.r === null || t.r_status !== "ok"),
         score: scoreOfReview(review),
+        executionStars: review?.execution_stars ?? null,
       };
     });
   const grades = new Map<string, GradedItem>();

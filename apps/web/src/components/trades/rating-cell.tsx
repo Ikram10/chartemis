@@ -32,7 +32,7 @@ export function RatingCell({
         overRiskCap={t.rating.overRiskCap}
         dataFlag={t.rating.dataFlag}
         stored={t.rating.stored}
-        executionStars={executionStars}
+        executionStars={executionStars === undefined ? t.rating.executionStars : executionStars}
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;

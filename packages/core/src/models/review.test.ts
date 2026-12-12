@@ -21,6 +21,13 @@ describe("reviewPayload", () => {
     expect(reviewProblems(good)).toEqual([]);
   });
 
+  it("carries execution stars, none by default (0036)", () => {
+    expect(good.executionStars).toBeNull();
+    const rated = reviewPayload({ tradeId: "t", discretionary: false, snapshot, verdict, aPlus: true, tagIds: [], emotion: null, executionStars: 4, seconds: null });
+    expect(rated.executionStars).toBe(4);
+    expect(reviewProblems(rated)).toEqual([]);
+  });
+
   it("a discretionary trade with no model keeps no snapshot", () => {
     const p = reviewPayload({ tradeId: "t", discretionary: true, snapshot: null, verdict: "discretionary", aPlus: false, tagIds: [], emotion: null, seconds: null });
     expect(p).toMatchObject({ modelId: null, results: [] });
@@ -38,6 +45,9 @@ describe("reviewProblems refuses what 0021 refuses", () => {
     ["unknown rule", { results: [{ ruleId: "nope", result: "met", reason: null }] }, "A rule's result differs from the snapshot's."],
     ["two-line reason", { results: [{ ...good.results[0]!, reason: "a\nb" }] }, "A reason is one line of up to 500 characters."],
     ["unknown emotion", { emotion: "Happy" }, "That emotion isn't one of the twelve."],
+    ["stars above 5", { executionStars: 6 }, "Execution stars are a whole number from 1 to 5."],
+    ["stars 0", { executionStars: 0 }, "Execution stars are a whole number from 1 to 5."],
+    ["half a star", { executionStars: 3.5 }, "Execution stars are a whole number from 1 to 5."],
     ["negative seconds", { seconds: -1 }, "The time taken is out of range."],
     ["discretionary without its verdict", { discretionary: true }, "A discretionary trade's verdict is Discretionary."],
   ];

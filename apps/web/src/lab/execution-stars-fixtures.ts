@@ -1,5 +1,6 @@
-import { DEFAULT_BREAKEVEN_R, tradeResult } from "@chartemis/core";
-import type { ExecutionBiasView, StarBreakdownRow } from "@/components/reports/execution-bias-card";
+import { DEFAULT_BREAKEVEN_R } from "@chartemis/core";
+import type { ExecutionBiasView } from "@/components/reports/execution-bias-card";
+import { executionBiasView } from "@/lib/reports/execution-bias";
 import { FIXTURE_TRADES } from "./fixtures";
 
 /**
@@ -34,50 +35,12 @@ export function labExecutionStarsFor(key: string): number | null | undefined {
   return undefined;
 }
 
-const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-
+/** The fixture month through the live builder (graded trades with their sample stars). */
 function buildFixtureBiasView(): ExecutionBiasView {
-  const graded = FIXTURE_TRADES.filter((t) => t.reviewed);
-  const rated = graded
-    .map((t) => ({ t, stars: LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null, res: tradeResult(t.r, DEFAULT_BREAKEVEN_R) }))
-    .filter((x): x is { t: (typeof graded)[number]; stars: number; res: ReturnType<typeof tradeResult> } => x.stars !== null);
-
-  const byRes = (kind: "win" | "breakeven" | "loss") => {
-    const own = rated.filter((x) => x.res === kind);
-    return { trades: own.length, avgStars: avg(own.map((x) => x.stars)) };
-  };
-
-  const makeRow = (stars: number | null, label: string): StarBreakdownRow => {
-    const own = graded.filter((t) => (LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null) === stars);
-    const n = own.length;
-    const wins = own.filter((t) => tradeResult(t.r, DEFAULT_BREAKEVEN_R) === "win").length;
-    const within = own.filter((t) => !t.ruleBreak).length;
-    const netR = n ? own.reduce((s, t) => s + t.r, 0) : null;
-    return {
-      key: stars === null ? "unrated" : String(stars),
-      stars,
-      label,
-      trades: n,
-      winRatePct: n ? (wins / n) * 100 : null,
-      netR,
-      expectancyR: n && netR !== null ? netR / n : null,
-      withinRulesPct: n ? (within / n) * 100 : null,
-    };
-  };
-
-  return {
-    winners: { label: "Winners", ...byRes("win") },
-    breakevens: { label: "Breakevens", ...byRes("breakeven") },
-    losers: { label: "Losers", ...byRes("loss") },
-    rows: [
-      makeRow(5, "5 stars"),
-      makeRow(4, "4 stars"),
-      makeRow(3, "3 stars"),
-      makeRow(2, "2 stars"),
-      makeRow(1, "1 star"),
-      makeRow(null, "Not rated"),
-    ],
-  };
+  return executionBiasView(
+    FIXTURE_TRADES.map((t) => ({ r: t.r, graded: t.reviewed, discretionary: false, ruleBreak: t.ruleBreak, executionStars: LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null })),
+    DEFAULT_BREAKEVEN_R,
+  );
 }
 
 /** Fixture-month bias view (labelled Sample; < 10 rated trades per side). */
@@ -92,11 +55,12 @@ export const LAB_EXECUTION_BIAS_SAMPLE: ExecutionBiasView = {
   breakevens: { label: "Breakevens", trades: 6, avgStars: 3.5 },
   losers: { label: "Losers", trades: 12, avgStars: 3.1 },
   rows: [
-    { key: "5", stars: 5, label: "5 stars", trades: 8, winRatePct: 75, netR: 14.2, expectancyR: 1.78, withinRulesPct: 100 },
-    { key: "4", stars: 4, label: "4 stars", trades: 11, winRatePct: 55, netR: 5.4, expectancyR: 0.49, withinRulesPct: 91 },
-    { key: "3", stars: 3, label: "3 stars", trades: 7, winRatePct: 29, netR: -1.8, expectancyR: -0.26, withinRulesPct: 71 },
-    { key: "2", stars: 2, label: "2 stars", trades: 5, winRatePct: 0, netR: -4.9, expectancyR: -0.98, withinRulesPct: 20 },
-    { key: "1", stars: 1, label: "1 star", trades: 1, winRatePct: 0, netR: -1.1, expectancyR: -1.1, withinRulesPct: 0 },
-    { key: "unrated", stars: null, label: "Not rated", trades: 3, winRatePct: 67, netR: 2.6, expectancyR: 0.87, withinRulesPct: 100 },
+    // Two more graded trades have no R, so only the rule figure reaches the ten-trade threshold.
+    { key: "5", stars: 5, label: "5 stars", trades: 10, tradesWithR: 8, winRatePct: 75, netR: 14.2, expectancyR: 1.78, withinRulesPct: 100 },
+    { key: "4", stars: 4, label: "4 stars", trades: 11, tradesWithR: 11, winRatePct: 55, netR: 5.4, expectancyR: 0.49, withinRulesPct: 91 },
+    { key: "3", stars: 3, label: "3 stars", trades: 7, tradesWithR: 7, winRatePct: 29, netR: -1.8, expectancyR: -0.26, withinRulesPct: 71 },
+    { key: "2", stars: 2, label: "2 stars", trades: 5, tradesWithR: 5, winRatePct: 0, netR: -4.9, expectancyR: -0.98, withinRulesPct: 20 },
+    { key: "1", stars: 1, label: "1 star", trades: 1, tradesWithR: 1, winRatePct: 0, netR: -1.1, expectancyR: -1.1, withinRulesPct: 0 },
+    { key: "unrated", stars: null, label: "Not rated", trades: 3, tradesWithR: 3, winRatePct: 67, netR: 2.6, expectancyR: 0.87, withinRulesPct: 100 },
   ],
 };

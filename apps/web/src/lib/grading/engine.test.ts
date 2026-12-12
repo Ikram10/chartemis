@@ -88,8 +88,8 @@ describe("the trade's own settings reach the grade (rules-auditor, 27 Nov)", () 
   });
 
   it("a re-grade starts from the grade saved (Q136)", () => {
-    const src = withTrade({ previous: { modelId: "slq", discretionary: false, results: { x: "met" }, reasons: {}, tagIds: ["t"], emotion: "Calm", gradedOn: "27 Nov 2026", changedSince: false } });
-    expect(newDraft(src, "19-nov")).toMatchObject({ modelId: "slq", results: { x: "met" }, tagIds: ["t"], emotion: "Calm" });
+    const src = withTrade({ previous: { modelId: "slq", discretionary: false, results: { x: "met" }, reasons: {}, tagIds: ["t"], emotion: "Calm", executionStars: 4, gradedOn: "27 Nov 2026", changedSince: false } });
+    expect(newDraft(src, "19-nov")).toMatchObject({ modelId: "slq", results: { x: "met" }, tagIds: ["t"], emotion: "Calm", executionStars: 4 });
   });
 
   it("an archived Mistakes tag is never added by a missed rule (0021 skips it too)", () => {
@@ -113,7 +113,7 @@ describe("a backtest session's trade (guardrail 6, 6B-i)", () => {
   });
 
   it("doesn't restart a re-grade from a saved grade on another model", () => {
-    const prev = { modelId: t19.loggedModelId, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, gradedOn: "1 Dec 2026", changedSince: false };
+    const prev = { modelId: t19.loggedModelId, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, executionStars: null, gradedOn: "1 Dec 2026", changedSince: false };
     const regrade: GradingSource = { ...src, trades: { ...src.trades, "19-nov": { ...src.trades["19-nov"]!, previous: prev } } };
     expect(newDraft(regrade, "19-nov").modelId).toBe(other.id);
   });

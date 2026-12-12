@@ -9,6 +9,7 @@ import type { PeriodAccount } from "@/lib/trades/periods";
 import { FIXTURE_TRADES } from "./fixtures";
 import { gradedTrades, isAPlusSnapshot, TEMPLATE_OF_FIXTURE } from "./next-models-data";
 import { FTMO_ACCOUNT } from "./settings-data";
+import { labExecutionStarsFor } from "./execution-stars-fixtures";
 
 const iso = (wall: string) => {
   const p = parseWallTime(wall, TZ_UK);
@@ -50,6 +51,6 @@ export const LAB_LIST_ROWS: readonly TradeListRow[] = FIXTURE_TRADES.map((t, i) 
   // The fixture review as a stored grade (4C-ii); 19 Nov is not graded yet.
   ...(() => {
     const g = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((x) => x.trade.day === t.day);
-    return { graded: !!g, rating: g ? ratingOf(gradeView(g.snapshot, { verdict: g.snapshot.verdict === "open" ? "ok" : g.snapshot.verdict, aPlus: isAPlusSnapshot(g.snapshot) })) : null };
+    return { graded: !!g, rating: g ? ratingOf(gradeView(g.snapshot, { verdict: g.snapshot.verdict === "open" ? "ok" : g.snapshot.verdict, aPlus: isAPlusSnapshot(g.snapshot) }), false, labExecutionStarsFor(t.openedAt.slice(0, 10)) ?? null) : null };
   })(),
 }));

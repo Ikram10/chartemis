@@ -30,6 +30,7 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
           reasons: input.draft.reasons,
           tagIds: input.draft.tagIds,
           emotion: input.draft.emotion,
+          executionStars: input.draft.executionStars ?? null,
           stopText: input.draft.stopText,
           seconds: input.seconds,
         }),

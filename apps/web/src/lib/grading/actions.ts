@@ -2,7 +2,7 @@
 
 /**
  * Saving a grade (Phase 4C-i). The browser sends only the draft (model, flag, results, reasons,
- * tags, emotion, a typed stop) and the seconds taken. The server reads the trade again, works the
+ * tags, emotion, execution stars, a typed stop) and the seconds taken. The server reads the trade again, works the
  * grade out again through the same engine and core (`gradeView`, `snapshotOf`, `reviewPayload`,
  * `reviewProblems`), then saves the stop (if typed) and the review in one transaction (`save_review`).
  * A refusal comes back in plain words.
@@ -34,6 +34,9 @@ function parseDraft(v: unknown): (GradeDraft & { readonly seconds: number | null
   if (!Array.isArray(o.tagIds) || o.tagIds.length > 50 || !o.tagIds.every(isUuid)) return null;
   if (!(o.modelId === null || isUuid(o.modelId)) || typeof o.discretionary !== "boolean") return null;
   if (!(o.emotion === null || typeof o.emotion === "string") || typeof o.stopText !== "string" || o.stopText.length > 30) return null;
+  // Execution stars (0036): optional, a whole number 1–5; absent reads as none (a draft from before it).
+  const stars = o.executionStars === undefined ? null : o.executionStars;
+  if (!(stars === null || (typeof stars === "number" && Number.isInteger(stars) && stars >= 1 && stars <= 5))) return null;
   if (!(o.seconds === null || (typeof o.seconds === "number" && Number.isFinite(o.seconds) && o.seconds >= 0 && o.seconds <= 86_400))) return null;
   return {
     modelId: o.modelId as string | null,
@@ -42,6 +45,7 @@ function parseDraft(v: unknown): (GradeDraft & { readonly seconds: number | null
     reasons: reasons as Record<string, string>,
     tagIds: o.tagIds as string[],
     emotion: o.emotion as Emotion | null,
+    executionStars: stars as number | null,
     stopText: o.stopText,
     seconds: o.seconds as number | null,
   };
@@ -86,7 +90,7 @@ export async function saveReview(tradeId: unknown, rev: unknown, input: unknown)
         tagValue: tagValueIn(src.library),
       })
     : null;
-  const payload = reviewPayload({ tradeId, discretionary: draft.discretionary, snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: draft.emotion, seconds: draft.seconds, stop });
+  const payload = reviewPayload({ tradeId, discretionary: draft.discretionary, snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: draft.emotion, executionStars: draft.executionStars ?? null, seconds: draft.seconds, stop });
   const problem = reviewProblems(payload)[0];
   if (problem) return { ok: false, message: problem };
   const supabase = await createClient();

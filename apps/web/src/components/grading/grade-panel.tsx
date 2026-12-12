@@ -437,7 +437,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const quickGroups = useRef(new Map<string, HTMLDivElement>());
   const quickEmotion = useRef<HTMLDivElement | null>(null);
   const quickStars = useRef<HTMLDivElement | null>(null);
-  const [executionStars, setExecutionStars] = useState<number | null>(null);
+  // Kept in the draft (0036), so it saves with the grade, survives a reload and starts from the saved grade.
+  const executionStars = draft.executionStars ?? null;
+  const setExecutionStars = (stars: number | null) => store().change(slug, (d) => ({ ...d, executionStars: stars }));
   const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null ? el : null);
   const tagGroup = (id: string) => shown(quickGroups.current.get(id)) ?? chipGroups.current.get(id);
   const groups = v.model ? activeGroups(v.model) : [];

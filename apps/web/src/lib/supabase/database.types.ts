@@ -1335,6 +1335,7 @@ export type Database = {
           a_plus: boolean
           discretionary: boolean
           emotion: string | null
+          execution_stars: number | null
           graded_at: string
           graded_closed_at: string | null
           graded_lots: number | null
@@ -1355,6 +1356,7 @@ export type Database = {
           a_plus?: boolean
           discretionary?: boolean
           emotion?: string | null
+          execution_stars?: number | null
           graded_at?: string
           graded_closed_at?: string | null
           graded_lots?: number | null
@@ -1374,6 +1376,7 @@ export type Database = {
           a_plus?: boolean
           discretionary?: boolean
           emotion?: string | null
+          execution_stars?: number | null
           graded_at?: string
           graded_closed_at?: string | null
           graded_lots?: number | null

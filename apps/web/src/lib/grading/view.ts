@@ -71,11 +71,14 @@ export function gradeView(s: GradeSnapshot, saved?: { readonly verdict: "ok" | "
 export type RatingView = Pick<GradeView, "grades" | "passMark" | "sectionCount" | "automaticFail" | "discretionary" | "overRiskCap" | "stored"> & {
   /** Q80: no usable R, or a stored MAE / MFE that breaks Q6 (worked out on the server). */
   readonly dataFlag: boolean;
+  /** Your own 1–5 execution rating saved with the grade (0036); null when not rated. */
+  readonly executionStars: number | null;
 };
 
-export const ratingOf = (v: GradeView, dataFlag = false): RatingView => ({
+export const ratingOf = (v: GradeView, dataFlag = false, executionStars: number | null = null): RatingView => ({
   stored: v.stored,
   dataFlag,
+  executionStars,
   grades: v.grades,
   passMark: v.passMark,
   sectionCount: v.sectionCount,

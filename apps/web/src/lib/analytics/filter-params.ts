@@ -102,6 +102,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("rule_break", "Rule break", { options: yesNo("Rule break", "No rule break"), single: true }),
         g("hard_miss", "Hard rule missed", { options: yesNo("Hard rule missed", "No hard rule missed"), single: true }),
         g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
+        g("stars", "Execution stars", { options: [...[5, 4, 3, 2, 1].map((n) => ({ label: `${n} ${n === 1 ? "star" : "stars"}`, value: String(n) })), { label: "Not rated", value: "none" }] }),
         g("outcome", "Rules vs results", { options: PROCESS_OUTCOME_ORDER.map((o) => ({ label: PROCESS_OUTCOME_LABELS[o].label, value: o })) }),
       ],
     },
@@ -118,7 +119,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "insight"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -256,6 +257,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     hardRuleMissed: flag(list("hard_miss")),
     aPlus: flag(list("a_plus")),
     outcomes: list("outcome").filter((o): o is ProcessOutcome => (PROCESS_OUTCOME_ORDER as readonly string[]).includes(o)),
+    stars: list("stars").flatMap((v): (number | "none")[] => (v === "none" ? ["none"] : /^[1-5]$/.test(v) ? [Number(v)] : [])),
     insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
   };
 }

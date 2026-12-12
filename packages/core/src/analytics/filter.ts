@@ -46,6 +46,8 @@ export interface TradeFilter {
   readonly aPlus?: boolean;
   /** Process vs outcome (Ikram, 11 Dec 2026); a trade with none never matches. */
   readonly outcomes?: readonly ProcessOutcome[];
+  /** Execution stars (0036): 1–5, or "none" for a graded trade you didn't rate. An ungraded trade never matches. */
+  readonly stars?: readonly (number | "none")[];
   /** 0 = Monday … 6 = Sunday, of the open time. */
   readonly weekdays?: readonly number[];
   /** Open hour, 0–23. */
@@ -92,6 +94,10 @@ export function matchesFilter(t: AnalyticsTrade, f: TradeFilter, breakevenR: num
   if (f.outcomes?.length) {
     const o = processOutcome(keptRules(t.letter ?? null), tradeResult(t.r, t.breakevenR ?? breakevenR));
     if (o === null || !f.outcomes.includes(o)) return false;
+  }
+  if (f.stars?.length) {
+    if (!t.graded) return false;
+    if (!f.stars.includes(t.executionStars ?? "none")) return false;
   }
   if (!listed(f.weekdays, t.opened.weekday)) return false;
   if (!listed(f.hours, t.opened.hour)) return false;

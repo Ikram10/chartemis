@@ -28,6 +28,7 @@ const review = (s: GradeSnapshot, aPlus = false): StoredReview => ({
   discretionary: s.discretionary,
   modelId: "m",
   emotion: null,
+  executionStars: null,
   gradedAt: s.gradedAt,
   tags: [],
   reasons: {},

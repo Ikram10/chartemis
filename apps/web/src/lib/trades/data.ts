@@ -179,7 +179,7 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
     return {
       ...base,
       graded: !!review,
-      rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag) : null,
+      rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag, review.executionStars) : null,
       setupTag,
       tagValues,
       noteText,
