@@ -24,6 +24,9 @@ import { cn } from "@/lib/utils";
 import { unitFor } from "@/lib/view-mode";
 import type { BacktestTrade, BtCohortCard, BtFigures, BtSessionRow } from "@/lib/backtest/figures";
 import type { CompareView } from "@/lib/backtest/compare";
+import type { CopiesMode } from "@/lib/backtest/live-scope";
+import { serializeSelection, type SelectionValue } from "@/lib/accounts/selection";
+import { AccountSelector, type SelectorAccount } from "@/components/accounts/account-selector";
 import { useSessionGrading } from "./session-grading";
 import { exitText, gradeText } from "@/lib/backtest/grade-column";
 import { sampleMilestone } from "@/lib/backtest/milestones";
@@ -802,7 +805,12 @@ function SideSelect({ label, items, value, width, onChange }: { label: string; i
   );
 }
 
-function CompareControls({ view }: { view: CompareView }) {
+const COPIES_OPTIONS = [
+  { value: "each", label: "Each execution" },
+  { value: "once", label: "Once per decision" },
+] as const;
+
+function CompareControls({ view, liveAccounts }: { view: CompareView; liveAccounts?: CompareLiveAccounts }) {
   const url = useUrlParam();
   const pending = url.pending;
   // Write the sides as shown, so a stale value from an old link is dropped on the next change.
@@ -847,6 +855,26 @@ function CompareControls({ view }: { view: CompareView }) {
         </span>
         <SideSelect label="Live side" items={view.liveOptions} value={view.liveValue} width="w-80" onChange={(v) => set({ model: view.modelId, live: v === "same" ? null : v })} />
       </div>
+      {liveAccounts && liveAccounts.choices.length > 1 ? (
+        <div className="flex flex-col gap-1">
+          <span className="type-label text-muted-foreground">Live accounts</span>
+          <AccountSelector
+            key={serializeSelection(liveAccounts.value)}
+            accounts={liveAccounts.choices}
+            value={liveAccounts.value}
+            onApply={async (next) => {
+              set({ accounts: next === "all" ? null : serializeSelection(next) });
+              return { ok: true };
+            }}
+          />
+        </div>
+      ) : null}
+      {liveAccounts && (liveAccounts.copiesFound > 0 || liveAccounts.copies === "once") ? (
+        <div className="flex flex-col gap-1">
+          <span className="type-label text-muted-foreground">Copied trades count</span>
+          <SideSelect label="Copied trades count" items={COPIES_OPTIONS} value={liveAccounts.copies} width="w-48" onChange={(v) => set({ copies: v === "once" ? "once" : null })} />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor="bt-friction" className="type-label text-muted-foreground">
           Friction per backtest trade
@@ -1236,7 +1264,15 @@ function GapHero({ view }: { view: CompareView }) {
   );
 }
 
-export function BacktestCompare({ view }: { view: CompareView }) {
+/** Compare's live accounts (Codex review W4): the picker's accounts, the applied value and how copies count. */
+export interface CompareLiveAccounts {
+  readonly choices: readonly SelectorAccount[];
+  readonly value: SelectionValue;
+  readonly copies: CopiesMode;
+  readonly copiesFound: number;
+}
+
+export function BacktestCompare({ view, liveAccounts }: { view: CompareView; /** Absent in the lab: no account picker. */ liveAccounts?: CompareLiveAccounts }) {
   return (
     <div className="flex flex-col gap-6">
       {view.missingNote ? (
@@ -1244,7 +1280,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
           {view.missingNote}
         </p>
       ) : null}
-      <CompareControls view={view} />
+      <CompareControls view={view} liveAccounts={liveAccounts} />
       <GapHero view={view} />
       <GapWaterfall view={view} />
       {/* The verdict, then the most actionable part: which rules you keep less often live than in backtest. */}

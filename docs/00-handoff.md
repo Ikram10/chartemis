@@ -1953,6 +1953,13 @@
 - **"up to"** when the binding limit's floor trails a high that wasn't typed (P0-5's estimate). **"open P&L as of 10:42"** when the room rests on open P&L typed by hand (a firm limit measured from equity binds; never on your own daily stop, which is realised); from 30 minutes old it adds "N min old: update it on Today" with an ochre ⚠. The time is in your zone; the age uses the browser's clock after hydration.
 - Code: `components/today/banner-room.tsx` (`openAsOf`, tested in `banner-room.test.ts`). Lab: `/lab/app-shell/today/open-pnl` shows a fresh and a 45-minute-old banner.
 
+## Compare by account or group (12 Dec 2026; branch `claude/project-thread-0lnqij-compare`, stacked on #152; no migration)
+- **From the Codex trader review (W4, Q196 reopened, approved by Ikram 12 Dec 2026).**
+- **Live accounts:** Compare's live side reads every active live account by default, as before, or the account or group picked under **Live accounts** (`?accounts=`, the header's account picker, archived accounts behind "Show archived", so a passed challenge still counts). Never a backtest account; an unknown account type fails closed. The subtitle names what it read.
+- **Copied trades:** a live trade is a copy when another account has a trade on the same model, pair and side opened at most 60 s before it (two trades on one account stay two decisions). **Copied trades count** offers Each execution (default, unchanged figures) or Once per decision (`?copies=once`, the first execution stands for the decision: its R and grade). It shows only when copies are found; the subtitle counts them. Pure code in `lib/backtest/live-scope.ts`, tested (one decision copied to three accounts, both views).
+- **To confirm (Ikram):** the 60 s window; the first execution standing for the decision; Each execution as the default.
+- **Not done:** instrument, session and date filters on the live side (W4's wider "comparable cohorts"); the lab twin has no account picker.
+
 ## Next actions, in order
 00. **Codex trader review (12 Dec):** Claude builds its part in order: execution stars live (0036), stop provenance, the banner, then per-account Compare, server drafts, the wording check and live FX, one PR each.
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
