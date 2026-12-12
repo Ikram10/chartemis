@@ -891,7 +891,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           className="h-9 self-end px-2.5 tabular-nums"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
-          aria-label="Next market day (+1d)"
+          aria-label="+1d: next market day"
           aria-keyshortcuts="D"
           title="Next market day (weekends skipped)"
         >
