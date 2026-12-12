@@ -55,11 +55,12 @@ export const LAB_EXECUTION_BIAS_SAMPLE: ExecutionBiasView = {
   breakevens: { label: "Breakevens", trades: 6, avgStars: 3.5 },
   losers: { label: "Losers", trades: 12, avgStars: 3.1 },
   rows: [
-    { key: "5", stars: 5, label: "5 stars", trades: 8, winRatePct: 75, netR: 14.2, expectancyR: 1.78, withinRulesPct: 100 },
-    { key: "4", stars: 4, label: "4 stars", trades: 11, winRatePct: 55, netR: 5.4, expectancyR: 0.49, withinRulesPct: 91 },
-    { key: "3", stars: 3, label: "3 stars", trades: 7, winRatePct: 29, netR: -1.8, expectancyR: -0.26, withinRulesPct: 71 },
-    { key: "2", stars: 2, label: "2 stars", trades: 5, winRatePct: 0, netR: -4.9, expectancyR: -0.98, withinRulesPct: 20 },
-    { key: "1", stars: 1, label: "1 star", trades: 1, winRatePct: 0, netR: -1.1, expectancyR: -1.1, withinRulesPct: 0 },
-    { key: "unrated", stars: null, label: "Not rated", trades: 3, winRatePct: 67, netR: 2.6, expectancyR: 0.87, withinRulesPct: 100 },
+    // Two more graded trades have no R, so only the rule figure reaches the ten-trade threshold.
+    { key: "5", stars: 5, label: "5 stars", trades: 10, tradesWithR: 8, winRatePct: 75, netR: 14.2, expectancyR: 1.78, withinRulesPct: 100 },
+    { key: "4", stars: 4, label: "4 stars", trades: 11, tradesWithR: 11, winRatePct: 55, netR: 5.4, expectancyR: 0.49, withinRulesPct: 91 },
+    { key: "3", stars: 3, label: "3 stars", trades: 7, tradesWithR: 7, winRatePct: 29, netR: -1.8, expectancyR: -0.26, withinRulesPct: 71 },
+    { key: "2", stars: 2, label: "2 stars", trades: 5, tradesWithR: 5, winRatePct: 0, netR: -4.9, expectancyR: -0.98, withinRulesPct: 20 },
+    { key: "1", stars: 1, label: "1 star", trades: 1, tradesWithR: 1, winRatePct: 0, netR: -1.1, expectancyR: -1.1, withinRulesPct: 0 },
+    { key: "unrated", stars: null, label: "Not rated", trades: 3, tradesWithR: 3, winRatePct: 67, netR: 2.6, expectancyR: 0.87, withinRulesPct: 100 },
   ],
 };

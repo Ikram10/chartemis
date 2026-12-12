@@ -19,6 +19,7 @@ export interface StarBreakdownRow {
   readonly stars: number | null;
   readonly label: string;
   readonly trades: number;
+  readonly tradesWithR: number;
   readonly winRatePct: number | null;
   readonly netR: number | null;
   readonly expectancyR: number | null;
@@ -120,6 +121,7 @@ export function ExecutionBiasCard({ view, sample = false }: { view: ExecutionBia
         <TableBody>
           {rows.map((row) => {
             const muted = isSmallSample(row.trades);
+            const resultsMuted = isSmallSample(row.tradesWithR);
             return (
               <TableRow key={row.key} className="h-10">
                 <TableCell>
@@ -132,13 +134,16 @@ export function ExecutionBiasCard({ view, sample = false }: { view: ExecutionBia
                     <span className="type-label text-muted-foreground">{row.label}</span>
                   )}
                 </TableCell>
-                <TableCell className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>{row.trades}</TableCell>
-                <TableCell className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>{pct(row.winRatePct)}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>
+                  {row.trades}
+                  {row.tradesWithR !== row.trades && <span className="type-label block text-muted-foreground">{row.tradesWithR} with R</span>}
+                </TableCell>
+                <TableCell className={cn("text-right tabular-nums", resultsMuted && "text-muted-foreground")}>{pct(row.winRatePct)}</TableCell>
                 <TableCell className="text-right">
-                  {row.netR === null ? <span className="text-muted-foreground">—</span> : <SignedRText value={row.netR} bySign muted={muted} />}
+                  {row.netR === null ? <span className="text-muted-foreground">—</span> : <SignedRText value={row.netR} bySign muted={resultsMuted} />}
                 </TableCell>
                 <TableCell className="text-right">
-                  {row.expectancyR === null ? <span className="text-muted-foreground">—</span> : <SignedRText value={row.expectancyR} bySign muted={muted} />}
+                  {row.expectancyR === null ? <span className="text-muted-foreground">—</span> : <SignedRText value={row.expectancyR} bySign muted={resultsMuted} />}
                 </TableCell>
                 <TableCell className={cn("text-right tabular-nums", muted && "text-muted-foreground")}>{pct(row.withinRulesPct)}</TableCell>
               </TableRow>
