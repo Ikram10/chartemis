@@ -7,6 +7,7 @@
  * and exit, lots, commission, swap) and decides the result on R with the account's breakeven.
  */
 
+import type { TradeFx } from "../fx/ecb";
 import type { EntryDerived, EntryForm } from "./entry";
 import type { Direction } from "./stop";
 import { parseWallTime } from "../time/zones";
@@ -76,6 +77,11 @@ export interface TradePayload {
    * grading checks the risk cap on the same figure (Q183).
    */
   readonly sizedBalance?: number;
+  /**
+   * Q115 (0039): the ECB rate a live trade's pip value was converted at into its account's currency.
+   * Live trades only (a session trade uses its session's rates); left out when no conversion is needed.
+   */
+  readonly fx?: TradeFx;
 }
 
 export interface TradePayloadInput {
@@ -97,6 +103,8 @@ export interface TradePayloadInput {
   readonly exitReason?: ExitReason | null;
   /** Q190 (0034): the session balance the trade was sized on; sent with the session only. */
   readonly sizedBalance?: number | null;
+  /** Q115 (0039): the ECB rate used on a live trade; ignored on a session trade. */
+  readonly fx?: TradeFx | null;
 }
 
 export function rStatusOf(derived: Pick<EntryDerived, "r" | "pipValueNeeded">, missed: boolean): RStatus {
@@ -157,6 +165,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId, fxRates: { ...(input.fxRates ?? {}) } } : {}),
     ...(input.backtestSessionId && sizedBalanceOk(input.sizedBalance) ? { sizedBalance: cents(input.sizedBalance) } : {}),
     ...(input.exitReason && !missed ? { exitReason: input.exitReason } : {}),
+    ...(input.fx && !input.backtestSessionId ? { fx: { ...input.fx } } : {}),
   };
 }
 

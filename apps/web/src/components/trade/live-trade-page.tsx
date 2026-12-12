@@ -347,6 +347,14 @@ export function LiveTradeBody({
                         )}
                       </Row>
                       <Row label={`${words.Step} value`}>{trade.pipValuePerLot === null || trade.lots === null ? <span className="text-muted-foreground">Not known</span> : money(trade.lots * trade.pipValuePerLot, { signed: false })}</Row>
+                      {trade.fx ? (
+                        <Row label="Converted at">
+                          <Mono>
+                            1 {trade.fx.from} = {trade.fx.rate} {trade.currency}
+                          </Mono>
+                          <span className="type-label block text-muted-foreground">ECB reference rate, {fxDay(trade.fx.date)}</span>
+                        </Row>
+                      ) : null}
                     </>
                   )}
                   <Row label={missed ? "Planned entry" : "Average entry"}>
@@ -703,4 +711,9 @@ function RunningPane({ trade, mode, symbol }: { trade: LiveTrade; mode: ViewMode
       </p>
     </div>
   );
+}
+
+/** An ECB reference day ("2026-12-11") as "Fri 11 Dec 2026". */
+function fxDay(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }

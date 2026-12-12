@@ -1521,6 +1521,7 @@ export type Database = {
           entry: number
           exit: number | null
           exit_reason: string | null
+          fx: Json | null
           gross: number | null
           hand_edited: boolean
           id: string
@@ -1568,6 +1569,7 @@ export type Database = {
           entry: number
           exit?: number | null
           exit_reason?: string | null
+          fx?: Json | null
           gross?: number | null
           hand_edited?: boolean
           id?: string
@@ -1614,6 +1616,7 @@ export type Database = {
           entry?: number
           exit?: number | null
           exit_reason?: string | null
+          fx?: Json | null
           gross?: number | null
           hand_edited?: boolean
           id?: string
