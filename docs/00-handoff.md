@@ -1948,6 +1948,11 @@
 - **0037 on staging (12 Dec 2026, Ikram's go-ahead; prod untouched):** only 0037 was pending. Applied through the Supabase connector (base64) with its history row (`0037 stop_provenance`); the stored statement matches the file (md5 `4603d575…`). `confirm_trade_stops` and `set_trade_stop` are definer with `search_path=""`, signed-in execute only, anon none; the trigger function is executable by neither. Backfill on staging: 20 inferred, 1 typed, 5 with no stop. The security advisor lists 49 user functions (the 47 before plus the two), `rls_auto_enable` and the leaked-password note. `trades_rls.sql` on staging still to run (Ikram's CLI).
 - **Left (minor):** Undo of an import restores the stop but not its source (next `undo_import` replacement); SQL can't check that risk follows from the stop (Q112 list, as gross); Confirm takes no rev.
 
+## Today banner: "up to" and "as of" (12 Dec 2026; branch `claude/project-thread-0lnqij-banner`, stacked on #151; no migration)
+- **From the Codex trader review (W1, approved by Ikram 12 Dec 2026):** the Dashboard's Today banner carries the room's estimate and freshness, as the Today card already did.
+- **"up to"** when the binding limit's floor trails a high that wasn't typed (P0-5's estimate). **"open P&L as of 10:42"** when the room rests on open P&L typed by hand (a firm limit measured from equity binds; never on your own daily stop, which is realised); from 30 minutes old it adds "N min old: update it on Today" with an ochre ⚠. The time is in your zone; the age uses the browser's clock after hydration.
+- Code: `components/today/banner-room.tsx` (`openAsOf`, tested in `banner-room.test.ts`). Lab: `/lab/app-shell/today/open-pnl` shows a fresh and a 45-minute-old banner.
+
 ## Next actions, in order
 00. **Codex trader review (12 Dec):** Claude builds its part in order: execution stars live (0036), stop provenance, the banner, then per-account Compare, server drafts, the wording check and live FX, one PR each.
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
