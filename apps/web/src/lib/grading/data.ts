@@ -13,6 +13,7 @@ import { readAll } from "@/lib/trades/ledger";
 import type { GradeTrade, PreviousGrade } from "./engine";
 import { balanceBefore, reducedRiskAt, type EquityEvent } from "./equity";
 import { changedSince } from "./stored";
+import { parseDraft, type ServerDraft } from "./server-drafts";
 
 /** Ungraded trades in the queue at most; recent graded ones kept for re-grading (Q136). */
 export const GRADE_QUEUE_MAX = 50;
@@ -38,6 +39,8 @@ export interface LiveGradingData {
   readonly needPipValue: number;
   /** Keeps this user's drafts apart in a shared browser (Q137). */
   readonly draftKey: string;
+  /** Drafts kept on the server (0038), so a grade started on another device can be finished here. */
+  readonly serverDrafts: Readonly<Record<string, ServerDraft>>;
   readonly hasSettings: boolean;
 }
 
@@ -102,6 +105,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     graded: [],
     needPipValue: 0,
     draftKey: `chartemis-grade-drafts:${user.id}`,
+    serverDrafts: {},
     hasSettings: saved.settings !== null,
   };
   if (!accountIds.length) return base;
@@ -125,7 +129,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
 
   // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved.
   const sessionIds = [...new Set(rows.flatMap((t) => (t.backtest_session_id ? [t.backtest_session_id] : [])))];
-  const [reviews, results, tagRows, legs, closed, txs, sessionRates] = await Promise.all([
+  const [reviews, results, tagRows, legs, closed, txs, sessionRates, drafts] = await Promise.all([
     all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "execution_stars" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
       supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, execution_stars, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", ids).order("trade_id").range(f, t),
     ),
@@ -142,7 +146,14 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),
     ),
     sessionIds.length ? supabase.from("backtest_sessions").select("id, fx_rates").in("id", sessionIds) : Promise.resolve({ data: [] as { id: string; fx_rates: unknown }[], error: null }),
+    // Drafts are a convenience: an unread one leaves this browser's own copy, never the page down.
+    all<Pick<Tables<"grading_drafts">, "trade_id" | "body" | "rev">>((f, t) => supabase.from("grading_drafts").select("trade_id, body, rev").in("trade_id", ids).order("trade_id").range(f, t)).catch(() => []),
   ]);
+  const serverDrafts: Record<string, ServerDraft> = {};
+  for (const x of drafts) {
+    const body = parseDraft(x.body);
+    if (body) serverDrafts[x.trade_id] = { body, rev: x.rev };
+  }
   // An unread session leaves its trades with no converted pip value (their risk shows as not known),
   // never the page down.
   const ratesOfSession = new Map((sessionRates.error ? [] : (sessionRates.data ?? [])).map((x) => [x.id, ratesOf(x.fx_rates)]));
@@ -258,5 +269,6 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     queueTotal: ungraded.length,
     graded: rows.filter((t) => reviewOf.has(t.id) && trades[t.id]).slice(0, REGRADE_RECENT).map((t) => t.id),
     needPipValue,
+    serverDrafts,
   };
 }

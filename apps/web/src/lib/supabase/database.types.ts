@@ -523,6 +523,31 @@ export type Database = {
         }
         Relationships: []
       }
+      grading_drafts: {
+        Row: {
+          body: Json
+          rev: number
+          trade_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: Json
+          rev?: number
+          trade_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: Json
+          rev?: number
+          trade_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       imports: {
         Row: {
           account_id: string
@@ -1821,6 +1846,7 @@ export type Database = {
       delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
+      delete_grading_draft: { Args: { p_rev: number; p_trade: string }; Returns: undefined }
       delete_note: { Args: { p_id: string; p_rev: number }; Returns: string[] }
       delete_note_folder: {
         Args: { p_id: string; p_rev: number }
@@ -2015,6 +2041,10 @@ export type Database = {
       save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
+        Returns: number
+      }
+      save_grading_draft: {
+        Args: { p_body: Json; p_rev: number; p_trade: string }
         Returns: number
       }
       save_weekly_review: {

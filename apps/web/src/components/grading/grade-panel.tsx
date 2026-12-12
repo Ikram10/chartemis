@@ -5,6 +5,7 @@
  * model's rules, tags and emotion, with the score and verdict live in a sticky footer. Keyboard
  * first; no key works while you type in a field. Lab only: grades are held in memory.
  */
+import { DraftConflictNote } from "./draft-conflict";
 import {
   activeGroups,
   RULES,
@@ -915,7 +916,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </Button>
         </div>
       </div>
-
+      <DraftConflictNote slug={slug} />
 
       <div
         className={
