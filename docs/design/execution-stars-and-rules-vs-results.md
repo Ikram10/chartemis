@@ -14,7 +14,7 @@ This proposal covers two connected upgrades decided on 12 Dec 2026:
 
 | Measure | Nature | Source | Visual mark | Effect on verdict / Discipline |
 |---|---|---|---|---|
-| **Rules followed** | Objective | Saved grade snapshot (unchanged; non-negotiable 3) | **Gold A+ laurel** on textbook trades; **crimson `✕`** on rule breaks; **`Disc.`** on discretionary trades; `"4/5"` / `"9/10"` rules kept | Sets verdict, A+ laurel, and Discipline score |
+| **Rules followed** | Objective | Saved grade snapshot (unchanged; non-negotiable 3) | **Gold A+ laurel** on textbook trades; **crimson `✕`** on rule breaks; **`Discretionary`** on discretionary trades; `"4/5"` / `"9/10"` rules kept | Sets verdict, A+ laurel, and Discipline score |
 | **Execution stars** | Subjective | Optional **1–5 stars** chosen while grading | **Filled ink/foreground stars** + **muted outline empty stars** (never gold — gold stays reserved for action, active, focus, and A+ achievement) | **None.** Optional, never blocks Save, never changes verdict, laurel, or Discipline |
 
 ### Visual & accessibility tokens (no raw hex)
@@ -61,8 +61,8 @@ This proposal covers two connected upgrades decided on 12 Dec 2026:
 - **Rated graded trade:** **compact stars + laurel (or `✕`)**, e.g. `★★★★☆` + laurel, or `★★☆☆☆` + `✕`.
 - **Unrated graded trade:** **laurel or `✕` only — no empty stars**.
   - *Edge case (unrated, clean, non-A+ graded trade):* shows a quiet `—` (or `Kept`) in the star slot so it is distinct from `"Not graded"`, with `"4/5 rules kept · not rated"` in the tooltip. *(Confirm in §9 Decision D2.)*
-- **Discretionary graded trade:** `Disc.` chip (plus stars if rated).
-- **Tooltip & Trade page:** `"4/5 rules kept"` (or `"9/10 rules kept"`) moves into the row tooltip and stays explicit on the Trade page.
+- **Discretionary graded trade:** `Discretionary` chip (never abbreviated `Disc.`; plus stars if rated).
+- **Simplified tooltips & Trade page:** `"4/5 rules kept"` (or `"9/10 rules kept"`) moves into a short, scannable row tooltip (e.g. `"5/5 rules kept · A+"` or `"4/5 rules kept · 4/5 execution"` — keeping tooltips concise and plain across the platform) and stays explicit on the Trade page.
 
 ### Why rows currently misalign & exact fix
 In `grade-mark.tsx` and `star-rating.tsx`, `✕` is prepended only on rule breaks (`~10px`) and `APlusLaurel` is appended only on A+ (`16px`), while `A`/`B` grades render an empty `<span>` with a gap — causing numbers/marks to shift horizontally on every row.
