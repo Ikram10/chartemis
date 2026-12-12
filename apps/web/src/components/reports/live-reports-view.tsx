@@ -12,6 +12,7 @@ import type { CompareGroupId, RepCompareSide } from "@/lib/reports/compare";
 import type { RepTagReport } from "@/lib/reports/figures";
 import type { LiveBucketBody } from "@/lib/reports/live-5d";
 import { parseRecapId, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
+import { ExecutionBiasCard } from "./execution-bias-card";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "./bucket-report";
 import { TimeScatters } from "./time-scatters";
 import { CalendarTab } from "./calendar-tab";
@@ -125,7 +126,7 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
             <PsychologyReport view={body.psychology} closeHref={body.closeHref ?? "/today/close"} />
           ) : (
             <div className="flex flex-col gap-6">
-              <BucketReport sections={body.sections} />
+              <BucketReport sections={body.sections} intro={body.tab === "grades" && body.bias ? <ExecutionBiasCard view={body.bias} /> : undefined} />
               {body.tab === "day-time" && body.scatter ? <TimeScatters points={body.scatter.points} trades={body.scatter.trades} zoneLabel={body.scatter.zoneLabel ?? "your zone"} /> : null}
             </div>
           )}

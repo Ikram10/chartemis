@@ -330,3 +330,13 @@ describe("rules-audit follow-ups (5A)", () => {
     ]);
   });
 });
+
+describe("execution stars filter (0036)", () => {
+  const t = [trade("2026-11-02", 1, { graded: true, executionStars: 4 }), trade("2026-11-03", -1, { graded: true, executionStars: null }), trade("2026-11-04", 1, { graded: false })];
+  it("picks ratings, and Not rated means graded with no rating", () => {
+    expect(filterTrades(t, { stars: [4] })).toHaveLength(1);
+    expect(filterTrades(t, { stars: ["none"] }).map((x) => x.day)).toEqual(["2026-11-03"]);
+    expect(filterTrades(t, { stars: [4, "none"] })).toHaveLength(2);
+    expect(filterTrades(t, { stars: [] })).toHaveLength(3);
+  });
+});

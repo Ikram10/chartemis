@@ -114,6 +114,8 @@ export interface LiveGrade {
   readonly aPlus: boolean;
   readonly tags: StoredReview["tags"];
   readonly emotion: string | null;
+  /** Your own 1–5 execution rating (0036); null when not rated. */
+  readonly executionStars: number | null;
   /** "27 Nov 2026" in the user's zone is formatted by the page from this ISO instant. */
   readonly gradedAt: string;
   /** Q134: new closes joined (or the trade was edited) since it was graded. */
@@ -128,6 +130,7 @@ const gradeOf = (review: StoredReview | undefined, trade: Parameters<typeof chan
         aPlus: review.aPlus,
         tags: review.tags,
         emotion: review.emotion,
+        executionStars: review.executionStars,
         gradedAt: review.gradedAt,
         changedSince: changedSince(review, trade),
       }

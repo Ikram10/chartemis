@@ -48,6 +48,8 @@ export interface AnalyticsTrade extends StatTrade {
   readonly letter?: LetterGrade | null;
   /** The stored score: sections (or rules) kept of those that applied; absent or null when not graded. */
   readonly score?: { readonly passed: number; readonly total: number } | null;
+  /** Your own 1–5 execution rating from the stored grade (0036); null or absent when not rated. */
+  readonly executionStars?: number | null;
   /** Insight keys on the trade, its own and its close day's (5E); absent when not computed. */
   readonly insights?: readonly string[];
 }

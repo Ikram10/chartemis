@@ -90,3 +90,8 @@ describe("date range", () => {
     expect(paramsWithRange({}, { preset: "custom", from: "2026-11-01", to: "2026-11-05" }).toString()).toBe("range=custom&from=2026-11-01&to=2026-11-05");
   });
 });
+
+it("execution stars (0036): 1–5 and none from the URL, anything else dropped", () => {
+  expect(filterFromParams(new URLSearchParams("stars=5&stars=none&stars=6&stars=x")).stars).toEqual([5, "none"]);
+  expect(keysFromParams(new URLSearchParams("stars=4"), spec)).toEqual(["stars:4 stars"]);
+});

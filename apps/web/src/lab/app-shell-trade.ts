@@ -9,6 +9,7 @@ import { gradedTrades, isAPlusSnapshot, SLUG_OF_TEMPLATE, TEMPLATE_OF_FIXTURE } 
 import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_PIP_SIZE } from "./trading-settings";
 import { TRADE_PAGES, type TradePageData } from "./trade-page-data";
+import { labExecutionStarsFor } from "./execution-stars-fixtures";
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -22,6 +23,7 @@ function gradeOf(t: TradePageData): LiveGrade | null {
     aPlus: isAPlusSnapshot(graded.snapshot),
     tags: t.tags.map((tag, i) => ({ id: `tag-${i}`, value: tag.value, category: tag.category, description: null })),
     emotion: null,
+    executionStars: labExecutionStarsFor(graded.trade.openedAt.slice(0, 10)) ?? null,
     // The fixture snapshot keeps the close's clock time only; the page shows a date, so give it one (UK, November = UTC).
     gradedAt: `${graded.trade.openedAt.slice(0, 10)}T${graded.trade.closedAt}:00Z`,
     // 13 Nov shows the Q134 note: new closes joined after it was graded (a lab state).

@@ -53,6 +53,7 @@ function gradedSample(): { summary: TodaySummary; close: CloseSummary } {
         aPlus: g.snapshot.verdict === "ok" && g.snapshot.score.passed === g.snapshot.score.total,
         score: g.snapshot.score,
         discretionary: false,
+        executionStars: null,
         modelId: g.snapshot.model.id,
         emotion: null,
         gradedAt: g.snapshot.gradedAt,

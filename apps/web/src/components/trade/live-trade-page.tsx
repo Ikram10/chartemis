@@ -163,9 +163,11 @@ export function LiveTradeBody({
   attachments?: ReactNode;
   /** The header's Insights button (5E-ii), streamed in; none for a missed trade. */
   insights?: ReactNode;
-  /** Optional 1–5 subjective execution rating (lab sample until migration 0036). */
+  /** Overrides the stored grade's 1–5 execution rating (0036); the lab passes its samples. */
   executionStars?: number | null;
 }) {
+  // The stored grade's rating (0036) unless the caller passes one; none on an ungraded trade.
+  const stars = executionStars !== undefined ? executionStars : trade.grade ? trade.grade.executionStars : undefined;
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
   const lots = useLots(sizeLabels(trade.sizeSpec).sizeNumber);
@@ -377,7 +379,7 @@ export function LiveTradeBody({
           </TabsContent>
           {missed ? null : (
             <TabsContent value="strategy">
-              <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} executionStars={executionStars} />
+              <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} executionStars={stars} />
             </TabsContent>
           )}
           {trade.fills.length ? (

@@ -126,8 +126,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved.
   const sessionIds = [...new Set(rows.flatMap((t) => (t.backtest_session_id ? [t.backtest_session_id] : [])))];
   const [reviews, results, tagRows, legs, closed, txs, sessionRates] = await Promise.all([
-    all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
-      supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", ids).order("trade_id").range(f, t),
+    all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "execution_stars" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
+      supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, execution_stars, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", ids).order("trade_id").range(f, t),
     ),
     all<Pick<Tables<"trade_rule_results">, "trade_id" | "rule_id" | "result" | "reason">>((f, t) =>
       supabase.from("trade_rule_results").select("trade_id, rule_id, result, reason").in("trade_id", ids).order("trade_id").order("rule_id").range(f, t),
@@ -199,6 +199,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
           reasons: Object.fromEntries(results.filter((x) => x.trade_id === t.id && x.reason).map((x) => [x.rule_id, x.reason!])),
           tagIds: tagRows.filter((x) => x.trade_id === t.id).map((x) => x.tag_id),
           emotion: (review.emotion as PreviousGrade["emotion"]) ?? null,
+          executionStars: review.execution_stars ?? null,
           gradedOn: day(new Date(review.graded_at), tz),
           // Q134: the same check as the trade page (lib/grading/stored).
           changedSince: changedSince({ gradedAs: { r: review.graded_r, net: review.graded_net, lots: review.graded_lots, closedAt: review.graded_closed_at } }, { r: t.r, net: t.net, lots: t.lots, closedAt: t.closed_at }),

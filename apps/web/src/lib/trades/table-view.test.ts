@@ -70,6 +70,7 @@ describe("LiveTradeTable helpers (P1-5)", () => {
         discretionary: false,
         overRiskCap: false,
         dataFlag: false,
+        executionStars: null,
         stored: { verdict: "ok", aPlus: true, basis: "sections", passed: 1, total: 1 },
       },
     });
@@ -84,6 +85,7 @@ describe("LiveTradeTable helpers (P1-5)", () => {
         discretionary: false,
         overRiskCap: false,
         dataFlag: false,
+        executionStars: null,
         stored: { verdict: "rule-break", aPlus: false, basis: "sections", passed: 1, total: 1 },
       },
     });

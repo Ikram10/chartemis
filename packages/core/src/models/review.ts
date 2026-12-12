@@ -25,11 +25,16 @@ export interface ReviewPayload {
   /** Every tag on the trade after grading: picked by hand, plus the Mistakes tags missed rules add. */
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
+  /** The trader's own 1–5 rating of the execution (12 Dec 2026, 0036); never part of the verdict. */
+  readonly executionStars: number | null;
   /** Seconds from opening the trade in the panel to saving it; null when not timed. */
   readonly seconds: number | null;
   /** The stop typed in the panel for a trade that had none: saved with the review, in one transaction. */
   readonly stop?: { readonly stop: number; readonly risk: number; readonly r: number; readonly plannedR: number | null } | null;
 }
+
+/** 0036's words for a rating out of range. */
+export const EXECUTION_STARS_PROBLEM = "Execution stars are a whole number from 1 to 5.";
 
 export const REVIEW_LIMITS = { reason: 500, tags: 50, seconds: 86_400 } as const;
 
@@ -49,6 +54,7 @@ export function reviewPayload(input: {
   readonly aPlus: boolean;
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
+  readonly executionStars?: number | null;
   readonly seconds: number | null;
   readonly stop?: ReviewPayload["stop"];
 }): ReviewPayload {
@@ -65,6 +71,7 @@ export function reviewPayload(input: {
     results,
     tagIds: [...new Set(input.tagIds)],
     emotion: input.emotion,
+    executionStars: input.executionStars ?? null,
     seconds: input.seconds === null ? null : Math.max(0, Math.round(input.seconds)),
     stop: input.stop ?? null,
   };
@@ -94,6 +101,7 @@ export function reviewProblems(p: ReviewPayload): string[] {
   }
   if (new Set(p.tagIds).size !== p.tagIds.length || p.tagIds.length > REVIEW_LIMITS.tags) out.push(`Up to ${REVIEW_LIMITS.tags} tags, each once.`);
   if (p.emotion !== null && !EMOTIONS.includes(p.emotion)) out.push("That emotion isn't one of the twelve.");
+  if (p.executionStars !== null && (!Number.isInteger(p.executionStars) || p.executionStars < 1 || p.executionStars > 5)) out.push(EXECUTION_STARS_PROBLEM);
   if (p.seconds !== null && (!Number.isInteger(p.seconds) || p.seconds < 0 || p.seconds > REVIEW_LIMITS.seconds)) out.push("The time taken is out of range.");
   // A missed hard rule is a rule break unless the trade is discretionary (Q18, Q101); 0021 refuses it too.
   if (p.verdict === "ok" && (p.snapshot?.groups ?? []).some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed")))

@@ -1,5 +1,6 @@
-import { DEFAULT_BREAKEVEN_R, tradeResult } from "@chartemis/core";
-import type { ExecutionBiasView, StarBreakdownRow } from "@/components/reports/execution-bias-card";
+import { DEFAULT_BREAKEVEN_R } from "@chartemis/core";
+import type { ExecutionBiasView } from "@/components/reports/execution-bias-card";
+import { executionBiasView } from "@/lib/reports/execution-bias";
 import { FIXTURE_TRADES } from "./fixtures";
 
 /**
@@ -34,50 +35,12 @@ export function labExecutionStarsFor(key: string): number | null | undefined {
   return undefined;
 }
 
-const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-
+/** The fixture month through the live builder (graded trades with their sample stars). */
 function buildFixtureBiasView(): ExecutionBiasView {
-  const graded = FIXTURE_TRADES.filter((t) => t.reviewed);
-  const rated = graded
-    .map((t) => ({ t, stars: LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null, res: tradeResult(t.r, DEFAULT_BREAKEVEN_R) }))
-    .filter((x): x is { t: (typeof graded)[number]; stars: number; res: ReturnType<typeof tradeResult> } => x.stars !== null);
-
-  const byRes = (kind: "win" | "breakeven" | "loss") => {
-    const own = rated.filter((x) => x.res === kind);
-    return { trades: own.length, avgStars: avg(own.map((x) => x.stars)) };
-  };
-
-  const makeRow = (stars: number | null, label: string): StarBreakdownRow => {
-    const own = graded.filter((t) => (LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null) === stars);
-    const n = own.length;
-    const wins = own.filter((t) => tradeResult(t.r, DEFAULT_BREAKEVEN_R) === "win").length;
-    const within = own.filter((t) => !t.ruleBreak).length;
-    const netR = n ? own.reduce((s, t) => s + t.r, 0) : null;
-    return {
-      key: stars === null ? "unrated" : String(stars),
-      stars,
-      label,
-      trades: n,
-      winRatePct: n ? (wins / n) * 100 : null,
-      netR,
-      expectancyR: n && netR !== null ? netR / n : null,
-      withinRulesPct: n ? (within / n) * 100 : null,
-    };
-  };
-
-  return {
-    winners: { label: "Winners", ...byRes("win") },
-    breakevens: { label: "Breakevens", ...byRes("breakeven") },
-    losers: { label: "Losers", ...byRes("loss") },
-    rows: [
-      makeRow(5, "5 stars"),
-      makeRow(4, "4 stars"),
-      makeRow(3, "3 stars"),
-      makeRow(2, "2 stars"),
-      makeRow(1, "1 star"),
-      makeRow(null, "Not rated"),
-    ],
-  };
+  return executionBiasView(
+    FIXTURE_TRADES.map((t) => ({ r: t.r, graded: t.reviewed, discretionary: false, ruleBreak: t.ruleBreak, executionStars: LAB_EXECUTION_STARS[t.openedAt.slice(0, 10)] ?? null })),
+    DEFAULT_BREAKEVEN_R,
+  );
 }
 
 /** Fixture-month bias view (labelled Sample; < 10 rated trades per side). */

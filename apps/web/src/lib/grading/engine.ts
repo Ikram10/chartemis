@@ -102,6 +102,8 @@ export interface PreviousGrade {
   readonly reasons: Readonly<Record<string, string>>;
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
+  /** The trader's own 1–5 execution rating as saved (0036), or none. */
+  readonly executionStars: number | null;
   /** "27 Nov 2026" */
   readonly gradedOn: string;
   /** The trade's R, net, lots or close changed since (new closes joined, Q134, or an edit). */
@@ -156,6 +158,9 @@ export interface GradeDraft {
   /** Tags picked by hand; the Mistakes tags of missed rules are added on top. */
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
+  /** Your own 1–5 rating of the execution (12 Dec 2026, 0036): optional, never part of the verdict.
+   *  Optional on the type so a draft kept in the browser before it existed still reads. */
+  readonly executionStars?: number | null;
   /** The stop typed for a trade that has none (as text, so half-typed input never throws). */
   readonly stopText: string;
 }
@@ -167,6 +172,8 @@ export interface SavedGrade {
   readonly aPlus?: boolean;
   readonly tagIds: readonly string[];
   readonly emotion: Emotion | null;
+  /** Your 1–5 execution rating, saved with the grade (0036). */
+  readonly executionStars?: number | null;
   /** Seconds from opening the trade to saving it. */
   readonly seconds: number | null;
   readonly gradedAt: string;
@@ -201,8 +208,8 @@ export function newDraft(src: GradingSource, slug: string, saved: Readonly<Recor
   // A re-grade starts from the grade saved (Q136); a first grade from what was logged on the trade.
   const p = t.previous;
   if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)) && (!t.lockedModelId || p.modelId === t.lockedModelId))
-    return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, stopText: "" };
-  const start: GradeDraft = { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, stopText: "" };
+    return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, executionStars: p.executionStars, stopText: "" };
+  const start: GradeDraft = { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, executionStars: null, stopText: "" };
   return { ...start, results: autoResults(src, slug, start) };
 }
 
@@ -490,7 +497,7 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
         ? snapshotOf({ model: v.model, results: d.results, reasons: d.reasons, outcome: v.outcome!, discretionary: d.discretionary, gradedAt, riskCapPct: v.capPct, riskPct: v.riskPct, r: v.r.kind === "ok" ? v.r.r : null, tagValue })
         : null;
       const opened = get().opened[slug];
-      const grade: SavedGrade = { snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: d.emotion, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
+      const grade: SavedGrade = { snapshot, verdict: v.verdict, aPlus: v.aPlus, tagIds: v.tagIds, emotion: d.emotion, executionStars: d.executionStars ?? null, seconds: opened === undefined ? null : Math.round((now - opened) / 1000), gradedAt };
       return { problems: [], view: v, draft: d, grade };
     },
     commit(slug, grade, rev) {

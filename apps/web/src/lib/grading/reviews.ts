@@ -30,7 +30,7 @@ export async function loadReviews(tradeIds: readonly string[]): Promise<Readonly
       must((f, to) =>
         supabase
           .from("trade_reviews")
-          .select("trade_id, model_id, discretionary, verdict, a_plus, score_basis, score_passed, score_total, snapshot, emotion, graded_at, graded_r, graded_net, graded_lots, graded_closed_at")
+          .select("trade_id, model_id, discretionary, verdict, a_plus, score_basis, score_passed, score_total, snapshot, emotion, execution_stars, graded_at, graded_r, graded_net, graded_lots, graded_closed_at")
           .in("trade_id", ids)
           .order("trade_id")
           .range(f, to),
@@ -75,6 +75,7 @@ export async function loadReviews(tradeIds: readonly string[]): Promise<Readonly
       discretionary: r.discretionary,
       modelId: r.model_id,
       emotion: r.emotion,
+      executionStars: r.execution_stars ?? null,
       gradedAt: r.graded_at,
       tags: tagsOf.get(r.trade_id) ?? [],
       reasons: reasonsOf.get(r.trade_id) ?? {},

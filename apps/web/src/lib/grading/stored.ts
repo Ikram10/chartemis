@@ -21,6 +21,8 @@ export interface StoredReview {
   readonly discretionary: boolean;
   readonly modelId: string | null;
   readonly emotion: string | null;
+  /** The trader's own 1–5 execution rating (0036), or none. Never part of the verdict. */
+  readonly executionStars: number | null;
   readonly gradedAt: string;
   readonly tags: readonly StoredTag[];
   /** Reasons by rule id (a missed hard rule's reason, and any other the grader wrote). */

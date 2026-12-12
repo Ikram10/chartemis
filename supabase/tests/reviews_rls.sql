@@ -139,6 +139,11 @@ begin
         'A missed rule adds the Mistakes tag "no dxy confirmation".'),
       ('emotion', review || jsonb_build_object('emotion', 'Happy'), 'That emotion isn''t one of the twelve.'),
       ('seconds', review || jsonb_build_object('seconds', -1), 'The time taken is out of range.'),
+      ('stars above 5', review || jsonb_build_object('executionStars', 6), 'Execution stars are a whole number from 1 to 5.'),
+      ('stars 0', review || jsonb_build_object('executionStars', 0), 'Execution stars are a whole number from 1 to 5.'),
+      ('half a star', review || jsonb_build_object('executionStars', 3.5), 'Execution stars are a whole number from 1 to 5.'),
+      ('stars as text', review || jsonb_build_object('executionStars', '4'), 'Execution stars are a whole number from 1 to 5.'),
+      ('stars as a list', review || jsonb_build_object('executionStars', jsonb_build_array(4)), 'Execution stars are a whole number from 1 to 5.'),
       ('no R', review || jsonb_build_object('tradeId', t_ns), 'Set the stop to save: without it the trade has no R, so no result.'),
       ('ok with a missed hard rule', review || jsonb_build_object(
         'snapshot', jsonb_set(snap, '{groups,0,rules,1,result}', '"missed"'),
@@ -182,6 +187,21 @@ begin
     or not exists (select 1 from public.trade_reviews where trade_id = t1 and graded_r = 1.95 and graded_net = 1950 and graded_lots = 10) then
     raise exception 'FAILED: the review was not stored';
   end if;
+  -- 0036: a review saved with no executionStars key is unrated; with 4 it keeps 4, and re-grading replaces it.
+  if (select execution_stars from public.trade_reviews where trade_id = t1) is not null then
+    raise exception 'FAILED: a review with no stars was rated';
+  end if;
+  v := public.save_review(review || jsonb_build_object('executionStars', 4), v);
+  if (select execution_stars from public.trade_reviews where trade_id = t1) is distinct from 4::smallint then
+    raise exception 'FAILED: execution stars were not stored';
+  end if;
+  -- The edges, 4.0 written with a scale, and an explicit null.
+  for tc in select * from (values ('1'::jsonb, 1::smallint), ('5', 5), ('4.0', 4), ('null', null)) c(sent, kept) loop
+    v := public.save_review(review || jsonb_build_object('executionStars', tc.sent), v);
+    if (select execution_stars from public.trade_reviews where trade_id = t1) is distinct from tc.kept then
+      raise exception 'FAILED: execution stars % were stored as %', tc.sent, (select execution_stars from public.trade_reviews where trade_id = t1);
+    end if;
+  end loop;
   -- Re-grading replaces it (Q136): a missed hard rule with its reason and Mistakes tag.
   v := public.save_review(review || jsonb_build_object('verdict', 'rule-break', 'aPlus', false, 'emotion', null, 'seconds', null,
     'snapshot', jsonb_set(jsonb_set(snap, '{groups,0,rules,1,result}', '"missed"'), '{verdict}', '"rule-break"'),
@@ -189,6 +209,7 @@ begin
     'tagIds', jsonb_build_array(st, mt)), v);
   if (select count(*) from public.trade_reviews where trade_id = t1) <> 1
     or (select verdict || '/' || a_plus from public.trade_reviews where trade_id = t1) <> 'rule-break/false'
+    or (select execution_stars from public.trade_reviews where trade_id = t1) is not null
     or (select reason from public.trade_rule_results where trade_id = t1 and rule_id = r2) <> 'Skipped DXY'
     or (select count(*) from public.trade_tags where trade_id = t1) <> 2 then
     raise exception 'FAILED: re-grading did not replace the review';
