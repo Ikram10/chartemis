@@ -62,6 +62,8 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     exitReason: null,
     lots: t.lots,
     stop: t.stopField,
+    // The lab shows one imported stop still unconfirmed (17 Nov); the rest read as confirmed.
+    stopSource: t.stopField === null ? null : t.day === "17 Nov" ? "inferred" : "typed",
     target: t.targetField,
     rStatus: ok ? "ok" : t.rResult.kind === "invalid-stop" ? "invalid-stop" : "no-stop",
     r: ok ? ok.r : null,

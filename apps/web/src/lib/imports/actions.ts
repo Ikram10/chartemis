@@ -49,7 +49,7 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   const existing = new Map<string, { keepStop: boolean; stop: number | null; target: number | null }>();
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200);
-    const trades = await supabase.from("trades").select("id, position_id, hand_edited, stop, target").eq("account_id", accountId).in("position_id", chunk).order("id");
+    const trades = await supabase.from("trades").select("id, position_id, hand_edited, stop, stop_source, target").eq("account_id", accountId).in("position_id", chunk).order("id");
     if (trades.error || !trades.data) return READ_FAILED;
     const tradeIds = trades.data.map((r) => r.id);
     // A graded trade keeps the stop and target it was graded on, as a hand-set stop (0021, Q135).
@@ -59,7 +59,7 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
       if (reviews.error || !reviews.data) return READ_FAILED;
       for (const r of reviews.data) graded.add(r.trade_id);
     }
-    for (const r of trades.data) if (r.position_id) existing.set(r.position_id, { keepStop: r.hand_edited || graded.has(r.id), stop: r.stop, target: r.target });
+    for (const r of trades.data) if (r.position_id) existing.set(r.position_id, { keepStop: r.hand_edited || r.stop_source === "typed" || graded.has(r.id), stop: r.stop, target: r.target });
     // A position's closes are at most a few dozen, so 200 positions stay well under PostgREST's 1000 rows; paged anyway.
     for (let from = 0; tradeIds.length; from += 1000) {
       const legs = await supabase.from("trade_legs").select("dedupe_key").in("trade_id", tradeIds).not("dedupe_key", "is", null).order("id").range(from, from + 999);
@@ -193,6 +193,8 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
     session = { rates: ratesOf(s.data.fx_rates), events };
   }
   const payloads = [];
+  // Positions whose initial stop was typed in the preview: confirmed by the trader (0037).
+  const typedStops: string[] = [];
   for (const t of trades) {
     const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
     if (!instrument) return { ok: false, message: UNREADABLE };
@@ -210,7 +212,10 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       // A trade already in keeps the initial stop it has (typed on an earlier import) unless a new one is typed.
       if ((v === null || v === undefined || v === "") && kept?.stop != null) stop = kept.stop;
       else if (v === null || v === undefined || v === "") stop = null;
-      else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) stop = v;
+      else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) {
+        stop = v;
+        typedStops.push(t.positionId);
+      }
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;
     payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null }));
@@ -230,6 +235,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
     p_import: { accountId: ctx.accountId, fileName: name, blocked: p.blocked.length, trades: payloads, ...(sessionId ? { backtestSessionId: sessionId } : {}) } as unknown as Json,
   });
   if (error || typeof data !== "string") return { ok: false, message: importRefusal(error ?? {}) };
+  // A stop typed in the preview is the trader's own (0037): mark it confirmed. A failure here leaves it
+  // unconfirmed, which the trade page shows with Confirm, so the import still stands.
+  if (typedStops.length) {
+    const { data: ids, error: readError } = await supabase.from("trades").select("id").eq("account_id", ctx.accountId).in("position_id", typedStops).limit(MAX_POSITIONS);
+    const confirmed = ids?.length ? await supabase.rpc("confirm_trade_stops", { p_ids: ids.map((r) => r.id) }) : null;
+    if (readError || confirmed?.error) console.error("import: typed stops left unconfirmed", readError?.code ?? confirmed?.error?.code);
+  }
   const { data: row } = await supabase.from("imports").select("trades_added, closes_added, skipped").eq("id", data).maybeSingle();
   revalidatePath("/trades");
   revalidatePath("/settings/import-history");

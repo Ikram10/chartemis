@@ -71,6 +71,8 @@ export interface LiveTrade {
   readonly exitReason: ExitReason | null;
   readonly lots: number | null;
   readonly stop: number | null;
+  /** Where the stop came from (0037): typed or confirmed by you, the broker's own record, read from a closing row, or none. */
+  readonly stopSource: StopSource | null;
   readonly target: number | null;
   readonly rStatus: "ok" | "no-stop" | "invalid-stop" | "no-pip-value" | "missed";
   readonly r: number | null;
@@ -136,6 +138,8 @@ const gradeOf = (review: StoredReview | undefined, trade: Parameters<typeof chan
       }
     : null;
 
+export type StopSource = "typed" | "broker" | "inferred";
+const STOP_SOURCES: readonly StopSource[] = ["typed", "broker", "inferred"];
 const RSTATUS = ["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"] as const;
 const one = <T extends string>(v: string, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 
@@ -290,6 +294,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     exitReason: (EXIT_REASONS as readonly (string | null)[]).includes(row.exit_reason) ? (row.exit_reason as ExitReason) : null,
     lots: row.lots,
     stop: row.stop,
+    stopSource: row.stop === null ? null : (STOP_SOURCES as readonly (string | null)[]).includes(row.stop_source) ? (row.stop_source as StopSource) : "inferred",
     target: row.target,
     rStatus: one(row.r_status, RSTATUS, "no-stop"),
     r: row.r,
