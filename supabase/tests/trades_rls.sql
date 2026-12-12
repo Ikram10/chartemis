@@ -39,6 +39,7 @@ declare
   imp5 uuid;
   t_s uuid;
   t_n uuid;
+  confirmation jsonb;
 begin
   insert into auth.users (id, email) values
     (a, 'rls-check-a-' || a || '@example.invalid'),
@@ -440,6 +441,9 @@ begin
   if (select hand_edited and model_id is null from public.trades where id = t_imp) is not true then
     raise exception 'FAILED: an imported trade with no model could not be saved';
   end if;
+  if (select stop_source from public.trades where id = t_imp) is distinct from 'inferred' then
+    raise exception 'FAILED: a target-only edit confirmed an imported stop';
+  end if;
   -- ... but not while claiming a position of its own.
   ok := false;
   begin
@@ -627,11 +631,26 @@ begin
   perform set_config('role', 'authenticated', true);
   -- Confirm marks the stop typed and changes no figure or rev; the same file again keeps it typed.
   v := (select rev from public.trades where id = t_s);
-  if public.confirm_trade_stops(array[t_s, t_n]) <> 1 then raise exception 'FAILED: confirm counted wrong'; end if;
+  confirmation := jsonb_build_array(jsonb_build_object('id', t_s, 'rev', v));
+  if public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_s, 'rev', v - 1))) <> 0 then
+    raise exception 'FAILED: a stale revision confirmed a stop';
+  end if;
+  if public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08526}]', imp5) <> 0
+    or public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08525}]', gen_random_uuid()) <> 0 then
+    raise exception 'FAILED: an unrelated import or mismatched preview price confirmed a stop';
+  end if;
+  -- Exercise a matching preview, then roll it back to test the trade-page path independently.
+  begin
+    if public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08525}]', imp5) <> 1 then
+      raise exception 'FAILED: a matching preview could not confirm its stop';
+    end if;
+    raise exception 'rollback preview' using errcode = 'ZX001';
+  exception when sqlstate 'ZX001' then null; end;
+  if public.confirm_trade_stops(confirmation || jsonb_build_array(jsonb_build_object('id', t_n, 'rev', 1))) <> 1 then raise exception 'FAILED: confirm counted wrong'; end if;
   if (select stop_source = 'typed' and rev = v and r = 1.95 from public.trades where id = t_s) is not true then
     raise exception 'FAILED: confirm changed more than the source';
   end if;
-  if public.confirm_trade_stops(array[t_s]) <> 0 then raise exception 'FAILED: a second confirm changed something'; end if;
+  if public.confirm_trade_stops(confirmation) <> 0 then raise exception 'FAILED: a second confirm changed something'; end if;
   perform public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'stops.csv', 'blocked', 0, 'trades', jsonb_build_array(
     (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9100001', 'modelId', null, 'discretionary', false,
       'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"9100001|a|10"'))))));
@@ -639,7 +658,7 @@ begin
     raise exception 'FAILED: a re-import undid a confirmed stop';
   end if;
   begin
-    perform public.confirm_trade_stops((select array_agg(gen_random_uuid()) from generate_series(1, 501)));
+    perform public.confirm_trade_stops((select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'rev', 1)) from generate_series(1, 501)));
     raise exception 'FAILED: confirm took over 500 ids';
   exception when invalid_parameter_value then null; end;
   -- Correct a stop: loss side only, R = net ÷ risk, a fresh rev, imported trades only.
@@ -692,7 +711,7 @@ begin
     perform public.set_trade_excursion(t1, 1.08460, 1.08190, 1);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B could set MAE and MFE on A''s trade'; end if;
-  if public.confirm_trade_stops(array[t_s, t_n, t1]) <> 0 then raise exception 'FAILED: B could confirm A''s stops'; end if;
+  if public.confirm_trade_stops(confirmation) <> 0 then raise exception 'FAILED: B could confirm A''s stops'; end if;
   ok := false;
   begin
     perform public.set_trade_stop(jsonb_build_object('tradeId', t_s, 'stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', null), 1);
@@ -729,7 +748,7 @@ begin
   if not ok then raise exception 'FAILED: anon could call set_trade_excursion'; end if;
   ok := false;
   begin
-    perform public.confirm_trade_stops(array[t_s]);
+    perform public.confirm_trade_stops(confirmation);
   exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAILED: anon could call confirm_trade_stops'; end if;
   ok := false;

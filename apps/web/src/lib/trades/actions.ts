@@ -91,7 +91,7 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
   let fx: TradeFx | null = null;
   const instrument = ctx.instruments.find((i) => i.id === parsed.pair);
   const from = instrument ? pipValueCurrency(instrument) : null;
-  if (!account.backtest && from && from !== account.currency.toUpperCase() && derived.openedAt) {
+  if (!parsed.missed && !account.backtest && from && from !== account.currency.toUpperCase() && derived.openedAt) {
     fx = await ecbFx(from, account.currency, derived.openedAt);
     if (!fx) return { ok: false, message: `The ECB's ${from} to ${account.currency.toUpperCase()} rate for this trade couldn't be read just now. Try again in a moment.` };
     derived = deriveTradeForm(parsed, ctx, fx ? { [fx.from]: fx.rate } : {});

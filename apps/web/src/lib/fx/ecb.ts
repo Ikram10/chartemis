@@ -39,7 +39,8 @@ export async function ecbDaysFor(openedAt: readonly Date[]): Promise<EcbDay[]> {
   const recent = await read(RECENT);
   if (recent.length && openedAt.every((d) => ecbCovers(recent, d))) return recent;
   const all = await read(HISTORY);
-  return all.length ? all : recent;
+  // Never substitute the recent file when an older position needs history.
+  return openedAt.every((d) => ecbCovers(all, d)) ? all : [];
 }
 
 /** The ECB rate a live trade opened at `openedAt` converts `from` into `to` at, or null. */
