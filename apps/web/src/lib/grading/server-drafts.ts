@@ -89,8 +89,13 @@ export function reconcile(
       revs[slug] = theirs.rev;
     } else if (theirs && mine) {
       drafts[slug] = mine;
-      revs[slug] = theirs.rev;
-      if (!sameDraft(mine, theirs.body) && was !== theirs.rev) conflicts[slug] = { theirs: theirs.body, rev: theirs.rev };
+      if (!sameDraft(mine, theirs.body) && was !== theirs.rev) {
+        // Only the draft and its base persist. Adopting their rev here would authorise a push on reload.
+        revs[slug] = was ?? 0;
+        conflicts[slug] = { theirs: theirs.body, rev: theirs.rev };
+      } else {
+        revs[slug] = theirs.rev;
+      }
     } else if (mine) {
       if (was !== undefined && was > 0) continue;
       drafts[slug] = mine;

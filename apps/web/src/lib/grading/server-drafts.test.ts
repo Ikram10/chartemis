@@ -42,6 +42,17 @@ describe("reconcile", () => {
     expect(r.drafts.t1?.emotion).toBe("Tired");
     expect(r.conflicts.t1).toEqual({ theirs: d({ emotion: "Calm" }), rev: 3 });
   });
+  it.each([0, 2])("keeps a conflict across reload until the trader chooses (base %i)", (rev) => {
+    const mine = d({ emotion: "Tired" });
+    const theirs = d({ emotion: "Calm" });
+    const server = { t1: { body: theirs, rev: 3 } };
+    const first = reconcile({ t1: mine }, rev ? { t1: rev } : {}, server, ALL);
+    const reload = reconcile(first.drafts, first.revs, server, ALL);
+    expect(reload.revs.t1).toBe(rev);
+    expect(reload.drafts.t1).toEqual(mine);
+    expect(reload.conflicts.t1).toEqual({ theirs, rev: 3 });
+    expect(reconcile(reload.drafts, { t1: 3 }, server, ALL).conflicts).toEqual({});
+  });
   it("is in step when both are equal, whatever the rev", () => {
     const r = reconcile({ t1: d() }, {}, { t1: { body: d(), rev: 5 } }, ALL);
     expect(r.conflicts).toEqual({});
