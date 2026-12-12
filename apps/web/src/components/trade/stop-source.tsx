@@ -15,7 +15,7 @@ import type { StopResult } from "@/lib/trades/stop-actions";
 import type { StopSource } from "@/lib/trades/trade-page";
 
 export type StopActions = {
-  readonly confirm: (id: string) => Promise<StopResult>;
+  readonly confirm: (id: string, rev: number) => Promise<StopResult>;
   readonly correct: (id: string, rev: number, stop: string) => Promise<StopResult>;
 };
 
@@ -127,7 +127,7 @@ export function StopSourceLine({
           </form>
         ) : (
           <span className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(() => actions.confirm(id))}>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(() => actions.confirm(id, rev))}>
               Confirm stop
             </Button>
             <Button ref={correctRef} type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(true)}>

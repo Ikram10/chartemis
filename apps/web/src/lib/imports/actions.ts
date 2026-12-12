@@ -194,7 +194,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   }
   const payloads = [];
   // Positions whose initial stop was typed in the preview: confirmed by the trader (0037).
-  const typedStops: string[] = [];
+  const typedStops: { position_id: string; stop: number }[] = [];
   for (const t of trades) {
     const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
     if (!instrument) return { ok: false, message: UNREADABLE };
@@ -214,7 +214,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       else if (v === null || v === undefined || v === "") stop = null;
       else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) {
         stop = v;
-        typedStops.push(t.positionId);
+        typedStops.push({ position_id: t.positionId, stop: v });
       }
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;
@@ -237,10 +237,9 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   if (error || typeof data !== "string") return { ok: false, message: importRefusal(error ?? {}) };
   // A stop typed in the preview is the trader's own (0037): mark it confirmed. A failure here leaves it
   // unconfirmed, which the trade page shows with Confirm, so the import still stands.
-  if (typedStops.length) {
-    const { data: ids, error: readError } = await supabase.from("trades").select("id").eq("account_id", ctx.accountId).in("position_id", typedStops).limit(MAX_POSITIONS);
-    const confirmed = ids?.length ? await supabase.rpc("confirm_trade_stops", { p_ids: ids.map((r) => r.id) }) : null;
-    if (readError || confirmed?.error) console.error("import: typed stops left unconfirmed", readError?.code ?? confirmed?.error?.code);
+  if (!session && typedStops.length) {
+    const confirmed = await supabase.rpc("confirm_trade_stops", { p_stops: typedStops, p_import: data });
+    if (confirmed.error) console.error("import: typed stops left unconfirmed", confirmed.error.code);
   }
   const { data: row } = await supabase.from("imports").select("trades_added, closes_added, skipped").eq("id", data).maybeSingle();
   revalidatePath("/trades");

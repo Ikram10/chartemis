@@ -15,8 +15,8 @@
 --   save_review's stop) needs no change: a new or changed stop is typed on a typed trade or a hand
 --   edit, else inferred; a stop that doesn't change keeps the stronger source, so a re-import never
 --   turns a confirmed stop back into an inferred one; a write that names a source keeps it.
--- - Backfill: a typed or hand-edited trade's stop is typed; an imported one is inferred.
--- - confirm_trade_stops(ids): marks your stops as typed (the import preview's typed initial stops,
+-- - Backfill: only manual stops are known. A historical edit could have changed just the target.
+-- - confirm_trade_stops(p_stops, p_import): marks your stops as typed (the import preview's typed initial stops,
 --   and Confirm on the trade page). It changes no figure, so no rev.
 -- - set_trade_stop(p, rev): corrects an imported trade's stop, with risk and R worked out by core as
 --   save_review's stop is (R = net ÷ risk checked here). A graded trade keeps its grade and its
@@ -25,7 +25,7 @@
 alter table public.trades
   add column stop_source text check (stop_source is null or stop_source in ('typed', 'broker', 'inferred'));
 
-update public.trades set stop_source = case when stop is null then null when source = 'manual' or hand_edited then 'typed' else 'inferred' end;
+update public.trades set stop_source = case when stop is null then null when source = 'manual' then 'typed' else 'inferred' end;
 
 alter table public.trades add constraint trades_stop_source_needs_stop check (stop is not null or stop_source is null);
 
@@ -69,8 +69,8 @@ $$;
 create trigger trades_stop_source before insert or update of stop, stop_source, hand_edited on public.trades
   for each row execute function public.trades_stop_source();
 
--- Mark your own stops as confirmed by you. Returns how many changed; at most 500 ids a call.
-create function public.confirm_trade_stops(p_ids uuid[])
+-- Confirm the displayed revision, or a preview price on a position this import actually wrote.
+create function public.confirm_trade_stops(p_stops jsonb, p_import uuid default null)
 returns integer
 language plpgsql
 security definer
@@ -83,14 +83,25 @@ begin
   if me is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if p_ids is null or pg_catalog.cardinality(p_ids) > 500 then
+  if pg_catalog.jsonb_typeof(p_stops) is distinct from 'array' then
     raise exception 'Bad payload' using errcode = '22023';
   end if;
+  if pg_catalog.jsonb_array_length(p_stops) not between 1 and 500 then
+    raise exception 'Bad payload' using errcode = '22023';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('trades:' || me::text, 0));
   -- Only a usable stop on a live trade of an active account, outside an archived session: an
   -- invalid stop never reads as confirmed, and an archived account or session keeps its trades.
   update public.trades t set stop_source = 'typed', updated_at = now()
-  where t.user_id = me and t.id = any (p_ids) and t.stop is not null and t.r_status = 'ok' and t.trade_type = 'live'
-    and t.archived_at is null and t.stop_source is distinct from 'typed'
+  from pg_catalog.jsonb_to_recordset(p_stops) as expected(id uuid, rev integer, position_id text, stop numeric)
+  where t.user_id = me and t.source = 'ctrader' and t.stop is not null and t.r_status = 'ok' and t.trade_type = 'live'
+    and t.archived_at is null and t.stop_source = 'inferred'
+    and (
+      (p_import is null and t.id = expected.id and t.rev = expected.rev)
+      or (p_import is not null and t.position_id = expected.position_id and t.stop = expected.stop
+          and exists (select 1 from public.trade_legs l where l.trade_id = t.id and l.user_id = me
+                      and l.import_id = p_import and l.dedupe_key is not null))
+    )
     and exists (select 1 from public.accounts a where a.id = t.account_id and a.user_id = me and a.status = 'active')
     and not exists (select 1 from public.backtest_sessions s where s.id = t.backtest_session_id and s.archived_at is not null);
   get diagnostics n = row_count;
@@ -179,5 +190,5 @@ end;
 $$;
 
 revoke execute on function public.trades_stop_source() from public, anon, authenticated;
-revoke execute on function public.confirm_trade_stops(uuid[]), public.set_trade_stop(jsonb, integer) from public, anon;
-grant execute on function public.confirm_trade_stops(uuid[]), public.set_trade_stop(jsonb, integer) to authenticated;
+revoke execute on function public.confirm_trade_stops(jsonb, uuid), public.set_trade_stop(jsonb, integer) from public, anon;
+grant execute on function public.confirm_trade_stops(jsonb, uuid), public.set_trade_stop(jsonb, integer) to authenticated;
