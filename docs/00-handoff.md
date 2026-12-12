@@ -1950,20 +1950,21 @@
 - **Production 0037.** With Ikram’s approval, the Supabase CLI applied only revised `0037_stop_provenance.sql` before merge. All three function bodies match Git and staging. The grants match staging, the trigger is enabled and both constraints are validated. All 13 production rollback suites passed, including the revised stop confirmation tests.
 - **Left (minor):** Undo of an import restores the stop but not its source (next `undo_import` replacement); SQL can't check that risk follows from the stop (Q112 list, as gross).
 
-## Today banner, “up to” and “as of” (12 Dec 2026, PR #152, no migration)
+## Today banner, “up to” and “as of” (12 Dec 2026, #152 merged at `7db8e8fa`, no migration)
 - **#163 merged into #152 at `ea91c420`.** The Today banner keeps the open P&L timestamp at zero or negative room and shows a stale warning from 30 minutes when the limit depends on that entry.
 - **From the Codex trader review (W1, approved by Ikram 12 Dec 2026):** the Dashboard's Today banner carries the room's estimate and freshness, as the Today card already did.
 - **"up to"** when the binding limit's floor trails a high that wasn't typed (P0-5's estimate). **"open P&L as of 10:42"** when the room rests on open P&L typed by hand (a firm limit measured from equity binds; never on your own daily stop, which is realised); from 30 minutes old it adds "N min old: update it on Today" with an ochre ⚠. The time is in your zone; the age uses the browser's clock after hydration.
 - Code: `components/today/banner-room.tsx` (`openAsOf`, tested in `banner-room.test.ts`). Lab: `/lab/app-shell/today/open-pnl` shows a fresh and a 45-minute-old banner.
 
-## Compare by account or group (12 Dec 2026; branch `claude/project-thread-0lnqij-compare`, stacked on #152; no migration)
+## Compare by account or group (12 Dec 2026, #153 merged at `75283d4e`, no migration)
 - **From the Codex trader review (W4, Q196 reopened, approved by Ikram 12 Dec 2026).**
 - **Live accounts:** Compare's live side reads every active live account by default, as before, or the account or group picked under **Live accounts** (`?accounts=`, the header's account picker, archived accounts behind "Show archived", so a passed challenge still counts). Never a backtest account; an unknown account type fails closed. The subtitle names what it read.
 - **Copied trades:** a live trade is a copy when another account has a trade on the same model, pair and side opened at most 60 s before it (two trades on one account stay two decisions). **Copied trades count** offers Each execution (default, unchanged figures) or Once per decision (`?copies=once`, the first execution stands for the decision: its R and grade). It shows only when copies are found; the subtitle counts them. Pure code in `lib/backtest/live-scope.ts`, tested (one decision copied to three accounts, both views).
-- **To confirm (Ikram):** the 60 s window; the first execution standing for the decision; Each execution as the default.
+- **Confirmed by Ikram.** Keep the 60-second window, use the first execution for each decision and default to Each execution.
 - **Not done:** instrument, session and date filters on the live side (W4's wider "comparable cohorts"); the lab twin has no account picker.
 
 ## Grading drafts on the server (12 Dec 2026; branch `claude/project-thread-0lnqij-drafts`, stacked on #153, PR #154; 0038 on staging, prod untouched)
+- An unresolved conflict keeps the browser’s original revision across reloads. The other device’s revision is adopted only after a choice or when both drafts agree.
 - **From the Codex trader review (W2, Q137 reopened, approved by Ikram 12 Dec 2026):** a grade started on one device can be finished on another.
 - **Migration 0038:** `grading_drafts` (one per user and trade, the panel's draft as JSON ≤ 64 KB, select-only, RLS), `save_grading_draft(trade, body, rev)` (refuses a stale rev with "Changed elsewhere"; a live, not removed trade of yours) and `delete_grading_draft(trade, rev)` (only on the rev this device last synced, so another device's newer draft is kept). Revs come from one sequence, so a draft saved or discarded and started again never reuses a rev a stale device still holds. A saved grade (`save_review`) ends the draft by trigger. `reviews_rls.sql` covers it; passes on PGlite.
 - **App:** the browser keeps its own copy (fast, offline) plus the server rev it last synced. On load it reconciles once (`lib/grading/server-drafts.ts` `reconcile`); each change is sent about 1.2 s later (`components/grading/use-draft-sync.ts`). When both devices changed the draft, the panel shows "This trade's draft changed on another device" with **Use the other device's** or **Keep this one**; nothing is overwritten before you choose. Discard drops it on the server too.
