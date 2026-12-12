@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * How a graded trade is marked (Ikram, 11–12 Dec 2026):
  * - Objective rules followed: gold A+ laurel on textbook trades, crimson ✕ on rule breaks,
  *   full "Discretionary" chip on discretionary trades, and rules kept ("4/5" or "9/10").
- * - Subjective execution stars (1–5, optional): ink/foreground filled stars + muted outline empty
+ * - Subjective execution stars (1–5, optional): moonlight filled stars (Ikram, 12 Dec 2026: self-reported information, apart from the laurel) + muted outline empty
  *   stars (never gold). Never alters verdict, laurel, or Discipline.
  * - Fixed-width trailing glyph slot (`w-5`) keeps compact table/list rows vertically aligned across
  *   both themes and 375px mobile.
@@ -33,7 +33,7 @@ export function DiscretionaryTag({ detail, className }: { detail?: string; class
   );
 }
 
-/** Read-only 1–5 execution stars in ink/foreground (never gold). */
+/** Read-only 1–5 execution stars in moonlight (never gold). */
 export function ExecutionStarsDisplay({
   stars,
   size = "sm",
@@ -57,7 +57,7 @@ export function ExecutionStarsDisplay({
             key={i}
             aria-hidden
             strokeWidth={1.5}
-            className={cn(iconCls, filled ? "fill-foreground text-foreground" : "fill-none text-muted-foreground/45")}
+            className={cn(iconCls, filled ? "fill-moonlight text-moonlight" : "fill-none text-muted-foreground/45")}
           />
         );
       })}
@@ -71,7 +71,7 @@ export function ExecutionStarsDisplay({
  * - Keyboard: `R` focuses the group (handled by panel), `←`/`→` moves and selects, `1`–`5` selects
  *   directly while focused here, `0`/`Backspace`/`Delete` or clicking the active star clears it,
  *   `Esc` returns to panel root.
- * - Ink/foreground filled, muted outline empty (never gold).
+ * - Moonlight filled, muted outline empty (never gold).
  */
 export function ExecutionStarsPicker({
   value,
@@ -190,7 +190,7 @@ export function ExecutionStarsPicker({
               <Star
                 aria-hidden
                 strokeWidth={1.5}
-                className={cn("size-4 transition-colors", filled ? "fill-foreground text-foreground" : "fill-none text-muted-foreground/50")}
+                className={cn("size-4 transition-colors", filled ? "fill-moonlight text-moonlight" : "fill-none text-muted-foreground/50")}
               />
             </button>
           );
