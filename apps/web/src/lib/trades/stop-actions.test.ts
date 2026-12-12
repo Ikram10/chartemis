@@ -38,7 +38,7 @@ beforeEach(() => {
 describe("stop provenance actions (0037)", () => {
   it("a signed-out caller never reads or writes", async () => {
     requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
-    await expect(confirmStop(ID)).rejects.toThrow("NEXT_REDIRECT");
+    await expect(confirmStop(ID, 3)).rejects.toThrow("NEXT_REDIRECT");
     await expect(correctStop(ID, 3, "1.0840")).rejects.toThrow("NEXT_REDIRECT");
     expect(loadGradingData).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
@@ -47,15 +47,22 @@ describe("stop provenance actions (0037)", () => {
   it("refuses bad input before any read", async () => {
     const bad: [unknown, unknown, unknown][] = [["nope", 3, "1.084"], [ID, 0, "1.084"], [ID, 1.5, "1.084"], [ID, 3, 1.084], [ID, 3, "1".repeat(31)]];
     for (const [id, rev, stop] of bad) expect((await correctStop(id, rev, stop)).ok).toBe(false);
-    expect((await confirmStop("nope")).ok).toBe(false);
+    expect((await confirmStop("nope", 3)).ok).toBe(false);
+    for (const rev of [undefined, 0, 1.5, "3"]) expect((await confirmStop(ID, rev)).ok).toBe(false);
     expect(loadGradingData).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("confirms one trade", async () => {
     rpc.mockResolvedValue({ data: 1, error: null });
-    expect(await confirmStop(ID)).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("confirm_trade_stops", { p_ids: [ID] });
+    expect(await confirmStop(ID, 3)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("confirm_trade_stops", { p_stops: [{ id: ID, rev: 3 }] });
+  });
+
+  it("asks for a reload when no stop was confirmed", async () => {
+    rpc.mockResolvedValue({ data: 0, error: null });
+    expect(await confirmStop(ID, 3)).toMatchObject({ ok: false, conflict: true });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("works risk and R out through core, net of costs, with planned R from the target", async () => {

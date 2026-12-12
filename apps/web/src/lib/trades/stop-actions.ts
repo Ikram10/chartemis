@@ -26,12 +26,13 @@ const revalidate = (id: string) => {
 };
 
 /** Confirm the stop on the trade is the one it opened with. Changes no figure, so no rev. */
-export async function confirmStop(id: unknown): Promise<StopResult> {
+export async function confirmStop(id: unknown, rev: unknown): Promise<StopResult> {
   await requireUser("/trades");
-  if (!isUuid(id)) return { ok: false, message: UNREADABLE };
+  if (!isUuid(id) || typeof rev !== "number" || !Number.isSafeInteger(rev) || rev < 1) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("confirm_trade_stops", { p_ids: [id] });
+  const { data, error } = await supabase.rpc("confirm_trade_stops", { p_stops: [{ id, rev }] });
   if (error || typeof data !== "number") return { ok: false, message: refused(error ?? {}).message };
+  if (data !== 1) return { ok: false, conflict: true, message: "This stop could not be confirmed. Reload to see the latest trade." };
   revalidate(id);
   return { ok: true };
 }
