@@ -95,15 +95,15 @@ describe("Bucket reports add up to the Derived line", () => {
   });
 });
 
-describe("Process vs outcome report (Ikram, 11 Dec 2026)", () => {
+describe("Rules vs results report (12 Dec 2026)", () => {
   it("one bucket per result, the four always shown, breakevens when present, then trades not graded", () => {
     const b = LAB_GRADES[0]!.buckets;
     expect(b.map((x) => [x.label, x.trades])).toEqual([
-      ["Earned win", 4],
-      ["Good loss", 2],
-      ["Lucky win", 0],
-      ["Earned loss", 2],
-      ["Kept rules, breakeven", 3],
+      ["Kept rules · won", 4],
+      ["Kept rules · lost", 2],
+      ["Broke rules · won", 0],
+      ["Broke rules · lost", 2],
+      ["Kept rules · breakeven", 3],
       ["Not graded", 1],
     ]);
     // Every fixture trade counts once, so the buckets add up to the month (Derived line +10.57R).

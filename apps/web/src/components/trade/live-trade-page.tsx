@@ -89,6 +89,7 @@ export function LiveTradePage({
   attachments,
   insights,
   manage,
+  executionStars,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -99,10 +100,11 @@ export function LiveTradePage({
   attachments?: ReactNode;
   insights?: ReactNode;
   manage?: ReactNode;
+  executionStars?: number | null;
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} executionStars={executionStars} />
     </AppShell>
   );
 }
@@ -145,6 +147,7 @@ export function LiveTradeBody({
   attachments,
   insights,
   manage,
+  executionStars,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -160,6 +163,8 @@ export function LiveTradeBody({
   attachments?: ReactNode;
   /** The header's Insights button (5E-ii), streamed in; none for a missed trade. */
   insights?: ReactNode;
+  /** Optional 1–5 subjective execution rating (lab sample until migration 0036). */
+  executionStars?: number | null;
 }) {
   const router = useRouter();
   const mode = useViewMode((s) => s.mode);
@@ -372,7 +377,7 @@ export function LiveTradeBody({
           </TabsContent>
           {missed ? null : (
             <TabsContent value="strategy">
-              <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} />
+              <LiveStrategyTab trade={trade} gradeHref={gradeHref(trade, links)} modelHref={trade.modelSlug ? links.model(trade.modelSlug) : null} executionStars={executionStars} />
             </TabsContent>
           )}
           {trade.fills.length ? (

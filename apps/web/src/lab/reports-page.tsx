@@ -19,6 +19,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { TAG_CATEGORIES } from "./reports-data";
 import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_GRADES, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/components/reports/bucket-report";
+import { ExecutionBiasCard } from "@/components/reports/execution-bias-card";
+import { LAB_EXECUTION_BIAS, LAB_EXECUTION_BIAS_SAMPLE } from "./execution-stars-fixtures";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_MODELS_REPORT, LAB_REPORTS, LAB_START_BALANCE, LAB_TAG_DESCRIPTIONS, labTagReport } from "./reports-figures";
 import { FILTER_CATEGORIES } from "./system-data";
@@ -46,7 +48,7 @@ const labReviewHrefFor = (id: string) => {
   return p?.kind === "weekly" && (LAB_REVIEW_WEEKS as readonly string[]).includes(p.from) ? labReviewHref(p.from) : null;
 };
 
-export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean }) {
+export function ReportsPage({ tab, category, recapId, compareGenerated = true, params, psychologySample = false, biasSample = false }: { tab: ReportsTab; category?: string; recapId?: string; compareGenerated?: boolean; params?: Promise<ParamsInput>; psychologySample?: boolean; biasSample?: boolean }) {
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
   const recap = recapId ? labRecap(recapId) : null;
   return (
@@ -74,7 +76,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "symbols" ? (
             <BucketReport sections={LAB_SYMBOLS} />
           ) : tab === "grades" ? (
-            <BucketReport sections={LAB_GRADES} />
+            <BucketReport sections={LAB_GRADES} intro={<ExecutionBiasCard view={biasSample ? LAB_EXECUTION_BIAS_SAMPLE : LAB_EXECUTION_BIAS} sample />} />
           ) : tab === "risk" ? (
             <RiskReport view={LAB_RISK} />
           ) : tab === "wins-losses" ? (

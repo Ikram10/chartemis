@@ -148,9 +148,9 @@ export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: num
   return [
     {
       id: "grade",
-      title: "Process vs outcome",
+      title: "Rules vs results",
       column: "Result",
-      description: "Did the trade keep your rules, and did it win? A lucky win is profit your rules didn't earn. Discretionary trades sit apart.",
+      description: "Did the trade keep your rules, and did it win? Discretionary trades sit apart.",
       buckets: reps(bucketBy(trades, OUTCOME_DEFS, (t) => outcomeKey(t, breakevenR), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
     },
   ];

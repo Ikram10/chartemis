@@ -25,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { GradeMark } from "@/components/grade-mark";
+import { ExecutionStarsPicker, GradeMark } from "@/components/grade-mark";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { InfoTip } from "@/components/info-tip";
 import { RValue } from "@/components/r-value";
@@ -431,10 +431,13 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const reasonInputs = useRef(new Map<string, HTMLInputElement>());
   const chipGroups = useRef(new Map<string, HTMLDivElement>());
   const emotionGroup = useRef<HTMLDivElement>(null);
+  const starsGroup = useRef<HTMLDivElement>(null);
   // The rail's copies (from lg). A key or a save problem goes to the copy on screen: the rail's
   // when it shows, else the right column's (V1.1 quick picks, ui-reviewer).
   const quickGroups = useRef(new Map<string, HTMLDivElement>());
   const quickEmotion = useRef<HTMLDivElement | null>(null);
+  const quickStars = useRef<HTMLDivElement | null>(null);
+  const [executionStars, setExecutionStars] = useState<number | null>(null);
   const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null ? el : null);
   const tagGroup = (id: string) => shown(quickGroups.current.get(id)) ?? chipGroups.current.get(id);
   const groups = v.model ? activeGroups(v.model) : [];
@@ -705,6 +708,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         return;
       }
       if (k === "e") return (e.preventDefault(), (shown(quickEmotion.current) ?? emotionGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
+      if (k === "r") return (e.preventDefault(), (shown(quickStars.current) ?? starsGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
       if (k === "Enter") return (e.preventDefault(), saveAndNext());
     };
   });
@@ -854,6 +858,18 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   backToPanel();
                 }}
               />
+              <div className="border-t border-border pt-3">
+                <ExecutionStarsPicker
+                  value={executionStars}
+                  groupRef={quickStars}
+                  onChange={(stars) => {
+                    acted();
+                    setExecutionStars(stars);
+                    say(stars === null ? "Execution rating cleared." : `${stars} of 5 stars, your execution rating.`);
+                  }}
+                  onEscape={backToPanel}
+                />
+              </div>
             </section>
           ) : null;
   return (
@@ -1273,6 +1289,19 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 </div>
               ))}
             </div>
+          </section>
+
+          <section aria-label="Execution rating" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
+            <ExecutionStarsPicker
+              value={executionStars}
+              groupRef={starsGroup}
+              onChange={(stars) => {
+                acted();
+                setExecutionStars(stars);
+                say(stars === null ? "Execution rating cleared." : `${stars} of 5 stars, your execution rating.`);
+              }}
+              onEscape={backToPanel}
+            />
           </section>
 
           {snapshotNow ? (

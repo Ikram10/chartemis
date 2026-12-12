@@ -114,8 +114,8 @@ export interface DashboardGridProps {
   readonly balanceNote?: string | null;
   /** A line above the grid (a capped set, fills that couldn't be read). */
   readonly notes?: readonly string[];
-  /** The Scores card's first tab (the lab captures Health with `?scores=health`). */
-  readonly scoresTab?: "discipline" | "health";
+  /** The Scores card's first tab (the lab captures Health with `?scores=health`, Rules vs results with `?scores=rules-vs-results`). */
+  readonly scoresTab?: "discipline" | "rules-vs-results" | "health";
 }
 
 /**
@@ -190,6 +190,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
         <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
           <TabsList>
             <TabsTrigger value="discipline">Discipline</TabsTrigger>
+            <TabsTrigger value="rules-vs-results">Rules vs results</TabsTrigger>
             <TabsTrigger value="health">Health</TabsTrigger>
           </TabsList>
           <TabsContent value="discipline" className="flex flex-col items-center gap-4">
@@ -214,10 +215,13 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
             </div>
-            {/* Process vs outcome (Ikram, 11 Dec 2026): % within the rules, then kept / broke rules by win / loss; nothing when none. */}
+          </TabsContent>
+          <TabsContent value="rules-vs-results" className="flex flex-col gap-4">
             {f.process && (Object.values(f.process.cells).some((c) => c.trades > 0) || f.process.discretionary > 0) ? (
-              <ProcessMix cells={f.process.cells} discretionary={f.process.discretionary} className="border-t border-border pt-3" />
-            ) : null}
+              <ProcessMix cells={f.process.cells} discretionary={f.process.discretionary} />
+            ) : (
+              <p className="type-label text-muted-foreground">No graded trades with R in this period.</p>
+            )}
           </TabsContent>
           <TabsContent value="health" className="flex flex-col items-center gap-4">
             <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
@@ -315,7 +319,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
                     <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
                     <TableCell>
                       {t.graded ? (
-                        <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" />
+                        <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" align />
                       ) : (
                         <span className="type-label text-muted-foreground">
                           —<span className="sr-only"> Not graded</span>

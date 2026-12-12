@@ -98,7 +98,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
       { label: "Intraday / Multiday", options: ["Intraday", "Multiday"] },
       { label: "Open / Closed", options: ["Open", "Closed"] },
       { label: "Reviewed", options: ["Reviewed", "Unreviewed"] },
-      { label: "Trade rating", options: ["5 stars", "4 stars", "3 stars or fewer"] },
+      { label: "Execution stars", options: ["5 stars", "4 stars", "3 stars", "2 stars", "1 star", "Not rated"] },
       { label: "Rule break", options: ["Rule break", "No rule break"] },
       { label: "Automatic fail", options: ["Automatic fail", "No automatic fail"] },
       { label: "R-multiple", range: { unit: "R" } },

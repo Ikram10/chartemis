@@ -182,20 +182,22 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
 
-test("Process vs outcome: the Scores card shows % within the rules and a 2×2 with net R, and the filter narrows it", async ({ page }) => {
+test("Rules vs results: the Scores card tab shows % within the rules and a 2×2 with net R, and the filter narrows it", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
-  // The fixture month: 9 of 11 graded kept their rules = 82%; 4 earned wins, 2 good losses, 0 lucky wins, 2 earned losses, 3 breakevens.
+  await scores.getByRole("tab", { name: "Rules vs results" }).click();
+  // The fixture month: 9 of 11 graded kept their rules = 82%; 4 kept/won, 2 kept/lost, 0 broke/won, 2 broke/lost, 3 breakevens.
   const mix = scores.locator("[data-process-mix]");
   await expect(mix.locator("[data-within]")).toHaveText("82%");
   await expect(mix).toHaveAttribute(
     "aria-label",
-    "Process vs outcome: 82% within the rules, of 11; Earned win 4, +13.00R; Good loss 2, −2.11R; Lucky win 0; Earned loss 2, −2.11R; 3 breakeven",
+    "Rules vs results: 82% within the rules, of 11; Kept rules · won 4, +13.00R; Kept rules · lost 2, −2.11R; Broke rules · won 0; Broke rules · lost 2, −2.11R; 3 breakeven",
   );
   await expect(mix.locator('[data-outcome="lucky-win"] svg')).toHaveCount(0);
   // The filter keeps only the results picked.
   await page.goto("/lab/app-shell/with-trades?outcome=earned-win");
-  await expect(mix).toHaveAttribute("aria-label", "Process vs outcome: 100% within the rules, of 4; Earned win 4, +13.00R; Good loss 0; Lucky win 0; Earned loss 0");
+  await scores.getByRole("tab", { name: "Rules vs results" }).click();
+  await expect(mix).toHaveAttribute("aria-label", "Rules vs results: 100% within the rules, of 4; Kept rules · won 4, +13.00R; Kept rules · lost 0; Broke rules · won 0; Broke rules · lost 0");
 });
 
 test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {

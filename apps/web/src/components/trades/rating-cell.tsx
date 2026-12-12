@@ -10,10 +10,12 @@ import type { TradeListRow } from "@/lib/trades/mapping";
  */
 export function RatingCell({
   t,
+  executionStars,
   gradeBasePath = "/grade",
   linkUngraded = true,
 }: {
   t: Pick<TradeListRow, "id" | "tradeType" | "rating" | "graded" | "rStatus">;
+  executionStars?: number | null;
   gradeBasePath?: string;
   /** Set false when rendered inside an interactive row `<Link>` or `<button>` (e.g. Notebook trade list). */
   linkUngraded?: boolean;
@@ -30,6 +32,7 @@ export function RatingCell({
         overRiskCap={t.rating.overRiskCap}
         dataFlag={t.rating.dataFlag}
         stored={t.rating.stored}
+        executionStars={executionStars}
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;

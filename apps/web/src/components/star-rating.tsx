@@ -44,6 +44,8 @@ export interface StarRatingProps {
    * again from the sections (a model graded on rules has none). The data flag still withholds A+ (Q80).
    */
   readonly stored?: { readonly verdict: ShownVerdict; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number; readonly open?: boolean };
+  /** Optional subjective 1–5 execution rating (12 Dec 2026); null = unrated in star mode (no empty stars). */
+  readonly executionStars?: number | null;
   /** The trade's id: its A+ laurel gives its one brief gold shimmer here (design-direction §6). Trade page only. */
   readonly celebrateId?: string;
   readonly className?: string;
@@ -94,26 +96,30 @@ export function StarRating({
   dataFlag = false,
   quietUnreviewed = false,
   stored,
+  executionStars,
   celebrateId,
   className,
 }: StarRatingProps) {
   // A model graded on rules (no graded sections): "N of M rules followed" and the saved verdict (Q-B).
   if (stored && stored.basis === "rules") {
     const aPlus = stored.aPlus && !dataFlag;
-    const text = `${stored.passed} of ${stored.total} rules followed`;
+    const text = `${stored.passed} of ${stored.total} rules kept`;
+    const letter = letterGrade({ verdict: stored.verdict, aPlus, passed: stored.passed, total: stored.total, passMark, hardMiss: automaticFail, overRiskCap });
     const badge = stored.open ? null : (
       <GradeMark
-        letter={letterGrade({ verdict: stored.verdict, aPlus, passed: stored.passed, total: stored.total, passMark, hardMiss: automaticFail, overRiskCap })}
+        letter={letter}
+        score={variant === "compact" ? { passed: stored.passed, total: stored.total } : undefined}
+        executionStars={variant === "compact" ? executionStars : undefined}
         discretionary={stored.verdict === "discretionary"}
         detail={automaticFail ? "hard rule missed" : undefined}
         size={variant === "compact" ? "sm" : "lg"}
+        align={variant === "compact"}
         celebrateId={celebrateId}
       />
     );
     return variant === "compact" ? (
-      <span className={cn("type-label inline-flex items-center gap-1.5 tabular-nums", className)}>
+      <span className={cn("type-label inline-flex items-center tabular-nums", className)}>
         {badge}
-        <span className="text-muted-foreground">{text}</span>
       </span>
     ) : (
       <div className={cn("flex items-center justify-between gap-4", className)}>
@@ -137,7 +143,6 @@ export function StarRating({
   const worked = sectionVerdict({ passed, total, passMark, automaticFail, discretionary, overRiskCap, unresolvedDataFlag: dataFlag });
   const verdict = stored ? stored.verdict : worked.verdict;
   const aPlus = stored ? stored.aPlus && !dataFlag : worked.aPlus;
-  const name = (g: StarGrade) => (g.numeral ? `${g.numeral} · ${g.title}` : g.title);
   // A stored grade's letter uses its saved score, as the snapshot and dataset paths do.
   const letter = letterGrade({ verdict, aPlus, passed: stored?.passed ?? passed, total: stored?.total ?? total, passMark, hardMiss: automaticFail, overRiskCap });
   const badge = stored?.open ? null : (
@@ -151,35 +156,40 @@ export function StarRating({
   );
 
   if (variant === "compact") {
-    // One rating mark in tables and lists (Ikram, 11 Dec 2026): the sections kept ("4/5"), a crimson ✕
-    // on a rule break and the A+ laurel, no letters or stars. The sections and their reasons are one tooltip.
+    // One compact mark in tables and lists (12 Dec 2026): fixed-width aligned slot so stars + laurel/✕
+    // (or rules kept + laurel/✕ when stars aren't wired) line up vertically row to row.
+    // Simplified tooltip: concise rules kept + execution rating + failed section titles only.
     const failed = sections.filter((g) => !g.passed);
-    const spoken = `${summary} ${total === 5 ? "stars" : "sections"}${failed.length ? `; failed: ${failed.map((g) => g.title).join(", ")}` : ", all passed"}`;
+    const tipParts = [
+      `${summary} rules kept`,
+      typeof executionStars === "number" ? `${executionStars}/5 execution` : executionStars === null ? "Not rated" : null,
+      aPlus ? "A+" : verdict === "rule-break" ? "Rule break" : verdict === "discretionary" ? "Discretionary" : null,
+    ].filter(Boolean);
+    const spoken = tipParts.join(" · ");
     return (
-      <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
-        {badge}
-        <Tooltip>
-          <TooltipTrigger
-            aria-label={spoken}
-            className={cn("rounded-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", letter === "X" ? "text-crimson" : verdict === "discretionary" ? "text-muted-foreground" : "text-foreground")}
-          >
-            {summary}
-          </TooltipTrigger>
-          <TooltipContent>
-            <p className="mb-1 font-medium">
-              {sections.length - failed.length} of {sections.length} sections passed
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {sections.map((grade) => (
-                <li key={grade.star}>
-                  {grade.passed ? "Pass" : "Fail"} · {name(grade)}
-                  {grade.reason ? ` — ${grade.reason}` : ""}
-                </li>
-              ))}
-            </ul>
-          </TooltipContent>
-        </Tooltip>
-      </span>
+      <Tooltip>
+        <TooltipTrigger
+          aria-label={spoken}
+          className={cn("inline-flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+        >
+          <GradeMark
+            letter={stored?.open ? null : letter}
+            score={{ passed: stored?.passed ?? passed, total: stored?.total ?? total }}
+            executionStars={executionStars}
+            discretionary={verdict === "discretionary"}
+            detail={automaticFail ? "hard rule missed" : undefined}
+            size="sm"
+            align
+            celebrateId={celebrateId}
+          />
+        </TooltipTrigger>
+        <TooltipContent>
+          <p className="font-medium">{spoken}</p>
+          {failed.length ? (
+            <p className="text-muted-foreground">Missed: {failed.map((g) => g.title).join(", ")}</p>
+          ) : null}
+        </TooltipContent>
+      </Tooltip>
     );
   }
 

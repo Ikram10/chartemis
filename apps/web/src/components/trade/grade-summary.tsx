@@ -5,7 +5,7 @@ import Link from "next/link";
 import { checkExcursionFills, keptRules, letterGrade, processOutcome, tradeResult } from "@chartemis/core";
 import { AlertTriangle, ChevronDown, Lock } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
-import { GradeMark, OutcomeChip } from "@/components/grade-mark";
+import { ExecutionStarsDisplay, GradeMark, OutcomeChip } from "@/components/grade-mark";
 import { TagChip } from "@/components/tag-chip";
 import type { GradeView, ViewRule } from "@/lib/grading/view";
 import type { LiveTrade } from "@/lib/trades/trade-page";
@@ -190,7 +190,7 @@ function RuleSections({ view }: { view: GradeView }) {
  * previous 3 duplicated cards (Grade stars, Rules by section, Hard rules) into one card with
  * collapsible sections and inline Hard badges (failed sections open by default).
  */
-export function GradeSummaryCard({ trade, gradeHref }: { trade: LiveTrade; gradeHref: string }) {
+export function GradeSummaryCard({ trade, gradeHref, executionStars }: { trade: LiveTrade; gradeHref: string; executionStars?: number | null }) {
   const grade = trade.grade;
   const action = (label: string) =>
     trade.accountActive ? (
@@ -246,20 +246,35 @@ export function GradeSummaryCard({ trade, gradeHref }: { trade: LiveTrade; grade
 
       {view && meta ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {meta.open ? null : (
-                <GradeMark
-                  letter={meta.letter}
-                  discretionary={meta.verdict === "discretionary"}
-                  detail={view.automaticFail ? "hard rule missed" : undefined}
-                  size="lg"
-                />
-              )}
-              <span className="type-card-title tabular-nums">{meta.scoreText}</span>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-wrap items-start gap-6">
+              <div className="flex flex-col gap-1">
+                <span className="type-micro text-muted-foreground">Rules kept</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="type-card-title tabular-nums">{meta.scoreText}</span>
+                  {meta.open ? null : (
+                    <GradeMark
+                      letter={meta.letter}
+                      discretionary={meta.verdict === "discretionary"}
+                      detail={view.automaticFail ? "hard rule missed" : undefined}
+                      size="lg"
+                    />
+                  )}
+                </div>
+              </div>
+              {executionStars !== undefined ? (
+                <div className="flex flex-col gap-1">
+                  <span className="type-micro text-muted-foreground">Execution</span>
+                  {typeof executionStars === "number" ? (
+                    <ExecutionStarsDisplay stars={executionStars} size="md" showLabel />
+                  ) : (
+                    <span className="type-label text-muted-foreground">Not rated</span>
+                  )}
+                </div>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {/* Process vs outcome (Ikram, 11 Dec 2026): the result read beside the rules kept, never blended in. */}
+              {/* Rules vs results (12 Dec 2026): the result read beside the rules kept, never blended in. */}
               {outcome ? <OutcomeChip outcome={outcome} /> : null}
               <VerdictBadge verdict={meta.verdict} automaticFail={view.automaticFail} overRiskCap={view.overRiskCap} />
             </div>

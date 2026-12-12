@@ -59,7 +59,7 @@ export function RitualBanner() {
   );
 }
 
-export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "health" } = {}) {
+export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "rules-vs-results" | "health" } = {}) {
   return (
     <>
       <section aria-labelledby="kpis">

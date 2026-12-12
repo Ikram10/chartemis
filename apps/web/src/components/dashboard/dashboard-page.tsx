@@ -7,7 +7,7 @@ import { DashboardWidgets, RitualBanner } from "./dashboard";
 export const LAB_NOW = { year: 2026, month: 11, day: 19, hour: 10, minute: 48 } as const;
 
 /** The Dashboard lab screen (design-direction §2.2), shared by /lab/dashboard and /lab/collapsed. */
-export function DashboardPage({ collapsed, filtersOpen, scoresTab }: { collapsed?: boolean; filtersOpen?: boolean; scoresTab?: "discipline" | "health" }) {
+export function DashboardPage({ collapsed, filtersOpen, scoresTab }: { collapsed?: boolean; filtersOpen?: boolean; scoresTab?: "discipline" | "rules-vs-results" | "health" }) {
   return (
     <AppShell active="dashboard" now={LAB_NOW} collapsed={collapsed}>
       <div className="flex flex-col gap-6">
