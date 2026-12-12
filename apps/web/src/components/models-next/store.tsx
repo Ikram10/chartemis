@@ -153,6 +153,8 @@ export const TAGS_SCOPE = "tags";
 
 interface UndoEntry {
   readonly op: ModelOp | TagOp;
+  /** A second op undone with the first, as one step (a rule replaced: restore the old, archive the new). */
+  readonly then?: ModelOp;
   readonly label: string;
 }
 
@@ -171,6 +173,13 @@ export interface ModelsState {
   /** Why the last edit of a scope was not made (it would be refused), shown beside the status; cleared by the next edit. */
   readonly notice: Readonly<Record<string, string>>;
   edit(modelId: string, op: ModelOp, label?: string): void;
+  /**
+   * A rule's wording now names another trading condition (Q177 reopened by the Codex trader review,
+   * Ikram 12 Dec 2026): the rule is replaced by a new one in its place (new id, same kind, scope, tag and
+   * auto-check) and the old one is archived, so its grades keep their history under its last wording
+   * (Q-D) and backtests start a new rule set (`rule_hash` covers rule ids). One Undo puts it back.
+   */
+  replaceRule(modelId: string, ruleId: string, text: string): void;
   editTags(op: TagOp, label?: string): void;
   undoLast(scope: string): void;
   /** Drops a rule that was just added and never filled in, with its Undo entry. */
@@ -260,6 +269,8 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
   /** `inflight`: how many ops at the head of `ops` are on their way now; `idle`: waiting for an empty queue. */
   type Pending = { ops: (ModelOp | TagOp)[]; sending: boolean; inflight: number; idle: ((empty: boolean) => void)[] };
   const queues = new Map<string, Pending>();
+  // The create/archive pair (and its inverse) must travel in one database transaction.
+  const pairEnds = new WeakSet<ModelOp | TagOp>();
   const queueOf = (scope: string) => {
     let q = queues.get(scope);
     if (!q) queues.set(scope, (q = { ops: [], sending: false, inflight: 0, idle: [] }));
@@ -274,7 +285,7 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
       if (get().status[scope] === "conflict") return;
       q.sending = true;
       // At most 200 ops per call (lib/models/ops-input MAX_OPS); the rest follow in the next batch.
-      const batch = q.ops.slice(0, 200);
+      const batch = q.ops.slice(0, q.ops[200] && pairEnds.has(q.ops[200]) ? 199 : 200);
       q.inflight = batch.length;
       // Each op names the rev it expects; ops on the same row in one batch count up from the last one known.
       const seen: Record<string, number> = { ...get().revs };
@@ -319,8 +330,13 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
       return new Promise((resolve) => q.idle.push(resolve));
     };
 
-    const enqueue = (scope: string, op: ModelOp | TagOp) => {
-      queueOf(scope).ops.push(op);
+    const enqueue = (scope: string, op: ModelOp | TagOp, then?: ModelOp) => {
+      const q = queueOf(scope);
+      q.ops.push(op);
+      if (then) {
+        pairEnds.add(then);
+        q.ops.push(then);
+      }
       const status = get().status[scope];
       if (status === "failed" || status === "conflict") return;
       void flush(scope);
@@ -408,6 +424,30 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         route(modelId, op);
       },
 
+      replaceRule(modelId, ruleId, text) {
+        const model = get().entries.find((e) => e.model.id === modelId)?.model;
+        const found = model?.groups.flatMap((g) => g.rules.map((r) => ({ g, r }))).find((x) => x.r.id === ruleId);
+        if (!model || !found || found.r.archived) return;
+        const { g, r } = found;
+        const id = uid();
+        const label = `Replaced "${r.text}" with a new rule`;
+        if (model.archived) return refuse(modelId, "This model is archived. Restore it to edit it.");
+        if (get().status[modelId] === "conflict") return refuse(modelId, "This model changed elsewhere. Reload to see what's saved, then edit again.");
+        if (!text.trim() || held.has(ruleId)) return;
+        const create: RuleCreate = { op: "rule.create", id, groupId: g.id, beforeId: r.id, rule: { text, detail: r.detail, kind: r.kind, appliesTo: r.appliesTo, mistakeTagId: r.mistakeTagId } };
+        const archive: ModelOp = { op: "rule.archive", id: ruleId };
+        const next = applyOp(applyOp(model, create), archive);
+        const library = get().library;
+        const problem = newProblem(modelProblems(model, library), modelProblems(next, library));
+        if (problem) return refuse(modelId, problem);
+        clearNotice(modelId);
+        set((s) => ({ entries: s.entries.map((e) => e.model.id === modelId ? { ...e, model: next } : e) }));
+        pushUndo(modelId, { op: invertOp(model, archive), then: invertOp(model, create), label });
+        enqueue(modelId, create, archive);
+        if (r.autoCheck) get().setAutoCheck(modelId, id, r.autoCheck);
+        set({ announcement: `Saved as a new rule: "${text}". The old wording keeps its history.` });
+      },
+
       editTags(op, label) {
         const before = get().library;
         if (get().status[TAGS_SCOPE] === "conflict") return refuse(TAGS_SCOPE, "Your tags changed elsewhere. Reload to see what's saved, then edit again.");
@@ -432,9 +472,13 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         const last = stack[stack.length - 1];
         if (!last) return;
         if (scope === TAGS_SCOPE) set((s) => ({ library: applyTagOp(s.library, last.op as TagOp) }));
-        else set((s) => ({ entries: s.entries.map((e) => (e.model.id === scope ? { ...e, model: applyOp(e.model, last.op as ModelOp) } : e)) }));
+        else {
+          const ops = [last.op as ModelOp, ...(last.then ? [last.then] : [])];
+          set((s) => ({ entries: s.entries.map((e) => (e.model.id === scope ? { ...e, model: ops.reduce(applyOp, e.model) } : e)) }));
+        }
         set((s) => ({ undo: { ...s.undo, [scope]: stack.slice(0, -1) }, announcement: `Undone: ${last.label}` }));
         if (scope === TAGS_SCOPE) enqueue(scope, last.op);
+        else if (last.then) enqueue(scope, last.op, last.then);
         else route(scope, last.op as ModelOp);
       },
 

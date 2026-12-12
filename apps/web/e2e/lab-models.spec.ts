@@ -31,15 +31,41 @@ for (const theme of THEMES)
 
 const ruleRow = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator("xpath=ancestor::li[1]");
 
-test("reword a rule: it saves, and Undo puts it back", async ({ page }) => {
+test("reword a rule: asked, saved as the same rule, and Undo puts it back", async ({ page }) => {
   await page.goto("/lab/models/slq/rules");
   const text = page.getByLabel("Rule 2 in Execution & Risk", { exact: true });
   await expect(text).toHaveValue("Limit order.");
   await text.fill("Resting limit order.");
   await text.press("Tab");
+  const ask = page.getByRole("group", { name: "What did this edit change?" });
+  await expect(ask.getByRole("button", { name: "Same rule, clearer words" })).toBeFocused();
+  await ask.getByRole("button", { name: "Same rule, clearer words" }).click();
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await page.getByRole("button", { name: /^Undo\s*,\s*Saved "Resting limit order\."$/ }).click();
   await expect(text).toHaveValue("Limit order.");
+});
+
+test("a reworded rule that names a different condition becomes a new rule; one Undo puts it back (Q177)", async ({ page }) => {
+  await page.goto("/lab/models/slq/rules");
+  const text = page.getByLabel("Rule 2 in Execution & Risk", { exact: true });
+  await text.fill("Market order on the close.");
+  await text.press("Tab");
+  await page.getByRole("button", { name: "A different condition" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Saved as a new rule");
+  await expect(text).toHaveValue("Market order on the close.");
+  await page.getByRole("button", { name: /^Undo\s*,\s*Replaced "Limit order\." with a new rule$/ }).click();
+  await expect(page.getByLabel("Rule 2 in Execution & Risk", { exact: true })).toHaveValue("Limit order.");
+});
+
+test("Cancel on the reword question puts the old wording back", async ({ page }) => {
+  await page.goto("/lab/models/slq/rules");
+  const text = page.getByLabel("Rule 2 in Execution & Risk", { exact: true });
+  await text.fill("Something else.");
+  await text.press("Tab");
+  await expect(page.getByRole("button", { name: "Same rule, clearer words" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Rule 2 in Execution & Risk", { exact: true })).toHaveValue("Limit order.");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 });
 
 test("Enter adds the next rule, empty and focused; left empty, it disappears", async ({ page }) => {

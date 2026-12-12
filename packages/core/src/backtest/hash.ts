@@ -11,8 +11,10 @@
  *
  * Left out on purpose (Q184, Ikram, 2 Dec 2026): Info rules and Mistakes tags, so adding a diagnostic
  * prompt or tag never splits an active cohort; an ungraded group with no scored rule; rule and group
- * text (Q177; a reworded rule keeps its history, Q-D); order (sorted by id); results, reasons and the
- * model's name.
+ * text (a reworded rule keeps its history, Q-D); order (sorted by id); results, reasons and the
+ * model's name. When a scored rule's wording changes, the editor asks whether the trading condition
+ * changed (Q177 reopened, Ikram 12 Dec 2026): if so the rule is replaced by a new id, which starts a
+ * new cohort here; a clearer wording keeps the id and the cohort.
  *
  * A scored rule added, archived, moved, or changed in kind (Info to scored included) or applies-to
  * gives a new hash; so does a changed pass mark or graded flag. It is computed on read, so grades saved before Phase 6
