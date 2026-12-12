@@ -30,6 +30,7 @@ export interface BannerNextNews {
  * Close, and the way into Today (your past days' scores are on Progress). Plain words; the moon is the one mythos cue.
  */
 export function TodayBanner({
+  label = "Today",
   prepared,
   graded,
   closed,
@@ -46,6 +47,8 @@ export function TodayBanner({
   watch = null,
   nextNews = null,
 }: {
+  /** The landmark's name; a page with two banners (the lab) names each. */
+  label?: string;
   prepared: boolean;
   graded: boolean;
   closed: boolean;
@@ -59,7 +62,7 @@ export function TodayBanner({
   /** "Last import 3 days ago" (F9), linking to Import; null when recent or never. */
   lastImport?: { readonly text: string; readonly href: string } | null;
   /** The Today card's hero, the least room left today (audit P0-3), with the account named when there are several; null hides it. */
-  room?: { readonly buffer: KnownBuffer; readonly account: string | null } | null;
+  room?: { readonly buffer: KnownBuffer; readonly account: string | null; readonly timeZone?: string; readonly nowMs?: number } | null;
   /** From Friday, while this week has no review yet (audit P1-2): a link to it; null hides it. */
   review?: { readonly href: string } | null;
   /** The next session to open, and any your news rules block today (UI upgrade PR 2: the Today strip). */
@@ -81,7 +84,7 @@ export function TodayBanner({
   // directly to Close so the stepper matches the "Close the day" CTA.
   const current = !prepared ? 0 : ungraded > 0 ? 1 : !closed ? 2 : -1;
   return (
-    <section aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+    <section aria-label={label} className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
         <p className="type-body font-medium">Today</p>
       </div>
@@ -97,7 +100,7 @@ export function TodayBanner({
       </ol>
       {room ? (
         <div role="group" aria-label="Room left today" className="flex flex-wrap items-baseline gap-x-2">
-          <BannerRoom room={room.buffer} account={room.account} />
+          <BannerRoom room={room.buffer} account={room.account} timeZone={room.timeZone} nowMs={room.nowMs} />
           {limitsHref ? (
             <Link href={limitsHref as Route} className="type-label rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               All limits

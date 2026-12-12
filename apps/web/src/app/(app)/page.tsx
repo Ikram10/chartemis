@@ -330,7 +330,7 @@ async function DashboardToday() {
         gradeHref="/grade"
         stop={closed ? [] : stop}
         lastImport={reminder ? { text: reminder, href: "/import" } : null}
-        room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null } : null}
+        room={tightest && !closed ? { buffer: tightest, account: view!.buffers.length > 1 ? tightest.name : null, timeZone: day.settings.timeZone } : null}
         review={review}
         session={view && !closed ? { next: view.nextOpen, blocked: view.blocked } : null}
         limitsHref="/today"

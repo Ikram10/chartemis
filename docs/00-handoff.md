@@ -1950,6 +1950,12 @@
 - **Production 0037.** With Ikram’s approval, the Supabase CLI applied only revised `0037_stop_provenance.sql` before merge. All three function bodies match Git and staging. The grants match staging, the trigger is enabled and both constraints are validated. All 13 production rollback suites passed, including the revised stop confirmation tests.
 - **Left (minor):** Undo of an import restores the stop but not its source (next `undo_import` replacement); SQL can't check that risk follows from the stop (Q112 list, as gross).
 
+## Today banner, “up to” and “as of” (12 Dec 2026, PR #152, no migration)
+- **#163 merged into #152 at `ea91c420`.** The Today banner keeps the open P&L timestamp at zero or negative room and shows a stale warning from 30 minutes when the limit depends on that entry.
+- **From the Codex trader review (W1, approved by Ikram 12 Dec 2026):** the Dashboard's Today banner carries the room's estimate and freshness, as the Today card already did.
+- **"up to"** when the binding limit's floor trails a high that wasn't typed (P0-5's estimate). **"open P&L as of 10:42"** when the room rests on open P&L typed by hand (a firm limit measured from equity binds; never on your own daily stop, which is realised); from 30 minutes old it adds "N min old: update it on Today" with an ochre ⚠. The time is in your zone; the age uses the browser's clock after hydration.
+- Code: `components/today/banner-room.tsx` (`openAsOf`, tested in `banner-room.test.ts`). Lab: `/lab/app-shell/today/open-pnl` shows a fresh and a 45-minute-old banner.
+
 ## Next actions, in order
 00. **Codex trader review (12 Dec).** Execution stars and stop provenance merged. Next, check #152’s timestamp and stale open P&L warning when the daily limit is reached. Then continue with Compare, drafts, wording and live FX. Production migrations 0038 and 0039 each need separate approval.
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.
