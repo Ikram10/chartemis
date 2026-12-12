@@ -269,6 +269,8 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
   /** `inflight`: how many ops at the head of `ops` are on their way now; `idle`: waiting for an empty queue. */
   type Pending = { ops: (ModelOp | TagOp)[]; sending: boolean; inflight: number; idle: ((empty: boolean) => void)[] };
   const queues = new Map<string, Pending>();
+  // The create/archive pair (and its inverse) must travel in one database transaction.
+  const pairEnds = new WeakSet<ModelOp | TagOp>();
   const queueOf = (scope: string) => {
     let q = queues.get(scope);
     if (!q) queues.set(scope, (q = { ops: [], sending: false, inflight: 0, idle: [] }));
@@ -283,7 +285,7 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
       if (get().status[scope] === "conflict") return;
       q.sending = true;
       // At most 200 ops per call (lib/models/ops-input MAX_OPS); the rest follow in the next batch.
-      const batch = q.ops.slice(0, 200);
+      const batch = q.ops.slice(0, q.ops[200] && pairEnds.has(q.ops[200]) ? 199 : 200);
       q.inflight = batch.length;
       // Each op names the rev it expects; ops on the same row in one batch count up from the last one known.
       const seen: Record<string, number> = { ...get().revs };
@@ -328,8 +330,13 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
       return new Promise((resolve) => q.idle.push(resolve));
     };
 
-    const enqueue = (scope: string, op: ModelOp | TagOp) => {
-      queueOf(scope).ops.push(op);
+    const enqueue = (scope: string, op: ModelOp | TagOp, then?: ModelOp) => {
+      const q = queueOf(scope);
+      q.ops.push(op);
+      if (then) {
+        pairEnds.add(then);
+        q.ops.push(then);
+      }
       const status = get().status[scope];
       if (status === "failed" || status === "conflict") return;
       void flush(scope);
@@ -424,16 +431,19 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         const { g, r } = found;
         const id = uid();
         const label = `Replaced "${r.text}" with a new rule`;
-        const depth = (get().undo[modelId] ?? []).length;
-        get().edit(modelId, { op: "rule.create", id, groupId: g.id, beforeId: r.id, rule: { text, detail: r.detail, kind: r.kind, appliesTo: r.appliesTo, mistakeTagId: r.mistakeTagId } }, label);
-        // Refused (a problem the new rule would bring): nothing changed, so the old rule stays.
-        if ((get().undo[modelId] ?? []).length === depth) return;
-        get().edit(modelId, { op: "rule.archive", id: ruleId }, label);
-        const stack = get().undo[modelId] ?? [];
-        if (stack.length === depth + 2) {
-          const [undoCreate, undoArchive] = stack.slice(-2) as [UndoEntry, UndoEntry];
-          set((s) => ({ undo: { ...s.undo, [modelId]: [...stack.slice(0, -2), { op: undoArchive.op, then: undoCreate.op as ModelOp, label }] } }));
-        }
+        if (model.archived) return refuse(modelId, "This model is archived. Restore it to edit it.");
+        if (get().status[modelId] === "conflict") return refuse(modelId, "This model changed elsewhere. Reload to see what's saved, then edit again.");
+        if (!text.trim() || held.has(ruleId)) return;
+        const create: RuleCreate = { op: "rule.create", id, groupId: g.id, beforeId: r.id, rule: { text, detail: r.detail, kind: r.kind, appliesTo: r.appliesTo, mistakeTagId: r.mistakeTagId } };
+        const archive: ModelOp = { op: "rule.archive", id: ruleId };
+        const next = applyOp(applyOp(model, create), archive);
+        const library = get().library;
+        const problem = newProblem(modelProblems(model, library), modelProblems(next, library));
+        if (problem) return refuse(modelId, problem);
+        clearNotice(modelId);
+        set((s) => ({ entries: s.entries.map((e) => e.model.id === modelId ? { ...e, model: next } : e) }));
+        pushUndo(modelId, { op: invertOp(model, archive), then: invertOp(model, create), label });
+        enqueue(modelId, create, archive);
         if (r.autoCheck) get().setAutoCheck(modelId, id, r.autoCheck);
         set({ announcement: `Saved as a new rule: "${text}". The old wording keeps its history.` });
       },
@@ -468,10 +478,8 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         }
         set((s) => ({ undo: { ...s.undo, [scope]: stack.slice(0, -1) }, announcement: `Undone: ${last.label}` }));
         if (scope === TAGS_SCOPE) enqueue(scope, last.op);
-        else {
-          route(scope, last.op as ModelOp);
-          if (last.then) route(scope, last.then);
-        }
+        else if (last.then) enqueue(scope, last.op, last.then);
+        else route(scope, last.op as ModelOp);
       },
 
       discardNewRule(modelId, ruleId) {
