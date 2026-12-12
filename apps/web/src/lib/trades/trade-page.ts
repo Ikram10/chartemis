@@ -1,6 +1,6 @@
 import "server-only";
 import { EXIT_REASONS, pipValueFor, runningPoints, type ExitReason, type Instrument, type RunningPoint } from "@chartemis/core";
-import { ratesOf } from "@/lib/backtest/rates";
+import { ratesOf, ratesOfTradeFx } from "@/lib/backtest/rates";
 import { cache } from "react";
 import { loadSelection } from "@/lib/accounts/data";
 import type { Currency } from "@/lib/accounts/model";
@@ -92,6 +92,8 @@ export interface LiveTrade {
   readonly fills: readonly LiveFill[];
   /** Money per pip per lot at entry, when known. */
   readonly pipValuePerLot: number | null;
+  /** A live trade's ECB conversion (Q115 reopened, 0039): 1 `from` = `rate` in the account's currency, on `date`. */
+  readonly fx: { readonly from: string; readonly rate: number; readonly date: string } | null;
   /** Decimals the instrument's prices are quoted to. */
   readonly priceDigits: number;
   /** The instrument's size and step words (V1.2 P0-2: a lot in pips unless it says otherwise). */
@@ -214,7 +216,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
   const instrument = saved.instruments.find((i) => i.id === row.instrument_id) ?? null;
   // The pip value the stored gross implies, when there are pips; else the instrument's at entry.
   const implied = row.gross !== null && row.pips && row.lots ? row.gross / (row.pips * row.lots) : null;
-  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry, !sessionRow.error && sessionRow.data ? ratesOf(sessionRow.data.fx_rates) : undefined) : null);
+  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry, !sessionRow.error && sessionRow.data ? ratesOf(sessionRow.data.fx_rates) : ratesOfTradeFx(row.fx)) : null);
   const sign = direction === "long" ? 1 : -1;
   const fills: LiveFill[] = (legs.data ?? []).map((l) => {
     const at = new Date(l.at);
@@ -312,6 +314,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     mfe: row.mfe,
     fills,
     pipValuePerLot,
+    fx: tradeFxOf(row.fx),
     priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
     instrumentKnown: instrument !== null,
     sizeSpec: { unit: instrument?.unit, stepName: instrument?.stepName, sizeStep: instrument?.sizeStep, minSize: instrument?.minSize },
@@ -323,3 +326,11 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     nextId: next.data?.id ?? null,
   };
 });
+
+/** The stored ECB rate as the page shows it, or null (none, or not one 0039 would store). */
+function tradeFxOf(v: unknown): LiveTrade["fx"] {
+  const rates = ratesOfTradeFx(v);
+  const from = Object.keys(rates)[0];
+  const date = (v as { date?: unknown } | null)?.date;
+  return from && typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { from, rate: rates[from]!, date } : null;
+}

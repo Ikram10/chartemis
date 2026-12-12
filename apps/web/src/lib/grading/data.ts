@@ -1,5 +1,5 @@
 import "server-only";
-import { ratesOf } from "@/lib/backtest/rates";
+import { ratesOf, ratesOfTradeFx } from "@/lib/backtest/rates";
 import { checkExcursionFills, NOTIONAL_BALANCE, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
 import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -127,7 +127,8 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
   // One trade: only its own account's ledger is needed (a busy backtest account stays under the read cap).
   const ledgerIds = only ? [rows[0]!.account_id] : accountIds;
 
-  // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved.
+  // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved;
+  // a live one at the ECB rate stored on it (Q115 reopened, 0039).
   const sessionIds = [...new Set(rows.flatMap((t) => (t.backtest_session_id ? [t.backtest_session_id] : [])))];
   const [reviews, results, tagRows, legs, closed, txs, sessionRates, drafts] = await Promise.all([
     all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "execution_stars" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
@@ -236,7 +237,7 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       lots: t.lots,
       pipSize: instrument.pipSize,
       // Risk uses the pip value at the entry rate (19 Nov decision), as Add trade and Import do.
-      pipValuePerLot: pipValueFor(instrument, account.currency, t.entry, t.backtest_session_id ? ratesOfSession.get(t.backtest_session_id) : undefined),
+      pipValuePerLot: pipValueFor(instrument, account.currency, t.entry, t.backtest_session_id ? ratesOfSession.get(t.backtest_session_id) : ratesOfTradeFx(t.fx)),
       rResult: rResultOf(t, instrument.pipSize),
       balanceBefore: balance > 0 ? balance : backtest ? NOTIONAL_BALANCE : null,
       excursionIssues: excursion && !excursion.ok ? excursion.issues : [],

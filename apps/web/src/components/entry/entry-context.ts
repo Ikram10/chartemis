@@ -57,6 +57,11 @@ export interface EntryContext {
   readonly accounts: readonly (Option & { readonly currency: string; readonly backtest?: boolean })[];
   /** The backtest sessions open for new trades (the app); none in the lab. */
   readonly sessions?: readonly SessionOption[];
+  /**
+   * The ECB's latest reference rates into each live account currency (Q115 reopened, 0039), so the
+   * form can show R before Save; the server converts at the rate before the trade's own day. None in the lab.
+   */
+  readonly liveRates?: Readonly<Record<string, CurrencyRates>>;
   /** Where to start one when a backtest account has none. */
   readonly newSessionHref?: string;
   /** The instruments offered, with their pip size and value (id = the form's `pair`). */
@@ -140,13 +145,14 @@ export function entryFormOf(form: TradeForm, ctx: Pick<EntryContext, "instrument
 }
 
 /** The form's figures, through core. */
-export function deriveTradeForm(form: TradeForm, ctx: EntryContext): Derived {
+/** `rates`: the server's own (the ECB rate before the trade's day, Q115) in place of the preview's. */
+export function deriveTradeForm(form: TradeForm, ctx: EntryContext, rates?: CurrencyRates): Derived {
   const currency = ctx.accounts.find((a) => a.id === form.accountId)?.currency ?? ctx.defaultCurrency;
   const account = ctx.accounts.find((a) => a.id === form.accountId);
   const derived = deriveEntry(
     entryFormOf(form, ctx),
-    // A session's trade converts at the session's rates (V1.2 P0-4); a live trade never converts (Q115).
-    { accountCurrency: currency, settings: ctx.settings, requireModel: !(ctx.allowDiscretionary && form.discretionary), rates: ratesFor(form, ctx) },
+    // A session's trade converts at the session's rates (V1.2 P0-4); a live one at the ECB's (Q115, 0039).
+    { accountCurrency: currency, settings: ctx.settings, requireModel: !(ctx.allowDiscretionary && form.discretionary), rates: rates ?? ratesFor(form, ctx) },
   );
   const needsSession = !!account?.backtest && !sessionFor(form, ctx);
   const missing = [...(ctx.accounts.length && !account ? ["Account"] : []), ...(needsSession ? ["Session"] : []), ...derived.missing];
@@ -158,10 +164,14 @@ export function sessionFor(form: Pick<TradeForm, "accountId" | "backtestSessionI
   return ctx.sessions?.find((s) => s.id === form.backtestSessionId && s.accountId === form.accountId) ?? null;
 }
 
-/** The rates a form's trade is worked out on: its session's on a backtest account, else none (Q115). */
-export function ratesFor(form: Pick<TradeForm, "accountId" | "backtestSessionId">, ctx: Pick<EntryContext, "accounts" | "sessions">): CurrencyRates | undefined {
+/**
+ * The rates a form's trade is worked out on: its session's on a backtest account; on a live account
+ * the ECB's latest (Q115 reopened, 0039: a preview; the server uses the rate before the trade's day).
+ */
+export function ratesFor(form: Pick<TradeForm, "accountId" | "backtestSessionId">, ctx: Pick<EntryContext, "accounts" | "sessions" | "liveRates">): CurrencyRates | undefined {
   const account = ctx.accounts.find((a) => a.id === form.accountId);
-  return account?.backtest ? sessionFor(form, ctx)?.rates : undefined;
+  if (!account) return undefined;
+  return account.backtest ? sessionFor(form, ctx)?.rates : ctx.liveRates?.[account.currency.toUpperCase()];
 }
 
 /**

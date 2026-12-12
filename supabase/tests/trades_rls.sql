@@ -1,4 +1,4 @@
--- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE) and 0037 (stop provenance). One DO block: it creates two throwaway users,
+-- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE), 0037 (stop provenance) and 0039 (live FX). One DO block: it creates two throwaway users,
 -- runs every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -233,6 +233,35 @@ begin
     raise exception 'FAILED: no-pip-value on a same-currency account (%)', msg;
   end if;
   perform public.save_trade(good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'risk', null, 'r', null, 'rStatus', 'no-pip-value'), 0);
+  -- 0039 (Q115): a live trade converted at an ECB rate stores it; a rate that names the wrong currency,
+  -- the account's own, or has the wrong shape is refused.
+  t_x := gen_random_uuid();
+  perform public.save_trade(good || jsonb_build_object('id', t_x, 'accountId', acc2,
+    'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-18', 'source', 'ecb')), 0);
+  if (select fx ->> 'rate' from public.trades where id = t_x) is distinct from '0.79' then raise exception 'FAILED: the ECB rate was not stored'; end if;
+  for tc in select * from (values
+      ('fx from the account currency', good || jsonb_build_object('id', gen_random_uuid(), 'fx', jsonb_build_object('from', 'USD', 'rate', 1, 'date', '2026-11-18', 'source', 'ecb'))),
+      ('fx from another currency', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'CAD', 'rate', 0.5, 'date', '2026-11-18', 'source', 'ecb'))),
+      ('fx with no source', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-18'))),
+      ('fx at a rate of 0', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0, 'date', '2026-11-18', 'source', 'ecb'))),
+      ('fx with a bad date', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '18 Nov', 'source', 'ecb'))),
+      ('fx from the day it opened', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-19', 'source', 'ecb'))),
+      ('fx with an extra key', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-18', 'source', 'ecb', 'x', 1))),
+      ('fx in lower case', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'usd', 'rate', 0.79, 'date', '2026-11-18', 'source', 'ecb'))),
+      ('fx on a trade with no pip value', good || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'risk', null, 'r', null, 'rStatus', 'no-pip-value', 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-18', 'source', 'ecb'))),
+      ('fx on a missed trade', missed || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-18', 'source', 'ecb')))
+    ) as x(name, doc) loop
+    ok := false;
+    begin
+      perform public.save_trade(tc.doc, 0);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: % was saved', tc.name; end if;
+  end loop;
+  -- A save that sends no rate keeps the stored one while it still fits; a save with no pip value drops it.
+  perform public.save_trade(good || jsonb_build_object('id', t_x, 'accountId', acc2), 1);
+  if (select fx ->> 'rate' from public.trades where id = t_x) is distinct from '0.79' then raise exception 'FAILED: a re-save dropped the rate'; end if;
+  perform public.save_trade(good || jsonb_build_object('id', t_x, 'accountId', acc2, 'risk', null, 'r', null, 'rStatus', 'no-pip-value'), 2);
+  if (select fx from public.trades where id = t_x) is not null then raise exception 'FAILED: a stale rate stayed on the trade'; end if;
   -- An archived instrument takes no new trade.
   perform set_config('role', 'postgres', true);
   update public.instruments set archived_at = now() where id = inst;
