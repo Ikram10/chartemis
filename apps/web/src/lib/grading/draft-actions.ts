@@ -18,31 +18,39 @@ export type DraftSyncResult =
   | { readonly ok: false; readonly conflict: DraftConflict }
   | { readonly ok: false; readonly message: string };
 
-const MAX_BYTES = 60_000;
+/** Under 0038's 64 KB, with room for jsonb's own spacing. */
+const MAX_BYTES = 40_000;
 
 /** Saves the draft of one of your trades on rev `rev` (0 = new). */
 export async function saveGradingDraft(tradeId: unknown, rev: unknown, input: unknown): Promise<DraftSyncResult> {
   await requireUser("/grade");
   const draft = parseDraft(input);
   if (!isUuid(tradeId) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 0 || !draft) return { ok: false, message: UNREADABLE };
-  if (JSON.stringify(draft).length > MAX_BYTES) return { ok: false, message: "This draft is too long to keep on the server." };
+  if (new TextEncoder().encode(JSON.stringify(draft)).length > MAX_BYTES) return { ok: false, message: "This draft is too long to keep on the server." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_grading_draft", { p_trade: tradeId, p_body: draft as unknown as Json, p_rev: rev });
   if (!error && typeof data === "number") return { ok: true, rev: data };
   if (error?.code === "40001") {
     const cur = await supabase.from("grading_drafts").select("body, rev").eq("trade_id", tradeId).maybeSingle();
     if (cur.error) return { ok: false, message: "Your draft couldn't be kept on the server just now." };
-    return { ok: false, conflict: cur.data ? { theirs: parseDraft(cur.data.body), rev: cur.data.rev } : { theirs: null, rev: 0 } };
+    if (!cur.data) return { ok: false, conflict: { theirs: null, rev: 0 } };
+    const theirs = parseDraft(cur.data.body);
+    // An unreadable stored draft is never offered as "finished elsewhere": this one stays here.
+    if (!theirs) return { ok: false, message: "Your draft couldn't be kept on the server just now." };
+    return { ok: false, conflict: { theirs, rev: cur.data.rev } };
   }
   // A trade gone or not yours, or the server unreachable: the draft stays in this browser.
   return { ok: false, message: "Your draft couldn't be kept on the server just now." };
 }
 
-/** Throws away the draft of one of your trades (Discard draft, or "use the other device's" when it was finished there). */
-export async function deleteGradingDraft(tradeId: unknown): Promise<{ readonly ok: boolean }> {
+/**
+ * Throws away the draft of one of your trades on the rev this device last synced (Discard draft):
+ * a newer draft from another device is kept.
+ */
+export async function deleteGradingDraft(tradeId: unknown, rev: unknown): Promise<{ readonly ok: boolean }> {
   await requireUser("/grade");
-  if (!isUuid(tradeId)) return { ok: false };
+  if (!isUuid(tradeId) || typeof rev !== "number" || !Number.isInteger(rev) || rev < 1) return { ok: false };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("delete_grading_draft", { p_trade: tradeId });
+  const { error } = await supabase.rpc("delete_grading_draft", { p_trade: tradeId, p_rev: rev });
   return { ok: !error };
 }

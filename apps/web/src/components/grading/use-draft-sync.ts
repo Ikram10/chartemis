@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { deleteGradingDraft, saveGradingDraft } from "@/lib/grading/draft-actions";
 import { draftKey, type ServerDraft } from "@/lib/grading/server-drafts";
 import type { GradingStore } from "@/lib/grading/engine";
@@ -14,8 +14,11 @@ const DEBOUNCE_MS = 1200;
  * panel asks about (`DraftConflictNote`); nothing is pushed for that trade until it is answered.
  * A draft dropped here (Discard) is dropped on the server; a saved grade ends it there through 0038's trigger.
  */
-export function useDraftSync(useGrading: GradingStore, server: Readonly<Record<string, ServerDraft>>) {
+export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Record<string, ServerDraft>>) {
+  // Reconciled once per mount: a refreshed page brings a new object, possibly older than a push in flight.
+  const first = useRef(serverDrafts);
   useEffect(() => {
+    const server = first.current;
     let live = true;
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     /** The draft each trade last matched on the server, so an unchanged draft is never sent again. */
@@ -33,8 +36,12 @@ export function useDraftSync(useGrading: GradingStore, server: Readonly<Record<s
       const result = await saveGradingDraft(slug, s.draftRevs[slug] ?? 0, draft);
       if (!live) return;
       const now = useGrading.getState();
-      // Graded or discarded while the push was in flight: the trigger or the delete already ended it.
-      if (now.saved[slug] !== savedBefore || !now.drafts[slug]) return;
+      // Graded or discarded while the push was in flight: the trigger or the delete ran first, so end the
+      // draft this push just wrote, on its own rev.
+      if (now.saved[slug] !== savedBefore || !now.drafts[slug]) {
+        if (result.ok) void deleteGradingDraft(slug, result.rev);
+        return;
+      }
       if (result.ok) {
         sent.set(slug, key);
         now.setDraftRev(slug, result.rev);
@@ -86,7 +93,8 @@ export function useDraftSync(useGrading: GradingStore, server: Readonly<Record<s
           timers.delete(slug);
           sent.delete(slug);
           // A save ends it in the database; a discard (or "Drop this draft") ends it here.
-          if (next.saved[slug] === prev.saved[slug]) void deleteGradingDraft(slug);
+          const rev = prev.draftRevs[slug];
+          if (next.saved[slug] === prev.saved[slug] && rev) void deleteGradingDraft(slug, rev);
         }
       });
     })();
@@ -96,5 +104,5 @@ export function useDraftSync(useGrading: GradingStore, server: Readonly<Record<s
       unsubscribe?.();
       for (const t of timers.values()) clearTimeout(t);
     };
-  }, [useGrading, server]);
+  }, [useGrading]);
 }

@@ -35,6 +35,8 @@ declare
   snap jsonb;
   review jsonb;
   v integer;
+  dr bigint;
+  dr2 bigint;
   n integer;
   ok boolean;
   msg text;
@@ -182,24 +184,30 @@ begin
   if (select count(*) from pg_class c join pg_namespace ns on ns.oid = c.relnamespace where ns.nspname = 'public' and c.relname = 'grading_drafts' and c.relrowsecurity) <> 1
     or has_table_privilege('authenticated', 'public.grading_drafts', 'insert') or has_table_privilege('authenticated', 'public.grading_drafts', 'update')
     or has_table_privilege('authenticated', 'public.grading_drafts', 'delete') or has_table_privilege('anon', 'public.grading_drafts', 'select')
-    or has_function_privilege('anon', 'public.save_grading_draft(uuid, jsonb, integer)', 'execute')
+    or has_function_privilege('anon', 'public.save_grading_draft(uuid, jsonb, bigint)', 'execute')
+    or has_function_privilege('anon', 'public.delete_grading_draft(uuid, bigint)', 'execute')
     or has_function_privilege('authenticated', 'public.grading_draft_done()', 'execute') then
     raise exception 'FAILED: grading_drafts is open to direct writes or anon';
   end if;
-  if public.save_grading_draft(t1, '{"modelId": "x"}', 0) <> 1 then raise exception 'FAILED: a new draft did not start at rev 1'; end if;
+  dr := public.save_grading_draft(t1, '{"modelId": "x"}', 0);
+  if dr is null or dr < 1 then raise exception 'FAILED: a new draft got no rev'; end if;
   ok := false;
   begin
     perform public.save_grading_draft(t1, '{"modelId": "y"}', 0);
   exception when serialization_failure then ok := true; end;
   if not ok then raise exception 'FAILED: a second device overwrote the draft from rev 0'; end if;
-  v := public.save_grading_draft(t1, '{"modelId": "y"}', 1);
-  if v <> 2 or (select body ->> 'modelId' from public.grading_drafts where trade_id = t1) <> 'y' then
-    raise exception 'FAILED: the draft did not save on its rev';
-  end if;
-  v := (select rev from public.trades where id = t1);
   ok := false;
   begin
-    perform public.save_grading_draft(t1, '[1]', 2);
+    perform public.save_grading_draft(t1, '{"modelId": "y"}', dr + 5);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a draft saved on a rev ahead of the stored one'; end if;
+  dr2 := public.save_grading_draft(t1, '{"modelId": "y"}', dr);
+  if dr2 <= dr or (select body ->> 'modelId' from public.grading_drafts where trade_id = t1) <> 'y' then
+    raise exception 'FAILED: the draft did not save on its rev';
+  end if;
+  ok := false;
+  begin
+    perform public.save_grading_draft(t1, '[1]', dr2);
   exception when invalid_parameter_value then ok := true; end;
   if not ok then raise exception 'FAILED: a draft that is not an object was saved'; end if;
   ok := false;
@@ -207,10 +215,20 @@ begin
     perform public.save_grading_draft(gen_random_uuid(), '{}', 0);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: a draft was saved on a trade that is not yours'; end if;
-  perform public.delete_grading_draft(t1);
+  -- Discard on a stale rev keeps the newer draft from another device; on its own rev it ends it.
+  perform public.delete_grading_draft(t1, dr);
+  if not exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: a stale Discard dropped a newer draft'; end if;
+  perform public.delete_grading_draft(t1, dr2);
   if exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: Discard left the draft'; end if;
-  perform public.delete_grading_draft(t1);
-  if public.save_grading_draft(t1, '{"modelId": "z"}', 0) <> 1 then raise exception 'FAILED: a draft could not start again after Discard'; end if;
+  perform public.delete_grading_draft(t1, dr2);
+  -- A draft started again never reuses a rev, so a device still holding the old one can't match it.
+  dr := public.save_grading_draft(t1, '{"modelId": "z"}', 0);
+  if dr <= dr2 then raise exception 'FAILED: a draft started again reused an old rev'; end if;
+  ok := false;
+  begin
+    perform public.save_grading_draft(t1, '{"modelId": "old device"}', dr2);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale device overwrote a draft started again'; end if;
 
   -- A good save: the review, its results and tags; the trade takes the model (Q133) and a new rev.
   v := public.save_review(review, v);
@@ -364,14 +382,15 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   perform set_config('role', 'postgres', true);
   insert into public.grading_drafts (user_id, trade_id, body) values (a, t1, '{}') on conflict do nothing;
+  dr := (select rev from public.grading_drafts where user_id = a and trade_id = t1);
   perform set_config('role', 'authenticated', true);
   if exists (select 1 from public.grading_drafts) then raise exception 'FAILED: B could read A''s grading draft'; end if;
   ok := false;
   begin
-    perform public.save_grading_draft(t1, '{}', 1);
+    perform public.save_grading_draft(t1, '{}', dr);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B could write A''s grading draft'; end if;
-  perform public.delete_grading_draft(t1);
+  perform public.delete_grading_draft(t1, dr);
   perform set_config('role', 'postgres', true);
   if not exists (select 1 from public.grading_drafts where trade_id = t1) then raise exception 'FAILED: B could delete A''s grading draft'; end if;
   perform set_config('role', 'authenticated', true);
@@ -398,6 +417,11 @@ begin
     perform public.save_grading_draft(t1, '{}', 0);
   exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAILED: anon could call save_grading_draft'; end if;
+  ok := false;
+  begin
+    perform public.delete_grading_draft(t1, 1);
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call delete_grading_draft'; end if;
   ok := false;
   begin
     select count(*) into n from public.trade_reviews;

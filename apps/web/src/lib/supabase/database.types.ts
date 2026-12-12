@@ -1846,7 +1846,7 @@ export type Database = {
       delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
       delete_model: { Args: { p_id: string }; Returns: undefined }
-      delete_grading_draft: { Args: { p_trade: string }; Returns: undefined }
+      delete_grading_draft: { Args: { p_rev: number; p_trade: string }; Returns: undefined }
       delete_note: { Args: { p_id: string; p_rev: number }; Returns: string[] }
       delete_note_folder: {
         Args: { p_id: string; p_rev: number }
