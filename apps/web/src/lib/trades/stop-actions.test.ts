@@ -45,9 +45,8 @@ describe("stop provenance actions (0037)", () => {
   });
 
   it("refuses bad input before any read", async () => {
-    for (const args of [["nope", 3, "1.084"], [ID, 0, "1.084"], [ID, 1.5, "1.084"], [ID, 3, 1.084], [ID, 3, "1".repeat(31)]] as const) {
-      expect((await correctStop(...args)).ok).toBe(false);
-    }
+    const bad: [unknown, unknown, unknown][] = [["nope", 3, "1.084"], [ID, 0, "1.084"], [ID, 1.5, "1.084"], [ID, 3, 1.084], [ID, 3, "1".repeat(31)]];
+    for (const [id, rev, stop] of bad) expect((await correctStop(id, rev, stop)).ok).toBe(false);
     expect((await confirmStop("nope")).ok).toBe(false);
     expect(loadGradingData).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
