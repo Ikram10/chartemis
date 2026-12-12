@@ -217,7 +217,11 @@ export function AppImport({
                   {t.keptStop ? (
                     <span className="type-label text-muted-foreground">Your stop is kept</span>
                   ) : t.stop.kind === "given" ? (
-                    <span className="font-mono tabular-nums">{t.stop.stop}</span>
+                    <span className="flex flex-col">
+                      <span className="font-mono tabular-nums">{t.stop.stop}</span>
+                      {/* 0037: the file's stop is the stop at the close; it imports unconfirmed. */}
+                      <span className="type-label text-muted-foreground">From a closing row · unconfirmed</span>
+                    </span>
                   ) : t.stop.kind === "none" ? (
                     <NoStopFlag />
                   ) : (

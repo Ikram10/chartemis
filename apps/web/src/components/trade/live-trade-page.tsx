@@ -23,6 +23,7 @@ import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { ExcursionField, type Excursion } from "./excursion-field";
+import { StopSourceLine, type StopActions } from "./stop-source";
 import { formatPips, formatPrice } from "./price-format";
 import { sizeLabels } from "./size-labels";
 import { Mono, Row } from "./stat-rows";
@@ -90,9 +91,11 @@ export function LiveTradePage({
   insights,
   manage,
   executionStars,
+  stopActions,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
+  stopActions?: StopActions;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
   defaultTab?: "stats" | "strategy" | "notes" | "attachments" | "running";
@@ -104,7 +107,7 @@ export function LiveTradePage({
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} executionStars={executionStars} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} executionStars={executionStars} stopActions={stopActions} />
     </AppShell>
   );
 }
@@ -148,9 +151,12 @@ export function LiveTradeBody({
   insights,
   manage,
   executionStars,
+  stopActions,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
+  /** Confirm or correct an imported stop (0037); none where the trade can't change. */
+  stopActions?: StopActions;
   viewMode: ReactNode;
   links?: LiveTradeLinks;
   /** Edit and Remove (app only, audit P0-1); none on a backtest or sample trade. */
@@ -328,7 +334,7 @@ export function LiveTradeBody({
                 <h2 id="trade-risk" className="type-card-title">
                   Risk
                 </h2>
-                {/* Plain rows: stop and target can't be edited here yet, so nothing looks like an input. */}
+                {/* Plain rows; only an unconfirmed imported stop offers Confirm and Correct (0037). */}
                 <dl className="flex flex-col">
                   {missed ? null : (
                     <>
@@ -351,6 +357,22 @@ export function LiveTradeBody({
                       {trade.stop === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.stop)}</Mono>}
                       {stopFlag}
                     </span>
+                    {/* A stop typed on Add trade needs no line; an imported one says where it came from. */}
+                    {trade.stopSource && !missed && (trade.source !== "manual" || trade.stopSource === "inferred") ? (
+                      <StopSourceLine
+                        key={`${trade.id}:${trade.rev}:${trade.stop}`}
+                        id={trade.id}
+                        rev={rev}
+                        source={trade.stopSource}
+                        actions={trade.accountActive && !removed && trade.source !== "manual" ? stopActions : undefined}
+                        graded={Boolean(trade.grade)}
+                        onSaved={(next) => {
+                          if (next !== undefined) setSavedRev(next);
+                          router.refresh();
+                        }}
+                        onReload={() => router.refresh()}
+                      />
+                    ) : null}
                   </Row>
                   <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>
                   <Row label="Trade risk">{trade.risk === null ? <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span> : mode === "privacy" ? MASK : formatMoney(Math.abs(trade.risk), symbol, { signed: false })}</Row>

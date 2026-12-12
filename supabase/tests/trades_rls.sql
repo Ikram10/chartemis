@@ -1,4 +1,4 @@
--- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE). One DO block: it creates two throwaway users,
+-- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE) and 0037 (stop provenance). One DO block: it creates two throwaway users,
 -- runs every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -36,6 +36,10 @@ declare
   imp4 uuid;
   t_x uuid;
   t_imp uuid;
+  imp5 uuid;
+  t_s uuid;
+  t_n uuid;
+  confirmation jsonb;
 begin
   insert into auth.users (id, email) values
     (a, 'rls-check-a-' || a || '@example.invalid'),
@@ -59,17 +63,17 @@ begin
     select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
     where ns.nspname = 'public' and pr.proname like 'trade\_%'
       and (has_function_privilege('authenticated', pr.oid, 'execute') or has_function_privilege('anon', pr.oid, 'execute'))
-  ) then
+  ) or has_function_privilege('authenticated', 'public.trades_stop_source()', 'execute') then
     raise exception 'FAILED: a trade helper can be run by users';
   end if;
   if has_sequence_privilege('authenticated', 'public.imports_seq_seq', 'usage') or has_sequence_privilege('anon', 'public.imports_seq_seq', 'usage') then
     raise exception 'FAILED: the imports sequence is open to users';
   end if;
   if (select count(*) from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
-      where ns.nspname = 'public' and pr.proname in ('save_trade', 'set_trade_archived', 'import_trades', 'undo_import', 'delete_model', 'set_trade_excursion')
+      where ns.nspname = 'public' and pr.proname in ('save_trade', 'set_trade_archived', 'import_trades', 'undo_import', 'delete_model', 'set_trade_excursion', 'confirm_trade_stops', 'set_trade_stop')
         and has_function_privilege('authenticated', pr.oid, 'execute') and not has_function_privilege('anon', pr.oid, 'execute')
-        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 6 then
-    raise exception 'FAILED: the 6 RPCs are not definer functions open to signed-in users only';
+        and pr.prosecdef and pr.proconfig @> array['search_path=""']) <> 8 then
+    raise exception 'FAILED: the 8 RPCs are not definer functions open to signed-in users only';
   end if;
 
   -- Each user's account, instrument and model (written as postgres; their own RPCs are tested elsewhere).
@@ -408,6 +412,9 @@ begin
   if (select hand_edited and model_id is null from public.trades where id = t_imp) is not true then
     raise exception 'FAILED: an imported trade with no model could not be saved';
   end if;
+  if (select stop_source from public.trades where id = t_imp) is distinct from 'inferred' then
+    raise exception 'FAILED: a target-only edit confirmed an imported stop';
+  end if;
   -- ... but not while claiming a position of its own.
   ok := false;
   begin
@@ -567,6 +574,94 @@ begin
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'A trade this import added closes to was changed since. Undo isn''t possible.' then raise exception 'FAILED: undo rolled back a merged trade with MAE and MFE typed since (%)', msg; end if;
 
+
+  -- 0037 stop provenance: a typed trade's stop is typed, an import's inferred, no stop none.
+  if (select stop_source from public.trades where id = t1) is distinct from 'typed' then
+    raise exception 'FAILED: a typed trade''s stop is not typed';
+  end if;
+  imp5 := public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'stops.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9100001', 'modelId', null, 'discretionary', false,
+      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"9100001|a|10"'))),
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9100002', 'modelId', null, 'discretionary', false, 'stop', null, 'noStop', true, 'rStatus', 'no-stop',
+      'risk', null, 'r', null, 'plannedR', null,
+      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"9100002|a|10"'))))));
+  select id into t_s from public.trades where position_id = '9100001';
+  select id into t_n from public.trades where position_id = '9100002';
+  if (select stop_source from public.trades where id = t_s) is distinct from 'inferred'
+    or (select stop_source from public.trades where id = t_n) is not null then
+    raise exception 'FAILED: an import''s stops have the wrong source';
+  end if;
+  -- Writing a source by hand is refused (the table is select-only); a stop_source without a stop breaks the table check.
+  perform set_config('role', 'postgres', true);
+  ok := false;
+  begin
+    update public.trades set stop_source = 'typed' where id = t_n;
+    ok := (select stop_source from public.trades where id = t_n) is null;
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'FAILED: a trade with no stop took a stop source'; end if;
+  perform set_config('role', 'authenticated', true);
+  -- Confirm marks the stop typed and changes no figure or rev; the same file again keeps it typed.
+  v := (select rev from public.trades where id = t_s);
+  confirmation := jsonb_build_array(jsonb_build_object('id', t_s, 'rev', v));
+  if public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_s, 'rev', v - 1))) <> 0 then
+    raise exception 'FAILED: a stale revision confirmed a stop';
+  end if;
+  if public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08526}]', imp5) <> 0
+    or public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08525}]', gen_random_uuid()) <> 0 then
+    raise exception 'FAILED: an unrelated import or mismatched preview price confirmed a stop';
+  end if;
+  -- Exercise a matching preview, then roll it back to test the trade-page path independently.
+  begin
+    if public.confirm_trade_stops('[{"position_id":"9100001","stop":1.08525}]', imp5) <> 1 then
+      raise exception 'FAILED: a matching preview could not confirm its stop';
+    end if;
+    raise exception 'rollback preview' using errcode = 'ZX001';
+  exception when sqlstate 'ZX001' then null; end;
+  if public.confirm_trade_stops(confirmation || jsonb_build_array(jsonb_build_object('id', t_n, 'rev', 1))) <> 1 then raise exception 'FAILED: confirm counted wrong'; end if;
+  if (select stop_source = 'typed' and rev = v and r = 1.95 from public.trades where id = t_s) is not true then
+    raise exception 'FAILED: confirm changed more than the source';
+  end if;
+  if public.confirm_trade_stops(confirmation) <> 0 then raise exception 'FAILED: a second confirm changed something'; end if;
+  perform public.import_trades(jsonb_build_object('accountId', acc, 'fileName', 'stops.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    (file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '9100001', 'modelId', null, 'discretionary', false,
+      'legs', jsonb_build_array(file -> 'trades' -> 0 -> 'legs' -> 0, jsonb_set(file -> 'trades' -> 0 -> 'legs' -> 1, '{dedupeKey}', '"9100001|a|10"'))))));
+  if (select stop_source from public.trades where id = t_s) is distinct from 'typed' then
+    raise exception 'FAILED: a re-import undid a confirmed stop';
+  end if;
+  begin
+    perform public.confirm_trade_stops((select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'rev', 1)) from generate_series(1, 501)));
+    raise exception 'FAILED: confirm took over 500 ids';
+  exception when invalid_parameter_value then null; end;
+  -- Correct a stop: loss side only, R = net ÷ risk, a fresh rev, imported trades only.
+  v := (select rev from public.trades where id = t_n);
+  msg := null;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t_n, 'stop', 1.08300, 'risk', 1000, 'r', 1.95, 'plannedR', null), v);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'The stop must be on the loss side of the entry.' then raise exception 'FAILED: a stop on the profit side was taken (%)', msg; end if;
+  msg := null;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t_n, 'stop', 1.08525, 'risk', 1000, 'r', 2.5, 'plannedR', null), v);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'R must equal net ÷ risk.' then raise exception 'FAILED: a wrong R was taken (%)', msg; end if;
+  ok := false;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t_n, 'stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', null), v - 1);
+  exception when serialization_failure then ok := true; end;
+  if not ok then raise exception 'FAILED: a stale rev set a stop'; end if;
+  msg := null;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t1, 'stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', null), (select rev from public.trades where id = t1));
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Change a trade you typed with Edit.' then raise exception 'FAILED: set_trade_stop changed a typed trade (%)', msg; end if;
+  if public.set_trade_stop(jsonb_build_object('tradeId', t_n, 'stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', 2), v) <> v + 1 then
+    raise exception 'FAILED: set_trade_stop returned the wrong rev';
+  end if;
+  if (select stop_source = 'typed' and r = 1.95 and r_status = 'ok' and result = 'win' and hand_edited and not no_stop and stop = 1.08525
+      from public.trades where id = t_n) is not true then
+    raise exception 'FAILED: set_trade_stop stored the wrong figures';
+  end if;
+
   -- User B sees none of A's rows and can't touch them.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   if exists (select 1 from public.trades) or exists (select 1 from public.trade_legs) or exists (select 1 from public.imports) then
@@ -587,6 +682,12 @@ begin
     perform public.set_trade_excursion(t1, 1.08460, 1.08190, 1);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B could set MAE and MFE on A''s trade'; end if;
+  if public.confirm_trade_stops(confirmation) <> 0 then raise exception 'FAILED: B could confirm A''s stops'; end if;
+  ok := false;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t_s, 'stop', 1.08525, 'risk', 1000, 'r', 1.95, 'plannedR', null), 1);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B could set A''s stop'; end if;
   ok := false;
   begin
     perform public.import_trades(file);
@@ -616,6 +717,16 @@ begin
     perform public.set_trade_excursion(t1, 1.08460, 1.08190, 1);
   exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAILED: anon could call set_trade_excursion'; end if;
+  ok := false;
+  begin
+    perform public.confirm_trade_stops(confirmation);
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call confirm_trade_stops'; end if;
+  ok := false;
+  begin
+    perform public.set_trade_stop(jsonb_build_object('tradeId', t_n), 1);
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: anon could call set_trade_stop'; end if;
   ok := false;
   begin
     select count(*) into n from public.trades;

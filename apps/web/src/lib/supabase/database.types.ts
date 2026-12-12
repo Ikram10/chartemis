@@ -1521,6 +1521,7 @@ export type Database = {
           session: string | null
           source: string
           stop: number | null
+          stop_source: string | null
           swap: number
           symbol: string
           target: number | null
@@ -1567,6 +1568,7 @@ export type Database = {
           session?: string | null
           source?: string
           stop?: number | null
+          stop_source?: string | null
           swap?: number
           symbol: string
           target?: number | null
@@ -1612,6 +1614,7 @@ export type Database = {
           session?: string | null
           source?: string
           stop?: number | null
+          stop_source?: string | null
           swap?: number
           symbol?: string
           target?: number | null
@@ -1813,6 +1816,7 @@ export type Database = {
         Args: { p: Json; p_size: number }
         Returns: string
       }
+      confirm_trade_stops: { Args: { p_import?: string; p_stops: Json }; Returns: number }
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
       delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
@@ -2054,6 +2058,7 @@ export type Database = {
         Args: { p_id: string; p_mae: number; p_mfe: number; p_rev: number }
         Returns: number
       }
+      set_trade_stop: { Args: { p: Json; p_rev: number }; Returns: number }
       settings_inside: {
         Args: { ei: number; eo: number; si: number; so: number }
         Returns: boolean

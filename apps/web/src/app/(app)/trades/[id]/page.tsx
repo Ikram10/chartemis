@@ -12,6 +12,7 @@ import { deleteNote, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/not
 import { loadTradeNote } from "@/lib/notebook/data";
 import { isUuid } from "@/lib/notebook/input";
 import { saveExcursion, setTradeRemoved } from "@/lib/trades/actions";
+import { confirmStop, correctStop } from "@/lib/trades/stop-actions";
 import { TradeManage } from "@/components/trade/trade-manage";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { pairLabel } from "@/lib/format";
@@ -56,6 +57,7 @@ async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }
     <LiveTradeBody
       trade={trade}
       saveExcursion={saveExcursion}
+      stopActions={trade.tradeType === "live" ? { confirm: confirmStop, correct: correctStop } : undefined}
       manage={
         manageable ? (
           <TradeManage id={trade.id} rev={trade.rev} editHref={trade.source === "manual" ? `/trades/${trade.id}/edit` : null} remove={setTradeRemoved} />
