@@ -1974,7 +1974,7 @@
 - Snapshots stay as saved (non-negotiable 3). No migration: the replacement is two existing ops (`rule.create`, `rule.archive`).
 - Code: the store's `replaceRule` (`components/models-next/store.tsx`, one Undo entry for both ops), the question in `rules-editor.tsx`. Tests: `store.test.ts`, `e2e/lab-models.spec.ts`.
 
-## Live FX on ECB rates (12 Dec 2026; branch `claude/project-thread-0lnqij-fx`, stacked on #155; 0039 not applied anywhere)
+## Live FX on ECB rates (12 Dec 2026; branch `claude/project-thread-0lnqij-fx`, stacked on #155, PR #156; 0039 on staging, prod untouched)
 - **From the Codex trader review (Q115 reopened, approved by Ikram 12 Dec 2026; ECB daily reference rates, his pick on a decision card).** A live trade on an instrument valued in another currency now gets an R: it converts at the ECB reference rate of the **last ECB day before the trade opened** (in Frankfurt), at most 7 days back, so a rate never looks ahead. The rate used is stored on the trade, so its figures and grade never move later.
 - **Migration 0039:** `trades.fx` (`{from, rate, date, source: 'ecb'}`, live trades only, a table check). `trade_shape_ok` and `trade_write` replaced from 0034: `fx` is refused on a session trade, a missed trade or one with no pip value, from the account's own currency, from any currency but the instrument's pip value currency, or dated on or after the opening day. A save that sends no rate keeps the stored one only while it still fits (same account and pip currency), else drops it. `trades_rls.sql` covers it; passes on PGlite.
 - **Core:** `fx/ecb.ts` (`parseEcbXml`, `ecbCross` through EUR, `ecbRateFor`, `ecbCovers`); `tradePayload` and `importPayload` carry `fx`.
@@ -1983,6 +1983,7 @@
 - **Applied, to confirm (Ikram):** the rate is the last ECB day before the open; at most 7 days back; with the ECB unreachable Add trade and Import wait rather than save with no R.
 - **Left (minor):** the Add trade preview uses the latest rate, so its R can differ slightly from the saved R; an edit fetches the rate again (an outage blocks even a note-only edit); `undo_import` doesn't restore `fx` (harmless: a merge never changes the open day; with `stop_source` at its next replacement); trades saved before 0039 keep no R until re-saved or re-imported.
 - **Deploy order:** 0039 must reach staging and prod before this code (it sends `fx`).
+- **0039 on staging (12 Dec 2026, Ikram's go-ahead; prod untouched):** only 0039 was pending. Applied through the Supabase connector (base64) with its history row (`0039 live_fx`); the stored statement matches the file (md5 `bf8ab2ac…`). `trades.fx` exists; `trade_fx_ok` and `trade_write` are executable by neither anon nor signed-in users (`trade_write` stays invoker, `search_path=""`); no trade has a rate yet. The security advisor is unchanged (51 user functions, `rls_auto_enable`, the leaked-password note). `trades_rls.sql` on staging still to run (Ikram's CLI).
 
 ## Next actions, in order
 00. **Codex trader review (12 Dec):** Claude builds its part in order: execution stars live (0036), stop provenance, the banner, then per-account Compare, server drafts, the wording check and live FX, one PR each.
