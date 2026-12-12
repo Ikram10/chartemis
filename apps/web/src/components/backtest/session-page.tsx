@@ -34,16 +34,22 @@ export function SessionActions({
     <>
       {session.archived ? null : (
         <>
-          {/* The workbench's Save is this page's one primary action (V1.1 P1-9): Import CSV and the note
-              stay in view; the full Add trade form and Edit session sit behind ⋯. */}
+          {/* The workbench's Save is this page's one primary action (V1.1 P1-9): Import CSV, Edit
+              session and the note stay in view; Archive and the full Add trade form sit behind ⋯ (P2-1). */}
           <Link href={links.importCsv as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Import CSV
+          </Link>
+          <Link href={links.edit as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Edit session
           </Link>
         </>
       )}
       <SessionNoteButton sessionId={session.id} open={openNote} notePath={links.notePath} />
-      <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={archive} />
-      {session.archived ? null : <SessionMoreMenu addTrade={links.addTrade} edit={links.edit} />}
+      {session.archived ? (
+        <ArchiveSession id={session.id} rev={session.rev} archived={session.archived} act={archive} />
+      ) : (
+        <SessionMoreMenu addTrade={links.addTrade} archive={{ id: session.id, rev: session.rev, act: archive }} />
+      )}
     </>
   );
 }

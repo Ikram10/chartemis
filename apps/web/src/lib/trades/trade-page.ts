@@ -141,9 +141,11 @@ const clock = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", {
 const dayOf = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(at);
 const heldFor = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60000));
+  if (m === 0) return "<1m";
   const d = Math.floor(m / 1440);
   const h = Math.floor((m % 1440) / 60);
-  return [d ? `${d}d` : "", h ? `${h}h` : "", `${m % 60}m`].filter(Boolean).join(" ");
+  const rem = m % 60;
+  return [d ? `${d}d` : "", h ? `${h}h` : "", rem ? `${rem}m` : ""].filter(Boolean).join(" ");
 };
 const when = (at: Date, timeZone: string) => `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(at)}, ${clock(at, timeZone)}`;
 

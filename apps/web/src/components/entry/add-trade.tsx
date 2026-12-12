@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatR, formatRatio } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { sizeLabels, symbolOf } from "@/components/trade/size-labels";
@@ -405,7 +406,15 @@ export function AddTrade({
               <Pick id={`${id}-model`} value={form.model} items={ids(context.models)} labels={labelsOf(context.models)} onChange={(model) => set({ model, setup: null })} placeholder={backtest ? "Set by the session" : "Choose model"} required={!(context.allowDiscretionary && form.discretionary)} disabled={backtest || !!edit?.modelLocked} />
             </Field>
             <Field id={`${id}-setup`} label="Setup" hint="Optional now; can be added on review.">
-              <Pick id={`${id}-setup`} value={form.setup} items={d.setups} onChange={(setup) => set({ setup })} placeholder={form.model ? "Choose setup" : "Choose a model first"} disabled={!form.model} />
+              <Pick
+                id={`${id}-setup`}
+                value={form.setup}
+                items={d.setups}
+                labels={Object.fromEntries(d.setups.map((s) => [s, tagLabel(s, context.models.find((m) => m.id === form.model)?.label)]))}
+                onChange={(setup) => set({ setup })}
+                placeholder={form.model ? "Choose setup" : "Choose a model first"}
+                disabled={!form.model}
+              />
             </Field>
           </div>
 
@@ -496,24 +505,26 @@ export function AddTrade({
                               value={f.clock}
                               onChange={(e) => setFill(f.key, { clock: e.target.value })}
                               onKeyDown={(e) => {
-                                // N: this fill is on the next day (as the backtest row).
-                                if (e.key === "n" || e.key === "N") {
+                                // N: this fill is on the next day (as the backtest row); row 0 is the trade date itself.
+                                if (i > 0 && (e.key === "n" || e.key === "N")) {
                                   e.preventDefault();
                                   setFill(f.key, { nextDay: !f.nextDay });
                                 }
                               }}
                             />
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-pressed={f.nextDay}
-                              aria-label={`+1d: fill ${i + 1} on the next day`}
-                              title="On the next day"
-                              className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
-                              onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
-                            >
-                              +1d
-                            </Button>
+                            {i > 0 ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-pressed={f.nextDay}
+                                aria-label={`+1d: fill ${i + 1} on the next day`}
+                                title="On the next day"
+                                className={cn("h-7 px-1.5 text-xs", f.nextDay ? "bg-raised text-foreground" : "text-muted-foreground")}
+                                onClick={() => setFill(f.key, { nextDay: !f.nextDay })}
+                              >
+                                +1d
+                              </Button>
+                            ) : null}
                           </span>
                         </TableCell>
                         <TableCell className="min-w-20">

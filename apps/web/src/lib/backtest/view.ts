@@ -242,12 +242,16 @@ export function sessionView(data: BacktestData, id: string, base = "/backtest"):
   if (!session) return null;
   const row = sessionRow(session, data.trades, base);
   const risk = session.riskPct === null ? "1 unit a trade (no risk %)" : `${session.riskPct}% risk a trade`;
+  // Avoid repeating the model name when the session title or account name already includes it (P2-1).
+  const modelInTitle = session.name.toLowerCase().includes(session.modelName.toLowerCase());
+  const modelInAccount = session.accountName.toLowerCase().includes(session.modelName.toLowerCase());
+  const prefix = modelInTitle || modelInAccount ? `Account ${session.accountName}` : `${session.modelName} · account ${session.accountName}`;
   return {
     session,
     row,
     trades: data.trades.filter((t) => t.session === id),
-    description: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : `${session.moneySymbol}${session.commissionPerLot} per unit in costs`}.`,
-    privateDescription: `${session.modelName} · account ${session.accountName} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : "the session's cost per unit"}.`,
+    description: `${prefix} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : `${session.moneySymbol}${session.commissionPerLot} per unit in costs`}.`,
+    privateDescription: `${prefix} · market ${row.range} · ${risk}, ${session.commissionPerLot === null ? "each instrument's own costs" : "the session's cost per unit"}.`,
     riskWarning: sessionRiskWarning(session.riskPct, data.yourRiskPct),
   };
 }

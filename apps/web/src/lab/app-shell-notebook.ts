@@ -87,7 +87,7 @@ export const LAB_NOTEBOOK: NotebookData = {
 };
 
 /** 19 Nov: the plan first saved at 07:12, the memo unfilled; open. 18 Nov: closed, nothing recorded. */
-export const LAB_DAY_19: JournalDayFull = { day: "2026-11-19", plan: MEMO_TEMPLATE.body, planFirstSavedAt: "2026-11-19T07:12:00Z", mood: null, sleep: null, confidence: null, note: null, closedAt: null, rev: 2 };
-export const LAB_DAY_18: JournalDayFull = { day: "2026-11-18", plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, closedAt: "2026-11-18T17:30:00Z", rev: 1 };
+export const LAB_DAY_19: JournalDayFull = { day: "2026-11-19", plan: MEMO_TEMPLATE.body, planFirstSavedAt: "2026-11-19T07:12:00Z", mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: null, rev: 2 };
+export const LAB_DAY_18: JournalDayFull = { day: "2026-11-18", plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: "2026-11-18T17:30:00Z", rev: 1 };
 
 export const labTemplateDoc = (key: string) => templateToDoc(NOTE_TEMPLATE_LIBRARY.find((t) => t.key === key)!.body);

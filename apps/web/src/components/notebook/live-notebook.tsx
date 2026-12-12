@@ -99,14 +99,15 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   };
   const dayEntries: Entry[] = days
     .filter((d) => d.hasPlan || d.closed || d.day === data.today)
-    .map((d) => ({ key: `day-${d.day}`, href: `/notebook/day/${d.day}` as Route, title: dayLabel(d.day), preview: "", sortKey: `${d.day}T23:59:59Z`, figure: dayFigure(d.day), sub: d.hasPlan ? (d.closed ? "Plan · day closed" : "Plan") : d.closed ? "No plan · day closed" : "No plan yet" }));
+    .map((d) => ({ key: `day-${d.day}`, href: `/notebook/day/${d.day}` as Route, title: dayLabel(d.day), preview: d.planPreview ?? "", sortKey: `${d.day}T23:59:59Z`, figure: dayFigure(d.day), sub: d.hasPlan ? (d.closed ? "Plan · day closed" : "Plan") : d.closed ? "No plan · day closed" : "No plan yet" }));
   const recapEntries: Entry[] = days
     .filter((d) => d.closed)
-    .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
+    .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: d.recapPreview ?? "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
+  const weeklyEntries: Entry[] = data.weeklyReviews.map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
   const live = data.notes.filter((n) => !n.trashedAt);
   const own = (folderId: string) => live.filter((n) => n.folderId === folderId).map(noteEntry);
   const out: Record<string, Entry[]> = {
-    all: [...live.filter((n) => !n.tradeId || n.text.trim()).map(noteEntry), ...dayEntries.filter((d) => d.sub?.startsWith("Plan")), ...recapEntries],
+    all: [...live.filter((n) => !n.tradeId || n.text.trim()).map(noteEntry), ...dayEntries.filter((d) => d.sub?.startsWith("Plan")), ...recapEntries, ...weeklyEntries],
     favorites: live.filter((n) => n.favorite).map(noteEntry),
     trash: data.notes.filter((n) => n.trashedAt).map((n) => ({ ...noteEntry(n), href: (n.tradeId ? `/notebook/trade/${n.tradeId}` : `/notebook/note/${n.id}`) as Route })),
     [byKind("trade").id]: data.trades.map(tradeEntry),
@@ -115,7 +116,7 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   };
   for (const f of data.folders) if (f.kind === "free" || f.kind === "backtest" || f.kind === "custom") out[f.id] = own(f.id);
   // Weekly reviews (audit P1-2): read from the reviews themselves; each opens its own page.
-  out[WEEKLY_FOLDER] = data.weeklyReviews.map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
+  out[WEEKLY_FOLDER] = weeklyEntries;
   for (const k of Object.keys(out)) out[k]!.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
   return out;
 }

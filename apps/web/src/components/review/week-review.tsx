@@ -13,7 +13,7 @@ import { SignedRText, signedR } from "@/components/reports/stat-parts";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { cn } from "@/lib/utils";
 import {
@@ -284,7 +284,13 @@ function BreaksAndMistakes({ v }: { v: RepWeekReview }) {
       ) : null}
       {fix ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="type-label text-muted-foreground">Costliest mistake</span>
+          <span className="inline-flex items-center gap-1 type-label text-muted-foreground">
+            Costliest mistake
+            <InfoTip
+              label="How mistake cost is worked out"
+              text="Difference between the average net R on trades with this mistake and trades without it, multiplied by how many trades had it."
+            />
+          </span>
           {chip(fix.value)}
           <span className={cn("font-medium tabular-nums", isSmallSample(fix.trades) ? "text-muted-foreground" : "text-terracotta")}>{signedR(fix.costR)}</span>
           <span className="type-label text-muted-foreground">over {plural(fix.trades, "trade")}</span>
@@ -386,12 +392,12 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
   const [busy, setBusy] = useState(false);
   // The first save of a week is an earned moment: one brass sweep (design-direction §5.5).
   const [swept, setSwept] = useState(0);
-  const firstField = useRef<HTMLTextAreaElement>(null);
+  const firstField = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const ruleIds = useMemo(() => new Set(v.rules.map((r) => r.id)), [v.rules]);
   const problems = reviewProblems(draft, ruleIds);
   const hasProblem = Object.keys(problems).length > 0;
-  const fieldRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const fieldRefs = useRef<(HTMLInputElement | null)[]>([]);
   const start = saved ? draftOf({ ...v, saved }) : draftOf(v);
   const dirty = editing && (draft.keep !== start.keep || draft.stop !== start.stop || draft.try !== start.try || draft.watchRuleId !== start.watchRuleId);
   // Leaving with an unsaved review asks first, as Today's plan does; the "Write your review" jump never asks.
@@ -434,7 +440,7 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
     <section
       id="review-yours"
       aria-labelledby="review-yours-title"
-      className="card-surface relative flex flex-col gap-5 overflow-hidden p-5 xl:sticky xl:top-24"
+      className="card-surface relative flex flex-col gap-5 overflow-hidden p-5 xl:sticky xl:top-6"
     >
       {/* The sweep is its own layer, remounted per first save, so the form never remounts. */}
       {swept > 0 ? <span key={swept} aria-hidden className="moment-sweep pointer-events-none absolute inset-0 overflow-hidden" /> : null}
@@ -471,14 +477,13 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
                   <span className="type-label font-medium text-foreground">{f.label}</span>
                   <span className="type-label text-muted-foreground">{f.hint}</span>
                 </label>
-                <Textarea
+                <Input
                   id={`${base}-${f.id}`}
                   ref={(el) => {
                     fieldRefs.current[i] = el;
                     if (i === 0) firstField.current = el;
                   }}
                   value={draft[f.id]}
-                  rows={2}
                   onChange={(e) => {
                     // One line: a pasted line break becomes a space.
                     const value = e.currentTarget.value.replace(/[\r\n]+/g, " ");
@@ -495,7 +500,7 @@ function YourReview({ v, onSave }: { v: RepWeekReview; onSave?: SaveReview }) {
                   }}
                   onBlur={() => setTouched((t) => ({ ...t, [f.id]: true }))}
                   maxLength={REVIEW_LINE_MAX}
-                  className="min-h-[60px] resize-none [field-sizing:content]"
+                  className="h-9"
                   aria-invalid={problem ? true : undefined}
                   aria-describedby={problem ? `${base}-${f.id}-problem` : undefined}
                 />
@@ -605,14 +610,14 @@ function WeekPicker({ v }: { v: RepWeekReview }) {
               aria-label={`Week of ${w.label}, ${w.reviewed ? "reviewed" : "not reviewed"}`}
               title={`Week of ${w.label} · ${w.reviewed ? "reviewed" : "not reviewed"}`}
               className={cn(
-                "type-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:min-h-10",
-                w.current ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-raised",
+                "type-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:min-h-10",
+                w.current ? "chip-on font-semibold" : "chip-off text-foreground hover:bg-raised",
               )}
             >
               {w.reviewed ? (
                 <Check aria-hidden strokeWidth={2} className="size-3.5" />
               ) : (
-                <span aria-hidden className={cn("size-1.5 rounded-full", w.current ? "bg-background/70" : "bg-muted-foreground/70")} />
+                <span aria-hidden className={cn("size-1.5 rounded-full", w.current ? "bg-foreground" : "bg-muted-foreground/70")} />
               )}
               {w.label}
             </Link>
@@ -663,12 +668,12 @@ export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSav
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h1 className="type-page-title text-balance">Weekly review · {v.label}</h1>
-          <p className="type-label text-muted-foreground">{v.rangeLabel} · Monday to Friday</p>
+          <p className="type-label text-muted-foreground">{v.rangeLabel} · Monday to Friday · Active live accounts</p>
         </div>
         {/* On a narrow screen the form sits below the week: one way straight to it. */}
         <a
           href="#review-yours"
-          onClick={() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#review-yours-form textarea, #review-yours-edit")?.focus())}
+          onClick={() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#review-yours-form input, #review-yours-edit")?.focus())}
           className={cn(linkCls, "xl:hidden")}
         >
           Write your review

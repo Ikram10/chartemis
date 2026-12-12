@@ -198,7 +198,7 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
         </section>
       ) : null}
 
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", earlier.length > 0 && "min-[2200px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", earlier.length > 0 && "3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
       <section aria-labelledby="bt-sessions" className="card-surface flex min-w-0 flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-4">
           <h2 id="bt-sessions" className="type-card-title">
@@ -299,7 +299,7 @@ export function BacktestHome({ sessions, hero, earlier = [], earlierTitle = "Ear
           {earlierTitle}
         </h2>
         <p className="type-label text-muted-foreground">Trades graded on the same rules sit together. Rewording a rule keeps its set; adding, archiving or moving a scored rule starts a new one. Your present rules are above.</p>
-        <div className={cn("grid gap-4 min-[2200px]:grid-cols-1", earlier.length > 1 ? "lg:grid-cols-2" : "max-w-[640px]")}>
+        <div className={cn("grid gap-4 3xl:grid-cols-1", earlier.length > 1 ? "lg:grid-cols-2" : "max-w-[640px]")}>
           {earlier.map((c) => (
             <article key={c.key} className="flex flex-col gap-4 rounded-md bg-raised p-4" aria-labelledby={`cohort-${c.hash}`}>
               <h3 id={`cohort-${c.hash}`} className="type-body font-medium">
@@ -947,9 +947,9 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
   const title = equity ? "Cumulative net R by trade number" : "Drawdown by trade number";
   const showRaw = equity && view.frictionR > 0;
   const titleId = `seq-${kind}`;
-  // One colour per side in both charts (ui-reviewer, 4 Dec): backtest gold, live moonlight, live dashed in the drawdown.
-  const btColor = colors.cumulative;
-  const liveColor = colors.info;
+  // Decision D6 (P2-5): Live takes the brand brass hunt line (solid), Backtest is the quiet moonlight dashed benchmark.
+  const liveColor = colors.cumulative;
+  const btColor = colors.info;
   const ticks = data.map((d) => d.n).filter((n) => n === 0 || n % 2 === 1 || n === data.length - 1);
   const anim = { isAnimationActive: false };
   return (
@@ -970,9 +970,9 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ ...chartTheme.margin, right: 16 }} accessibilityLayer={false} tabIndex={-1}>
             <defs>
-              <linearGradient id={`${gid}-bt`} x1="0" y1={equity ? "0" : "1"} x2="0" y2={equity ? "1" : "0"}>
-                <stop offset="0%" stopColor={btColor} stopOpacity={chartTheme.area.topOpacity} />
-                <stop offset="100%" stopColor={btColor} stopOpacity={chartTheme.area.bottomOpacity} />
+              <linearGradient id={`${gid}-live`} x1="0" y1={equity ? "0" : "1"} x2="0" y2={equity ? "1" : "0"}>
+                <stop offset="0%" stopColor={liveColor} stopOpacity={chartTheme.area.topOpacity} />
+                <stop offset="100%" stopColor={liveColor} stopOpacity={chartTheme.area.bottomOpacity} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
@@ -994,16 +994,16 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
                 );
               }}
             />
-            {showRaw ? <Line type="linear" dataKey="raw" stroke={colors.cumulative} strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls={false} {...anim} /> : null}
+            {showRaw ? <Line type="linear" dataKey="raw" stroke={btColor} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="3 4" dot={false} connectNulls={false} {...anim} /> : null}
             {equity ? (
               <>
-                <Area type="linear" dataKey="backtest" baseValue={0} stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-bt)`} dot={false} connectNulls={false} {...anim} />
-                <Line type="linear" dataKey="live" stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} dot={false} connectNulls={false} {...anim} />
+                <Line type="linear" dataKey="backtest" stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 3" dot={false} connectNulls={false} {...anim} />
+                <Area type="linear" dataKey="live" baseValue={0} stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-live)`} dot={false} connectNulls={false} {...anim} />
               </>
             ) : (
               <>
-                <Area type="stepAfter" dataKey="backtest" baseValue={0} stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-bt)`} dot={false} connectNulls={false} {...anim} />
-                <Line type="stepAfter" dataKey="live" stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 3" dot={false} connectNulls={false} {...anim} />
+                <Line type="monotone" dataKey="backtest" stroke={btColor} strokeWidth={chartTheme.line.strokeWidth} strokeDasharray="6 3" dot={false} connectNulls={false} {...anim} />
+                <Area type="monotone" dataKey="live" baseValue={0} stroke={liveColor} strokeWidth={chartTheme.line.strokeWidth} fill={`url(#${gid}-live)`} dot={false} connectNulls={false} {...anim} />
               </>
             )}
           </ComposedChart>
@@ -1011,14 +1011,14 @@ function SequenceChart({ view, kind }: { view: CompareView; kind: "equity" | "dr
       </div>
       <ul className="type-label flex flex-wrap justify-center gap-5 text-muted-foreground" aria-hidden>
         <li className="flex items-center gap-1.5">
-          {equity ? <span className="h-0.5 w-4 rounded-full" style={{ background: liveColor }} /> : <span className="w-4 border-t-2 border-dashed" style={{ borderColor: liveColor }} />} Live
+          <span className="h-0.5 w-4 rounded-full" style={{ background: liveColor }} /> Live
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: btColor }} /> Backtest{view.frictionR ? " (after friction)" : ""}
+          <span className="w-4 border-t-2 border-dashed" style={{ borderColor: btColor }} /> Backtest{view.frictionR ? " (after friction)" : ""}
         </li>
         {showRaw ? (
           <li className="flex items-center gap-1.5">
-            <span className="w-4 border-t-2 border-dashed opacity-50" style={{ borderColor: colors.cumulative }} /> Backtest before friction
+            <span className="w-4 border-t-2 border-dashed opacity-45" style={{ borderColor: btColor }} /> Backtest before friction
           </li>
         ) : null}
       </ul>
@@ -1068,7 +1068,7 @@ function DriftTable({ rows: all }: { rows: readonly DriftRow[] }) {
         <p className="type-label text-muted-foreground">How often each rule was kept live and in backtest, over graded trades with R. Biggest gaps first; a rule kept 5 points or more less often live is marked; under 10 graded trades on a side is greyed and listed last.</p>
       </div>
       {/* Capped on ultrawide, so a rule and its rates stay close enough to read across. */}
-      <Table className="text-[13px] min-[2200px]:max-w-[1400px]">
+      <Table className="text-[13px] 3xl:max-w-[1400px]">
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
@@ -1251,7 +1251,7 @@ export function BacktestCompare({ view }: { view: CompareView }) {
       <DriftTable rows={view.drift} />
       <div className="grid items-start gap-6 min-[1600px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <FiguresTable view={view} />
-        <div className="grid gap-6 min-[2200px]:grid-cols-2">
+        <div className="grid gap-6 3xl:grid-cols-2">
           <SequenceChart view={view} kind="equity" />
           <SequenceChart view={view} kind="drawdown" />
         </div>

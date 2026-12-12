@@ -281,8 +281,8 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
           <AreaChart data={[...data]} margin={chartTheme.margin}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={colors.loss} stopOpacity={0} />
-                <stop offset="100%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity * 0.5} />
+                <stop offset="0%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity * 0.45} />
+                <stop offset="100%" stopColor={colors.loss} stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
@@ -301,12 +301,13 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
             {deepest < 0 ? <ReferenceLine y={deepest} stroke={colors.cursor} strokeDasharray="3 4" /> : null}
             <Tooltip content={<DrawdownTip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
             <Area
-              type="step"
+              type="monotone"
+              baseValue={0}
               dataKey="drawdown"
-              // Quieter than the hunt line (UI upgrade PR 4): a thinner, softer line and a fainter fill,
-              // so the drawdown reads as context beside the cumulative curve, not a second hero.
+              // Quieter than the hunt line (UI upgrade PR 4; smoothed in P2-5): a thinner, softer curve
+              // filling down from 0 so drawdown reads as context beside the cumulative curve.
               stroke={colors.loss}
-              strokeOpacity={0.75}
+              strokeOpacity={0.8}
               strokeWidth={1.5}
               fill={`url(#${gradientId})`}
               dot={false}

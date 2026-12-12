@@ -179,10 +179,13 @@ function NoteMenu({
   const [error, setError] = useState<string | null>(null);
   const [favorite, setFavorite] = useState(note.favorite);
   const targets = folders.filter((f) => (f.kind === "free" || f.kind === "custom") && f.id !== folderId);
-  const run = (work: (rev: number) => Promise<NotebookResult>) =>
+  const run = (work: (rev: number) => Promise<NotebookResult>, onError?: () => void) =>
     start(async () => {
       const res = await work(revRef.current);
-      if (!res.ok) return setError(res.message);
+      if (!res.ok) {
+        onError?.();
+        return setError(res.message);
+      }
       revRef.current = res.rev;
       setError(null);
       router.refresh();
@@ -201,8 +204,9 @@ function NoteMenu({
         aria-pressed={favorite}
         disabled={busy}
         onClick={() => {
-          setFavorite(!favorite);
-          run((rev) => actions.setFavorite(note.id, !favorite, rev));
+          const prev = favorite;
+          setFavorite(!prev);
+          run((rev) => actions.setFavorite(note.id, !prev, rev), () => setFavorite(prev));
         }}
       >
         <Star aria-hidden strokeWidth={1.5} className={cn(favorite && "fill-current")} />
@@ -465,6 +469,7 @@ export function DayPane({
   saveDay,
   noSettings,
   breakevenR,
+  timeZone,
 }: {
   breakevenR: number;
   entry: JournalDayFull;
@@ -474,6 +479,7 @@ export function DayPane({
   defaultTemplateId: string | null;
   saveDay: SaveDayAction;
   noSettings: boolean;
+  timeZone?: string | null;
 }) {
   const router = useRouter();
   const planId = useId();
@@ -510,7 +516,9 @@ export function DayPane({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), 800);
   };
-  const firstSaved = entry.planFirstSavedAt ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : null;
+  const firstSaved = entry.planFirstSavedAt
+    ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
+    : null;
   return (
     <>
       <Header title={dayLabel(entry.day)} meta={`Daily Journal · ${closed ? "Day closed" : isToday ? "Today" : "Open"}${firstSaved && isToday ? ` · plan first saved ${firstSaved}` : ""}`} />
@@ -590,6 +598,12 @@ export function RecapPane({ entry, today, trades, breakevenR }: { entry: Journal
         </div>
         <p className="type-label text-muted-foreground">Written on Today when the day is closed{isToday ? "; reopen it there to change it" : ""}.</p>
         <div className="rounded-md bg-raised p-4">{entry.note?.trim() ? <TemplateText body={entry.note} /> : <p className="type-body text-muted-foreground">No review was written.</p>}</div>
+        {entry.tomorrow?.trim() ? (
+          <div className="flex flex-col gap-1 rounded-md border border-border px-4 py-3">
+            <span className="type-label text-muted-foreground">One thing for tomorrow</span>
+            <p className="type-body">{entry.tomorrow}</p>
+          </div>
+        ) : null}
         <div className="flex flex-col">
           <Recorded label="Mood (1–10)" value={entry.mood === null ? null : String(entry.mood)} />
           <Recorded label="Sleep (1–10)" value={entry.sleep === null ? null : String(entry.sleep)} />

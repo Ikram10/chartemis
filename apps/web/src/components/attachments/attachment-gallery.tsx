@@ -21,6 +21,7 @@ export function AttachmentGallery({
   backend: given,
   label = "Screenshots",
   paste = false,
+  columns = "auto",
   className,
 }: {
   owner: AttachmentOwner;
@@ -28,6 +29,8 @@ export function AttachmentGallery({
   backend?: AttachmentBackend;
   label?: string;
   paste?: boolean;
+  /** `"auto"` fills available width; `3` keeps thumbnails compact in a 3-column grid (P1-10). */
+  columns?: "auto" | 3;
   className?: string;
 }) {
   const fromContext = useAttachmentBackend();
@@ -191,13 +194,13 @@ export function AttachmentGallery({
       ) : null}
       {items === null && !loadError ? (
         // Shaped like the content while the list loads (§5.5).
-        <div aria-hidden className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3">
+        <div aria-hidden className={cn("grid gap-3", columns === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]")}>
           <div className="aspect-video rounded-md bg-raised" />
           <div className="aspect-video rounded-md bg-raised" />
         </div>
       ) : null}
       {items?.length ? (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3" aria-label={label}>
+        <ul className={cn("grid gap-3", columns === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]")} aria-label={label}>
           {items.map((item, i) => (
             <li key={item.id} className="group relative">
               <button

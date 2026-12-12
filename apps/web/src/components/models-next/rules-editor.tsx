@@ -165,13 +165,22 @@ function CostCell({ stats }: { stats: RuleFigure | undefined }) {
   ]
     .filter(Boolean)
     .join(", ");
+  // Hide noisy cost figures when missed fewer than 3 times (P2-1).
+  if (stats.missed < 3) {
+    const title = [detail, "Cost is shown once a rule has been missed at least 3 times."].filter(Boolean).join(". ");
+    return (
+      <span title={title} className="text-[13px] tabular-nums text-muted-foreground">
+        Low sample (n = {stats.missed})
+      </span>
+    );
+  }
   // Decided on the rounded value, so a tiny difference never reads as a cost (Q76); a tie is neutral (Q77 open).
   const cost = stats.costR === null ? null : Math.round(stats.costR * 100) / 100;
   const text =
     cost === null
       ? `Missed ${stats.missed}`
       : cost < 0
-        ? `${signedR(cost)} · n ${stats.missed}`
+        ? `${signedR(cost)} (n = ${stats.missed})`
         : cost > 0
           ? `Outperformed when missed (n = ${stats.missed})`
           : `No difference (n = ${stats.missed})`;
@@ -190,7 +199,7 @@ function KindChip({ rule, onChange }: { rule: ModelRule; onChange: (k: RuleKind)
       <DropdownMenuTrigger
         aria-label={`Kind: ${RULE_KIND_LABELS[rule.kind]}. Change kind`}
         className={cn(
-          "mt-0.5 inline-flex h-7 items-center justify-between gap-1 whitespace-nowrap rounded-md border border-input px-2 text-[12px] outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring",
+          "group/kind mt-0.5 inline-flex h-7 items-center justify-between gap-1 whitespace-nowrap rounded-md border border-transparent bg-raised/60 px-2 text-[12px] outline-none transition-colors hover:border-input hover:bg-raised focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:border-input data-[popup-open]:bg-raised",
           rule.kind === "hard" ? "font-medium text-foreground" : rule.kind === "info" ? "text-moonlight" : "text-muted-foreground",
         )}
       >
@@ -198,7 +207,7 @@ function KindChip({ rule, onChange }: { rule: ModelRule; onChange: (k: RuleKind)
           {Icon ? <Icon aria-hidden strokeWidth={1.5} className="size-3.5" /> : null}
           {RULE_KIND_LABELS[rule.kind]}
         </span>
-        <ChevronDown aria-hidden strokeWidth={1.5} className="size-3" />
+        <ChevronDown aria-hidden strokeWidth={1.5} className="size-3 opacity-0 transition-opacity group-hover/kind:opacity-100 group-focus-visible/kind:opacity-100 group-data-[popup-open]/kind:opacity-100" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuRadioGroup value={rule.kind} onValueChange={(v) => onChange(v as RuleKind)}>
@@ -765,7 +774,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
 
   return (
     <div className="flex max-w-[1360px] flex-col gap-3">
-      <div className="sticky top-14 z-20 -mx-1 flex flex-col gap-2 bg-background/95 px-1 pb-2 pt-2 backdrop-blur">
+      <div className="sticky top-14 z-20 -mx-1 flex flex-col gap-2 bg-background/95 px-1 pb-2 pt-2 backdrop-blur md:top-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" aria-live="polite" className="flex items-center gap-2 type-label text-muted-foreground">
             {problem ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> : null}

@@ -346,7 +346,7 @@ export function LiveTradeBody({
                     </span>
                   </Row>
                   <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>
-                  <Row label="Trade risk">{trade.risk === null ? <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span> : money(-trade.risk)}</Row>
+                  <Row label="Trade risk">{trade.risk === null ? <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span> : mode === "privacy" ? MASK : formatMoney(Math.abs(trade.risk), symbol, { signed: false })}</Row>
                   <Row label="Planned R">
                     {trade.plannedR === null ? (
                       <span className="text-muted-foreground">{trade.rStatus === "no-pip-value" || hasR || missed ? "No target" : "No usable stop"}</span>

@@ -60,6 +60,7 @@ export function AppImport({
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
   const [stops, setStops] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
@@ -75,11 +76,8 @@ export function AppImport({
     }
   };
 
-  const choose = async (input: HTMLInputElement) => {
-    const file = input.files?.[0];
-    // Cleared at once, so choosing the same file again (after a fix, say) still fires.
-    input.value = "";
-    if (!file || !accountId || !ready) return;
+  const chooseFile = async (file: File | undefined) => {
+    if (!file || !accountId || !ready || busy) return;
     if (file.size > MAX_FILE_CHARS) return setError("That file is too large for a trade history export. Export a shorter date range.");
     const result = await run(async () => {
       const text = await file.text();
@@ -91,6 +89,13 @@ export function AppImport({
     const pv = result.preview.preview;
     setStops(Object.fromEntries(pv.additions.flatMap((t) => (t.stop.kind === "needs-initial" && t.currentStop != null ? [[t.positionId, String(t.currentStop)]] : []))));
     setStage({ kind: "preview", text: result.text, fileName: file.name, preview: pv });
+  };
+
+  const choose = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    // Cleared at once, so choosing the same file again (after a fix, say) still fires.
+    input.value = "";
+    await chooseFile(file);
   };
 
   const doImport = async () => {
@@ -136,12 +141,17 @@ export function AppImport({
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          {!stage.undone && stage.noStop > 0 && !session ? (
+          {!stage.undone && !session && (stage.added > 0 || stage.noStop > 0) ? (
             <Link href={"/grade" as Route} className={buttonVariants()}>
-              Grade {stage.noStop === 1 ? "it" : "them"} now
+              {stage.added > 0
+                ? `Grade ${stage.added} ${stage.added === 1 ? "trade" : "trades"}`
+                : `Grade ${stage.noStop === 1 ? "it" : "them"} now`}
             </Link>
           ) : null}
-          <Link href={(session ? `/backtest/${session.id}` : "/trades") as Route} className={buttonVariants({ variant: !stage.undone && stage.noStop > 0 && !session ? "secondary" : "default" })}>
+          <Link
+            href={(session ? `/backtest/${session.id}` : "/trades") as Route}
+            className={buttonVariants({ variant: !stage.undone && !session && (stage.added > 0 || stage.noStop > 0) ? "secondary" : "default" })}
+          >
             {session ? "Back to the session" : "View trades"}
           </Link>
           {stage.undone ? null : (
@@ -188,6 +198,7 @@ export function AppImport({
               <TableHead className="type-micro text-muted-foreground">Opened ({zone})</TableHead>
               <TableHead className="type-micro text-muted-foreground">Pair</TableHead>
               <TableHead className="type-micro text-muted-foreground">Side</TableHead>
+              <TableHead className="type-micro text-right text-muted-foreground">Entry</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Closes</TableHead>
               <TableHead className="type-micro text-right text-muted-foreground">Net</TableHead>
               <TableHead className="type-micro text-muted-foreground">Stop</TableHead>
@@ -199,6 +210,7 @@ export function AppImport({
                 <TableCell className="tabular-nums">{t.openWall.replace("T", " ").slice(0, 16)}</TableCell>
                 <TableCell className="font-medium">{pairLabel(t.symbol)}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                <TableCell className="text-right font-mono tabular-nums">{t.entry}</TableCell>
                 <TableCell className="text-right tabular-nums">{t.newCloses === undefined ? t.closes : `${t.newCloses} new`}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(t.net, p.currency)}</TableCell>
                 <TableCell>
@@ -345,12 +357,42 @@ export function AppImport({
         ) : null}
         <p className="type-label text-muted-foreground">The file&rsquo;s times are cTrader server time; they&rsquo;re shown in your time zone ({zone}). Commission and swap come from the file.</p>
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="cTrader history export (CSV)" onChange={(e) => choose(e.currentTarget)} />
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => fileRef.current?.click()} disabled={!ready || busy}>
-            <FileUp aria-hidden strokeWidth={1.5} /> {busy ? "Reading…" : "Choose file"}
-          </Button>
-          {errorLine}
+        <div
+          role="button"
+          tabIndex={ready && !busy ? 0 : -1}
+          aria-disabled={!ready || busy || undefined}
+          onClick={() => ready && !busy && fileRef.current?.click()}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && ready && !busy) {
+              e.preventDefault();
+              fileRef.current?.click();
+            }
+          }}
+          onDragOver={(e) => {
+            if (!ready || busy) return;
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (!ready || busy) return;
+            void chooseFile(e.dataTransfer.files?.[0]);
+          }}
+          className={cn(
+            "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-8 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            dragging ? "border-primary bg-primary/5" : "border-(--control-border) bg-raised/40 hover:border-foreground/30",
+            (!ready || busy) && "pointer-events-none opacity-60",
+          )}
+        >
+          <FileUp aria-hidden strokeWidth={1.5} className="size-6 text-muted-foreground" />
+          <p className="type-body font-medium">{busy ? "Reading CSV…" : "Drop your cTrader CSV here, or click to choose"}</p>
+          <p className="type-label text-muted-foreground">Closed deals export (.csv)</p>
         </div>
+        {errorLine}
       </section>
       <aside aria-label="How to export from cTrader" className="card-surface flex flex-col gap-3 p-5">
         <h2 className="type-card-title">How to export</h2>

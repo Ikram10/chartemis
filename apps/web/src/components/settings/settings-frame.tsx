@@ -55,7 +55,7 @@ const GROUPS: readonly (readonly Item[])[] = [
   [
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },
     { id: "notebook", label: "Notebook", icon: NotebookPen },
-    { id: "tags", label: "Content", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
+    { id: "tags", label: "Tags", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
     { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history", appHref: "/settings/import-history" as Route },
   ],
   [{ id: "connections", label: "Connections", icon: Plug }],
@@ -66,7 +66,7 @@ function MenuItem({ item, href, active, collapsed }: { item: Item; href: Route |
   const classes = cn(
     "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
     collapsed && "w-9 justify-center px-0",
-    active ? "bg-raised font-medium text-primary" : href ? "text-muted-foreground hover:bg-raised hover:text-foreground" : "cursor-default text-muted-foreground",
+    active ? "bg-raised font-medium text-primary shadow-[inset_2px_0_0_0_var(--ct-brass)]" : href ? "text-muted-foreground hover:bg-raised hover:text-foreground" : "cursor-default text-muted-foreground",
   );
   const body = (
     <>

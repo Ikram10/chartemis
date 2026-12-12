@@ -36,6 +36,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
   const [confirming, setConfirming] = useState<string | null>(null);
   const id = useId();
   const nameRef = useRef<HTMLInputElement>(null);
+  const deleteButtons = useRef(new Map<string, HTMLButtonElement>());
 
   const save = async () => {
     if (busy || !name.trim()) return;
@@ -57,6 +58,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
     if (!res.ok) return setMessage(res.message);
     setViews((v) => v.filter((x) => x.id !== view.id));
     setMessage(`Deleted "${view.name}".`);
+    requestAnimationFrame(() => nameRef.current?.focus());
   };
 
   return (
@@ -77,7 +79,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
       </PopoverTrigger>
       <PopoverContent align="start" collisionPadding={16} className="flex w-80 flex-col gap-3 p-3">
         {views.length ? (
-          <ul aria-label="Saved views" className="flex flex-col">
+          <ul aria-label="Saved views" className="flex max-h-72 flex-col overflow-y-auto">
             {views.map((v) => (
               <li key={v.id} className="flex items-center gap-1">
                 <Link
@@ -89,11 +91,33 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
                   {v.name}
                 </Link>
                 {confirming === v.id ? (
-                  <Button variant="outline" size="sm" disabled={busy} onClick={() => remove(v)}>
-                    Delete
-                  </Button>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirming(null);
+                        requestAnimationFrame(() => deleteButtons.current.get(v.id)?.focus());
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => remove(v)}>
+                      Delete
+                    </Button>
+                  </span>
                 ) : (
-                  <Button variant="ghost" size="icon-sm" aria-label={`Delete the view "${v.name}"`} onClick={() => setConfirming(v.id)}>
+                  <Button
+                    ref={(el) => {
+                      if (el) deleteButtons.current.set(v.id, el);
+                      else deleteButtons.current.delete(v.id);
+                    }}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Delete the view "${v.name}"`}
+                    onClick={() => setConfirming(v.id)}
+                  >
                     <Trash2 aria-hidden strokeWidth={1.5} />
                   </Button>
                 )}

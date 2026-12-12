@@ -356,19 +356,38 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       })()}
       <DashboardCard
         id="drawdown"
+        className="3xl:col-span-2"
         title="Drawdown, realised"
         definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
         aside={
-          f.maxDrawdown ? (
-            <p className="type-label text-muted-foreground">
-              Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
-            </p>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {drawdown.length ? (
+              (() => {
+                const latest = drawdown[drawdown.length - 1]!.drawdown;
+                const atPeak = Math.abs(latest) < 1e-6;
+                return (
+                  <span
+                    className={cn(
+                      "type-micro inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums",
+                      atPeak ? "border-border bg-raised text-foreground" : "border-terracotta/40 bg-terracotta/10 text-terracotta",
+                    )}
+                  >
+                    {atPeak ? "At peak" : `In drawdown · ${unit.full(latest)}`}
+                  </span>
+                );
+              })()
+            ) : null}
+            {f.maxDrawdown ? (
+              <p className="type-label text-muted-foreground">
+                Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
+              </p>
+            ) : null}
+          </div>
         }
       >
         <DrawdownChart data={drawdown} unit={unit} />
       </DashboardCard>
-      <DashboardCard id="balance" className="3xl:col-span-4" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
+      <DashboardCard id="balance" className="3xl:col-span-2" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
         {balance ? (
           <>
             <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
