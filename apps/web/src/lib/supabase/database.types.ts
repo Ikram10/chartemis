@@ -1816,7 +1816,7 @@ export type Database = {
         Args: { p: Json; p_size: number }
         Returns: string
       }
-      confirm_trade_stops: { Args: { p_ids: string[] }; Returns: number }
+      confirm_trade_stops: { Args: { p_import?: string; p_stops: Json }; Returns: number }
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
       delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }

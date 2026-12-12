@@ -52,6 +52,34 @@ describe("the staging checks pass on PGlite with every migration, 0018 included"
   }
 });
 
+describe("0037 stop provenance", () => {
+  const migration = readFileSync(path.join(MIGRATIONS, "0037_stop_provenance.sql"), "utf8").replaceAll("\r\n", "\n");
+
+  it("backfills only manual stops as typed, even when an import was edited", async () => {
+    const prior = new PGlite();
+    try {
+      await prior.exec(STUBS);
+      await prior.exec(`
+        create table public.trades (id integer, source text, hand_edited boolean, stop numeric);
+        insert into public.trades values (1, 'manual', false, 1.1), (2, 'ctrader', true, 1.1),
+          (3, 'ctrader', false, 1.1), (4, 'manual', true, null);
+      `);
+      await prior.exec(migration);
+      const result = await prior.query<{ stop_source: string | null }>("select stop_source from public.trades order by id");
+      expect(result.rows.map((r) => r.stop_source)).toEqual(["typed", "inferred", "inferred", null]);
+    } finally {
+      await prior.close();
+    }
+  }, 30_000);
+
+  it("reconciles staging with the same confirmation function as a fresh migration", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/reconcile_0037_staging.sql"), "utf8").replaceAll("\r\n", "\n");
+    const rpc = migration.slice(migration.indexOf("create function public.confirm_trade_stops"), migration.indexOf("-- Correct an imported")).trim();
+    expect(rpc).toContain("jsonb_to_recordset");
+    expect(script).toContain(rpc);
+  });
+});
+
 const ID = "00000000-0000-4000-8000-000000000001";
 const GOOD: TradePayload = {
   id: ID,
