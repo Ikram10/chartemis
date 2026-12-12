@@ -30,6 +30,7 @@ export interface BannerNextNews {
  * Close, and the way into Today (your past days' scores are on Progress). Plain words; the moon is the one mythos cue.
  */
 export function TodayBanner({
+  label = "Today",
   prepared,
   graded,
   closed,
@@ -46,6 +47,8 @@ export function TodayBanner({
   watch = null,
   nextNews = null,
 }: {
+  /** The landmark's name; a page with two banners (the lab) names each. */
+  label?: string;
   prepared: boolean;
   graded: boolean;
   closed: boolean;
@@ -81,7 +84,7 @@ export function TodayBanner({
   // directly to Close so the stepper matches the "Close the day" CTA.
   const current = !prepared ? 0 : ungraded > 0 ? 1 : !closed ? 2 : -1;
   return (
-    <section aria-label="Today" className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+    <section aria-label={label} className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
         <p className="type-body font-medium">Today</p>
       </div>
