@@ -23,6 +23,15 @@ for (const theme of THEMES) {
   }
 }
 
+test("confirm the imported opening stop on the trade page", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/17-nov");
+  await settled(page);
+  const confirm = page.getByRole("button", { name: "Confirm stop" });
+  await confirm.click();
+  await expect(page.getByText("Confirmed by you", { exact: true })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+});
+
 test("real trade page: 2-fill trades default right pane to Screenshots & notes; Running P&L lives in its tab", async ({ page }) => {
   await open(page, "/lab/app-shell/trade/19-nov");
   await expect(page.locator("[data-trade-net]")).toContainText("+1.95R");

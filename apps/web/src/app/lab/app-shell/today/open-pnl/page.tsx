@@ -41,7 +41,9 @@ const BEFORE = at({ ...PROP, id: "lab-prop-equity-2", name: "Second prop 100k" }
 const AFTER = at(PROP, ENTRY);
 /** A larger open loss ($4,000), so the firm's daily loss binds, not your own stop: fresh, and typed 45 minutes before the lab clock. */
 const DEEP = at({ ...PROP, id: "lab-prop-equity-deep" }, { ...ENTRY, pnl: -4_000 });
-const STALE = at({ ...PROP, id: "lab-prop-equity-stale" }, { ...ENTRY, pnl: -4_000, at: new Date(LAB_INSTANT.getTime() - 45 * 60_000).toISOString() });
+const STALE_ENTRY = { ...ENTRY, pnl: -4_000, at: new Date(LAB_INSTANT.getTime() - 45 * 60_000).toISOString() };
+const STALE = at({ ...PROP, id: "lab-prop-equity-stale" }, STALE_ENTRY);
+const HIT = at({ ...PROP, id: "lab-prop-equity-hit" }, { ...STALE_ENTRY, pnl: -5_500 });
 
 /** The Dashboard's Today banner on one account: the room "up to" and "as of" the typed open P&L (Codex review W1). */
 function Banner({ account, label }: { account: TodayAccount; label: string }) {
@@ -75,6 +77,7 @@ export default function LabTodayOpenPnl() {
         <div className="flex flex-col gap-6">
           <Banner account={DEEP} label="Today, open P&L just typed" />
           <Banner account={STALE} label="Today, open P&L 45 minutes old" />
+          <Banner account={HIT} label="Today, daily loss limit reached" />
           <TodayCard settings={LAB_SETTINGS} accounts={[AFTER, BEFORE]} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={1} limitsOpen openNowMs={LAB_INSTANT.getTime()} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ChallengeCard

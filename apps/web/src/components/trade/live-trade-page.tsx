@@ -360,6 +360,7 @@ export function LiveTradeBody({
                     {/* A stop typed on Add trade needs no line; an imported one says where it came from. */}
                     {trade.stopSource && !missed && (trade.source !== "manual" || trade.stopSource === "inferred") ? (
                       <StopSourceLine
+                        key={`${trade.id}:${trade.rev}:${trade.stop}`}
                         id={trade.id}
                         rev={rev}
                         source={trade.stopSource}

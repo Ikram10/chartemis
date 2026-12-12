@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ExecutionBiasCard } from "@/components/reports/execution-bias-card";
 import { LAB_EXECUTION_BIAS } from "@/lab/execution-stars-fixtures";
 import { executionBiasView, hasExecutionRatings, type BiasTrade } from "./execution-bias";
 
@@ -18,6 +21,17 @@ describe("executionBiasView", () => {
     expect(one).toMatchObject({ trades: 3, netR: 1, expectancyR: 0.5, winRatePct: 50 });
     expect(one.withinRulesPct).toBeCloseTo(66.67, 1);
     expect(v.rows.find((r) => r.stars === 5)).toMatchObject({ trades: 0, netR: null, expectancyR: null, winRatePct: null, withinRulesPct: null });
+  });
+
+  it("keeps the outcome sample separate when only one of ten graded trades has R", () => {
+    const trades = [t(1, 5), ...Array.from({ length: 9 }, () => t(null, 5, { ruleBreak: true }))];
+    const view = executionBiasView(trades, 0.1);
+    const row = view.rows.find((r) => r.stars === 5);
+    expect(row).toMatchObject({ trades: 10, tradesWithR: 1, winRatePct: 100, netR: 1, expectancyR: 1, withinRulesPct: 10 });
+    const html = renderToStaticMarkup(createElement(ExecutionBiasCard, { view }));
+    expect(html).toContain("1 with R");
+    expect(html).toMatch(/<td[^>]*text-muted-foreground[^>]*>100%<\/td>/);
+    expect(html).not.toMatch(/<td[^>]*text-muted-foreground[^>]*>10%<\/td>/);
   });
 
   it("leaves out ungraded and discretionary trades (Q140)", () => {

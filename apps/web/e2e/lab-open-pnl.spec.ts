@@ -21,6 +21,16 @@ for (const theme of THEMES)
     expect(results.violations).toEqual([]);
   });
 
+test("the daily limit warning keeps the time and age of the open P&L on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page);
+  const banner = page.getByRole("region", { name: "Today, daily loss limit reached" });
+  await expect(banner).toContainText("Nothing left today: the daily loss limit is hit");
+  await expect(banner.getByText(/open P&L as of 10:03/)).toBeVisible();
+  await expect(banner.getByText("45 min old: update it on Today")).toBeVisible();
+  expect(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test("before: the limit asks for open P&L; the form checks it, and Esc returns focus", async ({ page }) => {
   await open(page);
   const before = page.locator("section[aria-labelledby=today]");
