@@ -232,7 +232,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       }
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;
-    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null, fx: session ? null : ecbRateFor(ecbDays, pipValueCurrency(instrument), accountCurrency, t.openAt) }));
+    const from = pipValueCurrency(instrument);
+    const fx = session ? null : ecbRateFor(ecbDays, from, accountCurrency, t.openAt);
+    // A missing cross can leave a new unsupported currency unpriced, but must never erase an existing result.
+    if (!session && kept && from !== accountCurrency && !fx) {
+      return { ok: false, message: `Position ${t.positionId}: no ECB rate was available to update this trade. Nothing was imported.` };
+    }
+    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null, fx }));
   }
   if (session) {
     const ev = session.events;

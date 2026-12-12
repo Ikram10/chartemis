@@ -165,7 +165,7 @@ export function tradePayload(input: TradePayloadInput): TradePayload {
     ...(input.backtestSessionId ? { backtestSessionId: input.backtestSessionId, fxRates: { ...(input.fxRates ?? {}) } } : {}),
     ...(input.backtestSessionId && sizedBalanceOk(input.sizedBalance) ? { sizedBalance: cents(input.sizedBalance) } : {}),
     ...(input.exitReason && !missed ? { exitReason: input.exitReason } : {}),
-    ...(input.fx && !input.backtestSessionId ? { fx: { ...input.fx } } : {}),
+    ...(input.fx && !missed && !input.backtestSessionId ? { fx: { ...input.fx } } : {}),
   };
 }
 
