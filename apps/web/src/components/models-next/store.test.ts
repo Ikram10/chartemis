@@ -166,6 +166,26 @@ describe("the Models save queue", () => {
 });
 
 describe("a rule whose condition changed (Q177)", () => {
+  it.each([0, 99, 100, 200])("keeps replacement and undo paired after %i edits", async (count) => {
+    const { backend, sent } = fakeBackend();
+    const store = createModelsStore(init, backend);
+    const old = "slq.s4.limit-order";
+    for (let i = 0; i < count; i++) store.getState().edit("slq", { op: "model.update", fields: { name: "Model " + i } });
+    store.getState().replaceRule("slq", old, "New condition.");
+    expect(rulesOf(store).find((r) => r.id === old)?.archived).toBe(true);
+    expect(store.getState().undo.slq).toHaveLength(Math.min(count + 1, 100));
+    store.getState().undoLast("slq");
+    expect(rulesOf(store).find((r) => r.id === old)?.archived).toBe(false);
+    expect(rulesOf(store).find((r) => r.text === "New condition.")?.archived).toBe(true);
+    expect(store.getState().undo.slq).toHaveLength(Math.min(count, 99));
+    for (const batch of sent) {
+      batch.answer({ ok: true, revs: {} });
+      await tick();
+    }
+    const batches = sent.map(({ ops }) => ops.map((op) => op.op));
+    expect(batches.some((ops) => ops.join(",").includes("rule.create,rule.archive"))).toBe(true);
+    expect(batches.some((ops) => ops.join(",").includes("rule.restore,rule.archive"))).toBe(true);
+  });
   const rulesOf = (store: ReturnType<typeof createModelsStore>) => store.getState().entries[0]!.model.groups.flatMap((g) => g.rules);
   it("is replaced in place by a new rule with the same settings, the old one archived; one Undo puts it back", () => {
     const { backend } = fakeBackend();
