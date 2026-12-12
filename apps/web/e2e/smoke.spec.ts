@@ -19,13 +19,14 @@ test("a refused account sees why", async ({ page }) => {
   await expect(page.getByText("This Google account does not have access to Chartemis.")).toBeVisible();
 });
 
+// The sign-in page is Midnight in both themes and has no toggle (P2-2), so the switch is checked in the app shell.
 test("Midnight is the default theme and the toggle switches to Marble", async ({ page }) => {
-  await page.goto("/sign-in");
+  await page.goto("/lab/dashboard");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "midnight");
   await expect(html).toHaveCSS("background-color", "rgb(10, 14, 25)");
 
-  await page.getByRole("button", { name: "Switch theme" }).click();
+  await page.getByRole("button", { name: "Switch theme" }).first().click();
   await expect(html).toHaveAttribute("data-theme", "marble");
   await expect(html).toHaveCSS("background-color", "rgb(237, 239, 243)");
 
