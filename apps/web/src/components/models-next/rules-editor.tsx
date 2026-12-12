@@ -252,7 +252,30 @@ function RuleRow({
   const library = useModels((s) => s.library);
   const discardNewRule = useModels((s) => s.discardNewRule);
   const setAutoCheck = useModels((s) => s.setAutoCheck);
+  const replaceRule = useModels((s) => s.replaceRule);
   const [detailOpen, setDetailOpen] = useState(false);
+  // A scored rule's new wording waits here until you say whether the trading condition changed (Q177).
+  const [reworded, setReworded] = useState<string | null>(null);
+  const [textKey, setTextKey] = useState(0);
+  const askRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (reworded !== null) askRef.current?.focus();
+  }, [reworded]);
+  const keepWording = () => {
+    if (reworded === null) return;
+    edit({ op: "rule.update", id: rule.id, fields: { text: reworded } }, `Saved "${reworded}"`);
+    setReworded(null);
+  };
+  const newCondition = () => {
+    if (reworded === null) return;
+    replaceRule(model.id, rule.id, reworded);
+    setReworded(null);
+  };
+  const cancelReword = () => {
+    setReworded(null);
+    setTextKey((k) => k + 1);
+    focusSoon(ruleInputId(rule.id));
+  };
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: rule.id });
   const mistakes = mistakesCategory(library);
   const tags = mistakes?.tags.filter((t) => !t.archived && inScope(t, model.id)) ?? [];
@@ -300,10 +323,14 @@ function RuleRow({
       <div className="col-start-2 row-start-1 flex min-w-0 flex-col xl:col-start-3">
         <div className="flex items-start gap-1">
           <InlineText
+            key={textKey}
             id={ruleInputId(rule.id)}
             value={rule.text}
             label={`Rule ${index + 1} in ${group.title}`}
-            onCommit={(text) => edit({ op: "rule.update", id: rule.id, fields: { text } }, `Saved "${text}"`)}
+            onCommit={(text) =>
+              // Info rules never score, and a new rule's first words are no change of condition: saved as typed.
+              rule.kind === "info" || !rule.text ? edit({ op: "rule.update", id: rule.id, fields: { text } }, `Saved "${text}"`) : setReworded(text)
+            }
             onEnter={onAddAfter}
             onEmpty={() => discardNewRule(model.id, rule.id)}
             placeholder="New rule"
@@ -319,6 +346,35 @@ function RuleRow({
             />
           ) : null}
         </div>
+        {reworded !== null ? (
+          <div
+            role="group"
+            aria-label="What did this edit change?"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                cancelReword();
+              }
+            }}
+            className="ml-1.5 mt-1.5 flex flex-col gap-2 rounded-md border border-border bg-raised px-3 py-2.5"
+          >
+            <p className="text-[13px] text-foreground">Is this the same rule in clearer words, or a different trading condition?</p>
+            <div className="flex flex-wrap gap-2">
+              <Button ref={askRef} size="sm" variant="outline" onClick={keepWording}>
+                Same rule, clearer words
+              </Button>
+              <Button size="sm" variant="outline" onClick={newCondition}>
+                A different condition
+              </Button>
+              <Button size="sm" variant="ghost" onClick={cancelReword}>
+                Cancel
+              </Button>
+            </div>
+            <p className="text-[12px] text-muted-foreground">
+              A different condition is saved as a new rule in this place. The old wording keeps its grades and history, and backtests start a new rule set.
+            </p>
+          </div>
+        ) : null}
         {detailOpen ? (
           <Textarea
             aria-label={`Detail for "${rule.text}"`}

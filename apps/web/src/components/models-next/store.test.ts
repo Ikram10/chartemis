@@ -164,3 +164,28 @@ describe("the Models save queue", () => {
     expect(store.getState().announcement).toBe("Undone: Renamed.");
   });
 });
+
+describe("a rule whose condition changed (Q177)", () => {
+  const rulesOf = (store: ReturnType<typeof createModelsStore>) => store.getState().entries[0]!.model.groups.flatMap((g) => g.rules);
+  it("is replaced in place by a new rule with the same settings, the old one archived; one Undo puts it back", () => {
+    const { backend } = fakeBackend();
+    const store = createModelsStore(init, backend);
+    const old = rulesOf(store).find((r) => r.id === "slq.s4.limit-order")!;
+    const group = store.getState().entries[0]!.model.groups.find((g) => g.rules.some((r) => r.id === old.id))!;
+    const position = group.rules.filter((r) => !r.archived).findIndex((r) => r.id === old.id);
+    store.getState().replaceRule("slq", old.id, "Entry by limit order at the 50% level.");
+    const after = rulesOf(store);
+    const fresh = after.find((r) => r.text === "Entry by limit order at the 50% level.")!;
+    expect(fresh.id).not.toBe(old.id);
+    expect([fresh.kind, fresh.appliesTo, fresh.mistakeTagId]).toEqual([old.kind, old.appliesTo, old.mistakeTagId]);
+    expect(after.find((r) => r.id === old.id)!.archived).toBe(true);
+    const g2 = store.getState().entries[0]!.model.groups.find((g) => g.id === group.id)!;
+    expect(g2.rules.filter((r) => !r.archived).findIndex((r) => r.id === fresh.id)).toBe(position);
+    expect(store.getState().undo.slq).toHaveLength(1);
+    store.getState().undoLast("slq");
+    const undone = rulesOf(store);
+    expect(undone.find((r) => r.id === old.id)!.archived).toBe(false);
+    expect(undone.find((r) => r.id === fresh.id)!.archived).toBe(true);
+    expect(store.getState().undo.slq ?? []).toHaveLength(0);
+  });
+});

@@ -1969,6 +1969,11 @@
 - **Deploy order:** 0038 must reach staging and prod before this code (the grading page reads the table).
 - **0038 on staging (12 Dec 2026, Ikram's go-ahead; prod untouched):** only 0038 was pending. Applied through the Supabase connector (base64) with its history row (`0038 grading_drafts`); the stored statement matches the file (md5 `942467a9…`). `save_grading_draft` and `delete_grading_draft` are definer with `search_path=""`, signed-in execute only, anon none; the trigger function is executable by neither; `grading_drafts` has RLS and no write grants. The security advisor lists 51 user functions (the 49 before plus the two), `rls_auto_enable` and the leaked-password note. `reviews_rls.sql` on staging still to run (Ikram's CLI).
 
+## Rule wording: clearer words or a different condition (12 Dec 2026; branch `claude/project-thread-0lnqij-wording`, stacked on #154; no migration)
+- **From the Codex trader review (Q177 reopened, approved by Ikram 12 Dec 2026).** When you change the wording of a saved Check or Hard rule, the rules editor asks: **Same rule, clearer words** (saved on the same rule, so its history and backtest rule set carry on) or **A different condition** (a new rule takes its place with the same kind, scope, Mistakes tag and auto-check, and the old one is archived: its grades keep their history under its last wording, Q-D, and backtests start a new rule set because `rule_hash` covers rule ids). Cancel or Esc puts the old wording back. Info rules and a new rule's first words are saved without asking. One Undo reverses a replacement.
+- Snapshots stay as saved (non-negotiable 3). No migration: the replacement is two existing ops (`rule.create`, `rule.archive`).
+- Code: the store's `replaceRule` (`components/models-next/store.tsx`, one Undo entry for both ops), the question in `rules-editor.tsx`. Tests: `store.test.ts`, `e2e/lab-models.spec.ts`.
+
 ## Next actions, in order
 00. **Codex trader review (12 Dec):** Claude builds its part in order: execution stars live (0036), stop provenance, the banner, then per-account Compare, server drafts, the wording check and live FX, one PR each.
 0. **Weekly review is live** (0035 on prod, 10 Dec); run `weekly_rls.sql` on staging and prod.

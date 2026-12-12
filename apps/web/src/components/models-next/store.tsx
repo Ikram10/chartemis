@@ -153,6 +153,8 @@ export const TAGS_SCOPE = "tags";
 
 interface UndoEntry {
   readonly op: ModelOp | TagOp;
+  /** A second op undone with the first, as one step (a rule replaced: restore the old, archive the new). */
+  readonly then?: ModelOp;
   readonly label: string;
 }
 
@@ -171,6 +173,13 @@ export interface ModelsState {
   /** Why the last edit of a scope was not made (it would be refused), shown beside the status; cleared by the next edit. */
   readonly notice: Readonly<Record<string, string>>;
   edit(modelId: string, op: ModelOp, label?: string): void;
+  /**
+   * A rule's wording now names another trading condition (Q177 reopened by the Codex trader review,
+   * Ikram 12 Dec 2026): the rule is replaced by a new one in its place (new id, same kind, scope, tag and
+   * auto-check) and the old one is archived, so its grades keep their history under its last wording
+   * (Q-D) and backtests start a new rule set (`rule_hash` covers rule ids). One Undo puts it back.
+   */
+  replaceRule(modelId: string, ruleId: string, text: string): void;
   editTags(op: TagOp, label?: string): void;
   undoLast(scope: string): void;
   /** Drops a rule that was just added and never filled in, with its Undo entry. */
@@ -408,6 +417,27 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         route(modelId, op);
       },
 
+      replaceRule(modelId, ruleId, text) {
+        const model = get().entries.find((e) => e.model.id === modelId)?.model;
+        const found = model?.groups.flatMap((g) => g.rules.map((r) => ({ g, r }))).find((x) => x.r.id === ruleId);
+        if (!model || !found || found.r.archived) return;
+        const { g, r } = found;
+        const id = uid();
+        const label = `Replaced "${r.text}" with a new rule`;
+        const depth = (get().undo[modelId] ?? []).length;
+        get().edit(modelId, { op: "rule.create", id, groupId: g.id, beforeId: r.id, rule: { text, detail: r.detail, kind: r.kind, appliesTo: r.appliesTo, mistakeTagId: r.mistakeTagId } }, label);
+        // Refused (a problem the new rule would bring): nothing changed, so the old rule stays.
+        if ((get().undo[modelId] ?? []).length === depth) return;
+        get().edit(modelId, { op: "rule.archive", id: ruleId }, label);
+        const stack = get().undo[modelId] ?? [];
+        if (stack.length === depth + 2) {
+          const [undoCreate, undoArchive] = stack.slice(-2) as [UndoEntry, UndoEntry];
+          set((s) => ({ undo: { ...s.undo, [modelId]: [...stack.slice(0, -2), { op: undoArchive.op, then: undoCreate.op as ModelOp, label }] } }));
+        }
+        if (r.autoCheck) get().setAutoCheck(modelId, id, r.autoCheck);
+        set({ announcement: `Saved as a new rule: "${text}". The old wording keeps its history.` });
+      },
+
       editTags(op, label) {
         const before = get().library;
         if (get().status[TAGS_SCOPE] === "conflict") return refuse(TAGS_SCOPE, "Your tags changed elsewhere. Reload to see what's saved, then edit again.");
@@ -432,10 +462,16 @@ export function createModelsStore(init: ModelsInit, backend: ModelsBackend): Sto
         const last = stack[stack.length - 1];
         if (!last) return;
         if (scope === TAGS_SCOPE) set((s) => ({ library: applyTagOp(s.library, last.op as TagOp) }));
-        else set((s) => ({ entries: s.entries.map((e) => (e.model.id === scope ? { ...e, model: applyOp(e.model, last.op as ModelOp) } : e)) }));
+        else {
+          const ops = [last.op as ModelOp, ...(last.then ? [last.then] : [])];
+          set((s) => ({ entries: s.entries.map((e) => (e.model.id === scope ? { ...e, model: ops.reduce(applyOp, e.model) } : e)) }));
+        }
         set((s) => ({ undo: { ...s.undo, [scope]: stack.slice(0, -1) }, announcement: `Undone: ${last.label}` }));
         if (scope === TAGS_SCOPE) enqueue(scope, last.op);
-        else route(scope, last.op as ModelOp);
+        else {
+          route(scope, last.op as ModelOp);
+          if (last.then) route(scope, last.then);
+        }
       },
 
       discardNewRule(modelId, ruleId) {
