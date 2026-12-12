@@ -36,7 +36,10 @@ async function Body({ searchParams }: { searchParams: Search }) {
     data.capped ? "Your newest 5,000 backtest trades are read; older ones aren't compared." : null,
     !data.gradesRead ? "Your backtest grades couldn't be read just now, so no rule set can be shown. Reload to try again." : null,
     !live.read ? "Your live trades couldn't be read just now, so the live side is empty. Reload to try again." : null,
-    live.capped ? "Your newest 5,000 live trades on these models are read; older ones aren't compared." : null,
+    live.capped
+      ? `Your newest 5,000 live trades on these models are read, counting each execution; older ones aren't compared${live.copies === "once" ? ", so fewer than 5,000 decisions are shown" : ""}.`
+      : null,
+    live.staleLink ? "None of the accounts in this link are your live accounts, so every active live account is shown." : null,
   ].filter((n): n is string => n !== null);
   return (
     <>

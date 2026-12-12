@@ -50,7 +50,9 @@ export interface CopyRow {
  * Splits rows into the first execution of each decision and its copies. A row is a copy when an earlier
  * kept row (by open time, then id) has the same model, symbol and side, is on another account, opened at
  * most COPY_WINDOW_MS before it, and has no copy on this row's account yet (two trades on one account are
- * two decisions). The kept row stands for the decision: its R, its grade.
+ * two decisions). The kept row stands for the decision: its R, its grade and its account's breakeven
+ * band, so copies sized differently or on accounts with other bands can read another result. The
+ * caller caps by execution before collapsing, so a capped read finds fewer decisions and copies.
  */
 export function collapseCopies<T extends CopyRow>(rows: readonly T[]): { readonly kept: T[]; readonly copies: number } {
   const at = (r: CopyRow) => Date.parse(r.openedAt);

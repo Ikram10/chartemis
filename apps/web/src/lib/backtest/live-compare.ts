@@ -35,6 +35,8 @@ export interface LiveCompareSide {
   /** Trades that look copied from another account's trade (found whatever `copies` says). */
   readonly copiesFound: number;
   readonly copies: CopiesMode;
+  /** The link named accounts, none of them your live accounts: every active one is shown instead. */
+  readonly staleLink: boolean;
 }
 
 /** Called with your backtested model ids (any order): keyed on one string, so a second caller shares the read. */
@@ -50,7 +52,7 @@ const readLive = cache(async (key: string, valueKey: string, copies: CopiesMode)
   const choices = liveAll.map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   const scope = liveScope(liveAll, asked);
   const live = scope.accounts;
-  const empty = { trades: [], capped: false, read: true, accounts: live.length, choices, value: scope.value, copiesFound: 0, copies } as const;
+  const empty = { trades: [], capped: false, read: true, accounts: live.length, choices, value: scope.value, copiesFound: 0, copies, staleLink: asked !== "all" && scope.all } as const;
   if (!modelIds.length || !live.length) return empty;
   const supabase = await createClient();
   const breakevenOf = new Map(live.map((a) => [a.id, a.breakevenR]));
