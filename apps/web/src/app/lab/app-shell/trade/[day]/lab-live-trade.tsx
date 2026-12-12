@@ -6,6 +6,7 @@ import { TradeManage } from "@/components/trade/trade-manage";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NB_TEMPLATES } from "@/lab/app-shell-notebook";
 import { LAB_TRADE_LINKS } from "@/lab/app-shell-trade";
+import { labExecutionStarsFor } from "@/lab/execution-stars-fixtures";
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
@@ -30,6 +31,7 @@ export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultT
     <AttachmentBackendProvider backend={LAB_FILES}>
       <LiveTradePage
         trade={trade}
+        executionStars={labExecutionStarsFor(trade.dateLabel)}
         saveExcursion={async (_id, rev) => ({ ok: true, rev: rev + 1 })}
         viewMode={<ViewModeSwitch currency="USD" />}
         links={LAB_TRADE_LINKS}

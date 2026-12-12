@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { unitFor, useViewMode } from "@/lib/view-mode";
 import { amountOf } from "@/lab/fixtures";
+import { labExecutionStarsFor } from "@/lab/execution-stars-fixtures";
 import { inMode, type TradeRow } from "@/lab/trades-data";
 import { rangeLabel, sideLabel } from "@/lib/format";
 
@@ -138,7 +139,14 @@ export function TradeTable({ rows, columns, caption, selected, onToggle, onToggl
               ) : null}
               {show.has("stars") ? (
                 <TableCell>
-                  <StarRating grades={page.grades} passMark={page.passMark} automaticFail={page.autoFail !== null} dataFlag={hasUnresolvedDataFlag(page)} quietUnreviewed={show.has("reviewed")} />
+                  <StarRating
+                    grades={page.grades}
+                    passMark={page.passMark}
+                    automaticFail={page.autoFail !== null}
+                    dataFlag={hasUnresolvedDataFlag(page)}
+                    executionStars={labExecutionStarsFor(t.openedAt.slice(0, 10))}
+                    quietUnreviewed={show.has("reviewed")}
+                  />
                 </TableCell>
               ) : null}
               {show.has("tags") ? (

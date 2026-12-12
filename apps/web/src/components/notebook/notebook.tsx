@@ -3,6 +3,7 @@
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { sectionVerdict } from "@/lib/review/section-verdict";
 import { GradeMark } from "@/components/grade-mark";
+import { labExecutionStarsFor } from "@/lab/execution-stars-fixtures";
 import { letterGrade } from "@chartemis/core";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
@@ -182,8 +183,15 @@ function StarsSummary({ trade }: { trade: TradePageData }) {
   const letter = letterGrade({ verdict, aPlus, passed, total, passMark: trade.passMark, hardMiss: automaticFail, overRiskCap: false });
   return (
     <span className="type-label inline-flex items-center gap-1.5 text-muted-foreground">
-      <GradeMark letter={letter} discretionary={verdict === "discretionary"} detail={automaticFail ? "hard rule missed" : undefined} size="sm" />
-      <span className={cn("font-semibold tabular-nums", letter === "X" ? "text-crimson" : "text-foreground")}>{passed}/{total}</span>
+      <GradeMark
+        letter={letter}
+        score={{ passed, total }}
+        executionStars={labExecutionStarsFor(trade.slug)}
+        discretionary={verdict === "discretionary"}
+        detail={automaticFail ? "hard rule missed" : undefined}
+        size="sm"
+        align
+      />
       {/* Q18: an automatic fail is a rule break; the ✕ says so, the words say why. */}
       {automaticFail ? <span>· Hard rule missed</span> : null}
     </span>

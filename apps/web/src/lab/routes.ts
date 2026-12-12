@@ -19,6 +19,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The Scores card on its Health tab: the computed Health score with each axis's value and score (5B).",
   },
   {
+    path: "/lab/dashboard?scores=rules-vs-results" as Route,
+    title: "Dashboard, Rules vs results tab",
+    description: "The Scores card on its Rules vs results tab: true 2×2 matrix with expectancy gap headline (12 Dec 2026).",
+  },
+  {
     path: "/lab/dashboard?wide=2560" as Route,
     title: "Dashboard at 2560px",
     description: "The ultrawide layout: four columns from 2200px (5B-ii).",
@@ -271,8 +276,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/reports/grades" as Route,
-    title: "Reports: Grades",
-    description: "Figures by saved letter grade (A+, A, B, ✕), then trades not graded yet.",
+    title: "Reports: Rules vs results",
+    description: "Rules vs results breakdown plus Execution ratings vs results outcome-bias check (12 Dec 2026).",
+  },
+  {
+    path: "/lab/reports/grades?bias=sample" as Route,
+    title: "Reports: Rules vs results (outcome-bias warning sample)",
+    description: "Sample high-count state (n >= 10 per side) showing the triggered outcome-bias warning.",
   },
   {
     path: "/lab/reports/risk" as Route,

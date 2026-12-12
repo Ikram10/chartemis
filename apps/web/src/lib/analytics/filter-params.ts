@@ -102,7 +102,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("rule_break", "Rule break", { options: yesNo("Rule break", "No rule break"), single: true }),
         g("hard_miss", "Hard rule missed", { options: yesNo("Hard rule missed", "No hard rule missed"), single: true }),
         g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
-        g("outcome", "Process vs outcome", { options: PROCESS_OUTCOME_ORDER.map((o) => ({ label: PROCESS_OUTCOME_LABELS[o].label, value: o })) }),
+        g("outcome", "Rules vs results", { options: PROCESS_OUTCOME_ORDER.map((o) => ({ label: PROCESS_OUTCOME_LABELS[o].label, value: o })) }),
       ],
     },
     {

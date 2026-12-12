@@ -13,14 +13,14 @@ export { gradeDataFlag };
  * snapshot only (CLAUDE.md non-negotiable 3), unified into one GradeSummaryCard with collapsible
  * sections and inline Hard badges (failed sections open by default).
  */
-export function LiveStrategyTab({ trade, gradeHref, modelHref }: { trade: LiveTrade; gradeHref: string; modelHref: string | null }) {
+export function LiveStrategyTab({ trade, gradeHref, modelHref, executionStars }: { trade: LiveTrade; gradeHref: string; modelHref: string | null; executionStars?: number | null }) {
   const grade = trade.grade;
   if (!grade) {
     return <GradeSummaryCard trade={trade} gradeHref={gradeHref} />;
   }
   return (
     <div className="flex flex-col gap-5">
-      <GradeSummaryCard trade={trade} gradeHref={gradeHref} />
+      <GradeSummaryCard trade={trade} gradeHref={gradeHref} executionStars={executionStars} />
 
       {grade.tags.length || grade.emotion ? (
         <section aria-labelledby="trade-tags" className="card-surface flex flex-col gap-3 p-5">

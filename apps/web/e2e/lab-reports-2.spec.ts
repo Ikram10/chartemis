@@ -126,14 +126,16 @@ test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => 
   await expect(rows.nth(1)).toContainText(/USD\/CAD(Low sample|\(low sample\))?4/);
 });
 
-test("Process vs outcome: earned win (4), good loss (2), lucky win (0), earned loss (2), kept rules breakeven (3), not graded (1)", async ({ page }) => {
+test("Rules vs results: kept won (4), kept lost (2), broke won (0), broke lost (2), kept breakeven (3), not graded (1)", async ({ page }) => {
   await open(page, "/lab/reports/grades");
   const rows = page.locator("section[aria-labelledby=grade-title] tbody tr");
   await expect(rows).toHaveCount(6);
-  await expect(rows.nth(0)).toContainText(/^Earned win(Low sample|\(low sample\))?4/);
-  await expect(rows.nth(2)).toContainText(/^Lucky win(Low sample|\(low sample\))?0/);
-  await expect(rows.nth(3)).toContainText(/^Earned loss(Low sample|\(low sample\))?2/);
+  await expect(rows.nth(0)).toContainText(/^Kept rules · won(Low sample|\(low sample\))?4/);
+  await expect(rows.nth(2)).toContainText(/^Broke rules · won(Low sample|\(low sample\))?0/);
+  await expect(rows.nth(3)).toContainText(/^Broke rules · lost(Low sample|\(low sample\))?2/);
   await expect(rows.nth(5)).toContainText(/Not graded(Low sample|\(low sample\))?1/);
+  // Outcome-bias check card renders on the same screen.
+  await expect(page.getByRole("heading", { name: "Execution ratings vs results" })).toBeVisible();
 });
 
 test("Risk: no trade above the cap and no day past the −2% stop on the fixture month", async ({ page }) => {

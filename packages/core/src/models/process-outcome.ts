@@ -19,12 +19,12 @@ export type ProcessOutcome = "earned-win" | "good-loss" | "lucky-win" | "earned-
 export const PROCESS_OUTCOME_ORDER: readonly ProcessOutcome[] = ["earned-win", "good-loss", "lucky-win", "earned-loss", "kept-breakeven", "broke-breakeven"];
 
 export const PROCESS_OUTCOME_LABELS: Readonly<Record<ProcessOutcome, { readonly label: string; readonly kept: boolean; readonly description: string }>> = {
-  "earned-win": { label: "Earned win", kept: true, description: "Kept your rules and won." },
-  "good-loss": { label: "Good loss", kept: true, description: "Kept your rules and lost: the right trade, a normal loss." },
-  "lucky-win": { label: "Lucky win", kept: false, description: "Broke a rule and won: profit your rules didn't earn." },
-  "earned-loss": { label: "Earned loss", kept: false, description: "Broke a rule and lost." },
-  "kept-breakeven": { label: "Kept rules, breakeven", kept: true, description: "Kept your rules; the trade closed within ±0.1R." },
-  "broke-breakeven": { label: "Broke rules, breakeven", kept: false, description: "Broke a rule; the trade closed within ±0.1R." },
+  "earned-win": { label: "Kept rules · won", kept: true, description: "Kept your rules and won." },
+  "good-loss": { label: "Kept rules · lost", kept: true, description: "Kept your rules and lost." },
+  "lucky-win": { label: "Broke rules · won", kept: false, description: "Broke a rule and won." },
+  "earned-loss": { label: "Broke rules · lost", kept: false, description: "Broke a rule and lost." },
+  "kept-breakeven": { label: "Kept rules · breakeven", kept: true, description: "Kept your rules; closed within ±0.1R." },
+  "broke-breakeven": { label: "Broke rules · breakeven", kept: false, description: "Broke a rule; closed within ±0.1R." },
 };
 
 /** Whether a stored grade kept its rules: true within the rules, false on a rule break, null with no grade class. */
