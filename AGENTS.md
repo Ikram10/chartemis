@@ -1,6 +1,6 @@
 # Chartemis: how the agents work together
 
-Three AI agents build Chartemis with Ikram. This file is the rulebook they share. Claude Code, Antigravity (Gemini) and Codex all read it before every task.
+Claude Code, Antigravity (Neon or Opus) and Codex read this shared rulebook before every task.
 
 - **Project rules** (product, non-negotiables, stack, repo layout, commands) live in `CLAUDE.md`. It is named for Claude, but **every agent follows it**.
 - **Where things stand:** `docs/00-handoff.md`. **Decisions:** `docs/master-plan.md`. **UI rules:** `docs/design/design-direction.md`.
@@ -9,54 +9,54 @@ Three AI agents build Chartemis with Ikram. This file is the rulebook they share
 
 ## 1. Who does what
 
-| Agent | Where it runs | Owns | Does not |
-|---|---|---|---|
-| **Claude Code** | Cloud, on GitHub | Data and logic: migrations, `supabase/**`, RLS, server actions, data loaders (`apps/web/src/lib/**`), `packages/core` rule and P&L maths, wiring lab screens to live data. **Final review of every PR** before Ikram merges. Keeps `docs/00-handoff.md`. | Lead visual design without a Gemini proposal Ikram approved |
-| **Antigravity (Gemini)** | Locally, `C:\Dev\Chartemis` (Windows) | Design: audits, proposals, lab screens (`/lab/*`, fixture data), shared UI components, screenshots, responsive and accessibility polish | Migrations, server actions, live data loaders, `docs/00-handoff.md` |
-| **Codex** | Wherever Ikram runs it | Written tickets: a report, a filter, an import parser, a refactor, performance work (e.g. server paging), test coverage. **Second review of Claude's PRs**, so no agent is the only reviewer of its own work | Migrations, `supabase/**`, design changes without an approved proposal, `docs/00-handoff.md` |
+Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktrees and handback.
 
-**Migrations are Claude's alone.** One writer keeps the numbers from clashing. Next free number: check `supabase/migrations/` on `main` (0036 is reserved for execution stars). If another agent's work needs a column, it says so in its PR under "What Claude needs to wire up".
+| Role | Scope | Independent review |
+|---|---|---|
+| Claude Code | Principal architect and normal backend owner. Review milestones and resolve cross-feature decisions. | Codex reviews Claude's changes. |
+| Antigravity acting technical reviewer/engineer | Technical review or backend ownership only within Ikram's recorded delegation below. | Codex reviews acting engineer changes. Review-only sessions never edit. |
+| Antigravity Gemini Neon | Design audits, proposals, shared UI, fixture lab, screenshots, responsive and accessibility polish. No backend or handoff edits. | Codex and the technical reviewer. |
+| Codex | Written tickets for reports, filters, import parsers, performance, tests and approved UI work. No migrations, `supabase/**`, handoff edits or unapproved designs. | Technical reviewer plus Neon for UI. |
+
+**One backend owner at a time.** Claude Code normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. When Claude Code is unavailable, Antigravity may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. Record handback in GitHub before Claude Code resumes. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migration files.
+
+The active owner gives final technical review for other authors. For the owner's own PR, Codex gives independent technical review. No self-approval. Ikram decides on merge.
+
+Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
+
+Only Ikram merges GitHub PRs and approves and runs each database deployment. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). This includes `execute_sql` writes and `apply_migration`, even after approval. Test locally and give Ikram the reviewed steps.
 
 ## 2. The flows
 
-**Design (Gemini, then Claude)**
-1. Gemini audits or receives a brief, then opens a **docs PR** with the proposal (`docs/design/…`).
-2. Ikram approves the proposal on that PR.
-3. Gemini builds it **in the lab only** (`/lab/*`, fixtures, no database). The PR ends with a list headed **"What Claude needs to wire up live"**.
-4. Ikram approves the lab preview. Claude builds the migration and live data path on its own branch.
+- **Design.** Neon opens a docs proposal PR. After Ikram approves, build only in `/lab/*` with fixtures. List what the backend owner must wire live. After Ikram approves the preview, the owner implements live wiring on a separate branch.
+- **Codex.** Require a written ticket from Ikram or an authorised GitHub issue with files, acceptance criteria and tests. Ask about missing scope before building.
+- **Logic and data.** The active owner opens a PR. Codex reviews it independently. Record staging results before asking Ikram for separate production approval. Flag any schema-before-code dependency before release.
 
-**Tickets (Codex)**
-1. A ticket is written first: by Ikram, or by Claude as a GitHub issue. It names the files in scope, what done looks like, and the tests.
-2. Codex builds it on its own branch and opens a PR. Claude reviews logic and data; Gemini reviews if it touches the UI.
-3. No ticket, no build: a vague ask goes back to Ikram as a question.
-
-**Logic and data (Claude)**
-1. Claude builds and opens the PR. Migrations go to **staging only on Ikram's go-ahead**, prod only after his staging test and merge.
-2. Codex gives a second review; Claude fixes what it finds before asking Ikram.
 
 ## 3. Branches and PRs
 
-- **Prefixes:** `claude/…`, `gemini/…`, `codex/…`. **One owner per branch.** Never commit to another agent's branch.
-- **A fix to someone else's branch** goes in as a small PR *into that branch*, with a one-line reason. The owner (or Ikram) merges it.
-- **Before every task:** `git checkout main && git pull` (or branch from a fresh `origin/main`), then check the open PRs for work touching the same files. If two PRs would edit the same file, say so in your PR and ask Ikram which goes first.
+- **Prefixes:** `claude/…`, `gemini/…`, `opus/…`, `codex/…`. **One owner per branch.** Never commit to another agent's branch.
+- **A fix to someone else's branch** goes in as a small PR *into that branch*, with a one-line reason. Ikram merges it.
+- **Before every task:** fetch and branch from a fresh `origin/main` in an isolated worktree, then check the open PRs for work touching the same files. If two PRs would edit the same file, say so in your PR and ask Ikram which goes first.
 - **Stacked PRs** are fine. Retarget each to `main` before it merges.
 - **PRs are the handoff.** Every PR description says: what changed, what was checked, what is left, and any question for Ikram.
-- **Only Ikram merges.** An agent merges only when Ikram says "merge" for that PR. No agent pushes to `main`.
-- **Never** commit secrets (`.env*`, keys, credentials). Never apply a migration to prod, change Supabase or Vercel settings, or delete branches without Ikram's go-ahead.
+- **Only Ikram merges.** No agent pushes to `main`.
+- No agent applies migrations or runs remote writes/DDL on staging or production; Ikram runs deployments. Never change Supabase/Vercel settings or delete branches without his go-ahead.
+- Never commit secrets (`.env*`, keys, credentials).
 
 ## 4. The handoff doc
 
 - Every agent **reads** `docs/00-handoff.md` before starting (the newest sections and "Next actions" are enough for a small task).
-- **Only Claude writes it**, so it never conflicts between PRs. Gemini and Codex put a **"Handoff note"** section in their PR description (what was decided, built, left open); Claude copies it in after the merge.
+- **Only the active backend owner writes it**, so it never conflicts between PRs. Other authors put a **"Handoff note"** section in their PR description (what was decided, built, left open); the owner copies it in after the merge.
 
 ## 5. Checks before opening a PR
 
 Run what the change touches (commands in `CLAUDE.md`):
 - Always: `pnpm typecheck`, `pnpm lint`, `pnpm test`.
 - UI: `pnpm build`, the affected `pnpm e2e` specs, `pnpm screens` (both themes; add new lab routes to `apps/web/src/lab/routes.ts`).
-- Migrations: the matching `supabase/tests/*_rls.sql` (Claude; Ikram runs them on staging and prod).
+- Migrations: the matching `supabase/tests/*_rls.sql` (backend owner locally, Ikram on staging and production).
 - On Windows, `controls.test.ts` (calls `grep`) and `backtest-sql.test.ts` (LF line endings) fail locally and pass on Linux CI. Not a reason to change them.
-- `.claude/agents/*.md` are Claude's reviewer checklists. Gemini and Codex can read them as review guides for their own area.
+- `.claude/agents/*.md` are Claude's reviewer checklists. Gemini, Codex and the acting technical reviewer can use them for their areas.
 
 ## 6. Standing decisions (don't undo without asking Ikram)
 
