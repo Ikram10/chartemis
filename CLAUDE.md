@@ -3,7 +3,7 @@
 Chartemis is a trading journal and analytics app for rule-based intraday traders, starting with prop-firm FX, indices and commodities traders. It began as Ikram's journal (EUR/USD and USD/CAD, FTMO on cTrader, UK time), and his setup is now the first set of templates. On 25 Nov 2026 it became a commercial product, with the app as the source of truth (`docs/research/ux-review.md`). Brand line: "Quantify the hunt."
 
 ## Read first, every session
-- @AGENTS.md — how Claude Code, Antigravity (Gemini) and Codex work together: roles, branches, reviews, standing decisions. Claude owns migrations, data and the final review.
+- @AGENTS.md — how Claude Code, Antigravity (Gemini) and Codex work together: roles, branches, reviews, standing decisions. Claude Code is principal architect and default backend owner. When unavailable, Antigravity Opus takes acting technical review and backend ownership under [the workflow](docs/agent-workflow.md). Codex independently reviews backend-owner PRs. Only Ikram merges and approves each database deployment.
 - @docs/00-handoff.md — where the project stands and what to do next
 - @docs/master-plan.md — decisions, stack, data model, phases (wins over anything older)
 - @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
@@ -33,7 +33,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 
 ## Commands (create in Phase 1, keep this list current)
 - `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
-- `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (apply migrations; ask Ikram first)
+- `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (Ikram only, with separate staging and production approval. Agents must never use remote Supabase MCP for writes or DDL)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/accounts_rls.sql` (account security checks, 0004–0011 and 0017: type categories, blueprints, Promote; always rolls back and always ends in an error, and it passes only when the message is `ALL_CHECKS_PASSED`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/models_rls.sql` (models and the tag library, 0015: second-user isolation, no direct writes, stale revs, rule and tag refusals, idempotent creates and setup, delete and cascade; same rules: passes only on `ALL_CHECKS_PASSED`)
@@ -55,7 +55,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 
 ## Working style
 - Plan mode first for anything bigger than one file; show the plan before editing.
-- Branches start `claude/` (see `AGENTS.md`); one owner per branch; small commits; open a PR with the checklist. Older branches used `phase-N-…`.
+- Claude Code branches start `claude/` (see `AGENTS.md`); one owner per branch; small commits; open a PR with the checklist. Older branches used `phase-N-…`.
 - **Reviewers run at checkpoints, not after every edit:** the lab Checkpoint A, and the live PR (when a batch is ready for Ikram). Run only the ones that match the touched files (usage is limited):
   - UI, layout or CSS: `pnpm screens`, then `ui-reviewer`. Add `ux-reviewer` (after it) only when a flow, form, state or keyboard behaviour changed, not for CSS-only tweaks.
   - `packages/core/**`, templates, stats or grading builders in `apps/web/src/lib/**`, or a migration that mirrors core logic: full `pnpm test`, then `rules-auditor`.
