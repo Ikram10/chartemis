@@ -71,7 +71,7 @@ Run what the change touches (commands in `CLAUDE.md`):
 **Grading and how grades read**
 - **Rules kept** is the objective measure: "4/5" (sections) or "9/10" (rules), a crimson ✕ on a rule break, the **A+ laurel** when every rule is kept. No letter grades.
 - **Execution stars** (decided 12 Dec 2026, in progress): the trader's own optional 1–5 rating of execution, never the result. Stars are **moonlight** when filled and a muted outline when empty, **never gold or bronze**: gold and bronze are kept for the A+ laurel.
-- **"Rules vs results"**, not "Process vs outcome", with plain labels: Kept rules · won, Kept rules · lost, Broke rules · won, Broke rules · lost (stored keys and URL values unchanged).
+- **"Rules vs results"**, not "Process vs outcome", with plain labels: Passed model · won, Passed model · lost, Rule break · won, Rule break · lost (approved by Ikram on 13 Dec 2026; stored keys and URL values unchanged).
 - Discretionary trades are shown apart from rule-following trades.
 
 **Design**
