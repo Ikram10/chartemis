@@ -549,7 +549,7 @@ export function LiveToday({
   );
 }
 
-/** Today's grades in a few lines (audit P1-3): Discipline, rule breaks, within the rules, A+ and the rules missed. */
+/** Today's grades in a few lines (audit P1-3): Discipline, rule breaks, model passes, A+ and the rules missed. */
 function DaySummary({ s }: { s: CloseSummary }) {
   return (
     <div className="mt-2 flex flex-col gap-3 border-t border-border pt-3">
@@ -567,7 +567,7 @@ function DaySummary({ s }: { s: CloseSummary }) {
             </span>
           ) : null}
         </dd>
-        <dt className="type-label text-muted-foreground">Within the rules</dt>
+        <dt className="type-label text-muted-foreground">Passed model</dt>
         <dd className="type-body tabular-nums">
           {s.ruled ? `${s.within} of ${s.ruled}` : "—"}
           {s.discretionary ? <span className="type-label text-muted-foreground"> · {plural(s.discretionary, "discretionary", "discretionary")}</span> : null}

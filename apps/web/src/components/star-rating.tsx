@@ -1,4 +1,5 @@
 import { letterGrade, VERDICT_LABELS } from "@chartemis/core";
+import { gradeMarkLabel, verdictLabel } from "@/lib/grading/labels";
 import { GradeMark } from "@/components/grade-mark";
 import { sectionVerdict, type ShownVerdict } from "@/lib/review/section-verdict";
 import { OctagonX, ShieldAlert, Star } from "lucide-react";
@@ -61,7 +62,7 @@ export interface StarRatingProps {
  */
 type ReviewVerdict = ShownVerdict;
 
-function Verdict({ verdict, automaticFail, aPlus }: { verdict: ReviewVerdict; automaticFail: boolean; aPlus: boolean }) {
+function Verdict({ verdict, automaticFail, aPlus, score }: { verdict: ReviewVerdict | "open"; automaticFail: boolean; aPlus: boolean; score: { passed: number; total: number } }) {
   if (verdict === "rule-break") {
     return (
       <div className="flex flex-col items-end gap-1">
@@ -80,7 +81,7 @@ function Verdict({ verdict, automaticFail, aPlus }: { verdict: ReviewVerdict; au
   }
   return (
     <p className="type-label text-muted-foreground">
-      {VERDICT_LABELS[verdict]}
+      {verdictLabel(verdict, score)}
       {aPlus ? " · A+" : ""}
     </p>
   );
@@ -126,7 +127,7 @@ export function StarRating({
         <p className="type-card-title inline-flex items-center gap-2.5 tabular-nums">
           {badge} {text}
         </p>
-        <Verdict verdict={stored.verdict} automaticFail={automaticFail} aPlus={aPlus} />
+        <Verdict verdict={stored.open ? "open" : stored.verdict} score={stored} automaticFail={automaticFail} aPlus={aPlus} />
       </div>
     );
   }
@@ -139,7 +140,8 @@ export function StarRating({
   const sections = [...grades].sort((a, b) => a.star - b.star);
   const passed = sections.filter((g) => g.passed).length;
   const total = sections.length;
-  const summary = `${passed}/${total}`;
+  const score = stored ?? { passed, total };
+  const summary = `${score.passed}/${score.total}`;
   const worked = sectionVerdict({ passed, total, passMark, automaticFail, discretionary, overRiskCap, unresolvedDataFlag: dataFlag });
   const verdict = stored ? stored.verdict : worked.verdict;
   const aPlus = stored ? stored.aPlus && !dataFlag : worked.aPlus;
@@ -161,9 +163,8 @@ export function StarRating({
     // Simplified tooltip: concise rules kept + execution rating + failed section titles only.
     const failed = sections.filter((g) => !g.passed);
     const tipParts = [
-      `${summary} rules kept`,
+      verdict === "discretionary" ? "Discretionary" : stored?.open ? "Not fully graded" : gradeMarkLabel(letter, score),
       typeof executionStars === "number" ? `${executionStars}/5 execution` : executionStars === null ? "Not rated" : null,
-      aPlus ? "A+" : verdict === "rule-break" ? "Rule break" : verdict === "discretionary" ? "Discretionary" : null,
     ].filter(Boolean);
     const spoken = tipParts.join(" · ");
     return (
@@ -174,7 +175,7 @@ export function StarRating({
         >
           <GradeMark
             letter={stored?.open ? null : letter}
-            score={{ passed: stored?.passed ?? passed, total: stored?.total ?? total }}
+            score={score}
             executionStars={executionStars}
             discretionary={verdict === "discretionary"}
             detail={automaticFail ? "hard rule missed" : undefined}
@@ -197,9 +198,9 @@ export function StarRating({
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-center justify-between gap-4">
         <p className="type-card-title inline-flex items-center gap-2.5 tabular-nums">
-          {badge} {summary} {total === 5 ? "stars" : "sections"}
+          {badge} {summary} {score.total === 1 ? "section" : "sections"}
         </p>
-        <Verdict verdict={verdict} automaticFail={automaticFail} aPlus={aPlus} />
+        <Verdict verdict={stored?.open ? "open" : verdict} score={score} automaticFail={automaticFail} aPlus={aPlus} />
       </div>
       <ol className="flex flex-col">
         {sections.map((grade) => {

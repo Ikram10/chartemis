@@ -152,7 +152,7 @@ export function progressHeatMap(days: readonly ProgressDay[], from: string, to: 
     const day = byDate.get(date);
     if (date < start) cells.push({ date, value: null, label: `${label}: ${startLabel}` });
     else if (!day || day.score.score === null) cells.push({ date, value: null, label: `${label}: no rules scored` });
-    else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} rules met${day.score.open ? `, ${day.score.open} open` : ""}` });
+    else cells.push({ date, value: day.score.score, label: `${label}: ${day.score.met} of ${day.score.decided} daily checks met${day.score.open ? `, ${day.score.open} open` : ""}` });
   }
   return cells;
 }

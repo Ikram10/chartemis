@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronDown, Lock } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
 import { ExecutionStarsDisplay, GradeMark, OutcomeChip } from "@/components/grade-mark";
 import { TagChip } from "@/components/tag-chip";
+import { verdictLabel } from "@/lib/grading/labels";
 import type { GradeView, ViewRule } from "@/lib/grading/view";
 import type { LiveTrade } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
@@ -63,9 +64,7 @@ function summarizeGrade(view: GradeView, dataFlag: boolean): GradeSummaryMeta {
       firstMissed: missedRule ? { text: missedRule.text, reason: missedRule.reason } : null,
     };
   }
-  const grades = [...view.grades].sort((a, b) => a.star - b.star);
-  const passed = grades.filter((g) => g.passed).length;
-  const total = grades.length;
+  const { passed, total } = stored;
   const verdict = stored.verdict;
   const aPlus = stored.aPlus && !dataFlag;
   const letter = letterGrade({
@@ -81,7 +80,7 @@ function summarizeGrade(view: GradeView, dataFlag: boolean): GradeSummaryMeta {
     view.hardRules.find((r) => r.result === "missed") ??
     view.sections.flatMap((s) => s.rules).find((r) => r.result === "missed") ??
     null;
-  const unit = total === 5 ? "stars" : total === 1 ? "section" : "sections";
+  const unit = total === 1 ? "section" : "sections";
   return {
     letter,
     scoreText: `${passed}/${total} ${unit}`,
@@ -93,7 +92,9 @@ function summarizeGrade(view: GradeView, dataFlag: boolean): GradeSummaryMeta {
   };
 }
 
-function VerdictBadge({ verdict, automaticFail, overRiskCap }: { verdict: "ok" | "rule-break" | "discretionary"; automaticFail: boolean; overRiskCap: boolean }) {
+function VerdictBadge({ view }: { view: GradeView }) {
+  const { automaticFail, overRiskCap, stored } = view;
+  const { verdict } = stored;
   if (verdict === "rule-break") {
     const why = automaticFail ? "Rule break · Auto fail" : overRiskCap ? "Rule break · Over risk cap" : "Rule break";
     return <span className="type-label rounded-sm bg-crimson/15 px-2 py-0.5 font-medium text-crimson">{why}</span>;
@@ -101,7 +102,7 @@ function VerdictBadge({ verdict, automaticFail, overRiskCap }: { verdict: "ok" |
   if (verdict === "discretionary") {
     return <span className="type-label rounded-sm bg-raised px-2 py-0.5 font-medium text-muted-foreground">Discretionary</span>;
   }
-  return <span className="type-label rounded-sm bg-raised px-2 py-0.5 font-medium text-laurel">Followed</span>;
+  return <span className="type-label rounded-sm bg-raised px-2 py-0.5 font-medium text-laurel">{verdictLabel(stored.open ? "open" : verdict, stored)}</span>;
 }
 
 function HardBadge({ missed }: { missed: boolean }) {
@@ -276,7 +277,7 @@ export function GradeSummaryCard({ trade, gradeHref, executionStars }: { trade: 
             <div className="flex flex-wrap items-center gap-2">
               {/* Rules vs results (12 Dec 2026): the result read beside the rules kept, never blended in. */}
               {outcome ? <OutcomeChip outcome={outcome} /> : null}
-              <VerdictBadge verdict={meta.verdict} automaticFail={view.automaticFail} overRiskCap={view.overRiskCap} />
+              <VerdictBadge view={view} />
             </div>
           </div>
           <RuleSections view={view} />

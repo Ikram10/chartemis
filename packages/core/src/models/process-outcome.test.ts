@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { keptRules, processOutcome } from "./process-outcome";
+import { keptRules, processOutcome, PROCESS_OUTCOME_LABELS, PROCESS_OUTCOME_ORDER } from "./process-outcome";
 
 describe("processOutcome (Ikram, 11 Dec 2026)", () => {
-  it("kept rules: a win is earned, a loss is a good loss", () => {
+  it("retains the saved filter keys and labels full and partial passes together", () => {
+    expect(PROCESS_OUTCOME_ORDER.map((key) => [key, PROCESS_OUTCOME_LABELS[key].label])).toEqual([
+      ["earned-win", "Passed model · won"],
+      ["good-loss", "Passed model · lost"],
+      ["lucky-win", "Rule break · won"],
+      ["earned-loss", "Rule break · lost"],
+      ["kept-breakeven", "Passed model · breakeven"],
+      ["broke-breakeven", "Rule break · breakeven"],
+    ]);
+  });
+  it("keeps the original model-pass outcomes", () => {
     expect(processOutcome(true, "win")).toBe("earned-win");
     expect(processOutcome(true, "loss")).toBe("good-loss");
     expect(processOutcome(true, "breakeven")).toBe("kept-breakeven");

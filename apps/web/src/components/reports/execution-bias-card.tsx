@@ -115,7 +115,7 @@ export function ExecutionBiasCard({ view, sample = false }: { view: ExecutionBia
             <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Expectancy</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Within rules</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Passed model</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -1,4 +1,5 @@
 import type { LetterGrade } from "@chartemis/core";
+import { verdictLabel } from "@/lib/grading/labels";
 import { letterOfSnapshot } from "@/lib/grading/view";
 import { EXIT_REASON_WORDS } from "./exit-words";
 import type { BacktestTrade } from "./figures";
@@ -19,8 +20,9 @@ export function gradeText(t: Pick<BacktestTrade, "snapshot" | "aPlus"> & { reado
   const kept = { passed: s.score.passed, total: s.score.total };
   if (s.verdict === "rule-break") return { text: `${score} · Rule break`, short: "Rule break", mark: "rule-break", tone: "text-crimson", letter, score: kept };
   if (s.verdict === "open") return { text: `${score} · Not fully graded`, short: "Not fully graded", mark: "open", tone: "text-muted-foreground" };
-  if (t.aPlus) return { text: `${score} · Within the rules · A+`, short: "A+", mark: "a-plus", letter, score: kept };
-  return { text: `${score} · Within the rules`, short: "Within", mark: "within", letter, score: kept };
+  const label = verdictLabel(s.verdict, kept);
+  if (t.aPlus) return { text: `${score} · ${label} · A+`, short: "A+", mark: "a-plus", letter, score: kept };
+  return { text: `${score} · ${label}`, short: label, mark: "within", letter, score: kept };
 }
 
 /** The exit column: how the last exit happened; "typed" when you typed the price (0032), "not recorded" when it wasn't (imports, older trades). */

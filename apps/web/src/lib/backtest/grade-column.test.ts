@@ -15,13 +15,14 @@ const snap = (verdict: GradeSnapshot["verdict"], discretionary = false, passed =
 
 describe("the session list's Grade column shows the saved verdict (audit, 7 Dec 2026)", () => {
   it("ungraded", () => expect(gradeText({ snapshot: null } as never)).toMatchObject({ text: "To grade", toGrade: true }));
-  it("within the rules", () => expect(gradeText({ snapshot: snap("ok") } as never).text).toBe("4 of 5 sections · Within the rules"));
+  it("full score without A+", () => expect(gradeText({ snapshot: snap("ok", false, 5) }).text).toBe("5 of 5 sections · All rules kept"));
+  it("permitted miss", () => expect(gradeText({ snapshot: snap("ok") } as never).text).toBe("4 of 5 sections · Passed model"));
   it("rule break", () => expect(gradeText({ snapshot: snap("rule-break") } as never)).toMatchObject({ text: "4 of 5 sections · Rule break", tone: "text-crimson" }));
   it("not fully graded", () => expect(gradeText({ snapshot: snap("open") } as never).text).toBe("4 of 5 sections · Not fully graded"));
-  it("A+ (the review's saved flag)", () => expect(gradeText({ snapshot: snap("ok"), aPlus: true } as never)).toMatchObject({ text: "4 of 5 sections · Within the rules · A+", short: "A+", mark: "a-plus" }));
+  it("an older saved A+ does not turn a partial score into full adherence", () => expect(gradeText({ snapshot: snap("ok"), aPlus: true } as never)).toMatchObject({ text: "4 of 5 sections · Passed model · A+", short: "A+", mark: "a-plus" }));
   it("A+ is only read on a trade within the rules", () => expect(gradeText({ snapshot: snap("rule-break"), aPlus: true } as never).mark).toBe("rule-break"));
   it("compact marks", () => {
-    expect(gradeText({ snapshot: snap("ok") } as never)).toMatchObject({ short: "Within", mark: "within" });
+    expect(gradeText({ snapshot: snap("ok") } as never)).toMatchObject({ short: "Passed model", mark: "within" });
     expect(gradeText({ snapshot: snap("rule-break") } as never)).toMatchObject({ short: "Rule break", mark: "rule-break" });
   });
   it("letters (Ikram, 10 Dec 2026)", () => {

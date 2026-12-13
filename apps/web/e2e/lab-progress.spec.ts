@@ -33,7 +33,12 @@ test("today shows 4 of 4 decided with two open (journal late, Q72; Day closed op
   await expect(todayCard).toContainText("2 open");
   const checklist = page.locator("section[aria-labelledby=progress-checklist]");
   await expect(checklist).toContainText("Day closed");
-  await expect(checklist).toContainText("07:12 · late");
+  await expect(todayCard).toContainText("Daily checks met");
+  const plan = checklist.getByRole("listitem").filter({ hasText: "Journal by 07:00" });
+  await expect(plan).toContainText("07:12");
+  await expect(plan).toContainText("Late · counted");
+  await expect(plan).not.toContainText("Met");
+  await expect(page.getByRole("row").filter({ hasText: "Journal by 07:00" })).toContainText("Late · counted");
 });
 
 test("the rules table lists the six seeds; Edit rules opens the editor by keyboard", async ({ page }) => {

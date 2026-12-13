@@ -98,7 +98,7 @@ test("4C-ii / C4: a graded trade's Strategy tab renders one unified GradeSummary
   await open(page, "/lab/app-shell/trade/16-nov");
   await page.getByRole("tab", { name: "Strategy" }).click();
   const grade = page.locator("section[aria-labelledby=trade-rubric]");
-  await expect(grade).toContainText("4/5 stars");
+  await expect(grade).toContainText("4/5 sections");
   await expect(grade).toContainText("Rule break");
   await expect(grade.getByRole("link", { name: "Grade again" })).toBeVisible();
   // Unified single Grade card: hard rules render inline with no separate #trade-sections or #trade-hard-rules cards.

@@ -67,6 +67,10 @@ test("a saved week: chips, last week's rule closed, cost bars; the recap and the
   await expect(weeks.getByRole("link")).toHaveCount(3);
   await expect(weeks.getByRole("link", { name: "Week of 9 Nov, reviewed" })).toHaveAttribute("aria-current", "page");
   await expect(weeks.getByRole("link", { name: "Week of 26 Oct, not reviewed" })).toBeVisible();
+  const week = page.getByRole("region", { name: "The week" });
+  await expect(week.locator("dl")).toContainText("Daily checks met5 of 5");
+  await expect(week.locator("dl")).toContainText("Journaled days5 of 5");
+  await expect(week.locator("dl")).toContainText("Discipline score95");
   const last = page.getByRole("region", { name: "Last week's rule to watch" });
   await expect(last).toContainText("Limit order");
   await expect(last).toContainText("kept 2 of 2");
@@ -88,6 +92,10 @@ test("a saved week: chips, last week's rule closed, cost bars; the recap and the
 
 test("a quiet week has no suggestion and no trades figures", async ({ page }) => {
   await open(page, "/lab/review/2026-10-26");
-  await expect(page.locator("section[aria-labelledby=review-week]")).toContainText("No trades this week.");
+  const week = page.getByRole("region", { name: "The week" });
+  await expect(week).toContainText("No trades this week.");
+  await expect(week.locator("dl")).toContainText("Daily checks met3 of 5");
+  await expect(week.locator("dl")).toContainText("Journaled days3 of 5");
+  await expect(week).not.toContainText("Discipline score");
   await expect(page.getByRole("group", { name: "One rule to watch next week" })).toContainText("No graded trades this week, so nothing is suggested.");
 });

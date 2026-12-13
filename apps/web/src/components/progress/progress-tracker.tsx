@@ -26,15 +26,14 @@ const OUTCOME: Record<RuleOutcome, { label: string; icon: typeof CircleCheck; to
   "not-recorded": { label: "Not recorded", icon: CircleDashed, tone: "text-muted-foreground" },
 };
 
-/** A late pass (Q72) carries a "late" chip; an open journal says what it is due by. */
+/** A late plan still earns credit (Q72); an open journal says what it is due by. */
 function Outcome({ outcome, late = false, due = null }: { outcome: RuleOutcome; late?: boolean; due?: ProgressCheckRow["due"] }) {
-  const o = OUTCOME[outcome];
+  const o = late ? { ...OUTCOME.met, label: "Late · counted", icon: Clock } : OUTCOME[outcome];
   const Icon = o.icon;
   return (
     <span className={cn("type-label inline-flex items-center gap-1.5 whitespace-nowrap", o.tone)}>
       <Icon aria-hidden strokeWidth={1.5} className="size-4" />
       {o.label}
-      {late ? <span className="rounded-sm bg-raised px-1.5 text-muted-foreground">late</span> : null}
       {outcome === "open" && due === "before-first-entry" ? <span className="text-muted-foreground">· due before the first entry</span> : null}
     </span>
   );
@@ -83,7 +82,7 @@ function PctOfBalance({ pct: value, suffix }: { pct: number; suffix: string }) {
 
 function CheckValue({ check }: { check: ProgressCheckRow }) {
   if (check.pctOfBalance !== undefined) return <PctOfBalance pct={check.pctOfBalance} suffix="worst dip of the day's start" />;
-  return check.value ? <span className="type-label text-muted-foreground tabular-nums">{check.value}</span> : null;
+  return check.value ? <span className="type-label text-muted-foreground tabular-nums">{check.late ? check.value.replace(/ · late$/, "") : check.value}</span> : null;
 }
 
 function Average({ average }: { average: RuleSummary["average"] }) {
@@ -125,7 +124,7 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
                   <span aria-hidden>
                     {t.score.met}/{t.score.decided}
                   </span>
-                  <span className="sr-only">{`${t.score.met} of ${t.score.decided} rules met`}</span>
+                  <span className="sr-only">{`${t.score.met} of ${t.score.decided} daily checks met`}</span>
                 </dd>
                 <dd className="type-label max-w-56 text-muted-foreground tabular-nums">{todayNote(t.score.met, t.score.decided, t.score.open, t.checks.length)}</dd>
               </div>
@@ -145,17 +144,17 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
               </div>
               <div className="flex items-baseline gap-1.5">
                 <dt className="flex items-center gap-1.5">
-                  Perfect days
-                  <InfoTip label="About perfect days" text="A perfect day meets every rule decided that day. Days with nothing to score, and today until it ends, are skipped." />
+                  Daily checks met
+                  <InfoTip label="About daily checks met" text="Days with all daily checks met. A late plan still counts if saved by the first entry. Days with open checks or no score are excluded." />
                 </dt>
-                <dd className="font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${summary.scoredDays}`}</dd>
+                <dd className="font-semibold text-foreground tabular-nums">{`${summary.perfectDays} of ${days(summary.scoredDays)}`}</dd>
               </div>
             </dl>
           </Card>
           <Card id="progress-period" title={`Period score · ${view.periodLabel}`} className="self-start">
             <p className="type-kpi">{pct(summary.periodScore)}</p>
             <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
-            <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} rule checks met`}</p>
+            <p className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} daily checks met`}</p>
           </Card>
       </div>
 
@@ -206,7 +205,7 @@ export function ProgressTracker({ view }: { view: ProgressView }) {
           </div>
         </Card>
 
-        <Card id="progress-heatmap" title="Progress tracker" className="self-start" aside={<span className="type-label text-muted-foreground">Day score: rules met ÷ rules decided</span>}>
+        <Card id="progress-heatmap" title="Progress tracker" className="self-start" aside={<span className="type-label text-muted-foreground">Day score: daily checks met ÷ checks decided</span>}>
           {/* Opens on the latest weeks when it has to scroll (a phone, V1.1 P0-8). */}
           <div
             className="overflow-x-auto"

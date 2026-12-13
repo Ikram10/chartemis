@@ -443,7 +443,7 @@ test("Audit: the session's grading drawer saves with Save, not Save & next", asy
 test("Audit: the session list shows each verdict, typed exits, and Grade again opens the drawer", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest/mar");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
-  await expect(list.getByRole("img", { name: /Within the rules/ }).first()).toBeAttached();
+  await expect(list.getByRole("img", { name: /All rules kept|Passed model/ }).first()).toBeAttached();
   await expect(list).toContainText("typed");
   await list.getByRole("button", { name: "Grade again #1", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Grade #1" })).toBeVisible();
@@ -570,7 +570,7 @@ test("Rules kept: the session list shows 5/5 with ✕ or the A+ laurel, and Grad
   await page.goto("/lab/app-shell/backtest/mar");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Trades in this session" }) });
   // Each graded trade shows the rules kept (11–12 Dec 2026); the simplified label stays for screen readers and tooltip.
-  await expect(list.getByRole("img", { name: /^\d+\/\d+ rules kept · Within the rules, A\+ · .*sections · Within the rules · A\+$/ }).first()).toBeAttached();
+  await expect(list.getByRole("img", { name: /^All rules kept · 5\/5 · A\+$/ }).first()).toBeAttached();
   await expect(list.getByTitle("A+").first()).toBeAttached();
   await expect(list.locator("[data-mark]").first()).toBeVisible();
   const again = list.getByRole("button", { name: "Grade again #1", exact: true });

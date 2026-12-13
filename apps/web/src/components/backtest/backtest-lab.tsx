@@ -382,7 +382,7 @@ const GRADE_AGAIN =
 /** A saved grade as one compact mark (audit P2-6): icon and a word, the full line in the tooltip and for screen readers. */
 function GradeMarkView({ g }: { g: ReturnType<typeof gradeText> }) {
   // Rules kept ("9/10", ✕ on a rule break, the A+ laurel; Ikram 11 Dec 2026) once graded; "To grade" or "Not fully graded" before.
-  if (g.letter || g.discretionary) return <GradeMark letter={g.letter ?? null} score={g.score} discretionary={g.discretionary} size="sm" align detail={g.text} />;
+  if (g.letter || g.discretionary) return <GradeMark letter={g.letter ?? null} score={g.score} discretionary={g.discretionary} size="sm" align />;
   const icon = g.mark === "open" ? <Minus aria-hidden className="size-4 text-muted-foreground" /> : null;
   return (
     <span className={cn("inline-flex items-center gap-1.5", g.tone)} title={g.text}>
@@ -928,9 +928,9 @@ function FiguresTable({ view }: { view: CompareView }) {
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },
     { label: "Deepest fall (by trade number)", l: <SignedRText value={fallOf(live)} muted={sl} />, b: <SignedRText value={fallOf(backtest)} muted={sb} />, d: delta(fallOf(live), fallOf(backtest), formatR) },
     { label: "Discipline", allTrades: true, l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
-    // Rules vs results (12 Dec 2026): the share that kept its rules, and wins that broke a rule.
-    { label: "Within the rules", l: pct(view.process.live.withinPct), b: pct(view.process.backtest.withinPct), d: delta(view.process.live.withinPct, view.process.backtest.withinPct, signedPts) },
-    { label: "Broke rules · won", l: pct(view.process.live.luckyPct), b: pct(view.process.backtest.luckyPct), d: delta(view.process.live.luckyPct, view.process.backtest.luckyPct, signedPts) },
+    // Rules vs results (12 Dec 2026): the share that passed its model, and wins that broke a rule.
+    { label: "Passed model", l: pct(view.process.live.withinPct), b: pct(view.process.backtest.withinPct), d: delta(view.process.live.withinPct, view.process.backtest.withinPct, signedPts) },
+    { label: "Rule break · won", l: pct(view.process.live.luckyPct), b: pct(view.process.backtest.luckyPct), d: delta(view.process.live.luckyPct, view.process.backtest.luckyPct, signedPts) },
   ];
   return (
     <section aria-labelledby="cmp-figures" className="card-surface flex min-w-0 flex-col gap-3 p-5">

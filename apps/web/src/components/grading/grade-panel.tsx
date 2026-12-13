@@ -13,8 +13,6 @@ import {
   RULE_KIND_LABELS,
   snapshotOf,
   tagsForTrade,
-  VERDICT_LABELS,
-  LETTER_LABELS,
   type Emotion,
   type GradeSnapshot,
   type LibraryCategory,
@@ -26,6 +24,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { verdictLabel } from "@/lib/grading/labels";
 import { ExecutionStarsPicker, GradeMark } from "@/components/grade-mark";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
 import { InfoTip } from "@/components/info-tip";
@@ -370,7 +369,7 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
       <summary className="type-label cursor-pointer text-muted-foreground">What&apos;s saved with this grade</summary>
       <div className="mt-3 flex flex-col gap-3">
         <p className="type-label text-muted-foreground">
-          {snapshot.model.name} as it stands now · {VERDICT_LABELS[snapshot.verdict]} · {snapshot.score.passed} of {snapshot.score.total}
+          {snapshot.model.name} as it stands now · {verdictLabel(snapshot.verdict, snapshot.score)} · {snapshot.score.passed} of {snapshot.score.total}
           {snapshot.r !== null ? ` · ${formatR(snapshot.r)}` : ""}
           {snapshot.riskPct !== null ? ` · risk ${riskPctText(snapshot.riskPct, snapshot.riskCapPct)}` : ""}
           {snapshot.riskCapPct !== null ? ` · risk cap ${snapshot.riskCapPct}%` : ""}. Editing the model later never changes it.
@@ -416,6 +415,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const [stamp, setStamp] = useState(0);
   const reducedMotion = useReducedMotion();
   const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
+  const verdictText = verdictLabel(v.verdict, v.score);
   const t = v.trade;
   // Money in the trade's own currency, hidden in privacy.
   const money = (value: number, options?: { signed?: boolean }) => (viewMode === "privacy" ? MASK : formatMoney(value, t.moneySymbol, options));
@@ -594,8 +594,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     }
     if (!onSaved) markSaved(slug);
     store().commit(slug, prepared.grade, newRev);
-    say(`Saved. ${VERDICT_LABELS[v.verdict]}.`);
-    if (onSaved) return onSaved(VERDICT_LABELS[v.verdict]);
+    const savedLabel = v.verdict === "ok" && v.score ? `${verdictText} · ${v.score.passed}/${v.score.total}` : verdictText;
+    say(`Saved. ${savedLabel}.`);
+    if (onSaved) return onSaved(savedLabel);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
     if (src.returnPath) return router.push(src.returnPath as Route);
     const next = nextInQueue(store().queue, store().saved, slug);
@@ -796,7 +797,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             {/* The verdict and A+ share a line, so A+ appearing never pushes the rail down (ux-review). */}
             <span className="inline-flex flex-wrap items-center gap-x-3">
               <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
-                {VERDICT_LABELS[v.verdict]}
+                {verdictText}
               </span>
               {/* A textbook trade earns the laurel (Ikram, 11 Dec 2026: no letters); the verdict already says a rule break. */}
               {v.letter === "A+" ? <GradeMark letter="A+" size="md" /> : null}
@@ -1358,8 +1359,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               {/* Until every rule is marked the problem line above says what is left, so no "open" verdict here. */}
               {v.verdict === "open" ? null : (
                 <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
-                  {VERDICT_LABELS[v.verdict]}
-                  {v.letter ? ` · ${LETTER_LABELS[v.letter].short}` : ""}
+                  {v.verdict === "rule-break" ? "Rule break" : verdictText}
+                  {v.letter === "A+" ? " · A+" : ""}
                 </span>
               )}
             </p>
