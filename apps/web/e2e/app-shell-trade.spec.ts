@@ -112,6 +112,13 @@ test("4C-ii / C4: a graded trade's Strategy tab renders one unified GradeSummary
   await expect(page.locator("section[aria-labelledby=trade-rubric]").getByRole("link", { name: "Grade", exact: true })).toBeVisible();
 });
 
+test("only full adherence earns the laurel text colour", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/12-nov/strategy");
+  await expect(page.getByText("All rules kept", { exact: true })).toHaveClass(/text-laurel/);
+  await open(page, "/lab/app-shell/trade/11-nov/strategy");
+  await expect(page.getByText("Passed model", { exact: true })).toHaveClass(/text-muted-foreground/);
+});
+
 test("P1-4 / C4: Notebook trade note shows slim 1-row expandable Grade bar above the editor and Templates in folder nav", async ({ page }) => {
   await open(page, "/lab/app-shell/notebook/trade");
   await expect(page.getByRole("textbox", { name: "Trade note" })).toBeVisible();

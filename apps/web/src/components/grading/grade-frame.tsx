@@ -195,7 +195,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
               <span>{src.trades[slug]?.dateLabel ?? slug}</span>
               <span className="text-muted-foreground">
                 {s.verdict === "rule-break" ? "Rule break" : verdictLabel(s.verdict, s.snapshot?.score)}
-                {s.verdict === "ok" && s.snapshot ? ` · ${s.snapshot.score.passed}/${s.snapshot.score.total}` : ""}
+                {(s.verdict === "ok" || s.verdict === "rule-break") && s.snapshot ? ` · ${s.snapshot.score.passed}/${s.snapshot.score.total}` : ""}
                 {s.seconds !== null ? ` · ${s.seconds} s` : ""}
               </span>
             </li>

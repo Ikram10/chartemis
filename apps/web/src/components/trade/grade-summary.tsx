@@ -102,7 +102,12 @@ function VerdictBadge({ view }: { view: GradeView }) {
   if (verdict === "discretionary") {
     return <span className="type-label rounded-sm bg-raised px-2 py-0.5 font-medium text-muted-foreground">Discretionary</span>;
   }
-  return <span className="type-label rounded-sm bg-raised px-2 py-0.5 font-medium text-laurel">{verdictLabel(stored.open ? "open" : verdict, stored)}</span>;
+  const label = verdictLabel(stored.open ? "open" : verdict, stored);
+  return (
+    <span className={cn("type-label rounded-sm bg-raised px-2 py-0.5 font-medium", label === "All rules kept" ? "text-laurel" : "text-muted-foreground")}>
+      {label}
+    </span>
+  );
 }
 
 function HardBadge({ missed }: { missed: boolean }) {

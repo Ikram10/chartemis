@@ -47,6 +47,20 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await expect(page.getByText(/All rules kept · 5\/5/).first()).toBeVisible();
 });
 
+test("All graded keeps the saved score beside a rule break", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov/rule-break");
+  await expect(footer(page)).toContainText("4/5");
+  for (const key of ["s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
+  await expect(footer(page)).toContainText("ready to save");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  await page.getByLabel("Initial stop (needed for R)").fill("1.11979");
+  await page.getByLabel("Initial stop (needed for R)").press("Enter");
+  for (const key of ["a", "s", "Enter", "s", "Enter", "Enter"]) await page.keyboard.press(key);
+  await expect(page).toHaveURL(/\/lab\/grade\/done$/);
+  await expect(page.getByText(/Rule break · 4\/5/)).toBeVisible();
+});
+
 test("by mouse: Mark rest met per section, then for the whole trade (V1.1 P0-6)", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
@@ -120,6 +134,11 @@ test("one permitted miss passes the model without claiming full adherence", asyn
   await expect(footer(page)).toContainText("4/5");
   await expect(footer(page)).toContainText("Passed model");
   await expect(footer(page)).not.toContainText("All rules kept");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mobileVerdict = footer(page).locator("p").filter({ hasText: "4/5 Passed model" });
+  await expect(mobileVerdict).toBeVisible();
+  expect(await mobileVerdict.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
 });
 
 test("a missed hard rule asks for its reason, and Undo puts it back", async ({ page }) => {
