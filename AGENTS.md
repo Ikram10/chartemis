@@ -14,17 +14,17 @@ Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktree
 | Role | Scope | Independent review |
 |---|---|---|
 | Claude Code | Principal architect and normal backend owner. Review milestones and resolve cross-feature decisions. | Codex reviews Claude's changes. |
-| Antigravity Opus 5.5 | Acting technical reviewer and backend owner when Claude Code is unavailable. Use an explicit engineering or review session. | Codex reviews Opus changes. Review-only sessions never edit. |
+| Antigravity acting technical reviewer/engineer | Technical review or backend ownership only within Ikram's recorded delegation below. | Codex reviews acting engineer changes. Review-only sessions never edit. |
 | Antigravity Gemini Neon | Design audits, proposals, shared UI, fixture lab, screenshots, responsive and accessibility polish. No backend or handoff edits. | Codex and the technical reviewer. |
 | Codex | Written tickets for reports, filters, import parsers, performance, tests and approved UI work. No migrations, `supabase/**`, handoff edits or unapproved designs. | Technical reviewer plus Neon for UI. |
 
-**One backend owner at a time.** Claude Code normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. During Claude Code unavailability, Ikram authorises Antigravity Opus to take that role and final technical review. Record the switch and handback in GitHub before editing. The returning owner waits for handback. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migrations.
+**One backend owner at a time.** Claude Code normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. When Claude Code is unavailable, Antigravity may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. Record handback in GitHub before Claude Code resumes. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migration files.
 
 The active owner gives final technical review for other authors. For the owner's own PR, Codex gives independent technical review. No self-approval. Ikram decides on merge.
 
 Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
 
-Only Ikram merges GitHub PRs and approves database deployments, separately for staging and production. No agent may run remote Supabase MCP writes or DDL against staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). Never use `execute_sql` for writes or DDL or `apply_migration` on either project, even after approval. Use local tests and give Ikram the reviewed deployment steps.
+Only Ikram merges GitHub PRs and approves and runs each database deployment. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). This includes `execute_sql` writes and `apply_migration`, even after approval. Test locally and give Ikram the reviewed steps.
 
 ## 2. The flows
 
@@ -41,7 +41,8 @@ Only Ikram merges GitHub PRs and approves database deployments, separately for s
 - **Stacked PRs** are fine. Retarget each to `main` before it merges.
 - **PRs are the handoff.** Every PR description says: what changed, what was checked, what is left, and any question for Ikram.
 - **Only Ikram merges.** No agent pushes to `main`.
-- **Never** commit secrets (`.env*`, keys, credentials). Never apply a migration to prod, change Supabase or Vercel settings, or delete branches without Ikram's go-ahead.
+- No agent applies migrations or runs remote writes/DDL on staging or production; Ikram runs deployments. Never change Supabase/Vercel settings or delete branches without his go-ahead.
+- Never commit secrets (`.env*`, keys, credentials).
 
 ## 4. The handoff doc
 
@@ -55,7 +56,7 @@ Run what the change touches (commands in `CLAUDE.md`):
 - UI: `pnpm build`, the affected `pnpm e2e` specs, `pnpm screens` (both themes; add new lab routes to `apps/web/src/lab/routes.ts`).
 - Migrations: the matching `supabase/tests/*_rls.sql` (backend owner locally, Ikram on staging and production).
 - On Windows, `controls.test.ts` (calls `grep`) and `backtest-sql.test.ts` (LF line endings) fail locally and pass on Linux CI. Not a reason to change them.
-- `.claude/agents/*.md` are Claude's reviewer checklists. Gemini and Codex can read them as review guides for their own area.
+- `.claude/agents/*.md` are Claude's reviewer checklists. Gemini, Codex and the acting technical reviewer can use them for their areas.
 
 ## 6. Standing decisions (don't undo without asking Ikram)
 

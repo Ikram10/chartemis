@@ -4,7 +4,7 @@
 
 Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
 
-Only Ikram merges GitHub PRs and approves database deployments, separately for staging and production. No agent may run remote Supabase MCP writes or DDL against staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). Never use `execute_sql` for writes or DDL or `apply_migration` on either project, even after approval. Use local tests and give Ikram the reviewed deployment steps.
+Only Ikram merges GitHub PRs and approves and runs each database deployment. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). This includes `execute_sql` writes and `apply_migration`, even after approval. Test locally and give Ikram the reviewed steps.
 
 ## Start a task
 
@@ -15,7 +15,7 @@ Only Ikram merges GitHub PRs and approves database deployments, separately for s
 
 ## Technical ownership and review
 
-Claude Code is principal architect and default backend owner. When Claude Code is unavailable, Antigravity Opus 5.5 is authorised to take over technical review and backend ownership. Start separate review-only and engineering conversations. Record the acting owner on the affected GitHub issues or PRs, including reason, active branches, reserved migration numbers, outstanding checks and last verified deployment per environment. Check other open work before reserving a number. If the previous owner is offline, use the latest GitHub state and flag uncertain items to Ikram.
+Claude Code is principal architect and default backend owner. When Claude Code is unavailable, Antigravity may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. Start separate review-only and engineering conversations. Record the acting owner, reason, active branches, reserved migration numbers, outstanding checks and last verified deployment per environment. Check other open work before reserving a number. If the previous owner is offline, use the latest GitHub state and flag uncertainties to Ikram.
 
 Only the active owner writes migrations, live wiring and the handoff. On return, Opus stops new backend edits and records outstanding work and the transfer to Claude Code. Claude acknowledges before resuming. Keep branch authorship intact. A quota reset alone does not transfer work.
 

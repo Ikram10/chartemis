@@ -3,7 +3,7 @@
 Chartemis is a trading journal and analytics app for rule-based intraday traders, starting with prop-firm FX, indices and commodities traders. It began as Ikram's journal (EUR/USD and USD/CAD, FTMO on cTrader, UK time), and his setup is now the first set of templates. On 25 Nov 2026 it became a commercial product, with the app as the source of truth (`docs/research/ux-review.md`). Brand line: "Quantify the hunt."
 
 ## Read first, every session
-- @AGENTS.md — how Claude Code, Antigravity (Gemini) and Codex work together: roles, branches, reviews, standing decisions. Claude Code is principal architect and default backend owner. When unavailable, Antigravity Opus takes acting technical review and backend ownership under [the workflow](docs/agent-workflow.md). Codex independently reviews backend-owner PRs. Only Ikram merges and approves each database deployment.
+- @AGENTS.md — how Claude Code, Antigravity (Neon or acting technical reviewer/engineer) and Codex work together. Claude Code is principal architect and default backend owner. Any acting role requires Ikram's explicit instruction recorded on the GitHub issue or PR before review or backend edits. Follow [the workflow](docs/agent-workflow.md). Codex independently reviews backend-owner PRs. Only Ikram merges and approves and runs each database deployment.
 - @docs/00-handoff.md — where the project stands and what to do next
 - @docs/master-plan.md — decisions, stack, data model, phases (wins over anything older)
 - @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
@@ -33,7 +33,10 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 
 ## Commands (create in Phase 1, keep this list current)
 - `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
-- `pnpm db:types` (regenerate `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project) · `pnpm exec supabase db push` (Ikram only, with separate staging and production approval. Agents must never use remote Supabase MCP for writes or DDL)
+- `pnpm db:types` regenerates `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project. Only Ikram runs `pnpm exec supabase db push` on staging or production. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on either environment.
+
+**Remote RLS and verification tests (Ikram runs on staging/prod)**
+
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/allowlist_email.sql` (select-only checks of the allowlist functions, policy and grants; every row must show `passed: true`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/accounts_rls.sql` (account security checks, 0004–0011 and 0017: type categories, blueprints, Promote; always rolls back and always ends in an error, and it passes only when the message is `ALL_CHECKS_PASSED`)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/models_rls.sql` (models and the tag library, 0015: second-user isolation, no direct writes, stale revs, rule and tag refusals, idempotent creates and setup, delete and cascade; same rules: passes only on `ALL_CHECKS_PASSED`)
