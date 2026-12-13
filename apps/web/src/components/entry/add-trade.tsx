@@ -744,7 +744,7 @@ export function AddTrade({
               <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
               {session
                 ? `This pair is valued in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. Add a ${d.pipValueNeeded.instrumentCurrency} rate to the session (Edit session) to work out the result.`
-                : `This pair's pip value is in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. Add a pip value in ${d.pipValueNeeded.currency} to work out the result.`}
+                : `This pair's pip value is in ${d.pipValueNeeded.instrumentCurrency}, and the account is in ${d.pipValueNeeded.currency}. The ECB rate between them couldn't be read just now, so the result can't be worked out yet. Try again in a moment.`}
             </p>
           ) : d.r === null ? (
             <p className="type-label text-muted-foreground">

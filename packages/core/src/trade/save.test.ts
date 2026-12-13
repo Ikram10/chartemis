@@ -49,6 +49,8 @@ describe("tradePayload (Add trade → save_trade)", () => {
     expect("exitReason" in tradePayload({ ...base, exitReason: null })).toBe(false);
     const missed: EntryForm = { ...FORM, fills: [], missed: true, planned: { time: "2026-11-19T08:20", side: "Sell", entry: 1.08425 } };
     expect("exitReason" in tradePayload({ ...base, form: missed, derived: deriveEntry(missed, ctx), exitReason: "stop" })).toBe(false);
+    const fx = { from: "USD", rate: 0.78, date: "2026-11-18", source: "ecb" as const };
+    expect(tradePayload({ ...base, form: missed, derived: deriveEntry(missed, ctx), fx })).not.toHaveProperty("fx");
   });
 
   it("Q190: the sized balance rides only with a session, in cents, and only when it is a real balance", () => {

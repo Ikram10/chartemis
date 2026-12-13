@@ -6,11 +6,12 @@
  * `tradePayload`, `tradeProblems`) on the user's own accounts, instruments, models and settings, and
  * calls one 0018 function. A refusal comes back in plain words.
  */
-import { checkExcursionFills, NOTIONAL_BALANCE, tradePayload, tradeProblems } from "@chartemis/core";
+import { checkExcursionFills, NOTIONAL_BALANCE, pipValueCurrency, tradePayload, tradeProblems, type TradeFx } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { deriveTradeForm, entryFormOf, sessionFor } from "@/components/entry/entry-context";
 import type { SaveTradeResult } from "@/components/entry/add-trade";
 import { loadAccount } from "@/lib/accounts/data";
+import { ecbFx } from "@/lib/fx/ecb";
 import { requireUser } from "@/lib/auth/user";
 import { sessionEvents } from "@/lib/backtest/workbench";
 import { balanceBefore } from "@/lib/grading/equity";
@@ -82,7 +83,19 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
   if (account.backtest && !session) return { ok: false, message: "Choose a backtest session for this trade." };
   if (!account.backtest && parsed.backtestSessionId) return { ok: false, message: "Only a backtest account's trades belong to a session." };
   if (session && parsed.model !== session.modelId) return { ok: false, message: "A session's trades use its model." };
-  const derived = deriveTradeForm(parsed, ctx);
+  let derived = deriveTradeForm(parsed, ctx);
+  // Q115 (reopened, 0039): a live trade on an instrument valued in another currency converts at the
+  // ECB reference rate of the last day before it opened, worked out here and stored on the trade.
+  // The form's preview used the latest rate. With no rate (the ECB unreachable, or a currency it
+  // doesn't publish) a typed trade can't be priced, so Save says why and nothing is written.
+  let fx: TradeFx | null = null;
+  const instrument = ctx.instruments.find((i) => i.id === parsed.pair);
+  const from = instrument ? pipValueCurrency(instrument) : null;
+  if (!parsed.missed && !account.backtest && from && from !== account.currency.toUpperCase() && derived.openedAt) {
+    fx = await ecbFx(from, account.currency, derived.openedAt);
+    if (!fx) return { ok: false, message: `The ECB's ${from} to ${account.currency.toUpperCase()} rate for this trade couldn't be read just now. Try again in a moment.` };
+    derived = deriveTradeForm(parsed, ctx, fx ? { [fx.from]: fx.rate } : {});
+  }
   if (derived.missing.length) return { ok: false, message: `Still needed: ${derived.missing.join(" · ")}.` };
   const supabase = await createClient();
   // Q190: a session trade stores the session's running balance before it opened (as quick entry
@@ -108,6 +121,7 @@ async function writeTrade(form: unknown, id: unknown, existing: ExistingTrade | 
     // The rates it was worked out on (0031 refuses them if the session's changed since).
     fxRates: session?.rates ?? {},
     sizedBalance,
+    fx,
   });
   const problem = tradeProblems(payload)[0];
   if (problem) return { ok: false, message: problem };

@@ -31,3 +31,4 @@ export * from "./templates";
 export * from "./notebook";
 export * from "./attachments";
 export * from "./backtest";
+export * from "./fx/ecb";

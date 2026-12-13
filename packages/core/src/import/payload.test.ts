@@ -75,6 +75,16 @@ describe("importPayload (a cTrader position as import_trades saves it)", () => {
     expect(payloadOf(trade)).not.toHaveProperty("sizedBalance");
   });
 
+  it("Q115 reopened: on a live account, the ECB rate before it opened gives it an R, and is stored", () => {
+    const fx = { from: "USD", rate: 0.79, date: "2026-11-18", source: "ecb" as const };
+    const p = payloadOf(trade, { accountCurrency: "GBP", fx });
+    expect(p).toMatchObject({ rStatus: "ok", risk: expect.closeTo(790, 6), r: expect.closeTo(1950 / 790, 9), fx });
+    expect(p).not.toHaveProperty("fxRates");
+    expect(tradeProblems(p)).toEqual([]);
+    // Into a session, the session's rates win and no ECB rate is stored.
+    expect(payloadOf(trade, { accountCurrency: "GBP", fx, session: { rates: { USD: 0.8 }, sizedBalance: null } })).not.toHaveProperty("fx");
+  });
+
   it("USD/CAD: risk at the entry rate's pip value", () => {
     const t = tradeOf(row({ symbol: "USDCAD.raw", side: "Buy", volume: "10", close: "2026-11-19T11:57:00", closePrice: "1.39400", profit: "1434.72", commission: "-50.00", stop: "1.38900", target: "" }).replace(",1.08425,", ",1.39000,"));
     const p = payloadOf(t, { instrument: USDCAD });

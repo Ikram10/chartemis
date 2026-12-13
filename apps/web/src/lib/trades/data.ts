@@ -14,7 +14,8 @@ import { gradeView, ratingOf } from "@/lib/grading/view";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 import { excursionBreaks } from "@/lib/grading/data-flag";
 import { ratesOf } from "@/lib/backtest/rates";
-import { instrumentSpec } from "@chartemis/core";
+import { instrumentSpec, pipValueCurrency } from "@chartemis/core";
+import { latestEcbRates } from "@/lib/fx/ecb";
 
 /** What Add trade offers: the user's active accounts, instruments and models, and their settings. Reads only. */
 export const loadEntryContext = cache(async (pathname: string): Promise<EntryContext & { readonly selectedAccountId: string | null; readonly hasSettings: boolean }> => {
@@ -37,7 +38,13 @@ export const loadEntryContext = cache(async (pathname: string): Promise<EntryCon
   const instruments = saved.instruments.filter((i) => !i.archived);
   const pairOf = new Map(instruments.map((i) => [i.symbol.replace(/\W/g, "").toUpperCase(), i.id]));
   const moneyOf = new Map(accounts.map((a) => [a.id, CURRENCY_SYMBOL[a.currency]]));
+  // Q115 reopened (0039): the ECB's latest rates, read only when a live account's currency differs
+  // from an instrument's pip value currency, so the form can show R; a failed read shows none.
+  const liveCurrencies = [...new Set(active.filter((a) => !backtestTypes.has(a.typeId)).map((a) => a.currency.toUpperCase()))];
+  const pipCurrencies = new Set(instruments.map((i) => pipValueCurrency(i)));
+  const liveRates = liveCurrencies.some((c) => [...pipCurrencies].some((p) => p !== c)) ? await latestEcbRates(liveCurrencies) : {};
   return {
+    liveRates,
     accounts: active.map((a) => ({ id: a.id, label: a.name, currency: a.currency, backtest: backtestTypes.has(a.typeId) })),
     // Sessions open for new trades (Q181): not archived, and on a model that isn't archived (0027 refuses both).
     sessions: sessionRows.data

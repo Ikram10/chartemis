@@ -5,7 +5,8 @@
  * - risk uses the pip value at entry; profit is the file's (cTrader already converts each close);
  * - a pip value in another currency than the account's gives no R (Q115), and the file's P&L is kept,
  *   unless the import is into a backtest session with a fixed rate for that currency (Q199, Ikram
- *   9 Dec 2026): then risk uses the session's rate, as a typed session trade does (V1.2 P0-4);
+ *   9 Dec 2026): then risk uses the session's rate, as a typed session trade does (V1.2 P0-4); on a
+ *   live account, the ECB rate before it opened (Q115 reopened, 0039), stored on the trade as `fx`;
  * - an import into a session also sends the session's rates (compared under its lock, 0034) and the
  *   session balance each position opened on (Q190, `sizedBalance`);
  * - the stop is the file's when given, the one typed on the preview when the file's was moved, or
@@ -14,6 +15,7 @@
  *   positive); the entry fill carries none.
  */
 
+import type { TradeFx } from "../fx/ecb";
 import type { Instrument, TradingSettings } from "../settings/types";
 import { deriveSession, deriveWindow } from "../trade/derive";
 import { pipValueFor, type CurrencyRates } from "../trade/pip";
@@ -37,6 +39,11 @@ export interface ImportPayloadInput {
    * them) and the session balance before this position opened. Left out on a live account.
    */
   readonly session?: { readonly rates: CurrencyRates; readonly sizedBalance: number | null } | null;
+  /**
+   * Q115 (0039): on a live account, the ECB rate before this position opened, when its pip value is in
+   * another currency; risk (and so R) uses it, and it is stored on the trade. Ignored in a session.
+   */
+  readonly fx?: TradeFx | null;
 }
 
 export type ImportTradePayload = TradePayload & { readonly positionId: string };
@@ -66,7 +73,9 @@ export function importPayload(input: ImportPayloadInput): ImportTradePayload {
   const net = round(gross - commission - swap, 2);
   const quoteDivided = instrument.pipValue.kind === "quoteDivided";
   // Q115: null when the pip value is in another currency with no rate (a live account has none).
-  const pipValue = pipValueFor(instrument, input.accountCurrency, quoteDivided ? trade.entry : undefined, input.session?.rates);
+  const fx = input.session ? null : (input.fx ?? null);
+  const rates = input.session?.rates ?? (fx ? { [fx.from]: fx.rate } : undefined);
+  const pipValue = pipValueFor(instrument, input.accountCurrency, quoteDivided ? trade.entry : undefined, rates);
   const r =
     input.stop !== null && pipValue !== null
       ? computeR({ direction: trade.direction, entry: trade.entry, stop: input.stop, lots: trade.lots, pipSize: instrument.pipSize, pipValuePerLot: pipValue, grossPnl: gross, commission, swap })
@@ -103,5 +112,6 @@ export function importPayload(input: ImportPayloadInput): ImportTradePayload {
     positionId: trade.positionId,
     ...(input.session ? { fxRates: { ...input.session.rates } } : {}),
     ...(input.session && sizedBalanceOk(input.session.sizedBalance) ? { sizedBalance: Math.round(input.session.sizedBalance * 100) / 100 } : {}),
+    ...(fx ? { fx: { ...fx } } : {}),
   };
 }

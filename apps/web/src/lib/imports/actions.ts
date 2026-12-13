@@ -6,11 +6,12 @@
  * then calls 0018's `import_trades` / `undo_import`. Nothing the browser says about the trades is
  * trusted: Import parses the file again, and typed initial stops are checked with core `validateStop`.
  */
-import { importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, previewImport, validateStop, type ImportTrade, type Instrument } from "@chartemis/core";
+import { ecbRateFor, importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, pipValueCurrency, previewImport, validateStop, type EcbDay, type ImportTrade, type Instrument } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/user";
 import { loadAccount } from "@/lib/accounts/data";
 import { ratesOf } from "@/lib/backtest/rates";
+import { ecbDaysFor } from "@/lib/fx/ecb";
 import { balanceBefore, type EquityEvent } from "@/lib/grading/equity";
 import { loadTradingSettings } from "@/lib/settings/data";
 import type { Json } from "@/lib/supabase/database.types";
@@ -192,6 +193,19 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
     const events: EquityEvent[] = others.data.flatMap((x) => (x.closed_at && x.net !== null && !(x.position_id && inFile.has(x.position_id)) ? [{ at: new Date(x.closed_at).getTime(), kind: "trade" as const, amount: x.net }] : []));
     session = { rates: ratesOf(s.data.fx_rates), events };
   }
+  // Q115 (reopened, 0039): on a live account, a position on an instrument valued in another currency
+  // converts at the ECB reference rate of the last day before it opened, stored on the trade. The
+  // ECB's days are read once for the whole file. The ECB unreachable: the file waits. A currency it
+  // doesn't publish (or a gap over a week): the position imports with no R, keeping the file's P&L.
+  const accountCurrency = ctx.currency.toUpperCase();
+  const foreign = (t: ImportTrade) => {
+    const i = ctx.instruments.find((x) => x.symbol === t.symbol);
+    return i ? pipValueCurrency(i) !== accountCurrency : false;
+  };
+  const needEcb = !session && trades.some(foreign);
+  const ecbDays: EcbDay[] = needEcb ? await ecbDaysFor(trades.filter(foreign).map((t) => t.openAt)) : [];
+  // An outage never imports these positions with no R: a merge would wipe the R a trade already has.
+  if (needEcb && !ecbDays.length) return { ok: false, message: "The ECB's exchange rates couldn't be read just now, and this file has trades valued in another currency. Try again in a moment." };
   const payloads = [];
   // Positions whose initial stop was typed in the preview: confirmed by the trader (0037).
   const typedStops: { position_id: string; stop: number }[] = [];
@@ -218,7 +232,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       }
       else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else stop = null;
-    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null }));
+    const from = pipValueCurrency(instrument);
+    const fx = session ? null : ecbRateFor(ecbDays, from, accountCurrency, t.openAt);
+    // A missing cross can leave a new unsupported currency unpriced, but must never erase an existing result.
+    if (!session && kept && from !== accountCurrency && !fx) {
+      return { ok: false, message: `Position ${t.positionId}: no ECB rate was available to update this trade. Nothing was imported.` };
+    }
+    payloads.push(importPayload({ id: crypto.randomUUID(), accountId: ctx.accountId, accountCurrency: ctx.currency, instrument, settings: ctx.settings, trade: t, stop, target, session: session ? { rates: session.rates, sizedBalance: null } : null, fx }));
   }
   if (session) {
     const ev = session.events;
