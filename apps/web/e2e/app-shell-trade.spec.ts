@@ -98,7 +98,7 @@ test("4C-ii / C4: a graded trade's Strategy tab renders one unified GradeSummary
   await open(page, "/lab/app-shell/trade/16-nov");
   await page.getByRole("tab", { name: "Strategy" }).click();
   const grade = page.locator("section[aria-labelledby=trade-rubric]");
-  await expect(grade).toContainText("4/5 stars");
+  await expect(grade).toContainText("4/5 sections");
   await expect(grade).toContainText("Rule break");
   await expect(grade.getByRole("link", { name: "Grade again" })).toBeVisible();
   // Unified single Grade card: hard rules render inline with no separate #trade-sections or #trade-hard-rules cards.
@@ -110,6 +110,13 @@ test("4C-ii / C4: a graded trade's Strategy tab renders one unified GradeSummary
   await page.getByRole("tab", { name: "Strategy" }).click();
   await expect(page.locator("section[aria-labelledby=trade-rubric]")).toContainText("Not graded yet");
   await expect(page.locator("section[aria-labelledby=trade-rubric]").getByRole("link", { name: "Grade", exact: true })).toBeVisible();
+});
+
+test("only full adherence earns the laurel text colour", async ({ page }) => {
+  await open(page, "/lab/app-shell/trade/12-nov/strategy");
+  await expect(page.getByText("All rules kept", { exact: true })).toHaveClass(/text-laurel/);
+  await open(page, "/lab/app-shell/trade/11-nov/strategy");
+  await expect(page.getByText("Passed model", { exact: true })).toHaveClass(/text-muted-foreground/);
 });
 
 test("P1-4 / C4: Notebook trade note shows slim 1-row expandable Grade bar above the editor and Templates in folder nav", async ({ page }) => {

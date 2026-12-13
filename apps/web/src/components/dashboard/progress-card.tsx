@@ -42,7 +42,7 @@ export function ProgressCardBody({
         </p>
         <div
           role="meter"
-          aria-label={today.decided ? `Today's score: ${today.met} of ${today.decided} decided rules met, ${today.open} open` : `Today's score: nothing decided yet, ${today.open} open`}
+          aria-label={today.decided ? `Today's score: ${today.met} of ${today.decided} daily checks met, ${today.open} open` : `Today's score: nothing decided yet, ${today.open} open`}
           aria-valuemin={0}
           aria-valuemax={Math.max(today.decided, 1)}
           aria-valuenow={today.met}
@@ -54,7 +54,7 @@ export function ProgressCardBody({
         {norm !== null ? <p className="type-label text-muted-foreground tabular-nums">30-day average {Math.round(norm * 100)}%</p> : null}
       </div>
       <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm", className: "self-end" })}>
-        Today&apos;s rules
+        Today&apos;s checks
       </Link>
     </>
   );

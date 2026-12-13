@@ -2,7 +2,7 @@ import { LaurelGlyph } from "@/components/glyphs/glyphs";
 
 /** The words under the discipline streak (audit P2-1): what keeps it going, in one place. */
 export const DISCIPLINE_STREAK_TIP =
-  "Weekdays you closed in your journal with every rule kept. A journaled day with no trades counts. A missed rule, or a trading day you didn't close, starts it again. Today counts once you close it.";
+  "Weekdays you closed in your journal with no missed daily checks. No-trade days count too. Missing a check or leaving a trading day open resets the streak. Today counts once you close it.";
 
 /**
  * The quiet mark beside a discipline streak (audit P2-1): a small bronze laurel with the highest

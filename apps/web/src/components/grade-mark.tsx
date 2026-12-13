@@ -5,6 +5,7 @@ import { AlertTriangle, Star } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { isSmallSample } from "@/components/sample-size";
+import { gradeMarkLabel } from "@/lib/grading/labels";
 import { formatR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -200,8 +201,6 @@ export function ExecutionStarsPicker({
   );
 }
 
-const SPOKEN: Record<LetterGrade, string> = { "A+": "Within the rules, A+", A: "Within the rules", B: "Within the rules", X: "Rule break" };
-
 export function GradeMark({
   letter,
   score,
@@ -250,11 +249,11 @@ export function GradeMark({
   const text = size === "lg" ? "text-lg" : size === "sm" ? "text-xs" : "text-sm";
   const kept = score && score.total ? `${score.passed}/${score.total}` : null;
 
+  const mark = gradeMarkLabel(letter, score);
   if (starMode) {
     const labelParts = [
       typeof executionStars === "number" ? `${executionStars} of 5 stars, your execution rating` : "Not rated",
-      kept ? `${kept} rules kept` : null,
-      letter === "A+" ? "A+" : letter === "X" ? "Rule break" : null,
+      mark,
       detail,
     ].filter(Boolean);
     const label = labelParts.join(" · ");
@@ -281,7 +280,7 @@ export function GradeMark({
   }
 
   if (letter === null && !kept) return null;
-  const label = [kept ? `${kept} rules kept` : null, letter ? SPOKEN[letter] : null, detail].filter(Boolean).join(" · ");
+  const label = [mark, detail].filter(Boolean).join(" · ");
 
   if (align) {
     return (
@@ -323,7 +322,7 @@ export function GradeMark({
   );
 }
 
-/** The trade's rules-vs-results chip; "Broke rules · won" carries the ochre ⚠ (cell to watch). */
+/** The trade's rules-vs-results chip; "Rule break · won" carries the ochre ⚠ (cell to watch). */
 export function OutcomeChip({ outcome, className }: { outcome: ProcessOutcome; className?: string }) {
   const o = PROCESS_OUTCOME_LABELS[outcome];
   return (
@@ -353,10 +352,10 @@ const sumNetR = (a: OutcomeCell, b: OutcomeCell, c: OutcomeCell) => {
 
 /**
  * Rules vs results (12 Dec 2026, replacing Process vs outcome):
- * - Hero figure: % within the rules · of N
- * - Expectancy gap headline: average net R per trade for Kept rules vs Broke rules (greyed under 10)
- * - True 2×2 matrix: rows Kept rules / Broke rules, columns Won / Lost, cells shaded by count in
- *   neutral ink tint (never laurel/terracotta), with ochre ⚠ on Broke rules · won.
+ * - Hero figure: % passed model · of N
+ * - Expectancy gap headline: average net R per trade for Passed model vs Rule break (greyed under 10)
+ * - True 2×2 matrix: rows Passed model / Rule break, columns Won / Lost, cells shaded by count in
+ *   neutral ink tint (never laurel/terracotta), with ochre ⚠ on Rule break · won.
  */
 export function ProcessMix({
   cells,
@@ -402,7 +401,7 @@ export function ProcessMix({
   };
 
   const spoken = [
-    `${label}: ${pct === null ? "nothing graded" : `${pct}% within the rules, of ${total}`}`,
+    `${label}: ${pct === null ? "nothing graded" : `${pct}% passed model, of ${total}`}`,
     ...(["earned-win", "good-loss", "lucky-win", "earned-loss"] as const).map(
       (o) => `${PROCESS_OUTCOME_LABELS[o].label} ${cells[o].trades}${cells[o].trades ? `, ${r(cells[o].netR)}` : ""}`,
     ),
@@ -423,12 +422,12 @@ export function ProcessMix({
           <span className="type-figure text-foreground" data-within>
             {pct === null ? "—" : `${pct}%`}
           </span>
-          <span className="type-label text-muted-foreground">within the rules{total ? ` · of ${total}` : ""}</span>
+          <span className="type-label text-muted-foreground">passed model{total ? ` · of ${total}` : ""}</span>
         </div>
         {total > 0 ? (
           <p className="type-micro tabular-nums text-muted-foreground">
             <span>
-              Kept rules:{" "}
+              Passed model:{" "}
               <span className={cn("font-medium", !isSmallSample(keptRow.n) && "text-foreground")}>
                 {keptRow.avgR === null ? "—" : `${formatR(keptRow.avgR)} a trade`}
               </span>{" "}
@@ -436,7 +435,7 @@ export function ProcessMix({
             </span>
             <span className="mx-1.5">·</span>
             <span>
-              Broke rules:{" "}
+              Rule break:{" "}
               <span className={cn("font-medium", !isSmallSample(brokeRow.n) && "text-foreground")}>
                 {brokeRow.avgR === null ? "—" : `${formatR(brokeRow.avgR)} a trade`}
               </span>{" "}
@@ -449,16 +448,16 @@ export function ProcessMix({
         <span />
         <span className="type-micro px-1 text-muted-foreground">Won</span>
         <span className="type-micro px-1 text-muted-foreground">Lost</span>
-        <span className="type-micro pr-2 text-muted-foreground">Kept rules</span>
+        <span className="type-micro pr-2 text-muted-foreground">Passed model</span>
         {cell("earned-win")}
         {cell("good-loss")}
-        <span className="type-micro pr-2 text-muted-foreground">Broke rules</span>
+        <span className="type-micro pr-2 text-muted-foreground">Rule break</span>
         {cell("lucky-win")}
         {cell("earned-loss")}
       </div>
       {be ? (
         <figcaption className="type-micro tabular-nums text-muted-foreground" aria-hidden>
-          {be} breakeven · {cells["kept-breakeven"].trades} kept, {cells["broke-breakeven"].trades} broke rules
+          {be} breakeven · {cells["kept-breakeven"].trades} passed model, {cells["broke-breakeven"].trades} rule {cells["broke-breakeven"].trades === 1 ? "break" : "breaks"}
         </figcaption>
       ) : null}
     </figure>

@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatR, pairLabel } from "@/lib/format";
 import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
+import { verdictLabel } from "@/lib/grading/labels";
 import { savedJustNow } from "@/lib/grading/moment";
 import { cn } from "@/lib/utils";
 import { GradePanel } from "./grade-panel";
@@ -149,8 +150,6 @@ export function GradeHome() {
   return <GradeFrame current={next ?? undefined}>{next ? <GradePanel key={next} slug={next} /> : <AllGraded />}</GradeFrame>;
 }
 
-const VERDICT_SHORT = { ok: "Within the rules", "rule-break": "Rule break", discretionary: "Discretionary", open: "Not fully graded" } as const;
-
 /**
  * The empty queue (ux-review L1): calm, with what was done and one next step. Opened directly (as
  * the screen capture does) with nothing graded, it grades the queue as a labelled sample.
@@ -170,7 +169,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
   const entries = Object.entries(saved);
   const times = entries.map(([, s]) => s.seconds).filter((x): x is number => x !== null);
   const average = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
-  // The day in one line (audit P2-2): within the rules over rule-following grades, and A+.
+  // The day in one line (audit P2-2): model passes over rule-following grades, and A+.
   const ruled = entries.filter(([, s]) => s.verdict === "ok" || s.verdict === "rule-break");
   const within = ruled.filter(([, s]) => s.verdict === "ok").length;
   const aPlus = ruled.filter(([, s]) => s.aPlus).length;
@@ -195,7 +194,8 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
             <li key={slug} className="flex justify-between gap-3 tabular-nums">
               <span>{src.trades[slug]?.dateLabel ?? slug}</span>
               <span className="text-muted-foreground">
-                {VERDICT_SHORT[s.verdict]}
+                {s.verdict === "rule-break" ? "Rule break" : verdictLabel(s.verdict, s.snapshot?.score)}
+                {(s.verdict === "ok" || s.verdict === "rule-break") && s.snapshot ? ` · ${s.snapshot.score.passed}/${s.snapshot.score.total}` : ""}
                 {s.seconds !== null ? ` · ${s.seconds} s` : ""}
               </span>
             </li>
@@ -205,7 +205,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
       {ruled.length ? (
         // Over this session's grades, as the line above says; Close sums the whole day.
         <p className="type-figure">
-          {within} of {ruled.length} within the rules{aPlus ? ` · ${aPlus} A+` : ""}
+          {within} of {ruled.length} passed the model{aPlus ? ` · ${aPlus} A+` : ""}
           {entries.length > ruled.length ? <span className="type-label block text-muted-foreground">{entries.length - ruled.length} discretionary left out</span> : null}
         </p>
       ) : null}

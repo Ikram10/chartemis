@@ -1,6 +1,7 @@
 "use client";
 
-import { activeGroups, activeRules, VERDICT_LABELS } from "@chartemis/core";
+import { verdictLabel } from "@/lib/grading/labels";
+import { activeGroups, activeRules } from "@chartemis/core";
 import { MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { GradeMark } from "@/components/grade-mark";
@@ -264,14 +265,14 @@ function Trades({ entry }: { entry: ModelEntry }) {
                 </td>
                 <td className="py-2 text-right tabular-nums">
                   <GradeMark
-                    letter={trade.aPlus ? "A+" : verdict === "rule-break" ? "X" : verdict === "ok" ? "A" : null}
+                    letter={trade.aPlus ? "A+" : verdict === "rule-break" ? "X" : verdict === "ok" ? (trade.passed === trade.total ? "A" : "B") : null}
                     score={{ passed: trade.passed, total: trade.total }}
                     discretionary={verdict === "discretionary"}
                     size="sm"
                     className="justify-end"
                   />
                 </td>
-                <td className={cn("py-2 pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{VERDICT_LABELS[verdict]}</td>
+                <td className={cn("py-2 pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{verdictLabel(verdict, trade)}</td>
               </tr>
             );
           })}

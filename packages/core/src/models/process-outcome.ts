@@ -2,32 +2,27 @@ import { tradeResult, type TradeResult } from "../stats/result";
 import type { LetterGrade } from "./letter";
 
 /**
- * Process vs outcome (Ikram, 11 Dec 2026): a graded trade is judged on whether it kept its rules,
- * and its result is shown beside that, never blended into it. The four results a coach uses:
- * - Earned win: kept the rules, won;
- * - Good loss: kept the rules, lost (the right trade; losses are part of the edge);
- * - Lucky win: broke the rules, won (profit the rules didn't earn);
- * - Earned loss: broke the rules, lost.
- * A breakeven (±0.1R) reads "kept rules, breakeven" or "broke rules, breakeven".
+ * Rules vs results groups full and partial passes together. The original keys and `kept`
+ * flag are also used by saved filters. Neither implies that every rule was kept.
  * Worked out on read from the stored grade (its verdict, kept in `LetterGrade`: ✕ = a rule break)
  * and the trade's result, so no saved grade changes (non-negotiable 3). A discretionary trade, an
  * ungraded one, or one with no R has none: it sits apart.
  */
 export type ProcessOutcome = "earned-win" | "good-loss" | "lucky-win" | "earned-loss" | "kept-breakeven" | "broke-breakeven";
 
-/** Best first: the two kept-rules results, then the two rule breaks, then breakevens. */
+/** Best first: the two model passes, then the two rule breaks, then breakevens. */
 export const PROCESS_OUTCOME_ORDER: readonly ProcessOutcome[] = ["earned-win", "good-loss", "lucky-win", "earned-loss", "kept-breakeven", "broke-breakeven"];
 
 export const PROCESS_OUTCOME_LABELS: Readonly<Record<ProcessOutcome, { readonly label: string; readonly kept: boolean; readonly description: string }>> = {
-  "earned-win": { label: "Kept rules · won", kept: true, description: "Kept your rules and won." },
-  "good-loss": { label: "Kept rules · lost", kept: true, description: "Kept your rules and lost." },
-  "lucky-win": { label: "Broke rules · won", kept: false, description: "Broke a rule and won." },
-  "earned-loss": { label: "Broke rules · lost", kept: false, description: "Broke a rule and lost." },
-  "kept-breakeven": { label: "Kept rules · breakeven", kept: true, description: "Kept your rules; closed within ±0.1R." },
-  "broke-breakeven": { label: "Broke rules · breakeven", kept: false, description: "Broke a rule; closed within ±0.1R." },
+  "earned-win": { label: "Passed model · won", kept: true, description: "Passed the model and won." },
+  "good-loss": { label: "Passed model · lost", kept: true, description: "Passed the model and lost." },
+  "lucky-win": { label: "Rule break · won", kept: false, description: "Broke a rule and won." },
+  "earned-loss": { label: "Rule break · lost", kept: false, description: "Broke a rule and lost." },
+  "kept-breakeven": { label: "Passed model · breakeven", kept: true, description: "Passed the model and closed within ±0.1R." },
+  "broke-breakeven": { label: "Rule break · breakeven", kept: false, description: "Broke a rule and closed within ±0.1R." },
 };
 
-/** Whether a stored grade kept its rules: true within the rules, false on a rule break, null with no grade class. */
+/** Whether a stored grade passed its model: true for a full or partial pass, false on a rule break, null with no grade class. */
 export function keptRules(grade: LetterGrade | null): boolean | null {
   return grade === null ? null : grade !== "X";
 }

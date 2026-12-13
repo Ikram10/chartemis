@@ -63,7 +63,7 @@ test("12 Oct: stop equals entry, so No stop and no R figure; MFE gets a data-qua
 test("16 Nov: the rubric shows 4/5, the star II reason and the automatic fail", async ({ page }) => {
   await openTrade(page, "/lab/trade/16-nov?tab=strategy");
   const rubric = visible(page, "section[aria-labelledby=trade-rubric]");
-  await expect(rubric).toContainText("4/5 stars");
+  await expect(rubric).toContainText("4/5 sections");
   await expect(rubric).toContainText("Automatic fail");
   await expect(rubric).toContainText("after the 12:36 limit");
   // The model's hard rules (its automatic fails), with the grading statuses.

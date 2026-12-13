@@ -182,7 +182,7 @@ test("V1.2 P2-a: trades in pips and points turn the pips view off and read in R;
   await expect(page.getByRole("heading", { name: "Cumulative gross ticks" })).toBeVisible();
 });
 
-test("Rules vs results: the Scores card tab shows % within the rules and a 2×2 with net R, and the filter narrows it", async ({ page }) => {
+test("Rules vs results: the Scores card tab shows % passed model and a 2×2 with net R, and the filter narrows it", async ({ page }) => {
   await page.goto("/lab/app-shell/with-trades");
   const scores = page.getByRole("region", { name: "Scores" });
   await scores.getByRole("tab", { name: "Rules vs results" }).click();
@@ -191,13 +191,13 @@ test("Rules vs results: the Scores card tab shows % within the rules and a 2×2 
   await expect(mix.locator("[data-within]")).toHaveText("82%");
   await expect(mix).toHaveAttribute(
     "aria-label",
-    "Rules vs results: 82% within the rules, of 11; Kept rules · won 4, +13.00R; Kept rules · lost 2, −2.11R; Broke rules · won 0; Broke rules · lost 2, −2.11R; 3 breakeven",
+    "Rules vs results: 82% passed model, of 11; Passed model · won 4, +13.00R; Passed model · lost 2, −2.11R; Rule break · won 0; Rule break · lost 2, −2.11R; 3 breakeven",
   );
   await expect(mix.locator('[data-outcome="lucky-win"] svg')).toHaveCount(0);
   // The filter keeps only the results picked.
   await page.goto("/lab/app-shell/with-trades?outcome=earned-win");
   await scores.getByRole("tab", { name: "Rules vs results" }).click();
-  await expect(mix).toHaveAttribute("aria-label", "Rules vs results: 100% within the rules, of 4; Kept rules · won 4, +13.00R; Kept rules · lost 0; Broke rules · won 0; Broke rules · lost 0");
+  await expect(mix).toHaveAttribute("aria-label", "Rules vs results: 100% passed model, of 4; Passed model · won 4, +13.00R; Passed model · lost 0; Rule break · won 0; Rule break · lost 0");
 });
 
 test("once trades exist the Dashboard has two labelled bands (audit P2-8)", async ({ page }) => {

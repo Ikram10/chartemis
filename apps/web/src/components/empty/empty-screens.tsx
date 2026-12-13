@@ -223,7 +223,7 @@ function EmptyProgress() {
               <span className="type-body text-muted-foreground">days</span>
             </p>
           )}
-          <p className="type-label text-muted-foreground">Close today in your journal with every rule kept to start it.</p>
+          <p className="type-label text-muted-foreground">The streak starts when you close a weekday with no missed daily checks.</p>
         </section>
         <section aria-labelledby="empty-today" className="card-surface flex flex-col gap-4 p-5">
           <h2 id="empty-today" className="type-label text-muted-foreground">

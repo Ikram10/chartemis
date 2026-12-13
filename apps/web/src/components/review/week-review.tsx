@@ -55,7 +55,7 @@ function DayStrip({ days }: { days: readonly ReviewDayTile[] }) {
           `${d.weekday} ${d.dom}`,
           d.trades ? `${plural(d.trades, "trade")}${d.r !== null ? `, ${signedR(d.r)}` : ""}` : "no trades",
           d.journaled ? "journaled" : "not journaled",
-          d.disciplined === true ? "Progress rules kept" : d.disciplined === false ? "streak broken" : null,
+          d.disciplined === true ? "Daily checks met" : d.disciplined === false ? "streak broken" : null,
         ]
           .filter(Boolean)
           .join(", ");
@@ -128,7 +128,7 @@ function TheWeek({ v }: { v: RepWeekReview }) {
           <h2 id="review-week" className="type-card-title">
             The week
           </h2>
-          <p className="type-label text-muted-foreground">{quiet ? "No trades this week. Journaled days still count toward your streak." : `${plural(f.trades, "trade")} · net R after costs`}</p>
+          <p className="type-label text-muted-foreground">{quiet ? "No trades this week. Journaled days with no missed daily checks still count toward your streak." : `${plural(f.trades, "trade")} · net R after costs`}</p>
         </div>
         {!quiet && f.net ? (
           <div className="flex flex-col items-end gap-0.5">
@@ -144,7 +144,7 @@ function TheWeek({ v }: { v: RepWeekReview }) {
           <NotebookPen aria-hidden strokeWidth={1.5} className="size-3.5" /> Journaled
         </span>
         <span className="inline-flex items-center gap-1">
-          <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" /> Progress rules kept
+          <Check aria-hidden strokeWidth={2} className="size-3.5 text-foreground" /> Daily checks met
         </span>
         <span className="inline-flex items-center gap-1">
           <X aria-hidden strokeWidth={2} className="size-3.5 text-ochre" /> Streak broken
@@ -152,8 +152,8 @@ function TheWeek({ v }: { v: RepWeekReview }) {
       </p>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-4 sm:grid-cols-4">
         <Stat label="Discipline streak" value={f.streak.current} note={`best ${f.streak.best}`} />
-        <Stat label="Days on plan" value={`${f.disciplined} of 5`} />
-        <Stat label="Journaled" value={`${f.journaled} of 5`} />
+        <Stat label="Daily checks met" value={`${f.disciplined} of 5`} />
+        <Stat label="Journaled days" value={`${f.journaled} of 5`} />
         {quiet ? null : <Stat label="Discipline score" value={f.discipline.score === null ? "—" : Math.round(f.discipline.score)} note={`of ${f.discipline.graded} graded`} />}
       </dl>
       {v.recapHref ? (

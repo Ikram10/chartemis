@@ -27,7 +27,7 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
   // A = all met, S + Enter = a setup, S + Enter = the trend side, E + Enter = an emotion.
   for (const key of ["a", "s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
-  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page)).toContainText("All rules kept");
   await expect(footer(page)).toContainText("ready to save");
   await page.keyboard.press("Enter");
 
@@ -44,6 +44,21 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await expect(page).toHaveURL(/\/lab\/grade\/done$/);
   await expect(page.getByRole("heading", { name: "All graded" })).toBeVisible();
   await expect(page.getByText(/2 trades graded this session/)).toBeVisible();
+  await expect(page.getByText(/All rules kept · 5\/5/).first()).toBeVisible();
+});
+
+test("All graded keeps the saved score beside a rule break", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov/rule-break");
+  await expect(footer(page)).toContainText("4/5");
+  for (const key of ["s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
+  await expect(footer(page)).toContainText("ready to save");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  await page.getByLabel("Initial stop (needed for R)").fill("1.11979");
+  await page.getByLabel("Initial stop (needed for R)").press("Enter");
+  for (const key of ["a", "s", "Enter", "s", "Enter", "Enter"]) await page.keyboard.press(key);
+  await expect(page).toHaveURL(/\/lab\/grade\/done$/);
+  await expect(page.getByText(/Rule break · 4\/5/)).toBeVisible();
 });
 
 test("by mouse: Mark rest met per section, then for the whole trade (V1.1 P0-6)", async ({ page }) => {
@@ -54,15 +69,15 @@ test("by mouse: Mark rest met per section, then for the whole trade (V1.1 P0-6)"
   expect(before).toBeGreaterThan(1);
   await sectionButtons.first().click();
   await expect(sectionButtons).toHaveCount(before - 1);
-  await expect(footer(page)).not.toContainText("Within the rules");
+  await expect(footer(page)).not.toContainText("All rules kept");
   await footer(page).getByRole("button", { name: /^Mark all \d+ met/ }).click();
   await expect(sectionButtons).toHaveCount(0);
-  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page)).toContainText("All rules kept");
   await expect(footer(page).getByRole("button", { name: /^Mark all \d+ met/ })).toHaveCount(0);
   // The button stays where it was, so nothing slides under the pointer (ux-review).
   await expect(footer(page).getByRole("button", { name: /^All marked/ })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Control+z");
-  await expect(footer(page)).not.toContainText("Within the rules");
+  await expect(footer(page)).not.toContainText("All rules kept");
 });
 
 test("a clean trade by mouse from the left column: Mark all met, the needed tags, Save (V1.1 quick picks)", async ({ page }) => {
@@ -109,11 +124,28 @@ test("the score and Save sit in the left rail from 1024px, and in the bottom bar
   await expect(footer(page).getByRole("button", { name: /^Save & next/ })).toBeVisible();
 });
 
+test("one permitted miss passes the model without claiming full adherence", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  await page.keyboard.press("a");
+  await expect(footer(page)).toContainText("All rules kept");
+  const check = page.locator("li[data-key]").filter({ has: page.getByRole("radio", { name: "N/A" }) }).first();
+  await check.getByRole("radio", { name: "Missed" }).click();
+  await expect(footer(page)).toContainText("4/5");
+  await expect(footer(page)).toContainText("Passed model");
+  await expect(footer(page)).not.toContainText("All rules kept");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mobileVerdict = footer(page).locator("p").filter({ hasText: "4/5 Passed model" });
+  await expect(mobileVerdict).toBeVisible();
+  expect(await mobileVerdict.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+});
+
 test("a missed hard rule asks for its reason, and Undo puts it back", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
   await page.keyboard.press("a");
-  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page)).toContainText("All rules kept");
   // Move down to the first group with a hard rule, and press that rule's key.
   const sections = page.locator("section:has(> ul)");
   let digit = "";
@@ -125,10 +157,20 @@ test("a missed hard rule asks for its reason, and Undo puts it back", async ({ p
   expect(digit).toMatch(/^[1-9]$/);
   await page.keyboard.press(digit);
   await expect(page.getByLabel("Reason (needed for a hard rule)")).toBeFocused();
+  await expect(footer(page)).toContainText("4/5");
   await expect(footer(page)).toContainText("Rule break, review required");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+z");
-  await expect(footer(page)).toContainText("Within the rules");
+  await expect(footer(page)).toContainText("All rules kept");
+});
+
+test("the 375px verdict fits a 4/5 hard miss without truncation", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov/rule-break");
+  const mark = footer(page).getByText("Rule break", { exact: true });
+  await expect(mark).toBeVisible();
+  await expect(footer(page)).toContainText("4/5");
+  expect(await mark.evaluate((el) => el.parentElement!.scrollHeight <= el.parentElement!.clientHeight)).toBe(true);
 });
 
 test("discretionary reads Discretionary and flags the risk cap", async ({ page }) => {
