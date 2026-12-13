@@ -8,6 +8,7 @@
 import { DraftConflictNote } from "./draft-conflict";
 import {
   activeGroups,
+  keyableRules,
   RULES,
   AUTO_CHECK_LABELS,
   RULE_KIND_LABELS,
@@ -68,6 +69,7 @@ const RESULT_LABEL: Readonly<Record<RuleResult, string>> = { met: "Met", missed:
 function RuleRow({
   rule,
   keyNumber,
+  nextRef,
   result,
   reason,
   onSet,
@@ -79,6 +81,7 @@ function RuleRow({
   rule: ModelRule;
   /** The number key that picks this rule in the focused section; on the row as data, never shown. */
   keyNumber: number | null;
+  nextRef?: React.Ref<HTMLButtonElement>;
   result: RuleResult | undefined;
   reason: string;
   onSet: (r: RuleResult) => void;
@@ -153,6 +156,7 @@ function RuleRow({
             return (
               <button
                 key={o}
+                ref={idx === 0 ? nextRef : undefined}
                 type="button"
                 role="radio"
                 aria-checked={checked}
@@ -160,6 +164,7 @@ function RuleRow({
                 onClick={() => onSet(o)}
                 className={cn(
                   "type-label inline-flex h-7 items-center gap-1 rounded-sm px-2 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
+                  nextRef && idx === 0 && "focus:outline-2 focus:outline-offset-2 focus:outline-ring",
                   look.className,
                 )}
               >
@@ -444,8 +449,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null ? el : null);
   const tagGroup = (id: string) => shown(quickGroups.current.get(id)) ?? chipGroups.current.get(id);
   const groups = v.model ? activeGroups(v.model) : [];
-  // Keys move only between groups that have something to grade now.
-  const navigable = groups.map((g, i) => (keyedRules(g.rules, v.outcome, draft.results).length ? i : -1)).filter((i) => i >= 0);
+  // Only the number shortcuts stop at nine. Navigation and folding use the whole section.
+  const applicable = groups.map((g) => keyableRules(g.rules, v.outcome, draft.results));
+  const navigable = applicable.map((rules, i) => (rules.length ? i : -1)).filter((i) => i >= 0);
   const cur = navigable.includes(current) ? current : (navigable[0] ?? 0);
   const stopInput = useRef<HTMLInputElement>(null);
   const modelGroup = useRef<HTMLDivElement>(null);
@@ -471,8 +477,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // Kept up while rendering (React's "adjust state on render" pattern), so a section is marked worked
   // before the render that would fold it.
   const workedNow = groups
-    .filter((g) => {
-      const k = keyedRules(g.rules, v.outcome, draft.results);
+    .filter((g, i) => {
+      const k = applicable[i]!;
       return k.length > 0 && !k.every((r) => draft.results[r.id] === "met") && !worked.has(g.id);
     })
     .map((g) => g.id);
@@ -499,8 +505,16 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
-  // Rules still blank across the model: what "Mark rest met" (A) would fill (V1.1 P0-6).
-  const restBlank = groups.reduce((n, g) => n + keyedRules(g.rules, v.outcome, draft.results).filter((r) => draft.results[r.id] === undefined).length, 0);
+  const unanswered = applicable.flat().filter((r) => draft.results[r.id] === undefined);
+  const restBlank = unanswered.length;
+  const nextRule = useRef<HTMLButtonElement>(null);
+  const focusNextRule = () => {
+    const button = nextRule.current;
+    if (!button) return;
+    // Focus makes this section current. Centre the whole rule after the previous section can fold.
+    button.focus({ preventScroll: true });
+    requestAnimationFrame(() => button.closest("li")?.scrollIntoView({ block: "center" }));
+  };
   // A Save click right after a mark is a double-click, not a decision to save (ux-review, V1.1 P0-6).
   const markedAt = useRef(Number.NEGATIVE_INFINITY);
   /** `at` is the click's event time; a key press has none (no double-click to guard). */
@@ -616,10 +630,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     if (p.startsWith("Set the stop")) return focus(stopInput.current);
     const needed = offered.find((c) => p.startsWith(`${c.label}:`));
     if (needed) return focus(tagGroup(needed.id)?.querySelector<HTMLButtonElement>("button"));
-    if (/still to grade/.test(p)) {
-      const gi = navigable.find((i) => keyedRules(groups[i]!.rules, v.outcome, draft.results).some((r) => draft.results[r.id] === undefined));
-      if (gi !== undefined) setCurrent(gi);
-    }
+    if (/still to grade/.test(p)) focusNextRule();
   };
 
   // The current group stays in view, clear of the sticky footer, and is announced.
@@ -632,7 +643,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       loaded.current = true;
       return;
     }
-    document.getElementById(`group-${currentId}`)?.closest("section")?.scrollIntoView({ block: "nearest" });
+    const section = document.getElementById(`group-${currentId}`)?.closest("section");
+    if (!section?.contains(document.activeElement)) section?.scrollIntoView({ block: "nearest" });
   }, [currentId]);
 
   // The keyboard path (GRADE_KEYS): rules by group, all met, tags, emotion, discretionary, save, and ? shortcut sheet.
@@ -740,6 +752,11 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   // Net takes the colour of the result decided on R (Q78: neutral with no R).
   const netTone = v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
 
+  const nextAction = restBlank > 0 ? (
+    <Button size="lg" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={focusNextRule}>
+      Next unanswered rule
+    </Button>
+  ) : null;
   const actions = (rail: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
       {problem && v.problems.includes(problem) ? (
@@ -757,10 +774,10 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           ) : null}
         </div>
       ) : null}
-      {/* Always mounted at a fixed width, so Save never slides under the pointer after a mark.
-          P1-8: elevate "Mark all N met" while rules remain blank, and promote "Save & next" once all rules are marked. */}
+      {nextAction}
+      {/* Keep the bulk action separate from Save, including after the last answer. */}
       <Button
-        variant={restBlank > 0 ? "default" : "outline"}
+        variant="ghost"
         size={rail ? "default" : "lg"}
         className="w-40 shrink-0 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
         aria-disabled={restBlank === 0 ? true : undefined}
@@ -1108,7 +1125,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </section>
 
           {groups.map((g, gi) => {
-            const keyed = keyedRules(g.rules, v.outcome, draft.results);
+            const keyed = applicable[gi]!;
             const isCurrent = gi === cur && keyed.length > 0;
             const blank = keyed.filter((r) => draft.results[r.id] === undefined).length;
             // UI upgrade PR 3 (Ikram, 10 Dec 2026): once every rule is met, a section you aren't in folds to
@@ -1184,7 +1201,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                       <RuleRow
                         key={r.id}
                         rule={r}
-                        keyNumber={isCurrent && n >= 0 ? n + 1 : null}
+                        keyNumber={isCurrent && n >= 0 && n < 9 ? n + 1 : null}
+                        nextRef={r === unanswered[0] ? nextRule : undefined}
                         result={draft.results[r.id]}
                         reason={draft.reasons[r.id] ?? ""}
                         onSet={(res) => set(r, res)}
@@ -1335,7 +1353,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             <span className="text-muted-foreground">· pick {neededLeft.map((c) => c.label).join(", ")}</span>
           </button>
         ) : null}
-        {/* Full-width mobile status / 409 conflict strip above the action row so errors and Reload are never crushed. */}
+        {/* Keep server errors and Reload full width. */}
         {serverError ? (
           <div role="alert" className="mb-2 flex items-center justify-between gap-2 sm:hidden">
             <p className="type-label text-warn">{serverError.message}</p>
@@ -1345,13 +1363,16 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               </Button>
             ) : null}
           </div>
-        ) : (problem && v.problems.includes(problem)) || v.problems.length ? (
-          <p role={problem && v.problems.includes(problem) ? "alert" : undefined} className="type-label mb-2 text-warn sm:hidden">
-            {problem && v.problems.includes(problem) ? problem : v.problems[0]}
-          </p>
         ) : null}
-        {/* On a phone, one bar: the ring, the score and verdict, Mark all and Save & next (V1.1 P0-8). */}
-        <div className="flex items-center gap-3 sm:hidden">
+        <div className="flex items-center justify-between gap-2 not-empty:mb-2 sm:hidden">
+          {!serverError && v.problems.length ? (
+            <p role={problem && v.problems.includes(problem) ? "alert" : undefined} className="type-label my-1 text-warn">
+              {problem && v.problems.includes(problem) ? problem : v.problems[0]}
+            </p>
+          ) : null}
+          {nextAction}
+        </div>
+        <div className="flex items-center gap-2 sm:hidden">
           <ScoreRing score={v.score} verdict={v.verdict} className="size-10" />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="line-clamp-2 text-sm font-semibold tabular-nums">
@@ -1365,16 +1386,14 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
               )}
             </p>
           </div>
-          {/* Named, never a bare tick beside Save: it marks every blank rule met. */}
           <Button
-            variant={restBlank > 0 ? "default" : "outline"}
-            size="lg"
-            className="shrink-0 px-3 aria-disabled:cursor-default aria-disabled:text-muted-foreground max-sm:min-h-10"
-            aria-label={restBlank ? `All met (${restBlank} left)` : "All marked"}
+            variant="ghost"
+            className="min-h-10 px-2 aria-disabled:cursor-default aria-disabled:text-muted-foreground"
+            aria-keyshortcuts="a"
             aria-disabled={restBlank === 0 ? true : undefined}
             onClick={(e) => markRest(e.timeStamp)}
           >
-            {restBlank ? "All met" : "Marked"}
+            {restBlank ? `Mark all ${restBlank} met` : "Marked"}
           </Button>
           <Button
             variant={restBlank > 0 ? "secondary" : "default"}
