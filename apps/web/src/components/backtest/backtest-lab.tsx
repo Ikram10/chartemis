@@ -791,7 +791,7 @@ function useUrlParam() {
 function SideSelect({ label, items, value, width, onChange }: { label: string; items: readonly { value: string; label: string }[]; value: string; width: string; onChange: (v: string) => void }) {
   return (
     <Select items={items} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
-      <SelectTrigger aria-label={label} className={cn("h-9", width)}>
+      <SelectTrigger aria-label={label} className={cn("h-9 max-w-full", width)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -831,7 +831,7 @@ function CompareControls({ view, liveAccounts }: { view: CompareView; liveAccoun
     set({ friction: frictionNum > 0 ? String(frictionNum) : null });
   };
   return (
-    <section aria-label="Sides" className={cn("card-surface flex flex-wrap items-start gap-4 p-5 transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
+    <section aria-label="Sides" className={cn("card-surface flex flex-wrap items-start gap-4 p-5 transition-opacity *:max-w-full", pending && "opacity-60")} aria-busy={pending || undefined}>
       <div className="flex flex-col gap-1">
         <span className="type-label text-muted-foreground" id="cmp-model">
           Model
@@ -915,10 +915,11 @@ const signedRatio = (v: number) => `${v > 0.005 ? "+" : v < -0.005 ? "−" : ""}
 
 function FiguresTable({ view }: { view: CompareView }) {
   const { live, backtest } = view;
-  const sl = isSmallSample(live.trades);
-  const sb = isSmallSample(backtest.trades);
-  const rows: { label: string; l: ReactNode; b: ReactNode; d: ReactNode }[] = [
-    { label: "Trades", l: live.trades, b: backtest.trades, d: signedRatio(live.trades - backtest.trades).replace(".00", "") },
+  const sl = isSmallSample(live.withR);
+  const sb = isSmallSample(backtest.withR);
+  const rows: { label: string; l: ReactNode; b: ReactNode; d: ReactNode; allTrades?: boolean }[] = [
+    { label: "Trades", allTrades: true, l: live.trades, b: backtest.trades, d: signedRatio(live.trades - backtest.trades).replace(".00", "") },
+    { label: "Trades with R", l: live.withR, b: backtest.withR, d: signedRatio(live.withR - backtest.withR).replace(".00", "") },
     { label: "Net R", l: <SignedRText value={netOf(live)} bySign muted={sl} />, b: <SignedRText value={netOf(backtest)} bySign muted={sb} />, d: delta(netOf(live), netOf(backtest), formatR) },
     { label: "Expectancy", l: <SignedRText value={live.expectancyR} bySign muted={sl} />, b: <SignedRText value={backtest.expectancyR} bySign muted={sb} />, d: delta(live.expectancyR, backtest.expectancyR, formatR) },
     { label: "Win %", l: pct(live.winRatePct), b: pct(backtest.winRatePct), d: delta(live.winRatePct, backtest.winRatePct, signedPts) },
@@ -926,13 +927,13 @@ function FiguresTable({ view }: { view: CompareView }) {
     { label: "Average win", l: <SignedRText value={live.avgWinR} muted={sl} />, b: <SignedRText value={backtest.avgWinR} muted={sb} />, d: delta(live.avgWinR, backtest.avgWinR, formatR) },
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },
     { label: "Deepest fall (by trade number)", l: <SignedRText value={fallOf(live)} muted={sl} />, b: <SignedRText value={fallOf(backtest)} muted={sb} />, d: delta(fallOf(live), fallOf(backtest), formatR) },
-    { label: "Discipline", l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
+    { label: "Discipline", allTrades: true, l: discipline(live.discipline), b: discipline(backtest.discipline), d: live.discipline === null || backtest.discipline === null ? "—" : signedPts(Math.round(live.discipline) - Math.round(backtest.discipline)).replace(".0 pts", " pts") },
     // Rules vs results (12 Dec 2026): the share that kept its rules, and wins that broke a rule.
     { label: "Within the rules", l: pct(view.process.live.withinPct), b: pct(view.process.backtest.withinPct), d: delta(view.process.live.withinPct, view.process.backtest.withinPct, signedPts) },
     { label: "Broke rules · won", l: pct(view.process.live.luckyPct), b: pct(view.process.backtest.luckyPct), d: delta(view.process.live.luckyPct, view.process.backtest.luckyPct, signedPts) },
   ];
   return (
-    <section aria-labelledby="cmp-figures" className="card-surface flex flex-col gap-3 p-5">
+    <section aria-labelledby="cmp-figures" className="card-surface flex min-w-0 flex-col gap-3 p-5">
       <div className="flex flex-col gap-1">
         <h2 id="cmp-figures" className="type-card-title">
           Side by side
@@ -952,8 +953,8 @@ function FiguresTable({ view }: { view: CompareView }) {
           {rows.map((r) => (
             <TableRow key={r.label} className="h-10">
               <TableCell className="text-muted-foreground">{r.label}</TableCell>
-              <TableCell className={cn("text-right tabular-nums", sl && "text-muted-foreground")}>{r.l}</TableCell>
-              <TableCell className={cn("text-right tabular-nums", sb && "text-muted-foreground")}>{r.b}</TableCell>
+              <TableCell className={cn("text-right tabular-nums", (r.allTrades ? isSmallSample(live.trades) : sl) && "text-muted-foreground")}>{r.l}</TableCell>
+              <TableCell className={cn("text-right tabular-nums", (r.allTrades ? isSmallSample(backtest.trades) : sb) && "text-muted-foreground")}>{r.b}</TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">{r.d}</TableCell>
             </TableRow>
           ))}
@@ -1219,13 +1220,32 @@ export function gapVerdict(range: { readonly lo: number; readonly hi: number } |
   if (!range) return "Fewer than 10 trades with R on a side: too few to judge the gap yet.";
   if (range.lo <= 0 && range.hi >= 0) return "The likely range includes 0, so this gap could still be noise. More trades will narrow it.";
   const side = range.hi < 0 ? "Live likely trails the backtest: the whole range is below 0" : "Live likely beats the backtest: the whole range is above 0";
-  return smallSample ? `${side}, though from fewer than 30 trades a side.` : `${side}.`;
+  return smallSample ? `${side}, though at least one side has fewer than 30 trades with R.` : `${side}.`;
+}
+
+function CompareExpectancy({ label, figures: f }: { label: string; figures: BtFigures }) {
+  const excluded = f.trades - f.withR;
+  const range = f.expectancyRange;
+  return (
+    <Fig
+      label={label}
+      tip={range ? RANGE_TIP : undefined}
+      sub={
+        <>
+          {range ? <span className="block">{`likely ${rangeR(range.lo)} to ${rangeR(range.hi)}`}</span> : null}
+          <span className="block whitespace-normal">{`${f.trades} total · ${f.withR} with R${excluded ? ` · ${excluded} excluded` : ""}`}</span>
+        </>
+      }
+    >
+      <SignedRText value={f.expectancyR} bySign muted={isSmallSample(f.withR)} />
+    </Fig>
+  );
 }
 
 function GapHero({ view }: { view: CompareView }) {
   const { live, backtest } = view;
   const gap = live.expectancyR === null || backtest.expectancyR === null ? null : live.expectancyR - backtest.expectancyR;
-  const small = isSmallSample(Math.min(live.trades, backtest.trades));
+  const small = isSmallSample(Math.min(live.withR, backtest.withR));
   return (
     <section aria-labelledby="cmp-gap" className="card-surface flex flex-wrap items-end justify-between gap-6 p-5">
       <div className="flex flex-col gap-1">
@@ -1239,25 +1259,24 @@ function GapHero({ view }: { view: CompareView }) {
             <InfoTip label="About the likely range" text={GAP_RANGE_TIP} />
           </p>
         ) : null}
-        <p className="type-label tabular-nums text-muted-foreground">{`${trades(live.trades)} live · ${trades(backtest.trades)} backtest${view.frictionR ? ` · backtest after ${formatR(view.frictionR).replace("+", "")} of friction per trade` : ""}`}</p>
+        {view.frictionR ? <p className="type-label tabular-nums text-muted-foreground">{`Backtest after ${formatR(view.frictionR).replace("+", "")} of friction per trade`}</p> : null}
       </div>
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
         {view.firstN ? (
-          <Fig label={live.withR === backtest.withR ? "Net R, live − backtest" : `Net R over the first ${view.firstN.n} trades each side, live − backtest`} muted={small}>
+          <Fig label={live.withR === backtest.withR ? "Net R, live − backtest" : `Net R over the first ${trades(view.firstN.n)} with R each side, live − backtest`} muted={small}>
             {formatR(view.firstN.deltaR)}
           </Fig>
         ) : null}
-        <Fig label="Expectancy, live" tip={live.expectancyRange ? RANGE_TIP : undefined} sub={live.expectancyRange ? `likely ${rangeR(live.expectancyRange.lo)} to ${rangeR(live.expectancyRange.hi)}` : null}>
-          <SignedRText value={live.expectancyR} bySign muted={isSmallSample(live.trades)} />
-        </Fig>
-        <Fig label="Expectancy, backtest" tip={backtest.expectancyRange ? RANGE_TIP : undefined} sub={backtest.expectancyRange ? `likely ${rangeR(backtest.expectancyRange.lo)} to ${rangeR(backtest.expectancyRange.hi)}` : null}>
-          <SignedRText value={backtest.expectancyR} bySign muted={isSmallSample(backtest.trades)} />
-        </Fig>
+        <CompareExpectancy label="Expectancy, live" figures={live} />
+        <CompareExpectancy label="Expectancy, backtest" figures={backtest} />
       </dl>
+      {live.withR < live.trades || backtest.withR < backtest.trades ? (
+        <p className="type-label basis-full text-muted-foreground">Expectancy excludes trades without R, such as trades with no usable stop.</p>
+      ) : null}
       {gap !== null ? (
         <p className="type-label flex basis-full flex-wrap items-center gap-2 text-muted-foreground" role="note">
           {gapVerdict(view.gapRange, view.smallSample)}
-          {small ? <LowSamplePill text="Figures from fewer than 10 trades are greyed." /> : null}
+          {small ? <LowSamplePill text="Expectancy is greyed below 10 trades with R. The gap is greyed if either side falls below 10." /> : null}
         </p>
       ) : null}
     </section>

@@ -18,9 +18,9 @@ export interface CostlyRule {
   readonly text: string;
   readonly retired: boolean;
   readonly costR: number;
+  /** Trades with R as graded, split by the rule's result. */
+  readonly kept: number;
   readonly missed: number;
-  /** Graded trades the rule was decided on: the sample the cost stands on. */
-  readonly applied: number;
 }
 
 export function costlyRules(models: readonly ModelReportLine[], limit = 3): CostlyRule[] {
@@ -28,7 +28,7 @@ export function costlyRules(models: readonly ModelReportLine[], limit = 3): Cost
     .flatMap((m) =>
       m.rules.flatMap((r): CostlyRule[] =>
         r.costR !== null && shownSign(r.costR) < 0
-          ? [{ modelId: m.id, modelName: m.name, ruleId: r.id, text: r.text, retired: r.retired, costR: r.costR, missed: r.missed, applied: r.applied }]
+          ? [{ modelId: m.id, modelName: m.name, ruleId: r.id, text: r.text, retired: r.retired, costR: r.costR, kept: r.kept, missed: r.missed }]
           : [],
       ),
     )

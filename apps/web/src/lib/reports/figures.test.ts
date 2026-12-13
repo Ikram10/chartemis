@@ -1,5 +1,6 @@
 import { weekdayOf, type AnalyticsTrade, type GradeSnapshot } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
+import { costlyRules } from "@/lib/dashboard/rule-cost";
 import { reportsFigures, tagReportFigures } from "./figures";
 import { modelsReport } from "./models";
 
@@ -104,6 +105,21 @@ function snapshot(r: number | null, results: Record<string, "met" | "missed" | "
 }
 
 describe("modelsReport (5C)", () => {
+  it("uses only grades with R for each group and never invents a missing baseline", () => {
+    const graded = [
+      ...Array.from({ length: 19 }, () => ({ snapshot: snapshot(0.5, { a: "met", b: "met", c: "missed" }) })),
+      { snapshot: snapshot(-1, { a: "missed" }) },
+      { snapshot: snapshot(null, { a: "missed", b: "missed", c: "met" }) },
+    ];
+    const models = modelsReport([{ id: "m1", name: "SLQ", trades: [], graded }], 0.1);
+    expect(models[0]!.rules).toMatchObject([
+      { id: "a", kept: 19, missed: 1, costR: -1.5 },
+      { id: "b", kept: 19, missed: 0, costR: null },
+      { id: "c", kept: 0, missed: 19, costR: null },
+    ]);
+    expect(costlyRules(models)).toMatchObject([{ ruleId: "a", kept: 19, missed: 1, costR: -1.5 }]);
+  });
+
   it("rule figures over the trades that kept it (Q56); cost against them; follow rate", () => {
     const graded = [{ snapshot: snapshot(2, { a: "met" }) }, { snapshot: snapshot(1, { a: "met" }) }, { snapshot: snapshot(-1, { a: "missed" }) }];
     const [m] = modelsReport([{ id: "m1", name: "SLQ", trades: [trade("2026-11-02", 2), trade("2026-11-03", 1), trade("2026-11-04", -1)], graded }], 0.1);

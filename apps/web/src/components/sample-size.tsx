@@ -9,6 +9,13 @@ export function isSmallSample(trades: number, threshold: number = SMALL_SAMPLE):
   return trades < threshold;
 }
 
+type RuleSample = { readonly kept: number; readonly missed: number };
+
+/** Each average in a rule cost needs its own sample of trades with R as graded. */
+export const isSmallRuleSample = ({ kept, missed }: RuleSample) => isSmallSample(Math.min(kept, missed));
+export const ruleCounts = ({ kept, missed }: RuleSample) => `${kept} kept · ${missed} missed`;
+export const RULE_SAMPLE_NOTE = `Rule costs are greyed if either group has fewer than ${SMALL_SAMPLE} trades with R.`;
+
 export interface SampleSizedProps {
   /** How many trades the figure is based on. Always shown. */
   readonly trades: number;
