@@ -24,6 +24,16 @@ for (const theme of THEMES) {
   }
 }
 
+test("the week's mistake shows actual net alongside its difference from this week's clean trades", async ({ page }) => {
+  await open(page, "/lab/review/2026-11-02");
+  const mistakes = page.getByRole("region", { name: "Rule breaks and mistakes" });
+  await expect(mistakes).toContainText("Market chased");
+  await expect(mistakes).toContainText("1 trade with R");
+  await expect(mistakes).toContainText("Actual net −1.06R");
+  await expect(mistakes).toContainText("Difference vs clean −3.01R");
+  await expect(mistakes).toContainText("Clean baseline · +1.95R per trade · 2 trades");
+});
+
 test("a week not reviewed yet: the costliest rule is the focus card, Choose another picks a rule, and Save reads as a note", async ({ page }) => {
   await open(page, "/lab/review/2026-11-02/new");
   const mine = page.locator("section[aria-labelledby=review-yours-title]");
