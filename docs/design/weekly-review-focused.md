@@ -1,6 +1,6 @@
 # Design Proposal: Focused Weekly Behavioural Review (`#172` · Wave 1 N01)
 
-13 Dec 2026 · Owner: Ikram · Author: Antigravity Neon (`gemini/weekly-review-design`) · Status: **Proposal (awaiting Ikram's approval before Wave 3 `/lab/*` build)**
+13 Dec 2026 · Owner: Ikram · Author: Antigravity Neon (`gemini/weekly-review-design`) · Status: **Proposal (decisions `W1`–`W5` confirmed; awaiting PR #185 merge and `C03`/`C05` before Wave 3 `/lab/*` build)**
 
 Related: [Issue #172](https://github.com/Ikram10/chartemis/issues/172) · [Trader Review (12 Dec 2026)](../reviews/2026-12-12-codex-trader-review.md) (`S1`, `S2`, `W2`, `W3`, §5 #2) · Dependencies before shared UI edits: **C03 (`#173`)** and **C05 (`#176`)** · Related sample-count alignment: **C01 (`#170`)**.
 
@@ -112,18 +112,22 @@ No-trade weeks omit cards 2–4 and finish in **~1 minute**.
   2. **Disciplined loss** (`Kept rules · lost`)
   3. **Recurring mistake** (`Mistakes` tag on `≥ 2` trades)
 - **Skip absent categories.** If only 1 category has a match (e.g., Week of `9 Nov` has a disciplined loss on `9 Nov` and no profitable rule break or recurring mistake), the card renders **1 row**. If 0 categories match, **do not render the card at all**.
-- **Population discipline:**
+- **Population discipline & eligibility:**
   - Covers Monday–Friday closed trades on active live accounts (`JOURNAL_SCOPE`), never backtest trades.
-  - Draws only from **graded, rule-following trades** (`discretionary` trades stay apart per `Q140`; trades with no usable stop / no R are excluded from win/loss R classification per `non-negotiable 2`).
-  - Uses each trade's **stored grade snapshot** — never recomputes historical grades.
+  - Uses each trade's **stored grade snapshot** — never recomputes historical grades (`non-negotiable 3`).
+  - **Slots 1 & 2 (Profitable rule break & Disciplined loss):** eligible trades are **graded, non-discretionary trades** (`Q140`) with a **usable R (`r !== null`)**. Ungraded trades, discretionary trades, and trades missing a usable stop / R (`r === null`) are excluded from win/loss R classification (`non-negotiable 2`).
+  - **Slot 3 (Recurring mistake):** follows `packages/core/src/analytics/recaps.ts#L88-L109` and `packages/core/src/analytics/tags.ts#L108-L124`:
+    - **Occurrence count (`trades`):** counts all graded non-discretionary trades carrying the `Mistakes` tag in the active window (including trades with `r === null` so repeated behavioural slips are never hidden).
+    - **Missing-R exclusion from cost math:** comparative cost (`costR = net.r − cleanAvgR × withR`) and the clean baseline (`cleanAvgR`: graded, no `Mistakes` tag, no rule break, no hard rule missed, `r !== null`) exclude trades with `r === null`. When `withR === 0`, display the occurrence count with `no R available` rather than `0.00R`; when `withR < trades`, note the excluded count (`n with R of M`).
+    - **4-week fallback (confirmed `W2 = B`):** first check for any `Mistakes` tag with `≥ 2` trades (`RECURRING_MIN_TRADES`) inside the current Mon–Fri week. Only if none qualifies, fall back to tags present on `≥ 1` trade in the current week whose count across the trailing 4 Mon–Fri weeks (`[monday − 21d, friday]`, ending this week's Friday) is `≥ 2`. In fallback mode, explicitly label the window (`× 1 this week · 3rd time in 4 weeks`) and compute actual net R, comparative cost, and clean baseline over that same 4-week window so every figure shares one population.
 
 ### Deterministic selection rules (pure, auditable, no AI)
 
-| # | Category | Qualifying filter | Deterministic pick (1 item) |
+| # | Category | Eligible population & qualifying filter | Deterministic pick (1 item) |
 |---|---|---|---|
-| **1** | **Profitable rule break** | `processOutcome === "lucky-win"` (rule break verdict **and** net `R > +breakevenR`). | Highest net `R` first (biggest lucky win), then latest `closedAt`. |
-| **2** | **Disciplined loss** | `processOutcome === "good-loss"` (within rules **and** net `R < -breakevenR`). | **Full adherence (`allKept`) first** before threshold passes (`Passed model · 4/5`, per C03), then largest `|net R|`, then latest `closedAt`. |
-| **3** | **Recurring mistake** | Any `Mistakes` tag appearing on **`≥ 2` graded trades** in this week (`recurringMistakes`). *(See Decision `W2` on optional multi-week fallback.)* | Highest weekly trade count, then worst comparative cost (`costR` most negative), then worst realised net `R`, then alphabetical tag name. Representative trade: lowest net `R` among that tag's trades this week, then latest `closedAt`. |
+| **1** | **Profitable rule break** | Graded, non-discretionary, `r !== null`, `processOutcome === "lucky-win"` (rule break verdict **and** net `R > +breakevenR`). | Highest net `R` first (biggest lucky win), then latest `closedAt`. |
+| **2** | **Disciplined loss** | Graded, non-discretionary, `r !== null`, `processOutcome === "good-loss"` (within rules **and** net `R < -breakevenR`). | **Full adherence (`allKept`) first** before threshold passes (`Passed model · 4/5`, per C03), then largest `|net R|`, then latest `closedAt`. |
+| **3** | **Recurring mistake** | Graded, non-discretionary trades carrying a `Mistakes` tag (`recaps.ts#L88-L109`): **primary** = `≥ 2` trades in the current Mon–Fri week; **fallback (`W2 = B`)** = if none in-week, `≥ 1` trade this week **and** `≥ 2` trades across the trailing 4 Mon–Fri weeks (`[monday − 21d, friday]`). Missing-R trades count toward occurrences but are excluded from `netR`/`costR`/`cleanAvgR`. | Highest count in the active window (current week, or 4-week window in fallback), then worst comparative cost (`costR` most negative), then worst realised net `R`, then alphabetical tag name. Representative trade: lowest net `R` (with `r !== null` preferred over `r === null`) among that tag's trades **this week**, then latest `closedAt`. |
 
 ### Card anatomy & visual tokens (Midnight & Marble, no raw hex)
 
@@ -150,13 +154,13 @@ Each present example sits as a clean row inside the `card-surface` (`p-5`, `radi
 
 #### Row 3 — Recurring mistake
 - **Category eyebrow:** Plain foreground label **`Recurring mistake`** + amber `TagChip` (`category="mistakes"`, e.g. `Market chased`) + muted **`× 2 this week`** (`type-label tabular-nums text-muted-foreground`).
-- **C05 dual-figure cost line** (greyed under `SMALL_SAMPLE` with explicit counts, never summing overlapping costs):
-  - `Actual −2.11R (2 trades) · −3.01R vs clean baseline (+0.90R, n = 4)`
-  - When no clean baseline exists in the week: `Actual −2.11R (2 trades) · no clean baseline this week`
+- **C05 dual-figure cost line** (greyed under `SMALL_SAMPLE` with explicit counts, never summing overlapping costs; comparative cost = `netR − (withR × cleanAvgR)` per `packages/core/src/analytics/tags.ts#L116-L123`):
+  - `Actual −2.11R (2 trades) · −3.91R vs clean baseline (+0.90R, n = 4)` *(arithmetic: `−2.11R − (2 × 0.90R) = −3.91R`)*
+  - When no clean baseline exists in the window: `Actual −2.11R (2 trades) · no clean baseline in this window`
   - When actual trades with the mistake beat clean trades: `Actual +0.40R (2 trades) · outperformed clean baseline (+0.15R, n = 3)` (neutral foreground/muted, never laurel!).
 - **Representative trade line (indented subtly in `bg-raised/60 rounded-lg px-3 py-2.5`):**
   - Trade link (`3 Nov · EUR/USD short · SLQ`), `SignedRText` (`−1.06R`), `GradeMark`, and evidence links (`Open trade`, `Note`, `Screenshots (N)`).
-- **Drill-down link:** `View all N trades with <tag>` → filtered Trades table (`/trades?tab=table&from=<mon>&to=<fri>&mistakes=<tag>` in live; `/lab/trades/table` in lab).
+- **Drill-down link:** `View all N trades with <tag>` → filtered Trades table (`/trades/table?range=custom&from=<from>&to=<friday>&tag=<id>` in live, using `<monday>` for in-week or `<monday − 21d>` for the 4-week fallback, matching `apps/web/src/lib/analytics/filter-params.ts`, and preserving `JOURNAL_SCOPE` active live account scope so a narrower header account selection does not hide matching trades; `/lab/trades/table` in lab).
 
 ### Evidence strip rules (Notes & Screenshots)
 
@@ -167,7 +171,7 @@ Each present example sits as a clean row inside the `card-surface` (`p-5`, `radi
 | Has screenshots only | `Open trade` · `Screenshots (2)` (`Image`) |
 | Neither note nor screenshots | `Open trade` · muted `No note or screenshots attached` |
 
-- **Why links + count instead of inline full-width images by default?** Keeps the weekly review fast to scan (`< 5 min`), avoids extra signed-URL storage queries on every page load, stays compact at `375px`, and never leaks chart P&L figures in privacy mode. *(See Decision `W3` if Ikram prefers a single compact `48×32` thumbnail preview on desktop.)*
+- **Why links + count instead of inline full-width images (`W3 = A` confirmed)?** Keeps the weekly review fast to scan (`< 5 min`), avoids extra signed-URL storage queries on every page load, stays compact at `375px`, and never leaks chart P&L figures in privacy mode.
 - **Link targets:** Opening `Note` or `Screenshots (N)` goes straight to `/trades/[id]?tab=notes` or `/trades/[id]?tab=attachments`, keeping the trade's stats and grade one tab away (1 click from weekly review to evidence, beating the Trader Review's "2 interactions or fewer" bar).
 
 ### Deduplication with `Rule breaks and mistakes`
@@ -194,7 +198,7 @@ Keep the existing `Your review` sticky card on the right (`Keep` / `Stop` / `Try
 - **Suggested rule priority (unchanged pure rule):** costliest active Check/Hard rule this week (`costR < -0.005R`), else most-missed active Check/Hard rule.
   - Update the suggestion reason line to include **both populations** (aligned with **C01**): e.g., `Suggested · −1.99R cost (missed 1, kept 1)` instead of only `(missed 1 of 2)`.
 - **Zero-trade / clean-week continuity helper:** When `v.suggestion === null` and `v.lastWatch` exists (e.g., a quiet week or a week where the watched rule had 0 opportunities), show a quiet secondary link **`Keep watching last week's rule`** beside `Choose a rule` so the trader can carry their focus forward in 1 click without hunting through the 56-rule radio list.
-- **56-rule `WatchPicker` radio list:** Keep models with missed rules sorted first. Add a lightweight client-side filter input (`Filter rules…`) inside the expanded `radiogroup` only when `v.rules.length > 12`, keeping keyboard navigation fast without changing the stored payload. *(See Decision `W5`.)*
+- **56-rule `WatchPicker` radio list (`W5 = A` confirmed):** Keep models with missed rules sorted first. Add a lightweight client-side filter input (`Filter rules…`) inside the expanded `radiogroup` only when `v.rules.length > 12`, keeping keyboard navigation fast without changing the stored payload.
 
 ---
 
@@ -270,22 +274,25 @@ Per `docs/agent-workflow.md`, shared edits to `apps/web/src/components/review/we
 No database migration is required (all underlying tables exist: `trades`, `trade_reviews`, `notes`, `attachments`, `weekly_reviews`). The backend owner wires:
 1. **`apps/web/src/lib/review/live.ts`:**
    - Pass each week's closed trades (with `id`, `symbol`, `direction`, `modelName`, `setup`, `r`, `closedAt`, `executionStars`, `hasNoR`) and stored grades into `weekReview` so `pickWeeklyExamples` selects up to 3 trade IDs purely from snapshots.
-   - Fetch lightweight evidence metadata **only for the ≤ 3 selected spotlight trade IDs** (1 batched query for `notes` presence + plain-text excerpt ≤ 140 chars, and 1 batched `count` query on `attachments` per trade ID — no signed URLs needed unless Ikram selects `W3` thumbnails).
+   - Fetch lightweight evidence metadata **only for the ≤ 3 selected spotlight trade IDs** (1 batched query for `notes` presence + plain-text excerpt ≤ 140 chars, and 1 batched `count` query on `attachments` per trade ID — no signed URLs needed per confirmed `W3 = A`).
    - Compute `ungradedCount` and `tradesWithoutR` for the week's active live trades (`JOURNAL_SCOPE`), and pass `gradeHref: "/grade"`.
 2. **`apps/web/src/app/(app)/trades/[id]/page.tsx`:**
    - Read optional `?tab=strategy|notes|attachments|running` from `searchParams` and forward validated values to `LiveTradeBody`'s existing `defaultTab` prop so weekly review evidence links land directly on the trade's Note or Screenshots tab.
 3. **Recurring mistake drill-down URL:**
-   - Wire the `"View all N trades"` link to `/trades?tab=table&from=<monday>&to=<friday>&mistakes=<tagId>` (matching existing filter-param format).
+   - Wire the `"View all N trades"` link to `/trades/table?range=custom&from=<from>&to=<friday>&tag=<id>` (`<from>` = `<monday>` for in-week matches or `<monday − 21d>` for the `W2 = B` 4-week fallback), matching `apps/web/src/lib/analytics/filter-params.ts`.
+   - **Account-scope preservation:** Weekly Review reads `JOURNAL_SCOPE` (all active live accounts) regardless of the header's account selector. Preserve/align the active live account scope on this drill-down link (e.g., passing the active live account scope or clearing a single-account header restriction when navigating from `/review`) so `/trades/table` displays the exact same trades counted in the weekly review.
 4. **Update `docs/00-handoff.md` and `docs/design/design-direction.md`** once live wiring merges.
 
 ---
 
-## 9. Decisions for Ikram to Confirm Before Wave 3 Lab Build
+## 9. Confirmed Decisions (`W1`–`W5`)
 
-| # | Decision | Options | Recommendation |
-|---|---|---|---|
-| **W1** | **Card placement & deduplication:** place **`Trades to look at`** directly below `The week` (before `Rules you missed`), and hide the lower `Rule breaks and mistakes` card whenever `Trades to look at` already covers every rule break and mistake for the week? | **A)** Directly below `The week`, deduplicating `Rule breaks and mistakes` · **B)** Below `Rules you missed`, always keeping both cards | **Option A** — leads with concrete trade evidence and keeps total mobile height compact (`< 5 min` review). |
-| **W2** | **Recurring mistake scope:** require **`≥ 2` trades in the current week** (matching existing `feature-parity` definition), or fall back to a mistake seen once this week that also occurred in the **prior 3 weeks** (labelled e.g. `3rd time in 4 weeks`)? | **A)** Strictly `≥ 2` trades this week · **B)** `≥ 2` this week, else `≥ 2` across trailing 4 weeks (labelled with the 4-week window) | **Option B** — intraday FX traders taking 3–5 trades/week rarely repeat the exact same mistake twice in one week, so a clearly labelled 4-week fallback catches chronic habits without inventing data. *(Zero schema change; live loader already reads `dataset.trades`.)* |
-| **W3** | **Screenshot evidence presentation:** compact **`Screenshots (N)`** link straight to `/trades/[id]?tab=attachments`, or also render a single inline thumbnail on desktop (`1440px`)? | **A)** `Screenshots (N)` link + `Note` with 1-line excerpt · **B)** Add 1 inline signed thumbnail per spotlight trade on desktop | **Option A** — zero signed-URL latency, privacy-safe by default, 1 click to the trade's Attachments gallery. |
-| **W4** | **Mobile (`375px`) Mon–Fri strip:** replace the 2-column grid (which strands `Fri` alone on row 3) with a **compact 5-row tinted weekday list** below `sm` (`sm:grid-cols-5` unchanged on tablet/desktop)? | **A)** Compact 5-row list `< sm`, 5-col grid `sm+` · **B)** Keep 2-column grid with Friday orphan | **Option A** — removes the orphan tile, keeps exact R precision (`+4.18R`), and trims ~`100px` off mobile height. |
-| **W5** | **`WatchPicker` rule search:** add a lightweight client-side filter box (`Filter rules…`) inside the expanded radio list when a trader has `> 12` active rules (the 3 templates have 55 rules)? | **A)** Add filter input inside expanded picker when `rules.length > 12` · **B)** Keep plain scrollable radio list | **Option A** — speeds up swapping from the suggested rule without scrolling 55 options, especially on mobile. |
+Confirmed by Ikram on 13 Dec 2026: **`W1 A · W2 B · W3 A · W4 A · W5 A`**.
+
+| # | Decision | Confirmed choice |
+|---|---|---|
+| **W1** | **Card placement & deduplication** | **Confirmed — Option A:** Place **`Trades to look at`** directly below `The week` (before `Rules you missed`), and omit the lower `Rule breaks and mistakes` card whenever `Trades to look at` already covers every rule break and mistake for the week. |
+| **W2** | **Recurring mistake scope** | **Confirmed — Option B:** Primary = `≥ 2` trades in the current Mon–Fri week; fallback (when none qualifies in-week) = `≥ 1` trade this week **and** `≥ 2` trades across the trailing 4 Mon–Fri weeks (`[monday − 21d, friday]`), explicitly labelled with the 4-week window and computing cost/baseline over that same window. |
+| **W3** | **Screenshot evidence presentation** | **Confirmed — Option A:** Compact **`Screenshots (N)`** link straight to `/trades/[id]?tab=attachments` + **`Note`** link with 1-line excerpt (no inline signed thumbnails). |
+| **W4** | **Mobile (`375px`) Mon–Fri strip** | **Confirmed — Option A:** Compact 5-row tinted weekday list below `sm` (eliminates the Friday orphan and preserves full R precision); keep `sm:grid-cols-5` on tablet/desktop. |
+| **W5** | **`WatchPicker` rule search** | **Confirmed — Option A:** Add a lightweight client-side filter input (`Filter rules…`) inside the expanded radio list when `v.rules.length > 12`. |
