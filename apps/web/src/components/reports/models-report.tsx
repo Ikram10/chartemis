@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
-import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
+import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts, SampleSized } from "@/components/sample-size";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import type { ModelReportLine, RuleReportLine } from "@/lib/reports/models";
@@ -15,19 +15,21 @@ const noLosses = (pf: number | null, losses: number) => (pf === null ? (losses =
 /**
  * A rule's cost in R against the trades that kept it (feature-parity "Rule cost"), decided on the
  * value as shown: below zero it cost R; above zero it outperformed when missed, which is luck, not a
- * gain; level reads as the same (Q44, Q77). Greyed under ~10 decided trades.
+ * gain; level reads as the same (Q44, Q77). Both groups must clear the sample threshold.
  */
 function RuleCost({ rule, className }: { rule: RuleReportLine; className?: string }) {
-  if (rule.costR === null) return <span className="text-muted-foreground">—</span>;
-  const sign = shownSign(rule.costR);
-  const small = isSmallSample(rule.applied);
-  if (sign < 0) return <span className={cn("tabular-nums", small ? "text-muted-foreground" : "text-terracotta", className)}>{signedR(rule.costR)}</span>;
+  const sign = rule.costR === null ? null : shownSign(rule.costR);
+  const small = rule.costR !== null && isSmallRuleSample(rule);
   return (
-    <span className="inline-flex flex-col items-end gap-0.5">
-      <span className={cn("tabular-nums text-muted-foreground", className)}>{signedR(rule.costR)}</span>
-      <span className="type-label whitespace-normal text-right font-normal text-muted-foreground">
-        {sign > 0 ? "Outperformed when missed" : "Same as when kept"} <span className="whitespace-nowrap">(n = {rule.missed})</span>
+    <span className="inline-flex flex-col gap-0.5 tabular-nums">
+      <span className={cn(sign === -1 && !small ? "text-terracotta" : "text-muted-foreground", className)}>
+        {rule.costR === null ? "—" : signedR(rule.costR)}
+        {small ? <span className="sr-only"> (low sample)</span> : null}
       </span>
+      <span className="type-label text-muted-foreground">{ruleCounts(rule)}</span>
+      {sign !== null && sign >= 0 ? (
+        <span className="type-label whitespace-normal text-muted-foreground">{sign > 0 ? "Outperformed when missed" : "Same as when kept"}</span>
+      ) : null}
     </span>
   );
 }
@@ -85,7 +87,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
             <h2 id={`model-${m.id}`} className="type-card-title">
               {`${m.name} · rules`}
             </h2>
-            <InfoTip label={`About ${m.name} rule figures`} text="Each rule's follow rate and cost come from the trades graded on it, as graded. Under 10 trades a rule's figures are greyed." />
+            <InfoTip label={`About ${m.name} rule figures`} text={`Kept and missed counts use trades with R when graded. ${RULE_SAMPLE_NOTE}`} />
           </div>
         </div>
       ) : (
@@ -213,23 +215,21 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
   const best = models.filter((m) => m.expectancyR !== null).sort((a, b) => b.expectancyR! - a.expectancyR!)[0];
   const hasLowSample =
     models.some((m) => isSmallSample(m.trades) || isSmallSample(m.graded)) ||
-    (costly ? isSmallSample(costly.applied) : false) ||
+    rules.some((r) => isSmallSample(r.applied) || (r.costR !== null && isSmallRuleSample(r))) ||
     (best ? isSmallSample(best.withR) : false);
   return (
     <div className="flex flex-col gap-6">
       {hasLowSample ? (
         <div className="flex flex-wrap items-center gap-2">
-          <LowSamplePill text="Models or rules with fewer than 10 trades have their figures greyed." />
-          <span className="type-label text-muted-foreground">Figures from fewer than 10 trades are greyed.</span>
+          <LowSamplePill text="Figures from fewer than 10 trades are greyed." />
+          <span className="type-label text-muted-foreground">{RULE_SAMPLE_NOTE}</span>
         </div>
       ) : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Headline label="Costliest rule" name={costly ? costly.text : null} hero>
           {costly ? (
             <>
-              <SampleSized trades={costly.applied}>
-                <RuleCost rule={costly} className="type-kpi-hero" />
-              </SampleSized>
+              <RuleCost rule={costly} className="type-kpi-hero" />
               <span className="type-label text-muted-foreground">{costly.model}</span>
             </>
           ) : null}
@@ -253,7 +253,7 @@ export function ModelsReport({ models }: { models: readonly ModelReportLine[] })
         </Headline>
       </div>
       <p className="type-label text-muted-foreground">
-        Discretionary trades are left out of a model&rsquo;s figures. A rule&rsquo;s figures use the trades graded on it, as graded. Execution is graded separately from outcome.
+        Discretionary trades are left out of a model&rsquo;s figures. Kept and missed counts use trades with R when graded. Execution is graded separately from outcome.
       </p>
       <div className="grid gap-6 3xl:grid-cols-2">
         {models.map((m) => (

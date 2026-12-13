@@ -295,6 +295,16 @@ test("6C-ii (Q193): rules edited since the last grade: the hero says so, with no
   await expect(hero).not.toContainText("+");
 });
 
+test("Compare keeps both expectancy samples and the figures table within a phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/app-shell/backtest/compare");
+  await settled(page);
+  const hero = page.locator("section[aria-labelledby='cmp-gap']");
+  await expect(hero.getByText("12 total · 12 with R")).toHaveCount(2);
+  await expect(page.getByRole("row", { name: /Trades with R/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 test("6C-ii: Compare from the hero, then switch the live side and the backtest set by keyboard", async ({ page }) => {
   await page.goto("/lab/app-shell/backtest");
   await settled(page);

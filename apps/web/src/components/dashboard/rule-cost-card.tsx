@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { isSmallSample, LowSamplePill } from "@/components/sample-size";
+import { isSmallRuleSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
 import { signedR } from "@/components/reports/stat-parts";
 import type { CostlyRule } from "@/lib/dashboard/rule-cost";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,7 @@ import { DashboardCard } from "./dashboard-card";
 /**
  * Rule cost this month (V1.1 P1-12, F11): the three rules costing you the most R, each linked to its
  * model's rules, and the whole list one click away on Reports → Models and rules. Always in R (a
- * cost is measured against the trades that kept the rule). A rule decided on fewer than 10 graded
- * trades is greyed, with the card's one Low sample pill.
+ * cost is measured against the trades that kept the rule). Greyed if either group is small.
  */
 export interface RuleCostProps {
   readonly rules: readonly CostlyRule[];
@@ -24,19 +23,19 @@ export interface RuleCostProps {
 }
 
 export const RULE_COST_DEFINITION =
-  "Rule cost: (the average R of trades that missed the rule − the average R of trades that kept it) × the times it was missed. Graded trades this month, discretionary ones left out.";
+  `Rule cost is the difference in average R (missed − kept) times the number of misses. Counts exclude discretionary trades and trades without R when graded. ${RULE_SAMPLE_NOTE}`;
 
 /** A card of its own once three rules cost you R; with fewer it folds into the Scores card (audit P2-8). */
 export const ownRuleCostCard = (p: RuleCostProps | undefined): boolean => !!p && p.rules.length >= 3;
 
 export function RuleCostCard(props: RuleCostProps) {
-  const small = props.rules.some((r) => isSmallSample(r.applied));
+  const small = props.rules.some(isSmallRuleSample);
   return (
     <DashboardCard
       id="rule-cost"
       title="Rules costing you most"
       definition={RULE_COST_DEFINITION}
-      aside={small ? <LowSamplePill text="Greyed rules were decided on fewer than 10 graded trades: the cost may change a lot." /> : <span className="type-label text-muted-foreground">{props.period}</span>}
+      aside={small ? <LowSamplePill text={RULE_SAMPLE_NOTE} /> : <span className="type-label text-muted-foreground">{props.period}</span>}
     >
       <RuleCostList {...props} />
     </DashboardCard>
@@ -51,18 +50,16 @@ export function RuleCostList({ rules, modelHref, reportHref, compact = false }: 
         <ol className="flex flex-col divide-y divide-border">
           {rules.map((r) => {
             const href = modelHref[r.modelId];
-            const low = isSmallSample(r.applied);
-            // The Scores card's fold: one line a rule, the model and count read out and on hover (ui-reviewer, 10 Dec).
+            const low = isSmallRuleSample(r);
+            const counts = ruleCounts(r);
             if (compact) {
-              const meta = `${r.modelName}${r.retired ? " · no longer in the model" : ""} · missed ${r.missed} of ${r.applied}`;
+              const meta = `${r.modelName}${r.retired ? " · no longer in the model" : ""}`;
               return (
-                <li key={`${r.modelId}:${r.ruleId}`} className="flex items-baseline justify-between gap-4 py-1.5 first:pt-0 last:pb-0" title={`${r.text} (${meta})`}>
-                  <span className={cn("type-label relative min-w-0 line-clamp-2", low ? "text-muted-foreground" : "text-foreground")}>
-                    {r.text}
-                    <span className="sr-only">
-                      {" "}
-                      ({meta}){low ? " (low sample)" : ""}
-                    </span>
+                <li key={`${r.modelId}:${r.ruleId}`} className="flex items-baseline justify-between gap-4 py-1.5 first:pt-0 last:pb-0" title={`${r.text} (${meta} · ${counts})`}>
+                  <span className="type-label min-w-0">
+                    <span className={cn("line-clamp-2", low ? "text-muted-foreground" : "text-foreground")}>{r.text}</span>
+                    <span className="sr-only"> ({meta}){low ? " (low sample)" : ""}</span>
+                    <span className="block tabular-nums text-muted-foreground">{counts}</span>
                   </span>
                   <span className={cn("type-label shrink-0 font-semibold tabular-nums", low ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.costR)}</span>
                 </li>
@@ -80,7 +77,7 @@ export function RuleCostList({ rules, modelHref, reportHref, compact = false }: 
                     ) : (
                       r.modelName
                     )}
-                    {r.retired ? " · no longer in the model" : ""} · missed {r.missed} of {r.applied}
+                    {r.retired ? " · no longer in the model" : ""} · {counts}
                     {low ? <span className="sr-only"> (low sample)</span> : null}
                   </span>
                 </div>
