@@ -68,10 +68,21 @@ test("Tags (Setups): every figure shows its trade count and is marked low sample
 
 test("Tags (Mistakes): ranked by cost against the trades with no mistake; market chased first", async ({ page }) => {
   await open(page, "/lab/reports/tags/mistakes");
-  await expect(page.getByRole("region", { name: "Costliest mistake" })).toContainText("Market chased");
-  await expect(page.getByRole("region", { name: "Clean trades" })).toContainText("6 trades");
+  const headline = page.getByRole("region", { name: "Costliest mistake" });
+  await expect(headline).toContainText("Market chased");
+  // The difference uses unrounded inputs. Subtracting the displayed values would give −2.00R.
+  await expect(headline).toContainText(/Actual net\s*−1.06R\s*Difference vs clean\s*−2.01R/);
+  const baseline = page.getByRole("region", { name: "Clean trades" });
+  await expect(baseline).toContainText(/Clean baseline\s*\+0.94R per trade\s*6 trades/);
   const firstRow = page.locator("section[aria-labelledby=tag-summary] tbody tr").first();
   await expect(firstRow).toContainText("Market chased");
+  await expect(firstRow.getByRole("cell").nth(1)).toHaveText("−1.06R");
+  await expect(firstRow.getByRole("cell").nth(2)).toHaveText("−2.01R");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await firstRow.evaluate((el) => el.scrollIntoView({ block: "center", inline: "start" }));
+  for (const cell of (await firstRow.getByRole("cell").all()).slice(0, 3)) {
+    await expect(cell).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }) => {

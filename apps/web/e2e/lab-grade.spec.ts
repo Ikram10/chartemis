@@ -21,6 +21,81 @@ for (const theme of THEMES)
 // A streamed route can leave a hidden copy of the page behind (see lab-trade.spec.ts): visible only.
 const footer = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Score and verdict" }).filter({ visible: true });
 
+test("375px: Next unanswered skips auto-checks, focuses without marking and leaves Undo intact", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const bar = footer(page);
+  const next = bar.getByRole("button", { name: "Next unanswered rule" });
+  const bulk = bar.getByRole("button", { name: "Mark all 16 met" });
+  await expect(next).toBeInViewport();
+  expect((await next.boundingBox())!.y).toBeLessThan((await bulk.boundingBox())!.y);
+  await expect(bar.getByRole("button", { name: /Tags 0\/2/ })).toBeVisible();
+  const news = page.getByRole("radiogroup", { name: "News rules respected." });
+  await next.click();
+  const met = news.getByRole("radio", { name: "Met", exact: true });
+  await expect(met).toBeFocused();
+  await expect(met).toHaveAttribute("aria-checked", "false");
+  await expect(bulk).toBeVisible();
+  await expect(news).toBeInViewport({ ratio: 1 });
+  const box = (await news.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan((await bar.boundingBox())!.y);
+  await page.keyboard.press("Space");
+  await expect(bar).toContainText("15 rules still to grade");
+  await bar.getByRole("button", { name: "Save & next" }).click();
+  const second = page.getByRole("radiogroup", { name: /Model logged before entry/ });
+  await expect(second.getByRole("radio", { name: "Met", exact: true })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(bulk).toBeVisible();
+  await next.press("Enter");
+  await expect(met).toBeFocused();
+  await bulk.press("Enter");
+  await expect(next).toHaveCount(0);
+  const marked = bar.getByRole("button", { name: "Marked", exact: true });
+  await expect(marked).toBeFocused();
+  await expect(marked).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(marked).toBeFocused();
+  await expect(bar.getByRole("button", { name: /Tags 0\/2/ })).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(next).toBeVisible();
+});
+
+test("Next unanswered skips folded sections and preserves hard misses, reasons and required picks", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const bar = footer(page);
+  const next = bar.getByRole("button", { name: "Next unanswered rule" });
+  const first = page.getByRole("region", { name: /^Context & Window/ });
+  await first.getByRole("button", { name: /^Mark rest met/ }).click();
+  await next.click();
+  const liquidity = page.getByRole("region", { name: /^Liquidity & DXY/ });
+  await expect(liquidity.getByRole("radio", { name: "Met", exact: true }).first()).toBeFocused();
+  await first.getByRole("button", { name: "Fold" }).click();
+  await page.keyboard.press("1");
+  await next.press("Enter");
+  const hard = liquidity.getByRole("radiogroup", { name: /Not a dual sweep/ });
+  await expect(hard.getByRole("radio", { name: "Met", exact: true })).toBeFocused();
+  await expect(first.getByRole("list")).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  const reason = page.getByLabel("Reason (needed for a hard rule)");
+  await expect(reason).toBeFocused();
+  await next.click();
+  await expect(liquidity.getByRole("radiogroup", { name: /V2: M5/ }).getByRole("radio", { name: "Met", exact: true })).toBeFocused();
+  await page.keyboard.press("a");
+  await expect(next).toHaveCount(0);
+  await expect(hard.getByRole("radio", { name: "Missed" })).toHaveAttribute("aria-checked", "true");
+  const save = bar.getByRole("button", { name: "Save & next" });
+  await save.click();
+  await expect(reason).toBeFocused();
+  await reason.fill("Both sides swept");
+  await save.click();
+  await expect(bar.getByRole("alert")).toContainText("Setups");
+  await expect(page.getByRole("region", { name: "Quick picks" }).getByRole("radio").first()).toBeFocused();
+  await expect(page).toHaveURL(/19-nov$/);
+});
+
 test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; then All graded", async ({ page }) => {
   await page.goto("/lab/grade");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov 2026");

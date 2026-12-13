@@ -69,6 +69,31 @@ describe("reportsFigures boundaries (5C)", () => {
     expect(f.drawdown!.max.usd).toBe(-500);
   });
 
+  it("keeps each overlapping mistake's net separate from the comparison and excludes missing R", () => {
+    const spec = { id: "mistakes", label: "Mistakes", mistakes: true };
+    const tags = (...names: string[]) => names.map((value) => ({ category: spec.id, value }));
+    const tagged = [
+      trade("2026-11-02", -1.064, { graded: true, tags: tags("a", "b") }),
+      trade("2026-11-03", 0.25, { graded: true, tags: tags("b") }),
+      trade("2026-11-04", null, { graded: true, tags: tags("a", "c") }),
+    ];
+    const withoutClean = tagReportFigures([...tagged, trade("2026-11-05", null, { graded: true })], spec, 0.1);
+    expect(withoutClean.cleanAvgR).toBeUndefined();
+    expect(withoutClean.rows.every((row) => row.costR === undefined)).toBe(true);
+    expect(withoutClean.rows.find((row) => row.value === "a")?.net.r).toBe(-1.064);
+
+    const report = tagReportFigures([...tagged, trade("2026-11-06", 0.944, { graded: true })], spec, 0.1);
+    expect(report.cleanTrades).toBe(1);
+    expect(report.cleanAvgR).toBe(0.944);
+    const byTag = new Map(report.rows.map((row) => [row.value, row]));
+    expect(byTag.get("a")).toMatchObject({ trades: 2, withR: 1, net: { r: -1.064 } });
+    expect(byTag.get("a")?.costR).toBeCloseTo(-2.008, 8);
+    expect(byTag.get("b")?.net.r).toBeCloseTo(-0.814, 8);
+    expect(byTag.get("b")?.costR).toBeCloseTo(-2.702, 8);
+    expect(byTag.get("c")?.net.r).toBeNull();
+    expect(byTag.get("c")?.costR).toBeUndefined();
+  });
+
   it("tag reports: a field with its none bucket; the R of a cell with no R is null", () => {
     const t = [trade("2026-11-02", 1), trade("2026-11-03", null, { session: null })];
     const r = tagReportFigures(t, { id: "session", label: "Session", valuesOf: (x) => (x.session ? [x.session] : []), noneLabel: "No session" }, 0.1);

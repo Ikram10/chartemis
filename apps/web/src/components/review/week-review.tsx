@@ -243,7 +243,8 @@ function RulesMissed({ v }: { v: RepWeekReview }) {
 function BreaksAndMistakes({ v }: { v: RepWeekReview }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={v.mistakeDescriptions[value]} />;
   const fix = v.fixFirst?.kind === "cost" ? v.fixFirst : null;
-  if (!v.ruleBreaks.length && !v.recurringMistakes.length && !fix) return null;
+  const noBaseline = v.fixFirst?.kind === "no-baseline";
+  if (!v.ruleBreaks.length && !v.recurringMistakes.length && !fix && !noBaseline) return null;
   return (
     <section aria-labelledby="review-breaks" className="card-surface flex flex-col gap-4 p-5">
       <h2 id="review-breaks" className="type-card-title">
@@ -283,18 +284,25 @@ function BreaksAndMistakes({ v }: { v: RepWeekReview }) {
         </div>
       ) : null}
       {fix ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="inline-flex items-center gap-1 type-label text-muted-foreground">
+        <div className="flex flex-col gap-1.5 text-sm">
+          <div className="type-label flex flex-wrap items-center gap-2 text-muted-foreground">
             Costliest mistake
             <InfoTip
               label="How mistake cost is worked out"
-              text="Difference between the average net R on trades with this mistake and trades without it, multiplied by how many trades had it."
+              text="Difference = actual net R minus the clean average for each tagged trade with R. Clean trades are graded trades with R, no mistake tags, no rule break and no missed hard rule. A trade can have several mistake tags."
             />
-          </span>
-          {chip(fix.value)}
-          <span className={cn("font-medium tabular-nums", isSmallSample(fix.trades) ? "text-muted-foreground" : "text-terracotta")}>{signedR(fix.costR)}</span>
-          <span className="type-label text-muted-foreground">over {plural(fix.trades, "trade")}</span>
-        </p>
+            {chip(fix.value)}
+            <span>{plural(fix.trades, "trade")} with R</span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {/* The recap carries the difference and its full-precision baseline. Round only for display. */}
+            <span>Actual net <SignedRText value={fix.costR + fix.cleanAvgR * fix.trades} muted={isSmallSample(fix.trades)} className="font-medium" /></span>
+            <span>Difference vs clean <span className={cn("font-medium tabular-nums", isSmallSample(fix.trades) || isSmallSample(fix.cleanTrades) ? "text-muted-foreground" : "text-terracotta")}>{signedR(fix.costR)}</span></span>
+          </div>
+          <p className="type-label text-muted-foreground">Clean baseline · {signedR(fix.cleanAvgR)} per trade · {plural(fix.cleanTrades, "trade")}</p>
+        </div>
+      ) : noBaseline ? (
+        <p className="type-label text-muted-foreground">Mistake comparison unavailable. No clean graded trades with R this week.</p>
       ) : null}
     </section>
   );
