@@ -1,6 +1,6 @@
-/** The grade panel's keys (3R-iii), shown by "Keys" and "?". No key works while you type in a field. */
+/** The grade panel's keys (3R-iii), shown by "Keys" and "?". Enter saves even from a focused control. */
 export const GRADE_KEYS: readonly (readonly [string, string])[] = [
-  ["G", "Model: ← → to move, Enter to pick"],
+  ["G", "Model: ← → to move, Space to pick"],
   ["↑ ↓ or J K", "Move between rule groups"],
   ["1–9", "Cycle a rule in the current group: Met, Missed, N/A"],
   ["A", "Mark every rule left to grade met"],
@@ -8,7 +8,8 @@ export const GRADE_KEYS: readonly (readonly [string, string])[] = [
   ["M", "Mistakes tags"],
   ["E", "Emotion"],
   ["R", "Execution stars: ← → or 1–5 to pick, 0 or Backspace to clear"],
-  ["← →", "Move along tags, emotions or stars; Enter or Space picks"],
+  ["← →", "Move along rule options, tags, emotions or stars"],
+  ["Space", "Select the focused option"],
   ["D", "Discretionary on or off"],
   ["T", "The stop, when the trade has none"],
   ["Enter", "Save and go to the next trade"],

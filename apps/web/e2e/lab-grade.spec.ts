@@ -35,6 +35,9 @@ test("375px: Next unanswered skips auto-checks, focuses without marking and leav
   await next.click();
   const met = news.getByRole("radio", { name: "Met", exact: true });
   await expect(met).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar.getByRole("alert")).toHaveText("16 rules still to grade.");
+  await expect(met).toBeFocused();
   await expect(met).toHaveAttribute("aria-checked", "false");
   await expect(bulk).toBeVisible();
   await expect(news).toBeInViewport({ ratio: 1 });
@@ -47,15 +50,15 @@ test("375px: Next unanswered skips auto-checks, focuses without marking and leav
   await expect(second.getByRole("radio", { name: "Met", exact: true })).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(bulk).toBeVisible();
-  await next.press("Enter");
+  await next.press("Space");
   await expect(met).toBeFocused();
-  await bulk.press("Enter");
+  await bulk.press("Space");
   await expect(next).toHaveCount(0);
   const marked = bar.getByRole("button", { name: "Marked", exact: true });
   await expect(marked).toBeFocused();
   await expect(marked).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Enter");
-  await expect(marked).toBeFocused();
+  await expect(bar.getByRole("alert")).toContainText("Setups");
   await expect(bar.getByRole("button", { name: /Tags 0\/2/ })).toBeVisible();
   await page.keyboard.press("Control+z");
   await expect(next).toBeVisible();
@@ -74,11 +77,14 @@ test("Next unanswered skips folded sections and preserves hard misses, reasons a
   await expect(liquidity.getByRole("radio", { name: "Met", exact: true }).first()).toBeFocused();
   await first.getByRole("button", { name: "Fold" }).click();
   await page.keyboard.press("1");
-  await next.press("Enter");
+  await next.press("Space");
   const hard = liquidity.getByRole("radiogroup", { name: /Not a dual sweep/ });
   await expect(hard.getByRole("radio", { name: "Met", exact: true })).toBeFocused();
   await expect(first.getByRole("list")).toBeHidden();
   await page.keyboard.press("ArrowRight");
+  await expect(hard.getByRole("radio", { name: "Missed" })).toBeFocused();
+  await expect(hard.getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.keyboard.press("Space");
   const reason = page.getByLabel("Reason (needed for a hard rule)");
   await expect(reason).toBeFocused();
   await next.click();
@@ -100,38 +106,50 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await page.goto("/lab/grade");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov 2026");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
-  // A = all met, S + Enter = a setup, S + Enter = the trend side, E + Enter = an emotion.
-  for (const key of ["a", "s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
+  // A = all met, S + Space = a setup, S + Space = the trend side, E + Space = an emotion.
+  for (const key of ["a", "s", "Space", "s", "Space", "e", "Space"]) await page.keyboard.press(key);
   await expect(footer(page)).toContainText("All rules kept");
   await expect(footer(page)).toContainText("ready to save");
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
   await expect(page.getByRole("radio", { name: "SLQ", exact: true })).toHaveAttribute("aria-checked", "true");
-  for (const key of ["a", "s", "Enter", "s", "Enter"]) await page.keyboard.press(key);
+  for (const key of ["a", "s", "Space", "s", "Space"]) await page.keyboard.press(key);
   await page.keyboard.press("Enter");
   await expect(footer(page).getByRole("alert")).toHaveText("Set the stop to save: without it the trade has no R, so no result.");
   await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
 
   await page.getByLabel("Initial stop (needed for R)").fill("1.11979");
   await page.getByLabel("Initial stop (needed for R)").press("Enter");
-  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/grade\/done$/);
   await expect(page.getByRole("heading", { name: "All graded" })).toBeVisible();
   await expect(page.getByText(/2 trades graded this session/)).toBeVisible();
   await expect(page.getByText(/All rules kept · 5\/5/).first()).toBeVisible();
 });
 
+test("Enter opens the graded session link while the next trade is incomplete", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  for (const key of ["a", "s", "Space", "s", "Space", "Enter"]) await page.keyboard.press(key);
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  const session = footer(page).getByRole("link", { name: "1 graded this session" });
+  await session.focus();
+  await expect(session).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/done$/);
+  await expect(page.getByText(/1 trade graded this session/)).toBeVisible();
+});
+
 test("All graded keeps the saved score beside a rule break", async ({ page }) => {
   await page.goto("/lab/grade/19-nov/rule-break");
   await expect(footer(page)).toContainText("4/5");
-  for (const key of ["s", "Enter", "s", "Enter", "e", "Enter"]) await page.keyboard.press(key);
+  for (const key of ["s", "Space", "s", "Space", "e", "Space"]) await page.keyboard.press(key);
   await expect(footer(page)).toContainText("ready to save");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
   await page.getByLabel("Initial stop (needed for R)").fill("1.11979");
   await page.getByLabel("Initial stop (needed for R)").press("Enter");
-  for (const key of ["a", "s", "Enter", "s", "Enter", "Enter"]) await page.keyboard.press(key);
+  for (const key of ["a", "s", "Space", "s", "Space", "Enter"]) await page.keyboard.press(key);
   await expect(page).toHaveURL(/\/lab\/grade\/done$/);
   await expect(page.getByText(/Rule break · 4\/5/)).toBeVisible();
 });
@@ -180,7 +198,7 @@ test("a double-click on Mark all met never saves the trade (ux-review, V1.1 P0-6
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
   // Pick the needed tags first, so the trade could be saved.
-  for (const key of ["s", "Enter", "s", "Enter", "Escape"]) await page.keyboard.press(key);
+  for (const key of ["s", "Space", "s", "Space", "Escape"]) await page.keyboard.press(key);
   await footer(page).getByRole("button", { name: /^Mark all \d+ met/ }).dblclick();
   await expect(footer(page)).toContainText("ready to save");
   await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
