@@ -30,6 +30,8 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
   const drafts = useGrading((s) => s.drafts);
+  const hideResults = useGrading((s) => s.hideResults);
+  const revealed = useGrading((s) => s.revealed);
   const left = queue.filter((s) => !(s in saved)).length;
   const list = useRef<HTMLOListElement>(null);
   // The live queue scrolls (sideways as a row, down as a rail; up to 50 trades): keep the trade open in view.
@@ -58,21 +60,40 @@ export function GradeFrame({ current, children }: { current?: string; children: 
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:items-start">
         <nav
           aria-label="Trades to grade"
-          className="flex flex-wrap items-center gap-2 xl:sticky xl:top-[calc(var(--sticky-top,0px)+1rem)] xl:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-3"
+          className="flex flex-col gap-2 xl:sticky xl:top-[calc(var(--sticky-top,0px)+1rem)] xl:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] xl:items-stretch xl:gap-3"
         >
-          <span className="type-label mr-1 shrink-0 text-muted-foreground tabular-nums xl:mr-0">
-            {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
-          </span>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:contents">
+            <span className="type-label shrink-0 text-muted-foreground tabular-nums">
+              {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
+            </span>
+            {!src.practiceQueue ? null : practice ? (
+              <span className="type-label text-muted-foreground xl:order-last">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-sm:min-h-10 xl:order-last"
+                onClick={() => {
+                  if (Object.keys(saved).length && !window.confirm("Practice starts a new set and clears this session's grades. Go on?")) return;
+                  useGrading.getState().startPractice();
+                  router.push(`${GRADE_PATH}/${src.practiceQueue![0]}` as Route);
+                }}
+              >
+                Practice on the month
+              </Button>
+            )}
+          </div>
           <ol
             ref={list}
-            className="flex min-w-0 max-w-full flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-1 xl:min-h-0 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
+            className="flex w-full min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-1 xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
           >
             {queue.map((slug) => {
               const t = src.trades[slug];
               if (!t) return null;
               const done = saved[slug];
               const stop = !done && stopNeeded(t, drafts[slug]);
-              const r = t.rResult.kind === "ok" ? t.rResult.r : null;
+              const itemHidden = hideResults && !done && !revealed[slug];
+              const r = done?.snapshot?.r ?? (t.rResult.kind === "ok" ? t.rResult.r : null);
               const rTone =
                 r === null
                   ? "text-muted-foreground"
@@ -100,10 +121,10 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                         <span className="truncate">{pair}</span>
                         <span className="font-normal text-muted-foreground">· {t.direction}</span>
                       </span>
-                      {r !== null ? (
-                        <span className={cn("shrink-0 font-medium", rTone)}>{formatR(r)}</span>
-                      ) : stop ? (
+                      {stop ? (
                         <span className="shrink-0 text-warn">Stop needed</span>
+                      ) : itemHidden ? null : r !== null ? (
+                        <span className={cn("shrink-0 font-medium", rTone)}>{formatR(r)}</span>
                       ) : (
                         <span className="shrink-0 text-muted-foreground">—</span>
                       )}
@@ -118,22 +139,6 @@ export function GradeFrame({ current, children }: { current?: string; children: 
               );
             })}
           </ol>
-          {!src.practiceQueue ? null : practice ? (
-            <span className="type-label ml-auto text-muted-foreground xl:ml-0">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-auto xl:ml-0"
-              onClick={() => {
-                if (Object.keys(saved).length && !window.confirm("Practice starts a new set and clears this session's grades. Go on?")) return;
-                useGrading.getState().startPractice();
-                router.push(`${GRADE_PATH}/${src.practiceQueue![0]}` as Route);
-              }}
-            >
-              Practice on the month
-            </Button>
-          )}
         </nav>
         <div className="min-w-0">{children}</div>
       </div>

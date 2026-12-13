@@ -11,6 +11,8 @@ export const GRADE_KEYS: readonly (readonly [string, string])[] = [
   ["← →", "Move along rule options, tags, emotions or stars"],
   ["Space", "Select the focused option"],
   ["D", "Discretionary on or off"],
+  ["H", "Hide or show trade results"],
+  ["V", "Reveal this trade's result (when hidden)"],
   ["T", "The stop, when the trade has none"],
   ["Enter", "Save and go to the next trade"],
   ["Ctrl+Z", "Undo the last change"],

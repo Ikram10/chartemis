@@ -98,6 +98,67 @@ export const LAB_SOURCE: GradingSource = {
 };
 
 /**
+ * Labelled lab-only sample model variant (#174): adds one winner-scoped, one loser-scoped, and one
+ * breakeven-scoped rule to SLQ's Management section so Phase 1 deferral → Reveal → Phase 2 unlock
+ * can be verified across all three `AppliesTo` outcomes without touching canonical templates.
+ */
+export const SCOPED_SAMPLE_RULE_IDS = {
+  winner: "slq.sample-scoped-winner",
+  loser: "slq.sample-scoped-loser",
+  breakeven: "slq.sample-scoped-breakeven",
+} as const;
+
+export const SCOPED_SAMPLE_MODELS: readonly TradingModel[] = GRADING_MODELS.map((m) => {
+  if (m.id !== "slq") return m;
+  return {
+    ...m,
+    groups: m.groups.map((g) => {
+      if (g.title !== "Management") return g;
+      return {
+        ...g,
+        rules: [
+          ...g.rules,
+          {
+            id: SCOPED_SAMPLE_RULE_IDS.winner,
+            text: "Sample: held winner to planned target without early exit.",
+            kind: "check" as const,
+            appliesTo: "winner" as const,
+            mistakeTagId: "mistakes.pre-target-exit",
+            autoCheck: null,
+            archived: false,
+          },
+          {
+            id: SCOPED_SAMPLE_RULE_IDS.loser,
+            text: "Sample: honoured initial stop on loss without widening.",
+            kind: "check" as const,
+            appliesTo: "loser" as const,
+            mistakeTagId: "mistakes.entry-can-be-refined",
+            autoCheck: null,
+            archived: false,
+          },
+          {
+            id: SCOPED_SAMPLE_RULE_IDS.breakeven,
+            text: "Sample: moved to breakeven only after model condition.",
+            kind: "check" as const,
+            appliesTo: "breakeven" as const,
+            mistakeTagId: "mistakes.premature-breakeven",
+            autoCheck: null,
+            archived: false,
+          },
+        ],
+      };
+    }),
+  };
+});
+
+/** Lab-only source using `SCOPED_SAMPLE_MODELS` for `/lab/grade/[day]/hidden-scoped` previews and tests. */
+export const SCOPED_LAB_SOURCE: GradingSource = {
+  ...LAB_SOURCE,
+  models: SCOPED_SAMPLE_MODELS,
+  queue: ["19-nov", "9-nov", "11-nov", "12-oct"],
+};
+
+/**
  * Where a risk above the cap comes from (Q120). `risk` is your Risk settings; `capMistakeTagId` is
  * the Mistakes tag you link to the risk cap, added to the trade when it is over.
  */

@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import type { SessionGradingResult } from "@/lib/backtest/grading-actions";
+import { readHideResultsPreference } from "@/lib/grading/hidden-projection";
 
 /**
  * Grading in place (V1.2 P1, Ikram 7 Dec 2026): the panel opens in a drawer over the session page,
@@ -19,6 +20,8 @@ import type { SessionGradingResult } from "@/lib/backtest/grading-actions";
 interface SessionGradingValue {
   /** `label` names the trade in the drawer's header ("#12", "the trade just saved"); `opener` gets focus back. */
   readonly open: (id: string, label?: string, opener?: HTMLElement | null) => void;
+  /** True while the drawer is open in results-hidden mode (H4 = A): mask underlying session result figures. */
+  readonly resultsHiddenOpen: boolean;
 }
 
 const Ctx = createContext<SessionGradingValue | null>(null);
@@ -34,9 +37,24 @@ type Loaded = { readonly id: string; readonly result: SessionGradingResult };
 const LAB_TRADE = "19-nov";
 
 /** `initial`: the lab route that shows the drawer open. */
-export function SessionGrading({ session, load, lab = false, initial, children }: { session: string; load?: (session: string, id: string) => Promise<SessionGradingResult>; lab?: boolean; initial?: { readonly id: string; readonly label: string }; children: ReactNode }) {
+export function SessionGrading({
+  session,
+  load,
+  lab = false,
+  initial,
+  initialHideResults,
+  children,
+}: {
+  session: string;
+  load?: (session: string, id: string) => Promise<SessionGradingResult>;
+  lab?: boolean;
+  initial?: { readonly id: string; readonly label: string };
+  initialHideResults?: boolean;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState<{ readonly id: string; readonly label: string } | null>(initial ?? null);
+  const [drawerHidden, setDrawerHidden] = useState<boolean>(() => Boolean(initial && initialHideResults));
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [said, setSaid] = useState("");
   const request = useRef(0);
@@ -57,6 +75,7 @@ export function SessionGrading({ session, load, lab = false, initial, children }
     (id: string, label = "this trade", from: HTMLElement | null = null) => {
       opener.current = from;
       setOpen({ id, label });
+      setDrawerHidden(initialHideResults ?? readHideResultsPreference());
       setLoaded(null);
       setSaid("");
       if (lab) return;
@@ -69,12 +88,13 @@ export function SessionGrading({ session, load, lab = false, initial, children }
         .then((result) => n === request.current && setLoaded({ id, result }))
         .catch(() => n === request.current && setLoaded({ id, result: { ok: false, message: "Couldn't reach the server. Close and try again." } }));
     },
-    [lab, load, session],
+    [initialHideResults, lab, load, session],
   );
   const close = (verdict: string | null) => {
     request.current++;
     const was = current.current;
     setOpen(null);
+    setDrawerHidden(false);
     if (verdict !== null) {
       sayAfterClose(`${was ? `${was.label[0]!.toUpperCase()}${was.label.slice(1)}` : "The trade"} graded: ${verdict}.`);
       router.refresh();
@@ -88,15 +108,16 @@ export function SessionGrading({ session, load, lab = false, initial, children }
       router.refresh();
     }
   };
-  const value = useMemo(() => ({ open: show }), [show]);
+  const resultsHiddenOpen = open !== null && drawerHidden;
+  const value = useMemo(() => ({ open: show, resultsHiddenOpen }), [show, resultsHiddenOpen]);
 
   const body = (() => {
     if (!open) return null;
     if (lab) {
       return (
-        <LabGradingProvider>
+        <LabGradingProvider key={open.id} initialHideResults={initialHideResults} syncPreference={initialHideResults === undefined}>
           <p className="type-label mb-4 text-muted-foreground">Lab: the grading lab&apos;s sample trade (19 Nov) stands in for this one; nothing is saved.</p>
-          <GradePanel key={LAB_TRADE} slug={LAB_TRADE} onSaved={(verdict) => savedFor(open.id, verdict)} />
+          <GradePanel key={LAB_TRADE} slug={LAB_TRADE} onSaved={(verdict) => savedFor(open.id, verdict)} onHiddenChange={setDrawerHidden} />
         </LabGradingProvider>
       );
     }
@@ -120,7 +141,7 @@ export function SessionGrading({ session, load, lab = false, initial, children }
     }
     return (
       <LiveGradingProvider key={open.id} data={{ ...loaded.result.data, queue: [open.id], queueTotal: 1 }} back={{ href: `/backtest/${session}`, label: "Back to the session" }}>
-        <GradePanel key={open.id} slug={open.id} onSaved={(verdict) => savedFor(open.id, verdict)} />
+        <GradePanel key={open.id} slug={open.id} onSaved={(verdict) => savedFor(open.id, verdict)} onHiddenChange={setDrawerHidden} />
       </LiveGradingProvider>
     );
   })();

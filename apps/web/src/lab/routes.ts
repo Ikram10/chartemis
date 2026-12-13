@@ -1054,7 +1054,49 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Grade: discretionary",
     description: "Sample state: Discretionary on; the verdict reads Discretionary and the risk is above the 0.5% discretionary cap.",
   },
-  
+  {
+    path: "/lab/grade/19-nov/hidden" as Route,
+    title: "Grade: results hidden (win)",
+    description: "N02 (issue 174): 19 Nov with Hide results ON, veiled screenshots, masked queue and Hidden R/Net.",
+  },
+  {
+    path: "/lab/grade/9-nov/hidden" as Route,
+    title: "Grade: results hidden (loss)",
+    description: "N02 (issue 174): 9 Nov loss with Hide results ON — visually identical to a win while hidden.",
+  },
+  {
+    path: "/lab/grade/11-nov/hidden" as Route,
+    title: "Grade: results hidden (breakeven)",
+    description: "N02 (issue 174): 11 Nov breakeven with Hide results ON.",
+  },
+  {
+    path: "/lab/grade/12-oct/hidden" as Route,
+    title: "Grade: results hidden (no stop)",
+    description: "N02 (issue 174): 12 Oct missing stop with Hide results ON; Net stays hidden and typing a stop never leaks R.",
+  },
+  {
+    path: "/lab/grade/19-nov/hidden-scoped" as Route,
+    title: "Grade: results hidden (outcome-scoped win)",
+    description: "N02 (issue 174): sample model with winner/loser/breakeven rules deferred behind a neutral count until Reveal to finish.",
+  },
+  {
+    path: "/lab/grade/11-nov/hidden-scoped" as Route,
+    title: "Grade: results hidden (outcome-scoped breakeven)",
+    description: "N02 (issue 174): breakeven trade on the sample outcome-scoped model, deferred until Reveal to finish.",
+  },
+  {
+    path: "/lab/grade/19-nov/hidden?w=375" as Route,
+    title: "Grade: results hidden at 375px",
+    description: "N02 (issue 174): results-hidden grading on a phone with full-width queue chips and veiled screenshots.",
+    width: 375,
+  },
+  {
+    path: "/lab/grade/12-oct/hidden?w=375" as Route,
+    title: "Grade: results hidden (no stop) at 375px",
+    description: "N02 (issue 174): missing-stop trade with Hide results ON at 375px.",
+    width: 375,
+  },
+
   {
     path: "/lab/grade/done" as Route,
     title: "All graded",

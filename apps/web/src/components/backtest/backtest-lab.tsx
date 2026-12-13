@@ -454,6 +454,7 @@ export function SessionTrades({
   const [note, setNote] = useState<string | null>(null);
   // V1.2 P1: on a session page, "Grade #N" opens the grading drawer (the link stays for a new tab).
   const grading = useSessionGrading();
+  const maskResults = grading?.resultsHiddenOpen ?? false;
   return (
     <section aria-labelledby="session-trades" className="card-surface flex w-full flex-col gap-3 p-5">
       <h2 id="session-trades" className="type-card-title">
@@ -491,9 +492,15 @@ export function SessionTrades({
                 <TableCell>{DAY.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="tabular-nums">{TIME.format(new Date(t.openedAt))}</TableCell>
                 <TableCell>{t.direction === "long" ? "Long" : "Short"}</TableCell>
-                <TableCell className="text-muted-foreground">{exitText(t)}</TableCell>
+                <TableCell className="text-muted-foreground">{maskResults ? "Hidden" : exitText(t)}</TableCell>
                 <TableCell className="text-right">
-                  {t.r === null ? <span className="type-label text-muted-foreground">No R (no stop)</span> : <RValue value={t.r} />}
+                  {maskResults ? (
+                    <span className="type-label text-muted-foreground">Hidden</span>
+                  ) : t.r === null ? (
+                    <span className="type-label text-muted-foreground">No R (no stop)</span>
+                  ) : (
+                    <RValue value={t.r} />
+                  )}
                 </TableCell>
                 <TableCell className={cn("whitespace-normal pl-6", g.tone)}>
                   {g.toGrade && grading && !gradeHref ? (
@@ -613,8 +620,11 @@ export function SessionTrades({
  * and ungraded too, so the result shows while grading catches up. Quieter than the rule-following figures,
  * which stay the hero; shown only when something is counted apart, greyed under 10 trades.
  */
-export function AllLoggedLine({ all, counted }: { all: BtFigures; counted: number }) {
+export function AllLoggedLine({ all, counted, masked = false }: { all: BtFigures; counted: number; masked?: boolean }) {
   if (all.trades === 0 || all.trades === counted) return null;
+  if (masked) {
+    return <p className="type-label text-muted-foreground">{`All ${all.trades} logged, graded or not: Hidden`}</p>;
+  }
   const small = isSmallSample(all.trades);
   return (
     <p className="type-label text-muted-foreground">
@@ -711,6 +721,7 @@ export function RunningStrip({
 }) {
   const f = session.figures;
   const privacy = useViewMode((m) => m.mode) === "privacy";
+  const maskResults = useSessionGrading()?.resultsHiddenOpen ?? false;
   const small = isSmallSample(f.trades);
   // Trades with R, as Compare counts them (rules-auditor).
   const milestone = sampleMilestone(milestoneTrades ?? f.withR);
@@ -721,13 +732,19 @@ export function RunningStrip({
         <div className="flex flex-col gap-1">
           <dt className="type-label text-muted-foreground">Net R after costs</dt>
           <dd>
-            {/* Nothing graded yet: "—", never 0.00R (Gate D). */}
-            {f.trades === 0 ? <span className="type-kpi text-muted-foreground">—</span> : <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />}
+            {/* Nothing graded yet: "—", never 0.00R (Gate D). While results-hidden drawer is open: Hidden (H4 = A). */}
+            {maskResults ? (
+              <span className="type-kpi text-muted-foreground">Hidden</span>
+            ) : f.trades === 0 ? (
+              <span className="type-kpi text-muted-foreground">—</span>
+            ) : (
+              <SignedRText value={f.netR} bySign muted={small} className="type-kpi" />
+            )}
           </dd>
         </div>
         <Fig label="Trades">{`${session.trades} (${f.trades} rule-following)`}</Fig>
-        <Fig label="W / BE / L" muted={small}>
-          {`${f.wins} / ${f.breakevens} / ${f.losses}`}
+        <Fig label="W / BE / L" muted={maskResults || small}>
+          {maskResults ? "Hidden" : `${f.wins} / ${f.breakevens} / ${f.losses}`}
         </Fig>
         <Fig label="Discipline" muted={small} tip={`Figures count the ${f.trades} rule-following graded trades. Discretionary and ungraded trades are counted apart.`}>
           {discipline(f.discipline)}
@@ -745,7 +762,7 @@ export function RunningStrip({
             )}
           </dd>
         </div>
-        <SessionSparkline curve={session.curve} />
+        {maskResults ? null : <SessionSparkline curve={session.curve} />}
       </dl>
       {/* How the figures are counted is in Discipline's (i); what is apart stays visible (V1.1 P0-5). */}
       <p className="type-label text-muted-foreground">{privacy && privateDescription ? privateDescription : description}</p>
@@ -764,7 +781,7 @@ export function RunningStrip({
       ) : null}
       {apartChips(session.discretionary, session.toGrade)}
       {/* After the line that says what is apart; with grades unread every trade would look ungraded. */}
-      {gradesRead ? <AllLoggedLine all={session.allFigures} counted={f.trades} /> : null}
+      {gradesRead ? <AllLoggedLine all={session.allFigures} counted={f.trades} masked={maskResults} /> : null}
     </section>
   );
 }
