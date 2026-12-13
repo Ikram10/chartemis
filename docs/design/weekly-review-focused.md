@@ -160,7 +160,7 @@ Each present example sits as a clean row inside the `card-surface` (`p-5`, `radi
   - When actual trades with the mistake beat clean trades: `Actual +0.40R (2 trades) · outperformed clean baseline (+0.15R, n = 3)` (neutral foreground/muted, never laurel!).
 - **Representative trade line (indented subtly in `bg-raised/60 rounded-lg px-3 py-2.5`):**
   - Trade link (`3 Nov · EUR/USD short · SLQ`), `SignedRText` (`−1.06R`), `GradeMark`, and evidence links (`Open trade`, `Note`, `Screenshots (N)`).
-- **Drill-down link:** `View all N trades with <tag>` → filtered Trades table (`/trades/table?range=custom&from=<from>&to=<friday>&tag=<id>` in live, using `<monday>` for in-week or `<monday − 21d>` for the 4-week fallback, matching `apps/web/src/lib/analytics/filter-params.ts`, and preserving `JOURNAL_SCOPE` active live account scope so a narrower header account selection does not hide matching trades; `/lab/trades/table` in lab).
+- **Drill-down link:** `View all N trades with <tag>` → filtered Trades table (`/trades?range=custom&from=<from>&to=<friday>&tag=<id>&graded=yes&disc=exclude` in live — using `/trades` since `/trades/table` resolves as a trade ID route, `<monday>` for in-week or `<monday − 21d>` for the 4-week fallback, matching `apps/web/src/lib/analytics/filter-params.ts` and spotlight eligibility (`graded=yes`, `disc=exclude`), while preserving `JOURNAL_SCOPE` active live account scope so a narrower header account selection does not hide matching trades; `/lab/trades/table` in lab).
 
 ### Evidence strip rules (Notes & Screenshots)
 
@@ -279,8 +279,8 @@ No database migration is required (all underlying tables exist: `trades`, `trade
 2. **`apps/web/src/app/(app)/trades/[id]/page.tsx`:**
    - Read optional `?tab=strategy|notes|attachments|running` from `searchParams` and forward validated values to `LiveTradeBody`'s existing `defaultTab` prop so weekly review evidence links land directly on the trade's Note or Screenshots tab.
 3. **Recurring mistake drill-down URL:**
-   - Wire the `"View all N trades"` link to `/trades/table?range=custom&from=<from>&to=<friday>&tag=<id>` (`<from>` = `<monday>` for in-week matches or `<monday − 21d>` for the `W2 = B` 4-week fallback), matching `apps/web/src/lib/analytics/filter-params.ts`.
-   - **Account-scope preservation:** Weekly Review reads `JOURNAL_SCOPE` (all active live accounts) regardless of the header's account selector. Preserve/align the active live account scope on this drill-down link (e.g., passing the active live account scope or clearing a single-account header restriction when navigating from `/review`) so `/trades/table` displays the exact same trades counted in the weekly review.
+   - Wire the `"View all N trades"` link to `/trades?range=custom&from=<from>&to=<friday>&tag=<id>&graded=yes&disc=exclude` (using `/trades`, which is the live Table view—never `/trades/table`, which resolves as `/trades/[id]`; `<from>` = `<monday>` for in-week matches or `<monday − 21d>` for the `W2 = B` 4-week fallback), matching `apps/web/src/lib/analytics/filter-params.ts` and the spotlight's eligibility population (`graded=yes`, `disc=exclude`, Mon–Fri closed trades).
+   - **Account-scope preservation:** Weekly Review reads `JOURNAL_SCOPE` (all active live accounts) regardless of the header's account selector. Preserve/align the active live account scope on this drill-down link (e.g., passing the active live account scope or clearing a single-account header restriction when navigating from `/review`) so `/trades` displays the exact same trades counted in the weekly review.
 4. **Update `docs/00-handoff.md` and `docs/design/design-direction.md`** once live wiring merges.
 
 ---
