@@ -87,7 +87,7 @@ function RuleRow({
   onSet: (r: RuleResult) => void;
   onReason: (text: string) => void;
   reasonRef?: (el: HTMLInputElement | null) => void;
-  /** Escape or Enter in the reason field: back to the panel. */
+  /** Escape in the reason field: back to the panel. */
   onDone: () => void;
   /** A discretionary trade: a hard miss is not a rule break (Q101), so it isn't crimson (Q19). */
   discretionary: boolean;
@@ -143,8 +143,6 @@ function RuleRow({
             e.preventDefault();
             e.stopPropagation();
             const nextIndex = (i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
-            const nextOption = options[nextIndex];
-            if (nextOption) onSet(nextOption);
             buttons[nextIndex]?.focus();
           }}
         >
@@ -186,7 +184,7 @@ function RuleRow({
             value={reason}
             onChange={(e) => onReason(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape" || e.key === "Enter") {
+              if (e.key === "Escape") {
                 e.preventDefault();
                 e.stopPropagation();
                 onDone();
@@ -672,9 +670,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         backToPanel();
         return;
       }
-      // Buttons and chips handle their own Enter and Space.
+      // Space activates the focused control. Enter is reserved for Save.
       const onControl = (e.target as HTMLElement).closest?.("button, a, [role=radio], [role=checkbox]");
-      if ((k === "Enter" || k === " ") && onControl) return;
+      if (k === " " && onControl) return;
       if (k === "ArrowDown" || k === "j" || k === "ArrowUp" || k === "k") {
         e.preventDefault();
         const at = navigable.indexOf(cur);
@@ -894,7 +892,22 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             </section>
           ) : null;
   return (
-    <div ref={root} tabIndex={-1} data-local-keys aria-labelledby="grade-title" className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}>
+    <div
+      ref={root}
+      tabIndex={-1}
+      data-local-keys
+      aria-labelledby="grade-title"
+      className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}
+      onKeyDownCapture={(e) => {
+        // Catch Enter before a focused rule, chip or star can turn it into a selection.
+        if (e.key !== "Enter" || keysOpen || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target === stopInput.current) commitStop();
+        void saveAndNext();
+      }}
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           {/* In the session's drawer there is no queue: its title row names the trade. */}
@@ -1002,7 +1015,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   onChange={(e) => setStopTyping(e.target.value)}
                   onBlur={commitStop}
                   onKeyDown={(e) => {
-                    if (e.key !== "Enter" && e.key !== "Escape") return;
+                    if (e.key !== "Escape") return;
                     e.preventDefault();
                     e.stopPropagation();
                     commitStop();
