@@ -127,6 +127,19 @@ test("the keyboard path grades 19 Nov and moves on; 12 Oct waits for its stop; t
   await expect(page.getByText(/All rules kept · 5\/5/).first()).toBeVisible();
 });
 
+test("Enter opens the graded session link while the next trade is incomplete", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  for (const key of ["a", "s", "Space", "s", "Space", "Enter"]) await page.keyboard.press(key);
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  const session = footer(page).getByRole("link", { name: "1 graded this session" });
+  await session.focus();
+  await expect(session).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/done$/);
+  await expect(page.getByText(/1 trade graded this session/)).toBeVisible();
+});
+
 test("All graded keeps the saved score beside a rule break", async ({ page }) => {
   await page.goto("/lab/grade/19-nov/rule-break");
   await expect(footer(page)).toContainText("4/5");

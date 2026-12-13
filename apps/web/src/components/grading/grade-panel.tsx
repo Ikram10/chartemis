@@ -723,7 +723,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       }
       if (k === "e") return (e.preventDefault(), (shown(quickEmotion.current) ?? emotionGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
       if (k === "r") return (e.preventDefault(), (shown(quickStars.current) ?? starsGroup.current)?.querySelector<HTMLButtonElement>("button")?.focus());
-      if (k === "Enter") return (e.preventDefault(), saveAndNext());
+      // The panel handles Enter during capture. Only fall back when no control has focus.
+      if (k === "Enter" && e.target === document.body) return (e.preventDefault(), saveAndNext());
     };
   });
 
@@ -901,6 +902,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       onKeyDownCapture={(e) => {
         // Catch Enter before a focused rule, chip or star can turn it into a selection.
         if (e.key !== "Enter" || keysOpen || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
+        if (e.target instanceof Element && e.target.closest('a[href], [role="link"]')) return;
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
