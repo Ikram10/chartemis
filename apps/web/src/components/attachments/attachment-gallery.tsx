@@ -59,6 +59,7 @@ export function AttachmentGallery({
   const ownerKey = `${owner.kind}:${owner.id}`;
   if (!veiled && expandedOwner !== null) setExpandedOwner(null);
   const isVeiled = veiled && expandedOwner !== ownerKey;
+  const addedHere = addedWhileVeiled[ownerKey] ?? 0;
 
   // Signed links last an hour: the list is read on load, again when a picture fails (a link that ran
   // out), and on returning to a tab left open for most of the hour.
@@ -91,8 +92,9 @@ export function AttachmentGallery({
       live = false;
       window.removeEventListener("focus", onFocus);
     };
+    // If Show or Reveal won a race with a veiled upload, list again once registration finishes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownerKey, backend, apply, reload, isVeiled]);
+  }, [ownerKey, backend, apply, reload, isVeiled, addedHere]);
   const retried = useRef(0);
   const onImageError = () => {
     // At most once a minute, so a picture that is really gone doesn't loop.
@@ -101,7 +103,6 @@ export function AttachmentGallery({
     void reload();
   };
 
-  const addedHere = addedWhileVeiled[ownerKey] ?? 0;
   const count = items?.length ?? (veiledCount ?? 0) + addedHere;
   const add = useCallback(
     async (files: readonly File[]) => {
@@ -119,7 +120,7 @@ export function AttachmentGallery({
       let done = 0;
       for (const [i, file] of take.entries()) {
         setUploading(take.length > 1 ? `Uploading ${i + 1} of ${take.length}…` : "Uploading…");
-        const res = await backend.upload(owner, file);
+        const res = await backend.upload(owner, file, { veiled: isVeiled });
         setUploading(null);
         if (!res.ok) {
           const left = take.length - done - 1;
@@ -127,7 +128,12 @@ export function AttachmentGallery({
           return;
         }
         done += 1;
-        setItems((list) => [...(list ?? []).filter((x) => x.id !== res.item.id), res.item]);
+        // Once the gallery has been listed, keep its capacity accurate even after Hide.
+        setItems((list) => {
+          if (isVeiled && list === null) return null;
+          if (list?.some((x) => x.id === res.item.id)) return list;
+          return [...(list ?? []), res.item];
+        });
         if (isVeiled) {
           setAddedWhileVeiled((prev) => ({ ...prev, [ownerKey]: (prev[ownerKey] ?? 0) + 1 }));
         }
@@ -184,7 +190,7 @@ export function AttachmentGallery({
   };
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-  const knownVeiledCount = veiledCount !== null ? veiledCount + addedHere : addedHere > 0 ? addedHere : null;
+  const knownVeiledCount = veiledCount !== null ? veiledCount + addedHere : null;
   const veiledTitle = knownVeiledCount !== null ? `${label} hidden (${knownVeiledCount})` : `${label} hidden`;
 
   if (isVeiled) {
@@ -242,7 +248,7 @@ export function AttachmentGallery({
           </div>
         </div>
         <p className="type-micro text-muted-foreground">
-          {paste ? "Paste (Ctrl+V), drop, or add screenshots; previews stay hidden until you show or reveal." : "Drop or add screenshots; previews stay hidden until you show or reveal."}
+          {paste ? "Paste, drop or add screenshots. Previews stay hidden until you show or reveal." : "Drop or add screenshots. Previews stay hidden until you show or reveal."}
         </p>
         <input
           ref={input}
@@ -378,7 +384,7 @@ export function AttachmentGallery({
         >
           <ImageUp aria-hidden strokeWidth={1.5} className="size-5 shrink-0 text-muted-foreground" />
           <span className={cn("flex flex-col gap-0.5", items?.length ? "" : "items-center")}>
-            <span className="type-body">{paste ? "Paste a screenshot (Ctrl+V), drop one here, or click to choose" : "Drop or paste screenshots here, or click to choose"}</span>
+            <span className="type-body">{paste ? "Paste a screenshot, drop one here, or click to choose" : "Drop or paste screenshots here, or click to choose"}</span>
             <span className="type-label text-muted-foreground">PNG or JPG, up to 10 MB</span>
           </span>
         </div>

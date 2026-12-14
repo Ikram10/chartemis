@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
  */
 export const APP_ATTACHMENTS: AttachmentBackend = {
   list: (owner) => listAttachments(owner),
-  upload: async (owner, file) => {
+  upload: async (owner, file, options) => {
     const problem = attachmentFileProblem(file);
     if (problem) return { ok: false, message: problem };
     const prepared = await prepareAttachment(owner, { type: file.type, size: file.size });
@@ -19,7 +19,7 @@ export const APP_ATTACHMENTS: AttachmentBackend = {
     const supabase = createClient();
     const { error } = await supabase.storage.from("attachments").upload(prepared.path, file, { contentType: file.type, upsert: false });
     if (error) return { ok: false, message: "The screenshot didn't upload. Check your connection and try again." };
-    return registerAttachment(prepared.id, file.type as AttachmentMime, owner);
+    return registerAttachment(prepared.id, file.type as AttachmentMime, owner, options);
   },
   remove: (owner, id) => deleteAttachment(id, owner),
 };

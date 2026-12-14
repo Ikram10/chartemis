@@ -69,7 +69,7 @@ export async function prepareAttachment(owner: unknown, file: unknown): Promise<
 }
 
 /** Record a file the browser uploaded; 0025 checks it is really there, yours, and within the limits. */
-export async function registerAttachment(id: unknown, mime: unknown, owner: unknown): Promise<{ readonly ok: true; readonly item: AttachmentItem } | Fail> {
+export async function registerAttachment(id: unknown, mime: unknown, owner: unknown, options?: { readonly veiled: boolean }): Promise<{ readonly ok: true; readonly item: AttachmentItem } | Fail> {
   const user = await requireUser("/");
   const o = ownerOf(owner);
   if (!o || typeof id !== "string" || !UUID.test(id) || (mime !== "image/png" && mime !== "image/jpeg")) return { ok: false, message: UNREADABLE };
@@ -85,9 +85,9 @@ export async function registerAttachment(id: unknown, mime: unknown, owner: unkn
   }
   const [row, signed] = await Promise.all([
     supabase.from("attachments").select("size_bytes, created_at").eq("id", id).maybeSingle(),
-    supabase.storage.from(BUCKET).createSignedUrl(path, LINK_SECONDS),
+    options?.veiled === true ? null : supabase.storage.from(BUCKET).createSignedUrl(path, LINK_SECONDS),
   ]);
-  return { ok: true, item: { id, url: signed.data?.signedUrl ?? null, mime, size: row.data?.size_bytes ?? 0, createdAt: row.data?.created_at ?? new Date().toISOString() } };
+  return { ok: true, item: { id, url: signed?.data?.signedUrl ?? null, mime, size: row.data?.size_bytes ?? 0, createdAt: row.data?.created_at ?? new Date().toISOString() } };
 }
 
 /** Delete one of your attachments: the row first (0025 returns its path), then the file. */

@@ -47,12 +47,14 @@ export function parseHideResultsCookie(cookieString: string | null | undefined):
 }
 
 /** Reads the Hide results preference in the browser (cookie authoritative, localStorage mirror fallback). */
-export function readHideResultsPreference(): boolean {
-  if (typeof document === "undefined") return false;
+export function readHideResultsPreference(serverValue?: boolean): boolean {
+  if (typeof document === "undefined") return serverValue ?? false;
   const cookie = document.cookie ?? "";
   if (cookie.split(";").some((part) => part.trim().startsWith(`${HIDE_RESULTS_COOKIE}=`))) {
     return parseHideResultsCookie(cookie);
   }
+  // A live session has an authoritative SSR default. Only fixture-only callers need the mirror.
+  if (serverValue !== undefined) return serverValue;
   try {
     return window.localStorage.getItem(HIDE_RESULTS_STORAGE_KEY) === "1";
   } catch {

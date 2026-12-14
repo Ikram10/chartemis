@@ -20,7 +20,9 @@ import { readHideResultsPreference } from "@/lib/grading/hidden-projection";
 interface SessionGradingValue {
   /** `label` names the trade in the drawer's header ("#12", "the trade just saved"); `opener` gets focus back. */
   readonly open: (id: string, label?: string, opener?: HTMLElement | null) => void;
-  /** True while the drawer is open in results-hidden mode (H4 = A): mask underlying session result figures. */
+  /** The save action can revalidate the session before it returns the new trade id. */
+  readonly setGradePending: (pending: boolean) => void;
+  /** Mask the session from Save and grade through drawer loading until Reveal or close. */
   readonly resultsHiddenOpen: boolean;
 }
 
@@ -56,9 +58,13 @@ export function SessionGrading({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<OpenDrawer | null>(() =>
-    initial ? { ...initial, initialHidden: lab && Boolean(initialHideResults) } : null,
+    initial ? { ...initial, initialHidden: Boolean(initialHideResults) } : null,
   );
-  const [drawerHidden, setDrawerHidden] = useState<boolean>(() => Boolean(initial && lab && initialHideResults));
+  const [drawerHidden, setDrawerHidden] = useState(open?.initialHidden ?? false);
+  const [pendingHidden, setPendingHidden] = useState(false);
+  const setGradePending = useCallback((pending: boolean) => {
+    setPendingHidden(pending && readHideResultsPreference(initialHideResults));
+  }, [initialHideResults]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [said, setSaid] = useState("");
   const request = useRef(0);
@@ -79,8 +85,9 @@ export function SessionGrading({
     (id: string, label = "this trade", from: HTMLElement | null = null) => {
       opener.current = from;
       // Resolve one single hidden state synchronously so drawer provider and background mask match on frame 0 (H4 = A).
-      // Live backtest drawers stay unmasked until B01 #182 wires SSR cookie + veiled live attachments (H3 = A).
-      const resolvedHidden = lab ? (initialHideResults ?? readHideResultsPreference()) : false;
+      // A previous drawer may have changed the cookie without refreshing the session page.
+      const resolvedHidden = readHideResultsPreference(initialHideResults);
+      setPendingHidden(false);
       setOpen({ id, label, initialHidden: resolvedHidden });
       setDrawerHidden(resolvedHidden);
       setLoaded(null);
@@ -115,8 +122,8 @@ export function SessionGrading({
       router.refresh();
     }
   };
-  const resultsHiddenOpen = open !== null && drawerHidden;
-  const value = useMemo(() => ({ open: show, resultsHiddenOpen }), [show, resultsHiddenOpen]);
+  const resultsHiddenOpen = pendingHidden || (open !== null && drawerHidden);
+  const value = useMemo(() => ({ open: show, setGradePending, resultsHiddenOpen }), [show, setGradePending, resultsHiddenOpen]);
 
   const body = (() => {
     if (!open) return null;
@@ -147,7 +154,12 @@ export function SessionGrading({
       );
     }
     return (
-      <LiveGradingProvider key={open.id} data={{ ...loaded.result.data, queue: [open.id], queueTotal: 1 }} back={{ href: `/backtest/${session}`, label: "Back to the session" }}>
+      <LiveGradingProvider
+        key={open.id}
+        data={{ ...loaded.result.data, queue: [open.id], queueTotal: 1 }}
+        back={{ href: `/backtest/${session}`, label: "Back to the session" }}
+        initialHideResults={open.initialHidden}
+      >
         <GradePanel key={open.id} slug={open.id} onSaved={(verdict) => savedFor(open.id, verdict)} onHiddenChange={setDrawerHidden} />
       </LiveGradingProvider>
     );

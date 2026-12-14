@@ -79,12 +79,15 @@ export function Workbench({
       undo: (id: string, rev: number) => undo(id, rev),
       grade: (id: string) => (grading ? grading.open(id, "the trade just saved") : router.push(`${gradeBase}/${id}` as Route)),
       gradeInPlace: !!grading,
+      setGradePending: grading?.setGradePending,
+      maskResults: grading?.resultsHiddenOpen,
       refresh: () => (onRefresh ? onRefresh() : router.refresh()),
       dateKey: `chartemis-backtest-date:${data.sessionId}`,
       ...(shots
         ? {
             attach: async (tradeId: string, file: File) => {
-              const res = await APP_ATTACHMENTS.upload({ kind: "trade", id: tradeId }, file);
+              // The row never displays a preview. Grading lists it only after Show or Reveal.
+              const res = await APP_ATTACHMENTS.upload({ kind: "trade", id: tradeId }, file, { veiled: true });
               return res.ok ? ({ ok: true } as const) : ({ ok: false, message: res.message } as const);
             },
           }
