@@ -129,7 +129,37 @@ export function LabGradingProvider({
       const ruleIds = slq?.groups.flatMap((g) => g.rules.filter((r) => r.kind !== "info").map((r) => r.id)) ?? [];
       const mineResults = Object.fromEntries(ruleIds.slice(0, 2).map((id) => [id, "met" as const]));
       const theirsResults = Object.fromEntries(ruleIds.slice(0, 4).map((id) => [id, "met" as const]));
+      const seededSnapshot = slq
+        ? snapshotOf({
+            model: slq,
+            results: theirsResults,
+            reasons: {},
+            outcome: "winner",
+            discretionary: false,
+            gradedAt: "2026-11-19T10:00:00Z",
+            riskCapPct: src.risk.maxRiskPct,
+            riskPct: 1,
+            r: 1.95,
+            tagValue: () => "",
+          })
+        : null;
       store.setState((s) => ({
+        saved:
+          seedConflict === "saved-won" && seededSnapshot
+            ? {
+                ...s.saved,
+                "19-nov": {
+                  snapshot: seededSnapshot,
+                  verdict: "ok",
+                  aPlus: false,
+                  tagIds: ["slq-lull-sweep-london"],
+                  emotion: "Calm",
+                  executionStars: 5,
+                  seconds: 42,
+                  gradedAt: "2026-11-19T10:00:00Z",
+                },
+              }
+            : s.saved,
         drafts: {
           ...s.drafts,
           "19-nov": {
@@ -180,29 +210,11 @@ export function LabGradingProvider({
   }, [value, persistKey]);
 
   const targetSlug = trade ?? "19-nov";
-  const liveSavedSnapshot = value.useGrading((s) => s.saved[targetSlug]?.snapshot ?? null);
-  const previous = value.src.trades[targetSlug]?.previous;
-  const slqModel = value.src.models.find((m) => m.id === (previous?.modelId ?? "slq"));
-  const fallbackSavedSnapshot =
-    previous && slqModel
-      ? snapshotOf({
-          model: slqModel,
-          results: previous.results,
-          reasons: previous.reasons,
-          outcome: "winner",
-          discretionary: previous.discretionary,
-          gradedAt: previous.gradedOn,
-          riskCapPct: value.src.risk.maxRiskPct,
-          riskPct: 1,
-          r: 1.95,
-          tagValue: () => "",
-        })
-      : null;
-  const savedSnapshot = liveSavedSnapshot ?? fallbackSavedSnapshot;
+  const saved = value.useGrading((s) => s.saved[targetSlug] ?? null);
 
   return (
     <GradingProvider value={value}>
-      <div data-saved-snapshot={savedSnapshot ? JSON.stringify(savedSnapshot) : ""}>{children}</div>
+      <div data-saved-snapshot={saved ? JSON.stringify(saved) : ""}>{children}</div>
     </GradingProvider>
   );
 }

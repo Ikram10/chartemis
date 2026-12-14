@@ -660,20 +660,27 @@ test("375px: draft conflict and saved grade winning resolve cleanly via both cho
   const savedAlert = page.getByRole("alert").filter({ hasText: "saved grade wins" });
   await expect(savedAlert).toBeVisible();
   const snapshotHost = page.locator('[data-saved-snapshot]:not([data-saved-snapshot=""])').first();
-  const beforeSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
+  const beforeRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(beforeRaw).toBeTruthy();
+  const beforeSnapshot = JSON.parse(beforeRaw!);
   await savedAlert.getByRole("button", { name: "Drop this draft" }).click();
   await expect(savedAlert).toHaveCount(0);
-  const afterDropSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
-  expect(afterDropSnapshot).toEqual(beforeSnapshot);
+  const afterDropRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(afterDropRaw).toBeTruthy();
+  expect(JSON.parse(afterDropRaw!)).toEqual(beforeSnapshot);
 
   // Also verify "Keep this one" on saved-won keeps the local 2-rule draft and leaves the saved snapshot unchanged.
   await page.goto("/lab/grade/19-nov/saved-won");
+  const freshBeforeRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(freshBeforeRaw).toBeTruthy();
+  const freshBeforeSnapshot = JSON.parse(freshBeforeRaw!);
   const savedAlertKeep = page.getByRole("alert").filter({ hasText: "saved grade wins" });
   await savedAlertKeep.getByRole("button", { name: "Keep this one" }).click();
   await expect(savedAlertKeep).toHaveCount(0);
   await expect(footer(page)).toContainText("16 rules still to grade");
-  const afterKeepSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
-  expect(afterKeepSnapshot).toEqual(beforeSnapshot);
+  const afterKeepRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(afterKeepRaw).toBeTruthy();
+  expect(JSON.parse(afterKeepRaw!)).toEqual(freshBeforeSnapshot);
 });
 
 test("C04 & N02: conflicting draft masks results until Reveal and preserves Space/Enter after resolution", async ({ page }) => {
