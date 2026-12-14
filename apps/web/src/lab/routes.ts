@@ -572,6 +572,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 375,
   },
   {
+    path: "/lab/review/sample-full" as Route,
+    title: "Weekly review, all 3 spotlight examples (sample)",
+    description: "Sample week (issue 172): profitable rule break, disciplined loss (A+), in-week recurring mistake with note excerpts and screenshot counts, LastWatch misses, and rule filter.",
+  },
+  {
+    path: "/lab/review/sample-full?w=375" as Route,
+    title: "Weekly review, all 3 spotlight examples at 375px (sample)",
+    description: "Sample full spotlight week on a 375px phone: 5-row weekday strip, mobile Net hero, and evidence links.",
+    width: 375,
+  },
+  {
+    path: "/lab/review/sample-incomplete" as Route,
+    title: "Weekly review, incomplete grades & 4-week fallback (sample)",
+    description: "Sample week (issue 172): 2 of 4 trades not graded yet without blocking review, Passed model 4/5 disciplined loss, and 4-week fallback recurring mistake.",
+  },
+  {
+    path: "/lab/review/sample-incomplete?w=375" as Route,
+    title: "Weekly review, incomplete grades at 375px (sample)",
+    description: "Sample incomplete-grades week on a 375px phone.",
+    width: 375,
+  },
+  {
     path: "/lab/add-trade",
     title: "Add trade, empty",
     description: "The executions table with stop, target, model and setup; required fields marked, Save disabled.",

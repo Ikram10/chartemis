@@ -69,7 +69,12 @@ export function InfoTip({
       >
         {icon ?? <Info aria-hidden strokeWidth={1.5} className="size-3.5" />}
       </TooltipTrigger>
-      <TooltipContent id={inPage ? undefined : id} role="tooltip" className={cn("max-w-72", contentClassName)}>
+      <TooltipContent
+        id={inPage ? undefined : id}
+        role="tooltip"
+        collisionPadding={{ top: 64, right: 12, bottom: 12, left: 12 }}
+        className={cn("max-w-72", contentClassName)}
+      >
         {text}
       </TooltipContent>
     </Tooltip>

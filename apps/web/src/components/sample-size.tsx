@@ -1,6 +1,9 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { LowSamplePill } from "@/components/low-sample-pill";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+
+export { LowSamplePill };
 
 /** design-direction §4: grey out any figure under about 10 trades. */
 export const SMALL_SAMPLE = 10;
@@ -24,25 +27,6 @@ export interface SampleSizedProps {
   readonly className?: string;
   /** The card's one Low sample pill (V1.1 P0-5), for a card whose only figure this is. */
   readonly pill?: boolean;
-}
-
-/**
- * The one "Low sample" pill of a card (V1.1 P0-5): in its header, not on every row or figure. Rows
- * and figures under the threshold stay greyed with their trade count; the pill says why.
- */
-export function LowSamplePill({ text }: { text: string }) {
-  const id = useId();
-  return (
-    <Tooltip>
-      <span id={id} className="sr-only">
-        {text}
-      </span>
-      <TooltipTrigger aria-describedby={id} className="type-micro cursor-help whitespace-nowrap rounded-sm border border-[var(--control-border)] bg-raised px-1.5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        Low sample
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72">{text}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 /**
