@@ -125,7 +125,17 @@ function TextCell({
  * The contract spec and costs (V1.2 P0-2 to P0-4): what a unit and a price step are called, the size
  * step and the smallest size, the pip value's currency, and the instrument's own costs (in that currency).
  */
-function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: Partial<InstrumentRow>, label: string) => void; field: (part: string) => string[] }) {
+function SpecDetails({
+  r,
+  update,
+  field,
+  showContractCheck = false,
+}: {
+  r: InstrumentRow;
+  update: (patch: Partial<InstrumentRow>, label: string) => void;
+  field: (part: string) => string[];
+  showContractCheck?: boolean;
+}) {
   const spec = instrumentSpec(r);
   const currency = (r.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
   const costs = (patch: Partial<NonNullable<InstrumentRow["costs"]>>, label: string) => update({ costs: { ...spec.costs, ...patch } }, label);
@@ -257,9 +267,11 @@ function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: P
         />,
         "Once per trade",
       )}
-      <div className="sm:col-span-2 lg:col-span-4">
-        <ContractCheck instrument={{ ...r, sizeStep: spec.sizeStep, minSize: spec.minSize }} />
-      </div>
+      {showContractCheck ? (
+        <div className="sm:col-span-2 lg:col-span-4">
+          <ContractCheck instrument={{ ...r, sizeStep: spec.sizeStep, minSize: spec.minSize }} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -271,7 +283,10 @@ const ROW_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[7rem_minma
  * Instruments (3R-ii-a; V1.2 P0-2 to P0-4): what you trade, each with its step size and value, its
  * unit, size step and own costs, so sizes and costs come from your list.
  */
-export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean } = {}) {
+export function InstrumentsSettingsPage({
+  openAll = false,
+  showContractCheck = false,
+}: { openAll?: boolean; showContractCheck?: boolean } = {}) {
   const rows = useSettings((s) => s.instruments);
   const template = useSettings((s) => s.template);
   const changeInstruments = useSettings((s) => s.changeInstruments);
@@ -485,7 +500,14 @@ export function InstrumentsSettingsPage({ openAll = false }: { openAll?: boolean
                         </Button>
                         {!isOpen ? <span className="type-label text-muted-foreground">{specSummary(r)}</span> : null}
                       </div>
-                      {isOpen ? <SpecDetails r={r} update={(patch, label) => update(r.id, patch, label)} field={(part) => field(r.id, part)} /> : null}
+                      {isOpen ? (
+                        <SpecDetails
+                          r={r}
+                          update={(patch, label) => update(r.id, patch, label)}
+                          field={(part) => field(r.id, part)}
+                          showContractCheck={showContractCheck}
+                        />
+                      ) : null}
                       <Issues id={`instrument-${r.id}-issues`} messages={all} />
                     </div>
                   </div>

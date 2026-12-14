@@ -90,6 +90,26 @@ describe("multi-market onboarding & contract verification (#177)", () => {
     expect(out.rStatus).toBe("no-pip-value");
   });
 
+  it("trims whitespace-padded currency codes before constructing the rate map", () => {
+    const fx = MARKET_ONBOARDING_FIXTURES.find((f) => f.id === "eurusd")!;
+    const out = verifyContractAndR({
+      instrument: { ...fx.instrument, pipValue: { kind: "fixed", amount: 10, currency: " eur " } },
+      accountCurrency: " gbp ",
+      conversionRate: 0.85,
+      context: "live",
+      direction: "long",
+      entry: 1.1,
+      exit: 1.101,
+      size: 0.25,
+      expectedGross: 21.25,
+      stop: 1.099,
+      commission: 1.25,
+      swap: 0,
+    });
+    expect(out.check).toEqual({ kind: "match", gross: 21.25 });
+    expect(out.rStatus).toBe("ok");
+  });
+
   it("marks only cTrader history CSV as supported", () => {
     expect(ONBOARDING_PLATFORMS.filter((p) => p.supported).map((p) => p.id)).toEqual(["ctrader-csv"]);
     expect(ONBOARDING_PLATFORMS.filter((p) => !p.supported).map((p) => p.id)).toEqual(["mt5-csv", "generic-csv"]);

@@ -58,20 +58,15 @@ const PREVIEW_SETTINGS: Pick<TradingSettings, "timeZone" | "anchorZone" | "sessi
 export function verifyContractAndR(input: ContractCheckInput): ContractCheckOutput {
   const accountCurrency = input.accountCurrency.trim().toUpperCase();
   const spec = instrumentSpec(input.instrument);
-  const pipCurrency = (input.instrument.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).toUpperCase();
+  const pipCurrency = (input.instrument.pipValue.currency ?? PIP_VALUE_DEFAULT_CURRENCY).trim().toUpperCase();
   const instrument: InstrumentChecked = {
     ...input.instrument,
     pipValue: { ...input.instrument.pipValue, currency: pipCurrency },
     sizeStep: input.instrument.sizeStep ?? spec.sizeStep,
     minSize: input.instrument.minSize ?? spec.minSize,
   };
-  const needsConversion = Boolean(pipCurrency && accountCurrency && pipCurrency !== accountCurrency);
-  const validRate = input.conversionRate !== null && Number.isFinite(input.conversionRate) && input.conversionRate > 0;
-  const rates: CurrencyRates | undefined = needsConversion
-    ? validRate && pipCurrency
-      ? { [pipCurrency]: input.conversionRate as number }
-      : {}
-    : undefined;
+  const rates: CurrencyRates | undefined =
+    pipCurrency && input.conversionRate !== null ? { [pipCurrency]: input.conversionRate } : undefined;
 
   const check = checkContractMovement({
     instrument,
@@ -153,8 +148,8 @@ export function verifyContractAndR(input: ContractCheckInput): ContractCheckOutp
     target: null,
     session: input.context === "backtest-session" ? { rates: rates ?? {}, sizedBalance: null } : null,
     fx:
-      input.context === "live" && needsConversion && validRate && pipCurrency
-        ? { from: pipCurrency, rate: input.conversionRate as number, date: "2026-11-18", source: "ecb" }
+      input.context === "live" && pipCurrency && input.conversionRate !== null
+        ? { from: pipCurrency, rate: input.conversionRate, date: "2026-11-18", source: "ecb" }
         : null,
   });
 
