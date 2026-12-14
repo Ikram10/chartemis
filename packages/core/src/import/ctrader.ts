@@ -17,6 +17,7 @@
 
 import type { Instrument } from "../settings/types";
 import { parseWallTime, toWallTime } from "../time/zones";
+import { validVolume } from "./contract";
 
 export const CTRADER_COLUMNS = [
   "Position ID",
@@ -72,7 +73,7 @@ export interface CtraderOptions {
   /** The user's time zone, for the wall times shown. */
   readonly userZone: string;
   /** The user's instruments; a symbol matches one by symbol, with a `.raw` suffix dropped. */
-  readonly instruments: readonly Pick<Instrument, "symbol">[];
+  readonly instruments: readonly Pick<Instrument, "symbol" | "sizeStep">[];
 }
 
 export interface ExportRow {
@@ -106,6 +107,8 @@ export interface ExportRow {
 
 export type RowProblemKind =
   | "unknown-symbol"
+  | "ambiguous-symbol"
+  | "bad-row"
   | "skipped-time"
   /** A server time a DST fall-back repeated: it can't be placed to the hour. */
   | "ambiguous-time"
@@ -138,59 +141,85 @@ export interface ParsedExport {
 }
 
 /** Split one CSV line (RFC 4180: quoted fields may hold commas; "" is a quote). */
-export function splitCsvLine(line: string): string[] {
+function readLine(line: string) {
   const out: string[] = [];
   let cur = "";
   let quoted = false;
+  let ended = false;
+  let invalid = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
     if (quoted) {
       if (ch === '"' && line[i + 1] === '"') {
         cur += '"';
         i++;
-      } else if (ch === '"') quoted = false;
-      else cur += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") {
+      } else if (ch === '"') {
+        quoted = false;
+        ended = true;
+      } else cur += ch;
+    } else if (ch === '"') {
+      if (cur.trim() || ended) invalid = true;
+      quoted = true;
+    } else if (ch === ",") {
       out.push(cur);
       cur = "";
-    } else cur += ch;
+      ended = false;
+    } else {
+      if (ended && ch.trim()) invalid = true;
+      cur += ch;
+    }
   }
   out.push(cur);
-  return out;
+  return { fields: out, invalid: invalid || quoted };
+}
+
+export function splitCsvLine(line: string): string[] {
+  return readLine(line).fields;
 }
 
 const symbolKey = (s: string) => s.trim().replace(/\.raw$/i, "").replace("/", "").toUpperCase();
+const decimal = (s: string) => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
 
 /** Parse a cTrader export. Throws only when the file can't be read (no header, missing columns). */
 export function parseExport(text: string, options: CtraderOptions): ParsedExport {
   const serverZone = options.serverZone ?? CTRADER_SERVER_ZONE;
   const [header, ...lines] = text.replace(/^﻿/, "").trim().split(/\r?\n/);
   if (!header) throw new Error("The file is empty");
-  const cols = splitCsvLine(header).map((c) => c.trim());
+  const parsedHeader = readLine(header);
+  if (parsedHeader.invalid) throw new Error("Invalid CSV header");
+  const cols = parsedHeader.fields.map((c) => c.trim());
   const missing = CTRADER_COLUMNS.filter((c) => !cols.includes(c));
   if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}`);
-  const bySymbol = new Map(options.instruments.map((i) => [symbolKey(i.symbol), i.symbol]));
+  const repeated = CTRADER_COLUMNS.filter((c) => cols.indexOf(c) !== cols.lastIndexOf(c));
+  if (repeated.length) throw new Error(`Duplicate columns: ${repeated.join(", ")}`);
+  const bySymbol = new Map<string, CtraderOptions["instruments"][number] | null>();
+  for (const instrument of options.instruments) {
+    const key = symbolKey(instrument.symbol);
+    if (key) bySymbol.set(key, bySymbol.has(key) ? null : instrument);
+  }
 
   const rows: ExportRow[] = [];
   const problems: RowProblem[] = [];
-  const seen = new Map<string, number>();
+  const seen = new Map<string, ExportRow>();
   lines.forEach((text, i) => {
     if (!text.trim()) return;
     const line = i + 2;
-    const c = splitCsvLine(text);
+    const { fields: c, invalid } = readLine(text);
     const at = (name: CtraderColumn) => (c[cols.indexOf(name)] ?? "").trim();
     const positionId = at("Position ID");
     const problem = (kind: RowProblemKind, message: string) => problems.push({ line, positionId, kind, message });
 
     if (!positionId) return problem("no-position-id", "The row has no Position ID");
-    const symbol = bySymbol.get(symbolKey(at("Symbol")));
-    if (!symbol) return problem("unknown-symbol", `"${at("Symbol")}" is not one of your instruments`);
+    if (invalid || c.length !== cols.length) return problem("bad-row", "Check CSV quoting and column count");
+    const instrument = bySymbol.get(symbolKey(at("Symbol")));
+    if (instrument === null) return problem("ambiguous-symbol", `"${at("Symbol")}" matches multiple instruments`);
+    if (!instrument) return problem("unknown-symbol", `"${at("Symbol")}" is not one of your instruments`);
+    const { symbol, sizeStep } = instrument;
     const side = at("Side").toLowerCase();
     if (side !== "buy" && side !== "sell") return problem("bad-side", `Side must be Buy or Sell, got "${at("Side")}"`);
     // Volume is plain lots in the export (e.g. "23.28").
-    const volume = Number(at("Volume"));
-    if (!at("Volume") || !Number.isFinite(volume) || volume <= 0) return problem("bad-volume", `Volume must be lots above 0, got "${at("Volume")}"`);
+    const volume = decimal(at("Volume"));
+    if (!validVolume(volume, sizeStep)) return problem("bad-volume", `Volume "${at("Volume")}" is invalid for ${symbol}`);
 
     const open = parseWallTime(at("Open time"), serverZone);
     const close = parseWallTime(at("Close time"), serverZone);
@@ -203,11 +232,13 @@ export function parseExport(text: string, options: CtraderOptions): ParsedExport
       if (t.ambiguous) return problem("ambiguous-time", `${name} "${at(name)}" falls in an hour the server's clock repeated, so it can't be placed`);
     }
     if (!open.ok || !close.ok) return;
+    if (close.at < open.at) return problem("bad-time", "Close time precedes open time");
 
     const num = (name: CtraderColumn, { optional = false, positive = false } = {}): number | null | undefined => {
       const v = at(name);
       if (v === "") return optional ? null : undefined;
-      const n = Number(v);
+      const n = decimal(v);
+      if (optional && positive && n === 0) return null;
       if (!Number.isFinite(n) || (positive && n <= 0)) return undefined;
       return n;
     };
@@ -225,13 +256,9 @@ export function parseExport(text: string, options: CtraderOptions): ParsedExport
     if (bad) return problem("bad-number", `${bad[0]} is not a usable number`);
     // cTrader writes a charge as negative; a positive commission (a rebate) would be read as a cost.
     if ((values.commission ?? 0) > 0) return problem("bad-number", "Commission is positive; cTrader writes a charge as a negative number");
-    // A zero stop or target is cTrader's "none".
-    const opt = (v: number | null | undefined) => (v === null || v === undefined || v === 0 ? null : v);
 
     const key = `${positionId}|${close.at.toISOString()}|${volume}`;
-    if (seen.has(key)) return problem("duplicate-row", `The same close as line ${seen.get(key)} (Position ID, close time and volume); the copy is left out`);
-    seen.set(key, line);
-    rows.push({
+    const row: ExportRow = {
       line,
       positionId,
       symbol,
@@ -247,11 +274,21 @@ export function parseExport(text: string, options: CtraderOptions): ParsedExport
       commission: values.commission!,
       swap: values.swap ?? 0,
       net: values.net!,
-      stop: opt(values.stop),
-      target: opt(values.target),
+      stop: values.stop ?? null,
+      target: values.target ?? null,
       // Keyed on the close as a UTC instant, so a change of file time zone keeps the same key.
       key,
-    });
+    };
+    const prior = seen.get(key);
+    if (prior) {
+      const fields = ["symbol", "side", "openPrice", "closePrice", "profit", "commission", "swap", "net", "stop", "target"] as const;
+      if (prior.openAt.getTime() !== row.openAt.getTime() || fields.some((f) => prior[f] !== row[f])) {
+        return problem("closes-disagree", `Conflicting details for the close on line ${prior.line}`);
+      }
+      return problem("duplicate-row", `The same close as line ${prior.line} (Position ID, close time and volume); the copy is left out`);
+    }
+    seen.set(key, row);
+    rows.push(row);
   });
   return { rows, problems };
 }

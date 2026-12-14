@@ -173,3 +173,62 @@ describe("rules-auditor fixes (26 Nov 2026)", () => {
   });
 });
 
+
+describe("cTrader broker mapping (#178)", () => {
+  const deal = { id: "A", open: "2026-11-19T10:42:00", close: "2026-11-19T11:57:00" };
+  const preview = (...lines: string[]) => previewImport(file(...lines), new Set(), opts);
+
+  it("refuses duplicate headers even when one column is blank", () => {
+    expect(() => parseExport(HEADER + ",Profit", opts)).toThrow("Duplicate columns: Profit");
+  });
+
+  it("maps an alias only when it identifies one instrument", () => {
+    const csv = file(row({ ...deal, symbol: "eur/usd.RAW" }));
+    expect(parseExport(csv, opts).rows[0]?.symbol).toBe("EURUSD");
+    const instruments = [{ symbol: "EUR/USD" }, { symbol: "EURUSD" }];
+    const p = previewImport(csv, new Set(), { ...opts, instruments });
+    expect(p.problems[0]?.kind).toBe("ambiguous-symbol");
+    expect(p.blocked).toEqual(["A"]);
+  });
+
+  it.each([
+    { close: "2026-11-19T10:41:59" }, { volume: "0x10" }, { volume: "0.000000001" },
+    { profit: "0b11" }, { commission: "Infinity" }, { stop: "-1" }, { swap: "NaN" },
+  ])("blocks the whole affected position for %o", (bad) => {
+    const p = preview(row(deal), row({ ...deal, ...bad }), row({ ...deal, id: "B" }));
+    expect(p.blocked).toEqual(["A"]);
+    expect(p.fresh.map((t) => t.positionId)).toEqual(["B"]);
+  });
+
+  it("rejects broken quoting and shifted columns", () => {
+    const p = preview(row(deal) + ',"', row(deal) + ",extra", row(deal).replace("1000.00", '1""000'));
+    expect(p.problems.map((r) => r.kind)).toEqual(["bad-row", "bad-row", "bad-row"]);
+  });
+
+  it("reads zero stop and target as absent and preserves fractional volume", () => {
+    const p = preview(row({ ...deal, volume: "0.125", stop: "0", target: "0.00" }));
+    expect(p.fresh[0]).toMatchObject({ lots: 0.125, stop: { kind: "none" }, target: null });
+  });
+
+  it("rejects fractional closes for a whole-contract instrument", () => {
+    const csv = file(row({ ...deal, volume: "1.5", symbol: "ES" }));
+    const p = previewImport(csv, new Set(), { ...opts, instruments: [{ symbol: "ES", sizeStep: 1 }] });
+    expect(p.problems[0]?.kind).toBe("bad-volume");
+  });
+
+  it.each([{ profit: "900" }, { net: "0" }, { stop: "" }, { side: "Buy" }, { closePrice: "1.2" }])(
+    "blocks a duplicate close with conflicting details %o", (change) => {
+      const p = preview(row(deal), row({ ...deal, ...change }));
+      expect(p.problems[0]?.kind).toBe("closes-disagree");
+      expect(p.blocked).toEqual(["A"]);
+      expect(p.fresh).toEqual([]);
+    },
+  );
+
+  it("flags a mismatched total but computes net from signed costs just once", () => {
+    const line = row({ ...deal, profit: "10", commission: "-1", swap: "0.25", net: "10" });
+    const p = preview(line, line);
+    expect(p.netMismatches.map((r) => r.line)).toEqual([2]);
+    expect(p.fresh[0]?.net).toBe(9.25);
+  });
+});
