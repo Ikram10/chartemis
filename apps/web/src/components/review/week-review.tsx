@@ -1009,12 +1009,17 @@ function WeekPicker({ v }: { v: RepWeekReview }) {
   );
 }
 
+/** Compact label for a missed trade link in LastWatch ("18 Nov (EUR/USD short)"). */
+function missLinkLabel(title: string): string {
+  const parts = title.split(" · ");
+  return parts.length >= 2 ? `${parts[0]} (${parts[1]})` : title;
+}
+
 /** Closing the loop: how last week's rule to watch went this week, with missed-trade evidence and link back. */
 function LastWatch({ v }: { v: RepWeekReview }) {
   const w = v.lastWatch;
   if (!w) return null;
   const missedCount = w.decided - w.kept;
-  const firstMiss = w.missedTrades[0] ?? null;
 
   return (
     <section aria-label="Last week's rule to watch" className="card-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3">
@@ -1050,10 +1055,31 @@ function LastWatch({ v }: { v: RepWeekReview }) {
                 kept {w.kept} of {w.decided}
               </span>
             )}
-            {missedCount > 0 && firstMiss ? (
-              <Link href={firstMiss.href as Route} className={linkCls}>
-                {w.missedTrades.length === 1 ? "Inspect miss" : `Inspect ${w.missedTrades.length} misses`}
+            {missedCount > 0 && w.missedTrades.length === 1 ? (
+              <Link
+                href={w.missedTrades[0]!.href as Route}
+                title={w.missedTrades[0]!.title}
+                className={cn(linkCls, "max-sm:inline-flex max-sm:min-h-10 max-sm:items-center")}
+              >
+                Inspect miss
               </Link>
+            ) : missedCount > 0 && w.missedTrades.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="type-label text-muted-foreground">Inspect misses:</span>
+                <ul aria-label="Missed trades for watched rule" className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {w.missedTrades.map((m) => (
+                    <li key={m.id}>
+                      <Link
+                        href={m.href as Route}
+                        title={m.title}
+                        className={cn(linkCls, "max-sm:inline-flex max-sm:min-h-10 max-sm:items-center")}
+                      >
+                        {missLinkLabel(m.title)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </>
         ) : v.figures.trades === 0 ? (

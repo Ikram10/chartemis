@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAB_REVIEW_LATEST, LAB_REVIEW_RULES, labRuleToWatch, labSampleFullReview, labSampleIncompleteReview, labWeekReview } from "./review-data";
+import { labTradeScreenshots } from "./trade-attachments";
 
 describe("the weekly review on the fixture month", () => {
   it("reviews 9–13 Nov at the lab's now (Thu 19 Nov)", () => {
@@ -51,25 +52,56 @@ describe("the weekly review on the fixture month", () => {
     expect(v.prevHref).toBeNull();
     expect(v.lastWatch?.rule.id).toBe("slq.s4.limit-order");
   });
-  it("sample-full builds all 3 spotlight slots and missed LastWatch links without altering FIXTURE_TRADES", () => {
+  it("sample-full builds all 3 spotlight slots, matching trade links/screenshots, and multi-miss LastWatch links", () => {
     const v = labSampleFullReview();
     expect(v.sampleNote).toBe("Sample week");
     expect(v.figures).toMatchObject({ journaled: 5, disciplined: 5 });
-    expect(v.spotlight.profitableRuleBreak?.trade.id).toBe("sample-16-nov");
-    expect(v.spotlight.disciplinedLoss?.trade.id).toBe("sample-17-nov");
+    expect(v.spotlight.profitableRuleBreak?.trade).toMatchObject({
+      id: "sample-16-nov",
+      href: "/lab/trade/16-nov",
+      attachmentsHref: "/lab/trade/16-nov?tab=attachments",
+      evidence: { screenshotCount: labTradeScreenshots("16-nov").length },
+    });
+    expect(v.spotlight.disciplinedLoss?.trade).toMatchObject({
+      id: "sample-17-nov",
+      href: "/lab/trade/17-nov",
+      attachmentsHref: "/lab/trade/17-nov?tab=attachments",
+      evidence: { screenshotCount: labTradeScreenshots("17-nov").length },
+    });
     expect(v.spotlight.recurringMistake).toMatchObject({ value: "market chased", window: "week", trades: 2, alreadyShownAbove: false });
-    expect(v.spotlight.recurringMistake?.trade.id).toBe("sample-18-nov");
+    expect(v.spotlight.recurringMistake?.trade).toMatchObject({
+      id: "sample-18-nov",
+      href: "/lab/trade/18-nov",
+      attachmentsHref: "/lab/trade/18-nov?tab=attachments",
+      evidence: { screenshotCount: labTradeScreenshots("18-nov").length },
+    });
     expect(v.lastWatch).toMatchObject({ kept: 2, decided: 4 });
-    expect(v.lastWatch?.missedTrades).toHaveLength(2);
+    expect(v.lastWatch?.missedTrades.map((m) => m.href)).toEqual([
+      "/lab/trade/18-nov?tab=strategy",
+      "/lab/trade/19-nov?tab=strategy",
+    ]);
   });
-  it("sample-incomplete flags 2 of 4 ungraded trades and triggers the 4-week fallback recurring mistake (W2 B)", () => {
+  it("sample-incomplete flags 2 of 4 ungraded trades, matching links, and triggers the 4-week fallback recurring mistake (W2 B)", () => {
     const v = labSampleIncompleteReview();
     expect(v.ungradedCount).toBe(2);
     expect(v.figures).toMatchObject({ journaled: 5, disciplined: 5 });
     expect(v.gradeHref).toBe("/lab/grade/19-nov");
     expect(v.spotlight.profitableRuleBreak).toBeNull();
-    expect(v.spotlight.disciplinedLoss?.trade).toMatchObject({ id: "inc-16-nov", allKept: false, score: { passed: 4, total: 5 } });
+    expect(v.spotlight.disciplinedLoss?.trade).toMatchObject({
+      id: "inc-16-nov",
+      href: "/lab/trade/16-nov",
+      notesHref: "/lab/trade/16-nov?pane=notes",
+      allKept: false,
+      score: { passed: 4, total: 5 },
+      evidence: { hasNote: true, screenshotCount: 0 },
+    });
     expect(v.spotlight.recurringMistake).toMatchObject({ value: "market chased", window: "4-weeks", thisWeekTrades: 1, trades: 3 });
+    expect(v.spotlight.recurringMistake?.trade).toMatchObject({
+      id: "inc-17-nov",
+      href: "/lab/trade/17-nov",
+      attachmentsHref: "/lab/trade/17-nov?tab=attachments",
+      evidence: { screenshotCount: labTradeScreenshots("17-nov").length },
+    });
   });
   it("offers only Check and Hard rules, and the Today card follows the watched rule this week", () => {
     expect(LAB_REVIEW_RULES.length).toBeGreaterThan(12);

@@ -37,6 +37,7 @@ import { gradedTrades, isAPlusSnapshot } from "./next-models-data";
 import { PROGRESS_DAYS } from "./progress-data";
 import { labRecap } from "./reports-5d";
 import { FIXTURE_TAGS } from "./trade-page-data";
+import { labTradeScreenshots } from "./trade-attachments";
 import { TRADE_ROWS } from "./trades-data";
 
 export const LAB_REVIEW_TODAY = "2026-11-19";
@@ -123,7 +124,7 @@ const ALL_SPOTLIGHT_TRADES: readonly ReviewSpotlightTradeInput[] = TRADE_ROWS.ma
       ? {
           hasNote: true,
           noteExcerpt: "Sample note: your own words about the trade go here, beside its figures and grade.",
-          screenshotCount: 2,
+          screenshotCount: labTradeScreenshots(slug).length,
         }
       : { hasNote: false, noteExcerpt: null, screenshotCount: 0 },
   };
@@ -264,7 +265,7 @@ export function labSampleFullReview(): RepWeekReview {
       evidence: {
         hasNote: true,
         noteExcerpt: "Sample note: entered London sweep before DXY confirmed; reached 2R by momentum rather than setup quality.",
-        screenshotCount: 2,
+        screenshotCount: labTradeScreenshots("16-nov").length,
       },
     },
     {
@@ -272,10 +273,10 @@ export function labSampleFullReview(): RepWeekReview {
       day: "2026-11-17",
       closedAt: "2026-11-17T08:33:00Z",
       title: "17 Nov · EUR/USD short · SLQ",
-      href: "/lab/trade/9-nov",
-      strategyHref: "/lab/trade/9-nov?tab=strategy",
-      notesHref: "/lab/trade/9-nov?pane=notes",
-      attachmentsHref: "/lab/trade/9-nov?tab=attachments",
+      href: "/lab/trade/17-nov",
+      strategyHref: "/lab/trade/17-nov?tab=strategy",
+      notesHref: "/lab/trade/17-nov?pane=notes",
+      attachmentsHref: "/lab/trade/17-nov?tab=attachments",
       r: -1.05,
       setupContext: "London sweep Asia · 8 - 9am",
       snapshot: sGoodLoss,
@@ -286,7 +287,7 @@ export function labSampleFullReview(): RepWeekReview {
       evidence: {
         hasNote: true,
         noteExcerpt: "Sample note: clean Asia sweep and M15 BOS, stopped cleanly at invalidation with zero deviation.",
-        screenshotCount: 1,
+        screenshotCount: labTradeScreenshots("17-nov").length,
       },
     },
     {
@@ -294,10 +295,10 @@ export function labSampleFullReview(): RepWeekReview {
       day: "2026-11-18",
       closedAt: "2026-11-18T13:52:00Z",
       title: "18 Nov · EUR/USD short · SLQ",
-      href: "/lab/trade/3-nov",
-      strategyHref: "/lab/trade/3-nov?tab=strategy",
-      notesHref: "/lab/trade/3-nov?pane=notes",
-      attachmentsHref: "/lab/trade/3-nov?tab=attachments",
+      href: "/lab/trade/18-nov",
+      strategyHref: "/lab/trade/18-nov?tab=strategy",
+      notesHref: "/lab/trade/18-nov?pane=notes",
+      attachmentsHref: "/lab/trade/18-nov?tab=attachments",
       r: -1.06,
       snapshot: sChased1,
       aPlus: false,
@@ -307,7 +308,7 @@ export function labSampleFullReview(): RepWeekReview {
       evidence: {
         hasNote: true,
         noteExcerpt: "Sample note: chased price at market after the limit missed by 0.6 pips.",
-        screenshotCount: 1,
+        screenshotCount: labTradeScreenshots("18-nov").length,
       },
     },
     {
@@ -328,7 +329,7 @@ export function labSampleFullReview(): RepWeekReview {
       evidence: {
         hasNote: false,
         noteExcerpt: null,
-        screenshotCount: 2,
+        screenshotCount: labTradeScreenshots("19-nov").length,
       },
     },
     {
@@ -385,7 +386,7 @@ export function labSampleFullReview(): RepWeekReview {
     ruleBreaks: {
       trades: [
         { id: "sample-16-nov", href: "/lab/trade/16-nov", title: "16 Nov · EUR/USD short · SLQ", r: 1.95, reason: `${HARD_RULE_MISSED}: DXY correlation confirmed.` },
-        { id: "sample-18-nov", href: "/lab/trade/3-nov", title: "18 Nov · EUR/USD short · SLQ", r: -1.06, reason: "Entry, Management failed" },
+        { id: "sample-18-nov", href: "/lab/trade/18-nov", title: "18 Nov · EUR/USD short · SLQ", r: -1.06, reason: "Entry, Management failed" },
         { id: "sample-19-nov", href: "/lab/trade/19-nov", title: "19 Nov · USD/CAD short · SLQ", r: -1.05, reason: "Entry, Management failed" },
       ],
       netR: 1.95 - 1.06 - 1.05,
@@ -444,10 +445,10 @@ export function labSampleIncompleteReview(): RepWeekReview {
       day: "2026-11-16",
       closedAt: "2026-11-16T09:10:00Z",
       title: "16 Nov · EUR/USD short · SLQ",
-      href: "/lab/trade/2-nov",
-      strategyHref: "/lab/trade/2-nov?tab=strategy",
-      notesHref: "/lab/trade/2-nov?pane=notes",
-      attachmentsHref: "/lab/trade/2-nov?tab=attachments",
+      href: "/lab/trade/16-nov",
+      strategyHref: "/lab/trade/16-nov?tab=strategy",
+      notesHref: "/lab/trade/16-nov?pane=notes",
+      attachmentsHref: "/lab/trade/16-nov?tab=attachments",
       r: -1.04,
       setupContext: "London sweep Asia · 8 - 9am",
       snapshot: sPassedLoss,
@@ -465,10 +466,10 @@ export function labSampleIncompleteReview(): RepWeekReview {
       day: "2026-11-17",
       closedAt: "2026-11-17T13:52:00Z",
       title: "17 Nov · USD/CAD short · SLQ",
-      href: "/lab/trade/3-nov",
-      strategyHref: "/lab/trade/3-nov?tab=strategy",
-      notesHref: "/lab/trade/3-nov?pane=notes",
-      attachmentsHref: "/lab/trade/3-nov?tab=attachments",
+      href: "/lab/trade/17-nov",
+      strategyHref: "/lab/trade/17-nov?tab=strategy",
+      notesHref: "/lab/trade/17-nov?pane=notes",
+      attachmentsHref: "/lab/trade/17-nov?tab=attachments",
       r: -1.06,
       snapshot: sChasedThisWeek,
       aPlus: false,
@@ -478,7 +479,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
       evidence: {
         hasNote: false,
         noteExcerpt: null,
-        screenshotCount: 1,
+        screenshotCount: labTradeScreenshots("17-nov").length,
       },
     },
     {
@@ -570,7 +571,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
     byModel: [],
     bySetup: [],
     ruleBreaks: {
-      trades: [{ id: "inc-17-nov", href: "/lab/trade/3-nov", title: "17 Nov · USD/CAD short · SLQ", r: -1.06, reason: "Entry, Management failed" }],
+      trades: [{ id: "inc-17-nov", href: "/lab/trade/17-nov", title: "17 Nov · USD/CAD short · SLQ", r: -1.06, reason: "Entry, Management failed" }],
       netR: -1.06,
     },
     recurringMistakes: [],

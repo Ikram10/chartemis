@@ -47,7 +47,7 @@ export function TradePage({ trade, tab = "stats", pane = "chart", excursion, ins
               <ExecutionsTab trade={trade} />
             </TabsContent>
             <TabsContent value="attachments">
-              <AttachmentsTab />
+              <AttachmentsTab trade={trade} />
             </TabsContent>
           </Tabs>
           <TradePane trade={trade} defaultPane={pane} className="xl:sticky xl:top-4 xl:max-h-[calc(100dvh-88px)] xl:overflow-y-auto" />
