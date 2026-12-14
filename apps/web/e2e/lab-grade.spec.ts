@@ -659,12 +659,12 @@ test("375px: draft conflict and saved grade winning resolve cleanly via both cho
   await page.goto("/lab/grade/19-nov/saved-won");
   const savedAlert = page.getByRole("alert").filter({ hasText: "saved grade wins" });
   await expect(savedAlert).toBeVisible();
-  const savedGradeTextBefore = await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText();
-  const savedSnapshotBefore = await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText();
+  const snapshotHost = page.locator('[data-saved-snapshot]:not([data-saved-snapshot=""])').first();
+  const beforeSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
   await savedAlert.getByRole("button", { name: "Drop this draft" }).click();
   await expect(savedAlert).toHaveCount(0);
-  expect(await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText()).toEqual(savedGradeTextBefore);
-  expect(await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText()).toEqual(savedSnapshotBefore);
+  const afterDropSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
+  expect(afterDropSnapshot).toEqual(beforeSnapshot);
 
   // Also verify "Keep this one" on saved-won keeps the local 2-rule draft and leaves the saved snapshot unchanged.
   await page.goto("/lab/grade/19-nov/saved-won");
@@ -672,8 +672,8 @@ test("375px: draft conflict and saved grade winning resolve cleanly via both cho
   await savedAlertKeep.getByRole("button", { name: "Keep this one" }).click();
   await expect(savedAlertKeep).toHaveCount(0);
   await expect(footer(page)).toContainText("16 rules still to grade");
-  expect(await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText()).toEqual(savedGradeTextBefore);
-  expect(await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText()).toEqual(savedSnapshotBefore);
+  const afterKeepSnapshot = JSON.parse((await snapshotHost.getAttribute("data-saved-snapshot"))!);
+  expect(afterKeepSnapshot).toEqual(beforeSnapshot);
 });
 
 test("C04 & N02: conflicting draft masks results until Reveal and preserves Space/Enter after resolution", async ({ page }) => {

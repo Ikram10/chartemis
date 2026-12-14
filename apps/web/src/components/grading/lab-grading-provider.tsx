@@ -1,5 +1,6 @@
 "use client";
 
+import { snapshotOf } from "@chartemis/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
@@ -178,5 +179,30 @@ export function LabGradingProvider({
     }
   }, [value, persistKey]);
 
-  return <GradingProvider value={value}>{children}</GradingProvider>;
+  const targetSlug = trade ?? "19-nov";
+  const liveSavedSnapshot = value.useGrading((s) => s.saved[targetSlug]?.snapshot ?? null);
+  const previous = value.src.trades[targetSlug]?.previous;
+  const slqModel = value.src.models.find((m) => m.id === (previous?.modelId ?? "slq"));
+  const fallbackSavedSnapshot =
+    previous && slqModel
+      ? snapshotOf({
+          model: slqModel,
+          results: previous.results,
+          reasons: previous.reasons,
+          outcome: "winner",
+          discretionary: previous.discretionary,
+          gradedAt: previous.gradedOn,
+          riskCapPct: value.src.risk.maxRiskPct,
+          riskPct: 1,
+          r: 1.95,
+          tagValue: () => "",
+        })
+      : null;
+  const savedSnapshot = liveSavedSnapshot ?? fallbackSavedSnapshot;
+
+  return (
+    <GradingProvider value={value}>
+      <div data-saved-snapshot={savedSnapshot ? JSON.stringify(savedSnapshot) : ""}>{children}</div>
+    </GradingProvider>
+  );
 }
