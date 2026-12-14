@@ -13,6 +13,7 @@ export * from "./trade/size";
 export * from "./trade/costs";
 export * from "./trade/words";
 export * from "./import/ctrader";
+export { checkContractMovement, type ContractExample } from "./import/contract";
 export * from "./import/payload";
 export * from "./stats";
 export * from "./analytics";
