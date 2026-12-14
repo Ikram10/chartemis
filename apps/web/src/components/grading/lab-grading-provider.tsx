@@ -69,6 +69,7 @@ export function LabGradingProvider({
   scoped = false,
   withAttachments = false,
   persistKey,
+  seedConflict,
   children,
 }: {
   back?: { readonly href: string; readonly label: string };
@@ -81,21 +82,86 @@ export function LabGradingProvider({
   withAttachments?: boolean;
   /** Optional localStorage key so drafts survive a reload in lab verification tests. */
   persistKey?: string;
+  /** Lab-only conflict state (#179): simulates a cross-device draft conflict or a saved grade winning. */
+  seedConflict?: "changed" | "saved-won";
   children: ReactNode;
 }) {
   const [value] = useState(() => {
     const base: GradingSource = scoped ? SCOPED_LAB_SOURCE : LAB_SOURCE;
+    const withPrevious: GradingSource =
+      seedConflict === "saved-won" && base.trades["19-nov"]
+        ? {
+            ...base,
+            trades: {
+              ...base.trades,
+              "19-nov": {
+                ...base.trades["19-nov"],
+                previous: {
+                  modelId: "slq",
+                  discretionary: false,
+                  results: {},
+                  reasons: {},
+                  tagIds: [],
+                  emotion: "Calm",
+                  executionStars: 5,
+                  gradedOn: "19 Nov 2026",
+                  changedSince: false,
+                },
+              },
+            },
+          }
+        : base;
     const withGallery: GradingSource = withAttachments
       ? {
-          ...base,
+          ...withPrevious,
           screenshots: false,
           attachments: (tradeId, opts) => <TrackedLabGallery key={tradeId} tradeId={tradeId} veiled={opts?.veiled} />,
         }
-      : base;
+      : withPrevious;
     const src: GradingSource = back
       ? { ...withGallery, queue: trade ? [trade] : withGallery.queue, queueTotal: 1, practiceQueue: undefined, returnPath: back.href }
       : withGallery;
     const store = createGrading(src, { persistKey, initialHideResults });
+    if (seedConflict && src.trades["19-nov"]) {
+      const slq = src.models.find((m) => m.id === "slq");
+      const ruleIds = slq?.groups.flatMap((g) => g.rules.filter((r) => r.kind !== "info").map((r) => r.id)) ?? [];
+      const mineResults = Object.fromEntries(ruleIds.slice(0, 2).map((id) => [id, "met" as const]));
+      const theirsResults = Object.fromEntries(ruleIds.slice(0, 4).map((id) => [id, "met" as const]));
+      store.setState((s) => ({
+        drafts: {
+          ...s.drafts,
+          "19-nov": {
+            modelId: "slq",
+            discretionary: false,
+            results: mineResults,
+            reasons: {},
+            tagIds: [],
+            emotion: null,
+            executionStars: null,
+            stopText: "",
+          },
+        },
+        conflicts: {
+          ...s.conflicts,
+          "19-nov":
+            seedConflict === "changed"
+              ? {
+                  rev: 3,
+                  theirs: {
+                    modelId: "slq",
+                    discretionary: false,
+                    results: theirsResults,
+                    reasons: {},
+                    tagIds: ["slq-lull-sweep-london"],
+                    emotion: "Calm",
+                    executionStars: 4,
+                    stopText: "",
+                  },
+                }
+              : { rev: 4, theirs: null },
+        },
+      }));
+    }
     return {
       ...BASE_SHELL,
       src,

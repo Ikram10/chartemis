@@ -15,6 +15,8 @@ const ROUTES = [
   "/lab/trade/19-nov",
   "/lab/app-shell/trade/19-nov",
   "/lab/grade",
+  "/lab/grade/19-nov/conflict",
+  "/lab/grade/19-nov/saved-won",
   "/lab/progress",
   "/lab/reports/overview",
   "/lab/reports/tags/mistakes",
@@ -24,6 +26,8 @@ const ROUTES = [
   "/lab/app-shell/notebook/trade",
   "/lab/review/2026-11-09/new",
   "/lab/app-shell/day/close",
+  "/lab/app-shell/day/close/no-trades",
+  "/lab/app-shell/day/close/limits",
 ] as const;
 
 test.use({ viewport: { width: 375, height: 812 } });

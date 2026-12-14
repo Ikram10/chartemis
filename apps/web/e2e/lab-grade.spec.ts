@@ -9,6 +9,8 @@ const ROUTES = [
   "/lab/grade/12-oct",
   "/lab/grade/19-nov/rule-break",
   "/lab/grade/19-nov/discretionary",
+  "/lab/grade/19-nov/conflict",
+  "/lab/grade/19-nov/saved-won",
   "/lab/grade/19-nov/hidden",
   "/lab/grade/9-nov/hidden",
   "/lab/grade/11-nov/hidden",
@@ -613,4 +615,44 @@ test("H4 A: single-trade backtest session has zero DOM leak from Enter through R
   await expect(strip).toContainText("+1.95R");
   await expect(strip).toContainText("1 / 0 / 0");
   await expect(firstRowCells.nth(5)).toContainText("+1.95R");
+});
+
+test("375px: resumable mobile review persists across offline edits and reload, and jumps to next decision", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const news = page.getByRole("radiogroup", { name: "News rules respected." });
+  await news.getByRole("radio", { name: "Met", exact: true }).click();
+
+  await context.setOffline(true);
+  await expect(page.getByRole("status").filter({ hasText: /Offline/ })).toBeVisible();
+  const modelLogged = page.getByRole("radiogroup", { name: /Model logged before entry/ });
+  await modelLogged.getByRole("radio", { name: "Met", exact: true }).click();
+  await context.setOffline(false);
+
+  await page.reload();
+  const resume = page.getByRole("status").filter({ hasText: "Resuming draft" });
+  await expect(resume).toBeVisible();
+  await expect(resume).toContainText("14 rules left to grade");
+  await resume.getByRole("button", { name: "Resume at next decision" }).click();
+  await expect(page.locator("ul [role='radiogroup'] button[role='radio'][aria-checked='false']:focus")).toHaveText("Met");
+  await expect(page.getByRole("button", { name: "Add, paste, or drop a screenshot" })).toBeVisible();
+});
+
+test("375px: draft conflict and saved grade winning resolve cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov/conflict");
+  const alert = page.getByRole("alert").filter({ hasText: "changed on another device" });
+  await expect(alert).toContainText("This device: 2 rules");
+  await expect(alert).toContainText("Other device: 4 rules · 1 tag · 4/5 stars · calm");
+  await alert.getByRole("button", { name: "Use the other device's" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(footer(page)).toContainText("14 rules still to grade");
+
+  await page.goto("/lab/grade/19-nov/saved-won");
+  const savedAlert = page.getByRole("alert").filter({ hasText: "saved grade wins" });
+  await expect(savedAlert).toBeVisible();
+  await savedAlert.getByRole("button", { name: "Drop this draft" }).click();
+  await expect(savedAlert).toHaveCount(0);
+  await expect(page.getByRole("main").getByText(/Graded on 19 Nov 2026/)).toBeVisible();
 });

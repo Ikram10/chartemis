@@ -25,7 +25,7 @@ import { Check, EyeOff, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, 
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { verdictLabel } from "@/lib/grading/labels";
 import { ExecutionStarsPicker, GradeMark } from "@/components/grade-mark";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
@@ -68,6 +68,39 @@ import { tagLabel } from "@/lib/tags/label";
 
 /** The lab timer's clock, read in handlers and effects only. */
 const clock = () => Date.now();
+
+const subscribeOnline = (onStoreChange: () => void) => {
+  window.addEventListener("online", onStoreChange);
+  window.addEventListener("offline", onStoreChange);
+  return () => {
+    window.removeEventListener("online", onStoreChange);
+    window.removeEventListener("offline", onStoreChange);
+  };
+};
+const getOnlineSnapshot = () => navigator.onLine;
+const getOnlineServerSnapshot = () => true;
+
+function useOnlineStatus(): boolean {
+  return useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getOnlineServerSnapshot);
+}
+
+function hasDraftProgress(d: {
+  readonly discretionary: boolean;
+  readonly results: Readonly<Record<string, unknown>>;
+  readonly tagIds: readonly string[];
+  readonly emotion: unknown;
+  readonly executionStars?: number | null;
+  readonly stopText: string;
+}): boolean {
+  return (
+    d.discretionary ||
+    Object.keys(d.results).length > 0 ||
+    d.tagIds.length > 0 ||
+    d.emotion !== null ||
+    (d.executionStars ?? null) !== null ||
+    d.stopText.trim() !== ""
+  );
+}
 
 const RESULT_LABEL: Readonly<Record<RuleResult, string>> = { met: "Met", missed: "Missed", na: "N/A" };
 
@@ -348,10 +381,11 @@ function ChipGroup({
   );
 }
 
-/** The screenshot: pasted (Ctrl+V) or dropped, held in this tab only. Storage comes in Phase 4. */
+/** The screenshot: pasted (Ctrl+V), dropped, or chosen from the device, held in this tab only. Storage comes in Phase 4. */
 function Screenshot({ veiled = false }: { veiled?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   if (!veiled && expanded) setExpanded(false);
   const isVeiled = veiled && !expanded;
   const take = useCallback((file: File | undefined | null) => {
@@ -366,6 +400,19 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, [take]);
+  const picker = (
+    <input
+      ref={fileInput}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      aria-label="Choose a screenshot image"
+      className="sr-only"
+      onChange={(e) => {
+        take(e.target.files?.[0]);
+        e.target.value = "";
+      }}
+    />
+  );
   if (isVeiled) {
     return (
       <div
@@ -376,15 +423,21 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
         }}
         className="card-surface flex min-h-11 items-center justify-between gap-2 px-3 py-2"
       >
+        {picker}
         <div className="flex min-w-0 items-center gap-2">
           <EyeOff aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
           <p className="type-label text-foreground">
             {src ? "Screenshots hidden (1)" : "Screenshots hidden"}
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" className="max-sm:min-h-10" onClick={() => setExpanded(true)}>
-          Show
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
+            Add
+          </Button>
+          <Button type="button" variant="outline" size="sm" className="max-sm:min-h-10" onClick={() => setExpanded(true)}>
+            Show
+          </Button>
+        </div>
       </div>
     );
   }
@@ -398,22 +451,32 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
       // Empty, it is one line, so it doesn't push the trade's numbers down (V1.1 P0-6).
       className={cn(
         "relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-input text-center",
-        src ? "aspect-video max-h-[40vh] flex-col" : "h-12 gap-2 px-3",
+        src ? "aspect-video max-h-[40vh] flex-col" : "min-h-12 gap-2 px-3",
       )}
     >
+      {picker}
       {veiled ? (
-        <Button type="button" variant="ghost" size="sm" className="absolute top-1.5 right-1.5 z-10 bg-surface/90" onClick={() => setExpanded(false)}>
+        <Button type="button" variant="ghost" size="sm" className="absolute top-1.5 right-1.5 z-10 bg-surface/90 max-sm:min-h-10" onClick={() => setExpanded(false)}>
           Hide
         </Button>
       ) : null}
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised
-        <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
-      ) : (
         <>
-          <ImageUp aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
-          <p className="type-label">Paste or drop a screenshot</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised */}
+          <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
+          <Button type="button" variant="ghost" size="sm" className="absolute bottom-1.5 right-1.5 z-10 bg-surface/90 max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
+            Replace
+          </Button>
         </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          className="type-label flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-2 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ImageUp aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
+          <span>Add, paste, or drop a screenshot</span>
+        </button>
       )}
     </div>
   );
@@ -506,6 +569,9 @@ export function GradePanel({
   // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
   const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
   const hasDraft = useGrading((s) => slug in s.drafts);
+  const hasConflict = useGrading((s) => slug in s.conflicts);
+  const online = useOnlineStatus();
+  const [resumeDismissed, setResumeDismissed] = useState(false);
   const store = useGrading.getState;
   // Design refresh Phase 4: reached by a save just now, this trade slides in; Save stamps the verdict.
   // In a session's drawer (onSaved) the drawer's own motion is enough: no slide.
@@ -586,11 +652,19 @@ export function GradePanel({
   if (workedNow.length) setWorked(new Set([...worked, ...workedNow]));
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
+  const stopTypingRef = useRef<string | null>(null);
+  useEffect(() => {
+    stopTypingRef.current = stopTyping;
+  }, [stopTyping]);
   const commitStop = () => {
     if (stopTyping === null) return;
     const text = stopTyping;
     setStopTyping(null);
-    if (text !== draft.stopText) store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }, { hidden: hiddenActive }));
+    stopTypingRef.current = null;
+    if (text !== draft.stopText) {
+      setResumeDismissed(true);
+      store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }, { hidden: hiddenActive }));
+    }
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
   const position = queue.indexOf(slug);
@@ -607,6 +681,23 @@ export function GradePanel({
     if (preset && !(slug in store().drafts)) store().change(slug, (d) => applyPreset(src, slug, d, preset));
     root.current?.focus({ preventScroll: true });
   }, [slug, preset, store, src, useGrading]);
+
+  // Flush an unblurred stop input before reload or navigation so interrupted mobile edits are never lost.
+  useEffect(() => {
+    const flushStop = () => {
+      const pending = stopTypingRef.current;
+      if (pending === null) return;
+      const currentDraft = store().draft(slug);
+      if (pending !== currentDraft.stopText) {
+        store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: pending }, { hidden: hiddenActive }));
+      }
+    };
+    window.addEventListener("pagehide", flushStop);
+    return () => {
+      window.removeEventListener("pagehide", flushStop);
+      flushStop();
+    };
+  }, [slug, store, src, hiddenActive]);
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
@@ -632,6 +723,7 @@ export function GradePanel({
 
   // Any other pick after a mark means the next click is a decision, not the mark's second click.
   const acted = () => {
+    setResumeDismissed(true);
     markedAt.current = Number.NEGATIVE_INFINITY;
   };
 
@@ -939,11 +1031,23 @@ export function GradePanel({
   const netTone = viewMode === "privacy" || hiddenActive ? undefined : v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
   const primaryLabel = hiddenActive && proj.hasOutcomeRules ? "Reveal to finish" : saveLabel;
 
-  const nextAction = restBlank > 0 ? (
-    <Button size="lg" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={focusNextRule}>
-      Next unanswered rule
-    </Button>
-  ) : null;
+  const goToNextDecision = () => {
+    if (restBlank > 0) return focusNextRule();
+    if (hiddenActive && proj.needsRevealToFinish) return revealTrade();
+    if (proj.problems.length > 0) return goTo(proj.problems[0]!);
+  };
+  const showResumeBanner = !preset && !hasConflict && !resumeDismissed && hasDraft && hasDraftProgress(draft);
+
+  const nextAction =
+    restBlank > 0 ? (
+      <Button size="lg" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={focusNextRule}>
+        Next unanswered rule
+      </Button>
+    ) : proj.problems.length > 0 && !hiddenActive ? (
+      <Button size="lg" variant="outline" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={goToNextDecision}>
+        Next decision
+      </Button>
+    ) : null;
   const actions = (rail: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
       {problem && proj.problems.includes(problem) ? (
@@ -1166,6 +1270,38 @@ export function GradePanel({
         </div>
       ) : null}
       <DraftConflictNote slug={slug} />
+      {!online ? (
+        <p role="status" className="type-label flex items-center gap-2 rounded-md border border-border bg-raised/60 px-3 py-2 text-muted-foreground">
+          {src.persist ? "Offline — edits stay on this device and sync when you're back online." : "Offline — edits stay in this browser."}
+        </p>
+      ) : null}
+      {showResumeBanner ? (
+        <div role="status" className="card-surface flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <p className="type-label min-w-0 text-foreground">
+            <span className="font-medium">Resuming draft</span>
+            <span className="text-muted-foreground tabular-nums">
+              {" · "}
+              {restBlank > 0
+                ? `${restBlank} ${restBlank === 1 ? "rule" : "rules"} left to grade`
+                : hiddenActive && proj.needsRevealToFinish
+                  ? "Reveal result to finish"
+                  : proj.problems.length > 0
+                    ? proj.problems[0]
+                    : "Ready to save"}
+            </span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {restBlank > 0 || (proj.problems.length > 0 && !hiddenActive) ? (
+              <Button type="button" variant="outline" size="sm" className="max-sm:min-h-10" onClick={goToNextDecision}>
+                Resume at next decision
+              </Button>
+            ) : null}
+            <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => setResumeDismissed(true)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div
         className={
