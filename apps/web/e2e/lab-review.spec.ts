@@ -88,11 +88,11 @@ for (const theme of THEMES) {
 
       // LastWatch exposes distinct links for every missed trade (no single-target "Inspect 2 misses").
       const last = page.getByRole("region", { name: "Last week's rule to watch" });
-      await expect(last).toContainText("kept 2 of 4 · 2 missed");
+      await expect(last).toContainText("kept 1 of 3 · 2 missed");
       const missedList = last.getByRole("list", { name: "Missed trades for watched rule" });
       await expect(missedList.getByRole("link")).toHaveCount(2);
-      await expect(missedList.getByRole("link", { name: "18 Nov (EUR/USD short)" })).toHaveAttribute("href", "/lab/trade/18-nov?tab=strategy");
-      await expect(missedList.getByRole("link", { name: "19 Nov (USD/CAD short)" })).toHaveAttribute("href", "/lab/trade/19-nov?tab=strategy");
+      await expect(missedList.getByRole("link", { name: "16 Nov (EUR/USD long)" })).toHaveAttribute("href", "/lab/trade/16-nov?tab=strategy");
+      await expect(missedList.getByRole("link", { name: "19 Nov (EUR/USD short)" })).toHaveAttribute("href", "/lab/trade/19-nov?tab=strategy");
 
       // Spotlight slots: exact matching trade hrefs and W3 A evidence links.
       const spotlight = page.getByRole("region", { name: "Trades to look at" });
@@ -101,7 +101,7 @@ for (const theme of THEMES) {
 
       const slot1 = slots.nth(0);
       await expect(slot1).toContainText("Profitable rule break");
-      await expect(slot1.getByRole("link", { name: "16 Nov · EUR/USD short · SLQ" })).toHaveAttribute("href", "/lab/trade/16-nov");
+      await expect(slot1.getByRole("link", { name: "16 Nov · EUR/USD long · SLQ" })).toHaveAttribute("href", "/lab/trade/16-nov");
       await expect(slot1.getByRole("link", { name: "Open trade" })).toHaveAttribute("href", "/lab/trade/16-nov?tab=strategy");
       await expect(slot1.getByRole("link", { name: "Note" })).toHaveAttribute("href", "/lab/trade/16-nov?pane=notes");
       await expect(slot1.getByRole("link", { name: "Screenshots (2)" })).toHaveAttribute("href", "/lab/trade/16-nov?tab=attachments");
@@ -109,7 +109,7 @@ for (const theme of THEMES) {
       const slot2 = slots.nth(1);
       await expect(slot2).toContainText("Disciplined loss");
       await expect(slot2).toContainText("All rules kept");
-      await expect(slot2.getByRole("link", { name: "17 Nov · EUR/USD short · SLQ" })).toHaveAttribute("href", "/lab/trade/17-nov");
+      await expect(slot2.getByRole("link", { name: "17 Nov · USD/CAD long · Traditional SMC" })).toHaveAttribute("href", "/lab/trade/17-nov");
       await expect(slot2.getByRole("link", { name: "Open trade" })).toHaveAttribute("href", "/lab/trade/17-nov?tab=strategy");
       await expect(slot2.getByRole("link", { name: "Note" })).toHaveAttribute("href", "/lab/trade/17-nov?pane=notes");
       await expect(slot2.getByRole("link", { name: "Screenshots (1)" })).toHaveAttribute("href", "/lab/trade/17-nov?tab=attachments");
@@ -118,27 +118,27 @@ for (const theme of THEMES) {
       await expect(slot3).toContainText("Recurring mistake");
       await expect(slot3).toContainText("Market chased");
       await expect(slot3).toContainText("× 2 this week");
-      await expect(slot3.getByRole("link", { name: "18 Nov · EUR/USD short · SLQ" })).toHaveAttribute("href", "/lab/trade/18-nov");
+      await expect(slot3.getByRole("link", { name: "18 Nov · EUR/USD long · SMC 2.0" })).toHaveAttribute("href", "/lab/trade/18-nov");
       await expect(slot3.getByRole("link", { name: "Open trade" })).toHaveAttribute("href", "/lab/trade/18-nov?tab=strategy");
       await expect(slot3.getByRole("link", { name: "Note" })).toHaveAttribute("href", "/lab/trade/18-nov?pane=notes");
       await expect(slot3.getByRole("link", { name: "Screenshots (1)" })).toHaveAttribute("href", "/lab/trade/18-nov?tab=attachments");
       await expect(slot3.getByRole("link", { name: "View all 2 trades with market chased" })).toHaveAttribute("href", "/lab/trades/table");
 
       // Privacy toggle redacts note excerpts while keeping R values and Note links.
-      await expect(spotlight).toContainText("entered London sweep before DXY confirmed");
+      await expect(spotlight).toContainText("entered NY sweep before DXY confirmed");
       await page.getByRole("button", { name: /Privacy/ }).click();
-      await expect(spotlight).not.toContainText("entered London sweep before DXY confirmed");
+      await expect(spotlight).not.toContainText("entered NY sweep before DXY confirmed");
       await expect(spotlight).toContainText("Note excerpt hidden in privacy mode.");
       await expect(spotlight).toContainText("+1.95R");
       await expect(slot1.getByRole("link", { name: "Note" })).toBeVisible();
       await page.getByRole("button", { name: /Privacy/ }).click();
-      await expect(spotlight).toContainText("entered London sweep before DXY confirmed");
+      await expect(spotlight).toContainText("entered NY sweep before DXY confirmed");
 
       // W1 A deduplication: 16 Nov (Slot 1) and 18 Nov (Slot 3) omitted from lower card; 19 Nov remains.
       const other = page.getByRole("region", { name: "Other rule breaks and mistakes" });
-      await expect(other).toContainText("19 Nov · USD/CAD short · SLQ");
-      await expect(other).not.toContainText("16 Nov · EUR/USD short · SLQ");
-      await expect(other).not.toContainText("18 Nov · EUR/USD short · SLQ");
+      await expect(other).toContainText("19 Nov · EUR/USD short · SLQ");
+      await expect(other).not.toContainText("16 Nov · EUR/USD long · SLQ");
+      await expect(other).not.toContainText("18 Nov · EUR/USD long · SMC 2.0");
 
       // W5 A rule filter inside WatchPicker (> 12 rules).
       const watch = page.getByRole("group", { name: "One rule to watch next week" });
@@ -183,9 +183,9 @@ for (const theme of THEMES) {
       await expect(spotlight).toContainText("From 2 of 4 graded trades");
       await expect(spotlight).toContainText("Passed model · 4/5");
       await expect(spotlight).toContainText("× 1 this week · 3rd time in 4 weeks");
-      await expect(spotlight.getByRole("link", { name: "16 Nov · EUR/USD short · SLQ" })).toHaveAttribute("href", "/lab/trade/16-nov");
+      await expect(spotlight.getByRole("link", { name: "16 Nov · EUR/USD long · SLQ" })).toHaveAttribute("href", "/lab/trade/16-nov");
       await expect(spotlight.getByRole("link", { name: "Note" })).toHaveAttribute("href", "/lab/trade/16-nov?pane=notes");
-      await expect(spotlight.getByRole("link", { name: "17 Nov · USD/CAD short · SLQ" })).toHaveAttribute("href", "/lab/trade/17-nov");
+      await expect(spotlight.getByRole("link", { name: "17 Nov · USD/CAD long · Traditional SMC" })).toHaveAttribute("href", "/lab/trade/17-nov");
       await expect(spotlight.getByRole("link", { name: "Screenshots (1)" })).toHaveAttribute("href", "/lab/trade/17-nov?tab=attachments");
 
       // Incomplete grades never block writing or saving the review.
@@ -233,18 +233,37 @@ test("evidence navigation: Screenshots (N) links open populated lab Attachments 
   await expect(attach18).toContainText("18 Nov, M5 entry");
 });
 
+test("spotlight trade navigation: clicking each spotlight trade opens a trade page matching its date, pair, direction, and model 1:1", async ({ page }) => {
+  const cases = [
+    { link: "16 Nov · EUR/USD long · SLQ", url: /\/lab\/trade\/16-nov$/, day: "16 Nov", pair: "EURUSD", direction: "Long", model: "SLQ" },
+    { link: "17 Nov · USD/CAD long · Traditional SMC", url: /\/lab\/trade\/17-nov$/, day: "17 Nov", pair: "USDCAD", direction: "Long", model: "Traditional SMC" },
+    { link: "18 Nov · EUR/USD long · SMC 2.0", url: /\/lab\/trade\/18-nov$/, day: "18 Nov", pair: "EURUSD", direction: "Long", model: "SMC 2.0" },
+  ] as const;
+
+  for (const c of cases) {
+    await open(page, "/lab/review/sample-full", "midnight", { width: 1440, height: 900 });
+    await page.getByRole("region", { name: "Trades to look at" }).getByRole("link", { name: c.link }).click();
+    await expect(page).toHaveURL(c.url);
+    await expect(page.locator("h1").filter({ visible: true })).toHaveText(c.pair);
+    const main = page.getByRole("main");
+    await expect(main).toContainText(c.day);
+    await expect(main).toContainText(c.direction);
+    await expect(main).toContainText(c.model);
+  }
+});
+
 test("LastWatch multi-miss navigation: clicking each missed trade link opens its own Strategy tab", async ({ page }) => {
   await open(page, "/lab/review/sample-full", "midnight", { width: 1440, height: 900 });
   const missedList = page.getByRole("region", { name: "Last week's rule to watch" }).getByRole("list", { name: "Missed trades for watched rule" });
 
-  await missedList.getByRole("link", { name: "18 Nov (EUR/USD short)" }).click();
-  await expect(page).toHaveURL(/\/lab\/trade\/18-nov\?tab=strategy$/);
-  await expect(page.getByRole("main")).toContainText("18 Nov");
+  await missedList.getByRole("link", { name: "16 Nov (EUR/USD long)" }).click();
+  await expect(page).toHaveURL(/\/lab\/trade\/16-nov\?tab=strategy$/);
+  await expect(page.getByRole("main")).toContainText("16 Nov");
   await expect(page.locator("section[aria-labelledby=trade-rubric]").filter({ visible: true })).toBeVisible();
 
   await open(page, "/lab/review/sample-full", "marble", { width: 375, height: 812 });
   const missedListMobile = page.getByRole("region", { name: "Last week's rule to watch" }).getByRole("list", { name: "Missed trades for watched rule" });
-  await missedListMobile.getByRole("link", { name: "19 Nov (USD/CAD short)" }).click();
+  await missedListMobile.getByRole("link", { name: "19 Nov (EUR/USD short)" }).click();
   await expect(page).toHaveURL(/\/lab\/trade\/19-nov\?tab=strategy$/);
   await expect(page.getByRole("main")).toContainText("19 Nov");
   await expect(page.locator("section[aria-labelledby=trade-rubric]").filter({ visible: true })).toBeVisible();

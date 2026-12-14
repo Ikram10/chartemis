@@ -75,9 +75,9 @@ describe("the weekly review on the fixture month", () => {
       attachmentsHref: "/lab/trade/18-nov?tab=attachments",
       evidence: { screenshotCount: labTradeScreenshots("18-nov").length },
     });
-    expect(v.lastWatch).toMatchObject({ kept: 2, decided: 4 });
+    expect(v.lastWatch).toMatchObject({ kept: 1, decided: 3 });
     expect(v.lastWatch?.missedTrades.map((m) => m.href)).toEqual([
-      "/lab/trade/18-nov?tab=strategy",
+      "/lab/trade/16-nov?tab=strategy",
       "/lab/trade/19-nov?tab=strategy",
     ]);
   });

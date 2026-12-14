@@ -239,19 +239,19 @@ const SAMPLE_DAYS_16: readonly ReviewDay[] = [16, 17, 18, 19, 20].map((d) => ({
  * `LastWatch` with misses, remaining rule break deduplication (`W1 A`), and `WatchPicker` search (`W5 A`).
  */
 export function labSampleFullReview(): RepWeekReview {
-  const sLucky = sampleSnapshot("slq", ["slq.s2.dxy-confirmed"], 1.95, "2026-11-16T09:57:00Z");
-  const sGoodLoss = sampleSnapshot("slq", [], -1.05, "2026-11-17T08:33:00Z");
-  const sChased1 = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -1.06, "2026-11-18T13:52:00Z");
-  const sChased2 = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -1.05, "2026-11-19T13:45:00Z");
-  const sClean1 = sampleSnapshot("smc", [], 2.75, "2026-11-20T10:15:00Z");
+  const sLucky = sampleSnapshot("slq", ["slq.s2.dxy-confirmed", "slq.s4.limit-order"], 1.95, "2026-11-16T09:57:00Z");
+  const sGoodLoss = sampleSnapshot("smc", [], -1.05, "2026-11-17T15:21:00Z");
+  const sChased1 = sampleSnapshot("smc-2-0", ["smc-2-0.s2.m5-liquidation", "smc-2-0.s3.m1-mss"], -1.06, "2026-11-18T08:36:00Z");
+  const sChased2 = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -1.05, "2026-11-19T09:57:00Z");
+  const sClean1 = sampleSnapshot("slq", [], 2.75, "2026-11-20T10:15:00Z");
   const sClean2 = sampleSnapshot("smc", [], 1.9, "2026-11-20T14:20:00Z");
 
   const sampleTrades: readonly ReviewSpotlightTradeInput[] = [
     {
       id: "sample-16-nov",
       day: "2026-11-16",
-      closedAt: "2026-11-16T09:57:00Z",
-      title: "16 Nov · EUR/USD short · SLQ",
+      closedAt: "2026-11-16T12:59:00Z",
+      title: "16 Nov · EUR/USD long · SLQ",
       href: "/lab/trade/16-nov",
       strategyHref: "/lab/trade/16-nov?tab=strategy",
       notesHref: "/lab/trade/16-nov?pane=notes",
@@ -264,21 +264,21 @@ export function labSampleFullReview(): RepWeekReview {
       mistakeTags: ["no dxy confirmation"],
       evidence: {
         hasNote: true,
-        noteExcerpt: "Sample note: entered London sweep before DXY confirmed; reached 2R by momentum rather than setup quality.",
+        noteExcerpt: "Sample note: entered NY sweep before DXY confirmed; reached 2R by momentum rather than setup quality.",
         screenshotCount: labTradeScreenshots("16-nov").length,
       },
     },
     {
       id: "sample-17-nov",
       day: "2026-11-17",
-      closedAt: "2026-11-17T08:33:00Z",
-      title: "17 Nov · EUR/USD short · SLQ",
+      closedAt: "2026-11-17T15:21:00Z",
+      title: "17 Nov · USD/CAD long · Traditional SMC",
       href: "/lab/trade/17-nov",
       strategyHref: "/lab/trade/17-nov?tab=strategy",
       notesHref: "/lab/trade/17-nov?pane=notes",
       attachmentsHref: "/lab/trade/17-nov?tab=attachments",
       r: -1.05,
-      setupContext: "London sweep Asia · 8 - 9am",
+      setupContext: "NY sweep London · 1 - 2pm",
       snapshot: sGoodLoss,
       aPlus: true,
       executionStars: 5,
@@ -286,15 +286,15 @@ export function labSampleFullReview(): RepWeekReview {
       mistakeTags: [],
       evidence: {
         hasNote: true,
-        noteExcerpt: "Sample note: clean Asia sweep and M15 BOS, stopped cleanly at invalidation with zero deviation.",
+        noteExcerpt: "Sample note: clean NY sweep of London low and M15 BOS, stopped cleanly at invalidation with zero deviation.",
         screenshotCount: labTradeScreenshots("17-nov").length,
       },
     },
     {
       id: "sample-18-nov",
       day: "2026-11-18",
-      closedAt: "2026-11-18T13:52:00Z",
-      title: "18 Nov · EUR/USD short · SLQ",
+      closedAt: "2026-11-18T08:36:00Z",
+      title: "18 Nov · EUR/USD long · SMC 2.0",
       href: "/lab/trade/18-nov",
       strategyHref: "/lab/trade/18-nov?tab=strategy",
       notesHref: "/lab/trade/18-nov?pane=notes",
@@ -303,19 +303,19 @@ export function labSampleFullReview(): RepWeekReview {
       snapshot: sChased1,
       aPlus: false,
       executionStars: 2,
-      breakReason: "Entry, Management failed",
+      breakReason: "Area of Interest, Trigger failed",
       mistakeTags: ["market chased"],
       evidence: {
         hasNote: true,
-        noteExcerpt: "Sample note: chased price at market after the limit missed by 0.6 pips.",
+        noteExcerpt: "Sample note: chased price at market after the M5 liquidation entry missed by 0.6 pips.",
         screenshotCount: labTradeScreenshots("18-nov").length,
       },
     },
     {
       id: "sample-19-nov",
       day: "2026-11-19",
-      closedAt: "2026-11-19T13:45:00Z",
-      title: "19 Nov · USD/CAD short · SLQ",
+      closedAt: "2026-11-19T09:57:00Z",
+      title: "19 Nov · EUR/USD short · SLQ",
       href: "/lab/trade/19-nov",
       strategyHref: "/lab/trade/19-nov?tab=strategy",
       notesHref: "/lab/trade/19-nov?pane=notes",
@@ -336,7 +336,7 @@ export function labSampleFullReview(): RepWeekReview {
       id: "sample-20-nov-a",
       day: "2026-11-20",
       closedAt: "2026-11-20T10:15:00Z",
-      title: "20 Nov · EUR/USD long · Traditional SMC",
+      title: "20 Nov · EUR/USD long · SLQ",
       href: "/lab/trade/5-nov",
       r: 2.75,
       snapshot: sClean1,
@@ -385,9 +385,9 @@ export function labSampleFullReview(): RepWeekReview {
     bySetup: [],
     ruleBreaks: {
       trades: [
-        { id: "sample-16-nov", href: "/lab/trade/16-nov", title: "16 Nov · EUR/USD short · SLQ", r: 1.95, reason: `${HARD_RULE_MISSED}: DXY correlation confirmed.` },
-        { id: "sample-18-nov", href: "/lab/trade/18-nov", title: "18 Nov · EUR/USD short · SLQ", r: -1.06, reason: "Entry, Management failed" },
-        { id: "sample-19-nov", href: "/lab/trade/19-nov", title: "19 Nov · USD/CAD short · SLQ", r: -1.05, reason: "Entry, Management failed" },
+        { id: "sample-16-nov", href: "/lab/trade/16-nov", title: "16 Nov · EUR/USD long · SLQ", r: 1.95, reason: `${HARD_RULE_MISSED}: DXY correlation confirmed.` },
+        { id: "sample-18-nov", href: "/lab/trade/18-nov", title: "18 Nov · EUR/USD long · SMC 2.0", r: -1.06, reason: "Area of Interest, Trigger failed" },
+        { id: "sample-19-nov", href: "/lab/trade/19-nov", title: "19 Nov · EUR/USD short · SLQ", r: -1.05, reason: "Entry, Management failed" },
       ],
       netR: 1.95 - 1.06 - 1.05,
     },
@@ -431,8 +431,8 @@ export function labSampleFullReview(): RepWeekReview {
  * (`× 1 this week · 3rd time in 4 weeks`).
  */
 export function labSampleIncompleteReview(): RepWeekReview {
-  const sPassedLoss = sampleSnapshot("slq", ["slq.s5.no-early-exit"], -1.04, "2026-11-16T09:10:00Z");
-  const sChasedThisWeek = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -1.06, "2026-11-17T13:52:00Z");
+  const sPassedLoss = sampleSnapshot("slq", ["slq.s5.no-early-exit"], -1.04, "2026-11-16T12:59:00Z");
+  const sChasedThisWeek = sampleSnapshot("smc", ["smc.s3.entry-fvg-ob", "smc.s4.limit-order"], -1.06, "2026-11-17T15:21:00Z");
   // Prior-week occurrences within the trailing 4 Mon–Fri weeks [2026-10-26, 2026-11-20] for W2 B fallback.
   const sPriorChased1 = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -1.05, "2026-11-03T13:52:00Z");
   const sPriorChased2 = sampleSnapshot("slq", ["slq.s4.limit-order", "slq.s5.no-early-exit"], -0.95, "2026-10-28T13:30:00Z");
@@ -443,14 +443,14 @@ export function labSampleIncompleteReview(): RepWeekReview {
     {
       id: "inc-16-nov",
       day: "2026-11-16",
-      closedAt: "2026-11-16T09:10:00Z",
-      title: "16 Nov · EUR/USD short · SLQ",
+      closedAt: "2026-11-16T12:59:00Z",
+      title: "16 Nov · EUR/USD long · SLQ",
       href: "/lab/trade/16-nov",
       strategyHref: "/lab/trade/16-nov?tab=strategy",
       notesHref: "/lab/trade/16-nov?pane=notes",
       attachmentsHref: "/lab/trade/16-nov?tab=attachments",
       r: -1.04,
-      setupContext: "London sweep Asia · 8 - 9am",
+      setupContext: "NY sweep London · 12 - 1pm",
       snapshot: sPassedLoss,
       aPlus: false,
       executionStars: 4,
@@ -464,8 +464,8 @@ export function labSampleIncompleteReview(): RepWeekReview {
     {
       id: "inc-17-nov",
       day: "2026-11-17",
-      closedAt: "2026-11-17T13:52:00Z",
-      title: "17 Nov · USD/CAD short · SLQ",
+      closedAt: "2026-11-17T15:21:00Z",
+      title: "17 Nov · USD/CAD long · Traditional SMC",
       href: "/lab/trade/17-nov",
       strategyHref: "/lab/trade/17-nov?tab=strategy",
       notesHref: "/lab/trade/17-nov?pane=notes",
@@ -474,7 +474,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
       snapshot: sChasedThisWeek,
       aPlus: false,
       executionStars: 2,
-      breakReason: "Entry, Management failed",
+      breakReason: "Trigger, Entry failed",
       mistakeTags: ["market chased"],
       evidence: {
         hasNote: false,
@@ -485,8 +485,8 @@ export function labSampleIncompleteReview(): RepWeekReview {
     {
       id: "inc-18-nov",
       day: "2026-11-18",
-      closedAt: "2026-11-18T10:20:00Z",
-      title: "18 Nov · EUR/USD long · Traditional SMC",
+      closedAt: "2026-11-18T08:36:00Z",
+      title: "18 Nov · EUR/USD long · SMC 2.0",
       href: "/lab/trade/18-nov",
       r: 1.85,
       snapshot: null,
@@ -571,7 +571,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
     byModel: [],
     bySetup: [],
     ruleBreaks: {
-      trades: [{ id: "inc-17-nov", href: "/lab/trade/17-nov", title: "17 Nov · USD/CAD short · SLQ", r: -1.06, reason: "Entry, Management failed" }],
+      trades: [{ id: "inc-17-nov", href: "/lab/trade/17-nov", title: "17 Nov · USD/CAD long · Traditional SMC", r: -1.06, reason: "Trigger, Entry failed" }],
       netR: -1.06,
     },
     recurringMistakes: [],
@@ -596,7 +596,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
     hrefOf: (m) => (m === SAMPLE_WEEK_MONDAY ? "/lab/review/sample-incomplete" : labReviewHref(m)),
     trades: weekTrades.map((t) => ({ day: t.day, r: t.r })),
     graded,
-    previousWatch: LAB_REVIEW_RULES.find((r) => r.model === "Traditional SMC") ?? null,
+    previousWatch: LAB_REVIEW_RULES.find((r) => r.model === "SMC 2.0") ?? null,
     reviewed: REVIEWED,
     spotlightTrades: [...trailingHistory, ...weekTrades],
     mistakeDescriptions: MISTAKE_DESCRIPTIONS,
