@@ -9,6 +9,8 @@ const ROUTES = [
   "/lab/grade/12-oct",
   "/lab/grade/19-nov/rule-break",
   "/lab/grade/19-nov/discretionary",
+  "/lab/grade/19-nov/conflict",
+  "/lab/grade/19-nov/saved-won",
   "/lab/grade/19-nov/hidden",
   "/lab/grade/9-nov/hidden",
   "/lab/grade/11-nov/hidden",
@@ -614,3 +616,150 @@ test("H4 A: single-trade backtest session has zero DOM leak from Enter through R
   await expect(strip).toContainText("1 / 0 / 0");
   await expect(firstRowCells.nth(5)).toContainText("+1.95R");
 });
+
+test("375px: resumable mobile review persists across offline edits and reload, and jumps to next decision", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  const news = page.getByRole("radiogroup", { name: "News rules respected." });
+  await news.getByRole("radio", { name: "Met", exact: true }).click();
+
+  await context.setOffline(true);
+  await expect(page.getByRole("status").filter({ hasText: /Offline/ })).toBeVisible();
+  const modelLogged = page.getByRole("radiogroup", { name: /Model logged before entry/ });
+  await modelLogged.getByRole("radio", { name: "Met", exact: true }).click();
+  await context.setOffline(false);
+
+  await page.reload();
+  const resume = page.getByRole("status").filter({ hasText: "Resuming draft" });
+  await expect(resume).toBeVisible();
+  await expect(resume).toContainText("14 rules left to grade");
+  await resume.getByRole("button", { name: "Resume at next decision" }).click();
+  await expect(page.locator("ul [role='radiogroup'] button[role='radio'][aria-checked='false']:focus")).toHaveText("Met");
+  await expect(page.getByRole("button", { name: "Add, paste, or drop a screenshot" })).toBeVisible();
+});
+
+test("375px: draft conflict and saved grade winning resolve cleanly via both choices", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov/conflict");
+  const alert = page.getByRole("alert").filter({ hasText: "changed on another device" });
+  await expect(alert).toContainText("This device: 2 rules");
+  await expect(alert).toContainText("Other device: 4 rules · 1 tag · 4/5 stars · calm");
+  await alert.getByRole("button", { name: "Use the other device's" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(footer(page)).toContainText("14 rules still to grade");
+
+  // Also verify "Keep this one" preserves the local 2-rule draft.
+  await page.goto("/lab/grade/19-nov/conflict");
+  const alertKeep = page.getByRole("alert").filter({ hasText: "changed on another device" });
+  await alertKeep.getByRole("button", { name: "Keep this one" }).click();
+  await expect(alertKeep).toHaveCount(0);
+  await expect(footer(page)).toContainText("16 rules still to grade");
+
+  await page.goto("/lab/grade/19-nov/saved-won");
+  const savedAlert = page.getByRole("alert").filter({ hasText: "saved grade wins" });
+  await expect(savedAlert).toBeVisible();
+  const snapshotHost = page.locator('[data-saved-snapshot]:not([data-saved-snapshot=""])').first();
+  const beforeRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(beforeRaw).toBeTruthy();
+  const beforeSnapshot = JSON.parse(beforeRaw!);
+  await savedAlert.getByRole("button", { name: "Drop this draft" }).click();
+  await expect(savedAlert).toHaveCount(0);
+  const afterDropRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(afterDropRaw).toBeTruthy();
+  expect(JSON.parse(afterDropRaw!)).toEqual(beforeSnapshot);
+
+  // Also verify "Keep this one" on saved-won keeps the local 2-rule draft and leaves the saved snapshot unchanged.
+  await page.goto("/lab/grade/19-nov/saved-won");
+  const freshBeforeRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(freshBeforeRaw).toBeTruthy();
+  const freshBeforeSnapshot = JSON.parse(freshBeforeRaw!);
+  const savedAlertKeep = page.getByRole("alert").filter({ hasText: "saved grade wins" });
+  await savedAlertKeep.getByRole("button", { name: "Keep this one" }).click();
+  await expect(savedAlertKeep).toHaveCount(0);
+  await expect(footer(page)).toContainText("16 rules still to grade");
+  const afterKeepRaw = await snapshotHost.getAttribute("data-saved-snapshot");
+  expect(afterKeepRaw).toBeTruthy();
+  expect(JSON.parse(afterKeepRaw!)).toEqual(freshBeforeSnapshot);
+});
+
+test("C04 & N02: conflicting draft masks results until Reveal and preserves Space/Enter after resolution", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov/conflict");
+  await page.getByRole("switch", { name: "Hide results" }).click();
+  await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  const conflictAlert = page.getByRole("alert").filter({ hasText: "changed on another device" });
+  await expect(conflictAlert).toBeVisible();
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+
+  await conflictAlert.getByRole("button", { name: "Use the other device's" }).click();
+  await expect(conflictAlert).toHaveCount(0);
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+
+  await footer(page).getByRole("button", { name: "Next unanswered rule" }).click();
+  const labelId = await page.getByRole("main").locator("ul [role='radiogroup']:has(button[role='radio']:focus)").getAttribute("aria-labelledby");
+  const targetMet = page.getByRole("main").locator(`ul [role='radiogroup'][aria-labelledby='${labelId}']`).getByRole("radio", { name: "Met", exact: true });
+  await expect(targetMet).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
+  await expect(footer(page).getByRole("alert")).toContainText("still to grade");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Reveal result" }).click();
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+});
+
+test("C04 & N02: recovered draft preserves Space rule selection, Enter Save-only, and Hide results masking until Reveal", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("switch", { name: "Hide results" }).click();
+  await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+
+  // Mark one rule via Space, then reload to recover the draft with Hide results still active.
+  const firstUnanswered = page.locator("ul [role='radiogroup'] button[role='radio'][aria-checked='false']").first();
+  await firstUnanswered.focus();
+  await page.keyboard.press("Space");
+  await page.reload();
+
+  await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+  const resume = page.getByRole("status").filter({ hasText: "Resuming draft" });
+  await expect(resume).toBeVisible();
+  await resume.getByRole("button", { name: "Resume at next decision" }).click();
+
+  // Space marks the focused unanswered rule; Enter runs Save validation only without toggling.
+  const labelId = await page.locator("ul [role='radiogroup']:has(button[role='radio']:focus)").getAttribute("aria-labelledby");
+  const targetMet = page.locator(`ul [role='radiogroup'][aria-labelledby='${labelId}']`).getByRole("radio", { name: "Met", exact: true });
+  await expect(targetMet).toBeFocused();
+  await expect(targetMet).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Space");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
+  await expect(footer(page).getByRole("alert")).toContainText("still to grade");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Reveal result" }).click();
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+});
+
+for (const route of ["/lab/grade/19-nov/conflict", "/lab/grade/19-nov/saved-won"] as const) {
+  for (const vp of [{ w: 375, h: 812 }, { w: 1440, h: 900 }] as const) {
+    for (const theme of THEMES) {
+      test(`matrix (${vp.w}px · ${theme}): ${route} passes axe with zero horizontal overflow`, async ({ page }) => {
+        await page.setViewportSize({ width: vp.w, height: vp.h });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+        await page.goto(route);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        const results = await new AxeBuilder({ page: await settled(page) }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.length} × ${v.help}`)).toEqual([]);
+      });
+    }
+  }
+}

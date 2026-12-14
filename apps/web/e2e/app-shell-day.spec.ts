@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/app-shell/day", "/lab/app-shell/day/close", "/lab/progress", "/lab/progress/edit"] as const;
+const ROUTES = ["/lab/app-shell/day", "/lab/app-shell/day/close", "/lab/app-shell/day/close/no-trades", "/lab/app-shell/day/close/limits", "/lab/progress", "/lab/progress/edit"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -65,3 +65,31 @@ test("Progress rules: a switch and Journal by's time change on the page (the lab
   await expect(sw).not.toBeChecked();
   await expect(page.getByLabel("Journal by: the time")).toHaveValue("07:00");
 });
+
+test("375px: no-trade close and limits exception close work cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, "/lab/app-shell/day/close/no-trades");
+  await expect(page.locator("section[aria-labelledby=today-result]")).toContainText("No trades today");
+  await page.getByRole("radiogroup", { name: /Mood/ }).getByRole("radio", { name: "7", exact: true }).click();
+  await page.getByRole("button", { name: "Close day" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Day closed." })).toBeVisible();
+
+  await open(page, "/lab/app-shell/day/close/limits");
+  await expect(page.locator("section[aria-labelledby=today-result]").getByRole("link", { name: "Grade 1 trade" })).toBeVisible();
+  await page.getByRole("button", { name: "Close day" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Day closed." })).toBeVisible();
+});
+
+for (const route of ["/lab/app-shell/day/close/no-trades", "/lab/app-shell/day/close/limits"] as const) {
+  for (const vp of [{ w: 375, h: 812 }, { w: 1440, h: 900 }] as const) {
+    for (const theme of THEMES) {
+      test(`matrix (${vp.w}px · ${theme}): ${route} passes axe with zero horizontal overflow`, async ({ page }) => {
+        await page.setViewportSize({ width: vp.w, height: vp.h });
+        await open(page, route, theme);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        expect((await new AxeBuilder({ page: await settled(page) }).include("main").analyze()).violations).toEqual([]);
+      });
+    }
+  }
+}

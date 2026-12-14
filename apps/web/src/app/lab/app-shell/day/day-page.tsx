@@ -9,13 +9,52 @@ import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
 import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
 import { LAB_WEEK, LAB_WEEK_NOTE } from "@/lab/calendar-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
-import { LabDay } from "./lab-day";
+import { TodayBanner } from "@/components/today/today-banner";
+import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
+import { challengeView } from "@/lib/accounts/challenge";
+import { LAB_INSTANT } from "@/lab/challenge-data";
+import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { LabDay, type LabDayVariant } from "./lab-day";
+
+const LIMIT_HIT_ACCOUNT = {
+  id: FTMO_ACCOUNT.id,
+  name: FTMO_ACCOUNT.name,
+  currency: FTMO_ACCOUNT.currency,
+  active: true,
+  view: challengeView({
+    account: FTMO_ACCOUNT,
+    balance: 97_800,
+    equity: 97_800,
+    dayStartBalance: FTMO_ACCOUNT.baseBalance,
+    ownDay: { startBalance: FTMO_ACCOUNT.baseBalance, lowBalance: 97_800 },
+    highestBalance: FTMO_ACCOUNT.baseBalance,
+    tradingDays: 1,
+    now: LAB_INSTANT,
+    maxRiskPct: LAB_SETTINGS.risk.maxRiskPct,
+  }),
+};
 
 /** The real Today (4D-i) on the fixture day, both moments of the page. */
-export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: "graded" }) {
+export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: LabDayVariant }) {
   const state = SETUP_STATES.setUp;
+  const limitView = variant === "limits" ? todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [LIMIT_HIT_ACCOUNT], tradesToday: 2 }) : null;
+  const limitRoom = limitView ? tightestBuffer(limitView) : null;
   return (
     <JournalFrame active="today" title="Today" collapsed privacyOnly={tab === "close"}>
+      {limitView ? (
+        <div className="mb-6">
+          <TodayBanner
+            prepared
+            graded={false}
+            closed={false}
+            ungraded={1}
+            href="/lab/app-shell/day"
+            gradeHref="/lab/grade"
+            stop={stopSignals(limitView)}
+            room={limitRoom ? { buffer: limitRoom, account: limitRoom.name } : null}
+          />
+        </div>
+      ) : null}
       <LabDay
         tab={tab}
         variant={variant}

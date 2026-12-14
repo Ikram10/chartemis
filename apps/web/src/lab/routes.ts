@@ -802,6 +802,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Audit P1-3: the day's summary from its stored grades (within the rules, A+, Discipline, rule breaks, the rules missed), the plan's bias beside the trades, and Close day as the primary.",
   },
   {
+    path: "/lab/app-shell/day/close/no-trades" as Route,
+    title: "Real Today, No-trade close",
+    description: "N04 (issue 179): prepared on time with 0 trades taken, ready for a one-minute close.",
+  },
+  {
+    path: "/lab/app-shell/day/close/no-trades?w=375" as Route,
+    title: "Real Today, No-trade close at 375px",
+    description: "N04 (issue 179): no-trade close at the 375px mobile floor.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/day/close/limits" as Route,
+    title: "Real Today, Close exceptions and limits",
+    description: "N04 (issue 179): daily stop hit with 1 ungraded trade still open to grade or close.",
+  },
+  {
+    path: "/lab/app-shell/day/close/limits?w=375" as Route,
+    title: "Real Today, Close exceptions and limits at 375px",
+    description: "N04 (issue 179): close exceptions and daily limit hit at the 375px mobile floor.",
+    width: 375,
+  },
+  {
     path: "/lab/app-shell/today" as Route,
     title: "Signed-in app, set up",
     description: "The London/NY FX setup and the FTMO account, before any trade: Getting started is done, and the Today card shows what can still be lost today in money and R, risk per trade, trades left and the next session.",
@@ -1116,6 +1138,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/grade/12-oct/hidden?w=375" as Route,
     title: "Grade: results hidden (no stop) at 375px",
     description: "N02 (issue 174): missing-stop trade with Hide results ON at 375px.",
+    width: 375,
+  },
+  {
+    path: "/lab/grade/19-nov/conflict" as Route,
+    title: "Grade: cross-device draft conflict",
+    description: "N04 (issue 179): draft changed on another device, offering both summaries without overwriting.",
+  },
+  {
+    path: "/lab/grade/19-nov/conflict?w=375" as Route,
+    title: "Grade: cross-device draft conflict at 375px",
+    description: "N04 (issue 179): cross-device draft conflict at the 375px mobile floor.",
+    width: 375,
+  },
+  {
+    path: "/lab/grade/19-nov/saved-won" as Route,
+    title: "Grade: saved grade wins conflict",
+    description: "N04 (issue 179): trade graded on another device, letting the saved grade win or keeping the local draft.",
+  },
+  {
+    path: "/lab/grade/19-nov/saved-won?w=375" as Route,
+    title: "Grade: saved grade wins conflict at 375px",
+    description: "N04 (issue 179): saved grade wins conflict at the 375px mobile floor.",
     width: 375,
   },
 

@@ -18,6 +18,8 @@ export interface GradingContextValue {
   readonly note?: string;
   /** Gates results-hidden mode (#174) to providers wired with SSR cookie + veiled attachments (lab now; live in B01 #182). */
   readonly allowHideResults?: boolean;
+  /** Gates resumable mobile review, offline/resume banners, and conflict summaries (#179) to lab until live wiring. */
+  readonly allowResumableDrafts?: boolean;
 }
 
 const GradingContext = createContext<GradingContextValue | null>(null);

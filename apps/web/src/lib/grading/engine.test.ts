@@ -186,3 +186,44 @@ describe("the queue's Stop needed mark (audit, 7 Dec 2026)", () => {
     expect(stopNeeded(oct, { stopText: String(oct.sampleStop) })).toBe(false);
   });
 });
+
+describe("draft conflict resolution preserves saved GradeSnapshot immutably (#179)", () => {
+  it("keeps the saved GradeSnapshot deeply equal across keepMine, useTheirs, and discard/saved-won", () => {
+    const slug = "19-nov";
+    const g = createGrading(LAB_SOURCE);
+    g.getState().markAllMet(slug);
+    const model = LAB_SOURCE.models.find((m) => m.id === g.getState().draft(slug).modelId)!;
+    const needed = LAB_SOURCE.library
+      .filter((c) => c.required && (c.models.length === 0 || c.models.includes(model.id)))
+      .map((c) => c.tags.find((t) => t.models.length === 0 || t.models.includes(model.id))!.id);
+    g.getState().change(slug, (d) => ({ ...d, tagIds: needed }));
+    expect(g.getState().save(slug, NOW)).toEqual([]);
+
+    const savedBefore = structuredClone(g.getState().saved[slug]!.snapshot);
+    expect(savedBefore).not.toBeNull();
+
+    const mineDraft = { ...newDraft(LAB_SOURCE, slug), emotion: "Tired" as const };
+    const theirsDraft = { ...newDraft(LAB_SOURCE, slug), emotion: "Calm" as const };
+
+    // 1) Resolve via Keep this one (`keepMine`)
+    g.getState().change(slug, () => mineDraft);
+    g.getState().setConflict(slug, { rev: 3, theirs: theirsDraft });
+    g.getState().keepMine(slug);
+    expect(g.getState().conflicts[slug]).toBeUndefined();
+    expect(g.getState().saved[slug]!.snapshot).toEqual(savedBefore);
+
+    // 2) Resolve via Use the other device's (`useTheirs` with theirs present)
+    g.getState().setConflict(slug, { rev: 4, theirs: theirsDraft });
+    g.getState().useTheirs(slug);
+    expect(g.getState().conflicts[slug]).toBeUndefined();
+    expect(g.getState().saved[slug]!.snapshot).toEqual(savedBefore);
+
+    // 3) Resolve via Drop this draft (`useTheirs` with theirs: null, letting saved grade win)
+    g.getState().change(slug, () => mineDraft);
+    g.getState().setConflict(slug, { rev: 5, theirs: null });
+    g.getState().useTheirs(slug);
+    expect(g.getState().conflicts[slug]).toBeUndefined();
+    expect(g.getState().drafts[slug]).toBeUndefined();
+    expect(g.getState().saved[slug]!.snapshot).toEqual(savedBefore);
+  });
+});

@@ -27,6 +27,7 @@ const ENTRY: JournalDay = {
 };
 
 const TODAY: TodaySummary = { trades: 1, ungraded: 1, netR: 1.95, withR: 1, rows: [{ id: "19-nov", symbol: "EURUSD", direction: "short", openedAt: "2026-11-19T08:42:00Z", r: 1.95, graded: false, toGrade: true }] };
+const TODAY_NO_TRADES: TodaySummary = { trades: 0, ungraded: 0, netR: null, withR: 0, rows: [] };
 
 /**
  * A graded sample day for Close's summary (audit P1-3): the fixture SLQ trades of 3 Nov (a rule
@@ -70,16 +71,29 @@ function gradedSample(): { summary: TodaySummary; close: CloseSummary } {
   };
 }
 
+export type LabDayVariant = "graded" | "no-trades" | "limits";
+
 /** The real Today on the fixture day; saves pretend (the rev goes up), nothing is stored. */
-export function LabDay({ tab, journal, template, todayCard, variant }: { tab: TodayTab; journal: ProgressCheckRow | null; template: { name: string; body: string }; todayCard: ReactNode; variant?: "graded" }) {
+export function LabDay({ tab, journal, template, todayCard, variant }: { tab: TodayTab; journal: ProgressCheckRow | null; template: { name: string; body: string }; todayCard: ReactNode; variant?: LabDayVariant }) {
   const sample = variant === "graded" ? gradedSample() : null;
+  const noTrades = variant === "no-trades";
+  const summary = sample?.summary ?? (noTrades ? TODAY_NO_TRADES : TODAY);
+  const entry = sample
+    ? { ...ENTRY, plan: "Bias: short below the Asia high, no trade above it.", mood: 7, sleep: 6, tomorrow: null }
+    : noTrades
+      ? { ...ENTRY, planFirstSavedAt: "2026-11-19T06:55:00Z", planSavedAt: "2026-11-19T06:55:00Z", plan: "No clean setup in London or NY; stayed flat." }
+      : { ...ENTRY, plan: template.body };
+  const close =
+    tab === "close"
+      ? (sample?.close ?? closeSummary(summary.rows, new Map(), entry.plan ?? template.body))
+      : undefined;
   return (
     <LiveToday
       tab={tab}
       day="2026-11-19"
-      entry={sample ? { ...ENTRY, plan: "Bias: short below the Asia high, no trade above it.", mood: 7, sleep: 6, tomorrow: null } : { ...ENTRY, plan: template.body }}
-      summary={sample?.summary ?? TODAY}
-      close={tab === "close" ? (sample?.close ?? closeSummary(TODAY.rows, new Map(), template.body)) : undefined}
+      entry={entry}
+      summary={summary}
+      close={close}
       // 18 Nov's close carried over to the 19th's Prepare (a sample line).
       carried={tab === "prepare" ? { day: "2026-11-18", text: "Wait for the New York open before any entry on EUR/USD." } : null}
       journal={journal}
