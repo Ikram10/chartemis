@@ -383,7 +383,7 @@ function ChipGroup({
 }
 
 /** The screenshot: pasted (Ctrl+V), dropped, or chosen from the device, held in this tab only. Storage comes in Phase 4. */
-function Screenshot({ veiled = false }: { veiled?: boolean }) {
+function Screenshot({ veiled = false, allowPicker = false }: { veiled?: boolean; allowPicker?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -401,7 +401,7 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, [take]);
-  const picker = (
+  const picker = allowPicker ? (
     <input
       ref={fileInput}
       type="file"
@@ -413,7 +413,7 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
         e.target.value = "";
       }}
     />
-  );
+  ) : null;
   if (isVeiled) {
     return (
       <div
@@ -432,9 +432,11 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
-            Add
-          </Button>
+          {allowPicker ? (
+            <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
+              Add
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" size="sm" className="max-sm:min-h-10" onClick={() => setExpanded(true)}>
             Show
           </Button>
@@ -452,7 +454,7 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
       // Empty, it is one line, so it doesn't push the trade's numbers down (V1.1 P0-6).
       className={cn(
         "relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-input text-center",
-        src ? "aspect-video max-h-[40vh] flex-col" : "min-h-12 gap-2 px-3",
+        src ? "aspect-video max-h-[40vh] flex-col" : allowPicker ? "min-h-12 gap-2 px-3" : "h-12 gap-2 px-3",
       )}
     >
       {picker}
@@ -465,11 +467,13 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised */}
           <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
-          <Button type="button" variant="ghost" size="sm" className="absolute bottom-1.5 right-1.5 z-10 bg-surface/90 max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
-            Replace
-          </Button>
+          {allowPicker ? (
+            <Button type="button" variant="ghost" size="sm" className="absolute bottom-1.5 right-1.5 z-10 bg-surface/90 max-sm:min-h-10" onClick={() => fileInput.current?.click()}>
+              Replace
+            </Button>
+          ) : null}
         </>
-      ) : (
+      ) : allowPicker ? (
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
@@ -478,6 +482,11 @@ function Screenshot({ veiled = false }: { veiled?: boolean }) {
           <ImageUp aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
           <span>Add, paste, or drop a screenshot</span>
         </button>
+      ) : (
+        <>
+          <ImageUp aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground" />
+          <p className="type-label">Paste or drop a screenshot</p>
+        </>
       )}
     </div>
   );
@@ -1320,7 +1329,7 @@ export function GradePanel({
             {scoreBlock(true)}
           </section>
           {needsStop ? null : quickPicks}
-          {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : src.screenshots ? <Screenshot veiled={hiddenActive} /> : null}
+          {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : src.screenshots ? <Screenshot veiled={hiddenActive} allowPicker={allowResumableDrafts} /> : null}
           <section aria-label="The trade" className="card-surface @container flex flex-col gap-3 p-4">
             {hideResults ? (
               <div className="flex flex-wrap items-center justify-between gap-2">

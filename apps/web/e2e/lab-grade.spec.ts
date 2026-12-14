@@ -659,16 +659,48 @@ test("375px: draft conflict and saved grade winning resolve cleanly via both cho
   await page.goto("/lab/grade/19-nov/saved-won");
   const savedAlert = page.getByRole("alert").filter({ hasText: "saved grade wins" });
   await expect(savedAlert).toBeVisible();
+  const savedGradeTextBefore = await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText();
+  const savedSnapshotBefore = await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText();
   await savedAlert.getByRole("button", { name: "Drop this draft" }).click();
   await expect(savedAlert).toHaveCount(0);
-  await expect(page.getByRole("main").getByText(/Graded on 19 Nov 2026/)).toBeVisible();
+  expect(await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText()).toEqual(savedGradeTextBefore);
+  expect(await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText()).toEqual(savedSnapshotBefore);
 
-  // Also verify "Keep this one" on saved-won keeps the local 2-rule draft.
+  // Also verify "Keep this one" on saved-won keeps the local 2-rule draft and leaves the saved snapshot unchanged.
   await page.goto("/lab/grade/19-nov/saved-won");
   const savedAlertKeep = page.getByRole("alert").filter({ hasText: "saved grade wins" });
   await savedAlertKeep.getByRole("button", { name: "Keep this one" }).click();
   await expect(savedAlertKeep).toHaveCount(0);
   await expect(footer(page)).toContainText("16 rules still to grade");
+  expect(await page.getByRole("main").getByText(/Graded on 19 Nov 2026/).innerText()).toEqual(savedGradeTextBefore);
+  expect(await page.getByRole("main").locator("details", { hasText: "What's saved with this grade" }).innerText()).toEqual(savedSnapshotBefore);
+});
+
+test("C04 & N02: conflicting draft masks results until Reveal and preserves Space/Enter after resolution", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/grade/19-nov/conflict");
+  await page.getByRole("switch", { name: "Hide results" }).click();
+  await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  const conflictAlert = page.getByRole("alert").filter({ hasText: "changed on another device" });
+  await expect(conflictAlert).toBeVisible();
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+
+  await conflictAlert.getByRole("button", { name: "Use the other device's" }).click();
+  await expect(conflictAlert).toHaveCount(0);
+  expect(await page.getByRole("main").innerText()).not.toContain("+1.95R");
+
+  await footer(page).getByRole("button", { name: "Next unanswered rule" }).click();
+  const labelId = await page.getByRole("main").locator("ul [role='radiogroup']:has(button[role='radio']:focus)").getAttribute("aria-labelledby");
+  const targetMet = page.getByRole("main").locator(`ul [role='radiogroup'][aria-labelledby='${labelId}']`).getByRole("radio", { name: "Met", exact: true });
+  await expect(targetMet).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
+  await expect(footer(page).getByRole("alert")).toContainText("still to grade");
+  await expect(targetMet).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Reveal result" }).click();
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
 });
 
 test("C04 & N02: recovered draft preserves Space rule selection, Enter Save-only, and Hide results masking until Reveal", async ({ page }) => {
