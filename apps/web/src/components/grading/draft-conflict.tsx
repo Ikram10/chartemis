@@ -22,11 +22,31 @@ function draftSummary(d: GradeDraft | undefined): string {
  * when it was saved or discarded there, letting a saved grade win); "Keep this one" writes this draft over it.
  */
 export function DraftConflictNote({ slug }: { slug: string }) {
-  const { src, useGrading } = useGradingContext();
+  const { src, useGrading, allowResumableDrafts = false } = useGradingContext();
   const conflict = useGrading((s) => s.conflicts[slug]);
   const mine = useGrading((s) => s.drafts[slug]);
   if (!conflict) return null;
   const store = useGrading.getState;
+  if (!allowResumableDrafts) {
+    return (
+      <div role="alert" className="card-surface flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <p className="type-body inline-flex min-w-0 flex-1 items-center gap-2 text-foreground">
+          <TriangleAlert aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
+          {conflict.theirs
+            ? "This trade's draft changed on another device since you opened it here."
+            : "This trade's draft was saved or discarded on another device since you opened it here."}
+        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => store().useTheirs(slug)}>
+            {conflict.theirs ? "Use the other device's" : "Drop this draft"}
+          </Button>
+          <Button variant="ghost" onClick={() => store().keepMine(slug)}>
+            Keep this one
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const hasSavedGrade = !!src.trades[slug]?.previous;
   return (
     <div role="alert" className="card-surface flex flex-col gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

@@ -36,7 +36,7 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
           seconds: input.seconds,
         }),
     };
-    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades", ...(back ? {} : { closeHref: "/today/close" }) };
+    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades", allowResumableDrafts: false, ...(back ? {} : { closeHref: "/today/close" }) };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
   useDraftSync(value.useGrading, data.serverDrafts);

@@ -77,11 +77,12 @@ const subscribeOnline = (onStoreChange: () => void) => {
     window.removeEventListener("offline", onStoreChange);
   };
 };
+const noopSubscribe = () => () => {};
 const getOnlineSnapshot = () => navigator.onLine;
 const getOnlineServerSnapshot = () => true;
 
-function useOnlineStatus(): boolean {
-  return useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getOnlineServerSnapshot);
+function useOnlineStatus(enabled: boolean): boolean {
+  return useSyncExternalStore(enabled ? subscribeOnline : noopSubscribe, enabled ? getOnlineSnapshot : getOnlineServerSnapshot, getOnlineServerSnapshot);
 }
 
 function hasDraftProgress(d: {
@@ -550,7 +551,7 @@ export function GradePanel({
   onHiddenChange?: (hidden: boolean) => void;
 }) {
   const router = useRouter();
-  const { src, useGrading, allowHideResults = false } = useGradingContext();
+  const { src, useGrading, allowHideResults = false, allowResumableDrafts = false } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
@@ -569,8 +570,8 @@ export function GradePanel({
   // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
   const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
   const hasDraft = useGrading((s) => slug in s.drafts);
-  const hasConflict = useGrading((s) => slug in s.conflicts);
-  const online = useOnlineStatus();
+  const hasConflict = useGrading((s) => allowResumableDrafts && slug in s.conflicts);
+  const online = useOnlineStatus(allowResumableDrafts);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const store = useGrading.getState;
   // Design refresh Phase 4: reached by a save just now, this trade slides in; Save stamps the verdict.
@@ -684,6 +685,7 @@ export function GradePanel({
 
   // Flush an unblurred stop input before reload or navigation so interrupted mobile edits are never lost.
   useEffect(() => {
+    if (!allowResumableDrafts) return;
     const flushStop = () => {
       const pending = stopTypingRef.current;
       if (pending === null) return;
@@ -697,7 +699,7 @@ export function GradePanel({
       window.removeEventListener("pagehide", flushStop);
       flushStop();
     };
-  }, [slug, store, src, hiddenActive]);
+  }, [allowResumableDrafts, slug, store, src, hiddenActive]);
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
@@ -1036,14 +1038,14 @@ export function GradePanel({
     if (hiddenActive && proj.needsRevealToFinish) return revealTrade();
     if (proj.problems.length > 0) return goTo(proj.problems[0]!);
   };
-  const showResumeBanner = !preset && !hasConflict && !resumeDismissed && hasDraft && hasDraftProgress(draft);
+  const showResumeBanner = allowResumableDrafts && !preset && !hasConflict && !resumeDismissed && hasDraft && hasDraftProgress(draft);
 
   const nextAction =
     restBlank > 0 ? (
       <Button size="lg" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={focusNextRule}>
         Next unanswered rule
       </Button>
-    ) : proj.problems.length > 0 && !hiddenActive ? (
+    ) : allowResumableDrafts && proj.problems.length > 0 && !hiddenActive ? (
       <Button size="lg" variant="outline" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={goToNextDecision}>
         Next decision
       </Button>
@@ -1270,7 +1272,7 @@ export function GradePanel({
         </div>
       ) : null}
       <DraftConflictNote slug={slug} />
-      {!online ? (
+      {allowResumableDrafts && !online ? (
         <p role="status" className="type-label flex items-center gap-2 rounded-md border border-border bg-raised/60 px-3 py-2 text-muted-foreground">
           {src.persist ? "Offline — edits stay on this device and sync when you're back online." : "Offline — edits stay in this browser."}
         </p>

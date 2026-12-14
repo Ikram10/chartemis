@@ -16,6 +16,7 @@ const BASE_SHELL = {
   closeHref: "/lab/app-shell/day/close",
   note: "In the lab, grades are kept in this tab only.",
   allowHideResults: true,
+  allowResumableDrafts: true,
 } as const;
 
 const PREATTACHED_TRADES: Readonly<Record<string, readonly { label: string; hue: string }[]>> = {

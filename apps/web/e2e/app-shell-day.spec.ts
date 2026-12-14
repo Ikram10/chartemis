@@ -79,3 +79,17 @@ test("375px: no-trade close and limits exception close work cleanly", async ({ p
   await page.getByRole("button", { name: "Close day" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Day closed." })).toBeVisible();
 });
+
+for (const route of ["/lab/app-shell/day/close/no-trades", "/lab/app-shell/day/close/limits"] as const) {
+  for (const vp of [{ w: 375, h: 812 }, { w: 1440, h: 900 }] as const) {
+    for (const theme of THEMES) {
+      test(`matrix (${vp.w}px · ${theme}): ${route} passes axe with zero horizontal overflow`, async ({ page }) => {
+        await page.setViewportSize({ width: vp.w, height: vp.h });
+        await open(page, route, theme);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        expect((await new AxeBuilder({ page: await settled(page) }).include("main").analyze()).violations).toEqual([]);
+      });
+    }
+  }
+}
