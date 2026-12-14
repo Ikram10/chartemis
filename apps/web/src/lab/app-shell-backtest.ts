@@ -58,6 +58,8 @@ export const LAB_BACKTEST: BacktestData = {
 export const LAB_BACKTEST_SESSIONS: BacktestData = {
   ...LAB_BACKTEST,
   sessions: [
+    // N02 (#174, H4 = A): empty session so pressing Enter on the first trade tests single-trade background masking.
+    { ...session({ id: "single", name: "SLQ London · Single trade (sample)", studiedOn: "2026-12-13", rangeFrom: "2026-06-01", rangeTo: "2026-06-19", targetTrades: 20 }), hasTrades: false, rev: 1 },
     // V1.2 P0-4: a session on a GBP account with no USD rate yet, so EUR/USD can't be sized or costed.
     { ...session({ id: "apr", name: "SLQ London · Apr 2026", studiedOn: "2026-12-06", rangeFrom: "2026-04-06", rangeTo: "2026-04-24", targetTrades: 20 }), accountCurrency: "GBP", moneySymbol: "£", commissionPerLot: null, hasTrades: false, rev: 1 },
     session({ id: "may", name: "SLQ London · May 2026", studiedOn: "2026-11-18", rangeFrom: "2026-05-04", rangeTo: "2026-05-13", targetTrades: 20 }),

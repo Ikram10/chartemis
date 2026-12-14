@@ -1,7 +1,7 @@
 "use client";
 
 import { ATTACHMENT_LIMITS, attachmentFileProblem, type AttachmentOwner } from "@chartemis/core";
-import { ChevronLeft, ChevronRight, ImageUp, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, ImageUp, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +22,8 @@ export function AttachmentGallery({
   label = "Screenshots",
   paste = false,
   columns = "auto",
+  veiled = false,
+  veiledCount = null,
   className,
 }: {
   owner: AttachmentOwner;
@@ -31,6 +33,10 @@ export function AttachmentGallery({
   paste?: boolean;
   /** `"auto"` fills available width; `3` keeps thumbnails compact in a 3-column grid (P1-10). */
   columns?: "auto" | 3;
+  /** H3 = A: suppress previews and `backend.list` reads while keeping paste/drop upload active. */
+  veiled?: boolean;
+  /** Optional pre-supplied count while veiled, avoiding a signed-URL list call. */
+  veiledCount?: number | null;
   className?: string;
 }) {
   const fromContext = useAttachmentBackend();
@@ -38,16 +44,21 @@ export function AttachmentGallery({
   const [items, setItems] = useState<readonly AttachmentItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [veiledNote, setVeiledNote] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [open, setOpen] = useState<AttachmentItem | null>(null);
   const [confirm, setConfirm] = useState<AttachmentItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [expandedOwner, setExpandedOwner] = useState<string | null>(null);
+  const [addedWhileVeiled, setAddedWhileVeiled] = useState<Readonly<Record<string, number>>>({});
   const input = useRef<HTMLInputElement>(null);
   const thumbs = useRef(new Map<string, HTMLButtonElement>());
   const zone = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const ownerKey = `${owner.kind}:${owner.id}`;
+  if (!veiled && expandedOwner !== null) setExpandedOwner(null);
+  const isVeiled = veiled && expandedOwner !== ownerKey;
 
   // Signed links last an hour: the list is read on load, again when a picture fails (a link that ran
   // out), and on returning to a tab left open for most of the hour.
@@ -69,6 +80,7 @@ export function AttachmentGallery({
     [ownerKey, backend, apply],
   );
   useEffect(() => {
+    if (isVeiled) return;
     let live = true;
     void backend.list(owner).then((res) => live && apply(res));
     const onFocus = () => {
@@ -80,7 +92,7 @@ export function AttachmentGallery({
       window.removeEventListener("focus", onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownerKey, backend, apply, reload]);
+  }, [ownerKey, backend, apply, reload, isVeiled]);
   const retried = useRef(0);
   const onImageError = () => {
     // At most once a minute, so a picture that is really gone doesn't loop.
@@ -89,7 +101,8 @@ export function AttachmentGallery({
     void reload();
   };
 
-  const count = items?.length ?? 0;
+  const addedHere = addedWhileVeiled[ownerKey] ?? 0;
+  const count = items?.length ?? (veiledCount ?? 0) + addedHere;
   const add = useCallback(
     async (files: readonly File[]) => {
       // Checked by the same rule as the server, so a GIF or an oversized file never uploads.
@@ -101,6 +114,7 @@ export function AttachmentGallery({
       const room = ATTACHMENT_LIMITS.perOwner - count;
       if (room <= 0) return setMessage(`This has ${ATTACHMENT_LIMITS.perOwner} screenshots, the most there can be.`);
       setMessage(null);
+      setVeiledNote(null);
       const take = images.slice(0, room);
       let done = 0;
       for (const [i, file] of take.entries()) {
@@ -114,21 +128,27 @@ export function AttachmentGallery({
         }
         done += 1;
         setItems((list) => [...(list ?? []).filter((x) => x.id !== res.item.id), res.item]);
+        if (isVeiled) {
+          setAddedWhileVeiled((prev) => ({ ...prev, [ownerKey]: (prev[ownerKey] ?? 0) + 1 }));
+        }
+      }
+      if (isVeiled && done > 0) {
+        setVeiledNote(done === 1 ? "Screenshot saved. Preview stays hidden until you show or reveal." : `${done} screenshots saved. Previews stay hidden until you show or reveal.`);
       }
       const skipped = files.length - images.length;
       if (images.length > take.length) setMessage(`Only ${take.length} added: this can hold ${ATTACHMENT_LIMITS.perOwner} screenshots.`);
       else if (skipped) setMessage(`${skipped} ${skipped === 1 ? "file wasn't" : "files weren't"} added: a screenshot is a PNG or JPG up to 10 MB.`);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ownerKey, backend, count],
+    [ownerKey, backend, count, isVeiled],
   );
 
   // On the grading panel a pasted screenshot is taken from anywhere on the page (not while typing).
   useEffect(() => {
     if (!paste) return;
     const onPaste = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[contenteditable]:not([contenteditable="false"])')) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('[contenteditable]:not([contenteditable="false"])')) return;
       const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) {
         e.preventDefault();
@@ -164,6 +184,86 @@ export function AttachmentGallery({
   };
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+  const knownVeiledCount = veiledCount !== null ? veiledCount + addedHere : addedHere > 0 ? addedHere : null;
+  const veiledTitle = knownVeiledCount !== null ? `${label} hidden (${knownVeiledCount})` : `${label} hidden`;
+
+  if (isVeiled) {
+    return (
+      <section
+        aria-labelledby={titleId}
+        className={cn("flex flex-col gap-2", className)}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void add([...e.dataTransfer.files]);
+        }}
+        onPaste={(e: ReactClipboardEvent) => {
+          if (paste) return;
+          const files = [...e.clipboardData.files];
+          if (files.length) {
+            e.preventDefault();
+            void add(files);
+          }
+        }}
+      >
+        <div className={cn("flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-md", dragging && "bg-raised px-2 py-1")}>
+          <div className="flex min-w-0 items-center gap-2">
+            <EyeOff aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
+            <h3 id={titleId} className="type-label font-medium text-foreground tabular-nums">
+              {veiledTitle}
+            </h3>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {!full ? (
+              <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={choose}>
+                <ImageUp aria-hidden strokeWidth={1.5} className="size-3.5" />
+                Add
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-sm:min-h-10"
+              onClick={() => {
+                setVeiledNote(null);
+                setExpandedOwner(ownerKey);
+              }}
+            >
+              Show
+            </Button>
+          </div>
+        </div>
+        <p className="type-micro text-muted-foreground">
+          {paste ? "Paste (Ctrl+V), drop, or add screenshots; previews stay hidden until you show or reveal." : "Drop or add screenshots; previews stay hidden until you show or reveal."}
+        </p>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg"
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            void add([...(e.target.files ?? [])]);
+            e.target.value = "";
+          }}
+        />
+        <p role="status" aria-live="polite" className={cn("type-label", message ? "text-warn" : uploading || veiledNote ? "text-muted-foreground" : "sr-only")}>
+          {message ?? uploading ?? veiledNote ?? ""}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby={titleId}
@@ -177,14 +277,21 @@ export function AttachmentGallery({
         }
       }}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 id={titleId} className="type-card-title">
-          {label}
-        </h3>
-        {items?.length ? (
-          <span className="type-label tabular-nums text-muted-foreground">
-            {items.length} of {ATTACHMENT_LIMITS.perOwner}
-          </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h3 id={titleId} className="type-card-title">
+            {label}
+          </h3>
+          {items?.length ? (
+            <span className="type-label tabular-nums text-muted-foreground">
+              {items.length} of {ATTACHMENT_LIMITS.perOwner}
+            </span>
+          ) : null}
+        </div>
+        {veiled ? (
+          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => setExpandedOwner(null)}>
+            Hide
+          </Button>
         ) : null}
       </div>
       {loadError ? (

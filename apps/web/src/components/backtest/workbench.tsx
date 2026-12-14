@@ -27,6 +27,7 @@ export function Workbench({
   editHref,
   addInstrument,
   shots = false,
+  onRefresh,
 }: {
   data: WorkbenchData;
   save: (sessionId: unknown, row: unknown, id: unknown) => Promise<QuickTradeResult>;
@@ -39,6 +40,8 @@ export function Workbench({
   addInstrument?: (row: unknown) => Promise<AddInstrumentResult>;
   /** A pasted screenshot uploads onto the saved trade (the app; the lab uploads nothing). */
   shots?: boolean;
+  /** Optional lab refresh hook invoked in the same tick as `grade()` after a save. */
+  onRefresh?: () => void;
 }) {
   const router = useRouter();
   // V1.2 P1: on a session page with the grading drawer, Enter grades in place.
@@ -76,7 +79,7 @@ export function Workbench({
       undo: (id: string, rev: number) => undo(id, rev),
       grade: (id: string) => (grading ? grading.open(id, "the trade just saved") : router.push(`${gradeBase}/${id}` as Route)),
       gradeInPlace: !!grading,
-      refresh: () => router.refresh(),
+      refresh: () => (onRefresh ? onRefresh() : router.refresh()),
       dateKey: `chartemis-backtest-date:${data.sessionId}`,
       ...(shots
         ? {
@@ -87,7 +90,7 @@ export function Workbench({
           }
         : {}),
     }),
-    [data.sessionId, data.chartZone, save, undo, gradeBase, router, shots, grading],
+    [data.sessionId, data.chartZone, save, undo, gradeBase, router, shots, grading, onRefresh],
   );
   if (data.blocked) {
     return (

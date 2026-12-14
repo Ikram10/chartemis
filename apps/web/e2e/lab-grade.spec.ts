@@ -4,7 +4,19 @@ import { expect, test } from "@playwright/test";
 
 /** 3R-iii: the grading lab (in memory, nothing saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/grade", "/lab/grade/12-oct", "/lab/grade/19-nov/rule-break", "/lab/grade/19-nov/discretionary", "/lab/grade/done"];
+const ROUTES = [
+  "/lab/grade",
+  "/lab/grade/12-oct",
+  "/lab/grade/19-nov/rule-break",
+  "/lab/grade/19-nov/discretionary",
+  "/lab/grade/19-nov/hidden",
+  "/lab/grade/9-nov/hidden",
+  "/lab/grade/11-nov/hidden",
+  "/lab/grade/12-oct/hidden",
+  "/lab/grade/19-nov/hidden-scoped",
+  "/lab/grade/11-nov/hidden-scoped",
+  "/lab/grade/done",
+];
 
 for (const theme of THEMES)
   for (const route of ROUTES)
@@ -279,6 +291,7 @@ test("discretionary reads Discretionary and flags the risk cap", async ({ page }
 test("keys typed in a field are text, not shortcuts", async ({ page }) => {
   await page.goto("/lab/grade/12-oct");
   const stop = page.getByLabel("Initial stop (needed for R)");
+  await expect(stop).toBeVisible();
   // Auto-checked rules (V1.1 P1-10) may already be Met; "a" typed in the field must not mark the rest.
   const met = page.locator('[role=radio][aria-checked=true]', { hasText: "Met" });
   const before = await met.count();
@@ -302,4 +315,302 @@ test("from 1280px the queue is a left rail beside the panel; below it, a row abo
   await page.setViewportSize({ width: 1100, height: 900 });
   const row = (await nav.boundingBox())!;
   expect(row.y + row.height).toBeLessThanOrEqual((await heading.boundingBox())!.y);
+});
+
+// ---------------------------------------------------------------- N02 (#174): Results-hidden grading
+
+const TINY_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+for (const theme of THEMES) {
+  for (const width of [1440, 375] as const) {
+    test(`results-hidden leak & reveal matrix (${theme} · ${width}px): win, loss, breakeven and missing-R`, async ({ page }) => {
+      const cases = [
+        { route: "/lab/grade/19-nov/hidden", leaked: ["+1.95R", "+$1,950.00", "09:57"], openTime: "08:42", revealed: ["+1.95R", "+$1,950.00", "08:42–09:57"] },
+        { route: "/lab/grade/9-nov/hidden", leaked: ["−1.05R", "−$1,050.00", "-1.05R", "08:33"], openTime: "08:14", revealed: ["−1.05R", "−$1,050.00", "08:14–08:33"] },
+        { route: "/lab/grade/11-nov/hidden", leaked: ["−0.04R", "−$40.00", "-0.04R", "14:58"], openTime: "14:22", revealed: ["−0.04R", "−$40.00", "14:22–14:58"] },
+        { route: "/lab/grade/12-oct/hidden", leaked: ["+$1,040.00", "+1.76R"], openTime: "07:17", revealed: ["+$1,040.00"] },
+      ] as const;
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+
+      for (const c of cases) {
+        await page.goto(c.route);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+        const tradeCard = page.getByRole("region", { name: "The trade" });
+        await expect(tradeCard).toContainText("Hidden");
+        await expect(tradeCard).toContainText("Opened");
+        await expect(tradeCard).toContainText(c.openTime);
+        const mainText = await page.locator("main").filter({ visible: true }).innerText();
+        for (const token of c.leaked) {
+          expect(mainText, `${c.route} (${theme} ${width}px) must not leak ${token}`).not.toContain(token);
+        }
+        // Queue rail / chip strip hides R on ungraded items while keeping Stop needed.
+        const nav = page.getByRole("navigation", { name: "Trades to grade" });
+        await expect(nav).not.toContainText("+1.95R");
+        await expect(nav).toContainText("Stop needed");
+        // SnapshotPreview omits R while hidden.
+        const details = page.locator("details").filter({ hasText: "What's saved with this grade", visible: true });
+        if (await details.count()) {
+          await details.locator("summary").click();
+          await expect(details).toContainText("Results hidden · shown on reveal or save");
+          for (const token of c.leaked) expect(await details.innerText()).not.toContain(token);
+        }
+        // Zero sideways overflow on mobile floor.
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow, `${c.route} overflow (${theme} ${width}px)`).toBeLessThanOrEqual(0);
+
+        // Reveal restores expected figures cleanly in both themes & viewports.
+        await tradeCard.getByRole("button", { name: "Reveal result" }).click();
+        await expect(tradeCard).toContainText("Result revealed");
+        for (const token of c.revealed) {
+          await expect(tradeCard).toContainText(token);
+        }
+      }
+
+      // Missing stop (12-oct): typing a valid stop validates without leaking R or Net.
+      await page.goto("/lab/grade/12-oct/hidden");
+      const stop = page.getByLabel("Initial stop (needed for R)");
+      await stop.fill("1.11979");
+      await stop.blur();
+      const tradeCard = page.getByRole("region", { name: "The trade" });
+      await expect(tradeCard).toContainText("Stop set · R hidden until reveal");
+      expect(await tradeCard.innerText()).not.toContain("+1.76R");
+      expect(await tradeCard.innerText()).not.toContain("+$1,040.00");
+    });
+  }
+}
+
+test("H1 A & H2 A: keyboard H persists pre-hydration across SSR & reload, V reveals, and direct Save & next moves on with quiet saved summary", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade/19-nov");
+  const toggle = page.getByRole("switch", { name: "Hide results" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator('[aria-labelledby="grade-title"]').filter({ visible: true })).toBeFocused();
+
+  // Press H to enable Hide results and persist to cookie + localStorage.
+  await page.keyboard.press("h");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("region", { name: "The trade" })).not.toContainText("+1.95R");
+  const cookies = await page.context().cookies();
+  expect(cookies.find((c) => c.name === "chartemis_grade_hide_results")?.value).toBe("1");
+
+  // Pre-hydration check (H1 = A): SSR HTML with the cookie ALREADY masks R, Net, and closeTime before any JS runs.
+  const ssrRes = await page.request.get("/lab/grade/19-nov");
+  expect(ssrRes.ok()).toBe(true);
+  const ssrHtml = await ssrRes.text();
+  expect(ssrHtml).toContain("Hidden");
+  expect(ssrHtml).not.toContain("+1.95R");
+  expect(ssrHtml).not.toContain("+$1,950.00");
+  expect(ssrHtml).not.toContain("09:57");
+
+  // Pre-hydration check with JS disabled: initial render paints Hidden with zero outcome leakage.
+  const noJsCtx = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  await noJsCtx.addCookies([{ name: "chartemis_grade_hide_results", value: "1", url: baseURL ?? "http://127.0.0.1:3100" }]);
+  const noJsPage = await noJsCtx.newPage();
+  await noJsPage.goto("/lab/grade/19-nov");
+  const preHydrationText = await noJsPage.locator("main").innerText();
+  expect(preHydrationText).toContain("Hidden");
+  expect(preHydrationText).not.toContain("+1.95R");
+  expect(preHydrationText).not.toContain("+$1,950.00");
+  expect(preHydrationText).not.toContain("09:57");
+  await noJsCtx.close();
+
+  // Hard reload preserves Hide results = ON with zero leaked R.
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("region", { name: "The trade" })).not.toContainText("+1.95R");
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("Hidden");
+
+  // Direct Save & next (H2 = A) on standard model while hidden.
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  for (const key of ["a", "s", "Space", "s", "Space", "Enter"]) await page.keyboard.press(key);
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  // Saved 19 Nov shows in queue with R and in the quiet post-save status line, while 12 Oct stays hidden.
+  await expect(page.getByRole("navigation", { name: "Trades to grade" })).toContainText("+1.95R");
+  await expect(page.getByRole("status").filter({ hasText: /Saved 19 Nov · \+1\.95R · All rules kept/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "The trade" })).not.toContainText("+$1,040.00");
+
+  // Keyboard V reveals the current trade and announces via aria-live.
+  await page.goto("/lab/grade/9-nov/hidden");
+  await expect(page.locator('[aria-labelledby="grade-title"]').filter({ visible: true })).toBeFocused();
+  await page.keyboard.press("v");
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("−1.05R");
+  await expect(page.getByRole("region", { name: "The trade" })).toContainText("−$1,050.00");
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: /Result revealed: −1\.05R/ })).toHaveCount(1);
+});
+
+test("outcome-scoped rules: breakeven reveal focuses matching rule, and restored scoped draft survives reload without leaking", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Breakeven trade on outcome-scoped sample model (11-nov):
+  await page.goto("/lab/grade/11-nov/hidden-scoped");
+  await expect(page.getByText("3 result-dependent rules")).toBeVisible();
+  await expect(page.getByText("Shown after you reveal the result")).toBeVisible();
+  await expect(footer(page)).toContainText("so far");
+  await expect(footer(page)).not.toContainText("ready to save");
+
+  // SnapshotPreview shows "After reveal" for all 3 outcome-scoped rules while hidden.
+  const details = page.locator("details").filter({ hasText: "What's saved with this grade", visible: true });
+  await details.locator("summary").click();
+  await expect(details.getByText("After reveal")).toHaveCount(3);
+
+  // Finish Phase 1 (always rules + required tags): CTA becomes Reveal to finish.
+  for (const key of ["a", "s", "Space", "s", "Space"]) await page.keyboard.press(key);
+  const revealBtn = footer(page).getByRole("button", { name: "Reveal to finish" });
+  await expect(revealBtn).toBeVisible();
+  await revealBtn.click();
+
+  // Only the breakeven-scoped rule unlocks and receives focus.
+  const beRule = page.getByRole("radiogroup", { name: "Sample: moved to breakeven only after model condition." });
+  await expect(beRule).toBeVisible();
+  await expect(beRule.getByRole("radio", { name: "Met", exact: true })).toBeFocused();
+  await expect(page.getByText("Result-dependent", { exact: true })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: /held winner to planned target/ })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: /honoured initial stop on loss/ })).toHaveCount(0);
+
+  // Restored draft with previously answered outcome-scoped rule (19-nov win):
+  await page.goto("/lab/grade/19-nov/hidden-scoped");
+  await page.getByRole("button", { name: "Reveal result" }).click();
+  const winRule = page.getByRole("radiogroup", { name: "Sample: held winner to planned target without early exit." });
+  await expect(winRule).toBeVisible();
+  await winRule.getByRole("radio", { name: "Missed" }).click();
+  // Auto mistake tag "Pre-target exit" appears when revealed.
+  await expect(page.getByRole("region", { name: "Tags" })).toContainText(/Pre-target exit.*added by a missed rule/);
+
+  // Reload: opens hidden again; scoped answer is preserved in draft, auto mistake tag suppressed until reveal.
+  await page.reload();
+  await expect(page.getByText("3 result-dependent rules")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Tags" })).not.toContainText("added by a missed rule");
+  await page.getByRole("button", { name: "Reveal result" }).click();
+  await expect(winRule.getByRole("radio", { name: "Missed" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("region", { name: "Tags" })).toContainText(/Pre-target exit.*added by a missed rule/);
+});
+
+test("H3 A: veiled AttachmentGallery suppresses list() reads and previews across real paste and drop events until Show", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/grade/19-nov/hidden");
+  await expect(page.locator('[aria-labelledby="grade-title"]').filter({ visible: true })).toBeFocused();
+
+  const galleryWrap = page.locator("[data-lab-attachments-list-calls]");
+  await expect(galleryWrap).toHaveAttribute("data-lab-attachments-list-calls", "0");
+  await expect(galleryWrap).toContainText("Screenshots hidden (1)");
+  await expect(galleryWrap.locator("img")).toHaveCount(0);
+
+  // 1. Real clipboard `paste` event on the page while veiled: uploads and remains veiled with 0 list() calls & 0 <img>.
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const file = new File([bytes], "pasted.png", { type: "image/png" });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const ev = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt });
+    document.body.dispatchEvent(ev);
+  }, TINY_PNG_BASE64);
+  await expect(galleryWrap).toContainText("Screenshots hidden (2)");
+  await expect(galleryWrap).toContainText("Preview stays hidden until you show or reveal");
+  await expect(galleryWrap).toHaveAttribute("data-lab-attachments-list-calls", "0");
+  await expect(galleryWrap.locator("img")).toHaveCount(0);
+
+  // 2. Real drag-and-drop `drop` event onto the veiled gallery section: uploads and remains veiled with 0 list() calls & 0 <img>.
+  await galleryWrap.locator("section").evaluate((section, b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const file = new File([bytes], "dropped.png", { type: "image/png" });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    section.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt }));
+    section.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, TINY_PNG_BASE64);
+  await expect(galleryWrap).toContainText("Screenshots hidden (3)");
+  await expect(galleryWrap).toContainText("Preview stays hidden until you show or reveal");
+  await expect(galleryWrap).toHaveAttribute("data-lab-attachments-list-calls", "0");
+  await expect(galleryWrap.locator("img")).toHaveCount(0);
+
+  // 3. Clicking Show triggers backend.list() once and shows pre-attached + pasted + dropped thumbnails.
+  await galleryWrap.getByRole("button", { name: "Show" }).click();
+  await expect(galleryWrap).toHaveAttribute("data-lab-attachments-list-calls", "1");
+  await expect(galleryWrap.locator("img")).toHaveCount(3);
+});
+
+test("H4 A: single-trade backtest session has zero DOM leak from Enter through Reveal across drawer and every underlying result cell", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Turn Hide results ON via cookie + localStorage before entering the single-trade session.
+  await page.context().addCookies([{ name: "chartemis_grade_hide_results", value: "1", url: baseURL ?? "http://127.0.0.1:3100" }]);
+  await page.addInitScript(() => window.localStorage.setItem("chartemis.grade.hideResults", "1"));
+
+  await page.goto("/lab/app-shell/backtest/single");
+  await expect(page.getByText("No trades yet")).toBeVisible();
+
+  // Fill a winning EUR/USD trade in the quick-entry row.
+  const entryRegion = page.getByRole("region", { name: /^Next trade/ }).filter({ visible: true });
+  await entryRegion.getByLabel(/^Open/).fill("08:30");
+  await entryRegion.getByLabel("Close", { exact: true }).fill("09:15");
+  await entryRegion.getByLabel("Entry", { exact: true }).fill("1.08500");
+  await entryRegion.getByLabel("Stop", { exact: true }).fill("1.08400");
+  await entryRegion.getByLabel("Exit", { exact: true }).fill("1.08700");
+
+  // Install a MutationObserver BEFORE Enter to catch any transient 1-frame flash in the drawer or underlying session DOM.
+  await page.evaluate(() => {
+    const forbidden = ["+1.95R", "+$1,950.00", "1 / 0 / 0", "09:57", "Manual"];
+    const leaks: string[] = [];
+    const scan = () => {
+      for (const sel of [
+        'section[aria-label="This session so far"]',
+        'section[aria-labelledby="session-trades"]',
+        '[data-slot="sheet-content"]',
+      ]) {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el) continue;
+        const text = el.innerText;
+        for (const token of forbidden) {
+          if (text.includes(token)) leaks.push(`${sel} leaked ${token}`);
+        }
+      }
+    };
+    const obs = new MutationObserver(scan);
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    (window as unknown as { __backtestLeakObs?: MutationObserver; __backtestLeaks?: string[] }).__backtestLeakObs = obs;
+    (window as unknown as { __backtestLeaks?: string[] }).__backtestLeaks = leaks;
+  });
+
+  await entryRegion.getByLabel("Exit", { exact: true }).press("Enter");
+
+  // Grading drawer opens in results-hidden mode AND masks underlying single-trade session figures in the DOM.
+  const drawer = page.locator('[data-slot="sheet-content"]');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+  await expect(drawer.getByRole("region", { name: "The trade" })).toContainText("Hidden");
+
+  // Sheet makes background inert/aria-hidden while open, so inspect the visible background DOM directly.
+  const strip = page.locator('section[aria-label="This session so far"]');
+  await expect(strip).toContainText("All 1 logged, graded or not: Hidden");
+  await expect(strip.locator("dd").first()).toHaveText("Hidden");
+  await expect(strip).toContainText("W / BE / L");
+  const stripText = await strip.innerText();
+  expect(stripText).not.toContain("+1.95R");
+  expect(stripText).not.toContain("1 / 0 / 0");
+
+  // Verify EVERY underlying result cell in the session trades row (Exit cell = col 5, Net R cell = col 6).
+  const table = page.locator('section[aria-labelledby="session-trades"]');
+  const firstRowCells = table.locator("tbody tr").first().locator("td");
+  await expect(firstRowCells.nth(4)).toHaveText("Hidden");
+  await expect(firstRowCells.nth(5)).toHaveText("Hidden");
+  expect(await table.innerText()).not.toContain("+1.95R");
+
+  // Confirm ZERO transient leakage occurred on any DOM mutation from Enter until before Reveal!
+  const leaks = await page.evaluate(() => {
+    const w = window as unknown as { __backtestLeakObs?: MutationObserver; __backtestLeaks?: string[] };
+    w.__backtestLeakObs?.disconnect();
+    return w.__backtestLeaks ?? [];
+  });
+  expect(leaks).toEqual([]);
+
+  // Revealing inside the drawer unmasks both the drawer and every underlying session result figure.
+  await drawer.getByRole("button", { name: "Reveal result" }).click();
+  await expect(drawer.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+  await expect(strip).toContainText("+1.95R");
+  await expect(strip).toContainText("1 / 0 / 0");
+  await expect(firstRowCells.nth(5)).toContainText("+1.95R");
 });

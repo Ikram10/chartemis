@@ -145,7 +145,7 @@ export interface GradingSource {
   /** The lab's pasted screenshot, kept in the tab. */
   readonly screenshots: boolean;
   /** The trade's saved screenshots (the app, 4E-ii): a pasted one uploads at once, apart from Save (Q137). */
-  readonly attachments?: (tradeId: string) => ReactNode;
+  readonly attachments?: (tradeId: string, opts?: { readonly veiled?: boolean }) => ReactNode;
   /** Saves a grade to the server (the app); the lab keeps it in the tab. */
   readonly persist?: (slug: string, input: PersistInput) => Promise<PersistResult>;
 }
@@ -204,14 +204,14 @@ export function startingModel(src: GradingSource, slug: string, saved: Readonly<
   return { id: suggested && src.models.some((m) => m.id === suggested) ? suggested : null, source: suggested ? "suggested" : "none" };
 }
 
-export function newDraft(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}): GradeDraft {
+export function newDraft(src: GradingSource, slug: string, saved: Readonly<Record<string, SavedGrade>> = {}, opts?: { readonly hidden?: boolean }): GradeDraft {
   const t = tradeOf(src, slug);
   // A re-grade starts from the grade saved (Q136); a first grade from what was logged on the trade.
   const p = t.previous;
   if (p && (p.modelId === null || src.models.some((m) => m.id === p.modelId)) && (!t.lockedModelId || p.modelId === t.lockedModelId))
     return { modelId: p.modelId, discretionary: p.discretionary, results: p.results, reasons: p.reasons, tagIds: p.tagIds, emotion: p.emotion, executionStars: p.executionStars, stopText: "" };
   const start: GradeDraft = { modelId: startingModel(src, slug, saved).id, discretionary: t.loggedDiscretionary, results: {}, reasons: {}, tagIds: [], emotion: null, executionStars: null, stopText: "" };
-  return { ...start, results: autoResults(src, slug, start) };
+  return { ...start, results: autoResults(src, slug, start, opts) };
 }
 
 /**
@@ -219,14 +219,16 @@ export function newDraft(src: GradingSource, slug: string, saved: Readonly<Recor
  * holds: a usable stop, risk within the cap, opened inside an execution window. Only rules that apply
  * to the trade's result are filled, and a fact that isn't known (risk with no balance) is left to
  * you. Used for a first grade and when the model changes; you can change any of them.
+ * When `opts.hidden` is true, outcome-scoped rules (`appliesTo !== "always"`) are skipped until reveal.
  */
-export function autoResults(src: GradingSource, slug: string, d: GradeDraft): Record<string, RuleResult> {
+export function autoResults(src: GradingSource, slug: string, d: GradeDraft, opts?: { readonly hidden?: boolean }): Record<string, RuleResult> {
   const model = src.models.find((m) => m.id === d.modelId);
   if (!model) return { ...d.results };
   const v = gradeView(src, slug, { ...d, results: {} });
   const out: Record<string, RuleResult> = { ...d.results };
   for (const rule of model.groups.filter((g) => !g.archived).flatMap((g) => g.rules)) {
     if (!rule.autoCheck || rule.archived || rule.kind === "info" || rule.id in out) continue;
+    if (opts?.hidden && rule.appliesTo !== "always") continue;
     if (rule.appliesTo !== "always" && rule.appliesTo !== v.outcome) continue;
     const met =
       rule.autoCheck === "stop"
@@ -242,13 +244,21 @@ export function autoResults(src: GradingSource, slug: string, d: GradeDraft): Re
 }
 
 /**
- * A draft after a change to a fact the auto-checks read (the Discretionary flag, a typed stop): each
+ * A draft after a change to a fact the auto-checks read (the Discretionary flag, a typed stop, or reveal): each
  * auto-checked rule still showing what the checks gave before the change (or nothing) takes what they
  * give now, so a stale Met or Missed is never saved; a result you set yourself stays.
  */
-export function withFreshAuto(src: GradingSource, slug: string, before: GradeDraft, after: GradeDraft): GradeDraft {
-  const was = autoResults(src, slug, { ...before, results: {} });
-  const now = autoResults(src, slug, { ...after, results: {} });
+export function withFreshAuto(
+  src: GradingSource,
+  slug: string,
+  before: GradeDraft,
+  after: GradeDraft,
+  opts?: { readonly hidden?: boolean; readonly beforeHidden?: boolean; readonly afterHidden?: boolean },
+): GradeDraft {
+  const wasHidden = opts?.beforeHidden ?? opts?.hidden ?? false;
+  const nowHidden = opts?.afterHidden ?? opts?.hidden ?? false;
+  const was = autoResults(src, slug, { ...before, results: {} }, { hidden: wasHidden });
+  const now = autoResults(src, slug, { ...after, results: {} }, { hidden: nowHidden });
   const results: Record<string, RuleResult> = { ...after.results };
   for (const id of new Set([...Object.keys(was), ...Object.keys(now)])) {
     const current = results[id];
@@ -406,12 +416,25 @@ export interface Prepared {
   readonly grade: SavedGrade | null;
 }
 
+export interface LastSavedBanner {
+  readonly slug: string;
+  readonly dateLabel: string;
+  readonly rText: string | null;
+  readonly verdictText: string;
+}
+
 export interface GradingState {
   readonly queue: readonly string[];
   readonly practice: boolean;
   readonly drafts: Readonly<Record<string, GradeDraft>>;
   readonly undo: Readonly<Record<string, readonly GradeDraft[]>>;
   readonly saved: Readonly<Record<string, SavedGrade>>;
+  /** Opt-in results-hidden grading mode (#174, H1–H4). */
+  readonly hideResults: boolean;
+  /** Ephemeral per-trade reveal map while `hideResults` is ON; resets on reload and on Save. */
+  readonly revealed: Readonly<Record<string, boolean>>;
+  /** Quiet non-blocking summary of the just-saved trade shown on the next trade after a direct hidden save (H2 = A). */
+  readonly lastSavedBanner: LastSavedBanner | null;
   /** When each trade was first opened (ms), for the timer. */
   readonly opened: Readonly<Record<string, number>>;
   /** Each trade's rev after a save this session (the source keeps the rev it was read with). */
@@ -422,6 +445,10 @@ export interface GradingState {
   /** Drafts another device changed since this one synced: the panel asks which to keep. */
   readonly conflicts: Readonly<Record<string, DraftConflict>>;
   draft(slug: string): GradeDraft;
+  setHideResults(on: boolean): void;
+  reveal(slug: string): void;
+  hideAgain(slug: string): void;
+  setLastSavedBanner(banner: LastSavedBanner | null): void;
   /** Brings this browser's drafts in step with the server's, once on opening (Q137). */
   syncFromServer(server: Readonly<Record<string, ServerDraft>>): void;
   setDraftRev(slug: string, rev: number): void;
@@ -450,11 +477,27 @@ export interface GradingState {
   reset(): void;
 }
 
-export type GradingStore = UseBoundStore<StoreApi<GradingState>> & { readonly persist?: { readonly rehydrate: () => Promise<void> | void } };
+export type GradingStore = UseBoundStore<StoreApi<GradingState>> & {
+  readonly persist?: { readonly rehydrate: () => Promise<void> | void; readonly hasHydrated?: () => boolean };
+};
 
 /** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
-export function createGrading(src: GradingSource, opts: { readonly persistKey?: string } = {}): GradingStore {
-  const initial = { queue: src.queue, practice: false, sample: false, drafts: {}, undo: {}, saved: {}, opened: {}, revs: {}, draftRevs: {}, conflicts: {} };
+export function createGrading(src: GradingSource, opts: { readonly persistKey?: string; readonly initialHideResults?: boolean } = {}): GradingStore {
+  const initial = {
+    queue: src.queue,
+    practice: false,
+    sample: false,
+    drafts: {},
+    undo: {},
+    saved: {},
+    hideResults: opts.initialHideResults ?? false,
+    revealed: {},
+    lastSavedBanner: null,
+    opened: {},
+    revs: {},
+    draftRevs: {},
+    conflicts: {},
+  };
   const tagValue = tagValueIn(src.library);
   const sampleDraft = (slug: string): GradeDraft => {
     const d = newDraft(src, slug);
@@ -468,7 +511,45 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
   const body = (set: StoreApi<GradingState>["setState"], get: StoreApi<GradingState>["getState"]): GradingState => ({
     ...initial,
     draft(slug) {
-      return get().drafts[slug] ?? newDraft(src, slug, get().saved);
+      const s = get();
+      return s.drafts[slug] ?? newDraft(src, slug, s.saved, { hidden: s.hideResults && !s.revealed[slug] });
+    },
+    setHideResults(on) {
+      set((s) => {
+        if (on) return { hideResults: true, revealed: {}, lastSavedBanner: null };
+        const drafts: Record<string, GradeDraft> = { ...s.drafts };
+        if (s.hideResults) {
+          for (const [slug, d] of Object.entries(s.drafts)) {
+            if (!s.revealed[slug] && slug in src.trades) {
+              drafts[slug] = withFreshAuto(src, slug, d, d, { beforeHidden: true, afterHidden: false });
+            }
+          }
+        }
+        return { hideResults: false, revealed: {}, lastSavedBanner: null, drafts };
+      });
+    },
+    reveal(slug) {
+      set((s) => {
+        if (s.revealed[slug]) return s;
+        const revealed = { ...s.revealed, [slug]: true };
+        if (s.hideResults && slug in s.drafts && slug in src.trades) {
+          const d = s.drafts[slug]!;
+          const fresh = withFreshAuto(src, slug, d, d, { beforeHidden: true, afterHidden: false });
+          return { revealed, drafts: { ...s.drafts, [slug]: fresh } };
+        }
+        return { revealed };
+      });
+    },
+    hideAgain(slug) {
+      set((s) => {
+        if (!s.revealed[slug]) return s;
+        const revealed = { ...s.revealed };
+        delete revealed[slug];
+        return { revealed };
+      });
+    },
+    setLastSavedBanner(banner) {
+      set({ lastSavedBanner: banner });
     },
     syncFromServer(server) {
       set((s) => {
@@ -527,11 +608,15 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       });
     },
     markAllMet(slug, groupId) {
+      const hidden = get().hideResults && !get().revealed[slug];
       get().change(slug, (d) => {
         const found = src.models.find((m) => m.id === d.modelId);
         if (!found) return d;
-        const model = groupId === undefined ? found : { ...found, groups: found.groups.filter((g) => g.id === groupId) };
-        const results = allMet(model, d.results, gradeView(src, slug, d).outcome);
+        const grouped = groupId === undefined ? found : { ...found, groups: found.groups.filter((g) => g.id === groupId) };
+        const model = hidden
+          ? { ...grouped, groups: grouped.groups.map((g) => ({ ...g, rules: g.rules.filter((r) => r.kind === "info" || r.appliesTo === "always") })) }
+          : grouped;
+        const results = allMet(model, d.results, hidden ? null : gradeView(src, slug, d).outcome);
         return Object.keys(results).length === Object.keys(d.results).length ? d : { ...d, results };
       });
     },
@@ -557,7 +642,9 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
     commit(slug, grade, rev) {
       set((s) => {
         const revs = rev === undefined ? s.revs : { ...s.revs, [slug]: rev };
-        if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade }, revs };
+        const revealed = { ...s.revealed };
+        delete revealed[slug];
+        if (!opts.persistKey) return { saved: { ...s.saved, [slug]: grade }, revs, revealed };
         // In the app the draft is kept until saved; once saved it goes (on the server too: 0038's trigger).
         const drafts = { ...s.drafts };
         const draftRevs = { ...s.draftRevs };
@@ -565,7 +652,7 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
         delete drafts[slug];
         delete draftRevs[slug];
         delete conflicts[slug];
-        return { saved: { ...s.saved, [slug]: grade }, drafts, revs, draftRevs, conflicts };
+        return { saved: { ...s.saved, [slug]: grade }, drafts, revs, draftRevs, conflicts, revealed };
       });
     },
     discard(slug) {
@@ -596,10 +683,10 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       set({ sample: true });
     },
     startPractice() {
-      set({ ...initial, queue: src.practiceQueue ?? src.queue, practice: true });
+      set((s) => ({ ...initial, hideResults: s.hideResults, queue: src.practiceQueue ?? src.queue, practice: true }));
     },
     reset() {
-      set(initial);
+      set((s) => ({ ...initial, hideResults: s.hideResults }));
     },
   });
   if (!opts.persistKey) return create<GradingState>()((set, get) => body(set, get));

@@ -8,19 +8,20 @@
 import { DraftConflictNote } from "./draft-conflict";
 import {
   activeGroups,
-  keyableRules,
   RULES,
   AUTO_CHECK_LABELS,
   RULE_KIND_LABELS,
   snapshotOf,
   tagsForTrade,
   type Emotion,
+  type GradeScore,
   type GradeSnapshot,
   type LibraryCategory,
   type ModelRule,
   type RuleResult,
+  type Verdict,
 } from "@chartemis/core";
-import { Check, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
+import { Check, EyeOff, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,7 +39,6 @@ import {
   autoResults,
   withFreshAuto,
   gradeView,
-  keyedRules,
   nextInQueue,
   RISK_CAP_TAG_SOURCE,
   riskPctText,
@@ -46,6 +46,12 @@ import {
   tagValueIn,
   type GradePreset,
 } from "@/lib/grading/engine";
+import {
+  isOutcomeScopedRule,
+  matchingOutcomeScopedRules,
+  projectHiddenGrade,
+  writeHideResultsPreference,
+} from "@/lib/grading/hidden-projection";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
@@ -70,6 +76,7 @@ function RuleRow({
   rule,
   keyNumber,
   nextRef,
+  firstRadioRef,
   result,
   reason,
   onSet,
@@ -77,11 +84,13 @@ function RuleRow({
   reasonRef,
   onDone,
   discretionary,
+  resultDependent = false,
 }: {
   rule: ModelRule;
   /** The number key that picks this rule in the focused section; on the row as data, never shown. */
   keyNumber: number | null;
   nextRef?: React.Ref<HTMLButtonElement>;
+  firstRadioRef?: (el: HTMLButtonElement | null) => void;
   result: RuleResult | undefined;
   reason: string;
   onSet: (r: RuleResult) => void;
@@ -91,6 +100,8 @@ function RuleRow({
   onDone: () => void;
   /** A discretionary trade: a hard miss is not a rule break (Q101), so it isn't crimson (Q19). */
   discretionary: boolean;
+  /** Newly unlocked outcome-scoped rule after Reveal in results-hidden mode. */
+  resultDependent?: boolean;
 }) {
   const id = useId();
   const options: RuleResult[] = rule.kind === "check" ? ["met", "missed", "na"] : ["met", "missed"];
@@ -119,6 +130,11 @@ function RuleRow({
               className="type-micro inline-flex w-fit items-center rounded-sm border border-[var(--control-border)] bg-raised px-1.5 py-0.5 text-moonlight"
             >
               Auto-checked · editable
+            </span>
+          ) : null}
+          {resultDependent ? (
+            <span className="type-micro inline-flex w-fit items-center rounded-sm border border-[var(--control-border)] bg-raised px-1.5 py-0.5 text-muted-foreground">
+              Result-dependent
             </span>
           ) : null}
           {rule.kind === "hard" ? (
@@ -154,7 +170,15 @@ function RuleRow({
             return (
               <button
                 key={o}
-                ref={idx === 0 ? nextRef : undefined}
+                ref={
+                  idx === 0
+                    ? (el) => {
+                        firstRadioRef?.(el);
+                        if (typeof nextRef === "function") nextRef(el);
+                        else if (nextRef && "current" in nextRef) (nextRef as { current: HTMLButtonElement | null }).current = el;
+                      }
+                    : undefined
+                }
                 type="button"
                 role="radio"
                 aria-checked={checked}
@@ -325,8 +349,11 @@ function ChipGroup({
 }
 
 /** The screenshot: pasted (Ctrl+V) or dropped, held in this tab only. Storage comes in Phase 4. */
-function Screenshot() {
+function Screenshot({ veiled = false }: { veiled?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  if (!veiled && expanded) setExpanded(false);
+  const isVeiled = veiled && !expanded;
   const take = useCallback((file: File | undefined | null) => {
     if (!file || !file.type.startsWith("image/")) return;
     setSrc((old) => {
@@ -339,6 +366,28 @@ function Screenshot() {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, [take]);
+  if (isVeiled) {
+    return (
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          take(e.dataTransfer.files[0]);
+        }}
+        className="card-surface flex min-h-11 items-center justify-between gap-2 px-3 py-2"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <EyeOff aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
+          <p className="type-label text-foreground">
+            {src ? "Screenshots hidden (1)" : "Screenshots hidden"}
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="max-sm:min-h-10" onClick={() => setExpanded(true)}>
+          Show
+        </Button>
+      </div>
+    );
+  }
   return (
     <div
       onDragOver={(e) => e.preventDefault()}
@@ -348,10 +397,15 @@ function Screenshot() {
       }}
       // Empty, it is one line, so it doesn't push the trade's numbers down (V1.1 P0-6).
       className={cn(
-        "flex w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-input text-center",
+        "relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-input text-center",
         src ? "aspect-video max-h-[40vh] flex-col" : "h-12 gap-2 px-3",
       )}
     >
+      {veiled ? (
+        <Button type="button" variant="ghost" size="sm" className="absolute top-1.5 right-1.5 z-10 bg-surface/90" onClick={() => setExpanded(false)}>
+          Hide
+        </Button>
+      ) : null}
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised
         <img src={src} alt="Your screenshot of this trade" className="h-full w-full object-contain" />
@@ -366,14 +420,26 @@ function Screenshot() {
 }
 
 /** "What's saved": the snapshot as readable rows, so later rule edits never change this grade (Q-D). */
-function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
+function SnapshotPreview({
+  snapshot,
+  hiddenActive = false,
+  projectedScore,
+  projectedVerdict,
+}: {
+  snapshot: GradeSnapshot;
+  hiddenActive?: boolean;
+  projectedScore?: GradeScore | null;
+  projectedVerdict?: Verdict;
+}) {
+  const shownVerdict = hiddenActive && projectedVerdict ? projectedVerdict : snapshot.verdict;
+  const shownScore = hiddenActive && projectedScore ? projectedScore : snapshot.score;
   return (
     <details className="card-surface p-4">
       <summary className="type-label cursor-pointer text-muted-foreground">What&apos;s saved with this grade</summary>
       <div className="mt-3 flex flex-col gap-3">
         <p className="type-label text-muted-foreground">
-          {snapshot.model.name} as it stands now · {verdictLabel(snapshot.verdict, snapshot.score)} · {snapshot.score.passed} of {snapshot.score.total}
-          {snapshot.r !== null ? ` · ${formatR(snapshot.r)}` : ""}
+          {snapshot.model.name} as it stands now · {verdictLabel(shownVerdict, shownScore)} · {shownScore.passed} of {shownScore.total}
+          {hiddenActive ? " · Results hidden · shown on reveal or save" : snapshot.r !== null ? ` · ${formatR(snapshot.r)}` : ""}
           {snapshot.riskPct !== null ? ` · risk ${riskPctText(snapshot.riskPct, snapshot.riskCapPct)}` : ""}
           {snapshot.riskCapPct !== null ? ` · risk cap ${snapshot.riskCapPct}%` : ""}. Editing the model later never changes it.
         </p>
@@ -381,15 +447,25 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
           <div key={g.id} className="flex flex-col gap-1">
             <p className="type-label font-medium">{g.title}</p>
             <ul className="flex flex-col gap-0.5">
-              {g.rules.map((r) => (
-                <li key={r.id} className="type-label flex gap-2 text-muted-foreground">
-                  <span className="w-20 shrink-0 text-foreground">{r.result === "undecided" ? "To grade" : r.result === "na" ? "N/A" : RESULT_LABEL[r.result]}</span>
-                  <span>
-                    {r.text}
-                    {r.reason ? ` — ${r.reason}` : ""}
-                  </span>
-                </li>
-              ))}
+              {g.rules.map((r) => {
+                const deferred = hiddenActive && isOutcomeScopedRule(r);
+                const statusText = deferred
+                  ? "After reveal"
+                  : r.result === "undecided"
+                    ? "To grade"
+                    : r.result === "na"
+                      ? "N/A"
+                      : RESULT_LABEL[r.result];
+                return (
+                  <li key={r.id} className="type-label flex gap-2 text-muted-foreground">
+                    <span className="w-24 shrink-0 text-foreground">{statusText}</span>
+                    <span>
+                      {r.text}
+                      {!deferred && r.reason ? ` — ${r.reason}` : ""}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -399,14 +475,33 @@ function SnapshotPreview({ snapshot }: { snapshot: GradeSnapshot }) {
 }
 
 /** `onSaved`: the session's grading drawer (V1.2 P1) closes after Save, instead of going on through the queue. */
-export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: GradePreset; onSaved?: (verdict: string) => void }) {
+export function GradePanel({
+  slug,
+  preset,
+  onSaved,
+  onHiddenChange,
+}: {
+  slug: string;
+  preset?: GradePreset;
+  onSaved?: (verdict: string) => void;
+  onHiddenChange?: (hidden: boolean) => void;
+}) {
   const router = useRouter();
-  const { src, useGrading } = useGradingContext();
+  const { src, useGrading, allowHideResults = false } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
+  const storeHideResults = useGrading((s) => s.hideResults);
+  const hideResults = allowHideResults && storeHideResults;
+  const isRevealed = useGrading((s) => !!s.revealed[slug]);
+  const lastSavedBanner = useGrading((s) => s.lastSavedBanner);
+  const hiddenActive = hideResults && !isRevealed;
+  const shortcutItems = useMemo(
+    () => (allowHideResults ? GRADE_KEYS : GRADE_KEYS.filter(([k]) => k !== "H" && k !== "V")),
+    [allowHideResults],
+  );
   const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
   // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
   const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
@@ -417,9 +512,14 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const [arrived] = useState(() => !onSaved && savedJustNow());
   const [stamp, setStamp] = useState(0);
   const reducedMotion = useReducedMotion();
+  // Canonical grading view ALWAYS uses the real trade outcome; hidden projection controls Phase 1 presentation.
   const v = useMemo(() => gradeView(src, slug, draft), [src, slug, draft]);
-  const verdictText = verdictLabel(v.verdict, v.score);
+  const proj = useMemo(() => projectHiddenGrade(v, draft, src, hiddenActive), [v, draft, src, hiddenActive]);
+  const verdictText = verdictLabel(proj.verdict, proj.score);
   const t = v.trade;
+  useEffect(() => {
+    onHiddenChange?.(hiddenActive);
+  }, [hiddenActive, onHiddenChange]);
   // Money in the trade's own currency, hidden in privacy.
   const money = (value: number, options?: { signed?: boolean }) => (viewMode === "privacy" ? MASK : formatMoney(value, t.moneySymbol, options));
   const [current, setCurrent] = useState(0);
@@ -432,6 +532,8 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     requestAnimationFrame(() => setSaid(m));
   };
   const root = useRef<HTMLDivElement>(null);
+  const tradeCardHeadingRef = useRef<HTMLHeadingElement>(null);
+  const ruleRadioRefs = useRef(new Map<string, HTMLButtonElement>());
   const reasonInputs = useRef(new Map<string, HTMLInputElement>());
   const chipGroups = useRef(new Map<string, HTMLDivElement>());
   const emotionGroup = useRef<HTMLDivElement>(null);
@@ -447,24 +549,25 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null ? el : null);
   const tagGroup = (id: string) => shown(quickGroups.current.get(id)) ?? chipGroups.current.get(id);
   const groups = v.model ? activeGroups(v.model) : [];
-  // Only the number shortcuts stop at nine. Navigation and folding use the whole section.
-  const applicable = groups.map((g) => keyableRules(g.rules, v.outcome, draft.results));
+  // Only the number shortcuts stop at nine. Navigation and folding use the projected visible rules.
+  const applicable = proj.visibleRulesByGroup;
+  const deferredCounts = proj.deferredCountsByGroup;
   const navigable = applicable.map((rules, i) => (rules.length ? i : -1)).filter((i) => i >= 0);
   const cur = navigable.includes(current) ? current : (navigable[0] ?? 0);
   const stopInput = useRef<HTMLInputElement>(null);
   const modelGroup = useRef<HTMLDivElement>(null);
   const categories = useMemo(() => (v.model ? tagsForTrade(src.library, v.model.id) : []), [v.model, src.library]);
-  const auto = useMemo(() => new Map(v.autoTags.map((a) => [a.id, a.rule])), [v.autoTags]);
+  const auto = useMemo(() => new Map(proj.autoTags.map((a) => [a.id, a.rule])), [proj.autoTags]);
   // Discretionary is the toggle (Q101), so its old tag category isn't offered here.
   const offered = categories.filter((c) => c.id !== "discretion");
-  const onTrade = (c: LibraryCategory) => c.tags.some((x) => v.tagIds.includes(x.id));
+  const onTrade = (c: LibraryCategory) => c.tags.some((x) => proj.tagIds.includes(x.id));
   const mainCategories = offered.filter((c) => c.required || onTrade(c));
   const moreCategories = offered.filter((c) => !mainCategories.includes(c));
   // The rail's quick picks (V1.1, Ikram 5 Dec): the needed tag rows, always shown while grading so a
   // pick never moves the next row under the pointer. The same tags stay in the Tags card.
   const quickCategories = offered.filter((c) => c.required && c.kind !== "mistakes");
   // The needed picks still empty (P2-10's chip on a phone).
-  const neededLeft = quickCategories.filter((c) => !c.tags.some((x) => v.tagIds.includes(x.id)));
+  const neededLeft = quickCategories.filter((c) => !c.tags.some((x) => proj.tagIds.includes(x.id)));
   const [moreOpen, setMoreOpen] = useState(false);
   // UI upgrade PR 3: a section with every rule met folds to one line. Only a section that was already
   // all met when it first showed folds by itself (re-grading); one you work through stays open, so it
@@ -487,7 +590,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     if (stopTyping === null) return;
     const text = stopTyping;
     setStopTyping(null);
-    if (text !== draft.stopText) store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }));
+    if (text !== draft.stopText) store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, stopText: text }, { hidden: hiddenActive }));
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
   const position = queue.indexOf(slug);
@@ -496,10 +599,14 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
 
   // Opening the trade starts the lab timer, and a state route applies its sample once.
   useEffect(() => {
+    // Rehydrate persisted drafts before `open()` writes to Zustand (which would otherwise flush empty drafts to localStorage).
+    if (useGrading.persist && !useGrading.persist.hasHydrated?.()) {
+      void useGrading.persist.rehydrate();
+    }
     store().open(slug, clock());
     if (preset && !(slug in store().drafts)) store().change(slug, (d) => applyPreset(src, slug, d, preset));
     root.current?.focus({ preventScroll: true });
-  }, [slug, preset, store, src]);
+  }, [slug, preset, store, src, useGrading]);
 
   // Straight away, so a key pressed right after a pick goes to the panel, not the chip.
   const backToPanel = () => root.current?.focus({ preventScroll: true });
@@ -557,10 +664,66 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
     const t = window.setTimeout(() => (ready.current = true), 400);
     return () => window.clearTimeout(t);
   }, []);
+  const toggleHideResults = (on: boolean) => {
+    acted();
+    setProblem("");
+    store().setHideResults(on);
+    writeHideResultsPreference(on);
+    say(on ? "Results hidden. Net R, money and outcome colours stay hidden until you reveal or save." : "Results shown.");
+  };
+
+  const revealTrade = () => {
+    if (!hiddenActive) return;
+    acted();
+    setProblem("");
+    store().reveal(slug);
+    const nextDraft = store().draft(slug);
+    const nextView = gradeView(src, slug, nextDraft);
+    const unlocked = matchingOutcomeScopedRules(nextView.model, nextView.outcome, nextDraft.results);
+    const rPart = nextView.r.kind === "ok" ? formatR(nextView.r.r) : "no R yet";
+    const netPart = viewMode === "privacy" ? "money hidden" : formatMoney(t.net, t.moneySymbol, { signed: true });
+    let extra = "";
+    if (proj.hasOutcomeRules) {
+      if (unlocked.length > 0) {
+        extra = ` ${unlocked.length} ${unlocked.length === 1 ? "result-dependent rule" : "result-dependent rules"} unlocked.`;
+      } else if (nextView.outcome) {
+        const outcomeWord = nextView.outcome === "winner" ? "win" : nextView.outcome === "loser" ? "loss" : "breakeven";
+        extra = ` No result-dependent rules apply to this ${outcomeWord}.${nextView.problems.length === 0 ? " Ready to save." : ""}`;
+      }
+    }
+    say(`Result revealed: ${rPart}, ${netPart}.${extra}`);
+    requestAnimationFrame(() => {
+      if (unlocked.length > 0) {
+        const targetRule = unlocked.find((r) => nextDraft.results[r.id] === undefined) ?? unlocked[0]!;
+        const btn = ruleRadioRefs.current.get(targetRule.id);
+        if (btn) {
+          btn.focus({ preventScroll: true });
+          btn.closest("li")?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+          return;
+        }
+      }
+      tradeCardHeadingRef.current?.focus({ preventScroll: true });
+    });
+  };
+
   const saveAndNext = async (at?: number) => {
     if (saving || (at !== undefined && at - markedAt.current < 400)) return;
     if (onSaved && !ready.current) return;
     setServerError(null);
+    // Read latest draft synchronously in case `commitStop()` just ran on Enter.
+    const latestDraft = store().draft(slug);
+    const latestView = gradeView(src, slug, latestDraft);
+    const latestProj = projectHiddenGrade(latestView, latestDraft, src, hiddenActive);
+    if (hiddenActive && latestProj.hasOutcomeRules) {
+      if (latestProj.needsRevealToFinish) {
+        revealTrade();
+        return;
+      }
+      const first = latestProj.problems[0]!;
+      setProblem(first);
+      goTo(first);
+      return;
+    }
     const prepared = store().prepare(slug, clock());
     if (prepared.problems.length || !prepared.grade) {
       const first = prepared.problems[0]!;
@@ -605,8 +768,20 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       setSaving(false);
     }
     if (!onSaved) markSaved(slug);
+    const finalVerdictText = verdictLabel(prepared.view.verdict, prepared.view.score);
+    const savedLabel =
+      prepared.view.verdict === "ok" && prepared.view.score
+        ? `${finalVerdictText} · ${prepared.view.score.passed}/${prepared.view.score.total}`
+        : finalVerdictText;
+    if (hideResults && !onSaved && !src.returnPath) {
+      store().setLastSavedBanner({
+        slug,
+        dateLabel: t.chipLabel,
+        rText: prepared.view.r.kind === "ok" ? formatR(prepared.view.r.r) : null,
+        verdictText: savedLabel,
+      });
+    }
     store().commit(slug, prepared.grade, newRev);
-    const savedLabel = v.verdict === "ok" && v.score ? `${verdictText} · ${v.score.passed}/${v.score.total}` : verdictText;
     say(`Saved. ${savedLabel}.`);
     if (onSaved) return onSaved(savedLabel);
     // Opened from a backtest session ("Grade #N"): back to it, not on through the queue.
@@ -622,7 +797,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
       el?.focus({ preventScroll: true });
     };
     if (p.startsWith("Give a reason")) {
-      const rule = groups.flatMap((g) => g.rules).find((r) => r.kind === "hard" && draft.results[r.id] === "missed" && !(draft.reasons[r.id] ?? "").trim());
+      const rule = applicable.flat().find((r) => r.kind === "hard" && draft.results[r.id] === "missed" && !(draft.reasons[r.id] ?? "").trim());
       return focus(rule ? reasonInputs.current.get(rule.id) : null);
     }
     if (p.startsWith("Set the stop")) return focus(stopInput.current);
@@ -679,11 +854,11 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         const next = navigable[Math.min(Math.max(at + (k === "ArrowDown" || k === "j" ? 1 : -1), 0), navigable.length - 1)];
         if (next === undefined) return;
         setCurrent(next);
-        say(`${groups[next]!.title}: keys 1 to ${keyedRules(groups[next]!.rules, v.outcome, draft.results).length}.`);
+        say(`${groups[next]!.title}: keys 1 to ${Math.min(applicable[next]?.length ?? 0, 9)}.`);
         return;
       }
       if (/^[1-9]$/.test(k)) {
-        const rule = keyedRules(groups[cur]?.rules ?? [], v.outcome, draft.results)[Number(k) - 1];
+        const rule = (applicable[cur] ?? []).slice(0, 9)[Number(k) - 1];
         if (rule) {
           e.preventDefault();
           store().cycle(slug, rule);
@@ -698,15 +873,27 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         const buttons = modelGroup.current?.querySelectorAll<HTMLButtonElement>("button");
         return ([...(buttons ?? [])].find((b) => b.getAttribute("aria-checked") === "true") ?? buttons?.[0])?.focus();
       }
+      if (k === "h") {
+        if (!allowHideResults) return;
+        e.preventDefault();
+        toggleHideResults(!hideResults);
+        return;
+      }
+      if (k === "v") {
+        if (!allowHideResults || !hiddenActive) return;
+        e.preventDefault();
+        revealTrade();
+        return;
+      }
       if (k === "t") return stopInput.current ? (e.preventDefault(), stopInput.current.focus()) : undefined;
       if (k === "a") return markRest();
       if (k === "d") {
-        store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: !d.discretionary }));
+        store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: !d.discretionary }, { hidden: hiddenActive }));
         return say(draft.discretionary ? "Discretionary off." : "Discretionary on.");
       }
       if (k === "s" || k === "m") {
         e.preventDefault();
-        const chosen = v.tagIds;
+        const chosen = proj.tagIds;
         const target =
           k === "m"
             ? offered.find((c) => c.kind === "mistakes")
@@ -748,8 +935,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         : v.r.kind === "invalid-stop"
           ? "That stop is on the profit side or at entry."
           : null;
-  // Net takes the colour of the result decided on R (Q78: neutral with no R).
-  const netTone = v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
+  // Net takes the colour of the result decided on R (Q78: neutral with no R; D1: neutral in privacy or while hidden).
+  const netTone = viewMode === "privacy" || hiddenActive ? undefined : v.outcome === "winner" ? "text-laurel" : v.outcome === "loser" ? "text-terracotta" : undefined;
+  const primaryLabel = hiddenActive && proj.hasOutcomeRules ? "Reveal to finish" : saveLabel;
 
   const nextAction = restBlank > 0 ? (
     <Button size="lg" className="max-sm:ml-auto max-sm:min-h-10 sm:w-full" onClick={focusNextRule}>
@@ -758,7 +946,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   ) : null;
   const actions = (rail: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
-      {problem && v.problems.includes(problem) ? (
+      {problem && proj.problems.includes(problem) ? (
         <p className="type-label text-warn" role="alert">
           {problem}
         </p>
@@ -797,7 +985,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
         {saving ? (
           "Saving…"
         ) : (
-          saveLabel
+          primaryLabel
         )}
       </Button>
     </div>
@@ -806,27 +994,27 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
   const scoreBlock = (rail: boolean) => (
     <>
       <div className={cn("flex flex-wrap items-center", rail ? "gap-3" : "gap-4")}>
-        <ScoreRing score={v.score} verdict={v.verdict} className={rail ? "size-16" : "size-[72px]"} />
+        <ScoreRing score={proj.score} verdict={proj.verdict} className={rail ? "size-16" : "size-[72px]"} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className={cn("flex flex-wrap gap-x-3 gap-y-1", rail ? "flex-col" : "items-center")}>
-            <span className="type-kpi tabular-nums">{v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}</span>
+            <span className="type-kpi tabular-nums">{proj.score && proj.score.total ? `${proj.score.passed}/${proj.score.total}` : "—"}</span>
             {/* The verdict and A+ share a line, so A+ appearing never pushes the rail down (ux-review). */}
             <span className="inline-flex flex-wrap items-center gap-x-3">
-              <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : v.verdict === "open" && "text-muted-foreground")}>
+              <span key={stamp} className={cn(rail ? "type-section-title" : "type-kpi", stamp > 0 && "verdict-stamp", proj.verdict === "rule-break" ? "text-crimson" : proj.verdict === "discretionary" ? "text-moonlight" : proj.verdict === "open" && "text-muted-foreground")}>
                 {verdictText}
               </span>
               {/* A textbook trade earns the laurel (Ikram, 11 Dec 2026: no letters); the verdict already says a rule break. */}
-              {v.letter === "A+" ? <GradeMark letter="A+" size="md" /> : null}
+              {proj.letter === "A+" ? <GradeMark letter="A+" size="md" /> : null}
             </span>
           </p>
           <p className="type-label text-muted-foreground tabular-nums">
-            {scoreText(v.score)}
-            {v.outcome === null && v.score?.total ? " so far" : ""}
-            {v.problems.length ? "" : " · ready to save"}
+            {scoreText(proj.score)}
+            {proj.scoreSoFar ? " so far" : ""}
+            {proj.problems.length ? "" : " · ready to save"}
           </p>
           {/* In the rail the line keeps its height when the last problem goes, so Save doesn't move under the pointer. */}
-          {v.problems.length && !(problem && v.problems.includes(problem)) ? (
-            <p className="type-label text-warn">{/to save/i.test(v.problems[0]!) ? v.problems[0] : `To save: ${v.problems[0]}`}</p>
+          {proj.problems.length && !(problem && proj.problems.includes(problem)) ? (
+            <p className="type-label text-warn">{/to save|reveal/i.test(proj.problems[0]!) ? proj.problems[0] : `To save: ${proj.problems[0]}`}</p>
           ) : rail ? (
             <p aria-hidden className="type-label invisible">
               &nbsp;
@@ -858,7 +1046,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   model={v.model?.name}
                   key={c.id}
                   category={c}
-                  chosen={v.tagIds}
+                  chosen={proj.tagIds}
                   auto={auto}
                   onToggle={(id) => toggleTag(c, id)}
                   groupRef={(el) => {
@@ -928,7 +1116,19 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             </p>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {allowHideResults ? (
+            <label htmlFor="hide-results" className="type-label inline-flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 max-sm:min-h-10">
+              <Switch
+                id="hide-results"
+                aria-label="Hide results"
+                aria-keyshortcuts="h"
+                checked={hideResults}
+                onCheckedChange={toggleHideResults}
+              />
+              Hide results
+            </label>
+          ) : null}
           {src.persist && hasDraft ? (
             <Button
               variant="ghost"
@@ -944,11 +1144,27 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts" onClick={() => setKeysOpen(true)}>
+          <Button variant="ghost" size="icon" data-keys-toggle aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts" onClick={() => setKeysOpen(true)}>
             <HelpCircle aria-hidden strokeWidth={1.5} className="size-4" />
           </Button>
         </div>
       </div>
+      {hideResults && lastSavedBanner && lastSavedBanner.slug !== slug ? (
+        <div role="status" className="type-label flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-raised/60 px-3 py-2 text-muted-foreground">
+          <span className="tabular-nums">
+            Saved {lastSavedBanner.dateLabel}
+            {lastSavedBanner.rText ? ` · ${lastSavedBanner.rText}` : ""}
+            {` · ${lastSavedBanner.verdictText}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => store().setLastSavedBanner(null)}
+            className="type-micro text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       <DraftConflictNote slug={slug} />
 
       <div
@@ -966,13 +1182,66 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             {scoreBlock(true)}
           </section>
           {needsStop ? null : quickPicks}
-          {src.attachments ? src.attachments(slug) : src.screenshots ? <Screenshot /> : null}
+          {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : src.screenshots ? <Screenshot veiled={hiddenActive} /> : null}
           <section aria-label="The trade" className="card-surface @container flex flex-col gap-3 p-4">
+            {hideResults ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 ref={tradeCardHeadingRef} tabIndex={-1} className="type-card-title outline-none">
+                  The trade
+                </h2>
+                {hiddenActive ? (
+                  <Button type="button" variant="outline" size="sm" aria-keyshortcuts="v" className="max-sm:min-h-10" onClick={revealTrade}>
+                    Reveal result
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="type-label text-muted-foreground">Result revealed</span>
+                    {!proj.hasOutcomeRules ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="max-sm:min-h-10"
+                        onClick={() => {
+                          acted();
+                          store().hideAgain(slug);
+                          say("Result hidden again.");
+                        }}
+                      >
+                        Hide again
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ) : null}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums @[21rem]:grid-cols-3">
               {(
                 [
-                  ["R", v.r.kind === "ok" ? <RValue key="r" value={v.r} /> : "—"],
-                  ["Net", <span key="n" className={netTone}>{money(t.net, { signed: true })}</span>],
+                  [
+                    "R",
+                    hiddenActive ? (
+                      <span key="r" className="text-muted-foreground">
+                        Hidden
+                      </span>
+                    ) : v.r.kind === "ok" ? (
+                      <RValue key="r" value={v.r} breakevenR={t.breakevenR} />
+                    ) : (
+                      "—"
+                    ),
+                  ],
+                  [
+                    "Net",
+                    hiddenActive ? (
+                      <span key="n" className="text-muted-foreground">
+                        Hidden
+                      </span>
+                    ) : (
+                      <span key="n" className={netTone}>
+                        {money(t.net, { signed: true })}
+                      </span>
+                    ),
+                  ],
                   ["Entry", <span key="e" className="font-mono">{formatPrice(t.entry, t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>],
                   [
                     "Stop",
@@ -985,7 +1254,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                     ),
                   ],
                   ["Target", t.targetField === null ? "—" : <span key="tg" className="font-mono">{formatPrice(t.targetField, t.priceDigits ?? (t.pipSize > 0 ? priceDigitsOf(t.pipSize) : 5))}</span>],
-                  ["Time", `${t.openTime.slice(0, 5)}–${t.closeTime.slice(0, 5)}`],
+                  [hiddenActive ? "Opened" : "Time", hiddenActive ? t.openTime.slice(0, 5) : `${t.openTime.slice(0, 5)}–${t.closeTime.slice(0, 5)}`],
                   ["Session", t.session ? t.session.replace(/\b\w/g, (c) => c.toUpperCase()) : "—"],
                   ["Window", t.window ? rangeLabel(t.window) : "—"],
                 ] as const
@@ -1001,7 +1270,11 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             </dl>
             <div className="flex flex-wrap gap-2">
               {t.rResult.kind !== "ok" && !stopSet ? <NoStopFlag reason={t.rResult.kind === "invalid-stop" ? t.rResult.reason : "no-stop"} /> : null}
-              {stopSet ? <span className="type-label text-muted-foreground">Stop set here; R is now net of costs.</span> : null}
+              {stopSet ? (
+                <span className="type-label text-muted-foreground">
+                  {hiddenActive ? "Stop set · R hidden until reveal" : "Stop set here; R is now net of costs."}
+                </span>
+              ) : null}
               {t.excursionIssues.length ? <DataQualityFlag issues={t.excursionIssues} /> : null}
             </div>
             {t.rResult.kind !== "ok" ? (
@@ -1025,7 +1298,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   }}
                   aria-invalid={stopReason ? true : undefined}
                   aria-describedby={stopReason ? "grade-stop-problem" : undefined}
-                  className="h-8 font-mono"
+                  className="h-8 scroll-mb-44 font-mono"
                   autoComplete="off"
                 />
                 {stopReason ? (
@@ -1079,7 +1352,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                       onClick={() => {
                         if (draft.modelId === m.id) return backToPanel();
                         const cleared = Object.keys(draft.results).length > 0 || draft.tagIds.length > 0;
-                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: autoResults(src, slug, { ...d, modelId: m.id, results: {} }), reasons: {}, tagIds: [] }));
+                        store().change(slug, (d) => ({ ...d, modelId: m.id, results: autoResults(src, slug, { ...d, modelId: m.id, results: {} }, { hidden: hiddenActive }), reasons: {}, tagIds: [] }));
                         say(`${m.name}.${cleared ? " Rules and tags cleared: Ctrl+Z to undo." : ""}`);
                         backToPanel();
                       }}
@@ -1108,7 +1381,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 />
               </div>
               <label className="type-label flex items-center gap-2">
-                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: on }))} />
+                <Switch aria-label="Discretionary" checked={draft.discretionary} onCheckedChange={(on) => store().change(slug, (d) => withFreshAuto(src, slug, d, { ...d, discretionary: on }, { hidden: hiddenActive }))} />
                 Discretionary
               </label>
             </div>
@@ -1141,11 +1414,14 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
 
           {groups.map((g, gi) => {
             const keyed = applicable[gi]!;
+            const deferred = deferredCounts[gi] ?? 0;
+            const hasDeferred = hiddenActive && deferred > 0;
             const isCurrent = gi === cur && keyed.length > 0;
             const blank = keyed.filter((r) => draft.results[r.id] === undefined).length;
             // UI upgrade PR 3 (Ikram, 10 Dec 2026): once every rule is met, a section you aren't in folds to
             // one line ("4 of 4 met"); Show rules opens it again. Info lines fold into the title's (i).
-            const allMet = keyed.length > 0 && keyed.every((r) => draft.results[r.id] === "met");
+            // A section holding deferred outcome-scoped rules never auto-folds while hidden.
+            const allMet = !hasDeferred && keyed.length > 0 && keyed.every((r) => draft.results[r.id] === "met");
             const folded = allMet && !isCurrent && (foldSet.get(g.id) ?? !worked.has(g.id));
             const infos = g.rules.filter((r) => r.kind === "info");
             const tipInfos = infos.length < g.rules.length ? infos : [];
@@ -1202,8 +1478,9 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                 <ul id={`rules-${g.id}`} hidden={folded} className="flex flex-col divide-y divide-border">
                   {g.rules.map((r) => {
                     if (r.kind === "info" && tipInfos.includes(r)) return null;
-                    const waits = v.outcome === null && r.kind !== "info" && r.appliesTo !== "always";
-                    const appliesElsewhere = v.outcome !== null && r.kind !== "info" && r.appliesTo !== "always" && r.appliesTo !== v.outcome;
+                    if (hiddenActive && isOutcomeScopedRule(r)) return null;
+                    const waits = !hiddenActive && v.outcome === null && isOutcomeScopedRule(r);
+                    const appliesElsewhere = !hiddenActive && v.outcome !== null && isOutcomeScopedRule(r) && r.appliesTo !== v.outcome;
                     if (waits)
                       return (
                         <li key={r.id} className="type-label py-1.5 text-muted-foreground">
@@ -1218,12 +1495,17 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                         rule={r}
                         keyNumber={isCurrent && n >= 0 && n < 9 ? n + 1 : null}
                         nextRef={r === unanswered[0] ? nextRule : undefined}
+                        firstRadioRef={(el) => {
+                          if (el) ruleRadioRefs.current.set(r.id, el);
+                          else ruleRadioRefs.current.delete(r.id);
+                        }}
                         result={draft.results[r.id]}
                         reason={draft.reasons[r.id] ?? ""}
                         onSet={(res) => set(r, res)}
                         onReason={(text) => store().change(slug, (d) => ({ ...d, reasons: { ...d.reasons, [r.id]: text } }))}
                         onDone={backToPanel}
                         discretionary={draft.discretionary}
+                        resultDependent={hideResults && isRevealed && isOutcomeScopedRule(r)}
                         reasonRef={(el) => {
                           if (el) reasonInputs.current.set(r.id, el);
                           else reasonInputs.current.delete(r.id);
@@ -1231,6 +1513,14 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                       />
                     );
                   })}
+                  {hasDeferred ? (
+                    <li className="type-label flex flex-col gap-0.5 py-2 text-muted-foreground">
+                      <span className="font-medium text-foreground tabular-nums">
+                        {deferred} {deferred === 1 ? "result-dependent rule" : "result-dependent rules"}
+                      </span>
+                      <span>Shown after you reveal the result</span>
+                    </li>
+                  ) : null}
                 </ul>
               </section>
             );
@@ -1248,7 +1538,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                   <ChipGroup
                     model={v.model?.name}
                     category={c}
-                    chosen={v.tagIds}
+                    chosen={proj.tagIds}
                     auto={auto}
                     onToggle={(id) => toggleTag(c, id)}
                     groupRef={(el) => {
@@ -1269,7 +1559,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
                         model={v.model?.name}
                         key={c.id}
                         category={c}
-                        chosen={v.tagIds}
+                        chosen={proj.tagIds}
                         auto={auto}
                         onToggle={(id) => toggleTag(c, id)}
                         groupRef={(el) => {
@@ -1342,7 +1632,7 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </section>
 
           {snapshotNow ? (
-            <SnapshotPreview snapshot={snapshotNow} />
+            <SnapshotPreview snapshot={snapshotNow} hiddenActive={hiddenActive} projectedScore={proj.score} projectedVerdict={proj.verdict} />
           ) : v.model ? (
             <p className="type-label text-muted-foreground">What&apos;s saved shows once the stop is set: without R the trade has no result yet.</p>
           ) : null}
@@ -1380,23 +1670,23 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
           </div>
         ) : null}
         <div className="flex items-center justify-between gap-2 not-empty:mb-2 sm:hidden">
-          {!serverError && v.problems.length ? (
-            <p role={problem && v.problems.includes(problem) ? "alert" : undefined} className="type-label my-1 text-warn">
-              {problem && v.problems.includes(problem) ? problem : v.problems[0]}
+          {!serverError && proj.problems.length ? (
+            <p role={problem && proj.problems.includes(problem) ? "alert" : undefined} className="type-label my-1 text-warn">
+              {problem && proj.problems.includes(problem) ? problem : proj.problems[0]}
             </p>
           ) : null}
           {nextAction}
         </div>
         <div className="flex items-center gap-2 sm:hidden">
-          <ScoreRing score={v.score} verdict={v.verdict} className="size-10" />
+          <ScoreRing score={proj.score} verdict={proj.verdict} className="size-10" />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="line-clamp-2 text-sm font-semibold tabular-nums">
-              {v.score && v.score.total ? `${v.score.passed}/${v.score.total}` : "—"}{" "}
+              {proj.score && proj.score.total ? `${proj.score.passed}/${proj.score.total}` : "—"}{" "}
               {/* Until every rule is marked the problem line above says what is left, so no "open" verdict here. */}
-              {v.verdict === "open" ? null : (
-                <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", v.verdict === "rule-break" ? "text-crimson" : v.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
-                  {v.verdict === "rule-break" ? "Rule break" : verdictText}
-                  {v.letter === "A+" ? " · A+" : ""}
+              {proj.verdict === "open" ? null : (
+                <span key={stamp} className={cn(stamp > 0 && "verdict-stamp", proj.verdict === "rule-break" ? "text-crimson" : proj.verdict === "discretionary" ? "text-moonlight" : "text-muted-foreground")}>
+                  {proj.verdict === "rule-break" ? "Rule break" : verdictText}
+                  {proj.letter === "A+" ? " · A+" : ""}
                 </span>
               )}
             </p>
@@ -1418,12 +1708,12 @@ export function GradePanel({ slug, preset, onSaved }: { slug: string; preset?: G
             disabled={saving}
             aria-busy={saving || undefined}
           >
-            {saving ? "Saving…" : saveLabel}
+            {saving ? "Saving…" : primaryLabel}
           </Button>
         </div>
         <div className="hidden sm:block">{scoreBlock(false)}</div>
       </section>
-      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Grading shortcuts" items={GRADE_KEYS} />
+      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Grading shortcuts" items={shortcutItems} />
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

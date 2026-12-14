@@ -596,9 +596,10 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setLeftExcursion(false);
     setAskedTypo(null);
     setStatus(grade ? `${saved}${shotNote} Grading opened; closing it leaves the trade to grade later.` : `${saved}${shotNote} It waits in the Grade column below.`);
-    persist.refresh();
+    // Open the drawer before refreshing the session so results-hidden masking is active before the new trade renders (H4 = A).
     if (grade) persist.grade(res.id);
     else refs.current.open?.focus();
+    persist.refresh();
   };
 
   // Q191: Esc clears what was typed (the date, side and pair stay) and offers Restore; nothing is saved.
