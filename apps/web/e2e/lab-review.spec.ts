@@ -185,6 +185,7 @@ for (const theme of THEMES) {
       await expect(spotlight).toContainText("× 1 this week · 3rd time in 4 weeks");
       await expect(spotlight.getByRole("link", { name: "16 Nov · EUR/USD long · SLQ" })).toHaveAttribute("href", "/lab/trade/16-nov");
       await expect(spotlight.getByRole("link", { name: "Note" })).toHaveAttribute("href", "/lab/trade/16-nov?pane=notes");
+      await expect(spotlight.getByRole("link", { name: "Screenshots (2)" })).toHaveAttribute("href", "/lab/trade/16-nov?tab=attachments");
       await expect(spotlight.getByRole("link", { name: "17 Nov · USD/CAD long · Traditional SMC" })).toHaveAttribute("href", "/lab/trade/17-nov");
       await expect(spotlight.getByRole("link", { name: "Screenshots (1)" })).toHaveAttribute("href", "/lab/trade/17-nov?tab=attachments");
 
@@ -233,22 +234,39 @@ test("evidence navigation: Screenshots (N) links open populated lab Attachments 
   await expect(attach18).toContainText("18 Nov, M5 entry");
 });
 
-test("spotlight trade navigation: clicking each spotlight trade opens a trade page matching its date, pair, direction, and model 1:1", async ({ page }) => {
-  const cases = [
-    { link: "16 Nov · EUR/USD long · SLQ", url: /\/lab\/trade\/16-nov$/, day: "16 Nov", pair: "EURUSD", direction: "Long", model: "SLQ" },
-    { link: "17 Nov · USD/CAD long · Traditional SMC", url: /\/lab\/trade\/17-nov$/, day: "17 Nov", pair: "USDCAD", direction: "Long", model: "Traditional SMC" },
-    { link: "18 Nov · EUR/USD long · SMC 2.0", url: /\/lab\/trade\/18-nov$/, day: "18 Nov", pair: "EURUSD", direction: "Long", model: "SMC 2.0" },
+test("spotlight trade navigation: clicking each spotlight trade on sample-full and sample-incomplete matches date, pair, direction, model, and screenshots 1:1", async ({ page }) => {
+  const routes = [
+    {
+      path: "/lab/review/sample-full",
+      cases: [
+        { link: "16 Nov · EUR/USD long · SLQ", url: /\/lab\/trade\/16-nov$/, day: "16 Nov", pair: "EURUSD", direction: "Long", model: "SLQ", screenshots: 2 },
+        { link: "17 Nov · USD/CAD long · Traditional SMC", url: /\/lab\/trade\/17-nov$/, day: "17 Nov", pair: "USDCAD", direction: "Long", model: "Traditional SMC", screenshots: 1 },
+        { link: "18 Nov · EUR/USD long · SMC 2.0", url: /\/lab\/trade\/18-nov$/, day: "18 Nov", pair: "EURUSD", direction: "Long", model: "SMC 2.0", screenshots: 1 },
+      ],
+    },
+    {
+      path: "/lab/review/sample-incomplete",
+      cases: [
+        { link: "16 Nov · EUR/USD long · SLQ", url: /\/lab\/trade\/16-nov$/, day: "16 Nov", pair: "EURUSD", direction: "Long", model: "SLQ", screenshots: 2 },
+        { link: "17 Nov · USD/CAD long · Traditional SMC", url: /\/lab\/trade\/17-nov$/, day: "17 Nov", pair: "USDCAD", direction: "Long", model: "Traditional SMC", screenshots: 1 },
+      ],
+    },
   ] as const;
 
-  for (const c of cases) {
-    await open(page, "/lab/review/sample-full", "midnight", { width: 1440, height: 900 });
-    await page.getByRole("region", { name: "Trades to look at" }).getByRole("link", { name: c.link }).click();
-    await expect(page).toHaveURL(c.url);
-    await expect(page.locator("h1").filter({ visible: true })).toHaveText(c.pair);
-    const main = page.getByRole("main");
-    await expect(main).toContainText(c.day);
-    await expect(main).toContainText(c.direction);
-    await expect(main).toContainText(c.model);
+  for (const r of routes) {
+    for (const c of r.cases) {
+      await open(page, r.path, "midnight", { width: 1440, height: 900 });
+      await page.getByRole("region", { name: "Trades to look at" }).getByRole("link", { name: c.link }).click();
+      await expect(page).toHaveURL(c.url);
+      await expect(page.locator("h1").filter({ visible: true })).toHaveText(c.pair);
+      const main = page.getByRole("main");
+      await expect(main).toContainText(c.day);
+      await expect(main).toContainText(c.direction);
+      await expect(main).toContainText(c.model);
+      await page.getByRole("tab", { name: "Attachments" }).click();
+      const attach = page.locator("section[aria-labelledby=trade-attachments]").filter({ visible: true });
+      await expect(attach.getByRole("list", { name: "Trade screenshots" }).getByRole("img")).toHaveCount(c.screenshots);
+    }
   }
 });
 

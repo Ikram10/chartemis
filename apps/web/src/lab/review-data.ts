@@ -458,7 +458,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
       evidence: {
         hasNote: true,
         noteExcerpt: "Sample note: entry matched model; minor management slip did not trigger a rule break.",
-        screenshotCount: 0,
+        screenshotCount: labTradeScreenshots("16-nov").length,
       },
     },
     {

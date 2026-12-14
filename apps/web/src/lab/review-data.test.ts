@@ -93,7 +93,7 @@ describe("the weekly review on the fixture month", () => {
       notesHref: "/lab/trade/16-nov?pane=notes",
       allKept: false,
       score: { passed: 4, total: 5 },
-      evidence: { hasNote: true, screenshotCount: 0 },
+      evidence: { hasNote: true, screenshotCount: labTradeScreenshots("16-nov").length },
     });
     expect(v.spotlight.recurringMistake).toMatchObject({ value: "market chased", window: "4-weeks", thisWeekTrades: 1, trades: 3 });
     expect(v.spotlight.recurringMistake?.trade).toMatchObject({
