@@ -13,7 +13,14 @@ import { useDraftSync } from "./use-draft-sync";
  * and drafts kept in this browser and on the server until saved (Q137, 0038). A pasted screenshot is saved with the trade at once (4E-ii).
  */
 /** `back`: a backtest session's workbench, where Save returns (Phase 6B-ii), with its own way home. */
-export function LiveGradingProvider({ data, back, children }: { data: LiveGradingData; back?: { readonly href: string; readonly label: string }; children: ReactNode }) {
+export function LiveGradingProvider({
+  data, back, initialHideResults, children,
+}: {
+  data: LiveGradingData;
+  back?: { readonly href: string; readonly label: string };
+  initialHideResults: boolean;
+  children: ReactNode;
+}) {
   const [value] = useState(() => {
     const src: GradingSource = {
       ...data,
@@ -22,7 +29,9 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
       returnPath: back?.href,
       screenshots: false,
       // Saved with the trade at once (4E plan decision 6), so a draft kept in the browser never holds an image.
-      attachments: (tradeId) => <AppAttachmentGallery key={tradeId} owner={{ kind: "trade", id: tradeId }} label="Screenshots" paste className="card-surface p-4" />,
+      attachments: (tradeId, opts) => (
+        <AppAttachmentGallery key={tradeId} owner={{ kind: "trade", id: tradeId }} label="Screenshots" paste veiled={opts?.veiled} className="card-surface p-4" />
+      ),
       persist: (slug, input) =>
         saveReview(slug, input.rev, {
           modelId: input.draft.modelId,
@@ -36,7 +45,16 @@ export function LiveGradingProvider({ data, back, children }: { data: LiveGradin
           seconds: input.seconds,
         }),
     };
-    return { src, useGrading: createGrading(src, { persistKey: data.draftKey }), shell: { variant: "app" as const }, homeHref: back?.href ?? "/trades", homeLabel: back?.label ?? "Back to Trades", allowResumableDrafts: false, ...(back ? {} : { closeHref: "/today/close" }) };
+    return {
+      src,
+      useGrading: createGrading(src, { persistKey: data.draftKey, initialHideResults }),
+      shell: { variant: "app" as const },
+      homeHref: back?.href ?? "/trades",
+      homeLabel: back?.label ?? "Back to Trades",
+      allowHideResults: true,
+      allowResumableDrafts: false,
+      ...(back ? {} : { closeHref: "/today/close" }),
+    };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
   useDraftSync(value.useGrading, data.serverDrafts);

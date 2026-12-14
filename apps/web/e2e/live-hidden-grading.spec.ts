@@ -1,0 +1,151 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { endpoint, gradingServer, replayTrade, session, sessionCookie } from "./grading-server";
+
+// The production build must use the same placeholders as CI. One worker owns the loopback port.
+test.describe.configure({ mode: "default" });
+test.skip(process.env.NEXT_PUBLIC_SUPABASE_URL !== endpoint || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY !== "placeholder-key", "Build and run with the CI placeholders.");
+
+let db: Awaited<ReturnType<typeof gradingServer>>;
+const hidden = "chartemis_grade_hide_results";
+const result = /\+1\.95R|\+\$1,950\.00|09:15/;
+const back = `/backtest/${session}`;
+test.beforeEach(async ({ context, baseURL }) => {
+  db = await gradingServer();
+  await context.addCookies([sessionCookie(baseURL!), { name: hidden, value: "1", url: baseURL! }]);
+});
+test.afterEach(async () => { await db?.close(); });
+
+async function upload(target: Locator, method: "paste" | "drop") {
+  await target.evaluate((element, event) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["fixture"], "sample.png", { type: "image/png" }));
+    element.dispatchEvent(event === "paste"
+      ? new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true })
+      : new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
+  }, method);
+}
+
+test.describe("before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+  for (const url of ["/grade", `${back}/grade/${replayTrade}`]) {
+    test(`${url} renders a hidden trade on the server`, async ({ page }) => {
+      await page.goto(url);
+      const panel = page.locator('[aria-labelledby="grade-title"]');
+      await expect(panel.first()).toContainText("Screenshots hidden");
+      await expect(panel.first()).toContainText("Opened");
+      // Next streams the markup alongside a loading shell. Check both, even with JS disabled.
+      expect((await page.locator("main").allTextContents()).join(" ")).not.toMatch(result);
+      await expect(page.locator('[aria-label="Trades to grade"] .text-laurel')).toHaveCount(0);
+      await page.context().addCookies([{ name: hidden, value: "0", url: new URL("/", page.url()).href }]);
+      await page.reload();
+      await expect(panel.first()).toContainText("+1.95R");
+    });
+  }
+});
+
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440]) {
+    test(`live gallery and reveal in ${theme} at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.addInitScript((value) => {
+        localStorage.setItem("theme", value);
+        localStorage.setItem("chartemis.grade.hideResults", "0");
+      }, theme);
+      await page.goto("/grade");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const card = page.getByRole("region", { name: "The trade" });
+      const gallery = page.getByRole("region", { name: /^Screenshots/ });
+      await expect(page.getByRole("switch", { name: "Hide results" })).toHaveAttribute("aria-checked", "true");
+      await expect(card).not.toContainText(result);
+      await expect(gallery).toContainText("Screenshots hidden");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath("hidden.png"), fullPage: true });
+      for (const method of ["paste", "drop"] as const) {
+        await upload(gallery, method);
+        await expect.poll(() => db.calls.registered).toBe(method === "paste" ? 1 : 2);
+        await expect(gallery).toContainText("Preview stays hidden");
+      }
+      expect(db.calls).toMatchObject({ lists: 0, uploads: 2, signed: 0, batches: 0 });
+      await expect(gallery.locator("img")).toHaveCount(0);
+      if (width === 375) {
+        await gallery.getByRole("button", { name: "Show" }).click();
+        await expect(gallery.locator("img")).toHaveCount(3);
+        await expect(card).not.toContainText(result);
+      }
+      await card.getByRole("button", { name: "Reveal result" }).click();
+      await expect(card).toContainText("+1.95R");
+      await expect(gallery.locator("img")).toHaveCount(3);
+      expect(db.calls).toMatchObject({ lists: 1, signed: 0, batches: 1 });
+      await page.reload();
+      await expect(card).toContainText("Hidden");
+      await expect(card).not.toContainText(result);
+      await expect(gallery.locator("img")).toHaveCount(0);
+    });
+  }
+}
+
+for (const scoped of [false, true]) {
+  test(scoped ? "live scoped rules require Reveal before Save" : "live standard model saves directly while hidden", async ({ page }) => {
+    if (scoped) db.addScopedRules();
+    await page.goto("/grade");
+    const met = (name: string) => page.getByRole("radiogroup", { name }).getByRole("radio", { name: "Met", exact: true });
+    await met("Sample check").click();
+    const bar = page.getByRole("region", { name: "Score and verdict" }).filter({ visible: true });
+    if (scoped) {
+      await expect(page.getByRole("radiogroup", { name: /Sample (winner|loser|breakeven)/ })).toHaveCount(0);
+      await bar.getByRole("button", { name: "Reveal to finish" }).click();
+      await expect(met("Sample winner")).toBeFocused();
+      await expect(page.getByRole("radiogroup", { name: /Sample (loser|breakeven)/ })).toHaveCount(0);
+      expect(db.calls.saves).toBe(0);
+      await met("Sample winner").click();
+    }
+    await bar.getByRole("button", { name: "Save & next" }).click();
+    await expect.poll(() => db.calls.saves).toBe(1);
+    if (!scoped) expect(db.calls.lists).toBe(0);
+  });
+}
+
+test("Enter masks the live session through server revalidation and drawer loading", async ({ page }) => {
+  db.emptySession();
+  await page.goto(back);
+  await expect(page.getByRole("heading", { name: "No trades yet" })).toBeVisible();
+  const row = page.getByRole("region", { name: /^Next trade/ }).filter({ visible: true });
+  await row.getByLabel(/^Open/).fill("08:30");
+  await row.getByLabel("Close", { exact: true }).fill("09:15");
+  await row.getByLabel("Entry", { exact: true }).fill("1.08500");
+  await row.getByLabel("Stop", { exact: true }).fill("1.08400");
+  const exit = row.getByLabel("Exit", { exact: true });
+  await exit.fill("1.08700");
+  // A screenshot forces an extra async upload between the save action's refresh and drawer open.
+  await upload(row, "paste");
+  await expect(row).toContainText("Screenshot held");
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      for (const node of document.querySelectorAll('section[aria-label="This session so far"], section[aria-labelledby="session-trades"], [data-slot="sheet-content"]')) {
+        if (/\+1\.95R|1 \/ 0 \/ 0|Manual|\+\$1,950\.00/.test(node.textContent ?? "")) {
+          document.body.dataset.leak = "yes";
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await exit.press("Enter");
+  const drawer = page.locator('[data-slot="sheet-content"]');
+  const strip = page.locator('section[aria-label="This session so far"]').filter({ visible: true });
+  await expect(drawer.getByRole("region", { name: "The trade" })).toContainText("Hidden");
+  expect(db.calls).toMatchObject({ registered: 1, lists: 0, signed: 0, batches: 0 });
+  await expect(strip).toContainText("All 1 logged, graded or not: Hidden");
+  const cells = page.locator('section[aria-labelledby="session-trades"] tbody tr').first().locator("td");
+  await expect(cells.nth(4)).toHaveText("Hidden");
+  await expect(cells.nth(5)).toHaveText("Hidden");
+  await expect(page.locator("body")).not.toHaveAttribute("data-leak", "yes");
+  await drawer.getByRole("button", { name: "Reveal result" }).click();
+  await expect(strip).toContainText("+1.95R");
+  await expect(cells.nth(5)).toContainText("+1.95R");
+
+  // Closing without a refresh must not pin the next drawer to the previous SSR cookie.
+  await drawer.getByRole("switch", { name: "Hide results" }).click();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("link", { name: "Grade #1" }).click();
+  await expect(drawer.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+});

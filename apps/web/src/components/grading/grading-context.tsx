@@ -16,7 +16,7 @@ export interface GradingContextValue {
   readonly closeHref?: string;
   /** A line under "All graded", such as the lab's "kept in this tab only". */
   readonly note?: string;
-  /** Gates results-hidden mode (#174) to providers wired with SSR cookie + veiled attachments (lab now; live in B01 #182). */
+  /** Gates results-hidden mode to providers wired with the SSR cookie and veiled attachments. */
   readonly allowHideResults?: boolean;
   /** Gates resumable mobile review, offline/resume banners, and conflict summaries (#179) to lab until live wiring. */
   readonly allowResumableDrafts?: boolean;

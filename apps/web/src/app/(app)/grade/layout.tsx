@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { loadGradingData } from "@/lib/grading/data";
+import { initialHideResults } from "@/lib/grading/preference";
 
 /**
  * /grade (Phase 4C-i): the grading queue and panel on your own trades. The source is read once and
@@ -73,5 +74,5 @@ async function Loaded({ children }: { children: React.ReactNode }) {
       />
     );
   }
-  return <LiveGradingProvider data={data}>{children}</LiveGradingProvider>;
+  return <LiveGradingProvider data={data} initialHideResults={await initialHideResults()}>{children}</LiveGradingProvider>;
 }

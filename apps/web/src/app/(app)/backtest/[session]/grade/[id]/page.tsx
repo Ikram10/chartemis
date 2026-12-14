@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { isUuid } from "@/lib/backtest/input";
 import { loadGradingData } from "@/lib/grading/data";
+import { initialHideResults } from "@/lib/grading/preference";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Grade · Backtesting" };
@@ -43,7 +44,7 @@ export default async function SessionGradePage({ params }: PageProps<"/backtest/
     );
   }
   return (
-    <LiveGradingProvider data={{ ...data, queue: [id], queueTotal: 1 }} back={back}>
+    <LiveGradingProvider data={{ ...data, queue: [id], queueTotal: 1 }} back={back} initialHideResults={await initialHideResults()}>
       <GradeFrame current={id}>
         <GradePanel key={id} slug={id} />
       </GradeFrame>

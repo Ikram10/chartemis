@@ -64,6 +64,8 @@ export interface EntryRowPersist {
   readonly grade: (id: string) => void;
   /** Grading opens in a drawer over this page (V1.2 P1): the row starts the next trade at once. */
   readonly gradeInPlace?: boolean;
+  readonly setGradePending?: (pending: boolean) => void;
+  readonly maskResults?: boolean;
   /** Saved with Esc, or undone: the session's list and strip read again. */
   readonly refresh: () => void;
   /** Where the market date is kept between rows in this tab (per session); the last entry beside it. */
@@ -551,13 +553,17 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setBusy(true);
     setFailed(null);
     rowId.current ??= crypto.randomUUID();
-    const res = await persist.save(instrument.symbol, input, rowId.current);
+    if (grade) persist.setGradePending?.(true);
+    const res = await persist.save(instrument.symbol, input, rowId.current).catch(() => ({
+      ok: false as const, message: "Couldn't confirm the save. Check your connection and try again.",
+    }));
     // Its number in replay order (guardrail 2): one more than the session's trades opened before it.
     const at = d?.openedAt?.getTime();
     // Saves made here since the page last loaded count too, so two quick saves never share a number.
     const known = [...opens, ...savedOpens.current.filter((o) => !opens.includes(o))];
     const saved = typeof at === "number" ? `Trade #${known.filter((o) => o <= at).length + 1} saved.` : "Saved.";
     if (!res.ok) {
+      if (grade) persist.setGradePending?.(false);
       setBusy(false);
       setFailed(res.message);
       return;
@@ -575,7 +581,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     // MAE and MFE that didn't save (the trade did) say so, as a screenshot that didn't upload does.
     let shotNote = res.note ? ` ${res.note}` : "";
     if (shot && persist.attach) {
-      const up = await persist.attach(res.id, shot);
+      const up = await persist.attach(res.id, shot).catch(() => ({ ok: false as const, message: "Couldn't reach the server." }));
       shotNote += up.ok ? " Screenshot saved." : ` The screenshot didn't upload: ${up.message} Add it on the trade page.`;
       setShot(null);
     }
@@ -1210,8 +1216,8 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         {/* Audit P2-7: no row of dashes. A figure shows once it has a number; with none yet, one line says what fills it. */}
         {!d && !sizing ? <p className="type-label text-muted-foreground">Type the times, entry, stop and exit to see R, size, risk and costs.</p> : null}
         <dl className="flex flex-wrap items-start gap-x-8 gap-y-2 empty:hidden @[1000px]/ticket:grid @[1000px]/ticket:grid-cols-2 @[1000px]/ticket:gap-x-6 @[1000px]/ticket:gap-y-3">
-          {d?.r ? <Fig label="R after costs"><RValue value={d.r} /></Fig> : null}
-          {shownRow.partials.length && d?.exit != null ? (
+          {d?.r ? <Fig label="R after costs">{persist?.maskResults ? "Hidden" : <RValue value={d.r} />}</Fig> : null}
+          {!persist?.maskResults && shownRow.partials.length && d?.exit != null ? (
             <Fig label="Average exit">
               <span className="font-mono">{d.exit.toFixed(decimals)}</span>
               <span className="type-label block font-normal text-muted-foreground">{`${shownRow.partials.length + 1} exits`}</span>

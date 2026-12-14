@@ -25,7 +25,7 @@ import { Check, EyeOff, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, 
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { verdictLabel } from "@/lib/grading/labels";
 import { ExecutionStarsPicker, GradeMark } from "@/components/grade-mark";
 import { DataQualityFlag, NoStopFlag, RuleBreakBadge } from "@/components/flags";
@@ -593,7 +593,8 @@ export function GradePanel({
   const proj = useMemo(() => projectHiddenGrade(v, draft, src, hiddenActive), [v, draft, src, hiddenActive]);
   const verdictText = verdictLabel(proj.verdict, proj.score);
   const t = v.trade;
-  useEffect(() => {
+  // Keep the session beneath the drawer in sync before paint, including Hide again.
+  useLayoutEffect(() => {
     onHiddenChange?.(hiddenActive);
   }, [hiddenActive, onHiddenChange]);
   // Money in the trade's own currency, hidden in privacy.

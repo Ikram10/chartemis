@@ -10,6 +10,7 @@ import { loadSessionGrading } from "@/lib/backtest/grading-actions";
 import { isUuid } from "@/lib/backtest/input";
 import { sessionLinks, sessionView } from "@/lib/backtest/view";
 import { loadWorkbench } from "@/lib/backtest/workbench";
+import { initialHideResults } from "@/lib/grading/preference";
 import { addInstrument } from "@/lib/settings/actions";
 
 export async function generateMetadata({ params }: PageProps<"/backtest/[session]">): Promise<Metadata> {
@@ -32,7 +33,7 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
   const workbench = view.session.archived ? null : await loadWorkbench(view.session, view.trades.map((t) => t.openedAt));
   return (
     // V1.2 P1: Enter on the row, and "Grade #N", grade in a drawer over this page.
-    <SessionGrading session={sid} load={loadSessionGrading}>
+    <SessionGrading session={sid} load={loadSessionGrading} initialHideResults={await initialHideResults()}>
     <SessionPage
       view={view}
       gradesRead={data.gradesRead}
