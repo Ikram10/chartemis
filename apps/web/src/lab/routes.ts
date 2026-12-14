@@ -1240,4 +1240,15 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Grade panel on a 1024px tablet with a widened left rail and non-colliding prices.",
     width: 1024,
   },
+  {
+    path: "/lab/import/onboarding" as Route,
+    title: "Multi-market onboarding and contract check",
+    description: "Platform, time zone, currency, symbol mapping, known cash movement check, and net R preview across FX, index futures, and gold CFD.",
+  },
+  {
+    path: "/lab/import/onboarding?w=375" as Route,
+    title: "Multi-market onboarding at 375px",
+    description: "Mobile floor for multi-market onboarding and contract verification.",
+    width: 375,
+  },
 ];

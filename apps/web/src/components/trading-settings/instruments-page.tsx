@@ -10,6 +10,7 @@ import { Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Issues, NumberInput, SaveBar } from "./parts";
+import { ContractCheck } from "./contract-check";
 import { issueFor, useIssues, useSettings, type InstrumentRow } from "./store";
 
 const CLASSES: readonly { value: Instrument["assetClass"]; label: string }[] = [
@@ -256,6 +257,9 @@ function SpecDetails({ r, update, field }: { r: InstrumentRow; update: (patch: P
         />,
         "Once per trade",
       )}
+      <div className="sm:col-span-2 lg:col-span-4">
+        <ContractCheck instrument={{ ...r, sizeStep: spec.sizeStep, minSize: spec.minSize }} />
+      </div>
     </div>
   );
 }
