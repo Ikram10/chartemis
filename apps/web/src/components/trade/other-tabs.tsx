@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { slugOfModel, STRATEGY_VERSIONS } from "@/lab/models-data";
 import { hardRules } from "@/lab/fixture-review";
+import { labTradeScreenshots } from "@/lab/trade-attachments";
 import type { TradePageData } from "@/lab/trade-page-data";
 import { useLots } from "@/lib/view-mode";
 import { formatPrice, useMoney } from "./trade-format";
@@ -157,12 +158,33 @@ export function UploadZone({ className }: { className?: string }) {
   );
 }
 
-export function AttachmentsTab() {
+export function AttachmentsTab({ trade }: { trade?: TradePageData }) {
+  const previews = trade ? labTradeScreenshots(trade.slug) : [];
   return (
-    <section aria-labelledby="trade-attachments" className="card-surface flex flex-col gap-3 p-5">
-      <h2 id="trade-attachments" className="type-card-title">
-        Attachments
-      </h2>
+    <section aria-labelledby="trade-attachments" className="card-surface flex flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="trade-attachments" className="type-card-title">
+          Attachments
+        </h2>
+        {previews.length ? (
+          <span className="type-label tabular-nums text-muted-foreground">
+            {previews.length} {previews.length === 1 ? "screenshot" : "screenshots"}
+          </span>
+        ) : null}
+      </div>
+      {previews.length ? (
+        <ul aria-label="Trade screenshots" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {previews.map((item) => (
+            <li key={item.id} className="overflow-hidden rounded-lg border border-border bg-raised">
+              <figure className="flex flex-col">
+                {/* eslint-disable-next-line @next/next/no-img-element -- lab SVG data URI preview */}
+                <img src={item.url} alt={`Sample screenshot: ${item.label}`} className="aspect-video w-full object-cover" />
+                <figcaption className="type-label px-3 py-2 text-muted-foreground">{item.label}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <UploadZone />
     </section>
   );

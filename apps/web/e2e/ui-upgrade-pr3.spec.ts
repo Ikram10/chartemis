@@ -43,11 +43,13 @@ test("Trades: the bar adds up the list, and J / K move between rows", async ({ p
   await expect(bar).toContainText("$");
   await expect(bar).not.toContainText("+10.57R");
   await page.getByRole("radiogroup", { name: "View mode" }).first().getByRole("radio", { name: "R multiple" }).click();
-  await page.locator("body").click();
+  // Click the non-interactive heading rather than `body` (whose centre lands on a table row and navigates away).
+  await page.getByRole("heading", { name: "Trades", level: 1 }).click();
   await page.keyboard.press("j");
   await expect(page.locator("a[data-row-link]").first()).toBeFocused();
   await page.keyboard.press("j");
   await expect(page.locator("a[data-row-link]").nth(1)).toBeFocused();
   await page.keyboard.press("k");
   await expect(page.locator("a[data-row-link]").first()).toBeFocused();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/trades\/table/);
 });
