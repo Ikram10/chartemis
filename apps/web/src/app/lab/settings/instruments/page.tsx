@@ -8,7 +8,7 @@ export default function LabSettingsInstruments() {
   return (
     <SettingsShell active="instruments" title="Instruments" description="What you trade, with each pip size and pip value." hideViewMode wide>
       <LabSettingsProvider>
-        <InstrumentsSettingsPage />
+        <InstrumentsSettingsPage showContractCheck />
       </LabSettingsProvider>
     </SettingsShell>
   );

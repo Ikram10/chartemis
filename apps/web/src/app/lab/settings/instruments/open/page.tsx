@@ -9,7 +9,7 @@ export default function LabSettingsInstrumentsOpen() {
   return (
     <SettingsShell active="instruments" title="Instruments" description="What you trade, with each step size, value, unit and costs." hideViewMode wide>
       <LabSettingsProvider>
-        <InstrumentsSettingsPage openAll />
+        <InstrumentsSettingsPage openAll showContractCheck />
       </LabSettingsProvider>
     </SettingsShell>
   );

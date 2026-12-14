@@ -17,6 +17,10 @@ interface StarterOption {
   readonly key: SetupKey | "blank";
   readonly title: string;
   readonly summary: string;
+  readonly platform: string;
+  readonly timezone: string;
+  readonly currency: string;
+  readonly symbols: string;
   readonly cta: string;
 }
 
@@ -25,18 +29,30 @@ const STARTERS: readonly StarterOption[] = [
     key: "london-ny-fx",
     title: "London/NY FX",
     summary: "UK clock (NY anchored), EUR/USD & USD/CAD, 3 FX models with tags, risk and news rules.",
+    platform: "cTrader CSV",
+    timezone: "Europe/London",
+    currency: "USD",
+    symbols: "EUR/USD, USD/CAD",
     cta: "Use London/NY FX",
   },
   {
     key: "us-indices-futures",
     title: "US Indices / Futures",
     summary: "New York RTH sessions and windows, MES, MNQ, ES and NQ with CME tick specs. You set your own risk and news rules.",
+    platform: "cTrader CSV",
+    timezone: "America/New_York",
+    currency: "USD",
+    symbols: "MES, MNQ, ES, NQ",
     cta: "Use US Indices / Futures",
   },
   {
     key: "blank",
     title: "Blank custom",
     summary: "Start empty and set your own time zone, instruments, risk rules and models step by step.",
+    platform: "cTrader CSV",
+    timezone: "Your time zone",
+    currency: "Account currency",
+    symbols: "Your instruments",
     cta: "Start blank",
   },
 ];
@@ -50,6 +66,7 @@ export function GettingStarted({
   setupHref,
   onDismiss,
   onApplySetup,
+  showMarketDetails = false,
 }: {
   steps: readonly SetupStep[];
   /** Models page fallback when `onApplySetup` is omitted (e.g. lab). */
@@ -57,6 +74,8 @@ export function GettingStarted({
   onDismiss: () => Promise<unknown> | void;
   /** Optional server action to apply a starter setup in one click (live Dashboard). */
   onApplySetup?: (key: SetupKey) => Promise<{ readonly ok: true; readonly nextHref: Route } | { readonly ok: false; readonly message: string }>;
+  /** Lab-only preview flag for multi-market onboarding metadata (#177). */
+  showMarketDetails?: boolean;
 }) {
   const router = useRouter();
   const [dismissed, setDismissed] = useState(false);
@@ -197,6 +216,26 @@ export function GettingStarted({
               <li key={starter.key} className="flex flex-col gap-2 rounded-md bg-raised p-4">
                 <h4 className="type-body font-medium">{starter.title}</h4>
                 <p className="type-label text-muted-foreground">{starter.summary}</p>
+                {showMarketDetails ? (
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border/60 pt-2 type-micro">
+                    <div>
+                      <dt className="text-muted-foreground">Platform</dt>
+                      <dd className="text-foreground">{starter.platform}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Time zone</dt>
+                      <dd className="text-foreground">{starter.timezone}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Currency</dt>
+                      <dd className="text-foreground">{starter.currency}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Symbols</dt>
+                      <dd className="text-foreground">{starter.symbols}</dd>
+                    </div>
+                  </dl>
+                ) : null}
                 <div className="mt-auto pt-2">
                   {starter.key === "blank" ? (
                     <Link href={next.href} className={buttonVariants({ size: "sm", variant: "outline" })}>
@@ -223,6 +262,18 @@ export function GettingStarted({
               </li>
             ))}
           </ul>
+          {showMarketDetails ? (
+            <p className="type-label text-muted-foreground">
+              Only cTrader history CSV is supported. Verify your broker&rsquo;s contract size and a known cash movement in{" "}
+              <Link
+                href={steps.find((s) => s.id === "instruments")?.href ?? setupHref}
+                className="text-foreground underline underline-offset-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Instruments
+              </Link>{" "}
+              before importing.
+            </p>
+          ) : null}
         </div>
       ) : null}
       <p className="type-label text-muted-foreground">{setupFirst ? "Or set up each part yourself:" : "Next, finish setting up:"}</p>
